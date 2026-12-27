@@ -86,11 +86,11 @@ int main(void)
     stage = 1;
     if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
     candidate = profile->game_load_runtime_session_candidate;
-    if (!candidate || candidate->party.hero[1].item[9] != 0x2000 ||
+    if (!candidate || candidate->party.hero[0].item[0] != 0x2000 ||
         candidate->party.hero[0].curHP <= 0) goto done;
     pool_record = dm2_v1_record_pool_address(&candidate->record_pools, 0x2000);
     if (!pool_record || pool_record[2] != 0 || pool_record[3] != 0x14) goto done;
-    candidate->party.hero[1].item[9] = -1;
+    candidate->party.hero[0].item[0] = -1;
     candidate->leader_hand_record = 0x2000;
     candidate->source_event_hero_index = 0;
     stage = 2;

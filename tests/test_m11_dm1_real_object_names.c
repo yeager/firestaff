@@ -221,6 +221,12 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return 1;
     }
+    if (!state.world.skillUpgradeFlagEnabled ||
+        state.world.skillAccumulatorPolicy != DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE) {
+        fprintf(stderr, "DM1 PC3.4 skill display and XP policies were not bound\n");
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
     if (state.audioState.originalSnd3LoadedCount != M11_AUDIO_ORIGINAL_SOUND_COUNT) {
         fprintf(stderr,
                 "DM1 real GRAPHICS.DAT did not bind all SND3 sounds: %d/%d\n",
@@ -471,6 +477,49 @@ int main(void)
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != THING_NONE) {
         fprintf(stderr,
                 "real PC3.4 C211..C218 hand placement did not commit once\n");
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
+
+    /* PANEL.C F0353 clears the inspected champion's upgraded-skill rows
+     * only on empty-hand eye release. The earlier held-apple eye route
+     * must leave this transient source state intact. */
+    state.inventoryPanelActive = 1;
+    state.world.party.champions[0].skillLevels[3] = 2;
+    state.world.skillRecentlyUpgraded[0][3] = 1u;
+    dm1_test_current_mouse(&state, 20, 54, 2);
+    if (dm1_test_eye_pointer(&state, 20, 54, 1) != M11_GAME_INPUT_REDRAW ||
+        !state.v1ChampionStatsPanelActive ||
+        state.world.skillRecentlyUpgraded[0][3] != 1u) {
+        fprintf(stderr, "real PC3.4 empty-hand eye did not retain upgraded skill while held\n");
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
+    {
+        unsigned char upgradedFrame[320 * 200];
+        size_t upgradedPixels = 0;
+        size_t pixel;
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&state, framebuffer, 320, 200);
+        memcpy(upgradedFrame, framebuffer, sizeof(upgradedFrame));
+        state.world.skillRecentlyUpgraded[0][3] = 0u;
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&state, framebuffer, 320, 200);
+        for (pixel = 0; pixel < sizeof(framebuffer); ++pixel)
+            if (upgradedFrame[pixel] == 7u && framebuffer[pixel] == 13u)
+                ++upgradedPixels;
+        if (!upgradedPixels) {
+            fprintf(stderr, "real PC3.4 upgraded skill row did not change from green to silver\n");
+            M11_GameView_Shutdown(&state);
+            return 1;
+        }
+        state.world.skillRecentlyUpgraded[0][3] = 1u;
+    }
+    dm1_test_current_mouse(&state, 20, 54, 0);
+    if (dm1_test_release_pointer(&state, 20, 54,
+                                 DM1_V1_MOUSE_MASK_LEFT_PC34, 0) == M11_GAME_INPUT_IGNORED ||
+        state.world.skillRecentlyUpgraded[0][3] != 0u) {
+        fprintf(stderr, "real PC3.4 empty-hand eye did not clear upgraded skill on release\n");
         M11_GameView_Shutdown(&state);
         return 1;
     }

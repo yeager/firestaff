@@ -201,7 +201,7 @@ static int store_leader_hand(M11_GameViewState* s)
     unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
     int champion = s ? s->world.party.activeChampionIndex : -1;
     int x, y, w, h;
-    int owner;
+    int owner, stored = 0;
     if (hand == THING_NONE) return 1;
     if (champion < 0 || champion >= s->world.party.championCount) return 0;
     owner = s->dm1InventoryChampionOrdinal - 1;
@@ -240,8 +240,10 @@ static int store_leader_hand(M11_GameViewState* s)
               s,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT);
           if (put != M11_GAME_INPUT_IGNORED &&
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
-            s->world.party.champions[champion].inventory[slot] == hand)
-            return 1;
+            s->world.party.champions[champion].inventory[slot] == hand) {
+            stored = 1;
+            break;
+          }
         }
     }
     if (s->inventoryPanelActive) {
@@ -263,7 +265,8 @@ static int store_leader_hand(M11_GameViewState* s)
             if (closed) break;
         }
     }
-    return 0;
+    /* The next pointer command targets the floor behind the pack. */
+    return stored && !s->inventoryPanelActive;
 }
 
 static int pending_altar_events(const M11_GameViewState* s) {
@@ -330,6 +333,10 @@ int main(void) {
               pr.destinationY+pr.destinationH/2,1)!=M11_GAME_INPUT_REDRAW){
           CHECK(0,"normal pointer input should pick the next death-drop item");goto done;
         }
+        /* Finish the floor click before opening the pack or using the altar. */
+        (void)M11_GameView_HandlePointerButtonRelease(&s,pr.destinationX+pr.destinationW/2,
+              pr.destinationY+pr.destinationH/2,M11_DM1_MOUSE_MASK_LEFT);
+        (void)M11_GameView_AdvanceIdleTick(&s);
         hand=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&s);
         if((hand&0x3fffu)==(bones&0x3fffu)){pickedBones=1;break;}
         if(hand==THING_NONE||!store_leader_hand(&s)){

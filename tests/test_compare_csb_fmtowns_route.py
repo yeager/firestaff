@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Exercise route validation without distributing game data."""
+
+import json
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools"))
+import compare_csb_fmtowns_route as route
+
+
+class RouteComparisonTest(unittest.TestCase):
+    def test_pose_and_pixel_evidence(self):
+        # Keep test files in the workspace instead of the system temp area.
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            (root / "exe").write_bytes(b"synthetic")
+            (root / "memory").write_bytes(b"xx" + struct.pack("<HHH", 2, 9, 0))
+            (root / "indices").write_bytes(bytes([3]) * (224 * 136))
+            image = Image.new("RGB", (448, 374), (3, 3, 3))
+            image.save(root / "capture.png")
+            manifest = {
+                "edition": "f31j", "executable": "exe", "memory_offset": 2,
+                "frames": [{"pose": [9, 0, 2], "memory": "memory",
+                            "indexed": "indices", "capture": "capture.png"}],
+            }
+            path = root / "route.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            palette = [(i, i, i) for i in range(16)]
+            with patch.object(route, "dungeon_palette", return_value=palette):
+                self.assertEqual(route.compare_route(path), [((9, 0, 2), 0, 0)])
+                image.putpixel((1, 103), (4, 4, 4))
+                image.save(root / "capture.png")
+                self.assertEqual(route.compare_route(path), [((9, 0, 2), 1, 1)])
+                manifest["frames"][0]["pose"] = [9, 1, 2]
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "pose mismatch"):
+                    route.compare_route(path)
+
+    def test_invalid_memory_is_rejected(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "memory"
+            path.write_bytes(b"\x00")
+            with self.assertRaises(ValueError):
+                route.read_pose(path, 0)
+            with self.assertRaises(ValueError):
+                route.read_pose(path, -1)
+
+    def test_tsugaru_palette_pages(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "palette.log"
+            page0 = " ".join(["000000"] * 16)
+            page1 = " ".join(["EEAA00"] * 16)
+            block = f"16-Color Palette\nPage0:{page0}\nPage1:{page1}\n"
+            path.write_text(block + block, encoding="utf-8")
+            self.assertEqual(route.read_tsugaru_palettes(path, 1),
+                             [[(238, 170, 0)] * 16] * 2)
+            self.assertEqual(route.read_tsugaru_palettes(path, 0)[0], [(0, 0, 0)] * 16)
+            with self.assertRaises(ValueError):
+                route.read_tsugaru_palettes(path, True)
+            path.write_text(block.replace("EEAA00", "ZZAA00", 1), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                route.read_tsugaru_palettes(path, 1)
+
+    def test_palette_dump_count_must_match_frames(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            (root / "exe").write_bytes(b"synthetic")
+            page = " ".join(["000000"] * 16)
+            block = f"16-Color Palette\nPage0:{page}\nPage1:{page}\n"
+            (root / "palette").write_text(block * 2, encoding="utf-8")
+            manifest = dict(edition="f31j", executable="exe", memory_offset=0,
+                            palette_log="palette", palette_page=1, frames=[{}])
+            path = root / "route.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with patch.object(route, "dungeon_palette", return_value=[]):
+                with self.assertRaisesRegex(ValueError, "count"):
+                    route.compare_route(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

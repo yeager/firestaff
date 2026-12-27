@@ -569,6 +569,7 @@ typedef struct {
 
 typedef struct {
     int view_square;
+    uint8_t light_distance;
     int16_t source_map_x;
     int16_t source_map_y;
     int gdat_index;
@@ -980,6 +981,8 @@ typedef struct {
 typedef struct {
     int valid;
     int m11_consume_frame;
+    /* Monotonic runtime frame identity; material hashes may repeat. */
+    uint64_t frame_generation;
     int source_materials_required;
     uint32_t map_load_token;
     uint32_t scene_control_hash;
@@ -1092,6 +1095,10 @@ typedef struct {
     int state_source_bound;
     int current_hp_source_bound;
     int16_t current_hp;
+    int damage_source_bound;
+    int16_t damage_timeridx;
+    int16_t damage_suffered;
+    uint16_t damage_heroflag;
     int stats_text_source_bound;
     int16_t max_hp;
     int16_t current_stamina;
@@ -1591,6 +1598,7 @@ typedef struct {
     int flip_mirror;
     int render_frame;
     int draw_order;
+    int source_pass; /* 0..20 source pass, 21 V1 fallback after walls, -1 unknown */
 } DM2_V1_CreatureAssetBlit;
 
 typedef struct {
@@ -2464,6 +2472,10 @@ typedef struct {
     /* Source cells 0..8 whose preceding-level tile exposes an open pit. */
     uint16_t g1_pit_roof_mask;
     uint16_t g1_pit_roof_drawn_mask;
+    /* Successful source blits in material-key order, valid until the next
+     * render. Overflow prevents treating a partial list as complete. */
+    DM2_V1_CreatureAssetBlit creature_material_blits[DM2_MAX_CREATURES_PER_SQ];
+    int creature_material_blit_overflow;
 } DM2_V1_ViewportState;
 
 /* Render a source-bound FM Towns stair at its painter pass. */

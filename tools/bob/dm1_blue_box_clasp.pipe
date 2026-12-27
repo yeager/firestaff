@@ -1,0 +1,8 @@
+# G578 has a bright diagonal cross over the front seam. The enamel body,
+# hinged lid and clasp backplate come from dm1_magic_box.pipe.
+_cross = extrude2d([(-0.20,-0.14),(-0.14,-0.20),(0,-0.06),
+                    (0.14,-0.20),(0.20,-0.14),(0.06,0),
+                    (0.20,0.14),(0.14,0.20),(0,0.06),
+                    (-0.14,0.20),(-0.20,0.14),(-0.06,0)],0,0.045)
+clasp = _cross | bevel(all,0.009,segs=2) | rotate(90,0,0) | move(0,-0.447,0.585)
+    | mat("silver",color="#efefff",metallic=0.76,roughness=0.21)

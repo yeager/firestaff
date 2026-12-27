@@ -275,7 +275,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
    for(int pick=0;pick<3&&!eaten;pick++){
     if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED)return 0;
     unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
-    if((t&0x3fff)==0x287e){if(s->world.things->junks[126].type!=35||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+126*4+2)!=0x00a3||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=990||!dm1west_eat_cursor(s,fb,t,1))return 0;eaten=1;}
+    if((t&0x3fff)==0x287e){if(s->world.things->junks[126].type!=35||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+126*4+2)!=0x00a3||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))!=990||!dm1west_eat_cursor(s,fb,t,2))return 0;eaten=1;}
     else if(((t&0x3fff)!=0x1442&&(t&0x3fff)!=0x1836)||!dm1gem_store(s,fb))return 0;
    }
    if(!eaten||!dm1p_walk(s,fb,0,10,1))return 0;

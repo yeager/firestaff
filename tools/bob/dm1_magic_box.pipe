@@ -1,0 +1,15 @@
+# G562 magical box. Green enamel, a hinged metal lid and a raised crystal.
+# Bob uses Z-up coordinates. The source floor graphic is 15 by 13 pixels.
+_body = box(1.0,0.88,0.61,z0=0.035) | bevel(all,0.045,segs=2)
+_base = box(1.02,0.90,0.065,z0=0) | bevel(all,0.025,segs=2)
+_rim = box(1.04,0.92,0.07,z0=0.58) | bevel(all,0.025,segs=2)
+_lid = box(1.00,0.88,0.18,z0=0.65) | bevel(all,0.06,segs=2)
+enamel = join(_body,_lid) | mat("enamel",color="#258543",roughness=0.30,metallic=0.32)
+def stud(x,y) = icosphere(1,1) | scale(0.045,0.045,0.025) | move(x,y,0.827)
+_studs = [stud(x,y) for x in [-0.39,0.39] for y in [-0.33,0.33]]
+_clasp = box(0.18,0.045,0.19,z0=0.45) | bevel(all,0.025,segs=2) | move(0,-0.45,0)
+metal = join(_base,_rim,_studs,_clasp) | mat("metal",color="#b49a47",metallic=0.86,roughness=0.32)
+_setting = torus(1,0.10,segs=24,rings=6) | scale(0.29,0.27,0.40) | move(0,0,0.84)
+setting = _setting | mat("setting",color="#3e3421",metallic=0.75,roughness=0.43)
+_gem = icosphere(1,0) | scale(0.24,0.22,0.11) | move(0,0,0.86)
+gem = _gem | mat("gem",color="#56d864",metallic=0.38,roughness=0.19)

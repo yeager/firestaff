@@ -10,9 +10,37 @@ data_root=$(cd "$data_root" && pwd)
 platforms=(pc mac fm-towns amiga)
 files=('Dungeon-Master-II-Skullkeep_DOS_EN.zip' 'Dungeon-Master-II-Skullkeep_Mac_EN (1).zip' 'Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip' 'Dungeon-Master-II-Skullkeep_Amiga_EN.zip')
 hashes=(25247ede4dabb6a71e5dabdfbcd5907d 5cab25f6b975957eae4a203174e7f2a6 027ff3b8ddc2c4c4cdda7ada0b0bc46c 1c940ea95703eaea0ecdf84d17e954b9)
-for file in "${files[@]}"; do
-    [[ -f "$data_root/dm2/$file" ]] || { echo "SKIP: missing original $file"; exit 77; }
+source_paths=()
+for i in 0 2 3; do
+    source_paths[$i]="$data_root/dm2/${files[$i]}"
+    [[ -f "${source_paths[$i]}" ]] || { echo "SKIP: missing original ${files[$i]}"; exit 77; }
 done
+mac_loose_dir="$data_root/dm2/mac-en/Dungeon Master II/DMFiles"
+mac_dungeon_source=""
+if [[ -f "$mac_loose_dir/Graphics.dat" && -f "$mac_loose_dir/Dungeon.dat" ]]; then
+    source_paths[1]="$mac_loose_dir/Graphics.dat"
+    mac_dungeon_source="$mac_loose_dir/Dungeon.dat"
+else
+    source_paths[1]="$data_root/dm2/${files[1]}"
+    [[ -f "${source_paths[1]}" ]] || { echo "SKIP: missing original Macintosh loose pair"; exit 77; }
+fi
+# A BIN/CUE-only ZIP is a disc image, not a directly readable loose-pair
+# fixture. Prefer authenticated extracted DMFiles when present.
+if [[ -z "$mac_dungeon_source" ]] && python3 - "${source_paths[1]}" <<'PY'
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    members = [entry.filename.lower() for entry in archive.infolist()
+               if not entry.is_dir()]
+if members and all(name.endswith((".bin", ".cue")) for name in members):
+    sys.exit(0)
+sys.exit(1)
+PY
+then
+    echo "SKIP: Macintosh archive contains a BIN/CUE disc image, not a loose pair"
+    exit 77
+fi
 scratch_root=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 mkdir -p "$scratch_root"
 scratch=$(mktemp -d "$scratch_root/dm2-loose-owner.XXXXXX")
@@ -28,7 +56,10 @@ cleanup() {
 trap cleanup EXIT
 unset FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS FIRESTAFF_EXIT_AFTER_LAUNCH FIRESTAFF_DATA FIRESTAFF_ORIGINALS_DIR
 before=()
-for i in 0 1 2 3; do before[$i]=$(firestaff_sha256_file "$data_root/dm2/${files[$i]}"); done
+for i in 0 1 2 3; do before[$i]=$(firestaff_sha256_file "${source_paths[$i]}"); done
+if [[ -n "$mac_dungeon_source" ]]; then
+    mac_dungeon_before=$(firestaff_sha256_file "$mac_dungeon_source")
+fi
 
 run_route() {
     local label=$1 platform=$2 selected_root=$3 alias_path=$4 hash=$5 route=$6
@@ -76,7 +107,7 @@ for i in 0 1 2 3; do
     platform=${platforms[$i]}
     selected_root="$scratch/$platform/data"
     mkdir -p "$selected_root"
-    "$stage_probe" "$data_root/dm2/${files[$i]}" "$selected_root" "$i"
+    "$stage_probe" "${source_paths[$i]}" "$selected_root" "$i"
     alias_path="$selected_root/Maze-art.dat"
     for selected in "$selected_root" "$alias_path"; do
         if [[ "$selected" = "$selected_root" ]]; then suffix=directory; else suffix=file; fi
@@ -268,7 +299,10 @@ print("PASS: DM2 menu-selected PC French loose media owns the runtime beside PC 
 PY
 
 for i in 0 1 2 3; do
-    [[ "${before[$i]}" = "$(firestaff_sha256_file "$data_root/dm2/${files[$i]}")" ]]
+    [[ "${before[$i]}" = "$(firestaff_sha256_file "${source_paths[$i]}")" ]]
 done
+if [[ -n "$mac_dungeon_source" ]]; then
+    [[ "$mac_dungeon_before" = "$(firestaff_sha256_file "$mac_dungeon_source")" ]]
+fi
 unset FIRESTAFF_EXIT_AFTER_LAUNCH
 echo 'PASS: original DM2 loose pair directory/file ownership across four platforms'

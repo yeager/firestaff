@@ -1,9 +1,402 @@
+## DOS character-sheet option mask owner
+
+The runtime now owns v1e100c option bits, admits opcode-13 updates only
+for a selected sheet, and clears the bits when selecting a champion,
+following SKWINDOS/dm2byf.cpp:4533-4537. The existing full-frame renderer
+combines these bits with the sound-mode bit. A DOS original-media fixture
+checks both sound modes, all four option bits, retail pressed-picture pixels,
+and the selection reset. The fixture injects the mask directly. Live source
+script scheduling and v1e101c incremental redraw ownership remain open.
+
+## DOS event interpreter character-sheet options
+
+SKWINDOS/dm2bya.cpp:6968-6990 assigns opcode 13 to an option-bit
+update and selected-hero refresh, opcode 14 to the guide, and opcodes
+15/16 to three dialogue parameters. Opcodes 2 and 3 set flags without
+consuming operands. Queue, UI, image, squad, hand, spell and command
+opcodes 4–12 now use their source operand sizes and callbacks. The
+compatibility interpreter now
+consumes their source-sized operands and dispatches the corresponding
+callbacks. The focused input test checks chained operations and the
+no-selected-hero case. Live event-script ownership and matched DOS
+character-sheet presentation remain open.
+
+The interpreter now executes terminal opcodes before clearing its cursor.
+A retained cursor advances across source instruction slices and retries
+a blocked queue or UI instruction. Tests exercise the DOS guide sequence
+at table1d3efd + 0xc0 and the option sequence at +0xb6, including the
+six-tick delay operand. The caller must own scheduling and delay state.
+
+## Experimental DM2 world door leaves
+
+The scene adapter now derives provisional unit-cell leaves for horizontal
+splits and vertical lifts from source-bound door states. The GPU panel pass
+accepts their world centers and normalized image crops and tests against
+scene depth. The offscreen depth fixture checks both opening directions,
+front/rear occlusion and keyed pixels. A mounted DOS door identity is also
+checked with state overrides. The live preview still uses its source-projected
+door compositor. World dimensions, source image reprojection and continuous
+motion need matched original-executable evidence before live adoption.
+
+## Experimental DM2 door panel volume
+
+The opt-in GPU preview can render partially open and closed door panels as beveled, extruded
+meshes with source-selected face textures and PBR lighting. The panel retains
+the V1 visibility mask and source projection. Frames, buttons and destroyed doors still use the indexed display pass. Enable
+`FIRESTAFF_DM2_V2_GPU_DOOR_VOLUME=1` alongside the experimental GPU preview.
+A DOS map-7 GPU readback exercises both modes and a creature in the same frame.
+A DOS map-2 fixture checks states 1 through 4 with source-batch readback and
+separate isolated panel lighting readback. Mesh tests check bounds, UVs and
+normals. World-space placement, physical frames and continuous opening motion
+remain unverified.
+
+## Experimental DM2 door display pass
+
+The opt-in GPU preview can now draw source-bound door panels, frames and
+buttons for eligible indoor frames. It clips source texels against the accepted
+V1 frame to preserve nearer scenery. The mounted DOS door fixture exercises
+GPU readback and checks the visible door pixels against V1. This is a
+screen-space source display pass. A DOS map-7 fixture also verifies combined GPU door and creature passes
+with readback before and after the creature draw. Physical door meshes and
+matched original-executable captures remain open.
+
+## DOS fatal menu source layout
+
+The DOS party-wipe menu now draws into the source viewport using GDAT palette,
+font and expanded rectangles, including the no-picture background path in
+SKWINDOS/dm2byg.cpp:4409-4540. Pointer choices use the source text rectangles.
+The authentic DOS SKSAVE in-memory lethal fixture checks background and glyph
+pixels and the Quit pointer route. Natural lethal gameplay, hover and fade
+behavior, and a matched original-executable frame remain unverified.
+The same fixture checks that clicking outside the menu is ignored and that
+Restart without a selected save exits without advancing the dead party.
+
+## Pending wounds on defeated heroes
+
+The read-only source hero receipt now exposes pending damage separately from
+the displayed wound. An in-memory DOS SKSAVE fixture seeds a defeated hero
+with a pending wound and a living companion. The next live tick clears the
+pending wound and preserves the displayed wound without a party wipe.
+This verifies the clear-before-HP-check order in SKWINDOS/dm2bya.cpp:3037-3041.
+Natural revival and matched executable timing remain unverified.
+
+## HMP subtrack end boundary
+
+The HMP inspector now stops at each end-of-track meta event, ignoring
+remaining chunk bytes. WildMidi's src/f_hmp.c end-of-chunk handling provides
+an independent format reference. A synthetic padded subtrack regression and
+the local DOS GDAT inspection pass. This does not enable music playback.
+A diagnostic pass over the retail corpus found nonstandard controller values
+in all 30 streams. Their device and branch semantics remain unresolved.
+
+## DM2 DOS sound option output levels
+
+SKWINDOS R_5BFB and SKULLWIN DM2_SOUND3 assign separate SFX and music levels.
+Restoring a session and changing the DOS dialog now update the runtime SFX
+queue level and the music backend gain. Host music volume remains independent.
+The authentic DOS M11 regression clicks both controls and checks composed
+music gain at two host volumes. The SFX backend now applies the source level using SKULLWIN/c_sfx.cpp's
+gain formula after spatial attenuation. The regression checks gain arithmetic.
+Audible output and source music stop/restart behavior remain unverified.
+
+## DM2 DOS restored character-sheet mode icon
+
+SKProject `c_savegame.cpp:859-860` unpacks `w_28` into option modes
+`v1d26a0/2`; `dm2bye.cpp:955-1015` presses the first CHARSHEET option when
+both modes are zero. Firestaff now carries those two modes through the
+GAME_LOAD candidate and runtime and selects GDAT image `0x12` or `0x11`
+accordingly. An authentic DOS SKSAVE1 in-memory fixture verifies the saved
+mode decode and compares normal and pressed retail icon pixels after separate
+candidate commits. It does not prove a natural mode change, opcode-13 option
+flags, or a matched original-executable frame.
+
+## DM2 DOS New Game wall-ornament phase parity at map 0 (1,3,N)
+
+The DOS WALL_GFX selector now advances four image fields per animation frame,
+matching `SKWINDOS/dm2byf.cpp:3690-3783`'s summary high-byte and side/front
+field offsets. Firestaff previously selected a full cyan machine front image
+for a cave side wall every four ticks. A matched local DOS executable capture
+at map 0 `(1,3,N)` stayed stable over 20 idle seconds apart from three pixels;
+the pre-fix Firestaff frame changed 13,066 viewport pixels in one tick. The
+new authentic-media four-phase regression passes with nine differing pixels
+total across phases 1–3. The existing wall-ornament material gate and full
+DOS New Game gate pass. This verifies the reported pose and phase sequence,
+not every wall graphic or later dungeon scene.
+
+A follow-up original-media regression walks five normal forward inputs from
+New Game `(1,8,N)` to `(1,3,N)`, checks all five accepted viewport frames,
+then samples four idle phases. Both the walked and direct-pose paths change
+only nine viewport RGB pixels total across those phases. This closes the
+movement-route gap for this exact pose; it does not identify the later
+photographed foreground fragments or establish all-pose visual parity.
+
+The authenticated FM Towns New Game path also walks the five normal inputs
+from `(1,8,N)` to `(1,3,N)` and samples four indexed viewport phases. Its
+largest phase difference is 113 of 30,464 pixels, below the focused test's
+512-pixel large-flash gate. This covers the installed FM Towns edition's
+early corridor in Firestaff, not an aligned original-executable comparison
+or palette changes outside the indexed viewport.
+
+## DM2 physical Escape stays in the tested dungeons
+
+The physical Escape key no longer invokes Firestaff's Return to Launcher
+action during active DM2 gameplay. An open character sheet still receives
+Back, and the explicit host Back command still returns to the launcher. An
+authentic DOS New Game CLI regression proves Escape followed by a forward
+step remains in the same live session; the DOS return-to-menu rescan passes
+with explicit Back. A separate normal SDL event-loop regression sends the
+same key sequence after the DOS intro and verifies the party reaches
+`(1,7,N)` while DM2 stays active. The DOS source's exact Escape event
+mapping remains unverified.
+
+The normal SDL regression also clicks the authenticated DOS portrait
+rectangle at `(1,1)` to open CHARSHEET, presses Escape to close it, moves
+forward to `(1,7,N)`, and then presses Escape again in the dungeon in the
+same session. This covers the two adjacent physical-key contexts in one
+original-media run, not the original executable's precise key mapping.
+
+The bare `--game dm2` AUTO route selects the authenticated FM Towns media
+from this machine's complete local corpus. Its normal SDL loop now also
+checks Escape followed by a forward step after the source title and New Game;
+the party remains active at `(1,7,N)`. This covers the reported direct CLI
+launch shape; Amiga and Macintosh Escape routes remain unverified.
+
+## DM2 DOS already defeated hero wound consumption
+
+The live pending-damage pass now clears a queued wound for a hero whose HP
+is already zero. This follows `SKWINDOS/dm2bya.cpp:3037-3041`, which clears
+`v1e0bb0` before reading the hero HP. The original-media startup damage gate
+passes after the change; it exercises surviving heroes, so a direct dead-hero
+runtime fixture remains open in TODO-dm2.md. Lethal defeat itself is still
+unimplemented.
+
+## DM2 V2 viewport destination and presentation hook
+
+The opt-in live GPU renderer now retains one owned CPU wall batch across
+accepted DM2 frames. A V1 same-frame identity query validates current panel
+pixels and local palettes without copying them; the cache also compares the
+map token, plan, selected crop/geometry, full RGB8 palette and color key.
+The DOS New Game fixture proves that 11 wall snapshot allocations are reused
+on the next accepted frame, and that RGB palette and color-key changes rebuild
+the batch while a stale frame is rejected. The default-off build and focused
+GPU CLI test pass, as does the full DM2 New Game original-media gate. The X11
+tick-100 New Game screenshot is byte-identical to the prior uncached capture
+(64,000/64,000 RGB pixels). Full frame-time improvement
+has not been measured, and the 11 GPU panel draw passes remain.
+The optional `--v2-live-wall-batch-bench-only` authentic-DOS diagnostic repeats
+the same accepted wall frame 200 times. Four local runs took 23.54–24.11 ms
+uncached and 7.11–7.13 ms with the owned CPU batch reused. This measures the
+CPU capture transaction
+only; it excludes GPU texture comparison, draw passes and full-frame timing.
+
+The offscreen GPU M11 viewport regression now recreates the SDL renderer
+after a presented preview frame, then queues and presents a new scene on the
+new renderer. It checks an unchanged pixel outside RECT_7 and a wall pixel
+inside it. This verifies preview resource reinitialization in that offscreen
+path; a renderer restart during live gameplay and gameplay parity remain open.
+The same synthetic recreation test passed with `SDL_VIDEODRIVER=x11` and the
+GPU renderer. An authentic DOS New Game X11 launch reached map 0 `(1,8,N)`
+at tick 100, logged an active opt-in preview and wrote a 320x200 renderer
+capture; the existing real-media GPU CLI regression also passed. These checks
+do not include an in-game renderer recreation or matched DOS executable frame.
+
+The accepted DOS New Game wall frame can now copy each consumed wall panel
+into a V2-owned buffer. The same-frame API checks frame generation, map token,
+palette, wall-plan identity, selected source cell, bounded decoded pixels and
+the source crop/destination receipt. An original-media test copied all 11
+consumed panels and rejected a tampered or stale frame receipt. Each panel
+can also expand into owned RGBA pixels using the current indexed RGB palette,
+local IMG3 palette and raw source color key. The same DOS test checks every
+expanded pixel. This proves the panel material handoff, not a 3D face
+projection. The optional SDL GPU path now uploads an owned wall RGBA snapshot
+to an sRGB sampled texture through the same bounded transfer as door images.
+An accepted DOS New Game wall test frees its V1 command copy before upload,
+then downloads the GPU texture and compares every byte with the owned
+snapshot. The existing authentic and synthetic door upload tests, the live
+GPU preview, and full New Game regression pass locally. An opt-in wall-panel
+pass now uses integer texel fetch for the accepted crop, destination rectangle
+and mirror flags. A DOS New Game test renders all 11 accepted panels
+individually, downloads each 224x136 target and compares every pixel with the
+source crop/mirror formula, including transparent pixels and the clear region.
+The first panel is also rendered after freeing its V1 copy. A second DOS
+New Game test retains all 11 owned snapshots, frees the V1 copy and draws
+them in SKProject's far-to-near wall order. Its GPU readback matches an
+independent CPU wall-only composite at every pixel, including overlapping
+panels with different colors. This verifies screen-space wall sampling and
+wall-only composition. Binding the material to a projected 3D wall face,
+the interleaved object/nearer-wall redraw order, depth,
+normal/roughness maps and matched original-executable frames remain open.
+The V2 live wall-batch API can now capture all accepted panels into one owned,
+source-ordered transaction. A DOS New Game test verifies its 11-panel mask,
+frame identity, increasing SKProject draw passes, unchanged RGBA content after
+the next V1 frame, and rejection of a tampered or stale receipt. A separate
+offscreen test hands that production batch to the GPU wall-only compositor
+after the V1 frame advances and matches the CPU pixel oracle. The batch is
+not yet consumed by the live preview renderer; it does not change gameplay
+or resolve the photographed dungeon artifacts.
+The normal `FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=OFF` DM2 V2 library also
+builds locally with the packaged dependencies; the GPU uploader remains in
+the opt-in library.
+
+An experimental M11 route now embeds the prototype scene shaders, captures
+the read-only live scene after an accepted DM2 V1 frame and submits its mesh
+through the retained GPU owner before normal indexed presentation. An explicit
+environment flag and V2.1 mode gate this development preview. The normal
+path retains V1 gameplay, dungeon pixels and HUD; unsupported renderers fall
+back to it. The offscreen GPU test exercises the embedded shader queue and
+one-frame composition; the DOS New Game original-media regression still
+passes. A software-renderer fallback check and a separate experimental-option-off
+build and viewport test also pass.
+An original-media DOS CLI probe now reaches the first accepted New Game runtime
+frame at map 0 (1,8,N) and confirms the GPU preview became active; the same
+probe on SDL software reaches runtime without activating it. A real-window
+capture and visual parity are not established. The on-demand screenshot path
+now reads SDL's presented output for this preview. A local paired DOS New
+Game capture differed in 30,085 of 30,464 viewport pixels between GPU and
+software while retaining the source HUD, and the CLI regression requires at
+least 1,000 viewport pixel differences. This verifies the overlay reaches
+captured output, not that its geometry matches DOS.
+The optional GPU scene now clears uncovered pixels to transparent and its
+same-device wrapper alpha-blends over the accepted indexed V1 frame. The
+offscreen test checks a retained V1 pixel inside RECT_7 while a 3D cube is
+drawn. A subsequent DOS New Game paired capture retained 6,685 of 30,464
+viewport pixels exactly and changed 23,779; a local visual inspection shows
+source cave art around the provisional 3D cubes. This proves composition,
+not geometric or material parity.
+The optional mesh draw now omits the camera cell and cells behind it; the
+camera-cell cube had crossed the near plane and covered the left cave wall
+with a large flat face. A fresh same-command DOS New Game pair retained 14,947 of
+30,464 V1 viewport pixels exactly, up from 6,685 before the draw change;
+pixels outside RECT_7 were identical. The offscreen GPU test checks that a
+camera-cell cube leaves the indexed view visible while a forward cube still
+draws. This removes one provisional geometry artifact, not the remaining
+flat cubes or the user's later photographed dungeon fragments.
+
+An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
+SDL GPU device, wraps its color target without CPU readback and presents it
+once through the dungeon rectangle. The offscreen run exercised the GPU
+renderer rather than taking its skip path; boundary, HUD and one-shot checks
+passed. The optional frame owner retains the scene, sampler-capable target
+and wrapper on that device and releases them before renderer shutdown. This
+proves same-device texture interoperability and resource ordering in the
+test path.
+
+The optional live scene captures the mounted `RECT_7` identity and hash without
+retaining its borrowed pixel pointer. A DOS New Game original-media check
+matches its 224x136 rectangle at (0,40) and the mounted receipt hashes. M11
+can present a same-renderer SDL texture over that rectangle for one frame;
+an offscreen test confirms viewport pixels, HUD exclusion, unchanged indexed
+framebuffer and one-shot consumption. The full DOS M11 New Game test and
+mounted DOS GPU door material/render tests pass locally. This establishes a
+composition boundary, not a playable V2 GPU dungeon.
+
+## FM Towns sleeping-squad live frame verification
+
+The FM Towns M11 New Game original-media test passes its live sleep/wake
+overlay check with the local retail archive. It verifies source-mask pixels,
+preserved pixels and an admitted runtime frame. The first unconfigured run
+skipped; the configured original-media run passed. This does not establish
+an aligned original-executable frame match.
+
+## Macintosh inventory and held-chest icons
+
+The inventory and held-chest paths now use the shared source icon blitter
+with Macintosh C4 local and C8 direct color indices. Focused source-slice
+raster and data-free tests passed. Full original-media M11 integration and
+normal Macintosh item-survey parity remain open.
+
+## Macintosh high-bit inventory handle
+
+The retail Mac map-24 pickup has record handle `0xa01d`, whose upper bits
+encode orientation. The runtime previously treated its signed 16-bit value
+as an empty inventory slot, breaking the public slot swap and item picture.
+Only `0xffff` is now treated as empty by the source inventory getter,
+snapshot copy and icon lookup. The original-media M11 test moves the retail
+item into slot 4 and back through pointer clicks, verifies the session
+snapshot, and compares 90 opaque icon pixels with the authenticated Mac
+GDAT image and palette. This proves that C4 case and transaction, not the
+other slot/item variants or a matched original-executable frame.
+
+The generic source click-slot adapter previously rejected the same valid
+handle because its signed `i16` representation is negative. SKProject
+`SKULLWIN/c_events.cpp:45-120` compares item links with `0xffff`; the
+adapter now does likewise in item-fit, take-object and equip callbacks.
+Using the original Mac item-fit table, the M11 test admits slot 13, places
+`0xa01d` through the source helper, and takes it back with no lost handle.
+This verifies the helper transaction, not the Macintosh UI route or a
+matched original-executable input trace.
+
+## DOS potion fixture owner correction
+
+The corrected SKSAVE2.BAK decode places the original empty-flask record
+`0x2000` in hero 0's hand slot 0, not hero 1's slot 9. Twelve private
+candidate potion tests now verify that owner before moving the unchanged
+retail record into the cursor. All twelve focused DOS original-media tests
+pass, covering ability, HP/injury, stamina/mana, aura, water, antidote,
+empty-flask rejection, item fit and M11 mouth routing. The fixture edits
+do not establish natural potion acquisition or original-executable timing.
+
+## DOS oriented empty-flask spell
+
+SKProject `SKWINSPX/v5/skgdtqdb.cpp:1511-1535` finds an empty DB8 flask
+through the orientation-masked record handle; `skevents.cpp:2371-2402`
+turns that record into a potion. The runtime class-2 callback previously
+passed a null receipt to a query that requires one, so spell casting could
+not identify even an ordinary empty flask. It now supplies the receipt and
+checks its validity. Potion admission and transformation treat only `0xffff`
+as an empty hand, preserving oriented handles.
+
+A private candidate derived from retail DOS SKSAVE2.BAK boosts spell resources
+in memory. The test casts YA YA BRO with both the original `0x2000` possession
+handle and an oriented `0xa000` handle in separate candidates. Both casts
+spend mana and RNG, clear runes, retain their handles in inventory and the
+session snapshot, and change the original DB8 record's class-2 value and
+bytes. The source `DM2_REMOVE_POSSESSION` / `DM2_EQUIP_ITEM_TO_HAND` sequence
+also runs before and after the record change. The retail flask weighs 1 and
+the source-encoded potion weighs 3; both fixture cases recompute the hero's
+equipped load from the authenticated inventory and update it from 232 to 194.
+SKProject `skevents.cpp:2393-2396` narrows the power byte and ORs it into
+the DB8 word after setting the item type. The original DOS record becomes
+`1e 0c` at bytes 2–3. A separate private candidate sets the record's high
+flag and verifies that the cast retains it as `1e 8c`. The old overwrite
+lost both the potion class and the flag.
+The private fixture clears the saved cursor item, and the original saved load
+does not equal the equipped-record sum. This is a source-weight-walk
+postcondition, not a 1-point saved-load delta.
+The existing no-flask failure, DOS spell flow, DOS New Game, and Mac
+inventory original-media tests also pass. This does not prove a natural
+campaign cast, Macintosh spell behavior, or original-executable parity.
+
 ## DOS character-sheet option pictures
 
 The inventory panel now draws the five source GDAT option pictures in
 their normal state and suppresses the three source-hidden options while
 a recruit is pending. Original DOS image and rectangle checks passed.
-The full M11 original-media frame test remains open.
+The current linked DOS M11 New Game original-media test passes its five
+normal-option pixel checks. Recruit-pending suppression, pressed-state
+transitions and an original-executable matched frame remain open.
+
+## DOS character-sheet Sleep and Wake pointer route
+
+The source DOS inventory rectangle `0x8234` now dispatches Sleep, closes
+CHARSHEET and sets the runtime sleeping state. The source sleep-view
+rectangle `0x0007` wakes the party on a left viewport click; its full-screen
+right-button row also wakes from outside the viewport. The sleep input owner
+now runs before ordinary status and panel controls.
+SKWINSPX v4 `skuievnt.cpp:900-923` defines the transition and v5
+`uiinput.cpp:459-485` guards Sleep during recruitment. The linked DOS New
+Game original-media test opens CHARSHEET, clicks Sleep, draws an admitted
+sleeping frame, checks left and right Wake clicks, and draws admitted awake
+frames. It passes
+locally. Other option modes and an original-executable same-scene comparison
+remain open in TODO-dm2.md.
+The same authentic DOS New Game test now samples both spell and leader icon
+RAW4 rectangles in awake and sleeping frames. Outside the full squad overlay,
+each icon has more than five visible colored pixels changed to source black
+at the group-11 gray-checker phase and more than five colored pixels preserved
+at the opposite phase. Later right-panel passes repaint some pixels inside
+those rectangles, so this is a bounded visible-state check, not a complete
+icon or original-executable frame match.
 
 ## DOS inventory champion name
 
@@ -129,6 +522,23 @@ consumed teleporter receipt from map 26 `(2,4,N)` and no receipt for the
 invisible tile at map 41 `(6,23,N)`. The M11 original-media regression covers
 both poses. Masked cells retain their previous rendering path, and complete
 original-frame pixel parity remains open.
+
+The DOS source-effect tile now remaps its image-local PAL16 with the
+authenticated viewport `c_light` level before the packed teleporter blit,
+matching SKProject `SKWINDOS/dm2bya.cpp:3476-3491,3720-3724`. A focused
+New Game original-media regression mounts the retail effect image and dt07
+action table, then draws the same texture with controlled light levels zero
+and five. Every changed destination index matches the source palette remap;
+the test fails against the previous renderer. This verifies the nonzero-light
+palette path, not an original-executable frame or the reported cyan artifact.
+
+An authentic DOS New Game map-41 `(6,23,N)` outdoor frame now passes the M11
+presentation gate. Its source sky and ground GDAT planes, HUD and zero
+fallbacks were already present, but the shared full-frame gate incorrectly
+required the indoor floor/ceiling local-palette consumption counter. The
+focused map-41 real-media test asserts the outdoor plane receipts and
+accepted frame; it fails against the previous gate. This does not verify
+the later map-24 floor-pile click or outdoor original-frame pixels.
 
 ## DM2 DOS eye skill and ability labels (2026-12-18)
 
@@ -1782,7 +2192,47 @@ platforms, plus full class-by-class bar coverage, remain open. Source references
 SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 `c_rect.cpp:640-682`.
 
-## DM2 DOS push/pull delayed transaction fixture (2026-12-19)
+## DOS New Game push/pull body transaction (2026-12-22)
+
+A DOS New Game original-media test mounts an existing DB4 type-22 body at
+map 11 `(8,10)`, changes only the party pose in memory to `(7,10,E)`, and
+finds an opaque center-zone C080 hit. The retail arrow-5 pointer and click
+move the body to `(8,9)` and the party into `(8,10)` after one runtime tick.
+The test checks reduced hero stamina, complete decoded/raw source and
+destination tile-chain mirrors, and conservation of all handles across the
+two cells. In the same pose, arrows 0–4 are blocked at preview without moving
+the party or body or changing hero-0 stamina. It passed against the local DOS
+English ZIP.
+This verifies the tested live transaction, not a natural campaign route,
+original-executable timing, other arrows or full push/pull parity.
+
+A separate DOS New Game fixture uses mounted DB4 `0x1113` at map 3 `(19,7)`.
+From an in-memory party pose `(18,7,E)`, an opaque center click and retail
+arrow 2 execute SKProject's command-4 pull path
+(`SKWINSPX/src/v5/skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`, 467–581).
+After one runtime tick the body occupies the party's old cell `(18,7)` and
+the party stands at `(18,8)`. Hero-0 stamina decreases; both decoded/raw
+tile chains agree and the set of handles in the two cells is conserved.
+The focused local DOS English original-media test passed. This does not
+establish a natural campaign route or original-executable timing.
+
+A third New Game fixture uses mounted type-7 DB4 `0x1080` (source AI weight
+95) on map 20 `(8,4)`. It moves only the party pose to `(8,5,N)` and leaves
+the retail hero stats and RNG seed unchanged. The opaque center click and
+arrow 2 fail the lift immediately: the body and party stay in place, hero-0
+stamina falls by five, the source RNG advances, and the two tile chains retain
+all their handles. The focused DOS English original-media test passed.
+This verifies the tested natural-stat failure outcome, not the DOS
+executable's exact RNG value or audible failed-lift sound.
+
+## Historical DOS push/pull fixture (invalidated 2026-12-22)
+
+The corrected DOS SKSAVE0 decoder has an end marker at map 11 `(7,10)`;
+there is no DB4 body there. The push/pull assertions below came from the
+earlier invalid save decode and are **not current verification evidence**.
+The related original-media CTests now skip when that body is absent. A new
+fixture must use an authenticated present creature and a center-zone
+viewport click before its remaining paths can be called verified again.
 
 An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
 retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
@@ -1810,7 +2260,7 @@ each eligible living hero, clamped to zero. The unchanged-save baseline test
 still verifies the successful arrow-1 move. This fixture does not establish
 an unchanged-retail-seed failure rate or full RNG parity.
 
-## DM2 DOS push/pull two-cell chain ownership (2026-12-20)
+## Historical DOS push/pull two-cell chain checks (invalidated 2026-12-22)
 
 The authentic SKSAVE0 push arrow 1 and pull arrows 3 and 4 check the source
 and destination tile chains before and after their eight-tick moves. Starting
@@ -1821,11 +2271,11 @@ contains both terminal forms. The DB4 handle leaves the source and enters the
 destination, and the complete set of handles in those two cells is conserved.
 An in-memory nonterminal link mismatch is rejected, and the original bytes
 are restored before the click.
-The three successful arrow tests pass with their expanded chain checks.
+The three arrow tests passed historically with their expanded chain checks.
 This does not prove other cells, save/reload persistence or a successful
 source command 4 pull (arrow 2).
 
-## DM2 DOS push/pull Aura of Speed immediate move (2026-12-20)
+## Historical DOS push/pull Aura of Speed fixture (invalidated 2026-12-22)
 
 An isolated authentic SKSAVE0 fixture raises one hero's spell skill and mana
 only in memory, then casts Aura of Speed through the committed runtime spell
@@ -1856,6 +2306,33 @@ and learned skill 5 each gain 20 XP. This proves one retail-stat hit under
 the stated fixture conditions, not continuous campaign input or complete
 combat parity.
 
+## DM2 DOS public-route retail WIELD hit (2026-12-22)
+
+An authentic SKSAVE1.dat Resume test starts at map 11 `(15,10,2)` with the
+saved hero stats, equipment, RNG and party pose unchanged. Public movement
+goes north once and west ten times to `(5,9)`, then turns south to face the
+saved DB4 `0x1003` at `(5,10)`. Hero 0's WIELD command hits for two pending
+damage; aggregate skill 0 XP rises from 21728 to 21730. The creature has
+160 HP before the hit. DOS `SKW_ATTACK_CREATURE` passes the creature cell to
+CAII allocation, which queues its first think timer. The runtime WIELD
+bridge had passed the party cell instead, leaving the new CAII slot without
+a timer. After correcting that handoff, one natural think tick changes HP
+to 158 and clears pending damage, with no test-only timer scheduling. All
+four DOS WIELD original-media tests pass locally. This proves the continuous
+saved-party route and its damage/XP postconditions; original-executable
+input timing and full combat parity remain open.
+
+## DM2 source timer due-tick refresh (2026-12-22)
+
+The bounded DM2 timer queue can now refresh a live ticket's map and due tick
+and reinsert it in source comparison order without changing its ticket or
+source slot. SKProject `SKWINSPX/src/v5/sktimer.cpp::DM2_timer_3a15_05f7`
+(284–290) re-heaps the changed timer after the hero-damage extension. The
+focused timeline test verifies both later and earlier due ticks, stable
+identity, dispatch order and fail-closed invalid inputs. This is queue
+infrastructure; it does not yet apply pending hero damage or draw its HUD
+indicator.
+
 ## DM2 DOS wall creature generator (2026-12-19)
 
 DOS `SKWINDOS/dm2bya.cpp:5925-5943` dispatches wall DB3 type `0x2e` to
@@ -1877,6 +2354,11 @@ bits after a left shift, whereas DOS `SKWINDOS/dm2bya.cpp:5606-5633`
 extracts from a 16-bit word. Explicit right-shift masks correct the action
 and continuation fields. The authenticated SKSAVE0 fixture checks the relay
 and tick-generator records before dispatch; original data is untouched.
+On the current authenticated DOS archive, the live map-1 control words are
+`0x03a4` for the wall generator and `0x0084` for both the relay and tick
+generator. The original-media test previously required versions with bit 2
+cleared, so it stopped before dispatch. After correcting those exact record
+checks, the relay-to-creature timer-chain test passes again.
 The player's natural trigger remains unverified.
 
 ## DM2 DOS floor party-move actuator (2026-12-19)
@@ -2160,13 +2642,28 @@ path when the source sample resolves. The original-media New Game test checks
 one request per successful food or charged-water event. It does not prove
 queue acceptance, audible playback or that every edition binds this sound.
 
+SKProject `SKWINDOS/src/c_sfx.cpp:345-373` passes GEN1/GEN2 sound
+arguments as category, field, index when searching the source sound table.
+Firestaff stores GDAT rows as category, index, field, so the GEN adapters now
+swap the final two values at lookup. The focused queue test covers both GEN
+paths; the original DOS GDAT test resolves the retail food/water fallback
+`(0x16, 0xfe, 0x83)` through GEN2. A live New Game diagnostic observed a
+mouth request reaching the playback backend on maps 8, 11 and 24, with one
+voice accepted and no backend-unavailable flag. This is not a recorded
+speaker-output comparison or cross-platform proof.
+The original-media SDL dummy-driver regression now carries that retail
+fallback through source-order GEN2, queue playback and SDL voice start in
+one process. It proves backend admission for this sample, not acoustic output.
+
 ## DM2 push/pull failed-lift sound timing (2026-12-19)
 
 SKProject `SKWINSPX/src/v5/skevents.cpp:614` requests the living hero's
 failed-lift sound with a one-tick delay, priority `0x69` and volume `0xc8`.
 The runtime now passes those values in the compatibility queue's parameter
-order. The authentic DOS push/pull regressions continue to check party,
-creature and stamina outcomes. They do not prove audible sound playback.
+order. The previous DOS push/pull fixture is invalidated as described above;
+the separate New Game map-20 fixture now verifies its party, creature and
+stamina failure outcome from an in-memory pose.
+The focused sound-argument test does not prove audible playback.
 
 ## DM2 wall and thrown-item sound arguments (2026-12-19)
 
@@ -2198,6 +2695,9 @@ map-22 `(7,5)` ornament. It verifies activation and the sound request's
 category, decoration, delay, priority and volume. The saved audible-map
 owner rejects this test pose, so this test does not prove queue acceptance,
 timer execution or audible playback.
+The three ornate call sites now pass SKProject's class tuple to the queue
+wrapper in the correct order. The focused real-media map-gate test and
+sound-queue unit test pass; neither verifies audible sample playback.
 
 ## DM2 DOS unnamed save item rendering (2026-12-19)
 
@@ -2255,8 +2755,10 @@ rendering and releases them on normal and early-return paths.
 An original DOS NEW GAME test selects a passable map-41 pose, enters the
 original party teleporter to map 24, then walks west through normal runtime
 movement. At `(5,1)`, `(4,1)` and `(3,1)`, M11 accepts frames with 86 item
-materials and no blocked draws. From `(3,1)`, an M11 pointer click picks up
-original DB8 `0x201e` into the cursor. This proves that test-selected
+materials and no blocked draws. The crowd of visible objects hides the target
+from `(3,1,W)`; one further west step and two turns reach `(2,1,E)`, where
+an M11 pointer click picks up original DB8 `0x201e` into the cursor. This
+proves that test-selected
 navigation and pickup path. The test selects hero 0's action hand through its
 source-positioned M11 pointer event, opens the inventory panel through M11
 input, and uses the original M11 mouth event to consume that source-kind-8
@@ -3373,3 +3875,817 @@ shared sheet pass. Macintosh C8 metadata now retains direct color indices.
 Original-media probes of the source glyph compositor passed on Mac EN/FR,
 Amiga EN, Towns EN/JA and DOS EN. Full M11 Amiga and Mac pixel regressions
 are present but remain unverified in a complete original-media run.
+
+## DOS New Game emulator recapture (2026-12-22)
+
+A focused DOS English New Game original-media regression compares complete
+320×200 frames drawn into a reused host framebuffer with the same frames
+drawn into a cleared framebuffer, without advancing source ticks. It checks
+map-0 corridor machine poses `(1,5,N)` to `(1,4,N)`, then map-3 `(18,7,E)`
+and map-20 `(8,5,N)` creature scenes. All three next frames match byte for
+byte. This excludes retained host framebuffer pixels in these transitions;
+it does not identify or fix the photographed later cave artifacts.
+
+A local DOSBox-X 2026.08.02 run on an isolated X display followed the
+recorded New Game route from the authenticated DOS English archive. Four
+cursor-free host captures passed the scaffold's raw-frame health check; the
+first live cave frame reproduced the earlier local original-executable PNG
+byte for byte (SHA-256 `0286e5b35b8a44ce4487075bafbcc1e6d4a55faa57075ee9e86b97eb31a1ee76`).
+The SKULLWIN source-lock gate passed when given the local source tree.
+A current-build Firestaff scratch walk from map 0 `(1,8,N)` to `(1,1,N)`
+and the original capture have the same apparent starting corridor shape.
+Their first 224x136 viewport crops share 14,041 exact RGB pixels and have
+97.5% overlap in nonblack pixel masks. The original host capture is scaled
+from an SDL window, and the original executable pose and tick were not
+instrumented; these numbers are a visual diagnostic, not pixel parity.
+Neither starting crop contains the photographed large cyan machine.
+
+The local pcrecomp LE frontend parsed that same staged `SKULL.EXE` without
+changing it: two objects, 105 pages, 11,010 applied fixups and 483
+fixup-derived code pointers. Its x86-32 disassembler recovered 3,976
+candidate functions and 97.9% of the executable code range. The rewrapped
+PE, function catalog and capture frames stayed in task-local scratch. This
+proves analysis-tool coverage, not the identity or behavior of any specific
+viewport draw routine.
+
+## DOS Spell Reflector cloud lifecycle
+
+The retail DOS SKSAVE1 hero casts Spell Reflector (`YA ZO BRO ROS`), creating
+DB15 subtype `0x0e` at the party tile and a type `0x19` expiry timer at
+`max(2, cast_power)/2` ticks. The original-media test verifies creation,
+mana debit, survival before expiry, timer dispatch and removal at expiry.
+`SKWINDOS/dm2bye.cpp:4291,618-629` supplies the creation and sound arguments;
+`SKWINDOS/dm2byf.cpp:5059+` supplies the one-shot expiry. The test exposed
+two shared ownership defects: a restored CAII index could cancel an unrelated
+new timer ticket, and a dynamic DB15 slot could be confused with a stale raw
+archive record at the same index. The adjacent CAII and cloud unit tests pass.
+This establishes one DOS saved-session lifecycle, not parity on other editions.
+
+## DOS new missile first movement
+
+`SKWINDOS/dm2bye.cpp:3652-3695` handles timer `0x1d` as a first movement:
+it skips launch-cell collision and energy depletion, changes the continuation
+to `0x1e`, and moves the missile. Firestaff now applies the same first-step
+condition. The authentic DOS `SKSAVE3.bak` world with an in-memory DB14
+missile appended to the original creature's map 34 `(5,4)` tile passes the
+focused test: the first tick leaves that DB4 creature's HP and pending damage
+unchanged, moves the missile to `(5,5)` and retains both energy bytes at 9;
+the next tick moves it to `(5,6)` with both bytes reduced to 1. The reflector
+and saved Fireball regressions also pass. A second run starts at energy 8,
+equal to the step cost: it survives `0x1d` at `(5,5)` with energy unchanged,
+then the `0x1e` tick removes its timer and leaves an end marker in that tile.
+This proves these constructed DOS-world paths, not a naturally
+fired missile or executable-level parity. pcrecomp's function catalog has
+not identified a corresponding original executable routine.
+
+## DOS Spell Reflector missile bounce
+
+`SKWINDOS/dm2bye.cpp:3712-3773` checks the next tile's DB15 subtype
+`0x0e` before moving a DB14 missile. It reverses the timer's travel
+direction, keeps the missile on its source tile, rotates its ObjectID and
+queues the next step. The live owner now follows this path and admits signed
+ObjectIDs and an empty destination root. It also retains the forward-step
+coordinates and source ObjectID rotation for the following ordinary move.
+The authentic DOS SKSAVE3.bak fixture casts a reflector at map 34 `(5,4)`
+and a Fireball from `(5,5)`. It verifies the reversal, record-chain handle,
+energy survival, unchanged creature HP/pending damage, the next step to
+`(5,6)` and its pool/raw tile-chain mirror. The fixture strengthens one
+hero's stats and repositions the party in memory; it is not a matched
+original-executable trace or cross-platform parity proof.
+
+## DOS GEN2 sound caller argument audit
+
+`SKWINDOS/src/c_sfx.cpp:337-343` fixes class2 and conditionally selects
+class3. It passes the trailing GEN2 words to GEN1 as delay mode, priority,
+volume; the wrapper and GAME_LOAD adapter now follow that order. A caller
+audit against `dm2bya.cpp:4402,5549`, `dm2bye.cpp:628,3489`,
+`dm2byf.cpp:1621,5121,5232,7239` and `dm2byc.cpp:491` corrected the
+class/subtype and trailing argument order for reflector and ordinary cloud,
+ornate, wall, failed-lift hero, shooter, merchant and consumption requests.
+The focused sound-wrapper test, DOS ornate queue test, retail Spell
+Reflector cloud test, GAME_LOAD startup gate and M11 New Game test pass
+locally. DOS cursor food, cursor water and potion water original-media tests
+also pass. These checks cover
+request construction and selected gates; they do not prove audible playback
+or every caller in a live source state.
+
+The DOS-English SKSAVE0 map-22 ornate animator regression now places the
+party in memory at the authentic animator tile `(7,5)`. The source-ordered
+request has delay one, reaches the positional queue, and is not rejected by
+the audible-map gate. The fixture does not establish backend playback or a
+natural route to that pose.
+## DOS party transition sound-map ownership
+
+`SKWINDOS/src/c_sfx.cpp:161-164` admits delayed sound only on the source
+audible map or its alternate teleporter map. `SKWINSPX/src/v5/skmap.cpp::
+DM2_CHANGE_CURRENT_MAP_TO` (366-384) refreshes the audible map from the party
+map. The runtime previously retained its New Game sound maps after a party
+transition. Party-map changes now refresh the current and audible sound maps;
+timer handlers that temporarily select another record map do not use that
+path. The authentic DOS New Game pit/stairs test passes and asserts both maps
+equal the destination after each committed transition. The alternate
+teleporter map, delayed queue admission and actual playback require separate
+verification.
+
+2026-12-22 DM2 DOS New Game wall-ornament IMG9 palette lighting: At the
+walked map-0 `(2,4,north)` pose, the front and right machine displays are
+WALL_GFX/91 ornaments. SKProject `SKWINDOS/dm2byf.cpp:3798-3806` feeds the
+distance to `SKW_QUERY_TEMP_PICST`; `dm2bya.cpp:3494-3520` selects
+`R_B073` when GRAPHICSSET/type-7 distance data is unavailable. The
+authenticated DOS field-1 image is 8-bit IMG9 and graphics-set 1 has no
+loadable type-7 distance-1 entry. The renderer now translates all 256 image
+indexes with the source darkness formula, preserving the colorkey. A DOS
+original-media regression draws that image at controlled scene light 0 and
+1 and checks actual framebuffer pixels against the authenticated action
+table. A rebuilt Firestaff route changed 7,929 of 30,464 viewport RGB
+pixels at this pose; a rough host RGB comparison with the saved original DOS
+capture reduced mean absolute channel error from 12.39 to 5.57. The
+original capture has unaligned ticks and no indexed-pixel dump, so this
+does not establish pixel-perfect parity or identify the user's later
+photographed cave pose.
+
+2026-12-22 DM2 DOS wall/object screenshot regression on high-DPI SDL:
+The boot-probe screenshot now arrives as an exact nearest-neighbor 640x400
+BMP on this machine. The test verifies every 2x block before reducing it to
+the 320x200 source coordinates; it still accepts native 320x200 captures.
+The start and forward viewport hashes were updated for the source-lit wall
+ornaments, and the blue-face threshold admits their darker original-media
+pixels. The four-pose original-media presentation check passes. This guards
+the current Firestaff draw path, not pixel parity with the DOS executable.
+
+2026-12-22 DM2 DOS custom wall-ornament light table: SKProject
+`SKWINDOS/dm2byc.cpp:590-624` translates an image's local palette through
+the loadable GRAPHICSSET/type-7 256-byte table (`R_B012`) before `R_B073`
+applies the scene-light darkness. The authenticated DOS archive has these
+tables for GRAPHICSSET 5, distances 1-4. The renderer now uses that branch
+for DOS wall ornaments. The original-media test binds the authenticated
+WALL_GFX/91 IMG9 and WALL_GFX/5 IMG3 images at distances 1-4 under both
+GRAPHICSSET 1 (fallback) and 5 (custom table), draws at controlled light
+0 and 1, and checks the framebuffer palette pairs against the archive's
+local palettes, raw7 and action tables.
+This verifies the two material transactions; it does not establish a
+same-pose original-executable pixel match for GRAPHICSSET 5.
+
+2026-12-22 DM2 DOS selected loose-language ownership isolation: The DOS
+English/French menu-selection scenario has a separate CTest entry.
+With both original DOS archives staged only in test scratch, it verifies the
+French graphics handoff, French runtime hash, and first-level load while the
+English file is present beside it. This is a startup ownership check under
+SDL dummy, not a native display or input parity result.
+
+2026-12-22 DM2 loose-owner Macintosh fixture correction: The four-platform
+matrix initially skipped because the named Mac ZIP contains only a BIN/CUE
+disc image. The authenticated extracted Macintosh `DMFiles/Graphics.dat` and
+`Dungeon.dat` already available locally match the matrix's expected MD5s.
+The staging probe accepts that pair and the full four-platform original-media
+CTest passes in 206.41 s, including directory and file ownership routes on
+DOS, Macintosh, FM Towns and Amiga. Original inputs were hash-checked before
+and after staging. This verifies selected-media startup ownership and the
+tested first-level CLI/menu paths under SDL dummy, not native presentation or
+full gameplay parity.
+
+2026-12-22 DM2 source timer-slot allocation precursor: SKProject
+`SKULLWIN/c_timer.cpp:98-121,216-257` rebuilds free timerarray slots in
+ascending order after load and pushes deleted slots at the head. The bounded
+source queue now offers an explicit allocator with that slot choice, separate
+from its monotonic session tickets. A focused C11 regression passes imported
+gaps, last-freed-first reuse, duplicate imported indices, due-timer release,
+and explicit slot reclamation. The local game rebuild, DOS New Game test and
+retail public-route WIELD test pass. No runtime damage path uses this new API
+yet, so it does not establish hero HP, defeat or damage-indicator parity.
+
+2026-12-22 DM2 DOS delayed sound class order: SKProject
+`SKWINDOS/src/c_sfx.cpp:303-327` stores delayed sound fields as category,
+index and field; `SKWINDOS/src/c_sound.cpp:551-566` passes them to GEN1 in
+category, field and index order. Both the live 0x15 timer handler and the
+GAME_LOAD candidate now use that replay order. The original-media private
+PROCESS_SOUND gate, DOS New Game, DOS ornate sound and sound-queue tests pass
+locally. These checks do not prove audible playback or an original-executable
+same-scene capture.
+
+2026-12-22 DM2 delayed sound reservation follow-up: The GEN1 delayed
+queue now stores class bytes in the DOS source slot order, category, index,
+field (`SKWINDOS/src/c_sfx.cpp:303-327`). A focused source-order regression
+checks the stored bytes and replays them through GEN1, resolving the same
+sample. The sound-queue unit test, original-media PROCESS_SOUND gate, DOS
+ornate sound and DOS New Game tests pass after the change. Live audible
+output and a matched original-executable sound trace remain open.
+
+2026-12-22 DM2 DOS nonlethal pending damage: SKProject
+`SKWINDOS/dm2bya.cpp:3019-3060` separates pending wounds from the displayed
+`c_hero::damagesuffered` value. The live CCM, cloud and poison callbacks now
+accumulate a separate pending amount; source tick processing subtracts HP,
+sets the displayed wound and creates or refreshes a five-tick 0x0C timer
+using `c_hero::timeridx` as its source slot. Door/cloud/poison rollback
+restores pending amounts with the party. The authenticated DOS New Game
+fixture passes two poison wounds, stable source-slot refresh and expiry;
+DOS New Game, poison HUD, antidote, reflector cloud, public WIELD, cloud
+unit and timer-dispatch tests also pass locally. The poison HUD fixture now
+uses the portrait event's already-open character sheet instead of toggling
+it closed. This does not verify natural combat damage, lethal defeat,
+damage-number raster or other platforms.
+
+2026-12-22 optional DM2 V2 GPU foundation: the isolated SDL3 GPU scene target
+builds locally with `-Werror`. Its GLSL shaders compile to SPIR-V with local
+glslangValidator 16.4.0; a headless Vulkan render to a 64x64 color target and
+GPU readback yielded 1024 pixels differing from the clear color. This proves
+the depth-tested, direct-lit cube path runs on the local Vulkan backend. It is
+not connected to the playable viewport and does not prove scene parity or
+the requested full rendering effects.
+
+2026-12-22 DM2 V2 cell input boundary: an isolated read-only adapter captures
+nine camera-relative raw tiles and square types from an authenticated DOS
+`Dungeon.dat` with explicit invalid edge cells. Its original-media test passes
+for the New Game pose, rotation, repeatability and bounds. It is not a live
+renderer: the caller must supply the authoritative current map and live
+dungeon owner, and dynamic records are not yet represented.
+
+2026-12-22 DM2 V2 live pose boundary: `dm2_v1_runtime_get_party_pose` returns
+the game-state map, x/y and direction together after checking that the
+runtime map owner agrees and the tile is valid. An authentic DOS New Game
+test passes after placing the party on map 20 in four directions. The receipt
+does not yet connect the cell adapter to the active renderer.
+
+2026-12-22 DM2 V2 geometry boundary: a bounded adapter turns source wall and
+floor square types into at most nine camera-relative mesh instances while
+preserving each tile's coordinate and raw value. A standalone original DOS
+media test passes and confirms that special square types remain unresolved.
+Map edges and all record overlays are marked explicitly. This is topology
+input only; no material, GPU draw or gameplay integration is claimed.
+
+2026-12-22 DM2 V2 door-state boundary: a bounded read-only adapter joins
+source type-4 cells to caller-supplied live door states 0..5 and the source
+openness mapping. An authentic DOS dungeon supplies the center door tile in
+the standalone test; the states are injected through a callback, and missing
+or invalid states stay unresolved. This does not verify a live door animation
+or door geometry in the GPU viewport.
+
+2026-12-22 DM2 V2 offscreen geometry draw: the optional GPU path now accepts
+the bounded source wall/floor mesh. Its updated vertex shader transforms each
+instance with a separate model matrix inside one depth-tested render pass.
+Using the authenticated DOS map-0 New Game cell window, a local offscreen
+Vulkan render and readback reported 2,144 pixels different from the clear
+color. This verifies the partial mesh reaches the GPU; the test does not
+establish viewport composition, textures or visual parity.
+
+2026-12-22 DM2 V2 SDL presentation bridge: an optional helper now verifies
+that `SDL_Renderer` uses the GPU backend and the same device as the scene,
+then wraps an RGBA8 GPU color target as an `SDL_Texture`. A local offscreen
+Vulkan test rendered the authenticated map-0 partial mesh, wrapped the color
+target and presented it through the GPU renderer without a presentation
+readback. This is a standalone bridge test, not the playable M11 viewport.
+
+2026-12-22 DM2 V2 live scene snapshot: a presentation-only owner now joins
+the coherent V1 pose, the same boot profile's dungeon, bounded cell
+window, wall/floor geometry and runtime door-state receipts atomically. The
+authentic DOS New Game test passes after positioning the party on map 20 in
+four directions. The snapshot is partial and is not yet consumed by the GPU
+pass during play.
+
+# DM2 V2 live door state receipt
+
+The V2 live scene's type-4 door callback reads the committed DM2 runtime
+through `dm2_v1_runtime_get_door_state`. The focused
+`dm2_v2_live_door_dos_real_media` test passed using the local retail DOS
+archive: it found a mounted door, captured a read-only V2 scene at that cell,
+and matched the receipt's state and center-cell index to the runtime query.
+This establishes the live state bridge only. Door geometry, materials,
+animation and visible GPU composition remain open in `TODO-dm2.md`.
+
+## DOS live damage indicator raster
+
+The DOS M11 HUD now binds `c_hero::timeridx`, `heroflag` and
+`damagesuffered` from the committed source party. For an alive hero with
+flag `0x800` and an active timer, it draws GDAT interface icon `1/2/3`
+through the local palette and `ALPHA_A`, then places the unshadowed RAW7
+damage number at source button `0xB1 + hero`. The authentic DOS New Game
+startup fixture seeds a live poison wound, verifies every visible icon
+pixel outside the number against the mounted GDAT image, verifies the
+single-digit glyph shape, and confirms that the icon disappears when the
+source `0x0C` timer expires. The startup gate, DOS New Game M11 test and
+SKProject core test pass locally. The fixture mutates an in-memory party;
+a natural hit and matched original-executable frame remain open.
+
+## DM2 V2 mounted door record metadata
+
+The read-only live scene now follows the mounted dungeon's DB0 record chain
+for each admitted type-4 door. It carries the record handle and raw `w2`
+alongside the source door type, opening direction, ornament and button bits,
+and marks a missing or short record unresolved. The focused DOS New Game
+original-media test passes after comparing one live scene door's fields with
+the mounted record. No 3D panel geometry or material selection is claimed.
+
+## DM2 V2 mounted door graphics slot
+
+The live door receipt now selects the mounted map's door graphics slot 0 or
+1 using the DB0 DoorType bit, matching SKProject's
+`glbMapDoorType[DoorType()]` panel lookup. A missing slot is marked unresolved.
+The DOS New Game real-media test independently checks the selected slot for
+one live door, then disables that slot in memory and checks the unresolved
+marker. This binds the panel identity only; the GDAT image, source
+placement rectangles, animation frames and GPU panel remain open.
+
+## DM2 V2 mounted door panel image identity
+
+The V2 live door receipt now queries the mounted GDAT `DOORS/dtImage` entry
+selected by the map graphics slot. It carries the selected field and entry
+receipt hash, and marks a closed panel unresolved when its image is absent.
+The DOS New Game real-media test matches field 0 and its receipt hash to an
+independent loader query, then substitutes an absent image index in memory
+and verifies that the panel becomes unresolved. Decoded pixels and visible
+GPU rendering remain unverified.
+
+## DM2 V2 depth-three source window
+
+The read-only scene window now captures three columns at forward depths -1
+through 3, preserving the original first nine indices and center index 4.
+The wall/floor mesh, door receipts, unresolved masks and optional GPU mesh
+bound accept all 15 cells. Local DOS media checks pass for every cell's raw
+tile identity, edge omission and mesh admission. The mounted New Game live
+door test reaches non-open doors at distances 2 and 3 and independently
+matches their source `DOORS/dtImage` fields 1 and 2. Both selected images
+are present in this corpus, so field-zero fallback is still unverified.
+An additional loadability scan of all 256 door graphic indices found no
+entry with image 0 present but image 1 or 2 absent in this DOS archive.
+This does not add panel geometry, record overlays or a playable GPU viewport.
+
+## DM2 V2 door image RGBA intake
+
+A bounded, read-only converter now expands a V1 GDAT door command to RGBA8
+using an explicit scene RGB8 palette snapshot. It validates the decoded image
+and local palette hashes and the source crop before writing. Its alpha test
+uses the raw indexed pixel before the local 16-color translation, as V1 does.
+The original-media DOS door-plan test checks every converted pixel and rejects
+a corrupted hash or short buffer; a separate raw-key fixture distinguishes
+color-key comparison before and after palette translation. The test uses an
+explicit diagnostic RGB palette, not a live M11 frame. Visible panel placement
+remains unverified.
+
+## DM2 V2 door image GPU upload
+
+The optional SDL GPU module can transfer the validated RGBA8 door image to an
+sRGB sampled texture at load time. A local offscreen Vulkan test uploads a
+synthetic two-by-two command, downloads the texture and matches all 16 bytes.
+The transfer waits for a fence before staging memory is released. The
+synthetic test proves byte transfer on that local backend; it does not prove a
+sampled panel, live palette snapshot or full platform coverage.
+
+An opt-in DOS original-media offscreen test also loads the mounted
+`DOORS/0/dtImage/0` image and its local palette and color key in memory,
+loads the mounted DOS interface RGB6 palette and applies M11's VGA expansion,
+uploads the decoded 96x88 image to the sRGB texture, and matches every
+downloaded RGBA byte with the CPU expansion. This proves authentic source
+image byte transfer on the local Vulkan backend. The test constructs the
+command from those entries; it does not use a same-frame V1 door plan or
+verify the final panel placement and shading.
+
+## DM2 V2 door material lifetime
+
+The V2 material intake can now make a bounded, owned RGBA snapshot of a V1
+door command. It retains the source crop, destination rectangle and receipt
+hashes without borrowing decoded pixels from the V1 runtime. The DOS GDAT
+door-plan test checks those fields and the entire copy against a source
+command. The offscreen DOS GPU test releases its decoded source image before
+uploading the snapshot and still matches every downloaded byte. This proves
+the material copy survives source release; the live M11 frame and active
+palette are joined for one mounted DOS near-door pose below.
+
+## DM2 DOS same-frame door material bridge
+
+An accepted M11 DOS door frame can now be matched to the current V1 door
+material plan and copied into owned pixel storage. The copy rejects a stale
+plan hash, checks the decoded image and local palette hashes, and drops the
+borrowed GDAT source pointer. A mounted New Game near-door fixture at map 2,
+(19,11), facing north matches the live V2 DB0 door's graphic slot 2, field 0,
+view square and state, then creates a V2 RGBA snapshot with the active M11
+RGB8 palette. The snapshot survives a subsequent V1 draw. This verifies the
+CPU material handoff for that pose; it does not draw the panel in the V2
+viewport or prove all map and platform variants.
+
+That fixture exposed a V1 DOS selector error: a valid type-zero DB0 door had
+been treated as an unrecorded square panel because the selector required a
+G1-only direct-root flag. The selector now uses the admitted map door graphic.
+The canonical DOS GDAT door-plan test and full DOS New Game test pass locally.
+The M11 receipt now includes a monotonic frame generation. A second accepted
+draw at the same pose retains the door-plan and palette hashes, while the
+copy API rejects the prior frame's receipt. The previously owned V2 material
+snapshot remains valid after that draw.
+
+## DM2 V2 sampled door panel prototype
+
+The opt-in SDL3 GPU module now samples an owned sRGB door texture on a
+camera-facing quad. A shader compiler is needed only to build the opt-in
+SPIR-V render tests. Local offscreen Vulkan readback compared every rendered
+RGB pixel for a cropped synthetic 2x2 image and an authentic DOS 96x88
+`DOORS/0/dtImage/0` image, including color-key transparency against a black
+target. The comparison allows one channel value of sRGB round-trip error.
+An opt-in mounted DOS New Game check now takes the accepted map-2 slot-2
+panel and active M11 palette through the same GPU upload and sampled pass.
+It compares every rendered RGB pixel with the owned snapshot after V1 has
+advanced and released its source command. The full DOS New Game test and the
+separate original-media GPU image test pass locally.
+The door's RAW4 rectangle remains metadata; neither source-depth placement
+nor the playable V2 viewport is established by this pass.
+
+## DM2 V2 GPU depth composition prototype
+
+The optional V2 mesh now derives exposed wall faces from adjacent known floor
+tiles in the captured DOS New Game window and submits only those faces to the
+GPU; floors submit their top face. The authentic Dungeon.dat mesh gate pins
+15 source instances and two wall face masks. The GPU viewport, door-depth and
+live DOS CLI tests pass locally. This establishes bounded face selection and
+draw submission, not visual parity or a complete playable V2 dungeon.
+The V2 scene adapter now maps SKProject D0-D3 center/left/right wall panel
+identities to captured map tiles, rejecting floor tiles and uncaptured side
+cells. The authentic DOS New Game mesh gate pins two resulting map coordinates.
+Projected panel pixels still lack a proven 3D face and UV mapping.
+The accepted New Game wall batch check also pins six panels to captured source
+tiles and five panels to explicit unresolved side cells; no wall panel silently
+claims a missing geometry tile.
+SKProject's full 23-cell coordinate table now supplies a bounded direct wall
+tile lookup outside the 3x5 capture. The DOS New Game dungeon test pins two
+additional side panels to real tiles and rejects three out-of-map boundary
+panels, keeping their source rendering separate from invented map geometry.
+The V2 lookup now distinguishes actual map walls, source `0xe0` boundary
+sentinels and non-wall tiles. The authentic DOS New Game test checks all three
+kinds and pins the three out-of-map panel coordinates to `0xe0`. No sentinel
+is promoted to solid map geometry.
+An authentic DOS New Game M11 input test now routes the source PC action-hand
+rectangle `(239,50)` to event 116, activates Torham's hand, verifies a right
+panel redraw and checks that the dungeon viewport pixels remain unchanged.
+This establishes input-to-redraw behavior, not right-panel visual parity.
+
+The opt-in scene shader now mixes its direct GGX result with distance
+extinction before tone mapping. An offscreen GPU readback confirms a pixel
+changes when density changes; the live DOS New Game GPU preview and software
+fallback tests pass. This is a presentation effect, not original visual parity.
+
+The opt-in scene pipeline now declares its D32 depth target and stores the
+depth attachment for a later pass. The opt-in door panel can load that depth
+attachment and test and write depth while retaining its depth-free sampled
+image path. A synthetic offscreen GPU readback places the door behind and in
+front of a scene cube: the cube occludes the rear panel, and the front panel
+occludes the cube. A keyed transparent corner keeps the cube visible in both
+placements. This proves pass ordering and alpha-cutout depth composition for this
+fixture. The live cell placement described below and playable DM2 V2 viewport
+integration are separate stages.
+
+## DM2 V2 closed door cell placement
+
+The optional scene now converts a fully sourced, closed DB0 door receipt to
+the same camera-relative unit-cell X/Z center used by its wall and floor mesh.
+It rejects moving doors, absent source identities and out-of-window cells.
+The synthetic offscreen depth test uses this placement for a rear and front
+panel, while the mounted DOS New Game map-2 door at (19,10) from (19,11)
+confirms the live closed panel center (0,0,1). The unit width and height are
+provisional 3D geometry; original screen footprint, opening motion, other
+editions and playable viewport composition remain unverified.
+
+## DM2 V2 recorded door texture upload
+
+The optional GPU material module can now record its bounded sRGB door texture
+upload into a caller-owned command buffer without submitting or waiting for
+a fence. The offscreen depth test records upload, scene geometry and panel
+sampling in one submission and checks the resulting front, rear and keyed
+pixels. The existing load-time helper uses the same upload path and still
+passes synthetic and mounted DOS image readback. The mounted DOS live-frame
+GPU check and full New Game regression also pass locally. A bounded eight-entry
+cache now reuses textures only for exactly matching expanded RGBA bytes and
+returns failure at capacity. The offscreen test exercises reuse, distinct
+palette pixels and the capacity boundary. Active-frame integration still
+needs a frame owner and a cache lifetime policy across map/palette changes.
+
+## Optional DM2 V2 scene tone mapping
+
+The opt-in SDL GPU dungeon scene shader now applies an ACES-inspired fitted
+display curve after direct-light shading and distance fog. The indexed V1 HUD
+is composited outside that pass. Local SPIR-V compilation and the offscreen GPU
+viewport and software-fallback tests pass. This does not establish HDRI,
+texture maps, shadows, bloom, temporal filtering, or visual parity.
+
+## Optional DM2 V2 live wall panel composition
+
+The opt-in DOS New Game GPU preview now captures the accepted wall batch,
+uploads all source RGBA panels, and draws them in SKProject pass order over its
+provisional mesh. A failed batch capture leaves the indexed V1 presentation
+in place. The wall shader encodes sRGB samples when the live target is UNORM;
+its stand-alone sRGB-target path remains unchanged. Local shader compilation,
+an offscreen midtone pixel check, the source-panel GPU readback, the original
+DOS batch check, and the live DOS New Game GPU CLI check pass. This establishes
+the screen-space panel path, not physical wall UVs, PBR surface maps, or
+original-executable visual parity.
+An exact-pixel GPU material cache retains up to 20 panel textures and 32 MiB
+per renderer, evicts only images unused in the current draw, and releases all
+entries with the renderer. The offscreen test confirms that a repeated frame
+reuses its texture without a second upload. It also checks that a rejected
+batch leaves the cache unchanged and a cancelled command removes its new
+texture and restores hit recency. Live frame timing remains unmeasured.
+
+## Optional DM2 V2 source wall face binding
+
+The accepted wall batch now records the runtime map and party pose. A bounded
+adapter relates its SKProject D0–D3 center/left/right wall cells to exposed
+front or inner side faces in the same captured 3D mesh, rejecting a different
+pose. The original DOS EN New Game batch resolves six faces; its test rejects
+a changed pose. The opt-in GPU scene samples each bound panel's source crop on
+that face. These already lit pixels use a source-display path that converts
+the sRGB sampler output back to display RGB in the UNORM preview target,
+without a second GGX light, fog, exposure, or tone curve. A synthetic GPU
+readback holds a 128/64/32 source texel within one level under zero light,
+zero exposure, and dense fog; the DOS live GPU launch,
+door depth test, and default-off local build pass. Because the source image is
+already perspective-projected and palette-lit, this is a provisional material
+mapping and does not establish physical UVs or visual parity.
+An offscreen GPU check with the live perspective projection shows the plain
+floor slab changes a viewport pixel in standalone mesh rendering, while the
+accepted wall-material composition now preserves that source viewport pixel.
+This limits the opt-in preview's flat floor obstruction; it does not supply
+a 3D floor texture or establish original-executable pixel parity.
+
+## Optional DM2 V2 PBR map input
+
+The GPU scene now distinguishes already lit source-display wall panels from
+unlit PBR albedo. Its PBR path samples sRGB albedo plus separate linear UNORM
+normal and roughness maps with a face tangent basis; mirrored UVs also invert
+the corresponding tangent directions. Neutral one-pixel maps preserve the
+flat-material fallback. An offscreen GPU test changes the same face's RGB
+independently with a tilted normal and a roughness map, while the source wall
+midtone stays unchanged under zero light, exposure and dense fog. The shader
+encodes linear output for a UNORM target and leaves sRGB-target encoding to
+the GPU. Local SPIR-V compilation, GPU readback, door depth and live DOS
+launch pass. No authenticated unlit DM2 material maps are yet bound to the
+live scene, so this is renderer capability rather than a claim of AAA visual
+quality or original-executable parity.
+
+## Optional DM2 V2 PBR texture filtering
+
+The opt-in GPU scene now selects a linear sampler for unlit PBR albedo,
+normal and roughness textures while keeping source-display wall panels on
+nearest sampling. The offscreen viewport test compares the same two-by-two
+PBR texture through both samplers and observes a different pixel, while its
+source-display midtone check remains within one RGB level. The GPU viewport
+and door-depth tests pass. No authenticated unlit PBR map is bound to the live
+DOS scene, so this does not change current source artwork or prove parity.
+
+## Optional DM2 V2 unresolved wall fallback
+
+The live wall-material pass now omits mesh faces without an admitted source
+texture, leaving their accepted indexed V1 pixels visible under the alpha
+composite. The standalone mesh renderer still draws its flat geometry. An
+offscreen GPU readback checks an unbound wall face stays at the underlying
+white source pixel while an out-of-window accepted panel still draws in its
+source screen position; a bound face retains its source-color pixel check.
+This removes provisional flat coverage, not the need to reconstruct verified
+3D geometry, depth and original-executable matched pixels.
+# DOS lethal defeat transaction
+
+The live pending-damage pass now consumes a lethal wound through the source
+defeat route. An authentic `sksave2.bak` in-memory fixture verifies the
+source-ordered equipment drops, linked floor records, DB10 death record,
+zero HP, cleared inventory, surviving leader selection, and rollback when
+DB10 allocation is unavailable. A separate all-dead fixture verifies the
+frozen runtime tick. The provisional host wait does not reproduce the DOS
+exit/restart handoff. Original media is read-only.
+
+## DM2 V2.2 offline cavern material study
+
+Three original generated source images provide ochre cave wall, ochre floor
+and blue-gray metal color studies under
+`assets-v2/environment/dm2-cavern-pbr-v1`. The tracked manifest verifies
+their 1254x1254 RGB dimensions and SHA-256 hashes. The local generator
+rebuilds 2048x2048 base-color, OpenGL normal, ORM and height maps outside
+Git. Checksums pass for all three materials; exact tiled-border checks pass
+for the repeating wall and floor maps.
+The 2K maps resample the source images and infer surface response from
+color. No DM2 runtime renderer consumes them yet.
+## DM2 all-dead host exit
+
+Back returns to the launcher from the provisional all-dead screen. The DOS
+lethal-defeat fixture verifies this input and confirms movement remains
+ignored. The original DOS event 0xEF and restart sequence remain unverified.
+
+The DOS idle path now returns to the host launcher on a party wipe. The
+original-media lethal fixture checks this handoff. SKProject prepares exit
+before the nonfatal static-picture wait. The numbered-save restart route
+is covered below.
+
+## DOS party-wipe restart
+
+The DOS menu now reads the two GDAT 0x10 labels and source codes. Restart
+reuses the selected numbered slot, restores the dungeon owner, and commits
+the original save in memory. The lethal fixture exercises quit and a restart
+from an authenticated backup with a seeded prior slot. The host menu box is
+provisional. Last-session save handling and matched DOS visuals remain open.
+## DM2 DOS pending wounds across GAME_LOAD ownership
+
+Private poison and cloud callbacks now accumulate source pending wounds
+separately from the displayed damage field, following SKWINDOS
+`dm2bya.cpp:3019-3041`. The pending values transfer to the live owner on
+commit and are restored on callback rollback. The DOS startup gate verifies
+both callback paths and the lethal-defeat regression verifies processing
+after a seeded pending-wound transfer. These are in-memory fixtures.
+## DM2 DOS sound settings controls
+
+The DOS CHARSHEET sound icon opens a blocking settings dialog. Its two
+independent mode values drive the selected GDAT pictures and the CHARSHEET
+mode bit, following `SKWINDOS/dm2byh.cpp:4659-4719` and
+`dm2byc.cpp:186-199`. The authentic DOS M11 regression clicks both banks,
+checks the selected source picture and closes the dialog. Matched original
+presentation, keyboard input and audible output remain unverified.
+
+## Modern creature volume preparation
+
+A bounded source-GDAT frame adapter builds rounded front/back surfaces and
+silhouette sides using the shared creature mesh builder. The original DOS
+archive test verified 30 admitted dynamic creature images, including mirrored
+frames and out-of-bounds rejection. This verifies mesh preparation only.
+The live DM2 Modern viewport does not yet consume these meshes.
+
+## Creature attack callback handoff
+
+The live CCM attack resolver now binds source dexterity, luck, armor skill,
+poison, sound and wake callbacks. The attack's map difficulty comes from the
+authenticated map descriptor, and its defense modifier uses the derived light
+level. The focused resolver test exercises dodge, hit and wake paths with
+controlled callbacks. The DOS M11 original-media regression also passes.
+These checks do not prove an observed live creature hit. Body-part armor
+absorption, poison timing and full wake presentation still need matched
+original-executable combat evidence.
+
+## DOS effects-level confirmation request
+
+The sound dialog now follows SKProject `SKWINDOS/dm2byc.cpp:186-199`:
+effects-level selection requests the 3/8b/6c sample before applying the
+level. Music-level selection does not request that sample. The original-media
+DOS regression verifies the level change and the source queue rejection for
+the restored map where that sample is not registered. This does not establish
+audible playback. The dialog currently uses the party location for the
+source interaction coordinates.
+
+## High-resolution GPU preview
+
+The opt-in DM2 GPU preview now renders scene geometry at 672×408 for the
+224×136 logical viewport. Wall panel destinations scale with the render
+target while source rectangles and gameplay coordinates remain unchanged.
+The offscreen Vulkan regression verifies target dimensions, wall submission
+and viewport composition. This does not establish a fully 3D Modern scene.
+Source-display panels still contain original-resolution artwork, and normal
+play does not yet select this experimental renderer.
+
+## Armor scaling arithmetic
+
+Corrected the high-byte multiplier selector and multiplication order in the SKProject
+`DM2_hero_2c1d_132c` compatibility helper. The party regression checks
+all 65,536 encoded words with scaling enabled and disabled. This proves
+the helper arithmetic only. Live body-part armor processing is recorded below.
+
+## DM2 Tree Gorgon Modern art candidate
+
+The DOS creature type 18 / AI row 29 reference guided the local Tree Gorgon
+export. The reviewed static GLB and Cycles preview are in
+`assets-v2/creatures/dm2/treant`. GLB inspection verified 29,982 triangles,
+base-color and tangent-normal textures, and a roughness factor of 0.78.
+Bob reported three components and 47 non-manifold edges. This is offline
+art preparation only. Runtime binding, animation, occlusion and performance
+remain open.
+
+## DOS source wound resolution
+
+Creature, cloud and door wounds now share the source body-part defense,
+resistance, hand-defense and injury calculation from
+`SKWINDOS/dm2byf.cpp:880-1024`. The runtime supplies equipment and skill
+queries, source RNG and the per-slot defense calculation from
+`SKWINDOS/dm2bya.cpp:2961-3004`. Injury bits are deferred until
+`PROCESS_PLAYERS_DAMAGE`; door and cloud rollback preserve them.
+
+The focused unit and runtime fixtures verify damage, injury deferral,
+waking, and the type-zero bypass. A locally compiled oracle extracts
+`SKW_WOUND_PLAYER` from the supplied SKProject tree and compares 20,000
+cases, including RNG state. Run it with
+`python3 tools/check_dm2_wound_source_oracle.py --skproject /path/to/skproject --build-dir .codex-scratch/wound-oracle`.
+The oracle substitutes controlled defense, ability and skill callbacks.
+The runtime fixture also checks deferred HP and injury state, waking, and
+timer creation. An authentic DOS save regression resolves a wound against
+an equipped slot with a nonzero GDAT armor word and checks the live HP and
+injury handoff. The authentic DOS lethal-defeat regression passed with the
+modified runtime linked against existing local build libraries. It seeds
+pending damage and does not prove a natural encounter or matched equipped
+DOS frames.
+
+## DOS poison and deferred damage
+
+Allow the normal zero recruitment sentinel in the live poison handler,
+following `SKWINDOS/dm2byh.cpp:816-843`. Allocate a continuation slot
+instead of forcing slot zero. Deferred damage now resolves the unique
+hero-owned 0x0C ticket when unrelated queue entries share its slot number.
+
+The authentic DOS save regression seeds poison and verifies one HP of
+damage after timer dispatch while an equipped wound timer is active.
+This does not prove natural poison acquisition or full timer queue
+ownership parity.
+
+## DOS creature and message timer slots
+
+Creature scheduling, invocation messages and delayed creature movement now
+allocate free source timer slots rather than assigning slot zero. This follows
+the free-slot allocation in `SKWINDOS/dm2bya.cpp:4171-4189`. Focused tests
+check simultaneous creature and message timer identities. An authentic DOS
+save regression checks poison damage with an active wound timer and live
+creature processing. Other timer producers still require an ownership audit.
+
+The actuator event producers also allocate free slots for messages, releases
+and continuations. The actuator unit test now checks two simultaneous
+messages for distinct source slots.
+
+## Greatstone DM2 catalogue comparison
+
+The [HTTP game index](http://greatstone.free.fr/dm/g_dm2.html) links
+platform-specific GRAPHICS.DAT catalogues. Comparing the catalogue legends
+for [DOS](http://greatstone.free.fr/dm/db_data/dm2_pc10_en/graphics.dat/graphics.dat.html)
+and [Amiga](http://greatstone.free.fr/dm/db_data/dm2_amiga_10_enfrge/graphics.dat/graphics.dat.html)
+found 3,116 unique exact shared labels, of which 16 have the same index.
+For example, Tree Gorgon front standing is DOS 5429, Amiga 4482 and
+[Mac](http://greatstone.free.fr/dm/db_data/dm2_mac_en/graphics.dat/graphics.dat.html)
+4736. Thorn Demon front standing is DOS 5345, Amiga 4452 and Mac 4652.
+The comparison uses catalogue labels only. Pixel identity, palettes and
+pose equivalence still require checks against locally available originals.
+
+`python3 tools/compare_greatstone_dm2.py dos amiga --label "Thorn Demon"`
+reproduces the catalogue comparison using HTTP HTML legends only. The tool
+excludes ambiguous labels and never downloads image or audio files. A separate
+DOS/Mac comparison found 2,994 unique shared labels and 5 shared indices.
+The offline parser test covers entity decoding and duplicate labels.
+
+The bounded spell timer handler also allocates a free slot for each light
+continuation. Its focused source-lock test keeps a damage timer live while
+requeuing light and verifies distinct slots.
+
+The spell cast timer admission path now allocates free source slots as well.
+The source-lock fixture checks simultaneous casts and light continuation
+ownership. The test-only cast build passed 178 checks.
+
+Live spell missiles now store the allocated source slot in DB14::w6.
+The authentic DOS reflector regression verifies a Fireball with a nonzero
+slot while another spell timer is active, then checks the reflected path.
+The DOS saved-target Fireball damage regression also passed. Both tests
+use seeded poses and do not establish natural encounter parity.
+
+Live DM2 light, cloud, hero enchantment, potion aura and attack timer
+admission now allocates free source slots. DOS save regressions passed
+for reflector expiry and bounce, Fireball damage, timed potion aura,
+aura expiry, antidote, wounds and lethal defeat. These checks use seeded
+save states. Natural combat and poison acquisition remain unverified.
+
+Door and wall button release timers also allocate free source slots.
+The authentic DOS door/button and shop navigation regression passed with
+the updated runtime. Individual natural button sequences remain to be
+compared with the original executable.
+
+Creature-fired missiles now use the same source-slot and DB14 backlink
+publication as spell missiles, including the dungeon-record mirror.
+Tick-generator messages, continuations and ornate animation timers also
+allocate free slots. DOS Fireball and reflector tests exercise the shared
+missile publication path. A natural creature-fired projectile remains
+unverified.
+
+The viewport retains each accepted creature blit in material draw order,
+with an overflow flag. The Modern volume adapter accepts the selected
+frame and horizontal mirror directly. The canonical DB4 viewport test and
+30 local creature volume checks passed. GPU composition remains open.
+
+Accepted DM2 runtime frames now publish owned creature blit copies with
+pose and frame generation. The DOS New Game wall-batch test verifies the
+scene snapshot matches the accepted frame. A live creature encounter and
+GPU composition still need verification.
+The optional GPU preview now retains V1 presentation when creatures are
+visible, until the GPU can compose them. The DOS batch test covers the guard.
+The creature adapter also expands source frames to RGBA with local palette,
+raw transparency and mirroring. Both orientations passed for 30 local
+creature images, including buffer-bound checks.
+## Experimental GPU creature composition
+
+The optional Modern GPU viewport draws eligible source-derived creature
+volumes after the wall pass. It binds the accepted frame's source rectangle,
+palette and mirror state and caches up to 32 frame meshes and textures.
+Intersecting foreground wall panels are replayed after each creature using
+the V1 traversal pass. Unproven rows retain the scheduler's after-walls
+fallback order. Unsupported overlays retain the V1 presentation.
+
+The focused GPU test passed projection and depth readback and exercised
+the real-media cache. DOS New Game tests admitted an authentic creature
+frame and submitted it to the offscreen GPU. These checks do not establish
+matched DOS visual parity, full occlusion coverage or frame-time targets.
+A controlled keyed wall panel over a DOS creature passed GPU pixel readback.
+
+## Greatstone cross-platform catalogue comparison
+
+The HTTP catalogue at http://greatstone.free.fr/dm/g_dm2.html links
+platform-specific graphics indexes. On 2026-12-27 the label comparison
+found 3,116 unique exact DOS/Amiga label matches and 2,994 DOS/Mac matches.
+Only 16 and 5 respectively also share an index. Duplicate labels are
+excluded from these matches. These counts establish candidate identities,
+not pixel equality or permission to redistribute graphics. Use
+`python3 tools/compare_greatstone_dm2.py dos amiga` or replace `amiga`
+with `mac` to repeat the comparison. Verify decoded local media, palette,
+dimensions and pose before reusing a model or texture. No remote images
+were downloaded.

@@ -1,0 +1,258 @@
+# Modern DM1 display scaling
+
+## Fixed-scale temporal resolve on RadeonSI
+
+The Modern GL temporal resolve now fetches four history samples at safe
+addresses before testing their weights and surface identity. At the top
+and right edges only zero-weight history samples can cross the boundary.
+The current pixel already seeds the clipping range, so eight clamped
+neighbours complete it. Duplicating an edge value leaves the extrema
+unchanged. The motion, depth, normal, material and source-detail tests
+and blend weights are unchanged.
+
+A focused SDL offscreen host probe compared `ec4a2618172` with the shader
+change on the integrated GPU under Mesa 26.2.4. The context reported
+`GL_RENDERER` as
+`AMD Ryzen 9 9950X3D 16-Core Processor (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.3.0-23-generic)`.
+The probe used the original PC34 map 7 at (30,20,S), cycled through eight
+pointer positions and disabled dynamic scaling. All sizes preserved the
+8:5 canvas at full drawable height. Both 32:9 runs requested lateral
+views, but the pose queued no side textures. The result was pillarboxed
+with black bars on the left and right. Active lateral views cost extra
+work that these measurements exclude.
+
+| Drawable | Scale | Scene | Logical RGBA canvas | Fitted centre | Each side bar |
+|---|---:|---|---|---|---:|
+| 3840×2160 | 12× | 2688×1632 | 3840×2400 | 3456×2160 | 192 px |
+| 3840×1080 | 6× | 1344×816 | 1920×1200 | 1728×1080 | 1056 px |
+| 5120×1440 | 8× | 1792×1088 | 2560×1600 | 2304×1440 | 1408 px |
+
+Median milliseconds before → after, with 18 warm frames per version per size.
+
+| Drawable | GPU scene | GPU reflections | GPU temporal resolve | Host draw through present |
+|---|---:|---:|---:|---:|
+| 3840×2160 | 22.52 → 22.60 | 15.51 → 18.31 | 21.43 → 10.63 | 95.34 → 88.12 |
+| 3840×1080 | 6.26 → 6.37 | 2.16 → 2.31 | 3.49 → 2.15 | 20.20 → 19.40 |
+| 5120×1440 | 10.16 → 10.14 | 3.50 → 3.48 | 4.53 → 2.48 | 29.37 → 27.34 |
+
+Each size used four fresh processes in baseline, candidate, candidate,
+baseline order. After initial presentation, each process drew 12 GPU
+frames and discarded the first three timings. GL timestamp queries
+bracketed passes and were read after synchronous pixel readback. A
+monotonic host clock covered `M11_GameView_Draw` through return from
+`M11_MainLoop_TestPresentDm1ModernGameFrame`, including GPU waits and
+SDL staging. GPU and host times overlap. Scene rendering remained the
+largest GPU pass. At 4K the baseline vertical copy took only 1.75 ms
+versus 21.43 ms for temporal resolve. Host 10th–90th percentile ranges
+overlapped at every size. These short measurements exclude simulation
+and physical scanout and cannot establish sustained frame rates.
+
+In separate runs, six successive FNV-1a 64-bit hashes of the complete
+logical RGBA canvas matched at each size before and after the change.
+The offscreen GL test also compared fractional-motion output with CPU
+resolve. Mean absolute RGB error was 0.041 byte levels overall and 0.052
+on the perimeter including corners. The material swap rejected stale
+history at all 1024 checked pixels including 64 edge pixels.
+
+## RadeonSI offscreen check, 2026-12-27
+
+The authenticated PC34 map 7 pose at `(30,20,S)` was tested on a Ryzen 9
+9950X3D RadeonSI integrated GPU. Eight warm host draw, presentation and input
+probe samples gave these medians. The measurements exclude simulation and
+physical display scanout.
+
+| Drawable | Scene target | Median |
+|---|---|---:|
+| 3840×2160 | 2688×1632 | 106.39 ms |
+| 3840×2160, adaptive minimum | 1344×816 | 52.27 ms |
+| 3840×1080, 32:9 | 1344×816 | 26.35 ms |
+
+The adaptive 4K run stepped through all four scene targets over 54 frames.
+Sampled mouse and touch positions mapped correctly at both sizes, including
+the viewport and HUD edges. Both horizontal bars rejected input. The resize
+suite passed on private X11 and SDL dummy; SDL offscreen failed its window
+restore check. These measurements do not establish 60 fps or physical
+32:9 monitor behavior.
+
+A separate instrumented 4K run on the same host recorded 384 successful GPU
+frames across six runs. At 6× scene scale, 42 warm samples had a 42.76 ms
+median and a 39.62–47.16 ms 10th–90th percentile range. The GPU timestamp
+medians were 7.49 ms for the scene and 13.90 ms for postprocessing. TAA
+accounted for 7.45 ms and screen-space reflections for 3.56 ms in a
+separate pass measurement. CPU composition took 6.80 ms and SDL staging
+and presentation 6.06 ms. Blocking readback included GPU work in its
+26.08 ms wall time, so it cannot be added to GPU time. A synchronized
+control measured 1.12 ms for readback alone. Disabling TAA reduced the
+median to 34.07 ms in one run and changes image quality.
+
+The large Modern canvas now uses two renderer-owned RGBA buffers. Composition
+writes to the inactive buffer and SDL uploads it directly. Successful
+presentation swaps the buffers so screenshots retain the fully composed,
+brightness-adjusted frame. A failed composition leaves the previous frame
+available while the host selects its fallback.
+
+A paired offscreen comparison at this pose ran two 64-frame adaptive 4K
+passes per version, with the original passes between the two new passes.
+All 256 frames used the GPU. Excluding the first two samples at each scale,
+42 warm frames per version at 6× gave these medians.
+
+| Stage | Before | With buffer swap |
+|---|---:|---:|
+| RGBA staging before texture update | 4.21 ms | 0.01 ms |
+| SDL staging, upload and presentation | 7.23 ms | 2.95 ms |
+| Host draw through presentation | 43.48 ms | 39.88 ms |
+
+The measurements include instrumentation. Staging is part of the SDL
+total, which is part of host frame time. At 12× the host median changed
+from 114.13 to 112.27 ms over 22 warm frames per version. A separate
+comparison matched every byte of ten presented RGBA frames across four
+drawable sizes, all four 4K scene scales and a forced fallback.
+
+A further 4K check measured direct horizontal expansion from a 6× scene
+to the 12× canvas. Each scene-owned pixel is copied twice within its
+original run. EPX pixels retain their separate ownership, and frames with
+door overlays keep the general sampling path. Two 207-frame runs at the
+same map 7 pose alternated both methods in opposite orders within the
+instrumented host, with the compositor compiled at `-O3`. All 414 frames
+used GPU presentation. After scale transitions and warmup, 164 samples
+per method gave median viewport composition times of 2.31 ms with the
+scratch row and 2.10 ms with direct expansion. The corresponding host
+medians were 39.88 and 39.49 ms. Separate process timings varied by more
+than the small frame-time difference.
+
+The Modern DM1 canvas retains its authored proportions when the 32:9
+preference is selected. Rendering and pointer mapping use the same fitted
+central rectangle, including on high-density displays. The saved display
+preference remains unchanged. Original mode and other games retain their
+existing presentation policy.
+
+On a drawable at least 32:9, the presenter can fill the side bands with
+world-space wall, floor and ceiling shading. The central 320×200 source canvas
+and HUD retain their existing placement and input mapping. The side pass
+projects from the central viewport's optical center, which sits left of the
+HUD. The presenter tries OpenGL and can render the same side scene on
+the CPU. A [walking Mummy](DM1_MODERN_ULTRAWIDE.md#a-single-mummy-in-the-side-bands)
+or [one or two Vexirks](DM1_MODERN_ULTRAWIDE.md#two-vexirks-in-one-side-band)
+can appear independently of the central viewport. The cached image ranges from 712×200 to 2848×800. SDL fits its
+outer bands to the drawable. The middle of this image never replaces
+the central canvas or receives pointer input.
+
+## Central GPU resolution
+
+The host checks the fitted rectangle in drawable pixels and selects the
+smallest supported even scale from 4× through 12× that covers it. The
+large progressive renderer requires a working GPU backend. It retains
+the original 224×136 ownership page and 320×200 control coordinates.
+Mouse, touch and source-to-window mapping use the canvas actually sent
+to SDL. The HUD repeats the 2× EPX image. It has no additional source
+detail at higher scales.
+
+| Offscreen drawable | Initial scene target | SDL canvas | Fitted center |
+| --- | --- | --- | --- |
+| 800×500 | 896×544 | 1280×800 | 800×500 |
+| 1600×900 | 1344×816 | 1920×1200 | 1440×900 |
+| 3840×2160 | 2688×1632 | 3840×2400 | 3456×2160 |
+| 3840×1080 at 32:9 | 1344×816 | 1920×1200 | 1728×1080 |
+
+The original-media host regression checks every HUD pixel, the fitted
+rectangle, the GL target dimensions and a pointer and touch round trip.
+A failed GPU presentation retries the established 4× path. Set
+`FIRESTAFF_PROGRESSIVE_TEST_4K=1` for the two largest cases in
+`m11_dm1_modern_progressive_gpu_real`. Fixed scaling that would crop
+the larger canvas also keeps the established presenter.
+
+A local offscreen measurement used PC34 map 7 at (30, 20) facing south,
+two floor flasks, two warm-up repeats and eight timed presentations of
+the same indexed frame. The 1600×900, 3840×2160 and 3840×1080 cases
+averaged 10.75, 54.47 and 11.41 ms respectively. Timing included host
+composition, GL presentation, SDL upload and the input probe. It excluded
+the game simulation and source draw. These numbers describe one scene
+on one host. The 3840×2160 case exceeded the 16.67 ms budget for 60 fps.
+
+## Adaptive GPU scene resolution
+
+Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to keep the full requested
+scene scale. By default, the large present-only GPU path starts at the
+requested scale and can step down by two to a minimum of 6×. The
+3840×2160 example above can render its scene at 2688×1632, 2240×1360,
+1792×1088 or 1344×816. The 3840×2400 canvas and fitted 3456×2160 center
+stay fixed. The 4× path has its own optional supersampling pass and
+is outside this controller.
+
+Only the rendered viewport uses nearest-pixel expansion. Both grids have
+integer source scales, so the center sample always belongs to the same
+PC34 source pixel. The tradeoff is reduced scene detail and potentially
+more visible pixel edges under load. The HUD, protected sprites, inventory,
+door overlay and pointer transforms retain the full canvas resolution.
+The explicit fixed-scale render API remains deterministic.
+
+The controller times successful composition including GPU synchronization
+and excludes the SDL swap and its potential vertical-sync wait. It ignores
+the first two samples after a size change. Eight of twelve samples over
+18 ms trigger a reduction. Recovery requires eight consecutive windows
+with at least ten samples projecting below 15 ms at the next pixel count.
+If an increase fails within four windows, recovery waits another 600
+measured frames. Resizing GL targets can still cause a short pause.
+
+On the same offscreen map 7 fixture, a follow-up comparison used 48
+settling frames followed by eight timed presentations per run. Full scale
+locked at 2688×1632 averaged 58.24 ms. Adaptive resolution settled at
+1344×816 and averaged 19.71 ms. The three target changes took 96, 79 and
+74 ms on their respective frames, excluded from those warm averages.
+This scene remained above the 60 fps frame budget. The maximum-scale
+PC34 test also compares the four-mummy encounter at all three reduced
+scales against fixed-scale references and checks the full-size door panel.
+
+Scale changes now replace viewport targets in the existing OpenGL context.
+Shaders, material arrays and the HDR environment remain uploaded. Temporal
+history, contact targets and supersampling targets are recreated on demand.
+The old targets remain available if allocation fails, and the adapter can
+fall back to recreating its context. A focused offscreen grid benchmark
+measured a 6× to 8× transition at 22 ms with target resizing, versus 169 ms
+with context recreation. The reverse transition measured 12 ms versus 61 ms.
+These are individual render-and-present samples on one host, including
+synchronization, and do not establish steady-state frame rate.
+
+## Single floor items in side views
+
+The PC34 side pass accepts a chest (G498), drumstick (G504) or cheese
+(G525) when it is the only Thing on all side rays. The original dungeon
+record supplies the square, quarter cell, type and subtype. The renderer
+checks the PC34 graphic mapping and the reviewed mesh catalog. The original
+game has no side viewport at this angle, so the position within the cell
+and projected size are estimates. The mesh stands on the floor at the
+quarter-cell center, sized from the native image at one cell distance.
+Its bounding circle must project outside the central canvas. World depth
+determines visibility. Moving or changing the item invalidates the cache.
+
+An item view requires a matching party pose, no central floor-item draws
+and no Thieves’ Eye effect. Additional Things, creatures, doors, special
+terrain, drawn projectiles or an unsupported side item retain the fitted
+central canvas and pillarboxes. These conditions apply to the optional
+side presentation. They leave the source game and pickup rules unchanged.
+
+The original-media test compares GPU output with the same view cleared
+of the side mesh and checks that changes overlap the CPU item material.
+It verifies the full central canvas and HUD with the bands enabled and
+disabled. The poses cover map 1 (3,29,W), map 2 (11,20,E) and (26,18,S),
+and map 10 (23,16,W). A controlled change to the last item also checks
+cache invalidation and rejection of an unsupported subtype.
+
+The aspect tests cover 4K and 7680×2160 drawable dimensions, HiDPI mapping
+and the central input transform. The PC34 integration test exercises a
+source-empty side view at map 0 (0,5,S) and rejects a special-terrain control.
+The scene tests compare off-center projection and depth with an independently
+rendered wide reference.
+
+## Screen-space floor reflections
+
+Modern OpenGL enables bounded floor reflections by default. Set
+`FIRESTAFF_DM1_MODERN_SSR=0` to retain environment lighting alone. Hidden
+and off-screen geometry cannot be reflected by this pass.
+
+In a local offscreen software-renderer test of the map 5 creature scene,
+the fixed 12× viewport at a 3840×2400 host size took approximately 53 ms
+without reflections and 75 ms with reflections. These are warm composition
+times over 20 frames per run, with two runs per setting. They include
+readback and presentation and do not establish physical GPU performance.
+Adaptive scaling and target-hardware testing remain important.

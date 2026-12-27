@@ -85,7 +85,10 @@ static int dm2_v1_spell_timer_handle_light(
         next.ticks_and_map = spell_timer_pack_ticks_and_map(
             ctx->game_tick + DM2_V1_SPELL_TIMER_LIGHT_REQUEUE_DELAY,
             ctx->map_id);
-        dm2_v1_source_timer_enqueue(ctx->queue, &next, 0);
+        /* SKW_QUEUE_TIMER allocates a free slot for the next light step. */
+        if (dm2_v1_source_timer_enqueue_allocated(ctx->queue, &next, NULL,
+                                                   NULL) != DM2_V1_SOURCE_TIMER_OK)
+            return 0;
         ctx->receipt.light_requeued++;
     }
     return 1;

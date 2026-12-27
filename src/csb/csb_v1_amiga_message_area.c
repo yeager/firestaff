@@ -180,33 +180,29 @@ int csb_amiga_message_print(CSB_AmigaMessageArea *area,
             width += 6;
             ++end;
         }
-        if (end < length && text[end] != '\n') {
-            /* F0646 splits a long word at the first character that
-             * cannot fit when it has seen no space. */
-            size_t resume = end;
-            if (space != (size_t)-1) {
-                end = space;
-                resume = space + 1u;
-            }
-            count = end - pos;
-            csb_amiga_message_font_fragment(&next, font, text + pos, count, color, now, &waited);
+        /* ReDMCSB TEXT.C F0646:325-363 returns the index after a
+         * consumed space. F0047:1745-1775 tests that index for LF
+         * and NUL before deciding whether to wrap with an indent. */
+        size_t resume = end;
+        if (end < length && text[end] != '\n' && space != (size_t)-1) {
+            end = space;
+            resume = space + 1u;
+            width = (int)(end - pos) * 6;
+        }
+        count = end - pos;
+        int line_feed = resume < length && text[resume] == '\n';
+        if (line_feed) csb_amiga_message_wait_row(&next, &waited);
+        csb_amiga_message_font_fragment(&next, font, text + pos, count, color, now, &waited);
+        if (line_feed) {
+            next.column = 0;
+            ++resume;
+        } else if (resume < length) {
             csb_amiga_message_wait_row(&next, &waited);
             next.column = 12;
-            pos = resume;
-        } else if (end < length) {
-            count = end - pos;
-            /* F0047 creates the row before printing the substring that
-             * precedes a line feed, then resets the cursor column. */
-            csb_amiga_message_wait_row(&next, &waited);
-            csb_amiga_message_font_fragment(&next, font, text + pos, count, color, now, &waited);
-            next.column = 0;
-            pos = end + 1u;
         } else {
-            count = end - pos;
-            csb_amiga_message_font_fragment(&next, font, text + pos, count, color, now, &waited);
             csb_amiga_message_advance(&next, (unsigned)width);
-            pos = end;
         }
+        pos = resume;
     }
     *area = next;
     *waited_vblanks = waited;

@@ -131,6 +131,14 @@ static const uint8_t s_door_button_d2_palette_remap[16] = {
     0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
 };
 
+static const DM1_WallFrame *wall_frame_for_state(
+    const DM1_Viewport3DState *state, DM1_ViewSquareIndex square)
+{
+    if (state && state->wall_frame_callback)
+        return state->wall_frame_callback(square);
+    return dm1_viewport_3d_get_wall_frame(square);
+}
+
 static void dm1_viewport_3d_draw_d3_side_square(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
@@ -2279,6 +2287,36 @@ const uint8_t *dm1_v1_viewport_get_door_button_palette_remap_pc34(
  * Our implementation provides the structural framework; actual square
  * aspect queries depend on the dungeon data module.
  * ──────────────────────────────────────────────────────────────────────── */
+/* F31 F0128 interleaves the extra lateral squares with each depth.
+ * The ordinary wall pass otherwise precedes the extra-square pass. */
+static void draw_f31_extra_wall_pair(DM1_Viewport3DState *state,
+                                     int direction, int map_x, int map_y,
+                                     int depth)
+{
+    const DM1_ViewSquareIndex squares[2] = {
+        depth == 3 ? DM1_VIEW_SQUARE_D3L2 : DM1_VIEW_SQUARE_D2L2,
+        depth == 3 ? DM1_VIEW_SQUARE_D3R2 : DM1_VIEW_SQUARE_D2R2
+    };
+    if (!state->fmtowns_background_parity || !state->csb_native_wall_front_ornaments)
+        return;
+    for (int side = 0; side < 2; ++side) {
+        int16_t x = 0, y = 0;
+        int cell, element, lateral = side ? 2 : -2;
+        dm1_viewport_3d_resolve_relative_map_xy(direction, depth, lateral,
+                                               map_x, map_y, &x, &y);
+        cell = dm1_viewport_3d_get_dungeon_element(state, x, y);
+        element = state->dungeon_aspect_grid ? cell :
+            dm1_viewport_3d_classify_grid_cell(cell);
+        /* Only move walls. Other elements retain their existing handoff. */
+        if (element != DM1_VP_ELEMENT_WALL) continue;
+        dm1_viewport_3d_notify_pre_square_draw(state, squares[side], depth, lateral);
+        if (depth == 3)
+            dm1_viewport_3d_draw_csb_back_wall(state, squares[side], direction, x, y);
+        else
+            dm1_viewport_3d_draw_csb_near_wall(state, squares[side], direction, x, y);
+    }
+}
+
 void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                                 int direction, int map_x, int map_y)
 {
@@ -2370,6 +2408,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
     const int BMP_STRIDE = DM1_VIEWPORT_BYTE_WIDTH; /* 224 bytes/row */
 
     /* -- Depth 3 door frames -- */
+    draw_f31_extra_wall_pair(state, direction, map_x, map_y, 3);
 
     /* F0116/F0117 own the complete D3L/D3R element switch.  In particular,
      * their door frames are only drawn by C17_ELEMENT_DOOR_FRONT, not before
@@ -2439,7 +2478,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (!dm1_viewport_3d_draw_source_door_frame(
                     state, 89, left_frame, 0)) {
                 const DM1_WallFrame *fr =
-                    dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D3C);
+                    wall_frame_for_state(state, DM1_VIEW_SQUARE_D3C);
                 /* A source-verified CSB session must not revive this legacy
                  * atlas path when the exact G2119 record is absent. */
                 if (!state->source_graphics_required && fr && bm_base) {
@@ -2458,6 +2497,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
     }
 
     /* -- Depth 2 door frames -- */
+    draw_f31_extra_wall_pair(state, direction, map_x, map_y, 2);
 
     /* D2L -- side square at depth 2 left.
      * DUNVIEW.C:6954-6964 wall case draws wall + F0107 ornament and returns.
@@ -2498,7 +2538,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
-            const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2L);
+            const DM1_WallFrame *fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D2L);
             /* G2114 is an F0753 alias of M660/G2115.  F0121 writes its
              * source pixels through the G0173 D2L top zone.  Do not revive
              * the legacy atlas in a source-verified CSB session if M660 is
@@ -2559,7 +2599,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
-            const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2R);
+            const DM1_WallFrame *fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D2R);
             /* G2113 aliases M660/G2115 and F0120 uses G0175's D2R zone.
              * The decoded source is native in both cases; G0175 owns its
              * horizontal viewport placement.  ReDMCSB DUNVIEW.C:606,
@@ -2627,8 +2667,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 ? amiga_left : dm1_v1_g0168_table_pc34();
             const int *right_frame = state->native_floor_ceiling_parity
                 ? amiga_right : dm1_v1_g0169_table_pc34();
-            const DM1_WallFrame *fr_top  = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2C);
-            const DM1_WallFrame *fr_side = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2L);
+            const DM1_WallFrame *fr_top  = wall_frame_for_state(state, DM1_VIEW_SQUARE_D2C);
+            const DM1_WallFrame *fr_side = wall_frame_for_state(state, DM1_VIEW_SQUARE_D2L);
 
             /* F0121 takes M660/G2115 for the 96x3 top bar, then M656/G2118
              * for the 48x65 side pair.  G2113/G2114 are aliases of G2115
@@ -2699,7 +2739,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
-            const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1L);
+            const DM1_WallFrame *fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D1L);
             /* G2111 is F0753-aliases M659/G2112 and F0122 places it in
              * G0176's D1L strip.  A verified session must not replace a
              * missing source strip with an atlas crop. ReDMCSB
@@ -2757,7 +2797,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             if (state->csb_native_door_floor_ornaments)
                 dm1_viewport_3d_draw_csb_f31_floor_ornament(
                     state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
-            const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1R);
+            const DM1_WallFrame *fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D1R);
             /* G2110 is the other F0753 alias of M659/G2112.  G0178 owns
              * its right-side placement, with no extra mirror operation.
              * ReDMCSB DUNVIEW.C:607-609,7664-7672. */
@@ -2823,8 +2863,8 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                 ? amiga_left : dm1_v1_g0170_table_pc34();
             const int *right_frame = state->native_floor_ceiling_parity
                 ? amiga_right : dm1_v1_g0171_table_pc34();
-            const DM1_WallFrame *fr_top   = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1C);
-            const DM1_WallFrame *fr_side = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D1L);
+            const DM1_WallFrame *fr_top   = wall_frame_for_state(state, DM1_VIEW_SQUARE_D1C);
+            const DM1_WallFrame *fr_side = wall_frame_for_state(state, DM1_VIEW_SQUARE_D1L);
 
             /* F0124 takes M659/G2112 for the 128x4 top bar, then
              * M655/G2117 for the native/mirrored 32x94 side pair.  Require
@@ -2900,6 +2940,20 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
 
     for (size_t i = 0; i < dm1_viewport_3d_draw_order_count(); ++i) {
         const DM1_ViewportDrawStep *step = &s_draw_order[i];
+
+        if (state->fmtowns_background_parity && state->csb_native_wall_front_ornaments &&
+            (step->square == DM1_VIEW_SQUARE_D3L2 || step->square == DM1_VIEW_SQUARE_D3R2 ||
+             step->square == DM1_VIEW_SQUARE_D2L2 || step->square == DM1_VIEW_SQUARE_D2R2)) {
+            int16_t x = 0, y = 0;
+            int cell, element;
+            dm1_viewport_3d_resolve_relative_map_xy(state->party_direction,
+                step->rel_depth, step->rel_lateral, state->party_map_x,
+                state->party_map_y, &x, &y);
+            cell = dm1_viewport_3d_get_dungeon_element(state, x, y);
+            element = state->dungeon_aspect_grid ? cell :
+                dm1_viewport_3d_classify_grid_cell(cell);
+            if (element == DM1_VP_ELEMENT_WALL) continue;
+        }
 
         /* Skip object-only positions */
         if (step->square == DM1_VIEW_SQUARE_D4L ||
@@ -3135,7 +3189,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
          *   D2R2=-9, D2L2=-8, D2R=-12, D2L=-11, D2C=-10,
          *   D3R2=-4, D3L2=-3, D3R=-7, D3L=-6, D3C=-5
          */
-        const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(step->square);
+        const DM1_WallFrame *fr = wall_frame_for_state(state, step->square);
         if (!fr) continue;
 
         /* F0105 (flipped) -> copy+flip to temp then blit
@@ -4752,7 +4806,7 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
     }
 
     if (!state || !state->viewport_pixels || graphic_index <= 0) return 0;
-    frame = dm1_viewport_3d_get_wall_frame(square);
+    frame = wall_frame_for_state(state, square);
     if (!frame || !state->graphic_provider_callback ||
         !state->graphic_provider_callback(state->graphic_provider_user_data,
                                           material_graphic, &pixels, &width, &height) ||
@@ -4983,7 +5037,7 @@ static void dm1_viewport_3d_draw_d3_side_square(
         (square != DM1_VIEW_SQUARE_D3L && square != DM1_VIEW_SQUARE_D3R)) {
         return;
     }
-    frame = dm1_viewport_3d_get_wall_frame(square);
+    frame = wall_frame_for_state(state, square);
     if (!frame) return;
     cell = dm1_viewport_3d_get_dungeon_element(state, map_x, map_y);
     element = state->dungeon_aspect_grid ? cell
@@ -5196,7 +5250,7 @@ static int dm1_viewport_3d_draw_center_wall_element(
         vwi = DM1_V1_VIEW_WALL_D1C_FRONT_PC34;
     }
 
-    fr = dm1_viewport_3d_get_wall_frame(square);
+    fr = wall_frame_for_state(state, square);
     if (!fr) return 1;
 
     if (!dm1_viewport_3d_draw_csb_center_wall(state, native_wall,
@@ -5263,7 +5317,7 @@ static int dm1_viewport_3d_draw_side_wall_element(
     default: return 0;
     }
 
-    fr = dm1_viewport_3d_get_wall_frame(square);
+    fr = wall_frame_for_state(state, square);
     if (!fr) return 1;
 
     {
@@ -5529,13 +5583,13 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
     DM1_WallSetIndex parity_wall = DM1_WALL_D3R2;
 
     if (square == DM1_VIEW_SQUARE_D3L2) {
-        fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D3L2);
+        fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D3L2);
         wall_zone = DM1_PC34_ZONE_WALL_D3L2; /* 702 */
         rel_side = -2;
         native_wall = DM1_WALL_D3L2;
         parity_wall = DM1_WALL_D3R2;
     } else if (square == DM1_VIEW_SQUARE_D3R2) {
-        fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D3R2);
+        fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D3R2);
         wall_zone = DM1_PC34_ZONE_WALL_D3R2; /* 703 */
         rel_side = 2;
         native_wall = DM1_WALL_D3R2;
@@ -5741,12 +5795,12 @@ void dm1_viewport_3d_draw_csb_near_wall(DM1_Viewport3DState *state,
     DM1_WallSetIndex parity_wall = DM1_WALL_D2R2;
 
     if (square == DM1_VIEW_SQUARE_D2L2) {
-        fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2L2);
+        fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D2L2);
         rel_side = -2;
         native_wall = DM1_WALL_D2L2;
         parity_wall = DM1_WALL_D2R2;
     } else if (square == DM1_VIEW_SQUARE_D2R2) {
-        fr = dm1_viewport_3d_get_wall_frame(DM1_VIEW_SQUARE_D2R2);
+        fr = wall_frame_for_state(state, DM1_VIEW_SQUARE_D2R2);
         rel_side = 2;
         native_wall = DM1_WALL_D2R2;
         parity_wall = DM1_WALL_D2L2;

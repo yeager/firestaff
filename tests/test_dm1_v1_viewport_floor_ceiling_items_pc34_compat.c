@@ -331,6 +331,14 @@ static void test_item_sprite_metadata_ownership(void)
 {
     DM1_ItemSpriteBlitPlan plan;
 
+    /* G499 is reserved for the chest in an alcove. No other aspect
+     * has an extra native slot, including those with derived flips. */
+    for (int aspect = 0; aspect < 85; ++aspect) {
+        expect_int("item.native.G0209",
+                   (int)dm1_object_aspect_graphic_index(aspect),
+                   aspect == 0 ? 498 : 499 + aspect,
+                   "DUNVIEW.C:1423-1508 MEDIA720 first native column");
+    }
     expect_int("item.graphic.first_object", DM1_GRAPHIC_FIRST_OBJECT, 498,
                "DEFS.H:2386 M612_GRAPHIC_FIRST_OBJECT");
     expect_int("item.graphic.first_creature", DM1_GRAPHIC_FIRST_CREATURE, 584,
@@ -348,7 +356,7 @@ static void test_item_sprite_metadata_ownership(void)
                "M612 + G0209 FirstNativeBitmapRelativeIndex");
     expect_int("item.aspect.potion0", dm1_item_aspect_index(8, 0), 67,
                "DUNVIEW.C G0208 potion object-info offset");
-    expect_int("item.sprite.potion0", (int)dm1_item_sprite_index(8, 0), 567,
+    expect_int("item.sprite.potion0", (int)dm1_item_sprite_index(8, 0), 566,
                "M612 + G0209 FirstNativeBitmapRelativeIndex");
     expect_int("item.aspect.container0", dm1_item_aspect_index(9, 0), 0,
                "DUNVIEW.C G0208 container object-info offset");

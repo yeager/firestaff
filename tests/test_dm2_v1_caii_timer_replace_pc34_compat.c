@@ -187,6 +187,30 @@ int main(void)
           "slot word@2 written back to -1");
     CHECK(queue.count == 0, "queue no longer holds the timer");
 
+    /* A restored CAII index must not cancel an unrelated new cloud timer
+     * that happens to receive the same bounded session ticket. */
+    {
+        DM2_V1_SourceTimer cloud;
+        DM2_V1_SourceTimerResult result;
+        uint32_t cloud_ticket;
+        memset(&cloud, 0, sizeof(cloud));
+        cloud.type = DM2_V1_TIMER_PROCESS_CLOUD;
+        cloud.ticks_and_map = 300u;
+        cloud_ticket = dm2_v1_source_timer_enqueue_ticketed(
+            &queue, &cloud, 0u, &result);
+        CHECK(result == DM2_V1_SOURCE_TIMER_OK && cloud_ticket != 0u,
+              "cloud timer receives a bounded session ticket");
+        wr16(slot + 2, (int16_t)cloud_ticket);
+        memset(&del, 0, sizeof(del));
+        CHECK(dm2_v1_caii_delete_timer(&set, &caii, &queue,
+                                       rec_handle(0), &del) == 0 &&
+                  del.no_pending_timer == 1 && queue.count == 1 &&
+                  rd16(slot + 2) == 0xffffu,
+              "stale CAII index does not cancel a DB15 cloud timer");
+        CHECK(dm2_v1_source_timer_cancel(&queue, cloud_ticket) == 1,
+              "cloud timer remains cancellable by its actual owner");
+    }
+
     /* second delete: no pending timer */
     memset(&del, 0, sizeof(del));
     CHECK(dm2_v1_caii_delete_timer(&set, &caii, &queue,

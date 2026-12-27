@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* ReDMCSB source-lock for this boot/profile boundary:
  * ENTRANCE.C F0806 lines 409-441 builds the entrance micro-dungeon and
@@ -2376,6 +2377,29 @@ int csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
     return 0;
 }
 
+/* F0107 MEDIA720 uses C696 anchors and G0198/G0199 for FM Towns
+ * wall ornaments. Supply the same source geometry to standalone viewport
+ * consumers as M11 uses. Explicit bindings retain precedence. */
+static int csb_v1_boot_fmtowns_wall_ornament_geometry(
+    void *user_data, int coordinate_set, int view_wall_index,
+    int width, int height, int max_height,
+    int *source_x, int *source_y, int *scale_x32, int *scale_y32,
+    int *x, int *y)
+{
+    const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)user_data;
+    return profile && csb_v1_fmtowns_media720_wall_ornament_geometry(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+        coordinate_set, view_wall_index, width, height, max_height,
+        source_x, source_y, scale_x32, scale_y32, x, y);
+}
+
+static int csb_v1_boot_fmtowns_wall_ornament_palette(
+    void *user_data, int view_wall_index, unsigned char palette[16])
+{
+    return user_data && csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+        view_wall_index, palette);
+}
+
 int csb_v1_boot_render_viewport_frame_pc34(
     void *boot_profile,
     unsigned char *framebuffer,
@@ -2484,6 +2508,20 @@ int csb_v1_boot_render_viewport_frame_pc34(
         profile->post_teleport_projectile_handoff_count;
     if (drawer_binding) {
         csb_v1_viewport_apply_runtime_drawer_binding(&cfg, drawer_binding);
+    }
+    if ((profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+        profile->fmtowns_layout696_bytes && profile->fmtowns_layout696_size) {
+        if (!cfg.wall_ornament_geometry_callback) {
+            cfg.wall_ornament_geometry_callback =
+                csb_v1_boot_fmtowns_wall_ornament_geometry;
+            cfg.wall_ornament_geometry_user_data = profile;
+        }
+        if (!cfg.wall_ornament_palette_callback) {
+            cfg.wall_ornament_palette_callback =
+                csb_v1_boot_fmtowns_wall_ornament_palette;
+            cfg.wall_ornament_palette_user_data = profile;
+        }
     }
     if (csb_v1_boot_csbgraphics_viewport_material_current_pc34(profile)) {
         cfg.csbgraphics_plan = csb_v1_boot_csbgraphics_runtime_plan(profile);
@@ -10271,6 +10309,18 @@ int csb_v1_boot_probe_available(const char *data_dir)
     return available;
 }
 
+static uint32_t csb_v1_boot_atari_os_random_seed(void)
+{
+    struct timespec now;
+#if defined(__ANDROID__)
+    if (clock_gettime(CLOCK_REALTIME, &now) == 0)
+#else
+    if (timespec_get(&now, TIME_UTC) == TIME_UTC)
+#endif
+        return (uint32_t)now.tv_sec ^ ((uint32_t)now.tv_nsec << 1);
+    return (uint32_t)time(NULL);
+}
+
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
 {
     uint8_t f31_layout[10000];
@@ -10387,6 +10437,13 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         profile->runtime.csbwin_random_seed = 31459u;
+    } else if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+               profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        /* ReDMCSB BASE.C:180 initializes S20/S21 G0349 from TOS Random(),
+         * before the first F0027 draw. A fresh host clock value supplies
+         * that OS-owned entropy; saved games restore their persisted G0349. */
+        profile->runtime.csbwin_random_seed =
+            csb_v1_boot_atari_os_random_seed();
     }
     profile->runtime.difficulty = CSB_V1_DIFFICULTY_UNBOUND;
     profile->runtime.save_dir = profile->save_root;

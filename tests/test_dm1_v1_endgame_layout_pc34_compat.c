@@ -41,7 +41,7 @@ static void test_the_end(void) {
                 dm1_v1_endgame_the_end_rect_pc34(&r),
                 &r,
                 120,
-                95,
+                93,
                 80,
                 14);
     CHECK(dm1_v1_endgame_the_end_rect_pc34(0) == 0);

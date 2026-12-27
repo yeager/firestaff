@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Compare isolated CSB PC-9801 instructions using a local pcrecomp checkout.
+
+The input must be the original extracted CSB.EXE. No game bytes are written
+to the repository. This does not execute the game or validate video output.
+"""
+import argparse
+import hashlib
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+
+LOAD_SHA256 = "9c511b7fef32c4b66abad7c0647a1608379ac676d5a4498ce1999c4ab3ad5738"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pcrecomp", type=pathlib.Path, required=True)
+    parser.add_argument("--exe", type=pathlib.Path, required=True)
+    args = parser.parse_args()
+    exe = args.exe.read_bytes()
+    if exe[:2] != b"MZ" or len(exe) < 28:
+        raise ValueError("Expected the original MZ executable")
+    header = struct.unpack_from("<H", exe, 8)[0] * 16
+    load = exe[header:]
+    if hashlib.sha256(load).hexdigest() != LOAD_SHA256:
+        raise ValueError("Unexpected CSB load module")
+    root = args.pcrecomp.resolve()
+    here = root / "tools/lift"
+    script = (here / "difftest16.py").read_text()
+    # Keep host checksum and code-segment adjustments in a temporary copy.
+    replacements = (
+        ("HERE = os.path.dirname(os.path.abspath(__file__))", f"HERE = {str(here)!r}"),
+        ("ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))", f"ROOT = {str(root)!r}"),
+        ("if 'cs:' in text:", r"if 'cs:' in text or re.search(r'\bcs\b', text):"),
+        ("crc = crc * 16777619ul ^ w;", "crc = (crc * 16777619ul ^ w) & 0xFFFFFFFFul;"),
+    )
+    for old, new in replacements:
+        if script.count(old) != 1:
+            raise ValueError("Unsupported pcrecomp harness revision")
+        script = script.replace(old, new)
+    with tempfile.TemporaryDirectory(prefix="csb-pcrecomp-") as directory:
+        work = pathlib.Path(directory)
+        harness = work / "difftest16.py"
+        image = work / "load.bin"
+        harness.write_text(script)
+        image.write_bytes(load)
+        for offset in (0x400, 0x800, 0xc00, 0x1000):
+            print(f"Load-module window {offset:#x}", flush=True)
+            subprocess.run([sys.executable, str(harness), "--raw", str(image),
+                            "--offset", hex(offset), "--length", "0x400",
+                            "--vectors", "16"], check=True)
+
+
+if __name__ == "__main__":
+    main()

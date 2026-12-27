@@ -337,9 +337,42 @@ static int actual_centered_skeleton_rest_attack(int livingTarget)
     return actual_centered_skeleton_rest_attack_with_policy(livingTarget, 0);
 }
 
+/* CLIKMENU.C F0366:312-313 calls F0209(CM1) on the blocked
+ * square. Exercise the resident source owner rather than injecting a C31.
+ */
+static int test_party_bump_schedules_native_reaction(void)
+{
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    struct RngState_Compat rng;
+    RT_CHECK(prepare_native_bootstrap(8));
+    f.world.party.mapX = 1;
+    f.world.party.mapY = 0;
+    memcpy(&rng, &f.world.masterRng, sizeof(rng));
+    RT_CHECK(!F0209G_WORLD_SchedulePartyAdjacent_Compat(&f.world, 0, 0, 0));
+    RT_CHECK(f.world.timeline.count == 1);
+    RT_CHECK(F0209G_WORLD_SchedulePartyAdjacent_Compat(&f.world, 0, 1, 1));
+    RT_CHECK(f.world.timeline.count == 2 &&
+             !memcmp(&rng, &f.world.masterRng, sizeof(rng)));
+    RT_CHECK(F0731_TIMELINE_NativeSlotLookup_Compat(
+        &f.world.timeline, 1, &source, &payload));
+    RT_CHECK(source.type == DM1_EVENT_UPDATE_ASPECT_GROUP +
+                           DM1_CM1_REACTION_PARTY_IS_ADJACENT &&
+             source.map_time == DM1_MAP_TIME_MAKE(0, 101) &&
+             source.b_mapX == 1 && source.b_mapY == 1 &&
+             payload.aux0 == 0 && payload.aux2 == source.type);
+    f.world.freezeLifeTicks = 1;
+    RT_CHECK(F0209G_WORLD_SchedulePartyAdjacent_Compat(&f.world, 0, 1, 1));
+    RT_CHECK(f.world.timeline.count == 2 &&
+             !memcmp(&rng, &f.world.masterRng, sizeof(rng)));
+    puts("PASS native party bump schedules C31 without RNG; frozen group remains idle");
+    return 1;
+}
+
 int main(void)
 {
-    return run_actual_native_attack_fanout() &&
+    return test_party_bump_schedules_native_reaction() &&
+           run_actual_native_attack_fanout() &&
            actual_centered_skeleton_rest_attack(1) &&
            actual_centered_skeleton_rest_attack(0) &&
            actual_centered_skeleton_rest_attack_with_policy(1, 1) ? 0 : 1;

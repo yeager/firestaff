@@ -28,6 +28,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_perform_move.h"
 #include "dm2_v1_party.h"
+#include "dm2_v1_wound_source.h"
 #include "dm2_v1_pressure_plate.h"
 #include "dm2_v1_push_pull_pending.h"
 #include "dm2_v1_shop_price.h"
@@ -243,10 +244,20 @@ struct DM2_V1_RuntimeState {
      * mutations. */
     DM2_V1_Party source_party;
     int source_party_valid;
+    /* SKWINDOS/dm2bya.cpp:3019-3060 v1e0bb0 is distinct from the
+     * c_hero::damagesuffered value shown by the damage indicator. */
+    int16_t source_pending_hero_damage[DM2_MAX_HEROES];
+    uint8_t source_pending_hero_injury[DM2_MAX_HEROES];
+    DM2_V1_RuntimeDefeatReceipt last_defeat;
+    int source_all_heroes_defeated;
     int source_weather_light_valid;
     /* c_startend.cpp/ddat.v1e0288: the one-based hero number excluded by
      * PROCESS_POISON.  This is transferred with the GAME_LOAD party owner. */
     int16_t source_next_champion_number;
+    uint8_t source_option_mode_a;
+    uint8_t source_option_mode_b;
+    int source_sound_option_queued;
+    int source_sound_option_played;
     /* c_tim_proc.cpp 0x47 source globals: savegames1.b_02 and v1e0976. */
     uint8_t source_hero_ench_countdown;
     int16_t source_hero_ench_target;
@@ -305,6 +316,7 @@ struct DM2_V1_RuntimeState {
      * party.curacthero; the source does not silently change the active hand
      * champion when the eye is clicked. */
     int16_t source_v1e0976;
+    uint16_t source_charsheet_option_bits;
     int source_sleeping;
     uint8_t source_attack_counter;
     DM2_MinionTable minions;
@@ -585,6 +597,18 @@ struct DM2_V1_RuntimeState {
 static void dm2_runtime_cancel_pending_on_party_map_change(
     DM2_V1_RuntimeState *rt, int destination_map)
 {
+    /* SKWINDOS c_sfx.cpp:161-164 admits delayed sound on v1e0282 or
+     * v1e027c. SKWINSPX skmap.cpp::DM2_CHANGE_CURRENT_MAP_TO (366-384)
+     * refreshes v1e0282 from the party map. Only party transitions belong
+     * here: timer handlers may switch the active record map temporarily. */
+    if (rt && rt->boot && rt->boot->dm2_state && destination_map >= 0) {
+        const DM2_V1_GameState *party =
+            (const DM2_V1_GameState *)rt->boot->dm2_state;
+        if (party->current_level != destination_map) {
+            rt->sound_env.current_map = (int16_t)destination_map;
+            rt->sound_env.gate_map_a = (int16_t)destination_map;
+        }
+    }
     if (rt && rt->source_push_pull_pending.active &&
         rt->source_push_pull_pending.map != destination_map)
         memset(&rt->source_push_pull_pending, 0,
@@ -2287,6 +2311,8 @@ static int g_dm2_last_hud_party_valid;
 static DM2_V1_PerformMoveReceipt g_dm2_last_perform_move;
 static DM2_V1_RuntimeFrameOwnershipReceipt g_dm2_frame_ownership;
 static DM2_V1_ViewportM11FrameReceipt g_dm2_last_m11_frame;
+static DM2_V1_RuntimeCreatureBlits g_dm2_last_creature_blits;
+static uint64_t g_dm2_m11_frame_generation;
 static int g_dm2_last_render_failure_stage;
 
 typedef struct {
@@ -2318,8 +2344,8 @@ static void dm2_runtime_spell_queue_light_timer(
                           (fire_tick & DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = DM2_V1_TIMER_LIGHT;
     timer.value_a = value;
-    ctx->timer_ticket = dm2_v1_source_timer_enqueue_ticketed(
-        &ctx->runtime->timer_queue, &timer, 0u, &result);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &ctx->runtime->timer_queue, &timer, NULL, &ctx->timer_ticket);
     if (result != DM2_V1_SOURCE_TIMER_OK || ctx->timer_ticket == 0u)
         ctx->failed = 1;
 }
@@ -5453,6 +5479,7 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.source_drag_position = 0;
     g_dm2_runtime.source_event_hero_index = 0;
     g_dm2_runtime.source_v1e0976 = 0;
+    g_dm2_runtime.source_charsheet_option_bits = 0;
     g_dm2_runtime.source_sleeping = 0;
     memset(&g_dm2_runtime.minions, 0, sizeof(g_dm2_runtime.minions));
     g_dm2_runtime.last_npc_level = -1;
@@ -5665,10 +5692,9 @@ int dm2_v1_runtime_bind_boot_profile(DM2_V1_BootProfile *boot_profile) {
     return 1;
 }
 
-/* Source-owned DM2_CREATE_CLOUD admission for the player Poison Cloud spell.
- * The ordinary DB15/0x19 lifecycle is present in the runtime. Reflector
- * subtype 0x0e is deliberately not admitted here: its timer lifecycle and
- * incoming spell-bounce consumer are separate source owners. */
+/* Source-owned DM2_CREATE_CLOUD admission for player Spell Reflector.
+ * This covers its DB15 subtype 0x0e and expiry timer; incoming spell-bounce
+ * behavior remains a separate source owner. */
 static int dm2_runtime_spell_create_cloud(
     DM2_V1_RuntimeState *rt, int spell_index, int cast_power,
     int *out_record, uint32_t *out_ticket)
@@ -5691,7 +5717,7 @@ static int dm2_runtime_spell_create_cloud(
     memset(&pool_before, 0, sizeof(pool_before));
     if (rt) queue_before = rt->timer_queue;
     if (!rt || !rt->boot || !rt->boot->dungeon_data ||
-        !rt->record_pools_valid || !rt->sound_queue_ready ||
+        !rt->record_pools_valid ||
         rt->timer_queue.count >= DM2_V1_SOURCE_TIMER_MAX) {
         return 0;
     }
@@ -5699,10 +5725,12 @@ static int dm2_runtime_spell_create_cloud(
     map = rt->dungeon_level;
     x = dm2_v1_runtime_get_party_x();
     y = dm2_v1_runtime_get_party_y();
-    if (spell_index == 14) {
-        cloud_spell = (int)(int16_t)0xff87;
+    if (spell_index == 12) {
+        /* SKWINDOS/dm2bye.cpp:4291 routes Spell Reflector through
+         * CREATE_CLOUD(0xff8e, party x/y, max(2, power), 0xff). */
+        cloud_spell = (int)(int16_t)0xff8e;
         strength = cast_power;
-        if (strength < 1) strength = 1;
+        if (strength < 2) strength = 2;
         if (strength > 255) strength = 255;
     } else {
         return 0;
@@ -5729,7 +5757,9 @@ static int dm2_runtime_spell_create_cloud(
         rt->record_pools.pools[15].record_size < 4) goto cloud_cast_rollback;
     record[0] = 0xfeu; record[1] = 0xffu;
     record[2] = (uint8_t)(((cloud_spell - (int)(int16_t)0xff80) & 0x7f) | 0x80u);
-    record[3] = (uint8_t)strength;
+    /* SKWINDOS/dm2bye.cpp:618-623 writes the subtype into both bytes of
+     * u2.w for this reflector cloud; strength controls timer duration. */
+    record[3] = (uint8_t)(record[2] & 0x7fu);
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
                                            record_handle) ||
@@ -5745,26 +5775,25 @@ static int dm2_runtime_spell_create_cloud(
     sound_env.facing = (uint16_t)rt->view_dir;
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
-    if (!dm2_v1_sound_queue_noise_gen2(
-        &rt->sound_queue, 0x0d, (uint8_t)(record[2] & 0x7f),
-        (int8_t)0x81, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-        1, 0x6c, 0xff, &sound_env, &sound_receipt) ||
-        !sound_receipt.valid) {
-        /* c_sfx.cpp::DM2_QUEUE_NOISE_GEN2 is part of the cloud creation
-         * transaction. A rejected/missing source sound owner must not leave
-         * a DB15 record and PROCESS_CLOUD timer published without its paired
-         * source event. */
-        goto cloud_cast_rollback;
-    }
+    /* SKWINDOS/dm2bye.cpp:628 requests class (0x0d,0x81,0xfe) with
+     * the cloud subtype as alternate class3, then distance mode 1,
+     * volume 0x6c and party-map final argument 0xff. */
+    /* SKWINDOS/dm2bye.cpp:628-629 does not gate APPEND_RECORD_TO on
+     * QUEUE_NOISE_GEN2. Missing sound entries must not cancel the cloud. */
+    (void)dm2_v1_sound_queue_noise_gen2(
+        &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe,
+        (int8_t)(record[2] & 0x7f), (int16_t)x, (int16_t)y,
+        1, 0x6c, 0xff, &sound_env, &sound_receipt);
 
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-        ((uint32_t)(rt->tick_count + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        ((uint32_t)(rt->tick_count + (uint32_t)(strength / 2)) &
+         DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = DM2_V1_TIMER_PROCESS_CLOUD;
     timer.value_a = (int16_t)((x & 0xff) | ((y & 0xff) << 8));
     timer.value_b = record_handle;
-    *out_ticket = dm2_v1_source_timer_enqueue_ticketed(
-        &rt->timer_queue, &timer, 0u, &result);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &rt->timer_queue, &timer, NULL, out_ticket);
     if (result != DM2_V1_SOURCE_TIMER_OK || *out_ticket == 0u)
         goto cloud_cast_rollback;
     if (out_record) *out_record = record_handle;
@@ -5805,6 +5834,30 @@ static void dm2_runtime_record_wr16(const DM2_V1_RuntimeState *rt,
     }
 }
 
+/* Publish a DB14 missile timer and its source-slot backlink together.
+ * The caller owns rollback of the pool, dungeon and queue on failure. */
+static int dm2_runtime_publish_missile_timer(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    uint8_t *record, uint16_t handle, const DM2_V1_SourceTimer *timer,
+    uint32_t *out_ticket)
+{
+    uint16_t source_slot = UINT16_MAX;
+    uint8_t *raw_record;
+    int raw_size = 0;
+    if (!rt || !dungeon || !record || !timer ||
+        dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, timer,
+            &source_slot, out_ticket) != DM2_V1_SOURCE_TIMER_OK)
+        return 0;
+    dm2_runtime_record_wr16(rt, record + 6, source_slot);
+    raw_record = (uint8_t *)(uintptr_t)
+        dm2_v1_dungeon_get_thing_record(dungeon, handle, NULL, NULL, &raw_size);
+    if (raw_record) {
+        if (raw_size < 8) return 0;
+        memcpy(raw_record, record, 8u);
+    }
+    return 1;
+}
+
 /* Source: SkWinCore.cpp:17301-17325 CAST/SHOOT_CHAMPION_MISSILE and
  * SKULLWIN/c_item.cpp:1043-1138 DM2_SHOOT_ITEM.  A spell missile is not a
  * timer-only effect: the source first owns a special missile object id and a
@@ -5820,7 +5873,6 @@ static int dm2_runtime_spell_create_missile(
     DM2_V1_SourceTimerQueue queue_before;
     uint8_t *raw_before = NULL;
     DM2_V1_SourceTimer timer;
-    DM2_V1_SourceTimerResult result;
     int16_t head, record_handle;
     int tile_raw;
     uint8_t *record;
@@ -5934,31 +5986,10 @@ static int dm2_runtime_spell_create_missile(
     timer.value_a = record_handle;
     timer.value_b = (int16_t)((x & 0x1f) | ((y & 0x1f) << 5) |
                               ((dir & 3) << 10) | ((timer_step & 0xf) << 12));
-    *out_ticket = dm2_v1_source_timer_enqueue_ticketed(
-        &rt->timer_queue, &timer, 0u, &result);
-    if (result != DM2_V1_SOURCE_TIMER_OK || *out_ticket == 0u) {
+    if (!dm2_runtime_publish_missile_timer(rt, dungeon, record,
+            (uint16_t)record_handle, &timer, out_ticket)) {
         if (out_failure_stage) *out_failure_stage = 7;
         goto missile_cast_rollback;
-    }
-    /* Newly-created runtime timers use source index zero, matching the
-     * queue's source-index contract and the STEP_MISSILE owner check. */
-    dm2_runtime_record_wr16(rt, record + 6, 0u);
-    /* GAME_LOAD keeps a decoded pool beside the original c_map bytes.
-     * Reusing a free DB14 slot changes the pool record, but the raw slot
-     * still holds its saved payload. STEP_MISSILE checks both views of the
-     * timer backlink, so publish the new DB14 payload to the raw slot too. */
-    {
-        int raw_size = 0;
-        uint8_t *raw_record = (uint8_t *)(uintptr_t)
-            dm2_v1_dungeon_get_thing_record(dungeon,
-                (uint16_t)record_handle, NULL, NULL, &raw_size);
-        if (raw_record) {
-            if (raw_size < 8) {
-                if (out_failure_stage) *out_failure_stage = 8;
-                goto missile_cast_rollback;
-            }
-            memcpy(raw_record, record, 8u);
-        }
     }
     if (out_record) *out_record = record_handle;
     if (out_object) *out_object = object;
@@ -6233,11 +6264,12 @@ static void dm2_runtime_apply_spell_cooldown(
 static uint8_t dm2_runtime_spell_query_cls2(uint16_t item, void *ctx)
 {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    DM2_V1_SkprojectQueryCls2Receipt receipt;
     uint8_t cls2 = 0xffu;
     if (!rt || !rt->record_pools_valid ||
         !dm2_v1_record_pool_address(&rt->record_pools, item) ||
         !dm2_v1_skproject_query_cls2_from_record(
-            item, &rt->record_pools, &cls2, NULL))
+            item, &rt->record_pools, &cls2, &receipt) || !receipt.valid)
         return 0xffu;
     return cls2;
 }
@@ -6270,6 +6302,10 @@ static int dm2_runtime_spell_make_potion(
     uint8_t *record;
     uint16_t power_word;
     uint16_t random_low;
+    uint8_t record_before[4];
+    DM2_V1_Hero hero_before;
+    DM2_V1_ProcessItemBonusReceipt bonus;
+    const DM2_V1_AssetLoader *loader;
     int potion_power;
     if (!rt || !cast || !rt->source_party_valid ||
         !rt->record_pools_valid || hero_index < 0 ||
@@ -6278,23 +6314,51 @@ static int dm2_runtime_spell_make_potion(
         return 0;
     hero = &rt->source_party.hero[hero_index];
     item = hero->item[hand];
-    if (item < 0 || dm2_runtime_spell_find_empty_flask(rt, hero) != hand ||
+    /* SKWINSPX/v5/skgdtqdb.cpp:1511-1535 masks the record orientation;
+     * only the 0xffff possession sentinel is empty. */
+    if (item == -1 || dm2_runtime_spell_find_empty_flask(rt, hero) != hand ||
         !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, item)) ||
-        rt->record_pools.pools[8].record_size < 4)
+        rt->record_pools.pools[8].record_size < 4 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)))
         return 0;
+    hero_before = *hero;
+    memcpy(record_before, record, sizeof(record_before));
+    /* SKWINSPX/v5/skevents.cpp:2378-2399 removes the old flask before
+     * changing its type, then equips the new potion in the same hand. Both
+     * steps apply source item bonuses and recompute the hero's load. */
+    hero->item[hand] = -1;
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            hero, (int16_t)hero_index, (uint16_t)item, (int16_t)hand, -1,
+            &rt->record_pools, loader, &bonus)) {
+        *hero = hero_before;
+        return 0;
+    }
     /* DM2_RAND() is consumed once; source uses CUTX16(RAND()) & 15. */
     random_low = (uint16_t)dm2_v1_drops_rand24(&rt->session_rng);
     potion_power = cast->cast_power * 40 + (random_low & 0x0fu);
-    power_word = (uint16_t)potion_power;
+    power_word = (uint8_t)potion_power;
     if (!dm2_v1_record_pool_set_itemtype(&rt->record_pools, item,
-                                        (uint8_t)(spell_value & 0x3f)))
+                                        (uint8_t)(spell_value & 0x3f))) {
+        *hero = hero_before;
         return 0;
-    if (rt->record_pools.words_big_endian) {
-        record[2] = (uint8_t)(power_word >> 8);
-        record[3] = (uint8_t)power_word;
-    } else {
-        record[2] = (uint8_t)power_word;
-        record[3] = (uint8_t)(power_word >> 8);
+    }
+    /* SKWINSPX/v5/skevents.cpp:2393-2396 narrows power to RG1Blo,
+     * writes its high byte at +2, then ORs the native word. The OR keeps
+     * DB8's high flag rather than replacing the entire data word. */
+    record[2] = (uint8_t)(power_word >> 8);
+    if (rt->record_pools.words_big_endian)
+        record[3] |= (uint8_t)power_word;
+    else {
+        record[2] |= (uint8_t)power_word;
+        record[3] |= (uint8_t)(power_word >> 8);
+    }
+    hero->item[hand] = item;
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            hero, (int16_t)hero_index, (uint16_t)item, (int16_t)hand, 1,
+            &rt->record_pools, loader, &bonus)) {
+        memcpy(record, record_before, sizeof(record_before));
+        *hero = hero_before;
+        return 0;
     }
     /* The hand slot remains the same record throughout the source operation;
      * refresh snapshot ownership after the record mutation. */
@@ -6444,7 +6508,7 @@ int dm2_v1_runtime_cast_spell_player(
         DM2_V1_DropRng rng_before = rt->session_rng;
         uint8_t *item_record;
         int16_t item = hero->item[empty_flask_hand];
-        if (item < 0 || !(item_record = dm2_v1_record_pool_address_mut(
+        if (item == -1 || !(item_record = dm2_v1_record_pool_address_mut(
                 &rt->record_pools, item))) {
             if (out_receipt) *out_receipt = receipt;
             return 1;
@@ -6476,7 +6540,7 @@ int dm2_v1_runtime_cast_spell_player(
         return 1;
     }
     if (receipt.cast.timer_kind == DM2_V1_SPELL_TIMER_CLOUD &&
-        receipt.cast.spell_index == 14) {
+        receipt.cast.spell_index == 12) {
         uint32_t cloud_ticket = 0u;
         int cloud_record = -1;
         if (!dm2_runtime_spell_create_cloud(
@@ -6550,8 +6614,8 @@ int dm2_v1_runtime_cast_spell_player(
             ((uint32_t)(rt->tick_count + receipt.cast.timer_duration) &
              DM2_V1_SOURCE_TIMER_TICK_MASK);
         timer.type = DM2_V1_TIMER_HERO_ENCH_FLAG;
-        ticket = dm2_v1_source_timer_enqueue_ticketed(
-            &rt->timer_queue, &timer, 0u, &result);
+        result = dm2_v1_source_timer_enqueue_allocated(
+            &rt->timer_queue, &timer, NULL, &ticket);
         if (result != DM2_V1_SOURCE_TIMER_OK || ticket == 0u) {
             rt->timer_queue = queue_before;
             if (out_receipt) *out_receipt = receipt;
@@ -6693,8 +6757,8 @@ int dm2_v1_runtime_cast_spell_player(
             timer.type = 0x48;
             timer.actor = enchant_mask;
             timer.value_a = (int16_t)receipt.cast.timer_value_a;
-            receipt.timer_ticket = dm2_v1_source_timer_enqueue_ticketed(
-                &rt->timer_queue, &timer, 0u, &result);
+            result = dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &timer, NULL, &receipt.timer_ticket);
             if (result != DM2_V1_SOURCE_TIMER_OK ||
                 receipt.timer_ticket == 0u) {
                 rt->source_party = party_before;
@@ -6790,7 +6854,9 @@ static void dm2_runtime_copy_source_hero_to_snapshot(
     legacy->water = hero->water;
     legacy->portrait_index = (uint8_t)hero->herotype;
     for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot) {
-        legacy->inventory[slot] = hero->item[slot] < 0
+        /* SKWIN/SkWinCore.cpp:36266-36275 retains orientation in bits
+         * 14-15 of a possession; only 0xffff denotes an empty slot. */
+        legacy->inventory[slot] = hero->item[slot] == -1
             ? 0u : (uint32_t)(uint16_t)hero->item[slot];
     }
 }
@@ -7025,6 +7091,11 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     memset(&rt->source_push_pull_pending, 0,
            sizeof(rt->source_push_pull_pending));
     rt->source_party = candidate->party;
+    memcpy(rt->source_pending_hero_damage, candidate->source_pending_hero_damage,
+           sizeof(rt->source_pending_hero_damage));
+    memset(rt->source_pending_hero_injury, 0, sizeof(rt->source_pending_hero_injury));
+    memset(&rt->last_defeat, 0, sizeof(rt->last_defeat));
+    rt->source_all_heroes_defeated = 0;
     memset(rt->source_command_hand, 0, sizeof(rt->source_command_hand));
     for (int hero = 0; hero < DM2_MAX_HEROES; ++hero) {
         for (int hand = 0; hand < 2; ++hand) {
@@ -7035,6 +7106,14 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     }
     rt->source_party_valid = 1;
     rt->source_next_champion_number = candidate->source_next_champion_number;
+    rt->source_option_mode_a = candidate->source_option_mode_a;
+    rt->source_option_mode_b = candidate->source_option_mode_b;
+    rt->source_sound_option_queued = 0;
+    rt->source_sound_option_played = 0;
+    rt->sound_queue.master_sfx_volume =
+        rt->source_option_mode_a > 7u ? 7 : rt->source_option_mode_a;
+    dm2_v1_sound_set_source_sfx_level(rt->sound_queue.master_sfx_volume);
+    dm2_v1_sound_set_source_music_level(rt->source_option_mode_b);
     rt->source_last_champion_tick = candidate->source_last_champion_tick;
     rt->source_experience_window_tick =
         candidate->source_experience_window_tick;
@@ -7078,6 +7157,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_movement = candidate->movement;
     rt->source_movement_valid = candidate->movement.valid;
     rt->source_v1e0976 = 0;
+    rt->source_charsheet_option_bits = 0;
     rt->session_snapshot_valid = 1;
     rt->leader_hand_object = (uint32_t)(uint16_t)
         candidate->leader_hand_record;
@@ -9628,26 +9708,377 @@ static int16_t dm2_runtime_ccm_find_hero_at(void *context,
     return -1;
 }
 
-static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
-    int16_t damage, int16_t wound_type, int16_t attack_type)
+/* SKWINSPX/v5/skhero.cpp:1965-1998 — shared source dexterity input
+ * for both player and creature attack resolution. Preserve RNG order. */
+static int16_t dm2_runtime_use_dexterity(DM2_V1_RuntimeState *rt,
+    DM2_V1_Hero *hero, int hero_idx, const DM2_V1_AssetLoader *loader)
 {
-    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    if (!rt || !hero || !loader || hero->weight < 0) return -1;
+    int16_t rand16_ability = 0;
+    int16_t rand16_strength = 0;
+    int16_t rand7_1;
+    int16_t player_weight = hero->weight;
+    int16_t held_item_weight = 0;
+    int16_t max_load;
+    int16_t rand7_2;
+    int16_t rand7_3;
+    if (hero_idx == rt->source_event_hero_index &&
+        rt->leader_hand_object != 0u &&
+        rt->leader_hand_object != 0xffffu) {
+        DM2_V1_SourceItemWeightReceipt hand_weight;
+        if (rt->leader_hand_object > UINT16_MAX ||
+            !dm2_v1_query_source_item_weight(
+                (uint16_t)rt->leader_hand_object, &rt->record_pools,
+                loader, &hand_weight) || !hand_weight.valid ||
+            hand_weight.blocked || hand_weight.final_weight < 0 ||
+            hand_weight.final_weight > INT16_MAX - hero->weight)
+            return -1;
+        held_item_weight = (int16_t)hand_weight.final_weight;
+    }
+    player_weight = dm2_v1_hero_get_player_weight_raw(
+        hero, hero->weight,
+        hero_idx == rt->source_event_hero_index,
+        held_item_weight);
+    if (hero->ench_power != 0 && hero->ench_aura == 4) {
+        int16_t power = hero->ench_power > 100
+            ? 100 : hero->ench_power;
+        int32_t range =
+            ((int32_t)power *
+             hero->ability[DM2_ABILITY_DEXTERITY][DM2_CUR] >> 7) + 1;
+        if (range > 0 && range <= UINT16_MAX)
+            rand16_ability = (int16_t)dm2_v1_drops_rand16(
+                &rt->session_rng, (uint16_t)range);
+    }
+    rand7_1 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+    /* c_hero.cpp::DM2_USE_DEXTERITY_ATTRIBUTE calls get_max_load
+     * after the first low-three-bit roll. get_max_load calls adjusted
+     * strength and therefore consumes a bounded draw only for an active
+     * strength aura. */
+    if (hero->ench_power != 0 && hero->ench_aura == 3) {
+        int16_t power = hero->ench_power > 100
+            ? 100 : hero->ench_power;
+        int32_t range =
+            ((int32_t)power *
+             hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR] >> 7) + 1;
+        if (range > 0 && range <= UINT16_MAX)
+            rand16_strength = (int16_t)dm2_v1_drops_rand16(
+                &rt->session_rng, (uint16_t)range);
+    }
+    max_load = dm2_v1_hero_get_max_load_raw(hero, rand16_strength);
+    rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+    rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+    return dm2_v1_hero_use_dexterity_attribute_raw(
+        hero, player_weight, max_load, rt->source_sleeping,
+        rand16_ability, rand7_1, rand7_2, rand7_3);
+}
+
+static int16_t dm2_runtime_ccm_skill(void *context, int16_t index,
+    int16_t skill, int16_t mode);
+
+/* SKWINDOS/dm2bya.cpp:2961-3004 and dm2byf.cpp:6518-6565. */
+typedef struct {
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_Hero *hero;
+    int index;
+} DM2_RuntimeWoundContext;
+
+static int16_t dm2_runtime_wound_ability(void *context, DM2_Ability ability)
+{
+    DM2_RuntimeWoundContext *w = context;
+    DM2_V1_Hero *hero = w->hero;
+    int16_t roll = 0, value;
+    int aura = hero->ench_aura;
+    if (hero->ench_power && aura == (int)ability + 2 && aura >= 3 && aura <= 6) {
+        int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+        int range = ((power * hero->ability[ability][DM2_CUR]) >> 7) + 1;
+        if (range > 0) roll = (int16_t)dm2_v1_drops_rand16(&w->rt->session_rng, (uint16_t)range);
+    }
+    value = dm2_v1_hero_get_adj_ability1_raw(hero, ability, DM2_CUR, roll);
+    /* SKW_GET_PLAYER_ABILITY decrements b102 even on an aura mismatch. */
+    if (hero->ench_power && aura >= 3 && aura <= 6) hero->ench_aura = (int8_t)(aura - 2);
+    return value;
+}
+
+static int16_t dm2_runtime_wound_skill(void *context, int skill)
+{
+    DM2_RuntimeWoundContext *w = context;
+    DM2_RuntimeCcmGoalContext goal = {0};
+    goal.runtime = w->rt;
+    return dm2_runtime_ccm_skill(&goal, (int16_t)w->index, (int16_t)skill, 1);
+}
+
+static uint32_t dm2_runtime_wound_random(void *context)
+{
+    DM2_RuntimeWoundContext *w = context;
+    return dm2_v1_drops_rand24(&w->rt->session_rng);
+}
+
+static uint16_t dm2_runtime_wound_random16(void *context, uint16_t range)
+{
+    DM2_RuntimeWoundContext *w = context;
+    return dm2_v1_drops_rand16(&w->rt->session_rng, range);
+}
+
+static int dm2_runtime_wound_random_dir(void *context)
+{
+    DM2_RuntimeWoundContext *w = context;
+    return dm2_v1_drops_randdir(&w->rt->session_rng);
+}
+
+static int dm2_runtime_wound_word(DM2_RuntimeWoundContext *w, int slot, int word)
+{
+    uint16_t item = (uint16_t)w->hero->item[slot];
+    if (item == 0xffffu || item == 0u) return 0;
+    return dm2_runtime_projectile_query_word(item, word, w->rt);
+}
+
+static int dm2_runtime_wound_shield_strength(DM2_RuntimeWoundContext *w, int hand)
+{
+    DM2_V1_Hero *hero = w->hero;
+    int strength = (int)(dm2_runtime_wound_random(w) & 15u);
+    int ability = dm2_runtime_wound_ability(w, DM2_ABILITY_STRENGTH);
+    int weight = 0;
+    DM2_V1_SourceItemWeightReceipt item_weight;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(w->rt->boot);
+    uint16_t item = (uint16_t)hero->item[hand];
+    int16_t roll = 0;
+    if (loader && item != 0xffffu &&
+        dm2_v1_query_source_item_weight(item, &w->rt->record_pools, loader, &item_weight) &&
+        item_weight.valid && !item_weight.blocked &&
+        item_weight.final_weight >= 0 && item_weight.final_weight <= INT16_MAX)
+        weight = (int)item_weight.final_weight;
+    if (hero->ench_power && hero->ench_aura == 3) {
+        int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+        int range = ((power * hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR]) >> 7) + 1;
+        if (range > 0) roll = (int16_t)dm2_runtime_wound_random16(w, (uint16_t)range);
+    }
+    int load = dm2_v1_hero_get_max_load_dos_raw(hero, roll) >> 4;
+    strength += ability + weight - 12;
+    if ((uint16_t)weight > (uint16_t)load) {
+        strength -= (weight - load) >> 1;
+        int threshold = (load - 12) / 2 + load;
+        if ((uint16_t)weight > (uint16_t)threshold)
+            strength -= 2 * (weight - threshold);
+    }
+    strength += 2 * dm2_runtime_wound_skill(w, 7);
+    strength += dm2_runtime_wound_word(w, hand, 8);
+    if (strength > INT16_MAX) strength = INT16_MAX;
+    if (strength < INT16_MIN) strength = INT16_MIN;
+    strength = dm2_v1_hero_get_stamina_adj_raw(hero, (int16_t)strength);
+    if ((hand + 1) & (uint16_t)hero->bodyflag) strength >>= 1;
+    strength /= 2;
+    return strength < 0 ? 0 : strength > 100 ? 100 : strength;
+}
+
+static int16_t dm2_runtime_wound_defense(void *context, int slot, int used)
+{
+    static const int weights[6] = {5, 5, 4, 6, 3, 1};
+    DM2_RuntimeWoundContext *w = context;
+    DM2_V1_Hero *hero = w->hero;
+    int shield = 0;
+    for (int hand = 0; hand < 2; ++hand) {
+        uint16_t word = (uint16_t)dm2_runtime_wound_word(w, hand, 11);
+        if (word & 0x8000u) {
+            int strength = dm2_runtime_wound_shield_strength(w, hand);
+            int armor = dm2_v1_hero_2c1d_132c((int16_t)word, used);
+            shield += ((armor + strength) * weights[slot]) >> ((hand != slot ? 1 : 0) + 4);
+        }
+    }
+    int dex = dm2_runtime_wound_ability(w, DM2_ABILITY_DEXTERITY);
+    int defense = dm2_runtime_wound_random16(w, (uint16_t)(dex / 8 + 1));
+    if (used) defense >>= 1;
+    if (hero->ench_aura == 2) defense += hero->ench_power;
+    defense += hero->handdefenseclass[0] + hero->handdefenseclass[1] + shield;
+    if (slot > 1)
+        defense += dm2_v1_hero_2c1d_132c((int16_t)dm2_runtime_wound_word(w, slot, 11), used);
+    if ((uint16_t)hero->bodyflag & (1u << slot))
+        defense -= dm2_runtime_wound_random_dir(w) + 8;
+    if (w->rt->source_sleeping) defense >>= 1;
+    defense /= 2;
+    return (int16_t)(defense < 0 ? 0 : defense > 100 ? 100 : defense);
+}
+
+static int16_t dm2_runtime_apply_source_wound(DM2_V1_RuntimeState *rt,
+    int index, int16_t damage, uint16_t body_mask, int16_t damage_type)
+{
+    DM2_RuntimeWoundContext context;
+    DM2_V1_WoundSourceOps ops;
+    DM2_V1_WoundSourceResult result;
     DM2_V1_Hero *hero;
     int32_t pending;
-    (void)wound_type;
-    (void)attack_type;
-    if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
-        hero_idx < 0 || hero_idx >= goal->runtime->source_party.heros_in_party ||
-        hero_idx >= DM2_MAX_HEROES || damage <= 0)
-        return 0;
-    hero = &goal->runtime->source_party.hero[hero_idx];
+    if (!rt || !rt->source_party_valid || index < 0 || index >= DM2_MAX_HEROES ||
+        index >= rt->source_party.heros_in_party ||
+        index + 1 == rt->source_next_champion_number || damage <= 0) return 0;
+    hero = &rt->source_party.hero[index];
     if (hero->curHP <= 0) return 0;
-    pending = (int32_t)hero->damagesuffered + damage;
+    context.rt = rt;
+    context.hero = hero;
+    context.index = index;
+    ops.context = &context;
+    ops.defense = dm2_runtime_wound_defense;
+    ops.skill = dm2_runtime_wound_skill;
+    ops.ability = dm2_runtime_wound_ability;
+    ops.random = dm2_runtime_wound_random;
+    ops.random16 = dm2_runtime_wound_random16;
+    ops.random_dir = dm2_runtime_wound_random_dir;
+    if (!dm2_v1_wound_source_resolve(hero, damage, body_mask, damage_type,
+                                     rt->source_sleeping, &ops, &result) ||
+        result.damage <= 0) return 0;
+    rt->source_pending_hero_injury[index] |= result.injury_mask;
+    if (result.wake) rt->source_sleeping = 0;
+    pending = (int32_t)rt->source_pending_hero_damage[index] + result.damage;
     if (pending > INT16_MAX) pending = INT16_MAX;
-    hero->damagesuffered = (int16_t)pending;
-    hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
-                               DM2_V1_HERO_FLAG_0800);
-    return damage;
+    rt->source_pending_hero_damage[index] = (int16_t)pending;
+    return result.damage;
+}
+
+static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
+    int16_t damage, int16_t body_mask, int16_t damage_type)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    return goal ? dm2_runtime_apply_source_wound(goal->runtime, hero_idx,
+        damage, (uint16_t)body_mask, damage_type) : 0;
+}
+
+static DM2_V1_Hero *dm2_runtime_ccm_hero(void *context, int16_t index)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
+        index < 0 || index >= DM2_MAX_HEROES ||
+        index >= goal->runtime->source_party.heros_in_party)
+        return NULL;
+    return &goal->runtime->source_party.hero[index];
+}
+
+static int16_t dm2_runtime_ccm_dexterity(void *context, int16_t index)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    if (!hero) return 0;
+    int16_t dex = dm2_runtime_use_dexterity(goal->runtime, hero, index,
+        dm2_v1_boot_asset_loader(goal->runtime->boot));
+    return dex < 0 ? 0 : dex;
+}
+
+static int16_t dm2_runtime_ccm_skill(void *context, int16_t index,
+    int16_t skill, int16_t mode)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    DM2_V1_HeroSkills skills;
+    if (!hero || skill < 0 || skill >= DM2_V1_SKILL_ARRAY_SIZE) return 0;
+    for (int major = 0; major < 5; ++major)
+        for (int minor = 0; minor < 4; ++minor) {
+            skills.skill[major * 4 + minor] = hero->skill[major][minor];
+            skills.sbonus[major * 4 + minor] = hero->sbonus[major][minor];
+        }
+    return dm2_v1_query_player_skill_lv(&skills, skill, mode,
+                                         goal->runtime->source_sleeping);
+}
+
+static int dm2_runtime_ccm_luck(void *context, int16_t index, int16_t input)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    DM2_V1_DropRng *rng;
+    int bit, shortcut = 0;
+    int16_t roll100 = 0;
+    uint32_t roll24 = 0;
+    if (!hero) return 0;
+    rng = &goal->runtime->session_rng;
+    bit = dm2_v1_drops_randbit(rng);
+    if (bit) {
+        roll100 = (int16_t)dm2_v1_drops_rand16(rng, 100u);
+        shortcut = roll100 > input;
+    }
+    if (!shortcut) {
+        /* Source aura IDs 3..6 map to abilities 1..4. Luck (0)
+         * cannot receive an aura adjustment. */
+        roll24 = dm2_v1_drops_rand24(rng);
+    }
+    return dm2_v1_hero_use_luck_raw(hero, input, bit, roll100, 0, roll24);
+}
+
+static int16_t dm2_runtime_ccm_adjust_ability(void *context, int16_t index,
+    int16_t ability, int16_t amount)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    int16_t roll = 0;
+    int32_t result;
+    if (!hero || ability < 0 || ability >= DM2_NUM_ABILITIES) return 0;
+    if (hero->ench_power != 0 && hero->ench_aura >= 3 &&
+        hero->ench_aura <= 6 && ability == hero->ench_aura - 2) {
+        int16_t power = hero->ench_power > 100 ? 100 : hero->ench_power;
+        int32_t range = ((int32_t)power * hero->ability[ability][DM2_CUR] >> 7) + 1;
+        if (range > 0 && range <= UINT16_MAX)
+            roll = (int16_t)dm2_v1_drops_rand16(
+                &goal->runtime->session_rng, (uint16_t)range);
+    }
+    result = dm2_v1_hero_get_adj_ability2_raw(hero, (DM2_Ability)ability,
+                                               amount, roll);
+    return result > INT16_MAX ? INT16_MAX : (int16_t)result;
+}
+
+static void dm2_runtime_ccm_poison(void *context, int16_t index, int16_t amount)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_SourceTimer timer = {0};
+    int16_t counters;
+    int32_t wound;
+    if (!hero || amount <= 0 || hero->curHP <= 0 ||
+        index + 1 == goal->runtime->source_next_champion_number) return;
+    rt = goal->runtime;
+    /* SKULLWIN/c_hero.cpp:3397 applies the initial wound before
+     * scheduling the remaining poison ticks. */
+    wound = ((int32_t)amount + 0x1e) >> 6;
+    if (wound < 1) wound = 1;
+    (void)dm2_runtime_ccm_wound_player(context, index, (int16_t)wound, 0, 0);
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x2800u);
+    counters = (int16_t)(amount - 1);
+    if ((int32_t)hero->poison + counters > 0xc00)
+        counters = (int16_t)(0xc00 - hero->poison);
+    if (counters > 0) {
+        timer.ticks_and_map = ((uint32_t)(rt->dungeon_level & 0xff) << 24) |
+            (((uint32_t)rt->tick_count + 0x24u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = DM2_V1_TIMER_POISON;
+        timer.actor = (uint8_t)index;
+        timer.value_a = counters;
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) return;
+        hero->poison = (int16_t)(hero->poison + counters);
+        hero->poisoned = (int8_t)(hero->poisoned + 1);
+    }
+}
+
+static void dm2_runtime_ccm_noise(void *context, int16_t index, uint8_t type,
+                                   int16_t x, int16_t y)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    DM2_V1_SoundQueueEnv env = {0};
+    DM2_V1_SoundQueueReceipt receipt = {0};
+    DM2_V1_RuntimeState *rt = goal->runtime;
+    (void)index;
+    if (!rt->sound_queue_ready) return;
+    env.current_map = (int16_t)rt->dungeon_level;
+    env.gate_map_a = rt->sound_env.gate_map_a;
+    env.gate_map_b = rt->sound_env.gate_map_b;
+    env.half_volume = rt->source_sleeping;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = x;
+    env.party_y = y;
+    env.gametick = (int32_t)rt->tick_count;
+    (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x16, (int8_t)type,
+        (int8_t)0x82, (int8_t)0xfe, x, y, 2, 0x69, 0xc8, &env, &receipt);
+}
+
+static void dm2_runtime_ccm_resume(void *context)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    /* SKW_RESUME_FROM_WAKE clears the sleeping flag after an admitted attack. */
+    if (goal && goal->runtime) goal->runtime->source_sleeping = 0;
 }
 
 static const uint8_t *dm2_runtime_ccm_ai_spec(void *context,
@@ -9668,6 +10099,8 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     DM2_V1_CreatureAttacksPlayerState state;
     DM2_V1_CreatureAttacksPlayerReceiptCallbacks callbacks;
     DM2_V1_CreatureAttacksPlayerReceipt receipt;
+    DM2_V1_CLightMapDescriptorReceipt map_descriptor;
+    uint8_t map_sizee[14] = {0};
     const uint8_t *record;
     if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
         !goal->runtime->boot || !goal->runtime->boot->dm2_state ||
@@ -9677,7 +10110,15 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     game = (DM2_V1_GameState *)goal->runtime->boot->dm2_state;
     record = dm2_v1_record_pool_address(&goal->runtime->record_pools,
                                         (int16_t)creature_record);
-    if (!dungeon || !record) return 0;
+    if (!dungeon || !record ||
+        !dm2_v1_dungeon_c_light_map_descriptor_receipt(
+            dungeon, game->current_level, &map_descriptor) ||
+        !map_descriptor.valid) return 0;
+    /* SKULLWIN/c_map.cpp:342-344 selects v1e03c0 from the map
+     * descriptor array. c_creature.cpp:679 reads its word at 0x0c,
+     * whose high nibble is the map difficulty. The resolver only reads
+     * that nibble, so normalize it independently of the source byte order. */
+    map_sizee[13] = (uint8_t)(map_descriptor.difficulty << 4);
     /* SKW_1887_09ab updates longv1d26a4 before an admitted party attack. */
     goal->runtime->source_experience_window_tick =
         (uint32_t)goal->runtime->tick_count;
@@ -9687,10 +10128,14 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     state.hero_cur_hp = goal->runtime->source_party.hero[hero_idx].curHP;
     state.hero_type = (uint8_t)goal->runtime->source_party.hero[hero_idx].herotype;
     state.creature_record = record;
-    state.creature_data = record;
+    state.creature_data = map_sizee;
     state.party_x = (int16_t)game->party_x;
     state.party_y = (int16_t)game->party_y;
     state.v1e0238 = (int16_t)goal->runtime->source_sleeping;
+    /* SKULLWIN/c_creature.cpp:689-697 uses the derived light level,
+     * not the accumulated savegame light value. */
+    state.v1e0286 = goal->runtime->c_light_receipt.valid
+        ? goal->runtime->c_light_receipt.light_level : 0;
     state.savegames1_b02 = goal->runtime->source_savegames1[2];
     memset(&callbacks, 0, sizeof(callbacks));
     callbacks.rand_fn = dm2_runtime_ccm_rand_full;
@@ -9699,7 +10144,14 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     callbacks.randbit = dm2_runtime_ccm_randbit;
     callbacks.min_fn = dm2_runtime_ccm_min16;
     callbacks.query_ai_spec = dm2_runtime_ccm_ai_spec;
+    callbacks.use_dexterity_attribute = dm2_runtime_ccm_dexterity;
+    callbacks.use_luck = dm2_runtime_ccm_luck;
+    callbacks.query_player_skill_lv = dm2_runtime_ccm_skill;
     callbacks.wound_player = dm2_runtime_ccm_wound_player;
+    callbacks.get_adj_ability2 = dm2_runtime_ccm_adjust_ability;
+    callbacks.process_poison = dm2_runtime_ccm_poison;
+    callbacks.queue_noise_gen2 = dm2_runtime_ccm_noise;
+    callbacks.resume_from_wake = dm2_runtime_ccm_resume;
     memset(&receipt, 0, sizeof(receipt));
     (void)dm2_v1_creature_attacks_player_receipt(
         &state, &callbacks, goal, &receipt);
@@ -9977,7 +10429,8 @@ static int32_t dm2_runtime_ccm_proceed_walking(
     timer.actor = (uint8_t)dir;
     timer.value_a = (int16_t)((nx & 0xff) | ((ny & 0xff) << 8));
     timer.value_b = goal->record_handle;
-    enqueue_result = dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0);
+    enqueue_result = dm2_v1_source_timer_enqueue_allocated(
+        &rt->timer_queue, &timer, NULL, NULL);
     if (enqueue_result == DM2_V1_SOURCE_TIMER_OK) {
         ++rt->dynamic_move_queue_admissions;
         rt->dynamic_move_pending_source_map = goal->map;
@@ -11645,7 +12098,7 @@ static int dm2_runtime_queue_shooter_noise(
     sound_queue_before = rt->sound_queue;
     timer_queue_before = rt->timer_queue;
     if (dm2_runtime_queue_door_collision_noise(
-            rt, map, x, y, cls1, cls2, 0x86, 0xfe, 0x6e, 0x80,
+            rt, map, x, y, cls1, 0x86, 0xfe, cls2, 0x6e, 0x80,
             game_tick, noise->source_index))
         return 1;
     rt->sound_queue = sound_queue_before;
@@ -11792,6 +12245,8 @@ static int dm2_runtime_door_step_timer(void *user,
         DM2_V1_HeroAttackPartyCallbacks party_cb;
         DM2_V1_DropRng rng_before;
         DM2_V1_Party party_before;
+        int16_t pending_damage_before[DM2_MAX_HEROES];
+        uint8_t pending_injury_before[DM2_MAX_HEROES];
         DM2_V1_SoundQueueState sound_before;
         DM2_V1_SoundSsoundEntry *sound_entries_before = NULL;
         size_t sound_entries_before_size = 0u;
@@ -11820,6 +12275,10 @@ static int dm2_runtime_door_step_timer(void *user,
         }
 
         party_before = rt->source_party;
+        memcpy(pending_damage_before, rt->source_pending_hero_damage,
+               sizeof(pending_damage_before));
+        memcpy(pending_injury_before, rt->source_pending_hero_injury,
+               sizeof(pending_injury_before));
         rng_before = rt->session_rng;
         sound_before = rt->sound_queue;
         queue_before = rt->timer_queue;
@@ -11864,6 +12323,10 @@ static int dm2_runtime_door_step_timer(void *user,
                     receipt ? receipt->game_tick : (uint32_t)rt->tick_count,
                     source_index)) {
                 rt->source_party = party_before;
+                memcpy(rt->source_pending_hero_damage,
+                       pending_damage_before, sizeof(pending_damage_before));
+                memcpy(rt->source_pending_hero_injury,
+                       pending_injury_before, sizeof(pending_injury_before));
                 rt->session_rng = rng_before;
                 rt->sound_queue = sound_before;
                 if (sound_entries_before && sound_before.ssound_entries)
@@ -11889,6 +12352,10 @@ static int dm2_runtime_door_step_timer(void *user,
         dm2_runtime_record_wr16(rt, live_door_record + 2, door_attributes);
         if (dm2_v1_runtime_enqueue_source_timer(&next, source_index) != 0) {
             rt->source_party = party_before;
+            memcpy(rt->source_pending_hero_damage,
+                   pending_damage_before, sizeof(pending_damage_before));
+            memcpy(rt->source_pending_hero_injury,
+                   pending_injury_before, sizeof(pending_injury_before));
             rt->session_rng = rng_before;
             rt->sound_queue = sound_before;
             if (sound_entries_before && sound_before.ssound_entries)
@@ -12328,12 +12795,13 @@ static void dm2_runtime_queue_ornate_activation_sound(
         rt->last_ornate_sound.gdat_delay_value = gdat_delay_value;
         rt->last_ornate_sound.priority = 0x8cu;
         rt->last_ornate_sound.volume = 0x80u;
-        /* SKWINDOS/dm2bya.cpp:4402 passes GDAT field 0x88 plus one as
-         * delay. The compatibility wrapper takes priority, volume, delay. */
+        /* SKWINDOS/dm2bya.cpp:4402 passes (category, 0x88, 0xfe,
+         * decoration) and GDAT field 0x88 plus one as delay. The
+         * source order after x/y is delay, priority, volume. */
         queued_result = dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, (int8_t)category, (int8_t)decoration,
-            (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-            0x8c, 0x80, (int16_t)sound_row, &env, &sound);
+            &rt->sound_queue, (int8_t)category, (int8_t)0x88,
+            (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
+            (int16_t)sound_row, 0x8c, 0x80, &env, &sound);
         rt->last_ornate_sound.rejected_query_miss = sound.rejected_query_miss;
         rt->last_ornate_sound.rejected_sample_unresolved =
             sound.rejected_sample_unresolved;
@@ -12352,7 +12820,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
             timer.type = sound.timer_type;
             timer.actor = sound.timer_actor;
             timer.value_a = sound.timer_a;
-            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK) {
                 rt->sound_queue = sound_before;
                 rt->timer_queue = timers_before;
@@ -12398,8 +12866,8 @@ static void dm2_runtime_queue_ornate_activation_sound(
         noise_timer.value_a = (int16_t)((uint8_t)x |
             ((uint16_t)(uint8_t)y << 8));
         noise_timer.value_b = handle;
-        if (dm2_v1_source_timer_enqueue(
-                &rt->timer_queue, &noise_timer, 0u) !=
+        if (dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &noise_timer, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK)
             return;
         dm2_actu_set_data(record,
@@ -12435,9 +12903,9 @@ static void dm2_runtime_queue_ornate_activation_sound(
             env.gametick = (int32_t)game_tick;
             memset(&sound, 0, sizeof(sound));
             (void)dm2_v1_sound_queue_noise_gen2(
-                &rt->sound_queue, (int8_t)category, (int8_t)decoration,
-                (int8_t)0x88, (int8_t)0xfe, noise_x, noise_y,
-                (int16_t)0x8c, (int16_t)0x80, 1, &env, &sound);
+                &rt->sound_queue, (int8_t)category, (int8_t)0x88,
+                (int8_t)0xfe, (int8_t)decoration, noise_x, noise_y,
+                1, (int16_t)0x8c, (int16_t)0x80, &env, &sound);
         }
     }
 }
@@ -12448,6 +12916,17 @@ int dm2_v1_runtime_last_ornate_sound_receipt(
     if (!out_receipt) return 0;
     *out_receipt = g_dm2_runtime.last_ornate_sound;
     return out_receipt->valid;
+}
+
+int dm2_v1_runtime_sound_map_receipt(
+    DM2_V1_RuntimeSoundMapReceipt *out_receipt)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!out_receipt || !rt->boot || !rt->boot->dm2_state) return 0;
+    out_receipt->current_map = rt->sound_env.current_map;
+    out_receipt->audible_map = rt->sound_env.gate_map_a;
+    out_receipt->alternate_map = rt->sound_env.gate_map_b;
+    return 1;
 }
 
 typedef struct {
@@ -13642,8 +14121,11 @@ static int dm2_runtime_resurrection_timer(void *user,
         sound_env.gametick = (int32_t)phase_game_tick;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
         (void)dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, 0x0d, 0x64, (int8_t)0x81, (int8_t)0xfe,
-            (int16_t)x, (int16_t)y, 1, 0x6c, 1, &sound_env,
+            &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe, 0x64,
+            (int16_t)x, (int16_t)y, 1, 0x6c,
+            (map == rt->dungeon_level &&
+             x == dm2_v1_runtime_get_party_x() &&
+             y == dm2_v1_runtime_get_party_y()) ? 0xff : 0x80, &sound_env,
             &sound_receipt);
         memset(&cloud_timer, 0, sizeof(cloud_timer));
         cloud_timer.ticks_and_map =
@@ -13905,36 +14387,16 @@ static int16_t dm2_runtime_cloud_wound_party(
     void *ctx, int hero_idx, int16_t damage, int body_parts,
     int damage_type)
 {
-    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
-    DM2_V1_Hero *hero;
-    int32_t pending;
-
-    (void)body_parts;
-    (void)damage_type;
-    if (!rt || !rt->source_party_valid ||
-        rt->source_party.heros_in_party < 0 ||
-        rt->source_party.heros_in_party > DM2_MAX_HEROES ||
-        hero_idx < 0 || hero_idx >= rt->source_party.heros_in_party ||
-        damage <= 0)
-        return 0;
-    hero = &rt->source_party.hero[hero_idx];
-    if (hero->curHP == 0)
-        return 0;
-    pending = (int32_t)hero->damagesuffered + damage;
-    if (pending > INT16_MAX)
-        pending = INT16_MAX;
-    hero->damagesuffered = (int16_t)pending;
-    hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
-                               DM2_V1_HERO_FLAG_0800);
-    return damage;
+    return dm2_runtime_apply_source_wound(ctx, hero_idx, damage,
+                                          (uint16_t)body_parts, (int16_t)damage_type);
 }
 
 /* DM2_PROCESS_CLOUD (0x19): advance an authenticated DB15 cloud.
  * The runtime keeps the source pool and dungeon bytes in lockstep; ordinary
  * types use their source lifecycle (including 0x07/0x28 decay), type 0x64
  * becomes 0x65 and requeues once, while terminal 0x65 is cut/deallocated.
- * Reflector subtype 0x0e is deliberately excluded: its incoming-spell/
- * bounce owner is not the ordinary PROCESS_CLOUD lifecycle. */
+ * Reflector subtype 0x0e skips ordinary damage and expires at its source
+ * timer; incoming-spell bounce is a separate owner. */
 static int dm2_runtime_process_cloud_timer(
     void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
     DM2_V1_ProceedTimersReceipt *receipt) {
@@ -13964,6 +14426,8 @@ static int dm2_runtime_process_cloud_timer(
     int rng_backed_up = 0;
     DM2_V1_Party party_backup;
     int party_backed_up = 0;
+    int16_t pending_damage_backup[DM2_MAX_HEROES];
+    uint8_t pending_injury_backup[DM2_MAX_HEROES];
     DM2_V1_SourceTimerQueue timer_queue_backup;
     uint8_t *caii_backup = NULL;
     size_t caii_backup_bytes = 0u;
@@ -13998,13 +14462,17 @@ static int dm2_runtime_process_cloud_timer(
     cloud_word = (uint16_t)pool_record[2] |
         ((uint16_t)pool_record[3] << 8);
     cloud_type = (uint8_t)(cloud_word & 0x7fu);
-    if ((cloud_type >= 8u && cloud_type != 0x28u &&
+    if ((cloud_type >= 8u && cloud_type != 0x0eu &&
+         cloud_type != 0x28u &&
          cloud_type != 0x64u && cloud_type != 0x65u))
         goto cloud_runtime_reject;
+    /* A newly allocated DB15 pool slot can reuse an index still mapped by
+     * the loaded raw archive. The tile-rooted pool chain owns that slot;
+     * the raw pointer is only a mirror when its subtype matches. */
     if (dungeon_record && ((((uint16_t)dungeon_record[2] |
           ((uint16_t)dungeon_record[3] << 8)) & 0x7fu) !=
         (cloud_word & 0x7fu)))
-        goto cloud_runtime_reject;
+        dungeon_record = NULL;
 
     /* The source effect owns the complete tile-rooted chain, not merely the
      * prefix through the DB15 cloud.  A malformed tail must be rejected
@@ -14038,6 +14506,10 @@ static int dm2_runtime_process_cloud_timer(
     rng_backup = rt->session_rng;
     rng_backed_up = 1;
     party_backup = rt->source_party;
+    memcpy(pending_damage_backup, rt->source_pending_hero_damage,
+           sizeof(pending_damage_backup));
+    memcpy(pending_injury_backup, rt->source_pending_hero_injury,
+           sizeof(pending_injury_backup));
     party_backed_up = rt->source_party_valid;
     if (!dungeon->raw_data || dungeon->raw_size <= 0) goto cloud_runtime_rollback;
     raw_backup = (uint8_t *)malloc((size_t)dungeon->raw_size);
@@ -14289,7 +14761,7 @@ static int dm2_runtime_process_cloud_timer(
         }
     }
 
-    if ((cloud_word & 0x7fu) == 0x65u) {
+    if ((cloud_word & 0x7fu) == 0x65u || cloud_type == 0x0eu) {
         cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, x, y);
         for (steps = 0; cursor >= 0 &&
@@ -14340,7 +14812,7 @@ static int dm2_runtime_process_cloud_timer(
             env.gametick = receipt ? (int32_t)receipt->game_tick : rt->tick_count;
             memset(&sound_receipt, 0, sizeof(sound_receipt));
             (void)dm2_v1_sound_queue_noise_gen2(
-                &rt->sound_queue, 0x0d, 0x64, (int8_t)0x81, (int8_t)0xfe,
+                &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe, 0x64,
                 (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8, &env,
                 &sound_receipt);
         }
@@ -14370,7 +14842,13 @@ cloud_runtime_rollback:
     }
     if (sound_backed_up) rt->sound_queue = sound_backup;
     if (rng_backed_up) rt->session_rng = rng_backup;
-    if (party_backed_up) rt->source_party = party_backup;
+    if (party_backed_up) {
+        rt->source_party = party_backup;
+        memcpy(rt->source_pending_hero_damage, pending_damage_backup,
+               sizeof(pending_damage_backup));
+        memcpy(rt->source_pending_hero_injury, pending_injury_backup,
+               sizeof(pending_injury_backup));
+    }
     if (timer_queue_backed_up) rt->timer_queue = timer_queue_backup;
     if (caii_backed_up && caii_backup && rt->caii.slots)
         memcpy(rt->caii.slots, caii_backup, caii_backup_bytes);
@@ -14480,7 +14958,7 @@ static void dm2_runtime_tick_generator_invoke(void *ctx, uint8_t *record,
                                 ((uint16_t)dm2_actu_ycoord(record) << 8));
     message.value_b = (int16_t)((uint16_t)dm2_actu_direction(record) |
                                 (action << 8));
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &message, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &message, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK)
         generator->callback_failed = 1;
     (void)param;
@@ -14508,7 +14986,7 @@ static void dm2_runtime_tick_generator_requeue(void *ctx, uint16_t delay_base,
         (tick & DM2_V1_SOURCE_TIMER_TICK_MASK);
     continuation.value_b = (int16_t)((uint16_t)multiplier |
         ((uint16_t)generator->timer_state->timer_b_bit8 << 8));
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &continuation, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &continuation, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK)
         generator->callback_failed = 1;
 }
@@ -14621,6 +15099,7 @@ static int dm2_runtime_poison_timer(
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)context;
     DM2_V1_Hero *hero;
     DM2_V1_Hero hero_backup;
+    int16_t pending_damage_backup;
     DM2_V1_SourceTimerQueue queue_backup;
     DM2_V1_SourceTimer continuation;
     int map;
@@ -14639,7 +15118,7 @@ static int dm2_runtime_poison_timer(
         map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
         map != rt->dungeon_level || actor < 0 ||
         actor >= rt->source_party.heros_in_party ||
-        rt->source_next_champion_number <= 0 ||
+        rt->source_next_champion_number < 0 ||
         rt->source_next_champion_number > DM2_MAX_HEROES)
         return 0;
     hero = &rt->source_party.hero[actor];
@@ -14647,6 +15126,7 @@ static int dm2_runtime_poison_timer(
         return 0;
 
     hero_backup = *hero;
+    pending_damage_backup = rt->source_pending_hero_damage[actor];
     queue_backup = rt->timer_queue;
     counters = timer->value_a;
     hero->poisoned = (int8_t)(hero->poisoned - 1);
@@ -14656,9 +15136,9 @@ static int dm2_runtime_poison_timer(
     wound = ((int32_t)counters + 0x1e) >> 6;
     if (wound < 1) wound = 1;
     if (hero->curHP != 0) {
-        int32_t pending = (int32_t)hero->damagesuffered + wound;
+        int32_t pending = (int32_t)rt->source_pending_hero_damage[actor] + wound;
         if (pending > INT16_MAX) pending = INT16_MAX;
-        hero->damagesuffered = (int16_t)pending;
+        rt->source_pending_hero_damage[actor] = (int16_t)pending;
     }
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x2800u);
     counters = (int16_t)(counters - 1);
@@ -14679,11 +15159,12 @@ static int dm2_runtime_poison_timer(
             continuation.type = DM2_V1_TIMER_POISON;
             continuation.actor = (uint8_t)actor;
             continuation.value_a = counters;
-            if (dm2_v1_source_timer_enqueue(&rt->timer_queue,
-                                            &continuation, 0u) !=
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue,
+                                            &continuation, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK) {
                 rt->timer_queue = queue_backup;
                 *hero = hero_backup;
+                rt->source_pending_hero_damage[actor] = pending_damage_backup;
                 return 0;
             }
         }
@@ -14777,8 +15258,8 @@ static int dm2_runtime_light_timer(
              DM2_V1_SOURCE_TIMER_TICK_MASK);
         continuation.type = DM2_V1_TIMER_LIGHT;
         continuation.value_a = remaining;
-        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &continuation,
-                                        0u) != DM2_V1_SOURCE_TIMER_OK) {
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue,
+                                                &continuation, NULL, NULL) != DM2_V1_SOURCE_TIMER_OK) {
             rt->timer_queue = queue_backup;
             return 0;
         }
@@ -14880,7 +15361,7 @@ static int dm2_runtime_ornate_animator_timer(
     continuation.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
         ((((timer->ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK) + 1u)) &
          DM2_V1_SOURCE_TIMER_TICK_MASK);
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &continuation, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &continuation, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK) {
         rt->timer_queue = queue_backup;
         memcpy(record, record_backup, rt->record_pools.pools[3].record_size);
@@ -15029,9 +15510,9 @@ static int dm2_runtime_ornate_noise_timer(
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
     (void)dm2_v1_sound_queue_noise_gen2(
-        &rt->sound_queue, (int8_t)category, (int8_t)decoration,
-        (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-        (int16_t)0x8c, (int16_t)0x80, 1, &sound_env, &sound_receipt);
+        &rt->sound_queue, (int8_t)category, (int8_t)0x88,
+        (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
+        1, (int16_t)0x8c, (int16_t)0x80, &sound_env, &sound_receipt);
 
     {
         DM2_V1_SourceTimer next_timer = *timer;
@@ -15080,12 +15561,12 @@ static int dm2_runtime_process_sound_timer(void *user,
     if (slot->l_00 == 0)
         return 1;
 
-    /* c_sfx.cpp:303-327: if slot map matches current or gate maps,
-     * call QUEUE_NOISE_GEN1 with the stored parameters. */
+    /* SKWINDOS/src/c_sound.cpp:551-566 swaps stored bytes 1 and 2 when
+     * replaying the delayed sound through SKW_QUEUE_NOISE_GEN1. */
     {
         int8_t cls1 = (int8_t)slot->barr_04[0];
-        int8_t cls2 = (int8_t)slot->barr_04[1];
-        int8_t cls3 = (int8_t)slot->barr_04[2];
+        int8_t cls2 = (int8_t)slot->barr_04[2];
+        int8_t cls3 = (int8_t)slot->barr_04[1];
         int8_t slot_map = (int8_t)slot->barr_04[3];
         int16_t sx = (int16_t)slot->barr_04[4];
         int16_t sy = (int16_t)slot->barr_04[5];
@@ -15366,7 +15847,7 @@ static int dm2_runtime_missile_move_pool_between_tiles(
     DM2_V1_RecordPoolSet *pools, DM2_V1_DungeonData *dungeon,
     int source_map, int source_x, int source_y,
     int destination_map, int destination_x, int destination_y,
-    int16_t missile)
+    int16_t missile, int16_t destination_missile)
 {
     int budget = 0;
     int16_t cursor, source_prev = DM2_V1_RECORD_HANDLE_NULL;
@@ -15375,7 +15856,10 @@ static int dm2_runtime_missile_move_pool_between_tiles(
     int same_tile;
     uint8_t *raw;
 
-    if (!pools || !dungeon || missile < 0) return 0;
+    if (!pools || !dungeon ||
+        missile == DM2_V1_RECORD_HANDLE_NULL ||
+        missile == DM2_V1_RECORD_HANDLE_END ||
+        dm2_v1_record_handle_pool(missile) != 14) return 0;
     same_tile = source_map == destination_map && source_x == destination_x &&
         source_y == destination_y;
     for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
@@ -15385,7 +15869,7 @@ static int dm2_runtime_missile_move_pool_between_tiles(
 
     cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, source_map, source_x, source_y);
-    for (int steps = 0; cursor >= 0 &&
+    for (int steps = 0; cursor != DM2_V1_RECORD_HANDLE_NULL &&
              cursor != DM2_V1_RECORD_HANDLE_END && steps++ < budget;) {
         int16_t next;
         if (!dm2_v1_record_pool_next_link(pools, cursor, &next)) return 0;
@@ -15401,14 +15885,15 @@ static int dm2_runtime_missile_move_pool_between_tiles(
 
     cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, destination_map, destination_x, destination_y);
-    for (int steps = 0; cursor >= 0 &&
+    for (int steps = 0; cursor != DM2_V1_RECORD_HANDLE_NULL &&
              cursor != DM2_V1_RECORD_HANDLE_END && steps++ < budget;) {
         int16_t next;
         if (!dm2_v1_record_pool_next_link(pools, cursor, &next)) return 0;
         destination_prev = cursor;
         cursor = next;
     }
-    if (cursor != DM2_V1_RECORD_HANDLE_END) return 0;
+    if (cursor != DM2_V1_RECORD_HANDLE_END &&
+        cursor != DM2_V1_RECORD_HANDLE_NULL) return 0;
 
     if (source_prev == DM2_V1_RECORD_HANDLE_NULL) {
         if (dm2_v1_dungeon_set_first_thing(dungeon, source_map, source_x,
@@ -15437,19 +15922,102 @@ static int dm2_runtime_missile_move_pool_between_tiles(
         int16_t destination_head = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, destination_map, destination_x, destination_y);
         if (!dm2_v1_record_pool_append_to_list(
-                pools, &destination_head, missile)) return 0;
+                pools, &destination_head, destination_missile)) return 0;
         if (destination_prev == DM2_V1_RECORD_HANDLE_NULL) {
-            if (dm2_v1_dungeon_set_first_thing(
-                    dungeon, destination_map, destination_x, destination_y,
-                    (uint16_t)missile)) return 0;
+            if (cursor == DM2_V1_RECORD_HANDLE_NULL) {
+                int inserted = dm2_v1_dungeon_insert_first_thing_empty_tile(
+                        dungeon, destination_map, destination_x,
+                        destination_y,
+                        (uint16_t)destination_missile);
+                if (inserted != 0) return 0;
+            } else if (dm2_v1_dungeon_set_first_thing(
+                           dungeon, destination_map, destination_x,
+                           destination_y,
+                           (uint16_t)destination_missile) != 0) return 0;
         } else {
             raw = dm2_v1_record_pool_address_mut(pools, destination_prev);
             if (!raw) return 0;
-            dm2_runtime_missile_wr16(pools, raw, (uint16_t)missile);
+            dm2_runtime_missile_wr16(pools, raw,
+                                    (uint16_t)destination_missile);
             raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
                 dungeon, (uint16_t)destination_prev, NULL, NULL, NULL);
-            if (raw) dm2_runtime_missile_wr16(pools, raw, (uint16_t)missile);
+            if (raw) dm2_runtime_missile_wr16(pools, raw,
+                                               (uint16_t)destination_missile);
         }
+    }
+    return 1;
+}
+
+/* SKWINDOS/dm2bye.cpp:3719-3735 scans the prospective tile for a DB15
+ * subtype 0x0e before moving the missile. A malformed chain fails closed. */
+static int dm2_runtime_missile_reflector_at(
+    const DM2_V1_RecordPoolSet *pools, const DM2_V1_DungeonData *dungeon,
+    int map, int x, int y)
+{
+    int budget = 0;
+    int16_t cursor;
+    if (!pools || !dungeon || map < 0 || map >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return -1;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
+        budget += pools->pools[db].record_count +
+            pools->pools[db].extension_count;
+    cursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (cursor == DM2_V1_RECORD_HANDLE_NULL) return 0;
+    while (cursor != DM2_V1_RECORD_HANDLE_END && budget-- > 0) {
+        const uint8_t *record;
+        int16_t next;
+        if (cursor == DM2_V1_RECORD_HANDLE_NULL ||
+            !(record = dm2_v1_record_pool_address(pools, cursor)) ||
+            !dm2_v1_record_pool_next_link(pools, cursor, &next)) return -1;
+        if (dm2_v1_record_handle_pool(cursor) == 15 &&
+            pools->pools[15].record_size >= 4 &&
+            (dm2_runtime_missile_rd16(pools, record + 2) & 0x7fu) == 0x0eu)
+            return 1;
+        cursor = next;
+    }
+    return cursor == DM2_V1_RECORD_HANDLE_END ? 0 : -1;
+}
+
+/* SKWINDOS/dm2bye.cpp:3739-3773 cuts a reflected DB14 and appends it
+ * to the same tile with a rotated ObjectID direction. */
+static int dm2_runtime_missile_reorient_on_tile(
+    DM2_V1_RecordPoolSet *pools, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int16_t missile, int16_t reoriented)
+{
+    int16_t head, tail = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t cursor;
+    int budget = 0;
+    uint8_t *raw;
+
+    if (!pools || !dungeon ||
+        !dm2_runtime_missile_move_pool_between_tiles(
+            pools, dungeon, map, x, y, map, x, y, missile, missile))
+        return 0;
+    for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
+        budget += pools->pools[db].record_count +
+            pools->pools[db].extension_count;
+    head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    cursor = head;
+    while (cursor != DM2_V1_RECORD_HANDLE_END && budget-- > 0) {
+        int16_t next;
+        if (cursor == DM2_V1_RECORD_HANDLE_NULL ||
+            !dm2_v1_record_pool_next_link(pools, cursor, &next)) return 0;
+        tail = cursor;
+        cursor = next;
+    }
+    if (cursor != DM2_V1_RECORD_HANDLE_END ||
+        !dm2_v1_record_pool_append_to_list(pools, &head, reoriented))
+        return 0;
+    if (tail == DM2_V1_RECORD_HANDLE_NULL) {
+        if (dm2_v1_dungeon_set_first_thing(dungeon, map, x, y,
+                                           (uint16_t)head) != 0)
+            return 0;
+    } else {
+        raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)tail, NULL, NULL, NULL);
+        if (raw) dm2_runtime_missile_wr16(pools, raw,
+                                           (uint16_t)reoriented);
     }
     return 1;
 }
@@ -15518,6 +16086,7 @@ static int dm2_runtime_step_missile_timer(
     uint8_t record_energy;
     int move_dir;
     int record_direction;
+    int reflector_ahead = 0;
     int next_x, next_y;
     int cloned = 0;
     int caii_cloned = 0;
@@ -15554,6 +16123,20 @@ static int dm2_runtime_step_missile_timer(
      * timer direction before any teleporter adjustment below. */
     move_dir = (int)((packed_b >> 10) & 0x3u);
     record_direction = (int)(((uint16_t)missile >> 14) & 0x3u);
+    if (record_direction == move_dir ||
+        record_direction == ((move_dir + 1) & 3)) {
+        static const int missile_dx[4] = {0, 1, 0, -1};
+        static const int missile_dy[4] = {-1, 0, 1, 0};
+        int probe_x = x + missile_dx[move_dir];
+        int probe_y = y + missile_dy[move_dir];
+        if (probe_x >= 0 && probe_y >= 0 &&
+            probe_x < dungeon->level_widths[map] &&
+            probe_y < dungeon->level_heights[map]) {
+            reflector_ahead = dm2_runtime_missile_reflector_at(
+                &rt->record_pools, dungeon, map, probe_x, probe_y);
+            if (reflector_ahead < 0) goto missile_reject;
+        }
+    }
 
     dungeon_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
         dungeon, (uint16_t)missile, NULL, NULL, &size_dungeon);
@@ -15562,13 +16145,17 @@ static int dm2_runtime_step_missile_timer(
             source_index)) {
         goto missile_reject;
     }
-    creature = dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
+    /* SKWINDOS/dm2bye.cpp:3652-3695: a new 0x1D missile skips its
+     * launch-cell collision pass; its first movement still runs below. */
+    creature = timer->type == 0x1du ? DM2_V1_RECORD_HANDLE_NULL :
+        dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y);
     /* c_tim_proc.cpp:753-813 checks the destination cell after the
      * source moverec has selected the next direction.  A spell fired from
      * the party cell therefore has no creature at (x,y), but must still
      * enter the same ATTACK_CREATURE owner when the next cell contains a
      * DB4 creature. */
-    if (creature == DM2_V1_RECORD_HANDLE_NULL && timer->type != 0x1du) {
+    if (creature == DM2_V1_RECORD_HANDLE_NULL && timer->type != 0x1du &&
+        !reflector_ahead) {
         static const int missile_dx[4] = { 0, 1, 0, -1 };
         static const int missile_dy[4] = { -1, 0, 1, 0 };
         int next_dir = (int)((packed_b >> 10) & 0x3u);
@@ -15759,7 +16346,8 @@ static int dm2_runtime_step_missile_timer(
         for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
             budget += rt->record_pools.pools[db].record_count +
                 rt->record_pools.pools[db].extension_count;
-        while (cursor != DM2_V1_RECORD_HANDLE_END && cursor >= 0 &&
+        while (cursor != DM2_V1_RECORD_HANDLE_END &&
+               cursor != DM2_V1_RECORD_HANDLE_NULL &&
                steps++ < budget) {
             int16_t next;
             if (cursor == missile) found = 1;
@@ -15786,10 +16374,10 @@ static int dm2_runtime_step_missile_timer(
     memcpy(raw_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
 
     record_energy = record[4];
-    if ((uint16_t)record_energy <= energy_step) {
+    if (timer->type != 0x1du && (uint16_t)record_energy <= energy_step) {
         if (!dm2_runtime_missile_move_pool_between_tiles(
                 &rt->record_pools, dungeon, map, x, y,
-                map, x, y, missile))
+                map, x, y, missile, missile))
             goto missile_rollback;
         record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile);
         if (!record) goto missile_rollback;
@@ -15798,12 +16386,16 @@ static int dm2_runtime_step_missile_timer(
             dungeon_record[0] = 0xffu; dungeon_record[1] = 0xffu;
         }
     } else {
-        record[4] = (uint8_t)(record[4] - (uint8_t)energy_step);
-        record[5] = record[5] >= (uint8_t)energy_step
-            ? (uint8_t)(record[5] - (uint8_t)energy_step) : 0u;
-        if (dungeon_record) {
-            dungeon_record[4] = record[4];
-            dungeon_record[5] = record[5];
+        /* 0x1D only changes the continuation type to 0x1E. Source energy
+         * loss begins when that continuation runs on the following tick. */
+        if (timer->type != 0x1du) {
+            record[4] = (uint8_t)(record[4] - (uint8_t)energy_step);
+            record[5] = record[5] >= (uint8_t)energy_step
+                ? (uint8_t)(record[5] - (uint8_t)energy_step) : 0u;
+            if (dungeon_record) {
+                dungeon_record[4] = record[4];
+                dungeon_record[5] = record[5];
+            }
         }
         {
             /* c_tim_proc.cpp:568-753: after the energy write, a normal
@@ -15822,6 +16414,26 @@ static int dm2_runtime_step_missile_timer(
                 int teleporter_y = -1;
                 int16_t teleporter_missile = missile;
                 int teleporter_route = 0;
+                const int candidate_x = next_x;
+                const int candidate_y = next_y;
+                if (reflector_ahead) {
+                    int old_direction = move_dir;
+                    record_direction = ((old_direction & 1) !=
+                                        (record_direction & 1))
+                        ? (record_direction + 1) & 3
+                        : (record_direction + 3) & 3;
+                    teleporter_missile = (int16_t)(
+                        ((uint16_t)missile & 0x3fffu) |
+                        ((uint16_t)record_direction << 14));
+                    if (!dm2_runtime_missile_reorient_on_tile(
+                            &rt->record_pools, dungeon, map, x, y,
+                            missile, teleporter_missile))
+                        goto missile_rollback;
+                    missile = teleporter_missile;
+                    move_dir = (old_direction + 2) & 3;
+                    next_x = x;
+                    next_y = y;
+                } else {
                 if (next_x >= 0 && next_y >= 0 &&
                     next_x < dungeon->level_widths[map] &&
                     next_y < dungeon->level_heights[map]) {
@@ -15857,21 +16469,38 @@ static int dm2_runtime_step_missile_timer(
                     packed_b = (uint16_t)((packed_b & ~0x3ffu) |
                         (uint16_t)next_x | ((uint16_t)next_y << 5) |
                         (uint16_t)(move_dir << 10));
-                } else if (next_x >= 0 && next_y >= 0 &&
-                           next_x < dungeon->level_widths[map] &&
-                           next_y < dungeon->level_heights[map] &&
+                } else if (candidate_x >= 0 && candidate_y >= 0 &&
+                           candidate_x < dungeon->level_widths[map] &&
+                           candidate_y < dungeon->level_heights[map] &&
                            dm2_runtime_missile_is_plain_passage(
-                               dungeon, map, next_x, next_y) &&
+                               dungeon, map, candidate_x, candidate_y) &&
                            (nonmaterial_pass_through ||
                             dm2_v1_get_creature_at(
-                                &rt->record_pools, dungeon, map, next_x, next_y) ==
+                                &rt->record_pools, dungeon, map,
+                                candidate_x, candidate_y) ==
                                 DM2_V1_RECORD_HANDLE_NULL)) {
+                /* SKWINDOS/dm2bye.cpp:3746-3760 rotates ObjectID by one
+                 * quarter turn on each admitted forward step. The timer
+                 * travel direction remains separate. */
+                int next_record_direction = ((move_dir & 1) !=
+                                             (record_direction & 1))
+                    ? (record_direction + 1) & 3
+                    : (record_direction + 3) & 3;
+                int16_t next_missile = (int16_t)(
+                    ((uint16_t)missile & 0x3fffu) |
+                    ((uint16_t)next_record_direction << 14));
                 if (!dm2_runtime_missile_move_pool_between_tiles(
                         &rt->record_pools, dungeon, map, x, y,
-                        map, next_x, next_y, missile))
+                        map, candidate_x, candidate_y,
+                        missile, next_missile))
                     goto missile_rollback;
+                missile = next_missile;
+                record_direction = next_record_direction;
+                next_x = candidate_x;
+                next_y = candidate_y;
                 packed_b = (uint16_t)((packed_b & ~0x3ffu) |
                     (uint16_t)next_x | ((uint16_t)next_y << 5));
+                }
                 }
             }
             /* c_tim_proc.cpp:3593-3665 updates the source DB14 timer slot
@@ -16036,6 +16665,276 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
  */
 static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_cure_potion_poison(DM2_V1_RuntimeState *rt,
+                                           int hero_index, int16_t amount);
+
+/* SKWINDOS/dm2bya.cpp:3004-3017 and dm2byh.cpp:727-810. The source
+ * removes all thirty possession roots in table1d69b0 order, drops each at
+ * the party tile, then allocates DB10 bones. A failed host allocation or
+ * append must retain the pending wound and the complete original graph. */
+static int dm2_runtime_player_defeated(DM2_V1_RuntimeState *rt, int hero_index)
+{
+    static const uint8_t drop_order[30] = {
+        5, 4, 9, 8, 7, 12, 6, 11, 3, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 10, 2, 0, 1
+    };
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_RecordPoolSet pool_backup = {0};
+    DM2_V1_Party party_backup;
+    DM2_V1_SessionState snapshot_backup;
+    DM2_V1_GdatSceneLightM11Receipt scene_light_backup;
+    DM2_V1_CLightM11Receipt c_light_backup;
+    DM2_V1_RuntimeDefeatReceipt receipt = {0};
+    uint32_t inventory_backup[4][30];
+    uint8_t *raw_backup = NULL;
+    DM2_V1_Hero *hero;
+    int leader_backup, selected_backup, visual_backup, curact_backup;
+    int16_t light_backup, light_delta = 0;
+    int light_recalc_pending = 0;
+    int map, x, y, new_leader = -1;
+    int bones;
+    int ok = 0;
+
+    if (!rt || !rt->boot || !rt->source_party_valid ||
+        !rt->session_snapshot_valid || !rt->record_pools_valid ||
+        !rt->record_pools.valid || hero_index < 0 ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
+        hero_index >= rt->source_party.heros_in_party ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dungeon->raw_data || dungeon->raw_size <= 0 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot))) return 0;
+    map = rt->dungeon_level;
+    x = dm2_v1_runtime_get_party_x();
+    y = dm2_v1_runtime_get_party_y();
+    if (map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return 0;
+    if (!dm2_v1_record_pool_set_clone(&pool_backup, &rt->record_pools) ||
+        !(raw_backup = malloc((size_t)dungeon->raw_size))) goto done;
+    memcpy(raw_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
+    party_backup = rt->source_party;
+    snapshot_backup = rt->session_snapshot;
+    scene_light_backup = rt->gdat_scene_light_receipt;
+    c_light_backup = rt->c_light_receipt;
+    light_backup = rt->source_light_level;
+    memcpy(inventory_backup, rt->champion_inventory_objects,
+           sizeof(inventory_backup));
+    leader_backup = rt->source_event_hero_index;
+    selected_backup = rt->source_v1e0976;
+    visual_backup = rt->source_curacthero;
+    curact_backup = rt->source_party.curacthero;
+    hero = &rt->source_party.hero[hero_index];
+    receipt.hero_index = (uint8_t)hero_index;
+    receipt.map = (int16_t)map;
+    receipt.x = (int16_t)x;
+    receipt.y = (int16_t)y;
+    receipt.leader_before = (int16_t)leader_backup;
+
+    for (int step = 0; step < 30; ++step) {
+        int slot = drop_order[step];
+        uint16_t item = (uint16_t)hero->item[slot];
+        DM2_V1_ProcessItemBonusReceipt bonus;
+        DM2_V1_MoveRecordToReceipt move;
+        if (item == 0xffffu) continue;
+        if (item == 0xfffeu || !dm2_v1_record_pool_address(
+                &rt->record_pools, (int16_t)item) ||
+            !dm2_v1_dungeon_get_thing_record(dungeon, item, NULL, NULL, NULL))
+            goto rollback;
+        hero->item[slot] = -1;
+        memset(&bonus, 0, sizeof(bonus));
+        if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
+                hero, (int16_t)hero_index, item, (int16_t)slot, -1,
+                &rt->record_pools, loader, &bonus)) goto rollback;
+        light_delta = (int16_t)(light_delta + bonus.light_w00_delta);
+        if (bonus.light_bonus_recalc) light_recalc_pending = 1;
+        memset(&move, 0, sizeof(move));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)(item & 0x3fffu),
+                -1, 0, (int16_t)x, (int16_t)y, hero->partypos,
+                map, (uint32_t)rt->tick_count, &move) ||
+            !move.valid || move.fail_closed || !move.record_appended)
+            goto rollback;
+        rt->champion_inventory_objects[hero_index][slot] = 0u;
+        receipt.drop_slots[receipt.drop_count] = (uint8_t)slot;
+        receipt.drop_records[receipt.drop_count++] =
+            (uint16_t)((item & 0x3fffu) | ((hero->partypos & 3) << 14));
+    }
+    bones = dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 0x800au);
+    if (bones == DM2_V1_RECORD_HANDLE_NULL) goto rollback;
+    {
+        uint8_t *pool_record = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, (int16_t)bones);
+        int raw_size = 0;
+        uint8_t *raw_record = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(dungeon, (uint16_t)bones,
+                                            NULL, NULL, &raw_size);
+        DM2_V1_MoveRecordToReceipt move;
+        uint16_t word2;
+        if (!pool_record || !raw_record || raw_size < 4) goto rollback;
+        word2 = dm2_runtime_record_rd16(rt, pool_record + 2);
+        word2 = (uint16_t)((word2 & 0x3f80u) | 0x0080u |
+                           ((hero_index & 3) << 14));
+        dm2_runtime_record_wr16(rt, pool_record + 2, word2);
+        memcpy(raw_record, pool_record, 4u);
+        memset(&move, 0, sizeof(move));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)bones,
+                -1, 0, (int16_t)x, (int16_t)y, hero->partypos,
+                map, (uint32_t)rt->tick_count, &move) ||
+            !move.valid || move.fail_closed || !move.record_appended)
+            goto rollback;
+        receipt.death_record = (uint16_t)(bones |
+            ((hero->partypos & 3) << 14));
+    }
+
+    rt->source_light_level = (int16_t)(rt->source_light_level + light_delta);
+    if (light_recalc_pending && rt->c_light_map_descriptor.dynamic_light &&
+        !dm2_runtime_recalc_dynamic_light(
+            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
+            rt->gdat_scene_highest_light_level)) goto rollback;
+
+    hero->curHP = 0;
+    hero->handcooldown[0] = 0;
+    hero->handcooldown[1] = 0;
+    hero->handcooldown[2] = 0;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x4000u);
+    hero->nrunes = 0;
+    hero->rune[0] = 0;
+    hero->b_29 = 0;
+    hero->absdir = (int8_t)(rt->view_dir & 3);
+    if (rt->source_drag_in_progress &&
+        rt->source_drag_position ==
+            (((hero->partypos + 4 - rt->view_dir) & 3) + 1))
+        (void)dm2_v1_runtime_recompute_player_pos();
+    if (rt->source_v1e0976 == hero_index + 1)
+        rt->source_v1e0976 = 0;
+    if (rt->source_curacthero == hero_index + 1)
+        rt->source_curacthero = 0;
+    if (rt->source_party.curacthero == hero_index + 1)
+        rt->source_party.curacthero = 0;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        if (rt->source_party.hero[i].curHP > 0) {
+            new_leader = i;
+            break;
+        }
+    }
+    if (new_leader < 0) {
+        rt->source_all_heroes_defeated = 1;
+        rt->source_event_hero_index = -1;
+        rt->session_snapshot.leader_index = 0xffu;
+    } else if (leader_backup == hero_index) {
+        rt->source_event_hero_index = (int16_t)new_leader;
+        rt->session_snapshot.leader_index = (uint8_t)new_leader;
+    }
+    /* No fallible operation follows the source record transaction. */
+    if (hero->poisoned != 0)
+        dm2_runtime_cure_potion_poison(rt, hero_index, 0x2710);
+    dm2_runtime_copy_source_hero_to_snapshot(
+        &rt->session_snapshot, hero_index, hero);
+    receipt.leader_after = (int16_t)rt->source_event_hero_index;
+    receipt.all_dead = (uint8_t)rt->source_all_heroes_defeated;
+    receipt.valid = 1;
+    rt->last_defeat = receipt;
+    ok = 1;
+    goto done;
+
+rollback:
+    memcpy(dungeon->raw_data, raw_backup, (size_t)dungeon->raw_size);
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = pool_backup;
+    memset(&pool_backup, 0, sizeof(pool_backup));
+    rt->source_party = party_backup;
+    rt->session_snapshot = snapshot_backup;
+    rt->gdat_scene_light_receipt = scene_light_backup;
+    rt->c_light_receipt = c_light_backup;
+    rt->source_light_level = light_backup;
+    memcpy(rt->champion_inventory_objects, inventory_backup,
+           sizeof(inventory_backup));
+    rt->source_event_hero_index = (int16_t)leader_backup;
+    rt->source_v1e0976 = (int16_t)selected_backup;
+    rt->source_curacthero = (int16_t)visual_backup;
+    rt->source_party.curacthero = (int16_t)curact_backup;
+done:
+    dm2_v1_record_pool_set_free(&pool_backup);
+    free(raw_backup);
+    return ok;
+}
+
+/* SKWINDOS/dm2bya.cpp:3019-3060 consumes v1e0bb0 after the input and
+ * sound passes in dm2byf.cpp:6250-6253. Keep the source timerarray slot
+ * stored in c_hero::timeridx distinct from the queue's additive ticket. */
+static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
+{
+    uint32_t due;
+    int map;
+    if (!rt || !rt->source_party_valid ||
+        rt->source_party.heros_in_party < 0 ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES ||
+        rt->tick_count < 0 ||
+        (uint32_t)rt->tick_count > DM2_V1_SOURCE_TIMER_TICK_MASK - 5u)
+        return;
+    map = rt->dungeon_level;
+    if (map < 0 || map > 0xff) return;
+    due = (uint32_t)rt->tick_count + 5u;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        int16_t wound = rt->source_pending_hero_damage[i];
+        hero->bodyflag = (int16_t)((uint16_t)hero->bodyflag |
+                                  rt->source_pending_hero_injury[i]);
+        rt->source_pending_hero_injury[i] = 0;
+        if (wound <= 0) continue;
+        /* SKWINDOS/dm2bya.cpp:3037-3041 consumes v1e0bb0 before
+         * checking w36. A later wound on an already defeated hero must
+         * not survive into a possible revival. */
+        if (hero->curHP <= 0) {
+            rt->source_pending_hero_damage[i] = 0;
+            continue;
+        }
+        if (wound >= hero->curHP) {
+            if (dm2_runtime_player_defeated(rt, i))
+                rt->source_pending_hero_damage[i] = 0;
+            continue;
+        }
+        if (hero->timeridx == -1) {
+            DM2_V1_SourceTimer timer;
+            uint16_t source_slot = UINT16_MAX;
+            memset(&timer, 0, sizeof(timer));
+            timer.ticks_and_map = ((uint32_t)map << 24) | due;
+            timer.type = DM2_V1_TIMER_PROCESS_0C;
+            timer.actor = (uint8_t)i;
+            if (dm2_v1_source_timer_enqueue_allocated(
+                    &rt->timer_queue, &timer, &source_slot, NULL) !=
+                    DM2_V1_SOURCE_TIMER_OK || source_slot > INT16_MAX)
+                continue;
+            hero->timeridx = (int16_t)source_slot;
+        } else {
+            uint32_t ticket = 0u;
+            int matches = 0;
+            if (hero->timeridx < 0) continue;
+            for (size_t t = 0u; t < rt->timer_queue.count; ++t) {
+                if (rt->timer_queue.source_indices[t] !=
+                    (uint16_t)hero->timeridx) continue;
+                /* Some restored queue producers reuse slot numbers. Resolve
+                 * the unique hero-owned 0x0C ticket before updating it. */
+                if (rt->timer_queue.timers[t].type !=
+                        DM2_V1_TIMER_PROCESS_0C ||
+                    rt->timer_queue.timers[t].actor != (uint8_t)i)
+                    continue;
+                ticket = rt->timer_queue.tickets[t];
+                ++matches;
+            }
+            if (matches != 1 || !dm2_v1_source_timer_update_due_tick(
+                    &rt->timer_queue, ticket, map, due)) continue;
+        }
+        hero->curHP = (int16_t)(hero->curHP - wound);
+        hero->damagesuffered = wound;
+        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+        rt->source_pending_hero_damage[i] = 0;
+    }
+}
 
 void dm2_v1_runtime_tick(void) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -16046,7 +16945,8 @@ void dm2_v1_runtime_tick(void) {
      * followed by c_tim_proc.cpp::DM2_PROCEED_TIMERS). A boot-mounted
      * File_header world has none of those owners, so advancing even the local
      * tick counter would manufacture elapsed time for a non-session. */
-    if (!rt->boot || !rt->boot->source_game_load_session_ready) {
+    if (!rt->boot || !rt->boot->source_game_load_session_ready ||
+        rt->source_all_heroes_defeated) {
         return;
     }
     rt->tick_count++;
@@ -16272,6 +17172,8 @@ void dm2_v1_runtime_tick(void) {
         memset(&snd_receipt, 0, sizeof(snd_receipt));
         dm2_v1_sound_queue_sound8_flush(&rt->sound_queue, 0, &snd_receipt);
     }
+
+    dm2_runtime_process_players_damage(rt);
 
     /* CDDA flush: push queued FM Towns PCM to the SDL3 audio stream */
     {
@@ -16572,6 +17474,70 @@ static int dm2_runtime_build_weather_slot_raw(
  *
  * Source: skproject/SKULLWIN/c_weather.cpp v1e14xx globals. */
 #if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+int dm2_v1_runtime_test_live_wound(int index, int16_t damage,
+    uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_Hero *hero;
+    if (!out || !rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party || index >= DM2_MAX_HEROES)
+        return 0;
+    hero = &rt->source_party.hero[index];
+    memset(out, 0, sizeof(*out));
+    out->hp_before = hero->curHP;
+    out->body_before = hero->bodyflag;
+    for (int slot = 2; slot < 6; ++slot)
+        if (body_mask == (uint16_t)(1u << slot))
+            out->armor_word = dm2_runtime_projectile_query_word(
+                (uint16_t)hero->item[slot], 11, rt);
+    out->resolved = dm2_runtime_apply_source_wound(rt, index, damage, body_mask, damage_type);
+    out->pending = rt->source_pending_hero_damage[index];
+    out->injury = rt->source_pending_hero_injury[index];
+    out->sleeping_after = rt->source_sleeping;
+    dm2_runtime_process_players_damage(rt);
+    out->hp_after = hero->curHP;
+    out->body_after = hero->bodyflag;
+    out->timer_after = hero->timeridx;
+    out->pending_after = rt->source_pending_hero_damage[index];
+    out->injury_after = rt->source_pending_hero_injury[index];
+    return 1;
+}
+
+int dm2_v1_runtime_test_wound(int16_t damage, uint16_t body_mask,
+    int16_t damage_type, int sleeping, DM2_V1_WoundRuntimeTestReceipt *out)
+{
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_Hero *hero;
+    if (!out || damage <= 0 || damage > 300) return 0;
+    rt = calloc(1, sizeof(*rt));
+    if (!rt) return 0;
+    rt->source_party_valid = 1;
+    rt->source_party.heros_in_party = 1;
+    rt->source_sleeping = sleeping != 0;
+    hero = &rt->source_party.hero[0];
+    hero->curHP = hero->maxHP = 1000;
+    hero->curStamina = hero->maxStamina = 100;
+    hero->timeridx = -1;
+    for (int i = 0; i < DM2_NUM_ITEMS; ++i) hero->item[i] = -1;
+    for (int i = 0; i < DM2_NUM_ABILITIES; ++i) hero->ability[i][DM2_CUR] = 50;
+    dm2_v1_source_timer_queue_init(&rt->timer_queue);
+    memset(out, 0, sizeof(*out));
+    out->resolved = dm2_runtime_apply_source_wound(rt, 0, damage, body_mask, damage_type);
+    out->pending = rt->source_pending_hero_damage[0];
+    out->injury = rt->source_pending_hero_injury[0];
+    out->hp_before = hero->curHP;
+    out->body_before = hero->bodyflag;
+    out->sleeping_after = rt->source_sleeping;
+    dm2_runtime_process_players_damage(rt);
+    out->hp_after = hero->curHP;
+    out->body_after = hero->bodyflag;
+    out->timer_after = hero->timeridx;
+    out->pending_after = rt->source_pending_hero_damage[0];
+    out->injury_after = rt->source_pending_hero_injury[0];
+    free(rt);
+    return 1;
+}
+
 int dm2_v1_runtime_set_weather_chain_state_for_test(
     const DM2_V1_UpdateWeatherState *state)
 {
@@ -17194,6 +18160,10 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         dst->state_source_bound = 0;
         dst->current_hp_source_bound = 0;
         dst->current_hp = 0;
+        dst->damage_source_bound = 0;
+        dst->damage_timeridx = -1;
+        dst->damage_suffered = 0;
+        dst->damage_heroflag = 0;
         dst->stats_text_source_bound = 0;
         dst->max_hp = 0;
         dst->current_stamina = 0;
@@ -17280,8 +18250,15 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         }
         if (rt->source_party_valid &&
             slot < rt->source_party.heros_in_party) {
-            dst->current_hp = rt->source_party.hero[slot].curHP;
+            const DM2_V1_Hero *source_hero = &rt->source_party.hero[slot];
+            dst->current_hp = source_hero->curHP;
             dst->current_hp_source_bound = 1;
+            /* SKWINSPX/skguidr5.cpp:4534-4553 gates DRAW_PLAYER_DAMAGE
+             * on the live hero flag and c_hero::timeridx after the bars. */
+            dst->damage_timeridx = source_hero->timeridx;
+            dst->damage_suffered = source_hero->damagesuffered;
+            dst->damage_heroflag = (uint16_t)source_hero->heroflag;
+            dst->damage_source_bound = 1;
         }
         if (dst->occupied && stat_inputs_valid) {
             const uint8_t *raw = rt->session_snapshot
@@ -18508,21 +19485,25 @@ static void dm2_runtime_bind_wall_ornament_plan(
             return;
         }
         {
-            int frame = (int)surface->wall_ornate_gfx_field - 1;
+            /* SKWINDOS/dm2byf.cpp:3690-3783 DRAW_WALL_ORNATE takes the
+             * high byte of the summary word (frame << 10 | graphic), so
+             * the GDAT image quartet begins at frame * 4. The side/front
+             * offsets below select one image within that quartet. */
+            int frame_base = ((int)surface->wall_ornate_gfx_field - 1) * 4;
             if (lateral == 0) {
-                image_field = 1 + frame;
+                image_field = 1 + frame_base;
             } else if (lateral < 0) {
-                image_field = frame;
+                image_field = frame_base;
             } else {
                 DM2_V1_GdatImageMetadata side_metadata;
-                int right_field = 2 + frame;
+                int right_field = 2 + frame_base;
                 if (dm2_v1_asset_load_image_metadata(
                         loader, DM2_GDAT_CATEGORY_WALL_GFX,
                         surface->wall_ornate_gfx_index, right_field,
                         &side_metadata)) {
                     image_field = right_field;
                 } else {
-                    image_field = frame;
+                    image_field = frame_base;
                     mirror_flip = 1;
                 }
             }
@@ -18583,6 +19564,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
                         stretch_x = 0x4c;
                     entry = &plan->ornaments[plan->ornament_count++];
                     entry->view_square = square;
+                    entry->light_distance = (uint8_t)distance;
                     entry->source_map_x = surface->source_map_x;
                     entry->source_map_y = surface->source_map_y;
                     entry->gdat_index =
@@ -18680,6 +19662,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
         }
         entry = &plan->ornaments[plan->ornament_count++];
         entry->view_square = square;
+        entry->light_distance = (uint8_t)distance;
         entry->source_map_x = surface->source_map_x;
         entry->source_map_y = surface->source_map_y;
         entry->gdat_index = dm2_v1_viewport_wall_gfx_map_chip_graphic_index(
@@ -21847,7 +22830,11 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_frame_ownership.gdat_scene_control_hash != 0u &&
         g_dm2_frame_ownership.gdat_interface_palette_ready &&
         g_dm2_frame_ownership.gdat_interface_palette_consumed > 0 &&
-        g_dm2_frame_ownership.gdat_material_palette_floor_ceiling_consumed > 0 &&
+        /* Outdoor sky/ground use their own GDAT planes and are validated
+         * by outdoor_gdat_frame_valid below.  They never consume the
+         * indoor floor/ceiling local-palette counter. */
+        (g_dm2_frame_ownership.is_outdoor ||
+         g_dm2_frame_ownership.gdat_material_palette_floor_ceiling_consumed > 0) &&
         (g_dm2_frame_ownership.is_outdoor ||
          g_dm2_frame_ownership.gdat_material_palette_wall_consumed > 0 ||
          (g_dm2_frame_ownership.wall_source_cell_required_mask == 0u &&
@@ -21884,6 +22871,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             rt->boot, rt->map_graphics_style, &rt->gdat_wall_material_plan);
     }
     memset(&g_dm2_last_m11_frame, 0, sizeof(g_dm2_last_m11_frame));
+    ++g_dm2_m11_frame_generation;
+    if (!g_dm2_m11_frame_generation) ++g_dm2_m11_frame_generation;
+    g_dm2_last_m11_frame.frame_generation = g_dm2_m11_frame_generation;
     g_dm2_last_m11_frame.source_materials_required =
         viewport.source_materials_required ? 1 : 0;
     g_dm2_last_m11_frame.map_load_token =
@@ -22175,6 +23165,22 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         }
     }
     rt->weather.weather_seed = viewport.random_seed;
+    memset(&g_dm2_last_creature_blits, 0, sizeof(g_dm2_last_creature_blits));
+    if (g_dm2_last_m11_frame.valid && g_dm2_frame_ownership.valid &&
+        !viewport.creature_material_blit_overflow &&
+        viewport.creature_material_drawn_count ==
+            g_dm2_frame_ownership.creature_gdat_blits) {
+        g_dm2_last_creature_blits.generation =
+            g_dm2_last_m11_frame.frame_generation;
+        g_dm2_last_creature_blits.map = rt->dungeon_level;
+        g_dm2_last_creature_blits.x = party_x;
+        g_dm2_last_creature_blits.y = party_y;
+        g_dm2_last_creature_blits.direction = party_dir;
+        g_dm2_last_creature_blits.count = viewport.creature_material_drawn_count;
+        memcpy(g_dm2_last_creature_blits.blits, viewport.creature_material_blits,
+            (size_t)viewport.creature_material_drawn_count *
+                sizeof(viewport.creature_material_blits[0]));
+    }
     dm2_runtime_draw_magic_map(rt, party_dir, party_x, party_y,
                                framebuffer, fb_stride, view_w, view_h);
 
@@ -22200,12 +23206,224 @@ int dm2_v1_runtime_last_frame_ownership(
     return out_receipt->valid;
 }
 
+int dm2_v1_runtime_last_creature_blits(DM2_V1_RuntimeCreatureBlits *out)
+{
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!g_dm2_last_m11_frame.valid || !g_dm2_frame_ownership.valid ||
+        !g_dm2_last_creature_blits.generation ||
+        g_dm2_last_creature_blits.generation !=
+            g_dm2_last_m11_frame.frame_generation) return 0;
+    *out = g_dm2_last_creature_blits;
+    return 1;
+}
+
 int dm2_v1_runtime_last_m11_frame_receipt(
     DM2_V1_ViewportM11FrameReceipt *out_receipt)
 {
     if (!out_receipt) return 0;
     *out_receipt = g_dm2_last_m11_frame;
     return out_receipt->valid;
+}
+
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_overlay_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index)
+{
+    const DM2_V1_GdatDoorOverlayM11CommandPlan *plan =
+        &g_dm2_runtime.gdat_door_material_plan;
+    const DM2_V1_GdatDoorOverlayM11Command *command;
+    DM2_V1_RuntimeDoorPanelCopy *copy;
+    size_t pixel_count;
+    if (!expected_frame || !expected_frame->valid ||
+        !g_dm2_last_m11_frame.valid ||
+        !g_dm2_last_m11_frame.door_material_plan_consumed ||
+        !expected_frame->door_material_plan_consumed ||
+        !expected_frame->frame_generation ||
+        expected_frame->frame_generation !=
+            g_dm2_last_m11_frame.frame_generation ||
+        expected_frame->door_material_plan_hash == 0u ||
+        expected_frame->door_material_plan_hash !=
+            g_dm2_last_m11_frame.door_material_plan_hash ||
+        expected_frame->map_load_token !=
+            g_dm2_last_m11_frame.map_load_token ||
+        expected_frame->palette_hash != g_dm2_last_m11_frame.palette_hash ||
+        !plan->valid || plan->command_hash !=
+            expected_frame->door_material_plan_hash ||
+        plan->command_count !=
+            expected_frame->door_material_plan_command_count ||
+        command_index >= plan->command_count) return NULL;
+    command = &plan->commands[command_index];
+    if (command->kind < DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+        command->kind > DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT || !command->pixels ||
+        !command->decoded_hash || !command->palette_hash ||
+        !command->width || !command->height || command->width > 1024u ||
+        command->height > 1024u || !command->source_width ||
+        !command->source_height ||
+        (unsigned)command->source_x + command->source_width > command->width ||
+        (unsigned)command->source_y + command->source_height > command->height)
+        return NULL;
+    pixel_count = (size_t)command->width * command->height;
+    if (dm2_runtime_viewport_evidence_hash_bytes(command->pixels,
+            pixel_count) != command->decoded_hash ||
+        dm2_runtime_viewport_evidence_hash_bytes(command->palette16,
+            16u) != command->palette_hash) return NULL;
+    copy = malloc(sizeof(*copy) + pixel_count);
+    if (!copy) return NULL;
+    copy->frame_door_plan_hash = expected_frame->door_material_plan_hash;
+    copy->frame_map_load_token = expected_frame->map_load_token;
+    copy->pixel_count = pixel_count;
+    copy->command = *command;
+    memcpy(copy->pixels, command->pixels, pixel_count);
+    copy->command.pixels = copy->pixels;
+    copy->command.material_source_bytes = NULL;
+    copy->command.material_source_byte_count = 0u;
+    return copy;
+}
+
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame, unsigned command_index)
+{
+    DM2_V1_RuntimeDoorPanelCopy *copy =
+        dm2_v1_runtime_copy_last_door_overlay_command(expected_frame, command_index);
+    if (copy && copy->command.kind != DM2_V1_GDAT_DOOR_PANEL) {
+        free(copy);
+        return NULL;
+    }
+    return copy;
+}
+
+void dm2_v1_runtime_free_door_panel_copy(
+    DM2_V1_RuntimeDoorPanelCopy *copy)
+{
+    free(copy);
+}
+
+static const DM2_V1_GdatWallM11Command *
+dm2_runtime_checked_last_wall_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell, size_t *out_pixel_count)
+{
+    static const uint8_t mirror_cells[16] = {
+        0x00u, 0x02u, 0x01u, 0x03u, 0x05u, 0x04u, 0x06u, 0x08u,
+        0x07u, 0x0au, 0x09u, 0x0bu, 0x0du, 0x0cu, 0x0fu, 0x0eu
+    };
+    const DM2_V1_GdatWallM11CommandPlan *plan =
+        &g_dm2_runtime.gdat_wall_material_plan;
+    const DM2_V1_GdatWallM11Command *command = NULL;
+    unsigned normal_field, preferred_field;
+    size_t pixel_count;
+    if (!out_pixel_count || !expected_frame || !expected_frame->valid ||
+        !g_dm2_last_m11_frame.valid || !expected_frame->frame_generation ||
+        expected_frame->frame_generation !=
+            g_dm2_last_m11_frame.frame_generation ||
+        expected_frame->map_load_token !=
+            g_dm2_last_m11_frame.map_load_token ||
+        expected_frame->palette_hash != g_dm2_last_m11_frame.palette_hash ||
+        !expected_frame->gdat_wall_material_plan_consumed ||
+        !g_dm2_last_m11_frame.gdat_wall_material_plan_consumed ||
+        !expected_frame->wall_material_plan_hash ||
+        expected_frame->wall_material_plan_hash !=
+            g_dm2_last_m11_frame.wall_material_plan_hash ||
+        expected_frame->wall_material_plan_command_count <= 0 ||
+        expected_frame->wall_material_plan_command_count !=
+            g_dm2_last_m11_frame.wall_material_plan_command_count ||
+        skproject_cell >= 32u ||
+        (g_dm2_frame_ownership.wall_source_cell_consumed_mask &
+            (UINT32_C(1) << skproject_cell)) == 0u ||
+        g_dm2_frame_ownership.wall_source_cell_consumed_mask !=
+            g_dm2_frame_ownership.wall_source_cell_required_mask ||
+        !plan->valid ||
+        plan->command_hash != expected_frame->wall_material_plan_hash)
+        return NULL;
+    /* SKProject c_gui_vp.cpp::DM2_DRAW_WALL uses the position-flip image
+     * when present, then falls back to the normal field. Match the V1
+     * selection in dm2_v1_viewport_renderer.c before copying any pixels. */
+    normal_field = 0x22u + (skproject_cell < 16u
+        ? skproject_cell : 0x10u);
+    preferred_field = plan->graphics_flip_parity && skproject_cell < 16u
+        ? 0xb0u + mirror_cells[skproject_cell] : normal_field;
+    for (unsigned attempt = 0u; attempt < 2u && !command; ++attempt) {
+        unsigned field = attempt == 0u ? preferred_field : normal_field;
+        for (unsigned i = 0u; i < plan->command_count; ++i)
+            if (plan->commands[i].skproject_cell == skproject_cell &&
+                plan->commands[i].field == field) {
+                command = &plan->commands[i];
+                break;
+            }
+    }
+    if (!command || !command->pixels || !command->width ||
+        !command->height || command->width > 1024u ||
+        command->height > 1024u || !command->decoded_hash ||
+        !command->palette_hash || !command->geometry_hash ||
+        !command->source_width || !command->source_height ||
+        (unsigned)command->source_x + command->source_width > command->width ||
+        (unsigned)command->source_y + command->source_height > command->height ||
+        !command->destination_width || !command->destination_height)
+        return NULL;
+    pixel_count = (size_t)command->width * command->height;
+    if (dm2_runtime_viewport_evidence_hash_bytes(command->pixels,
+            pixel_count) != command->decoded_hash ||
+        dm2_runtime_viewport_evidence_hash_bytes(command->palette16,
+            16u) != command->palette_hash)
+        return NULL;
+    *out_pixel_count = pixel_count;
+    return command;
+}
+
+DM2_V1_RuntimeWallPanelCopy *
+dm2_v1_runtime_copy_last_wall_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell)
+{
+    const DM2_V1_GdatWallM11Command *command;
+    DM2_V1_RuntimeWallPanelCopy *copy;
+    size_t pixel_count = 0u;
+    command = dm2_runtime_checked_last_wall_panel_command(
+        expected_frame, skproject_cell, &pixel_count);
+    if (!command) return NULL;
+    copy = malloc(sizeof(*copy) + pixel_count);
+    if (!copy) return NULL;
+    copy->frame_wall_plan_hash = expected_frame->wall_material_plan_hash;
+    copy->frame_map_load_token = expected_frame->map_load_token;
+    copy->pixel_count = pixel_count;
+    copy->command = *command;
+    memcpy(copy->pixels, command->pixels, pixel_count);
+    copy->command.pixels = copy->pixels;
+    copy->command.material_source_bytes = NULL;
+    copy->command.material_source_byte_count = 0u;
+    return copy;
+}
+
+int dm2_v1_runtime_last_wall_panel_identity(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell, DM2_V1_RuntimeWallPanelIdentity *out)
+{
+    const DM2_V1_GdatWallM11Command *command;
+    size_t pixel_count = 0u;
+    if (!out) return 0;
+    command = dm2_runtime_checked_last_wall_panel_command(
+        expected_frame, skproject_cell, &pixel_count);
+    if (!command) return 0;
+    memset(out, 0, sizeof(*out));
+    out->frame_generation = expected_frame->frame_generation;
+    out->frame_wall_plan_hash = expected_frame->wall_material_plan_hash;
+    out->frame_map_load_token = expected_frame->map_load_token;
+    out->frame_palette_hash = expected_frame->palette_hash;
+    out->pixel_count = pixel_count;
+    out->command = *command;
+    out->command.pixels = NULL;
+    out->command.material_source_bytes = NULL;
+    out->command.material_source_byte_count = 0u;
+    return 1;
+}
+
+void dm2_v1_runtime_free_wall_panel_copy(
+    DM2_V1_RuntimeWallPanelCopy *copy)
+{
+    free(copy);
 }
 
 int dm2_v1_runtime_current_c_light_receipt(
@@ -22595,7 +23813,7 @@ int dm2_v1_runtime_press_door_button(int target_index)
         ((uint32_t)(rt->tick_count + 1) & DM2_V1_SOURCE_TIMER_TICK_MASK);
     release.type = DM2_V1_TIMER_RELEASE_DOOR_BUTTON;
     release.value_a = (int16_t)link;
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &release, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &release, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK) {
         rt->timer_queue = queue_before;
         return 0;
@@ -23079,9 +24297,9 @@ static void dm2_runtime_queue_wall_switch_sound(
             env.gametick = rt->tick_count;
             memset(&sound, 0, sizeof(sound));
             (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
-                9, (int8_t)wall_index, (int8_t)0x88, (int8_t)0xfe,
+                9, (int8_t)0x88, (int8_t)0xfe, (int8_t)wall_index,
                 (int16_t)game->party_x, (int16_t)game->party_y,
-                0x8c, 0x80, 1, &env, &sound);
+                1, 0x8c, 0x80, &env, &sound);
         }
     }
 }
@@ -23633,7 +24851,7 @@ int dm2_v1_runtime_activate_mac_wall_button(
                  DM2_V1_SOURCE_TIMER_TICK_MASK);
             release.type = DM2_V1_TIMER_RELEASE_WALL_BUTTON;
             release.value_a = (int16_t)source_handle;
-            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &release, 0u) !=
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &release, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK) return 0;
             if (action == 3) {
                 dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,
@@ -25906,8 +27124,9 @@ static void dm2_runtime_push_pull_failed_lift_noise(
     env.gametick = (int32_t)rt->tick_count;
     memset(&sound, 0, sizeof(sound));
     if (!dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, 0x16, (int8_t)hero_index, 0x82, (int8_t)0xfe,
-            (int16_t)x, (int16_t)y, 0x69, 0xc8, 1, &env, &sound) ||
+            &rt->sound_queue, 0x16, (int8_t)0x82, (int8_t)0xfe,
+            rt->source_party.hero[hero_index].herotype,
+            (int16_t)x, (int16_t)y, 1, 0x69, 0xc8, &env, &sound) ||
         !sound.valid) {
         rt->sound_queue = sound_before;
         rt->timer_queue = timers_before;
@@ -25924,7 +27143,7 @@ static void dm2_runtime_push_pull_failed_lift_noise(
         timer.type = sound.timer_type;
         timer.actor = sound.timer_actor;
         timer.value_a = (uint16_t)sound.timer_a;
-        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK) {
             rt->sound_queue = sound_before;
             rt->timer_queue = timers_before;
@@ -26361,6 +27580,28 @@ int dm2_v1_runtime_get_party_dir(void) {
     return gs->party_dir;
 }
 
+int dm2_v1_runtime_get_party_pose(int *map, int *x, int *y, int *dir) {
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_GameState *gs;
+    const DM2_V1_DungeonData *dungeon;
+    if (!map || !x || !y || !dir || !rt->boot || !rt->boot->dm2_state ||
+        !rt->boot->dungeon_data || !rt->source_party_valid)
+        return 0;
+    gs = (const DM2_V1_GameState *)rt->boot->dm2_state;
+    dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    if (gs->current_level != rt->dungeon_level ||
+        gs->current_level < 0 || gs->current_level >= dungeon->level_count ||
+        gs->party_dir < 0 || gs->party_dir > 3 ||
+        dm2_v1_dungeon_get_tile_raw(dungeon, gs->current_level,
+                                    gs->party_x, gs->party_y) < 0)
+        return 0;
+    *map = gs->current_level;
+    *x = gs->party_x;
+    *y = gs->party_y;
+    *dir = gs->party_dir;
+    return 1;
+}
+
 int dm2_v1_runtime_get_weather(void) {
     return g_dm2_runtime.weather.weather;
 }
@@ -26748,7 +27989,9 @@ static int dm2_runtime_click_slot_item_fits(
     const DM2_V1_AssetLoader *loader;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
     (void)mode;
-    if (!ctx || !ctx->runtime || item < 0 ||
+    /* SKULLWIN/c_events.cpp:45-120 compares record links with 0xffff;
+     * orientation bits can make a valid i16 handle negative. */
+    if (!ctx || !ctx->runtime || item == -1 ||
         !(loader = dm2_v1_boot_asset_loader(ctx->runtime->boot)) ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
             (uint16_t)item, &ctx->runtime->record_pools, &cls1,
@@ -26820,7 +28063,7 @@ static void dm2_runtime_click_slot_take_object(
     DM2_RuntimeClickItemSlotContext *ctx = context;
     int actor;
     (void)mode;
-    if (!ctx || !ctx->runtime || item < 0) {
+    if (!ctx || !ctx->runtime || item == -1) {
         if (ctx) ctx->failed = 1;
         return;
     }
@@ -26838,7 +28081,7 @@ static void dm2_runtime_click_slot_equip_item(
     DM2_RuntimeClickItemSlotContext *ctx = context;
     DM2_V1_RuntimeState *rt;
     if (!ctx || !(rt = ctx->runtime) || hero < 0 || hero >=
-        rt->source_party.heros_in_party || slot < 0 || slot >= 38 || item < 0) {
+        rt->source_party.heros_in_party || slot < 0 || slot >= 38 || item == -1) {
         if (ctx) ctx->failed = 1;
         return;
     }
@@ -26989,12 +28232,10 @@ static void dm2_runtime_request_mouth_sound(
     env.gametick = rt->tick_count;
     memset(&queued, 0, sizeof(queued));
     /* SKWINDOS/dm2byf.cpp:7239: both food and water request this
-     * immediate hero-type sound after the item transaction succeeds.
-     * The compatibility wrapper orders the trailing arguments as priority,
-     * volume, delay, while SKProject GEN2 takes delay, priority, volume. */
+     * immediate hero-type sound after the item transaction succeeds. */
     if (dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
             0x16, (int8_t)0x83, (int8_t)0xfe, hero->herotype,
-            x, y, 0x96, 0x80, 0, &env, &queued) &&
+            x, y, 0, 0x96, 0x80, &env, &queued) &&
         queued.play_sound_requested &&
         queued.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
         memset(&played, 0, sizeof(played));
@@ -27383,7 +28624,6 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
          * route's intentionally byte-truncated compatibility value. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
         DM2_V1_SourceTimer timer;
-        DM2_V1_SourceTimerResult result;
         uint8_t mask = (uint8_t)(1u << hero_index);
         int16_t enchant_power = (int16_t)(power / 25 + 8);
         int duration;
@@ -27407,9 +28647,9 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         timer.type = 0x48u;
         timer.actor = mask;
         timer.value_a = enchant_power;
-        if (dm2_v1_source_timer_enqueue_ticketed(
-                &rt->timer_queue, &timer, 0u, &result) == 0u ||
-            result != DM2_V1_SOURCE_TIMER_OK) goto rollback;
+        if (dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &timer, NULL, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto rollback;
     } else if (kind == 7) {
         /* SKWINDOS/dm2byf.cpp:7148-7159. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
@@ -27934,7 +29174,6 @@ static int dm2_runtime_ccm_creature_shoot(
     DM2_V1_SoundQueueState sound_before;
     DM2_V1_DropRng rng_before;
     DM2_V1_SourceTimer timer;
-    DM2_V1_SourceTimerResult enqueue_result;
     DM2_V1_SoundQueueEnv sound_env;
     DM2_V1_SoundQueueReceipt sound_receipt;
     uint8_t *raw_before = NULL;
@@ -28090,9 +29329,9 @@ static int dm2_runtime_ccm_creature_shoot(
         sound_env.gametick = rt->tick_count;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
         (void)dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, (int8_t)item_cls1, (int8_t)item_cls2,
-            (int8_t)0x86, (int8_t)0xfe, (int16_t)goal->x,
-            (int16_t)goal->y, 0x6e, 0x80, 1,
+            &rt->sound_queue, (int8_t)item_cls1, (int8_t)0x86,
+            (int8_t)0xfe, (int8_t)item_cls2, (int16_t)goal->x,
+            (int16_t)goal->y, 1, 0x6e, 0x80,
             &sound_env, &sound_receipt);
     }
 
@@ -28133,11 +29372,9 @@ static int dm2_runtime_ccm_creature_shoot(
     timer.value_b = (int16_t)((goal->x & 0x1f) |
         ((goal->y & 0x1f) << 5) | ((slot[0x1b] & 3u) << 10) |
         ((8u & 0x0fu) << 12));
-    enqueue_result = dm2_v1_source_timer_enqueue(
-        &rt->timer_queue, &timer, 0u);
-    if (enqueue_result != DM2_V1_SOURCE_TIMER_OK)
+    if (!dm2_runtime_publish_missile_timer(rt, dungeon, missile_record,
+            (uint16_t)missile_handle, &timer, NULL))
         goto creature_shoot_rollback;
-    dm2_runtime_record_wr16(rt, missile_record + 6, 0u);
     dm2_v1_record_pool_set_free(&pools_before);
     free(raw_before);
     return 0;
@@ -28344,7 +29581,8 @@ static void dm2_runtime_ccm_merchandise_queue_noise(
     env.gametick = rt->tick_count;
     memset(&receipt, 0, sizeof(receipt));
     (void)dm2_v1_sound_queue_noise_gen2(
-        &rt->sound_queue, (int8_t)cls1, (int8_t)cls2, 0x85, 0xfe,
+        &rt->sound_queue, (int8_t)cls1, (int8_t)0x85,
+        (int8_t)0xfe, (int8_t)cls2,
         (int16_t)merch->goal->table_x, (int16_t)merch->goal->table_y,
         1, 0x3a, 0x80, &env, &receipt);
 }
@@ -30160,6 +31398,7 @@ int dm2_v1_runtime_click_inventory_eye(void) {
         return 0;
     }
     rt->source_v1e0976 = (int16_t)(hero + 1);
+    rt->source_charsheet_option_bits = 0;
     return 1;
 }
 
@@ -30195,6 +31434,99 @@ int dm2_v1_runtime_get_inventory_name_source_state(
         !rt->session_snapshot_valid) return 0;
     *out_event_hero = rt->source_event_hero_index;
     *out_next_champion = rt->source_next_champion_number;
+    return 1;
+}
+
+int dm2_v1_runtime_add_charsheet_option_bits(uint8_t mask)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero = rt->source_v1e0976 - 1;
+    /* SKWINDOS/dm2bya.cpp:6968-6975 updates v1e100c only
+     * while v1e0976 owns a selected character sheet. */
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        hero < 0 || hero >= rt->source_party.heros_in_party ||
+        hero >= DM2_MAX_HEROES) return -1;
+    rt->source_charsheet_option_bits |= mask;
+    return hero;
+}
+
+int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!out_mask || !rt->source_party_valid || !rt->session_snapshot_valid)
+        return 0;
+    /* SKWINDOS/dm2bye.cpp:969-971 derives bit 0x10 from both
+     * sound modes before drawing the option icons. */
+    *out_mask = rt->source_charsheet_option_bits & (uint16_t)~0x10u;
+    if (rt->source_option_mode_a == 0u && rt->source_option_mode_b == 0u)
+        *out_mask |= 0x10u;
+    return 1;
+}
+
+int dm2_v1_runtime_get_sound_modes(uint8_t *a, uint8_t *b)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!a || !b || !rt->source_party_valid || !rt->session_snapshot_valid)
+        return 0;
+    *a = rt->source_option_mode_a;
+    *b = rt->source_option_mode_b;
+    return 1;
+}
+
+int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        bank > 1u || value > 7u) return 0;
+    /* SKWINDOS/dm2byc.cpp:186-199 and dm2byh.cpp:4702-4717. */
+    if (bank == 0u) {
+        DM2_V1_SoundQueueReceipt queued;
+        DM2_V1_SoundPlayReceipt played;
+        rt->source_sound_option_queued = 0;
+        rt->source_sound_option_played = 0;
+        /* R_5BFB requests the preview before R_7E7 applies the new
+         * level. The source uses the current interaction coordinates
+         * v1e0270/272. The dialog currently uses the party location
+         * until the interaction-coordinate owner is bound. */
+        if (rt->sound_queue_ready) {
+            DM2_V1_SoundQueueEnv env = rt->sound_env;
+            env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
+            env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
+            env.facing = (uint16_t)rt->view_dir;
+            memset(&queued, 0, sizeof(queued));
+            rt->source_sound_option_queued = -1;
+            if (dm2_v1_sound_queue_noise_gen1(&rt->sound_queue, 3,
+                    (int8_t)0x8b, 0x6c, 0, 0xc8, env.party_x,
+                    env.party_y, 0, &env, &queued) &&
+                queued.play_sound_requested &&
+                queued.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
+                rt->source_sound_option_queued = 1;
+                memset(&played, 0, sizeof(played));
+                (void)dm2_v1_sound_queue_play_sound(&rt->sound_queue,
+                    &rt->sound_queue.positional[queued.queue_index], 1u,
+                    &played);
+                rt->source_sound_option_played = played.played_count != 0;
+            }
+        }
+        rt->source_option_mode_a = (uint8_t)value;
+        if (rt->sound_queue.sound_enabled) {
+            rt->sound_queue.master_sfx_volume = (int)value;
+            dm2_v1_sound_set_source_sfx_level(value);
+        }
+    } else {
+        rt->source_option_mode_b = (uint8_t)value;
+        dm2_v1_sound_set_source_music_level(value);
+    }
+    return 1;
+}
+
+int dm2_v1_runtime_get_sound_option_feedback(int *queued, int *played)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!queued || !played || !rt->source_party_valid ||
+        !rt->session_snapshot_valid) return 0;
+    *queued = rt->source_sound_option_queued;
+    *played = rt->source_sound_option_played;
     return 1;
 }
 
@@ -30240,6 +31572,8 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
     if (previous >= 0 && previous < rt->source_party.heros_in_party)
         rt->source_party.hero[previous].heroflag |= 0x4000;
     rt->source_v1e0976 = (int16_t)(champion_index + 1);
+    /* SKWINDOS/dm2byf.cpp:4533-4537 clears v1e100c on selection. */
+    if (champion_index >= 0) rt->source_charsheet_option_bits = 0;
     /* SKW_38c8_0060 schedules the dungeon panel after leaving the
      * inventory screen. Switching between inventory heroes stays inside it. */
     if (previous >= 0 && champion_index < 0 && rt->boot &&
@@ -30337,6 +31671,8 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
            sizeof(g_dm2_runtime.source_skill_level_up_flash));
     memset(&g_dm2_runtime.source_party, 0,
            sizeof(g_dm2_runtime.source_party));
+    memset(g_dm2_runtime.source_pending_hero_injury, 0,
+           sizeof(g_dm2_runtime.source_pending_hero_injury));
     g_dm2_runtime.source_party_valid = 0;
     g_dm2_runtime.creature_movement_sequence = 0;
     memset(&g_dm2_runtime.last_creature_movement, 0,
@@ -30414,7 +31750,7 @@ uint32_t dm2_v1_runtime_get_champion_inventory_object(uint8_t champion,
     if (g_dm2_runtime.source_party_valid &&
         g_dm2_runtime.session_snapshot_valid) {
         int16_t item = g_dm2_runtime.source_party.hero[champion].item[slot];
-        return item < 0 ? 0u : (uint32_t)(uint16_t)item;
+        return item == -1 ? 0u : (uint32_t)(uint16_t)item;
     }
     if (g_dm2_runtime.session_snapshot_valid) {
         return ((const DM2_ChampionRecord *)
@@ -30437,6 +31773,35 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
     if (out_timeridx) *out_timeridx = hero->timeridx;
     if (out_heroflag) *out_heroflag = (uint16_t)hero->heroflag;
     if (out_cur_hp) *out_cur_hp = hero->curHP;
+    return 1;
+}
+
+int dm2_v1_runtime_get_damage_timer(uint8_t champion,
+                                    uint16_t *out_source_slot,
+                                    DM2_V1_SourceTimer *out_timer)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_Hero *hero;
+    size_t match = 0u;
+    if (!out_timer || !rt->source_party_valid ||
+        champion >= (uint8_t)rt->source_party.heros_in_party)
+        return 0;
+    hero = &rt->source_party.hero[champion];
+    if (hero->timeridx < 0) return 0;
+    for (size_t i = 0u; i < rt->timer_queue.count; ++i) {
+        if (rt->timer_queue.source_indices[i] !=
+                (uint16_t)hero->timeridx)
+            continue;
+        if (match != 0u) return 0;
+        match = i + 1u;
+    }
+    if (match == 0u) return 0;
+    if (rt->timer_queue.timers[match - 1u].type !=
+            DM2_V1_TIMER_PROCESS_0C ||
+        rt->timer_queue.timers[match - 1u].actor != champion)
+        return 0;
+    if (out_source_slot) *out_source_slot = (uint16_t)hero->timeridx;
+    *out_timer = rt->timer_queue.timers[match - 1u];
     return 1;
 }
 
@@ -30471,10 +31836,25 @@ int dm2_v1_runtime_get_source_hero_state(
     out_state->poison = hero->poison;
     out_state->first_item = hero->item[0];
     out_state->heroflag = (uint16_t)hero->heroflag;
+    out_state->damage_suffered = hero->damagesuffered;
+    out_state->pending_damage = g_dm2_runtime.source_pending_hero_damage[champion];
     for (unsigned hand = 0u; hand < 3u; ++hand)
         out_state->hand_cooldown[hand] =
             (uint8_t)hero->handcooldown[hand];
     return 1;
+}
+
+int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt)
+{
+    if (!out_receipt || !g_dm2_runtime.last_defeat.valid) return 0;
+    *out_receipt = g_dm2_runtime.last_defeat;
+    return 1;
+}
+
+int dm2_v1_runtime_all_heroes_defeated(void)
+{
+    return g_dm2_runtime.source_party_valid &&
+        g_dm2_runtime.source_all_heroes_defeated;
 }
 
 /* SKProject SKULLWIN/c_hero.cpp::DM2_ADJUST_SKILLS (1228-1237) writes
@@ -31208,8 +32588,8 @@ static int dm2_runtime_queue_attack_timer(
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
         ((game_tick + (uint32_t)delay) & DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = type;
-    result = dm2_v1_source_timer_enqueue(
-        &queue->runtime->timer_queue, &timer, 0u);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &queue->runtime->timer_queue, &timer, NULL, NULL);
     if (result != DM2_V1_SOURCE_TIMER_OK) return 0;
 
     /* skengage.cpp increments savegames1.b_02 before DM2_QUEUE_TIMER and
@@ -31750,7 +33130,7 @@ int dm2_v1_runtime_get_inventory_icon_source(
         champion >= (uint8_t)rt->source_party.heros_in_party || slot >= 30u)
         return 0;
     record = rt->source_party.hero[champion].item[slot];
-    if (record < 0 || (uint16_t)record == 0xffffu) return 0;
+    if (record == -1) return 0;
     if (!dm2_v1_skproject_query_cls1_from_record_ex(
             (uint16_t)record, &rt->record_pools, &result.category,
             &cls1_receipt) ||
@@ -32588,63 +33968,9 @@ static int dm2_runtime_attack_creature_at(
      * advance ahead of the aura and dexterity-bound draws below. */
     if (hit_roll_allowed) {
         request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
-        int16_t rand16_ability = 0;
-        int16_t rand16_strength = 0;
-        int16_t rand7_1;
-        int16_t player_weight = hero->weight;
-        int16_t held_item_weight = 0;
-        int16_t max_load;
-        int16_t rand7_2;
-        int16_t rand7_3;
-        if (hero->weight < 0) return 0;
-        if (request.hero_index == rt->source_event_hero_index &&
-            rt->leader_hand_object != 0u &&
-            rt->leader_hand_object != 0xffffu) {
-            DM2_V1_SourceItemWeightReceipt hand_weight;
-            if (rt->leader_hand_object > UINT16_MAX ||
-                !dm2_v1_query_source_item_weight(
-                    (uint16_t)rt->leader_hand_object, &rt->record_pools,
-                    loader, &hand_weight) || !hand_weight.valid ||
-                hand_weight.blocked || hand_weight.final_weight < 0 ||
-                hand_weight.final_weight > INT16_MAX - hero->weight)
-                return 0;
-            held_item_weight = (int16_t)hand_weight.final_weight;
-        }
-        player_weight = dm2_v1_hero_get_player_weight_raw(
-            hero, hero->weight,
-            request.hero_index == rt->source_event_hero_index,
-            held_item_weight);
-        if (hero->ench_power != 0 && hero->ench_aura == 4) {
-            int16_t power = hero->ench_power > 100
-                ? 100 : hero->ench_power;
-            int32_t range =
-                ((int32_t)power *
-                 hero->ability[DM2_ABILITY_DEXTERITY][DM2_CUR] >> 7) + 1;
-            if (range > 0 && range <= UINT16_MAX)
-                rand16_ability = (int16_t)dm2_v1_drops_rand16(
-                    &rt->session_rng, (uint16_t)range);
-        }
-        rand7_1 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
-        /* c_hero.cpp::DM2_USE_DEXTERITY_ATTRIBUTE calls get_max_load
-         * after the first low-three-bit roll. get_max_load calls adjusted
-         * strength and therefore consumes a bounded draw only for an active
-         * strength aura. */
-        if (hero->ench_power != 0 && hero->ench_aura == 3) {
-            int16_t power = hero->ench_power > 100
-                ? 100 : hero->ench_power;
-            int32_t range =
-                ((int32_t)power *
-                 hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR] >> 7) + 1;
-            if (range > 0 && range <= UINT16_MAX)
-                rand16_strength = (int16_t)dm2_v1_drops_rand16(
-                    &rt->session_rng, (uint16_t)range);
-        }
-        max_load = dm2_v1_hero_get_max_load_raw(hero, rand16_strength);
-        rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
-        rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
-        request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
-            hero, player_weight, max_load, rt->source_sleeping,
-            rand16_ability, rand7_1, rand7_2, rand7_3);
+        request.hero_dexterity =
+            dm2_runtime_use_dexterity(rt, hero, request.hero_index, loader);
+        if (request.hero_dexterity < 0) return 0;
     }
     request.hero_strength = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];
     g_dm2_last_wield_attack.hero_dexterity = request.hero_dexterity;
@@ -32913,8 +34239,11 @@ static int dm2_runtime_attack_creature_at(
     {
         int source_attack_completed = dm2_v1_combat_attack_creature_source(
             &request, &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
-            &rt->session_rng, map, (unsigned long)rt->tick_count, x, y,
-            target_x, target_y, &calculation, &attack,
+            /* SKWINDOS/dm2byf.cpp:5337 and 6315-6357 pass the DB4 cell
+             * to ATTACK_CREATURE's x/y allocation and think producer.
+             * The party cell is only the vector target for its reaction. */
+            &rt->session_rng, map, (unsigned long)rt->tick_count,
+            target_x, target_y, x, y, &calculation, &attack,
             dm2_runtime_wield_attack_epilogue, rt);
         /* Save calculator evidence before interpreting the later CAII result.
          * A declined CAII event does not erase a valid combat miss receipt. */

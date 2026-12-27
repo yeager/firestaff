@@ -252,10 +252,14 @@ static void test_host_input_decisions(void)
                       DM1_V1_RESURRECTION_RENAME_UI_HOST_KEY_KEYPAD_RETURN_PC34_COMPAT,
                       &decision) == 1,
                   "host keypad return is consumed by F0281 rename");
-    CHECK_REDMCSB(decision.handled == 1 && decision.useCommand == 1 &&
-                      decision.command ==
-                          DM1_V1_RESURRECTION_RENAME_UI_COMMAND_OK_PC34_COMPAT,
-                  "REVIVE.C F0281:448-464 title-mode return confirms OK");
+    CHECK_REDMCSB(decision.handled == 1 && decision.useAscii == 1 &&
+                      decision.ascii == '\r' && decision.useCommand == 0,
+                  "REVIVE.C F0281:535-545 title-mode return stays in title");
+    CHECK_REDMCSB(dm1_v1_resurrection_rename_ui_gate_apply_ascii_pc34(
+                      &state, decision.ascii) == 0 && state.returned == 0 &&
+                      state.fieldMode ==
+                          DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT,
+                  "title-mode Return leaves C027 active");
 
     memset(&decision, 0, sizeof(decision));
     CHECK_REDMCSB(dm1_v1_resurrection_rename_ui_gate_host_keydown_decision_pc34(

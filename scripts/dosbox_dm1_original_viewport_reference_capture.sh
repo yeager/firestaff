@@ -12,6 +12,31 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_STAGE="${DM1_ORIGINAL_STAGE_DIR:-${REPO}/verification-screens/dm1-dosbox-capture/DungeonMasterPC34}"
+WRITABLE_SCRATCH_STAGE="${DM1_DOSBOX_WRITABLE_SCRATCH_STAGE:-0}"
+if [[ "${WRITABLE_SCRATCH_STAGE}" == "1" ]]; then
+    stage_real="$(python3 - "${SRC_STAGE}" <<'PY'
+from pathlib import Path
+import sys
+print(Path(sys.argv[1]).resolve())
+PY
+)"
+    scratch_real="$(python3 - "${REPO}/.codex-scratch" <<'PY'
+from pathlib import Path
+import sys
+print(Path(sys.argv[1]).resolve())
+PY
+)"
+    case "${stage_real}" in
+        "${scratch_real}"/*) ;;
+        *) echo "ERROR: writable DOSBox stage must resolve inside .codex-scratch" >&2; exit 2 ;;
+    esac
+    DOSBOX_MOUNT_ACCESS=""
+elif [[ "${WRITABLE_SCRATCH_STAGE}" == "0" ]]; then
+    DOSBOX_MOUNT_ACCESS=" -ro"
+else
+    echo "ERROR: DM1_DOSBOX_WRITABLE_SCRATCH_STAGE must be 0 or 1" >&2
+    exit 2
+fi
 OUT_DIR="${OUT_DIR:-${REPO}/verification-screens/pass70-original-dm1-viewports}"
 # Original DOS reference sessions are captured with DOSBox-X.  Do not silently
 # select a different DOSBox implementation: its title/menu timing and SDL
@@ -103,6 +128,11 @@ Optional environment:
                     override the default staged tree path
                     Defaults to verification-screens/dm1-dosbox-capture/DungeonMasterPC34
                     under the repository. No machine-specific hidden stage is selected.
+  DM1_DOSBOX_WRITABLE_SCRATCH_STAGE=1
+                    permit DOSBox writes only to a disposable stage resolving
+                    inside .codex-scratch. The default mount remains read-only.
+                    Some PC34 DM.EXE loaders cannot open VGA.EXE on a read-only
+                    DOSBox mount; keep the original archive outside the stage.
   DM1_ROUTE_SKIP_STARTUP_SELECTOR=1
                     skip legacy graphics/sound/input selector keystrokes when
                     the DOSBox config launches 'DM VGA' directly
@@ -585,7 +615,7 @@ default_image_capture_formats=raw
 
 [autoexec]
 # Treat the caller's original PC34 files as immutable capture inputs.
-mount c "${SRC_STAGE}" -ro
+mount c "${SRC_STAGE}"${DOSBOX_MOUNT_ACCESS}
 c:
 ${autotype_command}
 ${ORIGINAL_PROGRAM}

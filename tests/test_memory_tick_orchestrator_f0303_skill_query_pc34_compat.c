@@ -8447,6 +8447,16 @@ static void test_live_defender_luck_snapshot(void) {
     world.pc34F0306FirstOperandFirst = 0;
     assert(F0322_ORCH_BuildDefenderSnapshot_Compat(&world, 0, COMBAT_ATTACK_NORMAL, &defender));
     assert(!defender.useLegacyF0308LuckRange && defender.statisticLuck == 37);
+    world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT] = 255;
+    world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MINIMUM] = 248;
+    world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MAXIMUM] = 240;
+    assert(F0322_ORCH_BuildDefenderSnapshot_Compat(&world, 0, COMBAT_ATTACK_NORMAL, &defender));
+    assert(defender.statisticLuck == -1 && defender.statisticLuckMin == -8 &&
+           defender.statisticLuckMax == -16);
+    world.pc34F0306FirstOperandFirst = 1;
+    assert(F0322_ORCH_BuildDefenderSnapshot_Compat(&world, 0, COMBAT_ATTACK_NORMAL, &defender));
+    assert(defender.statisticLuck == 255 && defender.statisticLuckMin == 248 &&
+           defender.statisticLuckMax == 240);
 }
 
 static void test_f0308_luck_bounds(void) {
@@ -8469,6 +8479,46 @@ static void test_f0308_luck_bounds(void) {
         }
     }
     assert(sawBound);
+}
+
+
+/* MEDIA722 F0308 reads signed Luck bytes even when a snapshot carries
+ * unsigned lifecycle storage. A negative current value must skip the
+ * luck-range draw and F0026 must compare signed bounds. */
+static void test_f0308_signed_luck_bytes(void) {
+    unsigned seed;
+    int sawFallback = 0;
+    for (seed = 1; seed <= 64; ++seed) {
+        struct RngState_Compat actual, expected;
+        struct CombatantChampionSnapshot_Compat raw, signedValues;
+        int lucky, signedLucky;
+        memset(&raw, 0, sizeof(raw));
+        raw.statisticLuck = 255;     /* -1 */
+        raw.statisticLuckMin = 248;  /* -8 */
+        raw.statisticLuckMax = 127;
+        signedValues = raw;
+        signedValues.statisticLuck = -1;
+        signedValues.statisticLuckMin = -8;
+        assert(F0730_COMBAT_RngInit_Compat(&actual, seed));
+        expected = actual;
+        assert(F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
+            &signedValues, &expected, 100, &signedLucky));
+        assert(F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
+            &raw, &actual, 100, &lucky));
+        assert(lucky == signedLucky);
+        assert(raw.statisticLuck == signedValues.statisticLuck);
+        assert(memcmp(&actual, &expected, sizeof(actual)) == 0);
+        if (raw.statisticLuck == 1) {
+            struct RngState_Compat source;
+            assert(F0730_COMBAT_RngInit_Compat(&source, seed));
+            if (F0732_COMBAT_RngRandom_Compat(&source, 2))
+                (void)F0732_COMBAT_RngRandom_Compat(&source, 100);
+            assert(memcmp(&actual, &source, sizeof(actual)) == 0);
+            assert(lucky == 0);
+            sawFallback = 1;
+        }
+    }
+    assert(sawFallback);
 }
 
 
@@ -8515,6 +8565,7 @@ int main(void) {
     test_f0311_atari_f20_load_and_rng();
     test_f0311_clamped_load_and_rng();
     test_f0308_luck_bounds();
+    test_f0308_signed_luck_bytes();
     test_live_defender_luck_snapshot();
     if (getenv("FIRESTAFF_TEST_LIVE_LUCK_ONLY")) return 0;
     test_orch_f0303_inventory_and_rest_query();

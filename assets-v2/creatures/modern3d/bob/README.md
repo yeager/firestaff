@@ -1,0 +1,682 @@
+# DM1 Modern creature meshes in Bob
+
+Astra 6.3 authored the Bob Pipe scenes for the 27 PC 3.4 creature IDs.
+The models interpret the front, side, rear and attack graphics from the
+original game where available. See ReDMCSB DUNVIEW.C G0219 at line 1625
+and DEFS.H M618 at line 2392 as recorded in
+[the PC34 compatibility layer](../../../../include/dm1_v1_creature_render_pc34_compat.h).
+No original game media is embedded.
+
+Seventeen creatures use new Pipe geometry. Giant Scorpion, Swamp Slime,
+Pain Rat, Stone Golem, Mummy, Skeleton, Magenta Worm, Giant Wasp, Animated
+Armour and Red Dragon adapt the project's [existing GLB studies](../README.md)
+through Bob. The dragon loses the study's wings and gains a swept Pipe tail
+to follow the low PC34 silhouette. These are Modern art interpretations.
+Some small details are simplified or omitted at game scale.
+
+## Giant Scorpion G584–G587
+
+[00-giant-scorpion.pipe](00-giant-scorpion.pipe) reposes the [DM1 study](../giant-scorpion-blender/README.md).
+The six tail plates turn around the study's joint centers. The bulb and
+sting follow the final segment. The front guard holds its pincers up and
+inward. On attack the wrists drop, the opposing fingers turn towards the
+viewer and the tail reaches over the head. Alternating leg pairs follow
+the [stalking study](../giant-scorpion-blender/build_scorpion_animation.py).
+
+The four 112×84 views share a horizontal scale derived from G585.
+The colors interpret the yellow and brown highlights as amber shell,
+with dark sockets, gold pupils and pale lower fangs. The native mesh
+has 2,860 vertices, 5,444 triangles and 69 closed components across
+both gait extremes, rest and attack. Fine barbs and the small sickle
+teeth are omitted. The timing and reach are inferred, and the rear
+silhouette retains a taller, straighter tail than G586.
+
+The Modern renderers share the Oitu's chitin relief. The Scorpion
+uses its own resting coordinates for the shell and a mirrored
+projection for the fluted pincers at vertices 1,873 through 2,328.
+Keep the shield, plates and brow first, then the smooth eyes and mouth.
+The legs through the venom bulb form the second shell group. The sting
+stays smooth. The fine pits and ridges are inferred.
+
+G584 and G587 show blue (14) and cyan (4) at both pincer joints.
+Keep the two 75-vertex opposing fingers at offsets 2179 and 2254.
+Their mirrored texture coordinates start at different positions.
+The renderer aligns the bands on the resting fingers and widens
+them during the strike. The band width and transition are inferred.
+
+## Screamer G603–G604
+
+[06-screamer.pipe](06-screamer.pipe) reworks the existing DM1 Bob study.
+Both 64×60 source images show a mottled green crown above a narrow
+yellow collar. G604 changes the root fan while keeping the crown nearly
+stationary. The ten main roots alternate during the gait. During a
+strike the two sets pivot by 18 and 22 degrees, with their smaller
+branches trailing each by four degrees. The stalks have a matte yellow
+finish. Bob verifies 140 closed components in the 2,987-vertex,
+5,414-triangle mesh at rest, strike and both gait extremes.
+
+In G603 the leading root curves from columns 28–29 on row 56
+to column 26 on row 59. G604 ends the same root at columns 32–34
+on row 58. Coordinates start at zero. The fourth root of the second
+fan carries this motion in the frontal pose. Its penultimate ring
+forms the hook. The angular sweep and the other roots in the second
+fan are inferred from the two views.
+
+The [Tripo transfer](../../../../docs/dm1/tripo-creature-import.md#screamer-id-6)
+adds a sampled finish and shifts each of the 77 rosettes in the rest
+frame. Each rosette retains its shape and all four poses use the same
+offset. The strike, root contacts and the yellow stalks retain their
+Bob coordinates.
+
+The CPU and OpenGL renderers use the same staggered leaf pattern and
+longitudinal bark grain. The main leaf folds and trunk ridges tilt the
+surface normals in the posed UV frame. The 64 cyan pixels in G603 and
+68 in G604 guide the scattered highlights on the folds. Their positions
+are inferred. Relief, color and roughness vary with the creature detail
+setting and fade with distance. Rest-pose coordinates keep the surface
+pattern attached as the roots turn. The projection stretches
+over some edges of the crown. The radial layout and motion between
+poses are inferred because PC34 supplies only the two views.
+
+The first 24 rows of G603 contain 22 black pixels. G604 expands
+the same clusters to 83 pixels. At close range the renderer darkens
+spots in the crown's existing UV coordinates and suppresses cyan
+highlights inside them. Their radius nearly doubles on attack and
+their placement on the curved cap is inferred. The bark and collar
+use separate materials.
+
+G603 and G604 retain 38 and 41 grey pixels (12) respectively.
+Most lie along the trunk. Both renderers stagger short marks in the
+resting bark coordinates and fade them toward the root tips and
+collar. Their positions around the trunk are inferred.
+
+## Stone Golem G609–G612
+
+[09-stone-golem.pipe](09-stone-golem.pipe) keeps the [DM1 study’s](../stone-golem-blender/README.md)
+stone shoulders, spine, head, limbs and club. G611 shows a broad back
+tapering toward the waist and a groove between the hips. Eighteen
+sections follow those contours from the hips to the neck. The ribs
+curve inward behind the lowered hands in G612. The depth of the groove
+and raised stone ridges is inferred.
+
+The first 467 vertices carry the new torso and its seven raised details.
+The next 306 carry the study's shoulders, upper arms and elbows. Keep
+them inside the same shear as the lower torso. The bottom two sections
+set the shear origin during the stride and strike. Changing their
+height can move both arms. Regenerate the [mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9)
+after editing the geometry.
+
+## Skeleton G619–G622
+
+[12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)
+and its GLB. The standing views are 64×80. The 64×76 attack frame keeps
+the same horizontal scale while the knees bend and the guard rises. The
+Pipe poses the skull, jaw, vertebrae, ribs, upper arms, forearms, pelvis,
+thighs and lower legs. The existing falchion follows the hand. Its metal
+and grip keep the same reduced triangles in local coordinates.
+
+G619's empty sockets replace the study's eye lights. The fourth material
+slot supplies non-emissive oak. An inset under the original staves closes
+visible gaps at game scale. The native mesh uses 3,048 vertices and
+5,420 triangles. The four graphics guide the pose and colors.
+
+The 485 vertices following the spine form six pairs of ribs, the
+sternum, the middle of the spine and both shoulders. Each arch follows
+seven cross sections from the spine around the flank to the sternum.
+Bob verifies closed volumes for all eleven new groups in four poses.
+The arch curvature, shoulder joints and intermediate gait are inferred.
+Bob still reports open seams or non-manifold edges on the reduced skull,
+shield rim, forearms and lower legs. Fine fingers can disappear at distance.
+
+The study GLB omits Blender's procedural grain. Both Modern renderers
+approximate the aged bone finish with shallow pores and mottling in
+rest coordinates. Only the bone material receives this finish. The
+falchion and shield retain their existing surfaces. G619 and G622 use
+black for the eye and nose openings. Their rough, black material keeps
+reflections from looking like eyes. Bob's `dark_socket` starts with
+30 jaw vertices at index 629, followed by two 25-point orbits and a
+17-point nose. Recheck that order when reducing the study again.
+
+G619 rows 56 and 59 and G621 rows 57 and 58 show three grey
+pixels (palette 2) below each white kneecap, counting from row zero.
+The material follows the two rounded ends of each thigh bone at
+indices 1741–1772 and 1855–1884. The gradient towards dark grey
+(palette 12) on their undersides approximates contact shadow.
+The separate kneecaps retain the original bone material.
+
+## Couatl G623–G626
+
+[13-couatl.pipe](13-couatl.pipe) reposes the existing DM1 Bob model
+using the four original PC34 frames. The S-shaped coil has 65 rings
+of 16 points, followed by the tongue and its fork, both eyes and three
+pairs of teeth. Keep these parts in order for the shared CPU and GL
+materials. The underside of the coil has alternating gold plates.
+Five flight feathers follow each leading spar into the downward
+stroke as the jaws separate. The fin on the returning tail stays
+below the neck. The wing motion and reach are inferred.
+
+G626 uses 343 cyan pixels and 47 blue pixels in its original bitmap.
+When the wings sweep down, the last ring of each 24-point feather
+retains its cobalt shade. The fin starts at vertex 2,623 and keeps the
+resting material. Three 42-point parts beginning at vertex 2,057 form
+the throat, palate and mouth floor. Index 3 guides the brown interior.
+The exact color transition and surface roughness are inferred.
+
+G623 has nine rows of shadow below the green scales. The progressive
+renderer fits the floating coil above those rows. The unmirrored G624
+profile looks right. Its two derived images are G841 and G840.
+The 2,674-vertex, 5,196-triangle mesh has 38 closed components in
+Bob at rest, strike and both gait extremes. The wing angles and face
+proportions differ from the original, particularly in the front view.
+
+## Vexirk G627–G630
+
+[14-vexirk.pipe](14-vexirk.pipe) revises the existing DM1 Bob study.
+G627 and G629 each occupy 30 columns in a 64×49 frame. G628 occupies
+29 columns in 32×49. G630 adds seven rows and reaches 60 columns with
+the blue arcs. All views use the frame height for horizontal scale.
+Both palms rise from the cuffs and the fingers spread as the arcs
+emerge from inside the robe. Keep the two 42-point eyes first so only
+they change from blue to white during the cast.
+
+G627 uses dark brown (3) for the fold below the hood and lighter
+brown (5) for the cloth. G630 changes these to ochre (5) and red
+(8) in the raw graphic. Two map 8 LIGHT0 casts instead project
+indices 3 and 5. The renderers identify the pair of browns in the
+projected 64×56 cutout and keep the streaks blue in those casts.
+Other palettes retain the raw red finish until verified separately.
+
+Nine 26-point sections shape the hood from the forehead down to the
+nape. The turned edge uses 25 seven-point sections along the opening.
+The fabric folds back underneath the crown at both temples and over
+the brow. Keep the crown at [1176,1412) and the edge at [1447,1622).
+The fold depth and the way the cloth gathers at the neck are inferred
+from the G628 profile.
+
+The head has a continuous bridge, cheek, jaw and lip surface inside
+the hood. The outer corners follow the curve of the orbit. G627
+shades the upper iris and places a small fixed catchlight over each
+pupil. Each 26-point iris retreats behind the eye during the cast.
+G630 uses the five elliptical rings of each eye to fade the white
+flash towards the lids.
+
+The G630 face receives light from the forward-facing eye triangles.
+The Bob baker estimates their projected area at each face vertex
+in the casting pose and tapers the contribution over roughly one
+eye width. It stores one byte per vertex at offsets 84 through 1175.
+Both renderers apply this light only during the flash. Its intensity,
+the warm reflection and the scattering at the eyelid edges are inferred.
+The effect uses the fitted surface normals without ray tracing.
+
+The sleeves at [2335,2575) each have ten sections of twelve points.
+The shoulder sections spread the turn around the armpit. The diagonal
+creases narrow towards the wrist. The last ring follows the ellipse
+and angle of the rolled cuff at [2575,2695). The elbow seam turns
+as the hands lift, so the two wrist rings keep nearly the same order
+through the interpolated cast. The shape of the folds is inferred.
+
+The curled and extended hands use the same 343 vertices per hand.
+The wrists pass into gathered inner sleeves. Each hand uses the vertex
+order in the open and curled OBJ files. Comparing the fitted mesh
+against both sides of the CC0 hand texture identified the nail beds,
+knuckles and finger creases. The shared material function shades these
+landmarks relative to vertex 2779 on one hand and 3122 on the other.
+Check them against both poses after any change to the simplification.
+The upward-facing fingers catch warm light below the blue arcs. The grey smile, the
+two bright eyes and the ochre folds follow the PC34 graphics. The
+anatomy and motion between source frames are interpretations.
+
+G627 has a small notch at the foot of the robe. In G630 it reaches
+higher between the front panels. Points 37 and 38 of the first
+50-point ring (starting at 1694) turn up and back between the flared
+edges. The 40-point sash at 2295 forms the overlap and tapers into
+this crease. The depth of the fold and its motion are inferred.
+
+At 3863 the two outer spell arcs
+each use twelve diamond sections. At 3959 the two inner trails each
+use six. Each section follows the local tangent in the front view.
+The fourth point faces the viewer and carries the luminous core.
+Keep the first four sections of each inner trail for the red streaks
+in the raw palette. The existing bloom settings control any halo.
+The skin detail reads the face at [84,1176) and hands at [2779,3465).
+Both renderers blend the two contact shading tables for the 3,863
+vertices before the spell starts. The tables approximate how much
+ambient light reaches each surface from nearby triangles.
+
+Bob verified 26 closed parts with positive volume at rest, strike and
+both gait extremes. The mesh contains 4,055 vertices and 7,998 triangles.
+Only type 14 can use 24,000 indices. Its 23,994 expanded corners fit
+the 24,300-vertex CSB actor packet. The shared fixed array grew by 9,088
+bytes per mesh from the previous 19,456-index allocation. Other
+creature and item limits remain 16,384.
+
+### CC0 anatomical sources and reproduction
+
+[14-vexirk-face.obj](14-vexirk-face.obj),
+[14-vexirk-hand.obj](14-vexirk-hand.obj) and
+[14-vexirk-curl.obj](14-vexirk-curl.obj) adapt the MakeHuman Community
+hm08 [base mesh](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj)
+and [age target](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-old.target).
+Both upstream files explicitly carry the September 2020
+[CC0 1.0 release](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md).
+The upstream notices identify Data Collection AB, Joel Palmius and
+Jonas Hauquier (2020) and credit Manuel Bastioni (2014) for the original
+target. The three derived OBJ parts are also released under CC0 1.0.
+No MakeHuman program code or Tripo export is used for these parts.
+
+Place both pinned files in a local directory with their original names.
+From the repository root, with NumPy 2.4.6 and fast-simplification 0.2.0,
+regenerate the three OBJ files in an existing output directory.
+
+```sh
+python3 tools/bob/fit_dm1_vexirk.py "$INPUT" "$OUTPUT"
+```
+
+The [fitter](../../../../tools/bob/fit_dm1_vexirk.py) checks the source
+hashes, applies the age target at 84%, cuts and caps the head and left
+hand, then reduces their triangles. It fits the brow, smile and crown
+to the hood, rotates the hand into the local wrist frame and bends the
+fingers for the resting pose. Bob mirrors the hands and applies the
+arm transforms. The checked-in OBJ files remain directly editable.
+Only the optional fitter reads the upstream assets.
+
+### Vexirk face and palm detail
+
+The [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
+list the `old_caucasian_male` skin by `makehuman_system` as CC0.
+The material in the [system pack](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip)
+also carries the September 2020 CC0 notice from Data Collection AB,
+Joel Palmius and Jonas Hauquier and identifies its 2048×2048 diffuse
+texture. The [skin baker](../../../../tools/bob/bake_dm1_vexirk_skin.py)
+checks both files against their SHA-256 hashes. Put the files
+`old_caucasian_male.mhmat` and `old_lightskinned_male_diffuse.png`
+from `skins/old_caucasian_male/` beside the two pinned geometry inputs.
+Using the fitter's dependencies plus SciPy 1.17.1 and Pillow 12.3.0, run
+
+```sh
+python3 -B tools/bob/bake_dm1_vexirk_skin.py "$INPUT" src/engine/dm1_modern_vexirk_skin.inc
+```
+
+The baker samples the original per-corner UVs on the unreduced head
+and open palm, then projects the visible surface to two 128×128
+contrast maps. The maps preserve the game palette, the grey lip
+highlight and the separate irises. Both hands use the same open-hand
+coordinates throughout the curl. Detail on hidden surfaces is approximate.
+Only the two derived maps ship with the game. CPU bilinear sampling
+matches the level-zero GL samples in the red and green channels of
+the final albedo layer. The source visibility masks are unchanged.
+
+## Magenta Worm G631–G634
+
+[15-magenta-worm.pipe](15-magenta-worm.pipe) adapts the [DM1 study](../magenta-worm-blender/README.md).
+Bob uses its annular lip, paired sickles and both tooth rows. The
+18-segment hide follows a low S curve, based on the original graphics
+and the ring profile in [build_worm.py](../magenta-worm-blender/build_worm.py).
+The mouth opens and rises in G634 while the tip curls inward. The side
+view G632 shows the full length at 112×43. The front and rear views
+are 64×59, and the attack is 64×67.
+
+G632 faces right. Its distance variants G857 and G856 use the same
+orientation. A mirrored profile reflects the whole coil and its floor
+contacts so the tooth ring stays visible from either side. The lip,
+throat and both tooth rows bend about the last neck ring. The amount
+of bend is inferred from the exposed teeth in G632 and falls to zero
+at the G634 strike. The two hooks keep their own roots.
+
+Keep the hide first in the scene. The native material uses its 73 rings
+of 16 points to shade each crease and leading edge. The texture wraps
+once around each ring and advances one unit per four rings. The fine
+wrinkles inside the folds are inferred and fade toward the narrow tip.
+The lip shares the hide material but keeps its own surface. The russet belly
+and magenta hide follow the study's palette. Bob verifies 49 closed
+components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
+coil and motion between the four views are inferred. Some inner teeth
+are concealed by the outer row at game scale.
+
+G631–G634 show warm bands (9) along the folds and a red tip (8).
+The map 3 D1 front and strike views draw both with brown (5). The
+renderer gives the raised ring after each crease a warm upper edge,
+keeping the belly dark. Keep the 32 tail vertices immediately after
+the hide. The exact tint and width of each band are inferred.
+
+## Trolin G635–G638
+
+[16-trolin.pipe](16-trolin.pipe) revises the existing DM1 study. The
+front and rear graphics are 64×83 and the profile and strike are 64×74.
+G635 shows a club raised above a ridged head. G636 looks right before
+mirroring. G638 lowers the grip as the free fist rises and the leading
+foot changes. The path between the two poses is inferred.
+
+Keep the 42 mouth vertices first so the renderer can distinguish the
+red mouth from the dark pupils and nostrils. The runtime projects a
+blue and violet pattern onto the resting skin and blends it into green
+at the feet. The studio export uses solid colors. Bob verified all
+52 parts as closed volumes at rest, at both gait extremes and on
+contact. The runtime mesh has 2,762 vertices and 5,272 triangles.
+The front projection compensates
+for the nearer club tip and toes in G635.
+
+At close range, the Modern renderers use the same planar skin coordinates
+for shallow relief and color variation. Those coordinates span multiple
+units and must stay unwrapped as the limbs move. The small folds are an
+interpretation of the mottled skin. They fade with distance and leave
+the eyes, mouth and club materials unchanged.
+
+All four map 2 views use palette entries 6 and 7 above the feet.
+The placement of the green streaks on the rounded knees and haunches
+and along each shin tendon is inferred. Keep the four 42-vertex
+kneecap and haunch parts together at offset 2012, followed by the two
+32-vertex tendons. The upper eyelids start at offset 2244.
+
+The two crests in G635 and G638 are separated by a narrow groove.
+The 502-point head runs from a chin pole through 20 rings to the
+crown. The sockets, nose, jaw and lips share this surface. Both pupils
+curve around the inner half of each eye. The first 720 points include
+the mouth, head, eyes and pupils. Keep that count when adjusting
+the face so the shin markings stay aligned with the legs.
+
+## Giant Wasp G639–G642
+
+[17-giant-wasp.pipe](17-giant-wasp.pipe) uses the [editable DM1 study](../giant-wasp-blender/README.md).
+The original 48×49 front and rear views show paired pale wing outlines.
+The profile and strike are 48×53. Bob follows the study's forewing
+curvature and vein paths in [build_wasp.py](../giant-wasp-blender/build_wasp.py).
+The pale tubes frame open space so that the dungeon shows through. The
+transparent film and separate hindwings of the study are omitted. Fine
+veins and feet can disappear at distance.
+
+G639 spans 45 columns across the pale wings (2–46) and 44 across
+the white toes (4–47), counting from zero. The wings recede behind
+the thorax, so their unprojected span must exceed the leg span.
+The forewings rotate together with their veins about the thorax
+pivots. The resting angle is ten degrees on the Y axis, with four
+degrees of travel on either side. G642 raises the forelegs as the
+wings draw back by six degrees. These angles approximate the source
+silhouette under perspective. The fit varies with the wingbeat.
+
+The native material follows the first 29 rings of 16 points with black
+and gold bands. Keep the 40-point sting, two 60-point mandibles and two
+47-point antennae next in the scene for their red and green finishes.
+The studio export shows the abdomen in plain gold. In G642 the abdomen
+swings down and forward, the jaws open and the front legs lift towards
+the wings. The motion between poses and the wingbeat are inferred.
+Bob verifies 76 closed components in the 2,872-vertex, 5,440-triangle
+mesh at rest, attack and both wingbeat extremes.
+
+The two dark eyes occupy vertices 1,061 through 1,228 after the head.
+The Modern renderers wrap small convex lenses around each eye's rest
+centre. Their highlights move with the lighting. Facet spacing is
+inferred. The eyes keep their PC34 dark pigment through the strike.
+
+All four PC34 views show yellow (11) on the legs. Keep the three
+pairs of legs at offsets 1464, 1706 and 1934 before the pale feet
+at offset 2176. The renderer measures each pair from foot to knee in
+the resting pose. The exact widths of the brown and yellow bands are
+inferred.
+
+## Animated Armour G643–G646
+
+[18-animated-armour.pipe](18-animated-armour.pipe) reposes the [DM1 study](../animated-armour-blender/README.md).
+The four 64×89 frames show pale steel plate, a dark visor and vents.
+The helmet has a rounded crest, a black sight and six breathing slots.
+The pauldrons overlap the sleeves. The torso and armet lean into G646
+while the gauntlets follow the grips. The sabatons separate in depth
+for the G644 profile. The study's lights and split skirt are omitted.
+
+A single shell joins the chest and three overlapping waist plates.
+The rolled edges drop toward the front. The raised winged lozenge and
+six rivets follow the study. The curves and the leg motion are inferred.
+Bob verifies 132 closed components in the 2,983-vertex, 5,438-triangle
+mesh at rest, strike and both gait extremes.
+
+The swords retain their reduction budgets, material, gait and strike
+transforms. The forward blade increases the normalized diameter from
+at most 2.01 in the guard to 3.05 in G646. The renderer uses the larger
+diameter for depth while keeping the shoulders near their guard width.
+The original images span 57 columns in G643 and 55 in G646. The sword
+directions still differ from the artwork, and the raised tip can project
+above the original rectangle.
+
+Keep the cuirass, fauld and armet first in that order. Their 436, 141
+and 278 vertices carry the study's eight flutes in the lighting.
+Slopes follow the study's radial amplitudes of 0.012, 0.021 and
+0.029. The blends between sections and polish marks are inferred.
+The crest, visor, slots, arms and both swords retain their finishes.
+
+G645 shows dark grey (12) and brown (3 and 5) behind the leg plates.
+Keep the leg assemblies at offsets 2286 and 2635 after the swords.
+The renderer removes the resting stride shear and measures depth from
+the study’s hip, knee and ankle guides to place the backing. The brown
+fastenings and their widths are inferred from the rear view.
+
+## Materializer G647–G650
+
+[19-materializer.pipe](19-materializer.pipe) uses three coiled strands,
+two rings and 24 specks around a 162-vertex core. Only the core uses
+the light material. The Modern renderers interpret index 4 as cyan
+above the blue lower edge (14). The white spot (15) occupies four
+pixels in G647 and eight in G650. Its smooth falloff is inferred.
+G649 has 58 opaque pixels, all in the core. On a matching unmirrored
+64×84 D1 rear receipt, both renderers fit the 320 triangles of
+`light_core` to columns 24–38 and rows 3–15. The orb is solid and
+shaded in Modern. Its sparse source pixels still determine ownership.
+The hidden strands, rings and specks cast no floor contact shadow.
+Other receipts keep the full model.
+
+## Water Elemental G651–G652
+
+[20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1
+study. The 112×27 pool pulls its rim inward as the central swell and twelve
+ridges rise into the 112×80 splash. The highest jet sits left of center.
+Map 10 supplies navy and violet for indices 9 and 10. Cobalt ridges and
+white spray follow indices 14 and 15. The native renderers vary the gloss
+and color of the rising water together. Studio exports use fixed swatches.
+
+The rim spans 95 source columns at rest and 85 on attack. Both presenters
+account for the shorter camera distance to the near rim when fitting the
+height. Bob verified 62 closed components in the 2,809-vertex,
+5,370-triangle mesh at rest, strike and both gait extremes. The water is
+opaque. Its depth and motion between the two frames are inferred.
+
+Two crossing ripples move through the posed water. Their directions
+and spacing are inferred. One travels one wavelength per animation
+cycle and the other travels two. Their slopes turn the highlights
+without moving the surface. The white spray retains its own finish.
+
+G651 and G652 retain 61 and 113 white pixels (15) in the map 10
+front views. The renderer follows the final ring of each of the
+twelve crests and five jets before the nine larger drops. Keep
+these groups at offsets 649, 1513 and 1813. The glint on each
+drop fades as its surface turns downward. Highlight sizes are
+inferred from the two source frames.
+
+## Oitu G653–G656
+
+[21-oitu.pipe](21-oitu.pipe) revises the existing DM1 study. All four
+graphics are 112 pixels wide. The side view is 81 pixels high and
+the others are 77. The unmirrored G654 looks right. The long legs have
+thorny edges and green forks. Two shorter pairs sit behind the claws.
+G656 lifts the shell, spreads the claws and extends the central needle.
+The movement between frames and the leg depths are inferred.
+
+The renderer varies the orange and red shell color using rest coordinates.
+The same coordinates carry shallow ridges and scattered pits along
+the orange streaks. These fine details are inferred and fade with
+distance. Only the body material receives the shell relief.
+The studio export uses solid colors. The front and rear projections
+compensate for the depth of the nearer knee and foot. Some spines
+overlap in profile.
+
+One shell now connects the two raised brows to the abdomen. The
+depth of the central groove and the lip above the needle are inferred.
+Its 26 rings of 28 vertices and two poles occupy the first 730 slots.
+The 2,710-vertex, 5,200-triangle mesh has 55 connected components.
+Bob verified all 51 named parts as closed volumes at rest, at both
+gait extremes and on contact.
+
+G653 and G656 have white points (15) along the claws. The last ring
+of each five-ring hook and four-ring fang carries this finish. Keep
+the hooks at offset 1900, the fangs at 1980 and the needle at 2158.
+G656 adds seven yellow pixels (11) over the eyes and a grey needle
+tip (12 and 1). The renderer places yellow on the four upper spines
+starting at offset 998. The highlight sizes and timing are inferred.
+
+## Demon G657–G660
+
+[22-demon.pipe](22-demon.pipe) revises the existing DM1 Bob study.
+The 64×87 front and rear and 64×89 profile and attack guide the
+arched back, horned brow, gold eyes, coiled arms and split toes.
+G660 uncurls the arms, opens the jaw and tips the torso forward.
+One surface now joins the pectorals, shoulders and neck. The cobalt
+waist narrows between the rib cage and hips. The muscle contours,
+gait and reach are inferred. The coils are thicker than the narrow
+tips in the original. The brown and cobalt materials approximate
+the lit palette.
+
+The waist uses the first 122 vertices. The skull follows it to
+keep the red mantle at its original offset. The torso starts at
+316 and has 26 rings of 20 vertices between its two poles. Bob
+verified all 36 named parts as closed volumes at rest, on contact
+and at both gait extremes. The mesh contains 41 connected components,
+2,787 vertices and 5,410 triangles.
+
+The Modern renderers add shallow striations to the ochre body.
+These fine lines are inferred. Keep both 42-point biceps starting
+at vertex 1,349 and the two arm tubes immediately after them.
+Each tube has 19 rings of nine vertices. Its texture wraps once
+around each ring and follows the curl through the strike.
+
+G659 marks the spine in red (8). Map 12 at D1 maps those 164
+red pixels, including the shoulder edges, to palette entry 5. Modern
+uses the brighter source red along the raised spine and brown in
+the adjoining folds. Bob's mantle has four eight-point rings starting
+at vertex 284. The first point on each ring traces the crest.
+The gradient and its width are inferred.
+
+G657 and G660 retain white (15) at the tips of the four toes.
+Keep the three eight-point rings of each toe together from offset
+2115. The renderer shades their roots cobalt and the last ring ivory.
+G660 adds two white pixels inside the open mouth. The two fangs at
+offset 1072 brighten as the jaw opens. The timing is inferred.
+
+The unmirrored G658 profile faces screen right. Its two derived images
+G909 and G908 retain this orientation. Both Modern presenters check the
+depth, graphic and F0115 mirror flag against the F0147 group direction
+before orienting a side view. Conflicting receipts keep the original
+presentation. The correction affects only the rendered profile and
+leaves group directions and attack decisions unchanged.
+
+## Lord Chaos G661–G664
+
+[23-lord-chaos.pipe](23-lord-chaos.pipe) uses six robe folds from
+[lords.pipe](lords.pipe). G661 and G664 have two eyes, each with
+three dark red samples (9) around a center (8). Map 12 D1 draws
+the G661 centers at (28,16) and (34,16) in palette entry 5. G662
+exposes one eye. G663 uses black for all 5,031 opaque samples.
+Modern darkens the back using posed normals and keeps some reflected
+light on the cloth. The smooth transition and eye glow are inferred.
+
+## Red Dragon G665–G668
+
+[24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).
+The 128×94 front and rear views show the shoulders braced low, with
+a narrow tail loop above them. The 144×94 profile guides the forearm
+reach and depth. The Pipe omits the study's wings, long horns and crest.
+G668 turns the head forward, lifts the upper fangs and opens the jaw
+around a dark throat. Keep the 90-point tongue first for its separate
+finish. Bob verifies 84 closed components in the 2,888-vertex,
+5,440-triangle mesh at rest, attack and both gait extremes.
+
+In PC34 G668, rows 48–56 show a pair of light grey bands (index 2)
+converging around a groove (indices 12 and 1). The tongue uses its
+open-jaw Bob X and Y coordinates for the whole motion. The distance
+to each band controls grey shading and roughness. The sheen and
+interpolation between the source bands are inferred.
+
+The native bake translates the [study's Voronoi scale pattern](../red-dragon-blender/build_dragon.py)
+into a repeating 64×64 tile. Its neutral value is 128. Both renderers
+use the same tile to modulate hide color and roughness, fading it with
+distance and the creature detail setting. OpenGL uses the free alpha
+channel of the existing mesh detail texture. The oblique projection
+stays fixed in the rest pose and stretches on some side surfaces.
+The jaw arc, throat depth and tail motion are inferred. The profile
+retains a higher tail loop and a more turned head than G666.
+
+## Lord Order G669 and Grey Lord G670
+
+The two 64×93 PC34 fronts share brown skin (index 5). G669 has black
+eyes and 38 blue shoulder pixels. G670 uses blue only at (28,13) and
+(34,13). Yellow trim follows the cuffs and hem. Both robes use neutral
+greys, with more white in G669. The Grey Lord's beard is white.
+
+[lords.pipe](lords.pipe) supplies the common face, eyes and pleats.
+[Lord Order](25-lord-order.pipe) and the [Grey Lord](26-grey-lord.pipe)
+each add two sleeves with four eight-point rings. Their first sleeve
+vertices are 470 and 638 respectively. The two cuffs wind in opposite
+directions. Recheck the ranges in `dm1_creature_vertex_material` if
+the part order changes. The extent of the trim is inferred from the
+fronts. Neither creature has a separate source profile or attack.
+
+## Rebuild or inspect
+
+Normal builds compile the checked-in C tables. To reproduce them from the
+repository root, install [Bob 1.3.1](https://github.com/Bndrwe/bob) on PATH.
+The tested Python environment uses CPython 3.14 on Linux x86-64.
+
+```sh
+python3 -m venv .codex-scratch/bob-env
+. .codex-scratch/bob-env/bin/activate
+python3 -m pip install numpy==2.4.6 fast-simplification==0.2.0
+python3 tools/bake_dm1_bob_creatures.py --check
+```
+
+Omit `--check` to rewrite `src/engine/dm1_modern_creature_bob.inc`.
+For a standalone studio inspection, export assembled Pipe files and the
+OBJ inputs to a scratch directory. Bob resolves paths from the current
+working directory.
+
+```sh
+python3 tools/bake_dm1_bob_creatures.py --check --export .codex-scratch/bob-review
+cd .codex-scratch/bob-review
+bob eval --strict --scene --out armour.glb --render armour.png 18-animated-armour.pipe
+bob eval --strict --out armour-strike.obj 18-animated-armour.strike.pipe
+```
+
+Studio lighting and material previews differ from the game's lighting,
+native occlusion and sampling. The strike script contains both the contact
+mesh and its final lunge. A single-part export selects the latter.
+
+## Editing the scenes
+
+- The baker prepends `common.pipe` and expands each `#include` fragment.
+  Coordinates are in metres, with +Z up and −Y forward. The native mesh
+  uses +Y up, +Z forward and a normalized height of 1.8.
+- Names starting with `body_`, `accent_`, `dark_` and `light_` select the
+  four native material slots. The runtime owns the palette. The studio
+  export approximates those swatches for review.
+- A `#lod` rule gives a part name, target triangle count and case-insensitive
+  regular expression. The first matching rule groups named Bob imports.
+  `omit` excludes details. The offline simplifier budgets triangles by
+  connected surface area and uses quadric edge collapse with a grid fallback.
+  Bob loads the results through `load("@group.obj")`. Imported surfaces
+  can contain open seams, so only newly constructed solids must be watertight.
+- `s` is sampled at −1, 0 and 1. `hit=1` at rest supplies the creature's
+  contact pose. The `#strike` operation applies the final forward lunge in
+  Bob about the model's lowest point. Keep part names, vertex order and
+  faces unchanged in all samples.
+- The C builder interpolates gait and adds the clamped strike displacement,
+  recomputes normals, and keeps the model grounded. Source gameplay still
+  supplies the phase and attack inputs. These poses do not establish original
+  animation timing or exact visual parity.
+- `#snap` followed by group names rounds those inputs to the native 1/8192
+  grid before simplification. The Skeleton uses this for the skull to keep
+  tiny edges near the sockets from consuming the crown's triangle budget.
+  `#deduplicate` followed by group names removes oppositely wound triangle
+  pairs in those groups without requiring closed study surfaces.
+- The optional `#closed` directive removes doubled, oppositely wound
+  triangles left by simplification. Bob then verifies closed volumes on
+  imported parts in every pose. The Stone Golem uses this check. After
+  editing its poses, also regenerate its [mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9).
+- The baker checks pose topology, quantized coordinate range, table offsets
+  and mesh limits. Run the mesh, catalog and CPU/GL creature rendering tests
+  after changing the scenes.

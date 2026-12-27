@@ -159,7 +159,7 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
     int index;
     int cycleCountDefined = 0;
     int merge = 0;
-    uint8_t newStrength = 0;
+    uint16_t newStrength = 0;
 
     if (!scents) return 0;
     normalize_scent_count(scents);
@@ -169,27 +169,29 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
         merge = 1;
         cycleCount &= (uint16_t)~DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34;
     }
-    if (cycleCount > 255u) cycleCount = 255u;
-
-    for (index = 0; index < (int)scents->count; ++index) {
-        DM1_V1_NeedsScentPc34Compat* scent = &scents->entries[index];
+    /* CHAMPION.C F0317:1502-1523 advances the SCENT pointer
+     * forward while decrementing the separate strength index. Preserve
+     * this source ordering when matching and updating the two arrays. */
+    for (index = (int)scents->count - 1; index >= 0; --index) {
+        const DM1_V1_NeedsScentPc34Compat* scent =
+            &scents->entries[(int)scents->count - 1 - index];
         if (scent->mapX == mapX &&
             scent->mapY == mapY &&
             scent->mapIndex == currentMapIndex) {
             if (!cycleCountDefined) {
+                unsigned strength = scents->entries[index].strength;
                 cycleCountDefined = 1;
                 if (merge) {
-                    newStrength = (scent->strength > (uint8_t)cycleCount)
-                                      ? scent->strength
-                                      : (uint8_t)cycleCount;
+                    newStrength = strength > cycleCount ? (uint16_t)strength : cycleCount;
                 } else {
-                    unsigned int sum = (unsigned int)scent->strength + cycleCount;
-                    newStrength = (uint8_t)((sum > 80u) ? 80u : sum);
+                    unsigned sum = strength + cycleCount;
+                    newStrength = (uint16_t)(sum > 80u ? 80u : sum);
                 }
             }
-            scent->strength = newStrength;
+            scents->entries[index].strength = (uint8_t)newStrength;
         }
     }
+
     return cycleCountDefined;
 }
 
@@ -249,11 +251,16 @@ int dm1_needs_decrement_stamina(int16_t *current_stamina,
 
 int DM1_V1_Needs_BarWidthPc34Compat(int amount, int fullWidth) {
     int scaled;
+    int proportion;
     if (fullWidth <= 0) return 0;
     scaled = amount + 1024;
     if (scaled <= 0) return 0;
     if (scaled >= 3072) scaled = 3071;
-    return (scaled * fullWidth) / 3072;
+    /* PANEL.C F0344:1546-1558 truncates the 0..10000 proportion first;
+     * COORD.C F0637:2451-2484 then scales layout-696 C102's width.
+     * A direct multiply rounds one pixel higher at source thresholds. */
+    proportion = (int)(((long long)scaled * 10000) / 3072);
+    return (int)(((long long)proportion * fullWidth) / 10000);
 }
 
 int DM1_V1_Needs_BarColorPc34Compat(int amount, int normalColor) {
@@ -382,7 +389,9 @@ void dm1_needs_apply_time_effects_with_policy(
         else stamina_amount <<= 1;
     }
 
-    uint32_t delay = ctx->game_time - ctx->last_movement_time;
+    /* CHAMPION.C F0331:2370-2384 assigns the difference to the
+     * unsigned 16-bit AL1008_ui_Delay before comparing thresholds. */
+    uint16_t delay = (uint16_t)(ctx->game_time - ctx->last_movement_time);
     if (delay > (early ? 100u : 80u)) {
         stamina_amount++;
         if (delay > (early ? 500u : 250u)) stamina_amount++;

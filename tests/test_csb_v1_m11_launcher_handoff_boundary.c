@@ -4093,6 +4093,67 @@ static void expect_amiga_native_action_icons(M11_GameViewState *view)
 
 extern int m11_csb_clear_amiga_candidate_controls(
     const uint8_t *, size_t, uint8_t *, int, int);
+extern int m11_csb_draw_amiga_object_description(
+    M11_GameViewState *, const CSB_V1_BootProfile *, uint8_t *, int, int);
+
+/* F0342 calls F0339 after drawing the description. C019 is a separate
+ * transparent C503 graphic, not the C203 control at C546. */
+static void expect_amiga_native_description_eye(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_DungeonData *dungeon;
+    const uint8_t *graphics = view->assetLoader.csbAmigaData;
+    size_t size = (size_t)view->assetLoader.csbAmigaDataSize;
+    uint8_t eye[16u * 9u], panel[144u * 73u], frame[320u * 200u];
+    uint16_t ew = 0, eh = 0, pw = 0, ph = 0, thing = THING_NONE, old_hand;
+    int inventory, candidate, rename, mouth, pressing, description, old_thing;
+    int bad = 0, opaque = 0;
+    if (!profile || !(dungeon = profile->runtime.dungeon_handle) || !graphics ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 19u, eye, sizeof(eye), &ew, &eh) ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 20u, panel, sizeof(panel), &pw, &ph) ||
+        ew != 16 || eh != 9 || pw != 144 || ph != 73) {
+        expect_true(0, "Amiga F0339 has native C019/C020");
+        return;
+    }
+    for (int i = 0; i < dungeon->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+        uint16_t candidate_thing = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+        if (csb_v1_runtime_object_icon_index(&profile->runtime, candidate_thing) >= 0) {
+            thing = candidate_thing;
+            break;
+        }
+    }
+    if (thing == THING_NONE) {
+        expect_true(0, "Amiga F0339 has a native junk description");
+        return;
+    }
+    old_hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+    inventory = view->inventoryPanelActive; candidate = view->candidateMirrorPanelActive;
+    rename = view->candidateMirrorRenameActive; mouth = view->dm1PressingMouth;
+    pressing = view->v1EyePressActive; description = view->v1ObjectDescriptionPanelActive;
+    old_thing = view->v1ObjectDescriptionThing;
+    view->inventoryPanelActive = 1; view->candidateMirrorPanelActive = 0;
+    view->candidateMirrorRenameActive = 0; view->dm1PressingMouth = 0;
+    view->v1EyePressActive = 1; view->v1ObjectDescriptionPanelActive = 1;
+    view->v1ObjectDescriptionThing = thing;
+    memset(frame, 0xff, sizeof(frame));
+    if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing) ||
+        !m11_csb_draw_amiga_object_description(view, profile, frame, 320, 200)) ++bad;
+    /* A33 C696 C503 resolves to viewport (83,57), screen (83,90).
+     * Transparent C019 pixels retain C020 underneath. */
+    for (int y = 0; y < 9; ++y) for (int x = 0; x < 16; ++x) {
+        uint8_t pixel = eye[y * 16 + x];
+        uint8_t expected = pixel == 8 ? panel[(5 + y) * 144 + 3 + x] : pixel;
+        opaque += pixel != 8;
+        bad += frame[(90 + y) * 320 + 83 + x] != expected;
+    }
+    if (old_hand == THING_NONE) DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    else (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, old_hand);
+    view->inventoryPanelActive = inventory; view->candidateMirrorPanelActive = candidate;
+    view->candidateMirrorRenameActive = rename; view->dm1PressingMouth = mouth;
+    view->v1EyePressActive = pressing; view->v1ObjectDescriptionPanelActive = description;
+    view->v1ObjectDescriptionThing = old_thing;
+    expect_true(opaque > 0 && bad == 0, "Amiga F0339 draws the original C019 eye at C503");
+}
 
 /* F0291/F0355: compare the native inventory framebuffer with original assets. */
 static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
@@ -11055,6 +11116,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_damage_popup(&view);
     expect_amiga_native_action_icons(&view);
     expect_amiga_native_inventory_slots(&view);
+    expect_amiga_native_description_eye(&view);
     expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_native_torch(&view, "A31M");
     expect_amiga_native_spell_families(&view, "A31M");

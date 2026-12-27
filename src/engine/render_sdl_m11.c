@@ -23,6 +23,7 @@
 #include <SDL.h>
 #endif
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -31,6 +32,18 @@
 #include "vga_palette_pc34_compat.h"
 #include "dm1v2/dm1_v2_filters.h"
 #include "color_presets_m11.h"
+#include "dm2_v1_boot.h"
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_gpu_live_preview.h"
+#include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v2_live_scene.h"
+#include "dm2_v2_live_wall_batch.h"
+#include "dm2_v2_scene_embedded.h"
+#include "dm2_v2_wall_panel_embedded.h"
+#include "dm2_v2_creature_embedded.h"
+#include "dm2_v2_gpu_live_creatures.h"
+#include "dm2_v2_live_door_batch.h"
+#endif
 
 /* When the logical resolution is larger than this, fall back to a
  * bounded line count for the pixel-grid overlay. */
@@ -53,6 +66,7 @@ typedef struct {
     int scaleMode;
     int displayAspectMode;
     int presentationFillWindow;
+    int presentationFitWindow;
     int paletteLevel;
     int windowMode;
     int integerScaling;
@@ -71,11 +85,32 @@ typedef struct {
     SDL_Window*   window;
     SDL_Renderer* renderer;
     SDL_Texture*  texture;
+    SDL_Texture*  nextViewportTexture;
+    SDL_Texture*  dm1LateralTexture;
+    unsigned char *dm1LateralPixels;
+    size_t dm1LateralCapacity;
+    int dm1LateralW,dm1LateralH,dm1LateralCenterX,dm1LateralCenterW;
+    int dm1LateralPending;
+    int dm1LateralUploadValid,dm1LateralBrightness;
+    uint64_t dm1LateralRevision;
+    SDL_Rect      nextViewportRect;
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    DM2_V2_GPUFrameOwner dm2PreviewOwner;
+    DM2_V2_LiveWallBatchCache dm2WallCache;
+    DM2_V2_GPULiveCreatures *dm2CreatureCache;
+    DM2_V2_GPUCreature dm2DoorVolume;
+    int dm2PreviewOwnerTried;
+    int dm2PreviewReported;
+#endif
     SDL_Texture*  retiredTextures[8];
     int retiredTextureCount;
 
     unsigned char  framebuffer[M11_FB_BYTES];
-    unsigned char* presentBuffer; /* 320*200*4 bytes RGBA */
+    unsigned char* presentBuffer;
+    size_t presentCapacity;
+    unsigned char* pendingRGBA;
+    size_t pendingCapacity;
+    int pendingW, pendingH;
 
     /* DM1 V2.0 filter chain (V2-only; V1 launch path leaves these zero). */
     int v2_crt_enabled;
@@ -109,6 +144,7 @@ typedef struct {
     int v2_movement_active;
     int v2_presentation_active;
     int modern_presentation_active;
+    int dm1_modern_canvas_fit;
 
     /* DM1 V2 Phase 5 smooth movement camera offset (pixels in 320x200 logical space).
      * These are the presentation-layer interpolation deltas produced by
@@ -183,6 +219,8 @@ static const unsigned char *m11_palette_rgb_for_pixel(unsigned char raw,
 /* ---------------- Helpers ---------------- */
 
 static void m11_free_present_buffer(void) {
+    free(g_state.pendingRGBA);
+    g_state.pendingRGBA = NULL;
     if (g_state.presentBuffer) {
         free(g_state.presentBuffer);
         g_state.presentBuffer = NULL;
@@ -314,12 +352,33 @@ static void m11_apply_texture_scale_filter(SDL_Texture* texture) {
 #endif
 }
 
+static int m11_reserve_rgba(unsigned char** buffer, size_t* capacity,
+                            int width, int height) {
+    if (width <= 0 || height <= 0 || width > INT_MAX / 4 ||
+        (size_t)height > SIZE_MAX / 4u / (size_t)width) {
+        return 0;
+    }
+    size_t bytes = (size_t)width * (size_t)height * 4u;
+    if (*capacity < bytes) {
+        unsigned char* resized = (unsigned char*)realloc(*buffer, bytes);
+        if (!resized) {
+            return 0;
+        }
+        *buffer = resized;
+        *capacity = bytes;
+    }
+    return 1;
+}
+
 static int m11_recreate_texture_if_needed(int logicalWidth,
                                           int logicalHeight) {
-    unsigned char* resizedBuffer;
     SDL_Texture* texture;
-    if (logicalWidth <= 0 || logicalHeight <= 0) {
-        return M11_RENDER_ERR_INVALID_ARG;
+    g_state.pendingW = g_state.pendingH = 0;
+    /* A small acquired frame can replace a larger presented frame while
+     * the SDL texture stays large. Check the CPU allocation independently. */
+    if (!m11_reserve_rgba(&g_state.presentBuffer, &g_state.presentCapacity,
+                          logicalWidth, logicalHeight)) {
+        return M11_RENDER_ERR_TEXTURE;
     }
     if (g_state.texture &&
         g_state.textureW >= logicalWidth &&
@@ -332,12 +391,6 @@ static int m11_recreate_texture_if_needed(int logicalWidth,
     if (logicalHeight < m11_min_texture_h()) {
         logicalHeight = m11_min_texture_h();
     }
-    resizedBuffer = (unsigned char*)realloc(g_state.presentBuffer,
-                                            (size_t)logicalWidth * (size_t)logicalHeight * 4U);
-    if (!resizedBuffer) {
-        return M11_RENDER_ERR_TEXTURE;
-    }
-    g_state.presentBuffer = resizedBuffer;
     if (g_state.texture) {
         m11_retire_texture(g_state.texture);
         g_state.texture = NULL;
@@ -684,28 +737,59 @@ static int m11_refresh_presentation_dimensions(int* outWindowW,
     return 1;
 }
 
-static void m11_compute_present_rect(int* outX, int* outY, int* outW, int* outH) {
+void M11_Render_SetDm1ModernCanvasFit(int enabled)
+{
+    g_state.dm1_modern_canvas_fit = enabled ? 1 : 0;
+}
+
+void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
+                                        int selectedScale, int integerScaling,
+                                        int *aspect, int *scale, int *integer)
+{
+    /* A 32:9 desktop does not make the authored 16:10 HUD or dungeon
+     * geometry wider. Fit the complete Modern canvas until the renderer
+     * supports independent ultrawide scene and HUD composition. */
+    if (modern && selectedAspect == M11_DISPLAY_ASPECT_32_9) {
+        selectedAspect = M11_DISPLAY_ASPECT_CONTENT;
+        selectedScale = M11_SCALE_FIT;
+        integerScaling = 0;
+    }
+    if (aspect) *aspect = selectedAspect;
+    if (scale) *scale = selectedScale;
+    if (integer) *integer = integerScaling;
+}
+
+int M11_Render_ComputeActivePresentationRect(
+    int windowW, int windowH, int drawableW, int drawableH,
+    int contentW, int contentH, int *x, int *y, int *w, int *h)
+{
+    int aspect, scale, integer;
+    if (g_state.presentationFillWindow)
+        return M11_Render_ComputeFillWindowPresentationRect(
+            drawableW, drawableH, x, y, w, h);
+    M11_Render_ResolvePresentationPolicy(g_state.dm1_modern_canvas_fit,
+        g_state.displayAspectMode, g_state.scaleMode, g_state.integerScaling,
+        &aspect, &scale, &integer);
+    if (g_state.presentationFitWindow) {
+        aspect = M11_DISPLAY_ASPECT_CONTENT;
+        scale = M11_SCALE_FIT;
+        integer = 0;
+    }
+    return M11_Render_ComputeDrawablePresentationRect(
+        windowW, windowH, drawableW, drawableH, contentW, contentH,
+        scale, integer, aspect, x, y, w, h);
+}
+
+static void m11_compute_present_rect(int* outX, int* outY, int* outW, int* outH)
+{
     int contentW = g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH;
     int contentH = g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT;
-    /* Use pixel-level render output size for destRect computation.
-     * SDL3 RenderTexture operates in pixel coordinates, not logical
-     * window points.  On macOS Retina (2× scale), using logical size
-     * here causes the game content to render at half size. */
-    int windowW = g_state.windowW;
-    int windowH = g_state.windowH;
-    int rw = g_state.renderW > 0 ? g_state.renderW : g_state.windowW;
-    int rh = g_state.renderH > 0 ? g_state.renderH : g_state.windowH;
+    int windowW = g_state.windowW, windowH = g_state.windowH;
+    int rw = g_state.renderW > 0 ? g_state.renderW : windowW;
+    int rh = g_state.renderH > 0 ? g_state.renderH : windowH;
     (void)m11_refresh_presentation_dimensions(&windowW, &windowH, &rw, &rh);
-    if (g_state.presentationFillWindow) {
-        (void)M11_Render_ComputeFillWindowPresentationRect(rw, rh,
-                                                            outX, outY,
-                                                            outW, outH);
-        return;
-    }
-    (void)M11_Render_ComputeDrawablePresentationRect(
-        windowW, windowH, rw, rh,
-        contentW, contentH, g_state.scaleMode, g_state.integerScaling,
-        g_state.displayAspectMode, outX, outY, outW, outH);
+    (void)M11_Render_ComputeActivePresentationRect(
+        windowW, windowH, rw, rh, contentW, contentH, outX, outY, outW, outH);
 }
 
 static int m11_apply_window_mode(int windowMode) {
@@ -1365,6 +1449,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
         return M11_RENDER_ERR_TEXTURE;
     }
 
+    g_state.presentCapacity = (size_t)m11_min_texture_w() * (size_t)m11_min_texture_h() * 4u;
     memset(g_state.framebuffer, 0, M11_FB_BYTES);
     /* Store LOGICAL window size for mouse coordinate mapping.
      * SDL3: mouse events use logical (window) coordinates.
@@ -1412,6 +1497,8 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.scaleMode = scaleMode;
     g_state.displayAspectMode = M11_DISPLAY_ASPECT_CONTENT; /* content-native aspect */
     g_state.presentationFillWindow = 0;
+    g_state.presentationFitWindow = 0;
+    g_state.dm1_modern_canvas_fit = 0;
     g_state.paletteLevel = 0;
     g_state.windowMode = M11_WINDOW_MODE_WINDOWED;
     g_state.integerScaling = 0; /* non-integer scaling for full-window FIT */
@@ -1442,6 +1529,22 @@ void M11_Render_Shutdown(void) {
     if (!g_state.initialised) {
         return;
     }
+    M11_Render_ClearNextViewportTexture();
+    if (g_state.dm1LateralTexture) {
+        SDL_DestroyTexture(g_state.dm1LateralTexture);
+        g_state.dm1LateralTexture = NULL;
+    }
+    g_state.dm1LateralPending = 0;
+    g_state.dm1LateralUploadValid=0;
+    free(g_state.dm1LateralPixels);
+    g_state.dm1LateralPixels=NULL;
+    g_state.dm1LateralCapacity=0;
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
+    dm2_v2_gpu_live_creatures_destroy(&g_state.dm2CreatureCache);
+    dm2_v2_gpu_creature_destroy(&g_state.dm2DoorVolume);
+    dm2_v2_gpu_frame_owner_destroy(&g_state.dm2PreviewOwner);
+#endif
     m11_free_present_buffer();
     if (g_state.texture) {
         SDL_DestroyTexture(g_state.texture);
@@ -1593,6 +1696,32 @@ int M11_Render_CopyIndexedPaletteRgb8(uint8_t out_rgb8[256][3]) {
     return 1;
 }
 
+int M11_Render_ExpandIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                  uint8_t* rgba, int strideBytes) {
+    int x, y;
+    if (!indexed || !rgba || width <= 0 || height <= 0 ||
+        width > 4096 || height > 4096 || strideBytes < width * 4) return 0;
+    for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+        int level = g_state.paletteLevel;
+        const unsigned char* rgb = m11_palette_rgb_for_pixel(indexed[y * width + x], &level);
+        uint8_t* dst = rgba + (size_t)y * (size_t)strideBytes + (size_t)x * 4u;
+        dst[0] = rgb[0]; dst[1] = rgb[1]; dst[2] = rgb[2]; dst[3] = 255;
+    }
+    return 1;
+}
+
+int M11_Render_ExpandEpxIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                     uint8_t* rgba, int strideBytes) {
+    static unsigned char* scratch;
+    static int scratchW, scratchH;
+    if (!indexed || !rgba || width <= 0 || height <= 0 ||
+        width > 2048 || height > 2048 || strideBytes < width * 8) return 0;
+    if (!m11_epx_expand_indexed_to(indexed, width, height,
+                                   &scratch, &scratchW, &scratchH)) return 0;
+    return M11_Render_ExpandIndexedRGBA(scratch, width * 2, height * 2,
+                                        rgba, strideBytes);
+}
+
 long M11_Render_ClearFramebuffer(unsigned char colorIndex) {
     if (!g_state.initialised) {
         return -1;
@@ -1600,6 +1729,332 @@ long M11_Render_ClearFramebuffer(unsigned char colorIndex) {
     unsigned char v = colorIndex & 0x0F;
     memset(g_state.framebuffer, v, M11_FB_BYTES);
     return (long)M11_FB_BYTES;
+}
+
+int M11_Render_SetNextViewportTexture(SDL_Texture *texture,
+                                      int x, int y, int width, int height)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float texture_width = 0.0f, texture_height = 0.0f;
+    if (!g_state.initialised) return M11_RENDER_ERR_NOT_INIT;
+    if (!texture || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+        x + width > M11_FB_WIDTH || y + height > M11_FB_HEIGHT ||
+        SDL_GetRendererFromTexture(texture) != g_state.renderer ||
+        !SDL_GetTextureSize(texture, &texture_width, &texture_height) ||
+        !((texture_width == (float)width &&
+           texture_height == (float)height) ||
+          (texture_width == (float)(width * 2) &&
+           texture_height == (float)(height * 2)) ||
+          (texture_width == (float)(width * 3) &&
+           texture_height == (float)(height * 3))))
+        return M11_RENDER_ERR_INVALID_ARG;
+    g_state.nextViewportTexture = texture;
+    g_state.nextViewportRect = (SDL_Rect){x, y, width, height};
+    return M11_RENDER_OK;
+#else
+    (void)texture; (void)x; (void)y; (void)width; (void)height;
+    return M11_RENDER_ERR_INVALID_ARG;
+#endif
+}
+
+void M11_Render_ClearNextViewportTexture(void)
+{
+    g_state.nextViewportTexture = NULL;
+    memset(&g_state.nextViewportRect, 0, sizeof(g_state.nextViewportRect));
+}
+
+struct DM2_V2_LiveDoorBatch;
+static int m11_render_queue_dm2_v2_gpu_scene(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls,
+    const struct DM2_V2_LiveDoorBatch *doors,
+    DM2_V1_BootProfile *profile, const uint8_t rgb8[256][3])
+{
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    DM2_V2_GPUSceneShaders shaders = {0};
+    DM2_V2_GPUSceneFrame frame = {0};
+    SDL_Texture *texture;
+    const float near_plane = 0.1f, far_plane = 6.0f;
+    const float aspect = 224.0f / 136.0f;
+    const float a = far_plane / (far_plane - near_plane);
+    const float b = -far_plane * near_plane / (far_plane - near_plane);
+    if (!g_state.initialised || !scene || !scene->mesh.source_hash ||
+        !scene->mesh.count || !scene->viewport_raw4_hash ||
+        !scene->viewport_receipt_hash || scene->viewport_rect.x != 0 ||
+        scene->viewport_rect.y != 40 || scene->viewport_rect.w != 224 ||
+        scene->viewport_rect.h != 136 ||
+        (scene->creature_blits.count && (!profile || !rgb8))) return 0;
+    if (!g_state.dm2PreviewOwnerTried) {
+        g_state.dm2PreviewOwnerTried = 1;
+        shaders.vertex_code = dm2_v2_scene_vertex_spirv;
+        shaders.vertex_size = sizeof(dm2_v2_scene_vertex_spirv);
+        shaders.fragment_code = dm2_v2_scene_fragment_spirv;
+        shaders.fragment_size = sizeof(dm2_v2_scene_fragment_spirv);
+        shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        if (!dm2_v2_gpu_frame_owner_init_scaled(&g_state.dm2PreviewOwner,
+                g_state.renderer, 224u, 136u, 3u, &shaders)) return 0;
+        /* The scene is rendered at 672x408. Linear presentation avoids
+         * reintroducing large nearest-neighbor pixels on larger displays. */
+        texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
+                                                  g_state.renderer);
+        if (!texture) return 0;
+        /* Some SDL renderer backends do not expose scale-mode changes for
+         * wrapped GPU textures. Keep the backend default in that case. */
+        (void)SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    }
+    frame.view_projection[0] = 1.0f / aspect;
+    frame.view_projection[5] = 1.0f;
+    frame.view_projection[10] = a;
+    frame.view_projection[11] = 1.0f;
+    frame.view_projection[14] = a * 0.5f + b;
+    frame.view_projection[15] = 0.5f;
+    frame.albedo_metallic[0] = 0.55f;
+    frame.albedo_metallic[1] = 0.42f;
+    frame.albedo_metallic[2] = 0.26f;
+    frame.roughness_exposure[0] = 0.8f;
+    frame.roughness_exposure[1] = 1.0f;
+    frame.camera_position[2] = -0.5f;
+    frame.light_position_intensity[1] = 0.25f;
+    frame.light_position_intensity[2] = 0.5f;
+    frame.light_position_intensity[3] = 4.0f;
+    frame.light_color[0] = 1.0f;
+    frame.light_color[1] = 0.85f;
+    frame.light_color[2] = 0.7f;
+    frame.fog_color_density[0] = 0.11f;
+    frame.fog_color_density[1] = 0.085f;
+    frame.fog_color_density[2] = 0.06f;
+    frame.fog_color_density[3] = 0.16f;
+    if (walls) {
+        if (!dm2_v2_gpu_frame_owner_draw_with_walls(
+                &g_state.dm2PreviewOwner, &frame, &scene->mesh, walls,
+                &scene->cells,
+                dm2_v2_wall_panel_vertex_spirv,
+                sizeof(dm2_v2_wall_panel_vertex_spirv),
+                dm2_v2_wall_panel_fragment_spirv,
+                sizeof(dm2_v2_wall_panel_fragment_spirv))) return 0;
+    } else if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
+                   &frame, &scene->mesh)) return 0;
+    if (doors) {
+        const char *volume = getenv("FIRESTAFF_DM2_V2_GPU_DOOR_VOLUME");
+        if (volume && strcmp(volume, "1") == 0) {
+            if (!g_state.dm2DoorVolume.pipeline &&
+                !dm2_v2_gpu_creature_init(&g_state.dm2DoorVolume,
+                    &g_state.dm2PreviewOwner.scene,
+                    dm2_v2_creature_vertex_spirv, sizeof(dm2_v2_creature_vertex_spirv),
+                    dm2_v2_scene_fragment_spirv, sizeof(dm2_v2_scene_fragment_spirv)))
+                return 0;
+            if (!dm2_v2_gpu_draw_door_batch_with_volume(&g_state.dm2PreviewOwner,
+                    doors, &g_state.dm2DoorVolume, &frame)) return 0;
+        } else if (!dm2_v2_gpu_draw_door_batch(&g_state.dm2PreviewOwner, doors))
+            return 0;
+    }
+    if (profile && scene->creature_blits.count &&
+        !dm2_v2_gpu_live_creatures_draw(&g_state.dm2CreatureCache,
+            &g_state.dm2PreviewOwner, profile, scene, walls, rgb8, &frame,
+            dm2_v2_creature_vertex_spirv, sizeof(dm2_v2_creature_vertex_spirv),
+            dm2_v2_creature_fragment_spirv,
+            sizeof(dm2_v2_creature_fragment_spirv))) return 0;
+    texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
+                                               g_state.renderer);
+    if (!texture || M11_Render_SetNextViewportTexture(texture,
+            scene->viewport_rect.x, scene->viewport_rect.y,
+            scene->viewport_rect.w, scene->viewport_rect.h) != M11_RENDER_OK)
+        return 0;
+    if (!g_state.dm2PreviewReported) {
+        fprintf(stderr, "firestaff: dm2-v2-gpu-preview active\n");
+        g_state.dm2PreviewReported = 1;
+    }
+    return 1;
+#else
+    (void)scene;
+    (void)walls;
+    (void)doors;
+    (void)profile;
+    (void)rgb8;
+    return 0;
+#endif
+}
+
+int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
+{
+    return m11_render_queue_dm2_v2_gpu_scene(scene, NULL, NULL, NULL, NULL);
+}
+
+int M11_Render_QueueDm2V2GpuSceneWithWalls(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls)
+{
+    return walls ? m11_render_queue_dm2_v2_gpu_scene(scene, walls, NULL, NULL, NULL) : 0;
+}
+
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+int M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
+    const DM2_V2_LiveScene *scene,
+    DM2_V1_BootProfile *profile,
+    const DM2_V1_ViewportM11FrameReceipt *frame,
+    const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
+    const uint8_t rgb8[256][3], const uint8_t *viewport, size_t stride)
+{
+    DM2_V2_LiveDoorBatch doors = {0};
+    int result;
+    if (!g_state.initialised || !scene ||
+        !dm2_v2_live_wall_batch_cache_capture(
+            &g_state.dm2WallCache, frame, ownership, rgb8, NULL)) return 0;
+    if (!profile) return 0;
+    if (scene->doors.count &&
+        (ownership->gdat_scene_colorkey > 255u ||
+         !dm2_v2_live_door_batch_capture(frame,
+            (uint8_t)ownership->gdat_scene_colorkey, rgb8, viewport, stride, &doors))) return 0;
+    if (!dm2_v2_gpu_live_scene_eligible_with_doors(scene, frame, ownership,
+            &g_state.dm2WallCache.batch, doors.count ? &doors : NULL)) {
+        dm2_v2_live_door_batch_destroy(&doors);
+        return 0;
+    }
+    result = m11_render_queue_dm2_v2_gpu_scene(scene, &g_state.dm2WallCache.batch,
+        doors.count ? &doors : NULL, profile, rgb8);
+    dm2_v2_live_door_batch_destroy(&doors);
+    return result;
+}
+
+void M11_Render_ClearDm2V2LiveWallCache(void)
+{
+    dm2_v2_gpu_live_creatures_destroy(&g_state.dm2CreatureCache);
+    dm2_v2_gpu_creature_destroy(&g_state.dm2DoorVolume);
+    if (g_state.dm2WallCache.batch.count ||
+        g_state.dm2WallCache.rgb8_valid ||
+        g_state.dm2WallCache.reuse_count ||
+        g_state.dm2WallCache.rebuild_count)
+        dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
+}
+#endif
+
+int M11_Render_Dm1LateralRequested(void)
+{
+    int ww,wh,dw,dh;
+    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit ||
+        g_state.displayAspectMode != M11_DISPLAY_ASPECT_32_9 ||
+        g_state.presentationFillWindow || g_state.presentationFitWindow ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    return (int64_t)dw * 9 >= (int64_t)dh * 32;
+}
+
+void M11_Render_ClearDm1Lateral(void)
+{
+    g_state.dm1LateralPending = 0;
+}
+
+int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
+                                   int centerX,int centerWidth,uint64_t revision)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (!rgba || width <= 0 || width > 8192 || height <= 0 ||
+        height > 4096 || centerX <= 0 ||
+        centerWidth <= 0 || centerX > width - centerWidth ||
+        centerX + centerWidth >= width || !M11_Render_Dm1LateralRequested())
+        return 0;
+    g_state.dm1LateralPending = 0;
+    if (!g_state.dm1LateralTexture || g_state.dm1LateralW != width ||
+        g_state.dm1LateralH != height) {
+        SDL_Texture *next=SDL_CreateTexture(g_state.renderer,SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_STREAMING,width,height);
+        if (!next) return 0;
+        (void)SDL_SetTextureScaleMode(next,SDL_SCALEMODE_LINEAR);
+        if (g_state.dm1LateralTexture) SDL_DestroyTexture(g_state.dm1LateralTexture);
+        g_state.dm1LateralTexture=next;
+        g_state.dm1LateralUploadValid=0;
+        g_state.dm1LateralW=width;g_state.dm1LateralH=height;
+    }
+    if (!g_state.dm1LateralUploadValid || g_state.dm1LateralRevision!=revision ||
+        g_state.dm1LateralBrightness!=g_state.globalBrightness) {
+      if (g_state.globalBrightness != 100) {
+        size_t bytes=(size_t)width*(size_t)height*4u;
+        if(bytes>g_state.dm1LateralCapacity) {
+            unsigned char *p=realloc(g_state.dm1LateralPixels,bytes);
+            if(!p)return 0;
+            g_state.dm1LateralPixels=p;
+            g_state.dm1LateralCapacity=bytes;
+        }
+        for(size_t i=0;i<bytes;i+=4u) {
+            for(int c=0;c<3;c++) {
+                int value=(rgba[i+c]*g_state.globalBrightness)/100;
+                g_state.dm1LateralPixels[i+c]=(unsigned char)(value>255?255:value);
+            }
+            g_state.dm1LateralPixels[i+3u]=rgba[i+3u];
+        }
+        rgba=g_state.dm1LateralPixels;
+      }
+      if (!SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,rgba,width*4)) {
+        g_state.dm1LateralUploadValid=0;
+        return 0;
+      }
+      g_state.dm1LateralUploadValid=1;
+      g_state.dm1LateralRevision=revision;
+      g_state.dm1LateralBrightness=g_state.globalBrightness;
+    }
+    g_state.dm1LateralCenterX=centerX;
+    g_state.dm1LateralCenterW=centerWidth;
+    g_state.dm1LateralPending=1;
+    return 1;
+#else
+    (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;(void)revision;
+    return 0;
+#endif
+}
+
+static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    int outerX,outerY,outerW,outerH,ww,wh,dw,dh;
+    SDL_FRect src,dst;
+    int left=g_state.dm1LateralCenterX;
+    int right=left+g_state.dm1LateralCenterW;
+    if (!g_state.dm1LateralPending) return 1;
+    g_state.dm1LateralPending=0;
+    if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
+    if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
+        M11_Render_ComputeFillWindowPresentationRect(
+            dw,dh,&outerX,&outerY,&outerW,&outerH) != M11_RENDER_OK) return 1;
+    /* The central canvas is fitted to the same full-height 32:9 desktop.
+     * Its source coordinates and pointer transform remain unchanged. */
+    outerW=(int)(((int64_t)outerH*32)/9);
+    outerX=(dw-outerW)/2;
+    if (outerW > dw || centerY != outerY || centerH != outerH ||
+        centerX <= outerX || centerX+centerW >= outerX+outerW) return 1;
+    src=(SDL_FRect){0,0,(float)left,(float)g_state.dm1LateralH};
+    dst=(SDL_FRect){(float)outerX,(float)outerY,(float)(centerX-outerX),(float)outerH};
+    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+    src=(SDL_FRect){(float)right,0,(float)(g_state.dm1LateralW-right),
+                   (float)g_state.dm1LateralH};
+    dst=(SDL_FRect){(float)(centerX+centerW),(float)outerY,
+        (float)(outerX+outerW-centerX-centerW),(float)outerH};
+    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+#else
+    (void)centerX;(void)centerY;(void)centerW;(void)centerH;
+#endif
+    return 1;
+}
+
+static int m11_draw_next_viewport_texture(int dest_x, int dest_y,
+                                          int dest_w, int dest_h)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_Texture *texture = g_state.nextViewportTexture;
+    SDL_Rect source_rect = g_state.nextViewportRect;
+    SDL_FRect destination;
+    M11_Render_ClearNextViewportTexture();
+    if (!texture) return 1;
+    if (dest_w <= 0 || dest_h <= 0) return 0;
+    destination.x = (float)dest_x + (float)source_rect.x * dest_w /
+                    M11_FB_WIDTH;
+    destination.y = (float)dest_y + (float)source_rect.y * dest_h /
+                    M11_FB_HEIGHT;
+    destination.w = (float)source_rect.w * dest_w / M11_FB_WIDTH;
+    destination.h = (float)source_rect.h * dest_h / M11_FB_HEIGHT;
+    return SDL_RenderTexture(g_state.renderer, texture, NULL, &destination);
+#else
+    (void)dest_x; (void)dest_y; (void)dest_w; (void)dest_h;
+    return 1;
+#endif
 }
 
 int M11_Render_Present(void) {
@@ -1735,6 +2190,9 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  scaledWidth, scaledHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -1899,6 +2357,9 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     g_last_present_timing.rendererSubmitMs =
         m11_present_timing_elapsed_ms(stageStart);
     stageStart = m11_present_timing_now();
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2048,6 +2509,9 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  targetWidth, targetHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2214,6 +2678,9 @@ int M11_Render_PresentIndexed(const unsigned char* framebuffer,
     g_last_present_timing.rendererSubmitMs =
         m11_present_timing_elapsed_ms(stageStart);
     stageStart = m11_present_timing_now();
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2420,6 +2887,9 @@ int M11_Render_PresentIndexedWithSpecialPalette(const unsigned char* framebuffer
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2485,6 +2955,18 @@ int M11_Render_PresentEpxIndexedToResolutionWithSpecialPalette(
         specialPalette);
 }
 
+unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight) {
+    g_state.pendingW = g_state.pendingH = 0;
+    if (!g_state.initialised ||
+        !m11_reserve_rgba(&g_state.pendingRGBA, &g_state.pendingCapacity,
+                          logicalWidth, logicalHeight)) {
+        return NULL;
+    }
+    g_state.pendingW = logicalWidth;
+    g_state.pendingH = logicalHeight;
+    return g_state.pendingRGBA;
+}
+
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {
@@ -2495,6 +2977,12 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         return M11_RENDER_ERR_INVALID_ARG;
     }
 
+    const int acquired = rgba == g_state.pendingRGBA;
+    const int repeat = rgba == g_state.presentBuffer;
+    if ((acquired && (logicalWidth != g_state.pendingW || logicalHeight != g_state.pendingH)) ||
+        (repeat && (logicalWidth != g_state.presentedW || logicalHeight != g_state.presentedH))) {
+        return M11_RENDER_ERR_INVALID_ARG;
+    }
     int destX = 0;
     int destY = 0;
     int destW = 0;
@@ -2512,19 +3000,17 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     }
     g_state.contentW = logicalWidth;
     g_state.contentH = logicalHeight;
-    g_state.presentedW = logicalWidth;
-    g_state.presentedH = logicalHeight;
-    if (g_state.presentBuffer) {
-        memcpy(g_state.presentBuffer, rgba,
-               (size_t)logicalWidth * (size_t)logicalHeight * 4U);
-        if (g_state.globalBrightness != 100) {
-            int i;
-            for (i = 0; i < logicalWidth * logicalHeight * 4; i += 4) {
-                int c;
-                for (c = 0; c < 3; ++c) {
-                    int value = (g_state.presentBuffer[i + c] * g_state.globalBrightness) / 100;
-                    g_state.presentBuffer[i + c] = (unsigned char)(value > 255 ? 255 : value);
-                }
+    unsigned char* pixels = acquired ? g_state.pendingRGBA : g_state.presentBuffer;
+    size_t bytes = (size_t)logicalWidth * (size_t)logicalHeight * 4u;
+    if (rgba != pixels) {
+        memcpy(pixels, rgba, bytes);
+    }
+    /* A repeated screenshot already includes global brightness. */
+    if (!repeat && g_state.globalBrightness != 100) {
+        for (size_t i = 0; i < bytes; i += 4) {
+            for (int c = 0; c < 3; ++c) {
+                int value = (pixels[i + c] * g_state.globalBrightness) / 100;
+                pixels[i + c] = (unsigned char)(value > 255 ? 255 : value);
             }
         }
     }
@@ -2544,7 +3030,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         if (!SDL_UpdateTexture(
                 g_state.texture,
                 &updateRect,
-                g_state.presentBuffer,
+                pixels,
                 logicalWidth * 4)) {
             return M11_RENDER_ERR_TEXTURE;
         }
@@ -2552,6 +3038,8 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (!SDL_RenderClear(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
+    if (!m11_draw_dm1_lateral(destX,destY,destW,destH))
+        return M11_RENDER_ERR_RENDERER;
     destRect.x = (float)destX;
     destRect.y = (float)destY;
     destRect.w = (float)destW;
@@ -2561,6 +3049,9 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2572,7 +3063,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (SDL_UpdateTexture(
             g_state.texture,
             &sourceRect,
-            g_state.presentBuffer,
+            pixels,
             logicalWidth * 4) != 0) {
         return M11_RENDER_ERR_TEXTURE;
     }
@@ -2590,6 +3081,17 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
                                  logicalWidth, logicalHeight);
     SDL_RenderPresent(g_state.renderer);
 #endif
+    if (acquired) {
+        /* Publish only a completed frame. Recycle the prior screenshot as
+         * the next writable canvas without copying either allocation. */
+        g_state.pendingRGBA = g_state.presentBuffer;
+        g_state.presentBuffer = pixels;
+        size_t previousCapacity = g_state.presentCapacity;
+        g_state.presentCapacity = g_state.pendingCapacity;
+        g_state.pendingCapacity = previousCapacity;
+    }
+    g_state.presentedW = logicalWidth;
+    g_state.presentedH = logicalHeight;
     return M11_RENDER_OK;
 }
 
@@ -2865,11 +3367,20 @@ int M11_Render_SetPresentationFillWindow(int enabled) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     g_state.presentationFillWindow = enabled;
+    g_state.presentationFitWindow = 0;
     return M11_RENDER_OK;
 }
 
 int M11_Render_GetPresentationFillWindow(void) {
     return g_state.presentationFillWindow;
+}
+
+int M11_Render_SetPresentationFitWindow(int enabled) {
+    if (!g_state.initialised) return M11_RENDER_ERR_NOT_INIT;
+    if (!m11_validate_binary_setting(enabled)) return M11_RENDER_ERR_INVALID_ARG;
+    g_state.presentationFitWindow = enabled;
+    if (enabled) g_state.presentationFillWindow = 0;
+    return M11_RENDER_OK;
 }
 
 int M11_Render_ComputeFillWindowPresentationRect(int windowW,
@@ -3006,29 +3517,25 @@ int M11_Render_MapWindowToFramebuffer(int windowX,
     }
 #endif
 
-    if (g_state.presentationFillWindow) {
+    {
+        int rectX, rectY, rectW, rectH;
         int contentW = g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH;
         int contentH = g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT;
-        return M11_Render_MapPointToFillWindowFramebuffer(
-            windowX, windowY, mapWindowW, mapWindowH,
-            contentW, contentH, outFbX, outFbY);
+        int dx, dy;
+        if (windowX < 0 || windowY < 0 || windowX >= mapWindowW ||
+            windowY >= mapWindowH ||
+            M11_Render_ComputeActivePresentationRect(mapWindowW, mapWindowH,
+                mapDrawableW, mapDrawableH, contentW, contentH,
+                &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK ||
+            rectW <= 0 || rectH <= 0) return 0;
+        dx = (int)(((int64_t)windowX * mapDrawableW) / mapWindowW);
+        dy = (int)(((int64_t)windowY * mapDrawableH) / mapWindowH);
+        if (dx < rectX || dy < rectY || dx >= rectX + rectW ||
+            dy >= rectY + rectH) return 0;
+        *outFbX = (int)(((int64_t)(dx - rectX) * contentW) / rectW);
+        *outFbY = (int)(((int64_t)(dy - rectY) * contentH) / rectH);
+        return 1;
     }
-
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-    return M11_Render_MapPointToDrawableFramebuffer(
-        windowX, windowY, mapWindowW, mapWindowH, mapDrawableW, mapDrawableH,
-        g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH,
-        g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT,
-        g_state.scaleMode, g_state.integerScaling, g_state.displayAspectMode,
-        outFbX, outFbY);
-#else
-    return M11_Render_MapPointToFramebuffer(
-        windowX, windowY, mapWindowW, mapWindowH,
-        g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH,
-        g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT,
-        g_state.scaleMode, g_state.integerScaling, g_state.displayAspectMode,
-        outFbX, outFbY);
-#endif
 }
 
 int M11_Render_GetContentSize(int* outWidth, int* outHeight) {

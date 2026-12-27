@@ -218,6 +218,12 @@ int dm1_v1_inventory_live_use_action_hand_pc34(
         *outReceipt = receipt;
         return 1;
     }
+    /* PANEL.C F0349:1820-1826 checks G0237.AllowedSlots & MOUTH
+     * before consuming. Bombs, empty flasks and older non-drinkable potion
+     * types must retain their original record when clicked on the mouth. */
+    if ((type == THING_TYPE_POTION || type == THING_TYPE_JUNK) &&
+        !(dm1_v1_dungeon_get_object_allowed_slots_pc34(state->things, thing) &
+          DM1_PC34_ALLOWED_MOUTH)) return 0;
     if (type == THING_TYPE_POTION) {
         DM1ConsumableChampionPc34 nextChampion = *champion;
         if (!dm1_inventory_consume_potion_pc34(&nextChampion, raw[3] & 0x7fu,

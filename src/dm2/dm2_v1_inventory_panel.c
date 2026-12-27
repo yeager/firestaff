@@ -10,6 +10,39 @@ static int slot_valid(int slot)
            (slot >= 0 && slot < DM2_V1_INV_SLOT_COUNT);
 }
 
+int dm2_v1_inventory_panel_blit_icon(
+    DM2_V1_InventoryPanelHudSurface *surface, const uint8_t *pixels,
+    int width, int height, int source_x, int source_y,
+    const DM2_V1_InventoryPanelHudBlit *blit, const uint8_t palette16[16],
+    unsigned bits_per_pixel)
+{
+    if (!surface || !surface->pixels || !pixels || !blit ||
+        (bits_per_pixel != 4u && bits_per_pixel != 8u) ||
+        (bits_per_pixel == 4u && !palette16) ||
+        surface->width <= 0 || surface->height <= 0 ||
+        surface->stride < surface->width || width <= 0 || height <= 0 ||
+        !blit->width || !blit->height || source_x < 0 || source_y < 0 ||
+        blit->destination_x < 0 || blit->destination_y < 0 ||
+        blit->width > width || blit->height > height ||
+        source_x > width - blit->width || source_y > height - blit->height ||
+        blit->width > surface->width || blit->height > surface->height ||
+        blit->destination_x > surface->width - blit->width ||
+        blit->destination_y > surface->height - blit->height) return 0;
+    for (int y = 0; y < blit->height; ++y) {
+        for (int x = 0; x < blit->width; ++x) {
+            uint8_t index = pixels[(size_t)(source_y + y) * (size_t)width +
+                                   (size_t)(source_x + x)];
+            if (index == blit->transparent_index ||
+                (bits_per_pixel == 4u && index >= 16u)) continue;
+            surface->pixels[(size_t)(blit->destination_y + y) *
+                            (size_t)surface->stride +
+                            (size_t)(blit->destination_x + x)] =
+                bits_per_pixel == 8u ? index : palette16[index];
+        }
+    }
+    return 1;
+}
+
 static uint32_t inventory_panel_hash_bytes(uint32_t hash,
                                            const uint8_t *bytes,
                                            size_t size)

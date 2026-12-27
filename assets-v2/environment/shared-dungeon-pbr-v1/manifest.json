@@ -1,0 +1,92 @@
+{
+  "format": "firestaff-shared-dungeon-pbr-v1",
+  "games": [
+    "DM1",
+    "CSB"
+  ],
+  "color_space": {
+    "basecolor": "sRGB",
+    "normal_opengl": "linear",
+    "orm": "linear",
+    "height16": "linear"
+  },
+  "orm_channels": {
+    "R": "ambient occlusion",
+    "G": "roughness",
+    "B": "metallic"
+  },
+  "materials": {
+    "wall": {
+      "tileable": true,
+      "source_dimensions": [
+        1254,
+        1254
+      ],
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "files": {
+        "sources/wall.png": "e0b07fc0e02ff37ba452c067be859e2296443abfedf6dc62a281d31992953ff7",
+        "maps/wall_basecolor.png": "df263bb93547277133d4fac628bcd2bcc37211475800039566867586660b4605",
+        "maps/wall_normal_opengl.png": "8538f796cfdf0dcc16478304c86f2f5c650e92725152bf4153a82fdec5b26b35",
+        "maps/wall_orm.png": "9cfb64b7b773de78de453a050af0e500ec19b32fcc080116c0b912a729e8d9f8",
+        "maps/wall_height16.png": "a0201031c1e1e81524f693026f9abfa8e777f32a78f824c39c5c6fc35eb9c723"
+      }
+    },
+    "floor": {
+      "tileable": true,
+      "source_dimensions": [
+        1254,
+        1254
+      ],
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "files": {
+        "sources/floor.png": "2bfc1ce126a4df3c31e1900048c44c4bea58ba54dcabaa47f88f3565f65ac24f",
+        "maps/floor_basecolor.png": "06aa52dffad34bce26ee3fdbbd9589e3dc686f5289a41cbbda55bf730f35f408",
+        "maps/floor_normal_opengl.png": "3612cc78b9b7f5447993ab2ac0a393b865f845e15435ed55df1673b6a3596479",
+        "maps/floor_orm.png": "47d162d3dd622a7a01e316f96a04a9d0b1059c9b183254e7f6716d113bf43a34",
+        "maps/floor_height16.png": "495ffa9f4f343c434b5e9a0ad8c41c85b690d1e0287438d180247472fef6aedb"
+      }
+    },
+    "ceiling": {
+      "tileable": true,
+      "source_dimensions": [
+        1254,
+        1254
+      ],
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "files": {
+        "sources/ceiling.png": "7b1567a35549d4dc3d51a19772d61594e91f0d2425f9db171bcfdd4f585a3217",
+        "maps/ceiling_basecolor.png": "5e06fa5ea37123a34c2f26c0c263af107f24d5022bd2ae0fc5c8edc6d48d3aef",
+        "maps/ceiling_normal_opengl.png": "e89ad8a6c607c8157b17b36c7c56b896c4bb46346876c1b3ac288b96a0302ebb",
+        "maps/ceiling_orm.png": "6efd0cd67abaea150dccf8e44014ef09ee06e6eb50e9b971cdbad73c2c9908d5",
+        "maps/ceiling_height16.png": "23632a4c75fbaf3c3158f0b8bf670ef77f676f6c2f20fbd981108838f6195e73"
+      }
+    },
+    "iron-door": {
+      "tileable": false,
+      "source_dimensions": [
+        1254,
+        1254
+      ],
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "files": {
+        "sources/iron-door.png": "9313972d49a8a5a99535fe9940e4727e0e55b804ba6e1b9df434285ffc163fe8",
+        "maps/iron-door_basecolor.png": "7b46fa40cb2babb344db5b23b9a2fb98c7b41e4b7da2f610640c53aafebc80ce",
+        "maps/iron-door_normal_opengl.png": "2b94d2d7dfd5965383e380ee75edd2c86e9fbe42f7d816a7390672991b078253",
+        "maps/iron-door_orm.png": "df86cfa94d93ed3de9facf5da66f11e2006da8c3576ff857c28263b834a47119",
+        "maps/iron-door_height16.png": "6a59e04ba378c9ce8841ed20da00f18d04617fcd93620304d50058740f3ebe73"
+      }
+    }
+  }
+}

@@ -5,8 +5,8 @@
  * DM2 V1 inventory/item-panel view helper.
  *
  * This is a data-free bridge around the existing DM2 champion inventory,
- * leader-hand possession, and DB handle helpers. It does not dispatch input
- * or render pixels.
+ * leader-hand possession, DB handles and indexed HUD blits. It does not
+ * dispatch input.
  *
  * Source anchors:
  *   ReDMCSB DEFS.H:779-810 slot indices, CM1 leader hand sentinel.
@@ -73,6 +73,14 @@ typedef struct {
     uint16_t height;
     uint8_t transparent_index;
 } DM2_V1_InventoryPanelHudBlit;
+
+/* DRAW_STATIC_PIC preserves the source alpha index. C8 pixels address the
+ * global palette directly; C4 pixels use the image's local palette. */
+int dm2_v1_inventory_panel_blit_icon(
+    DM2_V1_InventoryPanelHudSurface *surface, const uint8_t *pixels,
+    int width, int height, int source_x, int source_y,
+    const DM2_V1_InventoryPanelHudBlit *blit, const uint8_t palette16[16],
+    unsigned bits_per_pixel);
 
 typedef struct {
     int valid;

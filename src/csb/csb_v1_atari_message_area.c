@@ -3,12 +3,39 @@
 
 static void advance_source_vblank(CSB_AtariMessageArea *a);
 
+static void prepay_source_vblank(CSB_AtariMessageArea *a)
+{
+    /* ReDMCSB TEXT.C:1512-1529 F0045 waits while BASE.C's VBlank
+     * interrupt scrolls C015. Keep each raster for host presentation,
+     * while the logical screen reaches the source wait's final state. */
+    if (!a->prepaid_vblanks) {
+        memcpy(a->presented, a->screen, sizeof(a->screen));
+        a->pending_head = 0;
+        a->pending_count = 0;
+    } else if (a->pending_count == CSB_ATARI_MESSAGE_PRESENTATION_FRAMES &&
+               a->pending_head) {
+        const unsigned remaining = a->pending_count - a->pending_head;
+        memmove(a->pending, a->pending[a->pending_head],
+                (size_t)remaining * sizeof(a->pending[0]));
+        a->pending_head = 0;
+        a->pending_count = remaining;
+    }
+    advance_source_vblank(a);
+    if (a->pending_count < CSB_ATARI_MESSAGE_PRESENTATION_FRAMES) {
+        uint8_t *packed = a->pending[a->pending_count++];
+        const uint8_t *pixels = &a->screen[0][0];
+        for (size_t i = 0; i < CSB_ATARI_MESSAGE_PACKED_FRAME_BYTES; ++i)
+            packed[i] = (uint8_t)((pixels[i * 2u] << 4) |
+                                  (pixels[i * 2u + 1u] & 15u));
+    }
+    ++a->prepaid_vblanks;
+}
+
 /* F0044 and F0045 wait for the source scroll and final injection. */
 static void wait_for_scroll(CSB_AtariMessageArea *a)
 {
     while (a->scrolling_lines >= 0 || a->scroll_pending) {
-        advance_source_vblank(a);
-        ++a->prepaid_vblanks;
+        prepay_source_vblank(a);
     }
 }
 
@@ -46,8 +73,7 @@ static void fragment(CSB_AtariMessageArea *a, const uint8_t *font,
     /* F0046 waits for the final injection if the seven shifts have
      * completed. Account for that source VBlank when the host delivers it. */
     if (a->scrolling_lines == -1 && a->scroll_pending) {
-        advance_source_vblank(a);
-        ++a->prepaid_vblanks;
+        prepay_source_vblank(a);
     }
     int staging = a->scrolling_lines >= 0;
     int top = staging ? 1 : a->row * 7 + 1;
@@ -142,8 +168,25 @@ static void advance_source_vblank(CSB_AtariMessageArea *a)
 void csb_atari_message_vblank(CSB_AtariMessageArea *a)
 {
     if (!a) return;
-    if (a->prepaid_vblanks) { --a->prepaid_vblanks; return; }
+    if (a->prepaid_vblanks) {
+        --a->prepaid_vblanks;
+        if (a->pending_head < a->pending_count) {
+            const uint8_t *packed = a->pending[a->pending_head++];
+            uint8_t *pixels = &a->presented[0][0];
+            for (size_t i = 0; i < CSB_ATARI_MESSAGE_PACKED_FRAME_BYTES; ++i) {
+                pixels[i * 2u] = packed[i] >> 4;
+                pixels[i * 2u + 1u] = packed[i] & 15u;
+            }
+        }
+        return;
+    }
     advance_source_vblank(a);
+}
+
+const uint8_t *csb_atari_message_presented(const CSB_AtariMessageArea *a)
+{
+    if (!a) return NULL;
+    return a->prepaid_vblanks ? &a->presented[0][0] : &a->screen[0][0];
 }
 
 void csb_atari_message_expire(CSB_AtariMessageArea *a, uint32_t time)

@@ -1,0 +1,109 @@
+#ifndef DM1_MODERN_ITEM_MESH_H
+#define DM1_MODERN_ITEM_MESH_H
+#include "dm1_modern_creature_mesh.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+/* Static item exports share the bounded GLB surface layout used by creatures. */
+typedef DM1ModernCreatureImport DM1ModernItemImport;
+const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype);
+int dm1_modern_item_import_valid(const DM1ModernItemImport *asset);
+/* Catalog entries and backing arrays must have static immutable lifetime. */
+const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned subtype);
+/* Floor-only meshes preserve the individual inventory and leader-cursor
+ * icons when an item has only a floor model. */
+const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+/* Additional G518 rows use the floor mesh only. The two Aketons also
+ * have independent inventory registrations. */
+#define DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO 0.64f
+static inline int dm1_modern_floor_mail_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 33:return 91;
+    case 35:return 92;
+    case 37:return 115;
+    case 54:return 141;
+    default:return -1;
+    }
+}
+static inline int dm1_modern_mail_surface(unsigned subtype,unsigned material)
+{
+    return material==0&&(subtype==32u||subtype==34u||dm1_modern_floor_mail_icon(subtype)>=0);
+}
+
+static inline int dm1_modern_elven_garment_icon(unsigned subtype)
+{
+    return subtype==13?71:subtype==14?87:-1;
+}
+
+static inline int dm1_modern_woven_surface(unsigned subtype,unsigned material)
+{
+    return subtype==5u||subtype==7u||
+           (dm1_modern_elven_garment_icon(subtype)>=0&&material==0);
+}
+#define DM1_MODERN_KEY_HEIGHT_RATIO ((1.0f+3.8f*(0.2f/10.6f))/14.6f)
+/* ReDMCSB DUNGEON.C G0237:188,193,198,203. These armour rows use
+ * aspect 52 (G551) with separate F0033 inventory icons. */
+static inline int dm1_modern_closed_helmet_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 38: return 100;
+    case 43: return 101;
+    case 48: return 102;
+    case 53: return 140;
+    default: return -1;
+    }
+}
+/* ReDMCSB DUNGEON.C G0237:178-181,192,197,202. Icons 105-107 use
+ * the round G553 shield. Icons 108-111 use the wider G509 shield. */
+static inline int dm1_modern_shield_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 28: return 105;
+    case 29: return 106;
+    case 31: return 107;
+    case 30: return 108;
+    case 42: return 109;
+    case 47: return 110;
+    case 52: return 111;
+    default: return -1;
+    }
+}
+/* dm1_creature_horizontal_scale fits the horizontal bounding circle.
+ * The G553 model is deeper than wide, so preserve the source width by
+ * compensating for its longer depth axis. Both grips rise 5.87 units. */
+static inline void dm1_modern_shield_size(int icon,float *width,float *height)
+{
+    if(icon>=105&&icon<=107){
+        *height=*width*(5.87f/57.02f);
+        *width*=63.70f/57.02f;
+    }else{
+        *height=*width*(5.87f/70.02f);
+    }
+}
+/* Bob G583 chain width and raised setting depth. */
+#define DM1_MODERN_HALTER_HEIGHT_RATIO (3.58f/41.64f)
+/* Caller must also match the F0115 receipt's map, square and cell to this Thing. */
+int dm1_modern_item_identity(const struct DungeonThings_Compat *things,
+    unsigned short thing,int graphic,unsigned *type,unsigned *subtype);
+/* ReDMCSB DUNGEON.C G0237:89-98,103. The G501 and G579 necks
+ * (role 2) are clear. Only G579 has an empty body (role 0).
+ * Retain the opaque cork, bright rim and G501 liquid. */
+static inline int dm1_modern_item_glass(unsigned type,unsigned subtype,unsigned role)
+{
+    return type==THING_TYPE_POTION &&
+           ((role==2 && subtype>=6 && subtype<=15) ||
+            (subtype==20 && (role==0 || role==2)));
+}
+struct Dm1ModernPrimitive;
+struct M11_Dm1FloorItemHostPresentationReceipt;
+const DM1ModernItemImport *dm1_modern_item_pose(const struct Dm1ModernPrimitive *p);
+int dm1_modern_leg_plate_icon(unsigned subtype);
+void dm1_modern_fit_floor_leg_plate(struct Dm1ModernPrimitive *p);
+int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);
+/* Bind only after verifying the live Thing, graphic and mesh catalog entry. */
+void dm1_modern_bind_floor_mesh(struct Dm1ModernPrimitive *p,
+    const struct M11_Dm1FloorItemHostPresentationReceipt *item,
+    unsigned type,unsigned subtype,int direction);
+/* Apply the active PC34 dungeon palette to a bound floor mesh. */
+void dm1_modern_apply_floor_palette(struct Dm1ModernPrimitive *p,
+    const struct M11_Dm1FloorItemHostPresentationReceipt *item,int level);
+#endif

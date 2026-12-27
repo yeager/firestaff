@@ -1,0 +1,60 @@
+#ifndef CSB_V22_SWORD_H
+#define CSB_V22_SWORD_H
+
+#include "csb_v22_shared_chest.h"
+
+int csb_v22_sword_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_dagger_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_axe_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_stone_club_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_stone_club_textures(const uint8_t palette[16][3], uint8_t *color,
+                                uint8_t *detail, size_t capacity);
+int csb_v22_wood_club_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_wood_club_textures(const uint8_t palette[16][3], uint8_t *color,
+                               uint8_t *detail, size_t capacity);
+int csb_v22_bow_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_bow_textures(const uint8_t palette[16][3], uint8_t *color,
+                        uint8_t *detail, size_t capacity);
+int csb_v22_crossbow_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
+                             uint8_t *detail, size_t capacity);
+int csb_v22_slayer_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
+                                    int relative_direction, float x, float z);
+int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
+                           uint8_t *detail, size_t capacity);
+int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count);
+/* F31 G536 Flamitt, a short flame-shaped blade. */
+int csb_v22_flamitt_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_flamitt_textures(const uint8_t palette[16][3], uint8_t *color,
+                              uint8_t *detail, size_t capacity);
+/* F31 G549 crooked wooden stick. */
+int csb_v22_stick_build(float *vertices, size_t capacity, int *vertex_count);
+/* F31 G546 sling pouch and cord. */
+int csb_v22_sling_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_sling_textures(const uint8_t palette[16][3], uint8_t *color,
+                            uint8_t *detail, size_t capacity);
+/* F31 G548 throwing star and its directional projectile pose. */
+int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
+                                          int direction, float x, float z);
+/* F31 G547 poison dart, derived from the shared shaft, head and vane mesh. */
+int csb_v22_dart_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_dart_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity);
+int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
+                                   int relative_direction, float x, float z);
+int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
+                                   int graphic, int relative_direction,
+                                   float x, float z);
+int csb_v22_club_flight_transform(float *vertices, int vertex_count,
+                                  int object_graphic, int projectile_graphic,
+                                  int flip_flags, float x, float z);
+int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_morningstar_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_morningstar_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity);
+int csb_v22_sword_textures(const uint8_t palette[16][3], uint8_t *color,
+                           uint8_t *detail, size_t capacity);
+
+#endif

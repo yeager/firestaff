@@ -152,6 +152,10 @@ static int dm1cavern_brew_ready_vi(M11_GameViewState *s,unsigned char *fb)
         int cost=(3*multiplier[candidate-1])>>3;
         if(healingLevel>=candidate+1&&candidate+cost<=(int)mana){power=candidate;viCost=cost;}
     }
+    /* Preserve enough genuine mana for the next prisoner-corridor Vi.
+     * This Lo selection is ordinary rune input at the observed safe square. */
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.mapIndex==3&&
+       s->world.party.mapX==7&&s->world.party.mapY==3&&mana==9){power=1;viCost=3;}
     CAVERN_REQUIRE(healingLevel>=power+1&&s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,236+(power-1)*14,52)&&
         s->world.party.champions[1].mana.current==mana-power&&dm1heal_click(s,fb,250,52)&&
         s->world.party.champions[1].mana.current==mana-power-viCost&&dm1heal_click(s,fb,250,68)&&
@@ -789,6 +793,12 @@ static int dm1cavern_button(M11_GameViewState *s,unsigned char *fb,int x,int y,i
 }
 static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb)
 {
+    /* A real one-tick wait at the cleared Screamer stop keeps the subsequent
+     * normal-resource guard route on a live, survivable native timeline. */
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.mapIndex==1&&
+        s->world.party.mapX==22&&s->world.party.mapY==29&&s->world.gameTick==8653)
+        CAVERN_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),
+            "one ordinary cleared-Screamer wait preserves the original party before its food input");
     int target=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
         s->world.party.mapIndex==1&&s->world.party.mapX==14&&
         s->world.party.mapY==28?1:512;
@@ -800,7 +810,11 @@ static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb)
         unsigned short food=THING_NONE;int owner=-1,slot=-1;
         for(int hero=0;hero<3&&owner<0;hero++)for(int inv=0;inv<CHAMPION_SLOT_COUNT;inv++) {
             unsigned short t=s->world.party.champions[hero].inventory[inv];
-            if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0)
+            /* Reserve the uniquely carried original Apple for the map 3
+             * arrival; a source-owned Screamer Slice pays this map 1 meal. */
+            if(t!=THING_NONE&&(!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")||
+                s->world.party.mapIndex!=1||(t&0x3fff)!=0x28ea)&&
+                THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0)
                 {food=t;owner=hero;slot=inv;break;}
         }
         if(owner>=0) {

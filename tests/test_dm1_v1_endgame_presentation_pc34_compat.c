@@ -41,7 +41,7 @@ static DM1_V1_EndgameFinalPresentationInputPc34 final_ready_input(void) {
     input.championMirrorGraphicId = 346;
     input.championPortraitsGraphicId = 26;
     input.theEndX = 120;
-    input.theEndY = 95;
+    input.theEndY = 93;
     input.theEndW = 80;
     input.theEndH = 14;
     input.creditsPaletteSize = 16;
@@ -133,8 +133,8 @@ int main(void) {
     check("endgame champion mirror id is C346",
           receipt.championMirrorGraphicId == 346);
     check("portrait atlas id is C026", receipt.championPortraitsGraphicId == 26);
-    check("THE END G0012 rect is preserved",
-          receipt.theEndX == 120 && receipt.theEndY == 95 &&
+    check("I34E THE END C005 zone rect is preserved",
+          receipt.theEndX == 120 && receipt.theEndY == 93 &&
           receipt.theEndW == 80 && receipt.theEndH == 14);
     check("credits palette endpoints are preserved",
           receipt.creditsPaletteFirstEntry == 0x009 &&

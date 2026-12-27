@@ -261,8 +261,13 @@ int dm1_v1_throw_projectile_plan_f0328_pc34(
     if (halfMaximumStamina > 0 &&
         in->championCurrentStamina < halfMaximumStamina) {
         halfStrength = strength >> 1;
+        /* CHAMPION.C F0306:1078-1104 documents Turbo C++ 1.01
+         * evaluating the second operand first on PC 3.4. Other editions
+         * can evaluate the shifted value first. F0312 applies wounds after
+         * this adjustment. */
+        int scaledStrength = in->f0306FirstOperandFirst ? halfStrength : strength;
         strength = halfStrength +
-            (int)(((long)halfStrength * (long)in->championCurrentStamina) /
+            (int)(((long)scaledStrength * (long)in->championCurrentStamina) /
                   (long)halfMaximumStamina);
     }
     if (in->actionHandWounded) {

@@ -8,6 +8,7 @@
 #include "dm2_v1_gfx_main_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v2_scene_material_rgba.h"
 #include "firestaff_zip_extract.h"
 
 #include <stdio.h>
@@ -451,6 +452,43 @@ int main(void)
             failures = 1;
             dm2_v1_gdat_scene_m11_command_plan_free(&plan);
             continue;
+        }
+        /* Verify that a V2-owned copy uses each mounted command's exact
+         * index mapping and keeps no pointer into the V1 plan. */
+        for (int plane = 0; plane < 2; ++plane) {
+            uint8_t rgb8[256][3];
+            const DM2_V1_GdatSceneM11Command *command = &plan.commands[plane];
+            DM2_V2_SceneMaterialSnapshot *snapshot;
+            for (unsigned color = 0; color < 256u; ++color) {
+                rgb8[color][0] = (uint8_t)color;
+                rgb8[color][1] = (uint8_t)(255u - color);
+                rgb8[color][2] = (uint8_t)(color ^ 0x55u);
+            }
+            snapshot = dm2_v2_scene_material_snapshot_create(command, rgb8);
+            if (!snapshot || snapshot->rgba_size !=
+                    (size_t)command->width * command->height * 4u ||
+                snapshot->decoded_hash != command->decoded_hash ||
+                snapshot->geometry_hash != command->geometry_hash) {
+                fprintf(stderr, "FAIL: GRAPHICSSET %d plane %d has no owned V2 material\n",
+                        candidate, plane);
+                failures = 1;
+            } else {
+                for (size_t pixel = 0;
+                     pixel < (size_t)command->width * command->height; ++pixel) {
+                    uint8_t raw = command->pixels[pixel];
+                    uint8_t index = command->lit_palette256_hash
+                        ? command->lit_palette256[raw]
+                        : raw < 16u ? command->palette16[raw] : raw;
+                    if (memcmp(snapshot->rgba + pixel * 4u, rgb8[index], 3u) ||
+                        snapshot->rgba[pixel * 4u + 3u] != 255u) {
+                        fprintf(stderr, "FAIL: GRAPHICSSET %d plane %d pixel %zu mapping\n",
+                                candidate, plane, pixel);
+                        failures = 1;
+                        break;
+                    }
+                }
+            }
+            dm2_v2_scene_material_snapshot_free(snapshot);
         }
         /* The native root geometry above assumes zero GDAT picture offsets.
          * Check both the category and individual image rows in this corpus. */

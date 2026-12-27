@@ -15,7 +15,7 @@ int main(void)
                     ((y >= 42 && y <= 74) || (y >= 77 && y <= 121) ||
                      (!inventory && y >= 124 && y <= 168));
                 const uint8_t expected =
-                    in_box && ((x ^ y) & 1) == 0 ? 0u : 7u;
+                    in_box && ((x ^ y) & 1) != 0 ? 0u : 7u;
                 if (pixels[y * 320 + x] != expected) {
                     fprintf(stderr, "Rest hatch mismatch at %d,%d\n", x, y);
                     return 1;

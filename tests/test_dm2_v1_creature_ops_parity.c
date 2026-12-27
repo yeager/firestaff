@@ -3,8 +3,10 @@
  *         CREATURE_SHOOT_ITEM, DM2_1B7D5 (CREATE_CLOUD). */
 
 #include "dm2_v1_creature_ops_pc34_compat.h"
+#include "dm2_v1_creature_attacks_player_pc34_compat.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ---- Shared mock state ---- */
@@ -494,6 +496,86 @@ static void test_cap_type6_direction_wrap(void)
     printf("  PASS: cap_type6_direction_wrap\n");
 }
 
+#define ATTACK_CHECK(expr) do { if (!(expr)) { \
+    fprintf(stderr, "Attack callback check failed at line %d\n", __LINE__); \
+    abort(); } } while (0)
+
+typedef struct {
+    uint8_t ai[36];
+    int dex_calls, luck_calls, skill_calls, wound_calls, wake_calls;
+    int luck_result;
+} AttackPlayerFixture;
+
+static int16_t attack_rand(void *ctx) { (void)ctx; return 10; }
+static int16_t attack_rand16(void *ctx, int16_t max)
+{ (void)ctx; return max > 0 ? 1 : 0; }
+static int16_t attack_dir(void *ctx) { (void)ctx; return 0; }
+static int attack_bit(void *ctx) { (void)ctx; return 0; }
+static const uint8_t *attack_ai(void *ctx, uint8_t type)
+{ (void)type; return ((AttackPlayerFixture *)ctx)->ai; }
+static int16_t attack_dex(void *ctx, int16_t hero)
+{ (void)hero; ((AttackPlayerFixture *)ctx)->dex_calls++; return 100; }
+static int attack_luck(void *ctx, int16_t hero, int16_t threshold)
+{
+    AttackPlayerFixture *f = ctx;
+    ATTACK_CHECK(hero == 0 && threshold == 60);
+    f->luck_calls++;
+    return f->luck_result;
+}
+static int16_t attack_skill(void *ctx, int16_t hero, int16_t skill, int16_t mode)
+{
+    (void)hero;
+    ATTACK_CHECK(skill == 7 && mode == 1);
+    ((AttackPlayerFixture *)ctx)->skill_calls++;
+    return 2;
+}
+static int16_t attack_wound(void *ctx, int16_t hero, int16_t damage,
+                            int16_t type, int16_t attack_type)
+{
+    (void)hero; (void)type; (void)attack_type;
+    ((AttackPlayerFixture *)ctx)->wound_calls++;
+    return damage;
+}
+static void attack_wake(void *ctx) { ((AttackPlayerFixture *)ctx)->wake_calls++; }
+
+static void test_attack_player_callbacks(void)
+{
+    AttackPlayerFixture f = {0};
+    DM2_V1_CreatureAttacksPlayerState state = {0};
+    DM2_V1_CreatureAttacksPlayerReceiptCallbacks cb = {0};
+    DM2_V1_CreatureAttacksPlayerReceipt receipt;
+    uint8_t record[14] = {0};
+    f.ai[6] = 40;
+    f.ai[8] = 20;
+    f.ai[0x1c] = 1;
+    state.heros_in_party = 1;
+    state.hero_cur_hp = 100;
+    state.creature_record = record;
+    state.creature_data = record;
+    cb.rand_fn = attack_rand;
+    cb.rand16 = attack_rand16;
+    cb.randdir = attack_dir;
+    cb.randbit = attack_bit;
+    cb.query_ai_spec = attack_ai;
+    cb.use_dexterity_attribute = attack_dex;
+    cb.use_luck = attack_luck;
+    cb.query_player_skill_lv = attack_skill;
+    cb.wound_player = attack_wound;
+    cb.resume_from_wake = attack_wake;
+    f.luck_result = 1;
+    ATTACK_CHECK(dm2_v1_creature_attacks_player_receipt(&state, &cb, &f, &receipt) == 0);
+    ATTACK_CHECK(receipt.dodged && !receipt.fail_closed && f.dex_calls == 1 &&
+           f.luck_calls == 1 && f.wound_calls == 0);
+    f.luck_result = 0;
+    ATTACK_CHECK(dm2_v1_creature_attacks_player_receipt(&state, &cb, &f, &receipt) > 0);
+    ATTACK_CHECK(receipt.hit && f.skill_calls == 1 && f.wound_calls == 1);
+    state.v1e0238 = 1;
+    ATTACK_CHECK(dm2_v1_creature_attacks_player_receipt(&state, &cb, &f, &receipt) > 0);
+    ATTACK_CHECK(receipt.woke_up && f.wake_calls == 1 && f.dex_calls == 2);
+}
+
+#undef ATTACK_CHECK
+
 int main(void)
 {
     printf("test_dm2_v1_creature_ops_parity:\n");
@@ -528,6 +610,7 @@ int main(void)
     test_cap_push_light_randdir_zero();
     test_cap_direction_mismatch_with_flag();
     test_cap_type6_direction_wrap();
+    test_attack_player_callbacks();
 
     printf("All creature_ops_parity tests passed.\n");
     return 0;

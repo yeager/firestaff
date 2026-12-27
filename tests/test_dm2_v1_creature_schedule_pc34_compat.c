@@ -142,6 +142,19 @@ int main(void)
           "CAII slot delete stays host-owned (receipted, not simulated)");
     CHECK(queue.count == 1, "exactly one timer queued");
 
+    /* A second producer must not reuse the still-live source slot. */
+    {
+        DM2_V1_CreatureScheduleReceipt second;
+        CHECK(dm2_v1_creature_schedule_at(&set, &dungeon, &queue,
+                                            0, 100ul, 0, 1, &second) == 1,
+              "second creature schedules");
+        CHECK(queue.count == 2 &&
+                  queue.source_indices[0] != queue.source_indices[1],
+              "live creature timers have distinct source slots");
+        CHECK(dm2_v1_source_timer_cancel(&queue, second.timer_ticket),
+              "remove second creature timer");
+    }
+
     /* Not due before gametick + 1; due exactly at gametick + 1. */
     CHECK(dm2_v1_source_timer_pop_due(&queue, 100u, &popped,
                                       &source_index) ==

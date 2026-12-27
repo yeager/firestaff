@@ -35,31 +35,36 @@ static int dm1m6_store_surplus_boulders_real(M11_GameViewState *s,
    hero,slot,t,before,s->world.party.champions[hero].load,s->world.gameTick);
   dropped++;
  }
- if(dropped!=3)return 0;
- unsigned short chest=s->world.party.champions[0].inventory[20];
- int chestWeight=0;
- if(THING_GET_TYPE(chest)!=THING_TYPE_CONTAINER||
-    !dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things,chest,&chestWeight)||
-    chestWeight!=66||s->world.party.champions[1].inventory[15]!=THING_NONE)return 0;
- unsigned load0=s->world.party.champions[0].load;
- unsigned load1=s->world.party.champions[1].load;
- if(dm1cavern_owners(s,chest)!=1||!dm1heal_open_inventory(s,fb,0)||
-    !dm1heal_click_slot(s,fb,20)||
-    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=chest||
-    !dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,15)||
-    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
-    !dm1heal_close_inventory(s,fb,1)||
-    s->world.party.champions[0].load+66!=load0||
-    s->world.party.champions[1].load!=load1+66||
-    s->world.gameTick!=startTick+3||dm1cavern_owners(s,chest)!=1||
-    !dm1wt_poison(s))return 0;
- fprintf(stderr,
-  "Map6 normal public chest transfer Thing%04x weight66 loadCHANI%u->%u IAIDO%u->%u T%u->%u HP%u/%u/%u\n",
-  chest,load0,s->world.party.champions[0].load,load1,
-  s->world.party.champions[1].load,startTick,s->world.gameTick,
-  s->world.party.champions[0].hp.current,
-  s->world.party.champions[1].hp.current,
-  s->world.party.champions[2].hp.current);
+ fprintf(stderr,"Map6 actual Boulder storage dropped%d T%u\n",dropped,s->world.gameTick);
+ /* Prior native routes may have redistributed or consumed the old fixed slots.
+  * Transfer a genuine chest only when it improves the donor's move cadence. */
+ for(int donor=0;donor<3;donor++)for(int slot=CHAMPION_SLOT_BACKPACK_1;slot<=CHAMPION_SLOT_BACKPACK_17;slot++){
+  if(slot==CHAMPION_SLOT_HAND_LEFT||slot==CHAMPION_SLOT_HAND_RIGHT)continue;
+  unsigned short chest=s->world.party.champions[donor].inventory[slot];int weight=0;
+  if(chest==THING_NONE||THING_GET_TYPE(chest)!=THING_TYPE_CONTAINER||
+     !dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things,chest,&weight)||weight<=0)continue;
+  const struct ChampionState_Compat *from=&s->world.party.champions[donor];
+  if(F0841_LIFECYCLE_ComputeMoveTicks_Compat(from->load-weight,from->maxLoad,from->wounds,0)>=dm1ts_move_ticks(s,donor))continue;
+  for(int recipient=0;recipient<3;recipient++)if(recipient!=donor){
+   const struct ChampionState_Compat *to=&s->world.party.champions[recipient];
+   if(F0841_LIFECYCLE_ComputeMoveTicks_Compat(to->load+weight,to->maxLoad,to->wounds,0)>2)continue;
+   for(int dest=CHAMPION_SLOT_BACKPACK_1;dest<=CHAMPION_SLOT_BACKPACK_17;dest++){
+    if(dest==CHAMPION_SLOT_HAND_LEFT||dest==CHAMPION_SLOT_HAND_RIGHT||to->inventory[dest]!=THING_NONE)continue;
+    unsigned loadFrom=from->load,loadTo=to->load;uint32_t tick=s->world.gameTick;
+    if(dm1cavern_owners(s,chest)!=1||!dm1heal_open_inventory(s,fb,donor)||
+       !dm1heal_click_slot(s,fb,slot)||DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=chest||
+       !dm1heal_open_inventory(s,fb,recipient)||!dm1heal_click_slot(s,fb,dest)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+       !dm1heal_close_inventory(s,fb,recipient)||s->world.gameTick!=tick||
+       s->world.party.champions[donor].load+weight!=loadFrom||
+       s->world.party.champions[recipient].load!=loadTo+weight||dm1cavern_owners(s,chest)!=1||!dm1wt_poison(s))return 0;
+    fprintf(stderr,"Map6 actual chest Thing%04x weight%d hero%d->%d load%u->%u/%u->%u T%u\n",
+     chest,weight,donor,recipient,loadFrom,s->world.party.champions[donor].load,loadTo,s->world.party.champions[recipient].load,tick);
+    return 1;
+   }
+  }
+ }
+
  return 1;
 }
 

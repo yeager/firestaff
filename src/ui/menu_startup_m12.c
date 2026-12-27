@@ -23,6 +23,7 @@
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
+#include "csb_f31_3d_launch_gate.h"
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "entrance_frontend_pc34_compat.h"
@@ -10944,6 +10945,7 @@ static void m12_boot_readiness_use_m11_title_handoff(
     }
 }
 
+static int m12_dm1_modern_admitted(const M12_StartupMenuState *state, int gameIndex);
 int M12_StartupMenu_GetLaunchGate(
     const M12_StartupMenuState* state,
     int entryIndex,
@@ -10987,19 +10989,15 @@ int M12_StartupMenu_GetLaunchGate(
     if (pmode == M12_PRESENTATION_V22_MODERN) {
         int modernArtAdmitted = 0;
         if (entry->gameId && strcmp(entry->gameId, "dm1") == 0) {
-            const char* runtime_data_dir = M12_AssetStatus_GetRuntimeDataDir(
-                &state->assetStatus, "dm1");
-            DM1_V22_RealArtRuntimeGate_PC34 real_art_gate;
-            modernArtAdmitted = runtime_data_dir &&
-                dm1_v22_real_art_runtime_gate_refresh_pc34(
-                    runtime_data_dir, &real_art_gate);
+            modernArtAdmitted = m12_dm1_modern_admitted(state, gameIndex);
         } else if (entry->gameId && strcmp(entry->gameId, "csb") == 0) {
-            const char* runtime_data_dir = M12_AssetStatus_GetRuntimeDataDir(
-                &state->assetStatus, "csb");
-            csb_v22_set_manifest_path(runtime_data_dir);
-            csb_v22_famg_set_manifest_path(runtime_data_dir);
-            modernArtAdmitted = csb_v22_modern_assets_available() &&
-                csb_v22_famg_is_finished_real();
+#ifdef FIRESTAFF_CSB_V22_GL
+            modernArtAdmitted = csb_f31_3d_launch_available(
+                &state->assetStatus, state->gameOptions[gameIndex].versionIndex,
+                state->gameOptions[gameIndex].architectureIndex);
+#else
+            modernArtAdmitted = 0;
+#endif
         } else {
             /* DM2, Nexus and Theron's current V2.2 paths have no admitted
              * game-owned finished-real art pack. */
@@ -11106,6 +11104,22 @@ int M12_StartupMenu_GetLaunchGate(
 
     *outGate = gate;
     return 1;
+}
+
+static int m12_dm1_modern_admitted(const M12_StartupMenuState *state, int gameIndex)
+{
+    const int selected = state->gameOptions[gameIndex].versionIndex;
+    const M12_AssetVersionStatus *version = selected >= 0
+        ? M12_AssetStatus_GetVersion(&state->assetStatus, "dm1", (size_t)selected)
+        : M12_AssetStatus_GetFirstMatchedVersion(&state->assetStatus, "dm1");
+    DM1_V22_RealArtRuntimeGate_PC34 gate;
+    const char *data_dir;
+    if (!version || !version->matched)
+        version = M12_AssetStatus_GetFirstMatchedVersion(&state->assetStatus, "dm1");
+    if (version && version->matched && dm1_modern_source_admitted_pc34(version->matchedMd5))
+        return 1;
+    data_dir = M12_AssetStatus_GetRuntimeDataDir(&state->assetStatus, "dm1");
+    return data_dir && dm1_v22_real_art_runtime_gate_refresh_pc34(data_dir, &gate);
 }
 
 const char* M12_StartupMenu_GetEntryLaunchStatusLabel(

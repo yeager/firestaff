@@ -3,6 +3,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "asset_loader_m11.h"
 
@@ -91,20 +92,81 @@ static int expected_f31_ornament_origin(
                 (receipt.stream_byte_count - records) / 8u) return 0;
         for (uint32_t index = first; index <= last; ++index, records += 8u) {
             const uint8_t *record = layout + records;
-            const int type = f31_le16(record);
+            int type = f31_le16(record);
             const int parent = f31_le16(record + 2u);
             int anchor_x, anchor_y;
             if ((int)index != zone) continue;
-            if (parent != 4 || (type != 0 && type != 6 && type != 8)) return 0;
+            if (parent != 4 || (type != 0 && type != 6 && type != 8 &&
+                type != 11 && type != 12 && type != 15)) return 0;
             anchor_x = (int)(int16_t)f31_le16(record + 4u);
             anchor_y = (int)(int16_t)f31_le16(record + 6u);
-            *out_x = type == 0 ? anchor_x - ((width + 1) >> 1)
-                   : type == 6 ? anchor_x - (width - 1) : anchor_x;
-            *out_y = anchor_y - ((height + 1) >> 1);
+            if (type >= 10) {
+                if (type == 12) anchor_x += 223;
+                if (type == 15) anchor_x += 112;
+                type -= 10;
+            }
+            *out_x = type == 0 || type == 5 ? anchor_x - ((width + 1) >> 1)
+                   : type == 2 || type == 6 ? anchor_x - (width - 1) : anchor_x;
+            *out_y = type == 0 || type == 6 || type == 8
+                   ? anchor_y - ((height + 1) >> 1) : anchor_y;
             return 1;
         }
     }
     return 0;
+}
+
+static int check_fmtowns_wall_frames(const CSB_V1_BootProfile *profile)
+{
+    static const struct {
+        DM1_ViewSquareIndex square;
+        int graphic, zone, width, height;
+    } cases[] = {
+        {DM1_VIEW_SQUARE_D3L2,104,702,44,49},
+        {DM1_VIEW_SQUARE_D3R2,103,703,44,49},
+        {DM1_VIEW_SQUARE_D3C,107,704,70,49},
+        {DM1_VIEW_SQUARE_D3L,106,705,83,49},
+        {DM1_VIEW_SQUARE_D3R,105,706,83,49},
+        {DM1_VIEW_SQUARE_D2L2,99,707,8,52},
+        {DM1_VIEW_SQUARE_D2R2,98,708,8,52},
+        {DM1_VIEW_SQUARE_D2C,102,709,106,74},
+        {DM1_VIEW_SQUARE_D2L,101,710,78,74},
+        {DM1_VIEW_SQUARE_D2R,100,711,78,74},
+        {DM1_VIEW_SQUARE_D1C,97,712,160,111},
+        {DM1_VIEW_SQUARE_D1L,96,713,60,111},
+        {DM1_VIEW_SQUARE_D1R,95,714,60,111},
+        {DM1_VIEW_SQUARE_D0L,94,716,33,136},
+        {DM1_VIEW_SQUARE_D0R,93,717,33,136}
+    };
+    uint8_t pixels[224u * 136u];
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const DM1_WallFrame *frame = csb_v1_fmtowns_wall_frame_pc34(cases[i].square);
+        CSB_V1_FmtownsItemDecodeReceipt bitmap = {0};
+        int x, y, expected_x, expected_y;
+        if (!frame || !csb_v1_fmtowns_graphics_decode_item(
+                profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+                (uint16_t)cases[i].graphic, pixels, sizeof(pixels), &bitmap) ||
+            !bitmap.valid || bitmap.width != cases[i].width ||
+            bitmap.height != cases[i].height ||
+            frame->byte_width != bitmap.width || frame->height != bitmap.height ||
+            !expected_f31_ornament_origin(profile, cases[i].zone,
+                bitmap.width, bitmap.height, &expected_x, &expected_y) ||
+            !csb_v1_fmtowns_media720_floorpit_layout_origin(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                cases[i].graphic, cases[i].zone, bitmap.width, bitmap.height,
+                &x, &y) ||
+            x != expected_x || y != expected_y ||
+            frame->left_x != x || frame->top_y != y ||
+            frame->right_x != x + bitmap.width - 1 ||
+            frame->bottom_y != y + bitmap.height - 1) {
+            fprintf(stderr, "FAIL: F31 wall G%d/C%d frame or origin (%d,%d) %ux%u\n",
+                    cases[i].graphic, cases[i].zone, frame ? (int)frame->left_x : -1,
+                    frame ? (int)frame->top_y : -1, (unsigned)bitmap.width, (unsigned)bitmap.height);
+            return 0;
+        }
+    }
+    puts("PASS: original F31 wall dimensions and C696 origins for 15 zones");
+    return 1;
 }
 
 static int check_fmtowns_f0108_all_lane_geometry(
@@ -754,7 +816,112 @@ restore:
     return result;
 }
 
-int main(void)
+/* Standalone boot rendering must use F31 F0107's C696 geometry even
+ * when no M11 geometry binding was supplied. Decode only original graphics
+ * requested by this pose. The explicit rejecting callback exercises the
+ * fallback independently of the default. */
+typedef struct F31WallProbe {
+    CSB_V1_BootProfile *profile;
+    uint8_t *pixels[700];
+    int width[700], height[700];
+    unsigned int geometry_calls;
+} F31WallProbe;
+
+static int f31_wall_probe_graphic(void *user, int index,
+                                  const uint8_t **pixels, int *width, int *height)
+{
+    F31WallProbe *probe = user;
+    CSB_V1_DungeonData *d = probe->profile->runtime.dungeon_handle;
+    int floor_set = d->map_floor_set[0], wall_set = d->map_wall_set[0], native = index;
+    if (index == -1) native = 78 + floor_set * 2;
+    else if (index == -2) native = 79 + floor_set * 2;
+    else if (index >= 86 && index <= 92) native = 86 + wall_set * 40 + index - 86;
+    else if (index >= 93 && index <= 107) native = 86 + wall_set * 40 + 7 + index - 93;
+    if (native < 0 || native >= 700) return 0;
+    if (!probe->pixels[native]) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        uint8_t *buffer = malloc(224u * 136u);
+        if (!buffer) return 0;
+        if (!csb_v1_fmtowns_graphics_decode_item(probe->profile->fmtowns_graphics_bytes,
+                probe->profile->fmtowns_graphics_size, native, buffer, 224u * 136u,
+                &receipt)) {
+            free(buffer);
+            return 0;
+        }
+        probe->pixels[native] = buffer;
+        probe->width[native] = receipt.width;
+        probe->height[native] = receipt.height;
+    }
+    *pixels = probe->pixels[native];
+    *width = probe->width[native];
+    *height = probe->height[native];
+    return 1;
+}
+
+static int f31_wall_probe_source_geometry(
+    void *user, int set, int view, int width, int height, int max_height,
+    int *sx, int *sy, int *rx, int *ry, int *x, int *y)
+{
+    F31WallProbe *probe = user;
+    ++probe->geometry_calls;
+    return csb_v1_fmtowns_media720_wall_ornament_geometry(
+        probe->profile->fmtowns_layout696_bytes, probe->profile->fmtowns_layout696_size,
+        set, view, width, height, max_height, sx, sy, rx, ry, x, y);
+}
+
+static int f31_wall_probe_reject_geometry(
+    void *user, int set, int view, int width, int height, int max_height,
+    int *sx, int *sy, int *rx, int *ry, int *x, int *y)
+{
+    F31WallProbe *probe = user;
+    (void)set; (void)view; (void)width; (void)height; (void)max_height;
+    (void)sx; (void)sy; (void)rx; (void)ry; (void)x; (void)y;
+    ++probe->geometry_calls;
+    return 0;
+}
+
+static int test_f31_standalone_wall_geometry(CSB_V1_BootProfile *profile)
+{
+    F31WallProbe probe = {0};
+    CSB_V1_ViewportRuntimeDrawerBinding binding = {0};
+    CSB_V1_ViewportRuntimeDrawCounts counts = {0};
+    CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+    int old_level = runtime->current_level, old_x = runtime->party_x;
+    int old_y = runtime->party_y, old_dir = runtime->party_dir;
+    uint8_t normal[320 * 200] = {0}, rejected[320 * 200] = {0};
+    uint8_t explicit_source[320 * 200] = {0};
+    int ok;
+    probe.profile = profile;
+    runtime->current_level = 0;
+    runtime->party_x = 14; runtime->party_y = 7; runtime->party_dir = 1;
+    csb_v1_dungeon_set_current(runtime->dungeon_handle);
+    csb_v1_dungeon_set_current_level(0);
+    binding.real_graphics_session = 1;
+    binding.graphic_provider_callback = f31_wall_probe_graphic;
+    binding.graphic_provider_user_data = &probe;
+    ok = csb_v1_boot_render_viewport_frame_pc34(profile, normal, 320, 200,
+                                                 &binding, &counts);
+    binding.wall_ornament_geometry_callback = f31_wall_probe_source_geometry;
+    binding.wall_ornament_geometry_user_data = &probe;
+    ok = ok && csb_v1_boot_render_viewport_frame_pc34(profile, explicit_source, 320, 200,
+                                                        &binding, &counts);
+    ok = ok && probe.geometry_calls && memcmp(normal, explicit_source, sizeof(normal)) == 0;
+    probe.geometry_calls = 0;
+    binding.wall_ornament_geometry_callback = f31_wall_probe_reject_geometry;
+    ok = ok && csb_v1_boot_render_viewport_frame_pc34(profile, rejected, 320, 200,
+                                                        &binding, &counts);
+    ok = ok && probe.geometry_calls && memcmp(normal, rejected, sizeof(normal)) != 0;
+    for (int i = 0; i < 700; ++i) free(probe.pixels[i]);
+    runtime->current_level = old_level;
+    runtime->party_x = old_x; runtime->party_y = old_y; runtime->party_dir = old_dir;
+    csb_v1_dungeon_set_current(runtime->dungeon_handle);
+    csb_v1_dungeon_set_current_level(old_level);
+    if (!ok) fprintf(stderr, "FAIL: F31 standalone F0107 geometry or override\n");
+    else puts("PASS: F31 standalone F0107 source geometry and explicit override");
+    return ok;
+}
+
+int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
     const char *language = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE");
@@ -798,6 +965,12 @@ int main(void)
         return 1;
     }
     profile = (const CSB_V1_BootProfile*)view.csbBootProfile;
+    if (getenv("FIRESTAFF_CSB_F31_WALL_PROBE")) {
+        int ok = !japanese && profile->runtime.dungeon_handle &&
+            test_f31_standalone_wall_geometry((CSB_V1_BootProfile *)profile);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
     if (!japanese) {
         for (int label = 0; label < 3; ++label) {
             int x = 0, y = 0;
@@ -826,6 +999,14 @@ int main(void)
         }
         printf("PASS: original F31 C%d F0290 origin (%d,%d)\n",
                550 + value, x, y);
+    }
+    if (!check_fmtowns_wall_frames(profile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--wall-geometry") == 0) {
+        M11_GameView_Shutdown(&view);
+        return 0;
     }
     if (!check_fmtowns_inscription_anchors(profile)) {
         M11_GameView_Shutdown(&view);
@@ -1022,13 +1203,24 @@ int main(void)
     puts("PASS: packed CSB FM Towns M11 starts from original ZIP");
     /* Exercise the original GAME/Enter path before inspecting inventory.
      * MINI.DAT supplies the champion and dungeon; do not fabricate a party. */
-    for (int tick = 0; tick < 700; ++tick)
+    /* SWITCHTW is reached after the original animation and its VBlank
+     * wait. Dispatch the native left-button mask only when Game is live. */
+    for (int tick = 0; tick < 12000 && !view.csbFmtownsSwitchBound; ++tick)
         (void)M11_GameView_AdvanceIdleTick(&view);
-    (void)M11_GameView_HandlePointer(&view, 52, 110, 1);
-    for (int tick = 0; tick < 10; ++tick)
+    for (int tick = 0; tick < 80 && view.csbFmtownsSwitchVblanksRemaining; ++tick)
         (void)M11_GameView_AdvanceIdleTick(&view);
-    (void)M11_GameView_HandlePointer(&view, 250, 50, 1);
-    for (int tick = 0; tick < 240; ++tick)
+    if (!view.csbFmtownsSwitchBound || view.csbFmtownsSwitchVblanksRemaining ||
+        M11_GameView_HandlePointerButton(&view, 52, 110,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !view.csbState.startup_entrance_active ||
+        M11_GameView_HandlePointerButton(&view, 250, 50,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !view.csbState.startup_entrance_opening_active) {
+        fputs("FAIL: original F31 SWITCHTW/Game/Enter handoff\n", stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    for (int tick = 0; tick < 240 && view.csbState.startup_entrance_active; ++tick)
         (void)M11_GameView_AdvanceIdleTick(&view);
     if (profile->runtime.champion_count != 1 ||
         !profile->runtime.dungeon_handle) {

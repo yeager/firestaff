@@ -3,6 +3,7 @@
  * DM1 V2 presentation-mode selection (V2.0 / V2.1 / V2.2).
  */
 #include "dm1_v2_presentation_mode_pc34.h"
+#include "dm1_modern_source_admission.h"
 #include "dm1_v2_texture_upscale_pc34.h"
 #include "dm1_v22_shapes.h"
 #include "dm1_v2_settings_pc34.h"
@@ -17,10 +18,8 @@ static int g_pm_pack_override_value = 0;
 
 static int pm_modern_pack_detected(void) {
     if (g_pm_pack_override_valid) return g_pm_pack_override_value;
-    /* A manifest and cache alone are not enough to replace source pixels.
-     * V2.2 becomes live only after every required material is verified as
-     * non-placeholder and its matching reviewer receipt covers the finished
-     * pack; otherwise the original-data V2.1 route is used. */
+    /* External packs require verified materials and a matching review.
+     * The authenticated source renderer has a separate admission path. */
     return m11_v22_modern_assets_available() &&
            dm1_v22_famg_is_finished_real() &&
            dm1_v22_fpr_is_promoted();
@@ -64,6 +63,16 @@ void dm1_v2_presentation_mode_set_m12(int m12PresentationMode) {
         default: kind = DM1_V2_PM_V1_FAITHFUL;  break;
     }
     dm1_v2_presentation_mode_set(kind);
+}
+
+int dm1_v2_presentation_mode_set_source_modern_pc34(const char *graphicsMd5) {
+    if (!dm1_modern_source_admitted_pc34(graphicsMd5)) return 0;
+    /* Source-bound geometry uses the authenticated game graphics directly.
+     * Keep modernPackAvailable truthful when no reviewed pack is installed. */
+    pm_recompute(DM1_V2_PM_V22_MODERN);
+    v2_upscale_set_scale(g_pm_state.upscaleScale);
+    m11_v22_shapes_init();
+    return 1;
 }
 
 DM1_V2_PresentationModeKind dm1_v2_presentation_mode_get(void) { return g_pm_state.kind; }

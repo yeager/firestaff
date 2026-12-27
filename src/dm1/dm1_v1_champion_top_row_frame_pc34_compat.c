@@ -138,8 +138,10 @@ int dm1_v1_champion_top_row_frame_from_party_pc34(
                 return 0;
             }
             handPlan->zoneId = dm1_v1_champion_status_hand_zone_id_pc34(slot, hand);
-            handPlan->x = rect.x;
-            handPlan->y = rect.y;
+            /* CHAMDRAW.C F0291:652-668 expands the C211..C218 16x16
+             * icon zone by G2077=1 before blitting its 18x18 frame. */
+            handPlan->x = rect.x - 1;
+            handPlan->y = rect.y - 1;
             handPlan->width = rect.w;
             handPlan->height = rect.h;
             handPlan->graphicIndex = graphicIndex;

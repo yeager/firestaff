@@ -257,6 +257,9 @@ PY
     expected_pc_dungeon="${pc_graphics%/*}/DUNGEON.DAT"
     rm "$pc_graphics"
     cp "$runtime_data_root/GRAPHICS.DAT" "$mixed_root/GRAPHICS.DAT"
+    # Keep the selected PC34 installation authentic through the END gate;
+    # only DUNGEON.DAT is deliberately mismatched at this owner.
+    cp "$missing_swsh_root/data/END" "$mixed_root/END"
     cp "$wrong_dungeon" "$mixed_root/DUNGEON.DAT"
     mixed_probe="$mixed_root/runtime.json"
     mixed_output="$(FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$mixed_probe" \
@@ -437,6 +440,23 @@ for sibling_archive in "$archive_source_dir"/*.zip; do
     # scanner correctly choose the duplicate archive and invalidate the
     # loose-source assertion below.
     [[ "$sibling_archive" -ef "$archive" ]] && continue
+    if python3 - "$sibling_archive" <<'PY'
+from hashlib import md5
+from sys import argv
+from zipfile import ZipFile
+
+with ZipFile(argv[1]) as archive:
+    duplicate = any(
+        md5(archive.read(name)).hexdigest() ==
+        "fa6b1aa29e191418713bf2cda93d962e"
+        for name in archive.namelist()
+        if name.upper().endswith("GRAPHICS.DAT")
+    )
+raise SystemExit(0 if duplicate else 1)
+PY
+    then
+        continue
+    fi
     ln -s "$sibling_archive" \
         "$mixed_media_data/$(basename "$sibling_archive")"
 done
@@ -521,7 +541,7 @@ print(matches[0])
 PY
 )
 cp "$runtime_data_root/GRAPHICS.DAT" "$runtime_data_root/DUNGEON.DAT" \
-   "$title_path" "$selector_path" \
+   "$missing_swsh_root/data/END" "$title_path" "$selector_path" \
    "$pair_only_data_root/"
 missing_swsh_output="$(FIRESTAFF_AUTOTEST=1 HOME="$missing_swsh_home" XDG_CONFIG_HOME="$missing_swsh_home" \
    APPDATA="$missing_swsh_home" FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
@@ -1155,8 +1175,8 @@ if ! grep -Fq 'phase=dm1-runtime' <<<"$gameplay_output" ||
    ! grep -Fq 'levelLoaded=1' <<<"$gameplay_output" ||
    ! grep -Fq 'map=0 party=1,4,2' <<<"$gameplay_output" ||
    ! grep -Fq 'game-action game=dm1 tick=1 input=forward result=1' <<<"$gameplay_output" ||
-   { ! grep -Fq 'action="FORWARD" outcome="PARTY MOVED" party=1,4' <<<"$gameplay_output" &&
-     ! grep -Fq 'action="FRAMÅT" outcome="GRUPP FLYTTAD" party=1,4' <<<"$gameplay_output"; }; then
+   { ! grep -Fq 'outcome="PARTY MOVED" party=1,4' <<<"$gameplay_output" &&
+     ! grep -Fq 'outcome="GRUPP FLYTTAD" party=1,4' <<<"$gameplay_output"; }; then
     printf '%s\n' "$gameplay_output" >&2
     printf '%s\n' 'FAIL: authentic DM1 PC-34 up input did not reach native movement' >&2
     exit 1

@@ -1,5 +1,14 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-23 — Preserve startup progress aspect on ultrawide displays
+
+The 16:9 startup intro and modern scan progress surfaces now fit inside the
+window at their native aspect instead of stretching across a 32:9 display.
+The main launcher still uses its full-window presentation. The focused
+3840x1080 rectangle test expects a centered 1920x1080 surface, and the
+authentic-media startup intro capture test passes. A physical 32:9 display
+capture remains open.
+
 ## 2026-12-17 — CSB single rune input
 
 The F31 spell control accepts a single power rune through the native cast
@@ -2690,6 +2699,109 @@ only. Active work is in `TODO.md` and `TODO-<game>.md`.
   pointer events at source coordinates 160,100 and retained the real CSB
   runtime receipt. This verifies scripted pointer-event delivery only, not a
   specific wall interaction.
+
+## 2026-12-22 — DM1 PC 3.4 candidate inventory body
+
+ReDMCSB `PANEL.C F0355:2378-2384,2427-2434` clears save, rest and close
+controls in C017 and draws candidate slots before `CHAMDRAW.C F0292` draws
+the portrait, statistics and C040. Firestaff now keeps that draw order. A
+fresh local original-media capture visibly includes the candidate body and
+C040, and the three cleared controls match the available held-button DOS
+frame at all 451 pixels. The focused authentic mirror equipment and HoC
+viewport CTests pass. The original C040 frame remains uncaptured, so this
+does not establish complete panel pixel parity. The authentic PC34 native
+CLI boot regression also passed its candidate presentation and click routes
+(1,668.48 seconds locally).
+
+A later local DOS capture produced a distinct original C040 frame followed by
+resurrection and inventory frames. The original status portrait belongs at
+the top of the selected champion box (`PANEL.C F0354`); Firestaff's saved
+portrait now draws there instead of in the inventory viewport. The top status
+portrait region matches the original at all 928 RGB pixels. The candidate
+name also moves four rows upward to the original C553 glyph position. Local
+build and focused authentic PC34 mirror equipment and HoC viewport CTests
+pass. Remaining C040 panel differences are tracked in `TODO-dm1.md`.
+
+The PC34 inventory name and status values use bottom-aligned text positions
+in ReDMCSB `CHAMDRAW.C F0292/F0289/F0290` and `PANEL.C F0355`. Firestaff's
+top-aligned glyph helper now subtracts four rows for the health, stamina,
+mana and load lines. A new local C040 capture matches the original name,
+lower status text, portrait and C040 panel pixel for pixel. The complete
+320x200 frame still differs at 412 pixels. The local `firestaff` target
+builds and both focused authentic PC34 mirror equipment and HoC viewport
+CTests pass.
+
+ReDMCSB `CHAMDRAW.C F0292:771-812` clears the selected C151 status box
+before drawing its saved portrait. Firestaff now clears the portrait's
+non-bar portion with C12 at that point in the top-row composition. The
+new original-media C040 comparison matches the entire top row at all
+10,560 RGB pixels; the complete 320x200 frame differs at 291 pixels. The
+local build and focused authentic PC34 mirror equipment and HoC viewport
+CTests pass. Remaining inventory-slot and right-side HUD pixels are open.
+
+PC34 C093 places the empty-hand C201 action icon at screen y=96. Moving
+that bitmap down one row matches the original action region exactly. The
+imported champion name is space padded; trimming it for F0393's spell-tab
+print removes 15 spurious cyan pixels. `PANEL.C F0355` clears C568 when
+the separate DOS `-M` show-music-state option is absent; the default
+Firestaff PC34 inventory now clears that zone regardless of audio playback.
+A source-slot-indexed `CHAMDRAW.C F0291` empty-slot overlay closes 209 of
+the remaining 210 pixel differences. Keeping C017's embedded eye until the
+source eye-release event closes the final pixel. The same-phase original
+DOS and Firestaff C040 frames now match at all 64,000 RGB pixels for this
+one candidate, pose and frame. The local build and focused authentic PC34
+mirror equipment and HoC viewport CTests pass. Other candidate states and
+animation frames remain unverified.
+
+ReDMCSB `REVIVE.C F0282:847-875` prints a linefeed, candidate name and
+resurrection suffix through the source `TEXT.C F0047` message area in the
+champion's `G0046` color. PC34 now follows that path. `CHAMDRAW.C F0291`
+expands C211/C212 by one pixel before drawing the 18x18 hand frames and
+places each 16x16 icon at the unexpanded zone origin. The same-phase DOS
+and Firestaff post-resurrection frames now match at all 64,000 RGB pixels
+for this CHANI pose. The local build, two focused top-row tests and two
+authentic PC34 mirror tests pass. Other champions and later states remain
+unverified.
+
+The next original DOS frame opens CHANI's food/water panel. Its C103/C104
+bars begin at viewport (113,69) and (113,92), with a six-pixel fill.
+Correcting Firestaff's narrower, displaced zones
+reduces the full-frame difference from 1,284 to 114 RGB pixels. A temporary
+local trace confirmed Firestaff's staged values at tick 29 are food 1684 and
+water 1534, both within `REVIVE.C F0280`'s 1500–1755 range; the trace was
+removed. The local build and focused food/water panel CTest pass. The
+remaining bar lengths and status pixels require a matched RNG/state capture.
+
+`PANEL.C F0355` initially retains C017's embedded eye; `F0352/F0353`
+substitute C203/C202 only after an eye press or release. The PC34 inventory
+now preserves that initial pixel and records the release blit separately.
+The CHANI portrait-click frame difference falls from 114 to 113/64,000 RGB
+pixels. The local build, focused eye material/route checks and original-media
+capture pass. Other eye sequences still need matched original frames.
+
+The recovered original I34E layout-696 records C103/C104 both have parent
+C102, a type-9 95x6 zone. Replacing the earlier screenshot-inferred
+100-pixel width with this authenticated width reduces the current CHANI
+portrait-click comparison from 113 to 101/64,000 different RGB pixels.
+The local build and focused food/water contract test pass. The original
+RNG draw and small status differences remain unmatched.
+
+ReDMCSB `PANEL.C F0344` truncates `(amount+1024)*10000/3072` before
+`COORD.C F0637` scales C102's width. Firestaff now keeps that two-step
+integer rounding; direct multiplication was one pixel too wide at 15
+values across the normal bar range for C102's 95-pixel width. The source
+boundary at food 1660 now yields 82 pixels. The focused needs source-lock
+and basic needs CTests pass. CHANI's traced 1684/1534 values fall outside
+those 15 boundaries, so the 101-pixel portrait comparison is unchanged.
+
+## 2026-12-22 — DM1 PC 3.4 inventory name colors
+
+ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's
+inventory name and title, gold for other champions. The normal Firestaff
+inventory overlay now uses those indices instead of silver. The local
+`firestaff` target builds, and the authentic PC34 mirror equipment and HoC
+viewport CTests pass. Those tests do not establish pixel parity for the
+candidate C040 panel or all inventory frames.
 
 ## 2026-12-19 — archive receipts and scanner test linkage
 

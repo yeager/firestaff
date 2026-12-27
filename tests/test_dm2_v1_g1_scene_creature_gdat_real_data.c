@@ -440,7 +440,15 @@ int main(void)
         viewport.fallback_creature_drawn_count != 0 ||
         viewport.blocked_material_draw_count != 0 ||
         viewport.g1_scene_creature_material_consumed_count != 1 ||
-        !viewport.last_creature_asset_blit_valid || trace.fetch_calls != 1 ||
+        !viewport.last_creature_asset_blit_valid ||
+        viewport.creature_material_drawn_count != 1 ||
+        viewport.creature_material_blit_overflow ||
+        viewport.creature_material_blits[0].gdat_index !=
+            viewport.last_creature_asset_blit.gdat_index ||
+        viewport.creature_material_blits[0].frame_x !=
+            viewport.last_creature_asset_blit.frame_x ||
+        viewport.creature_material_blits[0].draw_order !=
+            viewport.last_creature_asset_blit.draw_order || trace.fetch_calls != 1 ||
         trace.palette_calls != 1) {
         fputs("FAIL: canonical DB4 owner did not consume its F9 material draw\n",
               stderr);

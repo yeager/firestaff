@@ -1,0 +1,68 @@
+{
+  "format": "dm1-modern-pbr-preview-1",
+  "provenance": "authored_synthetic",
+  "explicitOptIn": false,
+  "generator": "tools/generate_dm1_modern_pbr_preview.py",
+  "maps": {
+    "wall": {
+      "albedo": {
+        "path": "wall_albedo.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "4786024dbb21c5ae"
+      },
+      "normal": {
+        "path": "wall_normal.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "b31cccdd8140fce2"
+      },
+      "roughness": {
+        "path": "wall_roughness.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "646f9f8fa7e90317"
+      }
+    },
+    "floor": {
+      "albedo": {
+        "path": "floor_albedo.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "542e2680115df8d3"
+      },
+      "normal": {
+        "path": "floor_normal.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "7a912b0f200e1202"
+      },
+      "roughness": {
+        "path": "floor_roughness.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "0ab9b29db9190309"
+      }
+    },
+    "door": {
+      "albedo": {
+        "path": "door_albedo.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "46f2b4b06b379389"
+      },
+      "normal": {
+        "path": "door_normal.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "c12093d7ac62ab44"
+      },
+      "roughness": {
+        "path": "door_roughness.png",
+        "width": 64,
+        "height": 64,
+        "fnv1a64": "c5c2b0eb14717e59"
+      }
+    }
+  }
+}

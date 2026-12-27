@@ -88,6 +88,10 @@ static void test_invoke_actuator(void)
     assert(dm2_v1_invoke_actuator(&queue, NULL, actu, DM2_ACTMSG_TOGGLE, 5, 0, 100) == 1);
     assert(queue.count == 1);
     assert(queue.timers[0].type == 0x04);
+    assert(dm2_v1_invoke_actuator(&queue, NULL, actu, DM2_ACTMSG_TOGGLE,
+                                  5, 0, 100) == 1);
+    assert(queue.count == 2);
+    assert(queue.source_indices[0] != queue.source_indices[1]);
 
     printf("  PASS: invoke_actuator\n");
 }

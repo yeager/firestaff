@@ -1,0 +1,25 @@
+#ifndef FIRESTAFF_CSB_V22_SHARED_CREATURE_H
+#define FIRESTAFF_CSB_V22_SHARED_CREATURE_H
+
+#include "csb_v22_actor_packet.h"
+#include <stddef.h>
+#include <stdint.h>
+
+#define CSB_V22_SHARED_TEXTURE_WIDTH 576
+#define CSB_V22_SHARED_TEXTURE_HEIGHT 384
+#define CSB_V22_SHARED_TEXTURE_BYTES \
+    (CSB_V22_SHARED_TEXTURE_WIDTH * CSB_V22_SHARED_TEXTURE_HEIGHT * 4)
+#define CSB_V22_SHARED_CREATURE_COUNT 20
+
+/* Reuse shared PC34 creature geometry. The output is a local triangle
+ * stream in the CSB scene shader's position, UV and normal layout. */
+int csb_v22_shared_creature_index(int type);
+int csb_v22_shared_creature_build(int type, int delta, int attack,
+                                  float *vertices, size_t float_capacity,
+                                  int *vertex_count);
+int csb_v22_shared_creature_texture(int type, const uint8_t palette_rgb6[16][3],
+                                    uint8_t *rgba, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Oitu shell. */
+int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
+
+#endif

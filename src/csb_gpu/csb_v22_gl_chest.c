@@ -1,0 +1,62 @@
+#include "csb_v22_shared_chest.h"
+#include "dm1_modern_item_mesh.h"
+
+#include <math.h>
+
+int csb_v22_shared_chest_build(int mirror, float *vertices, size_t capacity,
+                               int *vertex_count)
+{
+    const DM1ModernItemImport *asset = dm1_modern_item_import_checked(9, 0);
+    if (!asset || !vertices || !vertex_count || (mirror != 0 && mirror != 1) ||
+        asset->rest->indexCount > capacity / 8u) return 0;
+    const DM1ModernCreatureMesh *mesh = asset->rest;
+    /* F31 native bitmap 498 measures 47 by 27. The shared chest is
+     * normalized to 1.8 units high and the Mummy reference is 82 rows. */
+    const float scale = (0.9f * 27.0f / 82.0f) / 1.8f;
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        unsigned corner = !mirror || i % 3u == 0 ? i :
+                          i % 3u == 1u ? i + 1u : i - 1u;
+        const DM1ModernCreatureVertex *v = mesh->vertices + mesh->indices[corner];
+        const DM1ModernCreatureSurface *s = asset->surfaces + asset->corners[corner];
+        float *out = vertices + i * 8u;
+        float luminance = fminf(1, fmaxf(0, 0.2126f*s->baseColor[0] +
+            0.7152f*s->baseColor[1] + 0.0722f*s->baseColor[2]));
+        out[0] = (mirror ? -v->x : v->x) * scale;
+        out[1] = v->y * scale;
+        out[2] = v->z * scale;
+        out[3] = (0.5f + 126.0f*luminance) / 128.0f;
+        out[4] = (0.5f + 62.0f*fminf(1, fmaxf(0, s->roughness))) / 64.0f;
+        out[5] = mirror ? -v->nx : v->nx;
+        out[6] = v->ny;
+        out[7] = v->nz;
+    }
+    *vertex_count = (int)mesh->indexCount;
+    return 1;
+}
+
+int csb_v22_shared_chest_textures(const uint8_t palette[16][3],
+                                  uint8_t *color, uint8_t *detail,
+                                  size_t capacity)
+{
+    static const int stops[5] = {0, 3, 5, 11, 15};
+    if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
+        return 0;
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        float position = (float)x * 4.0f / 127.0f;
+        int segment = (int)position;
+        if (segment > 3) segment = 3;
+        float fraction = position - segment;
+        size_t i = ((size_t)y * 128u + x) * 4u;
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)((palette[stops[segment]][c] * (1-fraction) +
+                palette[stops[segment+1]][c] * fraction) * (255.0f/63.0f) + 0.5f);
+        color[i+3] = 255;
+        detail[i] = detail[i+1] = 128;
+        detail[i+2] = 255;
+        detail[i+3] = (uint8_t)((float)y * 255.0f / 63.0f + 0.5f);
+    }
+    return 1;
+}

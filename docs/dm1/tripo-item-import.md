@@ -1,0 +1,334 @@
+# Modern floor item imports
+
+The static GLB importer supports PC34 Thing type and subtype identities.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py input.glb item_5_05.h --item-type 5 --item-subtype 5 --triangles 1200 --weld-seams
+```
+
+The same bounds, embedded texture rules and Y-up normalization described in
+[creature imports](tripo-creature-import.md) apply. Keep private media and
+generated assets out of Git until their distribution rights have been reviewed.
+
+Register the generated `dm1_tripo_item_5_05_import` in
+`src/engine/dm1_modern_item_catalog.c` for the matching type and subtype.
+The chest is registered as type 9, subtype 0. Unregistered or invalid imports
+retain the original sprite presentation.
+
+The Modern floor path matches the live Thing, its source graphic, square and
+cell to an authenticated F0115 receipt. The mesh faces the source camera to
+match the original front-facing item graphic. CPU and GL share the imported
+mesh and material samples. The progressive scene uses the combined mask
+of admitted draws and static surfaces so that depth testing can resolve
+overlapping meshes. Other source writers retain their original pixels.
+Inventory, held items, alcove variants and projectiles have separate paths.
+
+## Chest provenance
+
+The supplied Tripo GLB has SHA256
+`cffe33453f386739bccf0bcde8892565257130ffd99d7f1a60ffe44095e54d00`.
+The offline reducer produced 3,000 triangles and 1,498 welded positions with
+SHA256 `0e990ad091d11dce1da2a2d0c9a2bda93ca59fe71d9a85143102e5502b00c380`.
+The static importer samples the base color and metallic-roughness textures.
+The source normal map is not imported. The model has a dark rail behind the
+chest in top views. Source cutout masking limits its visible extent in Modern.
+
+## Apple and cheese placement
+
+G526 contains a 15×13 apple inside a 19×13 bitmap. Its black stem at
+(8, 0) extends one row above the colored fruit. G525 contains a 25×15
+cheese wheel inside a 29×15 bitmap. The four rightmost columns of each
+bitmap contain shadow and transparency. Modern uses the body width for
+the mesh and preserves the full rectangle for F0115 visibility checks.
+The side view uses the same 25×15 cheese proportions at the cell center.
+
+The original PC34 checks face south from map 2 at (27, 8) for the apple
+and east from (26, 19) for the cheese. The four-mummy encounter at
+(28, 11) facing west also exercises the cheese under overlapping writers.
+
+## Armour beside Oitu profiles
+
+ReDMCSB DUNVIEW.C F0115 draws keyed items at line 5109 before the
+creature draw at lines 5598–5627. When a creature shares the view, the
+renderer can restore the captured static surface at a surviving item
+pixel if the admitted item made both the first and final opaque writes.
+This leaves the original writer and pickup maps intact. The cheese in
+the four-mummy view exposes five wall and fourteen floor samples.
+
+On row 13 the G654 Oitu checks can admit G580 and G551 from C2500
+when remote sensors rule out the usual floor checks. This route requires
+every creature draw and excludes the F0108 ornament strip. G0209 lists
+G580 without a flip at line 1505. Its toes point right in the native
+graphic, so the shared Boots of Speed mesh needs one reflection before
+applying the source flip on the floor. The inventory and cursor keep their own pose.
+
+The controlled PC34 checks temporarily remove Thing 0x183a from (24,14)
+on map 11, compare the revealed indices and restore the original list
+and frame. Facing east from (22,13) and (23,13) recovers 216 and 330
+floor samples. The D0 wall covers the toes in the first view. The
+viewport clips the pair in the second, retaining the original projected
+width. Facing west from (25,13) and (26,13) recovers 353 and 166 samples.
+The G551 helmet at (23,13) has 200 surviving writes from (22,13) and
+16 from (25,13). These checks exercise the original media in the game
+view with controlled party positions.
+
+### Boots of Speed at distance
+
+ReDMCSB DUNVIEW.C F0115 selects G0213 for the D3 palette at scales
+14/32 and 12/32. In G580 the white upper uses color 15, which G0213
+remaps to grey 13. The gold trim uses 11 and keeps that index. The
+Modern renderer uses the ratio between colors 13 and 15 at the active
+G9010 VGA light level, raised to 2.2 for linear color. That factor
+darkens the neutral upper and sole without changing the gold material,
+surface roughness or reflections. It is an interpretation of the
+distance palette. Nearer pairs, inventory and cursor models retain
+their existing finishes.
+
+A controlled map 11 check at (26,13) west uses 14/32 scale. At LIGHT5
+the 81 visible pixels with index 13 are black. The mesh still reflects
+some light. In a separate diagnostic the party's magical light was set
+to 99, 75, 50, 25, 1 and 0 to exercise all six F0337 levels. Mean red
+on the upper of the left boot fell from 99 through 91, 79, 62 and 40
+to 21 on CPU and OpenGL, measured at x=182–192, y=409–419 on the
+1280×800 canvas. At LIGHT5 the same sample previously averaged 141.
+
+## Flasks beside the map 11 floor ornament
+
+ReDMCSB DUNVIEW.C F0127 at line 8294 draws D0C after the other squares.
+F0115 at lines 4923–4929 and 5004–5109 uses G2028 row 11 and an unscaled
+C2500 image for the two cells in front of the party. Modern projects the
+mesh at the front edge of the party square, half a square from the camera.
+This is a presentation choice that keeps the original screen rectangle
+in front of D1 and avoids projecting from the camera centre.
+
+The renderer checks the remote F0108 ornament and preserves its visible
+pixels. The nearer G654 Oitu and static surfaces must cover all 1,092
+opaque samples of G901. Every visible item pixel must expose a captured
+G78 floor sample. A stale flask colour rejects the item meshes while
+keeping G654. In the east view the D0 wall covers 16 of the 150 opaque
+G551 helmet pixels. The helmet mesh respects that cut.
+
+The original PC34 CPU and OpenGL checks use controlled party positions.
+Facing east at (21,12) shows the red G567 flask and G551 helmet.
+Facing west at (27,12) shows the green G566 flask. Fixed lighting tests
+check the flask colours, floor contacts and wall edge. With the native
+map palette, the test recruits Tiggy through the mirror and enters map
+11 via F0003. Left clicks at (160,155) and (68,155) pick up Things
+0xa034 and 0xe035 respectively. Each pickup reveals all 173 captured
+floor indices and hands the flask to the F0702 cursor.
+
+### Oitus after pickup
+
+At tick 2 both Oitus face the party. ReDMCSB DUNVIEW.C G0219 at
+line 1648 selects coordinate set 1. F0115 at lines 5616–5627 uses
+C3200 rows 7 and 8 for the side lanes and row 6 for the centre.
+F0128 at lines 8525–8542 draws the side before the centre and the
+D0 walls last. The renderer verifies every opaque source sample
+against these draws and the F0104 wall order. The D3L2 Oitu uses
+G2033 row 3. It remains hidden and casts no shadow.
+
+| PC34 side draw | Visible | Behind centre | Behind wall |
+| --- | ---: | ---: | ---: |
+| East tick 2 G653 | 1,717 | 823 | 69 |
+| West tick 2 mirrored G653 | 1,728 | 793 | 88 |
+| West tick 7 mirrored G653 | 1,503 | 1,018 | 88 |
+| West tick 9 G654 | 1,439 | 1,080 | 33 |
+
+All 2,609 centre samples survive at pickup. The G656 strike then
+covers 3,501 samples. Modern projects the side mesh at
+the distance to the diagonal square, √2, while retaining its C3200
+rectangle. At equal depths the side leg crossed the centre feeler.
+In the fixed-light CPU and OpenGL checks, an 8×8 sample over the
+feeler has mean red 27–30, compared with 144–157 at equal depth.
+Stale centre colour or a dead group rejects the formation.
+
+### The G656 strike
+
+ReDMCSB DUNVIEW.C F0115 reads the active group, its direction and
+the selected member's aspect at lines 5222, 5242 and 5299. Lines
+5321–5344 choose side and back images first. When neither applies,
+aspect bit 0x80 selects the attack image if GraphicInfo includes 0x20.
+The Oitu has both side and back images, so the attack follows G653,
+G654 and G655 in the archive.
+
+In the west approach, two Oitus face the party at tick 7. Group
+0x10ae has aspect 0x8f and attacks. Group 0x10af has aspect 0x47
+and keeps G653. At tick 9 the first has aspect 0xb8 and the second
+turns to G654. The host attack cue timer stays at zero. Using that
+timer missed both strikes in the indexed view.
+
+The corrected D1 selector checks the unique live group, its square,
+direction and centred single-member placement. The PC34 test compares
+the entire 224×136 indexed viewport in Original and Modern at both
+ticks. Clearing the attack bit after capture rejects the stale Modern
+mesh. Drawing again with only the type-wide cue set leaves both Oitus
+out of the attack pose. These controls temporarily change presentation
+inputs and restore them before continuing the native route.
+
+### Distant Oitu turns
+
+ReDMCSB DUNGEON.C F0147 at lines 1303–1310 reads active directions
+on the party map. DUNVIEW.C F0115 at lines 5222 and 5242–5244 reads
+the selected member. For a single centred Oitu the host checks the
+source slot and packed direction against the active owner at that
+square. The stored GROUP direction can lag behind a turn.
+
+At tick 2 of the controlled map 11 approaches the stored direction
+is south for all three distant Oitus below. The live directions
+select different images. Original and Modern produce matching
+indexed viewports. These views retain the indexed creatures.
+
+| Party | Lane | Active direction | Image | Visible | Behind actors | Behind wall |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| (23,13) east | D2R | West | G899 front | 602 | 546 | 0 |
+| (26,13) west | D3L | East | G898 front | 0 | 216 | 289 |
+| (26,13) west | D2L | West | G903 rear | 587 | 533 | 0 |
+
+Invalidating a source slot in the test restores the stored profile.
+Controlled attack-bit changes then select G905 and G904. The west
+pickup route also selects the correct hidden D3L2 rear G902 through
+tick 7 and side G900 on ticks 8 and 9. Its final displayed pixels
+remain unchanged.
+
+### Oitu reflection
+
+DUNVIEW.C F0115 line 5242 takes party direction minus member
+direction. Lines 5384–5385 and 5524–5533 reflect side images at
+delta 1. The front and attack images use the member’s 0x40 bit,
+and G899 has the special D2 front flip. The rear stays unreflected.
+These rules apply to the authenticated single Oitu on the party map.
+Without an active owner, the existing stored-group fallback remains.
+
+Before pickup, the frontmost G654 fork is on the right in the east
+approach and on the left in the west approach. In each view the D0C
+flask neck covers six of its 2,552 samples. F0127 draws the flask
+after the D1 creature. The item receipt records that previous writer
+and restores the six G78 indices only if both draws are admitted.
+A stack, a door or an intervening overlay cannot claim that capture.
+
+The tests compare Original and Modern indexed viewports on both
+approaches. They check the fork location, the mixed west front poses,
+the turn and the attack on CPU and OpenGL. Changing only the 0x40
+bit in a control rejects the old attack receipt and reverses the
+entire G656 projection. Clearing that bit on G899 retains its D2
+flip. A changed reflection also starts a fresh mesh pose history.
+
+## Long-neck flasks
+
+ReDMCSB DUNGEON.C G0237 lines 89–98 and 103 select G501 for potion
+subtypes 6–15 (including the water flask) and G579 for the empty flask
+of subtype 20. DUNVIEW.C G0209 lines 1426 and 1504 and F0115 lines
+4927–4941 describe the source graphics and their selection. The two PC34
+16×18 graphics have a 12×18 flask outline. The neck occupies columns 4–7
+on rows 4–8, including a transparent gap, and the shoulder starts at row 9.
+
+The CSB F31 G501 model in `src/csb_gpu/csb_v22_gl_potion.c` already
+has the matching body width, neck and stopper. Both games link the same
+32-sided procedural model. DM1 indexes its rings once and adjusts the
+shoulder and lip heights for PC34, correcting the normals with the same
+scale. The filled flask has a polished blue body and the empty flask has
+pale grey glass. No Tripo generation is needed.
+
+For a single visible model, the clear necks and the empty body can transmit
+light from the floor. The CPU and OpenGL paths use the floor luminance
+saved before F0115 and a diffuse lighting estimate for the stone.
+
+A stack can transmit the actual shaded color of an earlier item. The
+progressive renderer requires every draw to have a visible C2500 floor
+mesh, no creature draws and a successful restoration of the pre-F0115
+surface. The last draw must be G501 or G579 and overlap an earlier
+source rectangle. Before drawing that flask, both renderers save the
+linear HDR color inside its source rectangle plus one texel on each
+side for mesh projection and camera jitter. OpenGL copies that region
+on the GPU at each sample resolution. The flask can use only the same
+sample at an eligible floor pixel. The visibility mask and depth test
+still decide which surface is in front.
+
+Both paths use a Schlick approximation with 4% normal-incidence
+reflectance at each of four air/glass interfaces. Transmission peaks
+at about 59% at normal incidence. The renderer reduces the diffuse
+contribution and keeps the GGX reflection. This supports one layer
+of tinted transmission without bending rays. The stopper, bright rim,
+liquid, inventory icons and earlier models in a stack stay opaque.
+Depth, motion and the original visibility mask are unchanged.
+
+The PC34 checks face east on map 4 at (8, 3) for the Ku potion 0xe013
+and on map 3 at (2, 18) for the empty flask 0x2004. The first chest
+also shows an empty flask 0x2003 in C544.
+
+For a floor stack without creatures, every visible draw must have an
+admitted model and every draw must remain at least partly visible.
+The compositor restores static indices captured before the first
+opaque F0115 write at each pixel. This removes old shadows from floor
+lighting while retaining the final writer mask and pointer targets.
+A missing model or fully obscured draw disables this restoration.
+
+The PC34 input check recruits TIGGY at her mirror and uses controlled
+map approaches. It clicks G501, G579 and G567 on the floor, opens the
+inventory with the right button and places each item in a backpack slot.
+After two drops at (120, 133) on map 7 the two long-neck flasks share
+38 opaque source pixels at 27/32 scale, including four shadow pixels.
+The check compares the saved floor color with the original indexed
+frame and the 4×4 rendered floor patch at (153, 137) before and after
+the drops. At (143, 143) the empty flask transmits the blue potion.
+On the 1280×800 test canvas the mean RGB of that patch changed from
+about (81, 83, 85) to (58, 66, 127) on CPU and OpenGL. This is a
+controlled original-media render. The glass shading is a Modern effect.
+
+## Green and red flasks
+
+PC34 potion subtypes 0–5 use G566. Its first row is transparent and the
+remaining 16×17 outline matches G567 after palette substitution. The
+green finish shares the existing flask geometry and grey stopper. The
+source shadow is excluded. No second Tripo generation is required for
+this matching shape.
+
+PC34 bomb subtypes 16–19 in the potion table share graphic G567. Their Modern floor mesh is a
+smooth rotational interpretation of the colored flask and grey stopper.
+The black right and bottom pixels in G567 represent a cast shadow and are
+excluded from the bottle profile.
+
+The floor renderer fits the mesh to the 12×16 colored bounds at (0, 1)
+for G566 and (0, 0) for G567. It scales that offset with the projected
+sprite and reverses the horizontal offset when F0129 mirrors the image.
+The full F0115 rectangle still determines source visibility and draw order.
+The original-media regression looks south on map 7 at (30, 20) for two
+red bottles and map 11 at (27, 11) for one green bottle.
+
+The supplied Tripo study was rejected because its full-resolution geometry
+contained stepped pixel extrusions and the cast shadow. The deterministic
+profile is generated with the following command.
+
+```sh
+python3 tools/bake_dm1_red_potion.py
+python3 tools/bake_dm1_red_potion.py --check
+```
+
+The opaque renderer approximates red liquid and tinted glass with a polished
+red surface, a dark meniscus and a metallic grey stopper. It does not provide
+physical transmission or refraction. The regular live Thing, graphic, draw
+order and occlusion checks still own admission. Projectile presentation retains its existing path.
+
+## Champion inventory
+
+In Modern mode the English PC 3.4 inventory can display the reviewed
+non-weapon models inside the champion's C507–C536 slots. A successful
+F0038 icon draw records the Thing, owner, slot, tick, icon and 16×16
+indexed crop. The compositor checks the live raw object and compares
+the entire crop with the final frame. A nearby pointer, a changed pixel,
+an open chest icon or a stale receipt leaves the source icon in place.
+
+A chest opened in the action hand uses C537–C544 and the current G0425
+slot array. F0333 keeps gaps visible after pickup until F0334 relinks
+the contents. Each thumbnail requires the recorded chest to still own
+the action hand, visible panel and slot array. Eye inspection keeps
+the source presentation. The cursor and action menu are unchanged.
+The Modern status strip uses a separate layout that omits the original
+F0291 hand frames, so it has no source hand icon to replace.
+
+The CPU item renderer isolates material 13 under fixed neutral lighting
+in a 448×272 view. The render thread caches up to 16 isolated models
+at 192×192 and fits each to the source icon's non-C12 bounds. Output
+slots span 64×64 at 4× and 192×192 at 12×. The 4× and 6× paths take
+four samples per output pixel. Larger scales use one cached sample.
+The source slot coordinates and mouse targets stay unchanged.

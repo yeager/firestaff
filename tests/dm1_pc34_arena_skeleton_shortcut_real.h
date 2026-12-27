@@ -179,6 +179,46 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
         chain_has(s, map, wallX, wallY, 0xcd09) && dm1cavern_owners(s, key) == 1,
         "the original C003 then C004 records still match the two closed source fakewalls");
 
+    /* Restore WUUF’s exhausted stamina before the exposed west approach
+     * using IAIDO’s paid Ya and WUUF’s original flask. */
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+        int from=-1,to=-1;
+        unsigned short moved=THING_NONE;
+        for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++){
+            if(from<0&&s->world.party.champions[1].inventory[i]!=THING_NONE){
+                from=i;moved=s->world.party.champions[1].inventory[i];
+            }
+            if(to<0&&s->world.party.champions[2].inventory[i]==THING_NONE)to=i;
+        }
+        ARENA_SK_REQUIRE(from>=0&&to>=0&&dm1cavern_owners(s,moved)==1&&
+            dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,from)&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==moved&&
+            dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,to)&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+            dm1heal_close_inventory(s,fb,2)&&dm1cavern_owners(s,moved)==1,
+            "ordinary inventory transfer frees one IAIDO backpack slot for the paid cast");
+        /* Three low-power Ya doses use the same nine native mana points
+         * to restore both exhausted champions before the western approach. */
+        static const int originalRecipients[3]={2,2,0}, map8Recipients[3]={2,0,2};
+        const int *recipients=getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY")?map8Recipients:originalRecipients;
+        for(int dose=0;dose<3&&s->world.party.champions[1].mana.current>=3;dose++){
+            int recipient=recipients[dose],slot=-1;
+            unsigned before=s->world.party.champions[recipient].stamina.current;
+            for(int i=0;i<CHAMPION_SLOT_COUNT;i++)
+                if((s->world.party.champions[2].inventory[i]&0x3fff)==0x2015)slot=i;
+            ARENA_SK_REQUIRE(slot>=0&&dm1prisoner_emergency_iaido_stamina(s,fb,UINT32_MAX)&&
+                s->world.things->potions[21].type==11&&dm1heal_open_inventory(s,fb,2)&&
+                dm1heal_click_slot(s,fb,slot)&&dm1heal_open_inventory(s,fb,recipient)&&
+                dm1heal_click(s,fb,64,54)&&s->world.things->potions[21].type==20&&
+                s->world.party.champions[recipient].stamina.current>before&&
+                dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,slot)&&
+                dm1heal_close_inventory(s,fb,2)&&dm1cavern_owners(s,0x2015)==1,
+                "native paid Ya restores the selected champion's stamina");
+            fprintf(stderr,"Map7 native Ya hero%d stamina%u->%u T%u\n",recipient,before,
+                s->world.party.champions[recipient].stamina.current,s->world.gameTick);
+        }
+
+    }
     int reachedLock = dm1fd_walk_to_square(s, map, 5, 21);
     if (!reachedLock) {
         int terrainAction = -1;
@@ -188,7 +228,9 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
             terrain, blocker, s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
         if (terrain && blocker >= 0) {
             int previousHunt = dm1fd_tomb_return_hunt;
-            fprintf(stderr, "ARENA_ROUTE_ASSIST HP/mana refills during native approach combat; maxima and stamina unchanged\n");
+            fprintf(stderr, dm1fd_test_resource_assists_enabled()
+                ? "ARENA_ROUTE_ASSIST legacy HP/mana refill requested before native approach combat\n"
+                : "ARENA_LOCK_ROUTE native approach combat without resource refills\n");
             dm1fd_tomb_return_hunt = 1;
             refill_party_for_test(s);
             reachedLock = dm1fd_walk_with_native_route_combat(s, fb, map, 5, 21);

@@ -89,6 +89,24 @@ static int active_direction_case(void)
         "stored GROUP direction, actual ACTIVE alias, centered cells and pose preserved");
     for(int i=1;i<4;i++)CHECK(f.groups[0].health[i]==40+i&&
         (unsigned)(f.rawGroup[6+2*i]|((unsigned)f.rawGroup[7+2*i]<<8))==(unsigned)(40+i),"unused HP lanes untouched");
+    /* The source retains L1428_ps_Group after setup. Move the physical
+     * Thing between draws to distinguish its Type owner from the old square. */
+    CHECK(F0515_DUNGEON_UnlinkThingFromList_Compat(&f.dungeon,&f.things,
+        thing(4,0),THING_NONE,0,2,1),"unlink retained group");
+    CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,
+        thing(4,0),THING_ENDOFLIST,0,3,1),"relocate retained group");
+    f.view.world.creatureAI[0].groupMapX=3;
+    for(int frame=0;frame<16&&f.view.dm1Pc34F0446Step<8;frame++) {
+        if(f.view.dm1Pc34F0446Phase==1) M11_GameView_Draw(&f.view,framebuffer,320,200);
+        for(int pit=0;pit<16&&f.view.dm1Pc34F0446Phase==2;pit++)
+            (void)M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,55);
+        CHECK(f.view.dm1Pc34F0446Phase>0,"native sequence remains live");
+    }
+    CHECK(f.view.dm1Pc34F0446Step==8 &&
+        f.groups[0].creatureType==DM1_CREATURE_LORD_ORDER_ID &&
+        f.rawGroup[4]==DM1_CREATURE_LORD_ORDER_ID &&
+        f.view.world.creatureAI[0].creatureType==DM1_CREATURE_LORD_ORDER_ID,
+        "F0446 morph writes retained GROUP after physical relocation");
     M11_Audio_Shutdown(&f.view.audioState);return 1;
 }
 int main(void)

@@ -1,0 +1,576 @@
+# Importing a Tripo creature into DM1 Modern
+
+The offline tool reads one static GLB 2.0 and generates a C include for
+`DM1ModernCreatureMesh`. It never connects to Tripo. The input must be an
+authorized export. Keep the GLB and any source-media references private.
+Each generated file records the input SHA-256, PC34 creature ID, original
+triangle count, requested reduction, smoothing and seam options. A hash identifies the
+input for regeneration and does not establish its author or reference source.
+
+## Preparing a full-resolution or meshopt export
+
+`tools/dm1-tripo-lod/prepare.mjs` uses glTF Transform and meshoptimizer
+offline. Install the pinned packages once. The conversion and tests then
+use local files only. Tested with Node.js 24.24 and pnpm 11.25.
+
+```sh
+pnpm --dir tools/dm1-tripo-lod install --frozen-lockfile --ignore-scripts
+node --test tools/dm1-tripo-lod/test.mjs
+mkdir -p .codex-scratch
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/reduced.glb 5000
+```
+
+Choose an unused output path. The command prints both file hashes, triangle
+counts, welded positions and material/texture counts. Pass the resulting
+GLB to the Python importer with `--weld-seams`. No Node dependencies are
+needed to build or run the game.
+
+This optional pass accepts a single static indexed triangle primitive with
+embedded resources, including `EXT_meshopt_compression` and
+`KHR_mesh_quantization`. It decodes and dequantizes the data, welds exact
+duplicates and fits a budget of 1–5,461 triangles (default 5,000).
+The simplifier considers normals, UVs and vertex colors while allowing
+collapses across atlas seams and pruning small components. It retains
+material bindings and original texture images. Review the result for
+texture distortion or missing geometry. Lower the target when the result
+exceeds 4,096 welded positions. Geometry-only exports have no PBR maps or
+colors to recover. The downstream native shading limitations still apply.
+
+Static 4K Tripo exports can include two unused optional declarations,
+`KHR_materials_volume` and `FB_ngon_encoding`. The loader accepts these
+only when the file contains no corresponding payload or requirement.
+glTF Transform may log the missing optional extensions in this case.
+The prepass discards a malformed VEC3 tangent placeholder only if every
+component is zero or NaN. Nonempty malformed tangent streams are rejected.
+Input limits are 256 MiB, four million vertices and six million triangles.
+
+## Swamp Slime (ID 1)
+
+The private realistic Tripo export contains a squat 4,830,664-triangle
+slime with SHA-256
+`710bca67be10a7792deeafdf0ad3f6132350ace29e62e1ee2d4a7f0472ee7522`.
+The [PC34 reference](greatstone_graphics_reference.md) identifies the
+64×66 G588 front and 64×69 G589 attack. Five cyan siphons hang beneath a
+green hood. During the attack, both outer tips curl upward and the middle
+strand reaches forward. The right tip extends into the three extra rows.
+The renderer fits both poses to the rest width, keeping the flared amber
+foot and hood at the same scale.
+
+Set `FULL_GLB` to the realistic study. Rebuild the import after changes to
+the mantle bake in `assets-v2/creatures/modern3d/bob/01-swamp-slime.pipe` or
+the articulated parts in `assets-v2/creatures/modern3d/bob/details/01-swamp-slime.pipe`.
+The importer evaluates the latter directly in Bob 1.3.1.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/slime.glb 3000
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/slime.glb \
+  src/engine/dm1_modern_tripo_swamp_slime.inc --creature 1 --weld-seams \
+  --swamp-slime --bake-normal-maps --check
+```
+
+The reduced GLB has SHA-256
+`b6ac2ca44cae88461f5c75f2f1875e581a28f0891a374177e82401416a127148`.
+The hash-guarded fit drops an opposing pair of duplicate faces, relaxes the
+closed hull four times, and matches Bob's mantle in overlapping height bands.
+The importer transforms the sampled Tripo normals and seats red spores on
+the foot and hood. Five Bob spline tubes carry separate attack positions
+and normals. Blue recesses, reflective drops and a scalloped lip join the
+siphons to the Tripo mantle. Bob measured 5,446 faces, 2,793 vertices and
+35 closed components at rest, on attack and at both gait extremes. The
+profile and rear are interpretations of the front and attack images. The
+material approximates wet opaque gel.
+
+On map 4 the D1 renderer maps G588 index 10 to deep blue (14).
+Modern uses the cool grooves in the Tripo mantle and the undersides of
+the five Bob siphons for the darker blue. The rest normals keep the
+markings attached when the tips curl upward in G589.
+
+## Realistic Giggler (ID 2)
+
+The DM1 Giggler uses a textured, text-guided Tripo export with 4K maps,
+4,876,418 original triangles and SHA-256
+`0a8bbe513af127ae19a628f931182429bfdf37cb42b0ff53dc90384b201f6a12`.
+Set `FULL_GLB` to that private export. Use the Node dependencies above and
+the Python dependencies below. Run once with a fresh intermediate path.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/giggler.glb 5400
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/giggler.glb \
+  src/engine/dm1_modern_tripo_giggler.inc --creature 2 --weld-seams \
+  --realistic-giggler --bake-normal-maps --check
+```
+
+The intermediate GLB has 5,388 triangles and SHA-256
+`5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4`.
+The reduced study contains 5,388 triangles and 2,677 welded positions.
+The importer removes 13 pairs of reversed duplicate faces and collapses
+four pinched edges. The resulting mesh has 5,346 triangles and 2,667
+positions. Bob 1.3.1 found it watertight at rest, at both stride limits
+and on attack.
+
+The [Greatstone PC 3.4 comparison](greatstone_graphics_reference.md)
+identifies the front as G590. Locally decoded G590–G592 show a raised
+blue hand, opposite high elbow, green running legs and a brown body.
+Bob 1.3.1 on PATH is required to evaluate
+`assets-v2/creatures/modern3d/bob/details/02-giggler.pipe` during import.
+The guides fit the Tripo arms and alternate the feet with the existing
+gait. G590 repeats on attack, with a reduced forward motion in Modern.
+The detailed face, ears and clothing remain features of the Tripo
+interpretation. The arms hold their asymmetrical pose during the stride.
+
+The 256×256 contrast map uses the original Tripo atlas. It occupies the
+green channel of the same GL layer as the Mummy's linen. Long UV edges
+cross unrelated atlas islands after simplification. Both renderers retain
+the baked corner colors alone on those faces. The roughness, metallic and
+limb color samples remain independent of this multiplier.
+
+On map 9, G590 uses 171 cyan samples (4) and 150 blue samples (14).
+G591 and G592 retain both tones. Modern shades the blue skin beyond
+Bob’s shoulder guides using the angle between the camera ray and the
+posed surface normal. The smooth boundary between the two colors is an
+interpretation of the original pixels.
+
+The earlier four-view and single-view Giggler studies are not registered.
+The earlier four-view conversion option is retained for reproducing that
+study against its original reduced GLB.
+
+## Realistic Wizard Eye (ID 3)
+
+The private Tripo export contains a textured central globe with 4,999,090
+triangles and SHA-256
+`129113351692816ce89c5e561c49ef343ad5df0df7b139d82cce74380d94ac15`.
+Set `FULL_GLB` to that file and use a fresh intermediate path.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/wizard-eye.glb 3300
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/wizard-eye.glb \
+  src/engine/dm1_modern_tripo_wizard_eye.inc --creature 3 --weld-seams \
+  --wizard-eye --bake-normal-maps --check
+```
+
+The intermediate GLB has SHA-256
+`e04ada73fb7fd414729368323192ddb0dc7e964f3e1c748f1406d6ac823e0e8a`.
+The reducer leaves a closed 3,300-triangle globe. The importer rotates
+the sculpt to +Z, softens the sharp scales and fits a convex cornea.
+The [PC34 reference](greatstone_graphics_reference.md) identifies only a
+front (G594) and attack (G595). Both show an asymmetric crown of ten small
+eyes, cream and gold highlights, a turquoise hide and a central eye.
+The depth and rear are interpretations of those views and the Tripo study.
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/03-wizard-eye.pipe`
+at import time. It contributes 2,140 triangles of curved stalks, sockets,
+pupils and a glint. The pupils look sideways with the gait. G595 draws
+the crown inward, rounds the central pupil and changes its gray iris to
+red. The native table includes attack deltas for position and normal.
+The original seven-stalk Bob study is retained as a fallback.
+
+G595 mixes brown (5) with red (8) around the round black pupil.
+Rows 36–41 show brown beside the pupil and more red farther out.
+The Modern blend follows the elliptical radius of the cornea in
+rest coordinates. The width of this inner ring is inferred. The
+pupil and white reflection remain separate Bob parts.
+
+G594 and G595 have 360 and 347 gold samples (11) respectively. The
+renderers place gold along the raised sides of the Bob stalks and on
+bright scales around the iris. A height correction accounts for the
+brighter brow in the Tripo texture. The pattern remains attached to
+the surface as the stalks curl inward.
+
+Both renderers sample a 256×256 radial iris pattern on the cornea. This
+map occupies the alpha channel of the existing GL contrast layer. The
+rear projects to its neutral margin and triangles crossing the rear pole
+use their baked corner colors. Source visibility still uses the separate
+sprite layer. Bob verified all 33 components of the 2,786-vertex,
+5,440-triangle mesh as closed at rest, on attack and at both gait extremes.
+
+## Ruster (ID 5)
+
+The private G600-guided Tripo export has SHA-256
+`7cdc16529ad1a5f2c891860cb93de1b2b133b75ba40f1a09723da58a249a3cf7`.
+Its 4,490 triangles include a fused ground shadow and 18 open edges.
+The G601 profile shows a much longer body than the single-view study.
+The importer selects 403 raised carapace samples and transfers their depth,
+UVs, color, roughness and metallic values to the curved Bob shell and
+armor plates. Bob forms nine staggered rows of ten overlapping scales,
+a low brow over the eyes and a second ridge along the forked tail.
+The importer measures height from Bob's tilted shell to distinguish the
+silver crests from cyan rims and the darker seams below. The finished mesh
+uses Bob topology throughout. The importer and runtime recalculate normals
+on the plated surface as it moves.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$RUSTER_GLB" \
+  src/engine/dm1_modern_tripo_ruster.inc --creature 5 --ruster \
+  --weld-seams --average-seam-colors --check
+```
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/05-ruster.pipe`
+at rest and at both gait extremes. Each step raises three alternating
+feet, moving both hooked claws on each foot with their legs and swaying
+the green feelers and blue fork. G600 repeats on attack, so the existing forward lunge remains.
+The front and rear frames measure 48 by 49 pixels and the profile 80 by
+49. Both renderers use their shared height to preserve the long body.
+
+Bob reports 162 closed components, 3,048 vertices and 5,448 triangles
+at rest, at both stride extremes and on attack. The mottling on the
+sides and back reuses the frontal sample patch. Fine texture and the
+individual joints are interpretations of G600 through G602.
+
+On map 8, G600 maps all 455 samples of index 9 to cyan (4).
+G600–602 show the color along the rust legs and tail. Modern estimates
+the edge from the angle between the camera ray and the posed Bob normal.
+The knee plates and spurs keep the sampled relief and use a rust center.
+The gold claws, blue fork and overlapping back scales retain their colors.
+
+## Screamer (ID 6)
+
+The private G603-guided Tripo export has SHA-256
+`6ef3234a7532627b946b01c589796c2409dfb56be4f219b824b950bfdfe75b72`.
+It has 2,613,343 positions, 4,997,884 triangles and no animation.
+The green crown, cyan islands, yellow collar and brown root fan agree
+with the PC34 image along the X axis. The side profile has a flat,
+almost rectangular crown. Keep the rounded Bob volume and the G604
+root sweep. Use this model's own sampling path with the pinned Node
+dependencies from the preparation section.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$FULL_GLB" \
+  src/engine/dm1_modern_tripo_screamer.inc --creature 6 --screamer --check
+```
+
+Omit `--check` to regenerate the table. The importer and meshopt sampler
+check the reviewed hash before decoding. The sampler reads every 29th
+position and UV without expanding the index buffer. The importer
+matches four nearby samples at each Bob vertex, separating the yellow
+stalks from the bark and green foliage. Each of the 77 crown rosettes
+moves as a unit toward the sampled surface, by at most 0.0181 units
+along either horizontal axis. Depth restoration is inferred from the
+Bob volume. The table stores the adjusted linear RGB, roughness,
+metallic response and crown offsets. The shader keeps its existing
+animated flecks and bark relief. The Tripo normal texture is unused.
+
+## Rockpile (ID 7)
+
+The existing PC34-guided Tripo export of G605 has 4,500 triangles and
+SHA-256 `1df2fad58d4d6c01d55d9b5afba3e017255216e2209c8d171688832703536ae5`.
+Use the original private GLB directly. This fit also requires Bob 1.3.1 on
+`PATH` to evaluate `assets-v2/creatures/modern3d/bob/details/07-rockpile.pipe`
+at rest and on attack.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$ROCKPILE_GLB" \
+  src/engine/dm1_modern_tripo_rockpile.inc --creature 7 --rockpile \
+  --weld-seams --average-seam-colors --smooth 10 --keep-largest \
+  --bake-normal-maps --check
+```
+
+The importer welds and smooths the 4,486-triangle connected hull, reduces
+it to a target of 2,250 triangles and removes paired faces and pinches.
+This leaves a closed 2,224-triangle core. Install the pinned reduction
+dependencies below even though this preset takes no `--triangles` argument.
+
+Bob adds 29 individually shaped stones, a splintered timber, an eye under
+the wood and eight red arcs. The stones sample gray regions of the original
+Tripo surface for color, roughness and metallic values. Each stone has
+baked contact shading and its own grain orientation. When mesh detail is
+enabled, both renderers reuse the built-in wall material's mineral grain.
+They skip this step for a custom wall texture.
+
+For the 29 Bob stones, both renderers blend the normal of the posed
+triangle with the original vertex normal. This keeps the broad planes
+visible while softening the bevels. The blend is inferred from G605
+and G606. The core, timber, eye and lightning retain their own normals.
+
+During G606 the front stones part and darken, the timber turns to the
+opposite diagonal and the eye and bolts emerge. The position and normal
+deltas for the Bob parts use units of 1/8192. G606 grows to 64 rows from
+G605's 43. The rubble scales by 43/64 vertically and keeps the resting
+horizontal scale so the longer bolts have room above it.
+
+Bob reports 52 closed components for the combined 2,704-vertex,
+5,200-triangle model in both poses. The original resting views repeat
+G605, so side and rear anatomy are inferred. Some stone edges and bark
+splinters remain angular in close-up.
+
+## Ghost (ID 8)
+
+The private G607-guided Tripo export has SHA-256
+`3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da`.
+The original sprite leaves the torso open between a dotted green outline
+and red eyes. Seven disconnected hand fragments in the 4,496-triangle
+Tripo study flatten into loops when raised. The importer replaces those
+676 triangles with articulated fingers, retaining the eyes and the long
+trails around the open shroud. It uses averaged atlas color and one PBR
+sample per welded vertex. Gaps in the geometry keep the torso transparent.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
+  src/engine/dm1_modern_tripo_ghost.inc --creature 8 --ghost \
+  --weld-seams --average-seam-colors --smooth 5 --bake-normal-maps --check
+```
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/08-ghost.pipe`
+at rest and on attack. Its hood, wisps, arms, eight hooked fingers and
+tapered mouth add 1,624 triangles. G608 raises the hands above the hood,
+lowers the eyes, opens the green mouth and curls the tail to the right.
+The runtime applies signed offsets in Bob units and recalculates geometric
+normals during the strike. Both renderers keep the resting horizontal
+scale. The lower wisps drift as the creature moves. The displacement and
+its slope go to zero at the waist so the hood and eyes remain unaffected.
+
+G607 and G608 each use index 11 for one yellow pixel per red eye.
+The 20 Tripo eye highlight vertices and the Bob mouth share material
+slot 3. Only the highlights among the first 1,946 vertices emit yellow.
+The remaining 852 vertices come from Bob and retain their green shading.
+If the import order changes, update the boundary in
+`dm1_creature_vertex_material` and check both poses in darkness.
+
+Bob reports 40 closed components across 2,798 vertices and 5,444
+triangles at rest, on attack and at both gait extremes. G607 repeats for
+all resting views. Side and back depth are interpretations, and the fine
+disconnected wisps can break into dots at a distance.
+
+## Stone Golem (ID 9)
+
+The original [Stone Golem study](../../assets-v2/creatures/modern3d/stone-golem-blender/README.md)
+provides the head, spine, limbs and club. The [Bob scene](../../assets-v2/creatures/modern3d/bob/09-stone-golem.pipe)
+joins the hips, chest and neck with one shell. G609 holds the
+club in both hands across the chest. The forearms drop together in
+G612. The left fist and the club share a pivot through the strike.
+Bob poses the sculpt's thighs, shins and feet separately. The Golem
+shifts its weight onto a bent knee and turns the trailing foot outward.
+The reduced cranium leaves the small white eyes recessed in the brow.
+Both rasterizers use the Golem's lateral extent to keep the shoulders
+at a consistent scale as the club swings forward.
+
+The private G609-guided Tripo export has SHA-256
+`becbbd5e1f612971d1f2bd18bc66f40868827743194c476d2d6f9e9ae4f2ec44`.
+The study includes a fused floor shadow. The importer samples the visible
+stone above that shadow and stores three bytes of brightness, roughness
+and metallic data per Bob vertex. The sockets and white eyes retain their
+own material slots. The sides and back reuse the frontal stone texture.
+Both renderers overlay mineral grain from the built-in wall on the body
+and club. Rest coordinates keep the detail attached through the strike.
+
+G609 and G612 show a dark area beneath the forearms. Modern approximates
+this local shadow on the torso from the height of the clasped hands in
+the two Bob poses. The inner thighs and shins darken toward the narrow gap
+seen in G611. Only body stone receives this shading. The club, crest,
+sockets and eyes keep their existing materials.
+
+```sh
+python3 tools/bake_dm1_bob_creatures.py --check
+python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
+  src/engine/dm1_modern_tripo_stone_golem.inc --creature 9 --stone-golem \
+  --weld-seams --average-seam-colors --check
+```
+
+Regenerate in this order after changing the Pipe scene. The finish records
+a hash of the Golem rest coordinates because sample order follows the Bob
+bake. Bob verified 101 closed components across 2,929 vertices and 5,454
+triangles at rest, on attack and at both gait extremes. G609–G612
+constrain the silhouette. Joint depth and intermediate poses are inferred,
+and the sculpt retains angular stone plates.
+
+## Mummy (ID 10) and Python setup
+
+The Mummy retains the 4,484 triangles and 2,222 welded positions of the
+realistic Tripo study. Its local GLB has SHA-256
+`78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
+The original G613–G616 views guide its pale linen, dark sockets, forward
+reach, split stance and raised hands. The importer blends three relaxation
+passes with the original surface to soften the angular folds. A 256×256
+single-channel contrast map derived from the Tripo atlas follows the
+original corner UVs. CPU and GL apply it over the sampled vertex colors.
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/10-mummy.pipe`
+to position the shoulders, elbows and wrists. The importer bakes the two
+arm poses and their normal changes. The existing gait and a reduced forward
+lunge still move the full body. This is a fixed split stance with upper-body
+animation. The legs do not alternate as in a full walking rig. Bob reported
+watertight rest and strike meshes. The comparison used controlled native
+renderer views, including a four-member overlap, outside the campaign.
+
+G613 has two black pixels at columns 33–34 on row 14 below the eye
+sockets. G616 extends the opening to row 13. The renderer shades the
+lower wrap using resting coordinates on both sides of UV seams. The
+shape in profile and the shading between poses are inferred. This
+changes the linen color without adding a hole to the mesh.
+
+The tested environment uses Python 3.14 on Linux. SciPy and fast-simplification
+are needed for triangle reduction, including the Rockpile preset.
+
+```sh
+python3 -m venv .codex-scratch/import-env
+. .codex-scratch/import-env/bin/activate
+python3 -m pip install numpy==2.4.6 Pillow==12.3.0
+python3 -m pip install scipy==1.17.1 fast-simplification==0.2.0
+python3 tools/import_dm1_tripo_glb.py "$GLB" src/engine/dm1_modern_tripo_mummy.inc \
+  --creature 10 --weld-seams --bake-normal-maps --realistic-mummy --check
+python3 tests/test_import_dm1_tripo_glb.py
+```
+
+Omit `--check` to regenerate the file. A plain conversion preserves indexed
+geometry. `--weld-seams` merges only identical positions in each primitive.
+A second index stream preserves the corner normals, UVs and surface samples,
+including discontinuities. Try this before requesting any reduction.
+
+The earlier PC34-guided Mummy study used two optional adjustments, disabled by default.
+
+- `--smooth 2` relaxes coincident vertices together, moving 40% toward
+  the mean of their neighbors per pass, recomputing area-weighted normals.
+  Every edge must belong to two faces. Displacement is capped at 3% of the
+  original primitive height before normalization. Local backtracking keeps
+  projected face area above 10% of the original and prevents winding flips.
+  Two passes reduce the blocky ridges while retaining more arm width than
+  five or nine passes. Private orthographic clay comparisons, normalized
+  to 256 px silhouette height, gave front intersection-over-union of 0.921
+  after two passes and 0.871 after five. Some sharp bandage edges remain,
+  and the side pose still diverges visibly from the source.
+- `--average-seam-colors` averages linear RGB samples at welded positions
+  to reduce black patches between adjacent atlas fragments. The original UVs,
+  roughness and metallic samples remain independent. This can blur intended
+  color boundaries on other assets.
+
+Two additional switches support evaluating problematic static exports.
+
+- `--keep-largest` keeps the connected group with the most triangles per
+  primitive before reduction. Exact positions connect across atlas seams.
+  The earliest source face breaks ties. Separate props, eyes and other
+  intentional details can disappear. A cast shadow attached to the main
+  body remains connected and requires a different source export.
+- `--fit-bob-depth` reads `src/engine/dm1_modern_creature_bob.inc` for the
+  matching rest-pose depth-to-height ratio. It rescales only the Z coordinate,
+  adjusting vertex and corner normals by the inverse transpose. The front
+  orthographic silhouette is unchanged. Check side and back views carefully.
+  Scaling cannot reconstruct missing anatomy or recover a flat extrusion.
+
+Neither switch is used in the registered Mummy. On the earlier study, the filter removed 16
+detached triangles from that sample with little visible change. A separate
+single-view Giggler study still had a solid shadow attached to the leg and a poor side
+profile after both operations, so it remains outside the catalog.
+
+For larger sources, use a smaller retopologized Tripo export or explicitly
+request a lossy triangle target,
+for example `--triangles 4000`. Reduction operates per primitive, regenerates
+normals and transfers UVs and colors from the nearest original vertex.
+Check the silhouette and texture seams after reduction. Lower the budget if
+it cannot satisfy the 4,096 vertex and 16,384 index limits.
+
+Before enabling a reviewed model, include the generated table in
+`src/engine/dm1_modern_creature_mesh.c` and add its address to the matching
+PC34 slot in `imports`, for example `[10]=&dm1_tripo_10_import`. Verify
+`test_dm1_modern_creature_mesh`, `test_dm1_modern_creature_catalog` and
+the CPU and GL variants of `test_dm1_modern_creature_render`. Review the
+actual in-engine result at several orientations. A successful import alone
+does not establish PC34 visual fidelity.
+
+## Black Flame (ID 11)
+
+The private PC34-guided Tripo export of G617 has SHA-256
+`1d61f32973e8dc01058054579fc3c22f485f0354785149cf65991543e2b51229`.
+The 4,488-triangle source has one connected shell and two detached tips.
+The importer keeps the tips intact and passes the shell to Bob as a
+temporary Z-up OBJ. The `core()` function in
+`assets-v2/creatures/modern3d/bob/details/11-black-flame.pipe`
+reduces that shell from 4,348 to 2,520 triangles. Nine curling flames,
+eighteen side branches, fifteen coals and six sparks use the remaining
+space. Rebuild directly from the original GLB with Bob 1.3.1 on `PATH`.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$BLACK_FLAME_GLB" \
+  src/engine/dm1_modern_tripo_black_flame.inc --creature 11 --black-flame \
+  --weld-seams --average-seam-colors --smooth 10 --bake-normal-maps --check
+```
+
+The reduced shell takes color, UV and PBR values from the nearest
+welded sample on the connected body. It blends geometric and sampled
+normals. In G618 the taller attack frame lifts the central plume while
+signed vertex offsets spread the branches and send the sparks upward.
+Both renderers apply the same rising ripple to the upper forks, with a
+moving red peak along each amber seam. The exposed edges beneath the
+charred coals glow at a slower rate throughout both poses.
+
+Index 12 traces grey seams over the black branches in G617 (387
+of 2,023 visible pixels) and G618 (293 of 3,743). After the 1,310
+Tripo vertices, each of Bob's nine sheets has eleven six-point rings.
+The eighteen branches have six rings each. One edge per ring carries
+the ash streak on unlit soot. The intensity and falloff are inferred.
+Changing the ring order requires checking the vertex range in
+`dm1_creature_vertex_material` against the generated mesh.
+
+Bob reports 51 closed components, 2,804 vertices and 5,456 triangles at
+rest, during the strike and at both gait extremes. The original resting
+views repeat G617, so the profile and
+back are inferred. This is an opaque emissive mesh with visible facets
+at close range. It does not cast light onto nearby walls.
+
+## Scope and limitations
+
+The optional `--bake-normal-maps` samples the embedded tangent-space normal
+texture into the imported vertex and split-corner normals. The texture's scale
+is applied in a UV-derived tangent frame, including mirrored UVs. Vertices
+without a usable UV frame retain their geometric normals. This is a coarse
+approximation at the mesh resolution, and does not provide per-pixel normal
+sampling. Compare runtime lighting before enabling it for a model.
+
+- The active glTF scene supplies hierarchy, transforms and instances.
+  Coordinates are Y-up, +Z forward. The importer centers horizontal bounds,
+  grounds the lowest vertex and uniformly normalizes height to 1.8.
+- For the generic importer use uncompressed triangle meshes with embedded geometry and PNG or JPEG
+  base color and metallic-roughness textures. The importer rejects external
+  resources, required extensions including meshopt and Draco, sparse
+  accessors, morph targets, animation, skinning, transparency and more than
+  four active materials. Input size is capped at 256 MiB. The triangle and
+  vertex limits still apply even with `--triangles`.
+- At each UV the importer samples the base color texture in sRGB, converts
+  to linear RGB and multiplies by the vertex and material colors. It reads
+  roughness from green and metallic from blue as linear data. Nearest texels
+  and interpolation across triangle corners approximate the original maps.
+  The source texture images are not shipped. Normal maps are sampled only
+  with `--bake-normal-maps`. Emissive and occlusion maps are not imported.
+  Vertex normals, constant emissive
+  factors and the engine's detail shading remain available.
+- Both renderers share the same sampled surface and geometry. Registered
+  models use a ground-anchored affine fit to the existing Bob gait and
+  strike displacements. This transfers sway and lunge to a different
+  topology. It does not reproduce joint articulation or create a rig.
+  Unregistered models continue to use their full Bob poses.
+
+### Pain Rat reference (ID 4)
+
+The [Greatstone PC 3.4 graphics index](http://greatstone.free.fr/dm/db_data/dm_pc_34/graphics.dat/graphics.dat.html)
+identifies G596 front, G597 profile, G598 back and G599 attack. The original
+views guided the muzzle, claws, red shoulder and flank marks and the raised,
+sideways bite. The 112×64 profile spans a longer body than the three 64×64
+frames. Both renderers use their common height to keep the body scale stable.
+
+Set `FULL_GLB` to the private 4,926,774-triangle realistic Tripo study with
+SHA-256 `7ea2e59b64d46e6c1ceab79763bc46a487593c3475034a32da88bb0b5a23f9c1`.
+Use the pinned Node and Python dependencies and Bob 1.3.1.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/pain-rat.glb 5000
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/pain-rat.glb \
+  src/engine/dm1_modern_tripo_pain_rat.inc --creature 4 --weld-seams \
+  --pain-rat --bake-normal-maps --check
+```
+
+The importer verifies the reduced GLB hash, removes paired faces, collapses
+three pinched edges and turns the 4,930 remaining triangles from −X to +Z.
+Two partial smoothing passes soften the fur. The coat combines baked
+normal samples, cool underfur, warm hackles and a 256×256 contrast map.
+The GL path uses the spare blue channel of the existing atlas layer.
+Triangles spanning distant UV islands retain their sampled corner colors.
+
+`assets-v2/creatures/modern3d/bob/details/04-pain-rat.pipe` defines the
+eyes, whiskers, nose, claws and moving jaws. Four Bob markers carry the
+same turn into the Tripo skull and blend it through the neck. Bob verified
+24 closed components and 5,454 triangles in the 2,776-vertex native mesh
+at rest, on attack and at both gait extremes. The coat remains a modeled
+surface with baked detail. The legs retain the ground-anchored body sway.
+
+G597 and G598 show dark bands around the pale tail. Both renderers
+estimate their spacing from the curl of the tail in the rest pose.
+The bands cross fur atlas seams and fade at a distance. Their exact
+number and spacing follow the modeled curve.

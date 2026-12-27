@@ -1,0 +1,200 @@
+/* Export a native indexed viewport from an authenticated local F31 save.
+ * This is a parity diagnostic. It does not advance the source game clock. */
+#include "csb_v1_boot.h"
+#include "csb_v1_fmtowns_game.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_fmtowns_stairs.h"
+#include "csb_v1_inscription_presentation.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct GraphicCache {
+    CSB_V1_BootProfile *profile;
+    uint8_t *pixels[700];
+    int width[700], height[700];
+    int unsupported;
+} GraphicCache;
+
+/* The diagnostic does not bind the live M11 inscription or alcove renderers.
+ * Reject those frames instead of silently exporting incomplete images. */
+static void unsupported_inscription(void *user, uint8_t *pixels,
+                                    int stride, int width, int height)
+{
+    (void)pixels; (void)stride; (void)width; (void)height;
+    ((GraphicCache *)user)->unsupported = 1;
+}
+
+static void unsupported_alcove(void *user, int wall, int x, int y,
+                               uint8_t *pixels, int stride)
+{
+    (void)wall; (void)x; (void)y; (void)pixels; (void)stride;
+    ((GraphicCache *)user)->unsupported = 1;
+}
+
+static int graphic(void *user, int index, const uint8_t **out, int *width, int *height)
+{
+    GraphicCache *cache = user;
+    CSB_V1_DungeonData *dungeon = cache->profile->runtime.dungeon_handle;
+    int level = cache->profile->runtime.current_level;
+    int floor_set = dungeon->map_floor_set[level];
+    int wall_set = dungeon->map_wall_set[level];
+    unsigned native;
+    /* F31 G0078/G0086 source families select the floor, ceiling and
+     * forty-entry wall set for the loaded map. */
+    if (floor_set < 0 || floor_set > 15 || wall_set < 0 || wall_set > 15) return 0;
+    if (index == -1) native = 78u + (unsigned)floor_set * 2u;
+    else if (index == -2) native = 79u + (unsigned)floor_set * 2u;
+    else if (index >= 86 && index <= 92)
+        native = 86u + (unsigned)wall_set * 40u + (unsigned)(index - 86);
+    else if (index >= 93 && index <= 107)
+        native = 93u + (unsigned)wall_set * 40u + (unsigned)(index - 93);
+    else if (index >= 108 && index < 126) {
+        if (!csb_v1_fmtowns_stairs_graphic_index(wall_set, index, &native)) return 0;
+    } else if ((index >= 126 && index < 258) || index == 41 ||
+               (index >= 49 && index <= 77) || (index >= 259 && index <= 453) ||
+               index == 26) native = (unsigned)index;
+    else return 0;
+    if (native >= 700) return 0;
+    if (!cache->pixels[native]) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        uint8_t *pixels = malloc(224u * 136u);
+        if (!pixels || !csb_v1_fmtowns_graphics_decode_item(
+                cache->profile->fmtowns_graphics_bytes,
+                cache->profile->fmtowns_graphics_size, native,
+                pixels, 224u * 136u, &receipt)) {
+            free(pixels);
+            return 0;
+        }
+        cache->pixels[native] = pixels;
+        cache->width[native] = receipt.width;
+        cache->height[native] = receipt.height;
+    }
+    *out = cache->pixels[native];
+    *width = cache->width[native];
+    *height = cache->height[native];
+    return 1;
+}
+
+static int geometry(void *user, int index, int zone, int width, int height,
+                    int *x, int *y)
+{
+    GraphicCache *cache = user;
+    return csb_v1_fmtowns_media720_floorpit_layout_origin(
+        cache->profile->fmtowns_layout696_bytes,
+        cache->profile->fmtowns_layout696_size, index, zone, width, height, x, y);
+}
+
+/* F0107 draws C026 after the D1C ornament. Readable inscriptions return
+ * before this overlay, matching the live M11 presentation boundary. */
+static void front_portrait(void *user, uint8_t *pixels, int stride,
+                           int width, int height)
+{
+    GraphicCache *cache = user;
+    CSB_V1_VisibleInscriptionReceipt inscription;
+    const uint8_t *atlas;
+    int atlas_width, atlas_height;
+    int index;
+    if (csb_v1_visible_front_inscription_receipt(&cache->profile->runtime, &inscription))
+        return;
+    index = csb_v1_fmtowns_front_wall_portrait_index(&cache->profile->runtime);
+    if (index < 0 || index >= 24) return;
+    if (!graphic(cache, 26, &atlas, &atlas_width, &atlas_height)) {
+        cache->unsupported = 1;
+        return;
+    }
+    if (!csb_v1_fmtowns_f0107_wall_portrait_blit(
+        cache->profile->fmtowns_layout696_bytes,
+        cache->profile->fmtowns_layout696_size, index,
+        atlas, atlas_width, atlas_height, atlas_width, pixels, width, height, stride))
+        cache->unsupported = 1;
+}
+
+static int parse_coordinate(const char *text, int maximum)
+{
+    char *end;
+    long value = strtol(text, &end, 10);
+    return text[0] && !*end && value >= 0 && value <= maximum ? (int)value : -1;
+}
+
+int main(int argc, char **argv)
+{
+    CSB_V1_BootStartupLaunch_PC34 launch = {0};
+    CSB_V1_FmtownsGameHandoffReceipt game = {0};
+    CSB_V1_FmtownsUserSaveReceipt receipt = {0};
+    CSB_V1_FmtownsStartupState *state = calloc(1, sizeof(*state));
+    CSB_V1_ViewportRuntimeDrawerBinding binding = {0};
+    GraphicCache cache = {0};
+    CSB_V1_VariantId variant;
+    CSB_V1_FmtownsSwitchLanguage language;
+    CSB_V1_BootProfile *profile;
+    CSB_V1_DungeonData *dungeon;
+    uint8_t frame[320 * 200] = {0};
+    int vx, vy, result = 1;
+    FILE *output = NULL;
+    if ((argc != 5 && argc != 8) ||
+        (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE OUTPUT [X Y DIR]\n", argv[0]);
+        free(state);
+        return 2;
+    }
+    variant = !strcmp(argv[1], "en") ? CSB_V1_VARIANT_FMTOWNS_EN : CSB_V1_VARIANT_FMTOWNS_JA;
+    language = !strcmp(argv[1], "en") ? CSB_FMTOWNS_SWITCH_ENGLISH : CSB_FMTOWNS_SWITCH_JAPANESE;
+    if (!state || !csb_v1_boot_startup_launch_alloc_with_variant_pc34(
+            argv[2], NULL, NULL, NULL, NULL, variant, &launch)) goto done;
+    profile = launch.profile;
+    if (!csb_v1_boot_bind_fmtowns_switch_language(profile, variant) ||
+        !csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
+        !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
+        !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
+        !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime)) goto done;
+    dungeon = profile->runtime.dungeon_handle;
+    if (!dungeon) goto done;
+    if (argc == 8) {
+        int x = parse_coordinate(argv[5], dungeon->level_widths[profile->runtime.current_level] - 1);
+        int y = parse_coordinate(argv[6], dungeon->level_heights[profile->runtime.current_level] - 1);
+        int dir = parse_coordinate(argv[7], 3);
+        if (x < 0 || y < 0 || dir < 0 ||
+            csb_v1_dungeon_get_square_type(dungeon, profile->runtime.current_level, x, y) == 0)
+            goto done;
+        profile->runtime.party_x = x;
+        profile->runtime.party_y = y;
+        profile->runtime.party_dir = dir;
+    }
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(profile->runtime.current_level);
+    cache.profile = profile;
+    binding.real_graphics_session = 1;
+    binding.graphic_provider_callback = graphic;
+    binding.graphic_provider_user_data = &cache;
+    binding.floor_pit_geometry_callback = geometry;
+    binding.floor_pit_geometry_user_data = &cache;
+    binding.front_wall_portrait_callback = front_portrait;
+    binding.front_wall_portrait_user_data = &cache;
+    binding.front_inscription_callback = unsupported_inscription;
+    binding.front_inscription_user_data = &cache;
+    binding.alcove_objects_callback = unsupported_alcove;
+    binding.alcove_objects_user_data = &cache;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    if (!csb_v1_boot_render_viewport_frame_pc34(profile, frame, 320, 200, &binding, NULL) ||
+        cache.unsupported)
+        goto done;
+    output = fopen(argv[4], "wbx");
+    if (!output) goto done;
+    for (int row = 0; row < 136; ++row)
+        if (fwrite(frame + (vy + row) * 320 + vx, 1, 224, output) != 224) goto done;
+    if (fclose(output) != 0) { output = NULL; goto done; }
+    output = NULL;
+    printf("level=%d x=%d y=%d direction=%d\n", profile->runtime.current_level,
+           profile->runtime.party_x, profile->runtime.party_y, profile->runtime.party_dir);
+    result = 0;
+done:
+    if (output) fclose(output);
+    for (int i = 0; i < 700; ++i) free(cache.pixels[i]);
+    if (state) csb_v1_fmtowns_game_startup_state_free(state);
+    free(state);
+    csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+    if (result) fprintf(stderr, "Could not render the authenticated F31 save viewport.\n");
+    return result;
+}

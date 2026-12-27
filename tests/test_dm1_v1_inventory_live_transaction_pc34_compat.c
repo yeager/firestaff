@@ -101,6 +101,30 @@ int main(void)
                 (rawPotion[3] & 0x7f) == DM1_CONSUMABLE_POTION_EMPTY_FLASK_PC34,
                 "potion use commits its real C08 type byte only after effects succeed");
 
+    /* DUNGEON.C G0237 rows 2-7 and 18-22 have no MOUTH bit.
+     * F0349 rejects them before changing the potion or champion. */
+    for (int type = 0; type <= 20; ++type) {
+        DM1ConsumableChampionPc34 before = champion;
+        unsigned char original[4];
+        int accepted;
+        rawPotion[3] = (unsigned char)type;
+        memcpy(original, rawPotion, sizeof(original));
+        memset(slots, 0xff, sizeof(slots));
+        slots[DM1_PC34_SLOT_ACTION_HAND] = potion;
+        ok &= check(dm1_v1_inventory_live_begin_pc34(&state, &things, slots),
+                    "potion fixture admitted to the hand");
+        accepted = dm1_v1_inventory_live_use_action_hand_pc34(
+            &state, &champion, NULL, 0, &useReceipt);
+        ok &= check(accepted == (type >= 6 && type <= 15),
+                    "mouth accepts only source MOUTH potion rows");
+        if (!accepted) {
+            ok &= check(!memcmp(original, rawPotion, sizeof(original)) &&
+                        !memcmp(&before, &champion, sizeof(before)) &&
+                        state.slots[DM1_PC34_SLOT_ACTION_HAND] == potion,
+                        "rejected potion remains unchanged");
+        }
+    }
+
     memset(slots, 0xff, sizeof(slots));
     slots[DM1_PC34_SLOT_ACTION_HAND] = scroll;
     ok &= check(dm1_v1_inventory_live_begin_pc34(&state, &things, slots) &&

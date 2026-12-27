@@ -1,0 +1,125 @@
+#include "csb_v22_shared_creature.h"
+#include "dm1_modern_creature_mesh.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    float *reference = malloc(capacity * sizeof(float));
+    uint8_t *texture = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    uint8_t palette[16][3] = {{0}};
+    const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
+    assert(vertices && reference && texture);
+    palette[3][0] = 27; palette[3][1] = 9;
+    palette[8][0] = 63;
+    palette[9][0] = 63; palette[9][1] = 45;
+    palette[10][0] = 54; palette[10][1] = 36; palette[10][2] = 27;
+    palette[11][0] = palette[11][1] = 63;
+    palette[1][0] = palette[1][1] = palette[1][2] = 27;
+    palette[2][0] = palette[2][1] = palette[2][2] = 36;
+    palette[5][0] = 36; palette[5][1] = 18;
+    palette[12][0] = palette[12][1] = palette[12][2] = 18;
+    palette[14][2] = 63;
+    palette[15][0] = palette[15][1] = palette[15][2] = 63;
+    for (unsigned t = 0; t < sizeof(types)/sizeof(types[0]); ++t) {
+        int type = types[t], count = 0, reference_count = 0;
+        assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity,
+                                              &reference_count));
+        assert(reference_count > 1000);
+        for (int direction = 0; direction < 4; ++direction)
+            for (int attack = 0; attack < 2; ++attack) {
+                assert(csb_v22_shared_creature_build(type, direction, attack,
+                    vertices, capacity, &count));
+                assert(count == reference_count && count % 3 == 0);
+                if (direction != 2 || attack)
+                    assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
+                for (int i = 0; i < count; ++i) {
+                    const float *v = vertices + i*8;
+                    for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+                    assert(v[1] >= -0.0001f && v[1] <= 1.10f);
+                    assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+                    float length = v[5]*v[5]+v[6]*v[6]+v[7]*v[7];
+                    assert(fabsf(length - 1) < 0.01f);
+                }
+            }
+        assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 1 || type == 8 || type == 11 || type == 20) {
+            float front_height = 0, attack_height = 0;
+            assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity, &count));
+            for (int i = 0; i < count; ++i)
+                front_height = fmaxf(front_height, reference[i*8+1]);
+            assert(csb_v22_shared_creature_build(type, 2, 1, vertices, capacity, &count));
+            for (int i = 0; i < count; ++i)
+                attack_height = fmaxf(attack_height, vertices[i*8+1]);
+            float ratio = attack_height / front_height;
+            float expected = type == 1 ? 67.0f/64.0f :
+                             type == 8 ? 93.0f/13.0f :
+                             type == 11 ? 99.0f/80.0f : 80.0f/26.0f;
+            /* The shared model's attack pose can also change its height.
+             * Account for that deformation before checking CSB's scale. */
+            DM1ModernCreatureMesh *mesh = malloc(sizeof(*mesh));
+            float native_height[2] = {0, 0};
+            assert(mesh);
+            for (int pose = 0; pose < 2; ++pose) {
+                assert(dm1_modern_creature_mesh_build_pose(type, 0, (float)pose, mesh));
+                for (unsigned i = 0; i < mesh->vertexCount; ++i)
+                    native_height[pose] = fmaxf(native_height[pose], mesh->vertices[i].y);
+            }
+            assert(native_height[0] > 0);
+            expected *= native_height[1] / native_height[0];
+            free(mesh);
+            assert(fabsf(ratio - expected) < 0.001f);
+        }
+        assert(!csb_v22_shared_creature_build(type, 0, 0, vertices, 1, &count));
+        assert(!csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+        assert(csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
+        if (type == 1) {
+            unsigned char low = 255, high = 0;
+            for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+                unsigned char value = texture[((size_t)y * 576u + x) * 4u];
+                if (value < low) low = value;
+                if (value > high) high = value;
+            }
+            assert(high > low + 10);
+        }
+        if (type == 0 || type == 24)
+            assert(texture[0] > 200 && texture[1] > 100 && texture[2] == 0);
+        int red_marks = 0;
+        for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+            size_t i = ((size_t)y * 576u + x) * 4u;
+            red_marks += texture[i] > 200 && texture[i+1] < 100;
+        }
+        if (type == 24) assert(red_marks > 100);
+        for (size_t i = 3; i < CSB_V22_SHARED_TEXTURE_BYTES; i += 4)
+            assert(texture[i] == 255);
+    }
+    int count = 0;
+    assert(!csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    unsigned sloped = 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        size_t i = ((size_t)y * 576u + x) * 4u;
+        if (x < 144) {
+            sloped += abs((int)texture[i] - 128) > 5;
+            assert(texture[i+3] >= 76 && texture[i+3] <= 118);
+        } else {
+            assert(texture[i] == 128 && texture[i+1] == 128 && texture[i+2] == 255);
+        }
+    }
+    assert(sloped > 10000);
+    assert(!csb_v22_shared_creature_build(27, 0, 0, vertices, capacity, &count));
+    assert(!csb_v22_shared_creature_texture(27, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    palette[0][0] = 64;
+    assert(!csb_v22_shared_creature_texture(0, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    free(texture);
+    free(reference);
+    free(vertices);
+    puts("CSB shared creature geometry, poses and F31 palette checks passed");
+    return 0;
+}

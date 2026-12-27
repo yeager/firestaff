@@ -275,7 +275,7 @@ run_direct_game_exit_case() {
             ;;
         dm2)
             archive=$dm2_archive
-            script='wait:1800,click:115:65,click:100:60,wait-game-runtime,key:escape,key:enter'
+            script='wait:1800,click:115:65,click:100:60,wait-game-runtime,back'
             ;;
         nexus)
             archive=
@@ -517,6 +517,8 @@ if { [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
     fi
     if [ "$sourcefile_game" = csb ]; then
         sourcefile_script="$sourcefile_script,enter"
+    elif [ "$sourcefile_game" = dm2 ]; then
+        sourcefile_script="$sourcefile_script,back,key:enter"
     else
         sourcefile_script="$sourcefile_script,key:escape,key:enter"
     fi
@@ -648,7 +650,7 @@ if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
     if { [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
          [ "$test_mode" = dm2-dos ]; } && [ -f "$dm2_dos_archive" ]; then
     run_return_to_menu_case dm2 pc \
-        'key:enter,key:enter,key:enter,wait:1800,key:enter,key:enter,wait-game-runtime,key:escape,key:enter' \
+        'key:enter,key:enter,key:enter,wait:1800,key:enter,key:enter,wait-game-runtime,back,key:enter' \
         120000 'startup-frame game=dm2 .*phase=dm2-runtime .*level-loaded=1' \
         'launch phase=game-handoff mode=menu game=dm2 platform=PC edition=pc-en source=.*/data/dm2/' \
         "$data_root" 320 200 dm2-dos
@@ -684,7 +686,7 @@ if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
     if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
        [ "$test_mode" = dm2-mouse-return ] || [ "$test_mode" = mouse-return ]; then
     run_return_to_menu_case dm2 auto \
-        'key:enter,key:enter,key:enter,wait:1800,click:115:65,click:100:60,wait:10,key:escape,click:110:109' \
+        'key:enter,key:enter,key:enter,wait:1800,click:115:65,click:100:60,wait:10,back,click:110:109' \
         60000 'startup-frame game=dm2 .*phase=dm2-runtime .*level-loaded=1' \
         'launch phase=game-handoff mode=menu game=dm2 platform=FM Towns edition=fmtowns-ja source=.*/data/dm2/' \
         "$data_root" 320 200 dm2-mouse-return

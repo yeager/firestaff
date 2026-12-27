@@ -1,0 +1,14 @@
+# Common garment construction. The width, hem, silhouette and gesture
+# are supplied by each scene. Folds follow the bias of the cloth.
+def drape(k) = k | scale(width,0.82,1) | deform(shear,axis=z,dir=x,factor=s*0.028)
+body_robe = drape(revolve([(0,0.039),(hem,0.039),(hem*0.861,0.281),(0.241,0.914),(0.303,1.261),(0.274,1.397),(0.125,1.472),(0,1.472)],segs=18))
+def pleat(d,j) = stem([(d*hem*j,-0.83*hem*sqrt(1-j*j),0.054),(d*hem*0.834*j,-0.702*hem*sqrt(1-j*j),0.319),(d*0.23*j,-0.817*0.23*sqrt(1-j*j),0.868),(d*0.294*j,-0.815*0.294*sqrt(1-j*j),1.29)],[0.047,0.04,0.029,0.021]) | deform(shear,axis=z,dir=x,factor=s*0.028)
+body_fold_la = pleat(1,0.187)
+body_fold_ra = pleat(-1,0.187)
+body_fold_lb = pleat(1,0.53)
+body_fold_rb = pleat(-1,0.53)
+body_fold_lc = pleat(1,0.843)
+body_fold_rc = pleat(-1,0.843)
+body_hood = egg(0,-0.019,1.583,0.213,0.206,0.258) | move(s*0.046,0,0)
+dark_face = egg(0,-0.174,1.572,0.147,0.078,0.171) | move(s*0.046,0,0)
+inst(stud(0.028,0.018,0.017),at=[(d*0.051+s*0.046,-0.246,1.603) for d in sides],name="light_eye")

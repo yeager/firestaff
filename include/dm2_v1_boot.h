@@ -2589,6 +2589,18 @@ int dm2_v1_boot_dialogue_open_panel_host_command(
     DM2_V1_BootProfile *profile,
     DM2_V1_DialogueOpenPanelHostCommand *out_command);
 
+/* Nonblocking source menu scan for SKW_0aaf_0067. Codes are source
+ * results, independent of the displayed one-based row ordinal. */
+typedef struct {
+    uint8_t count;
+    uint8_t code[20];
+    char text[20][128];
+} DM2_V1_SourceMenuPlan;
+int dm2_v1_boot_source_menu_plan(const DM2_V1_BootProfile *profile,
+                                 uint8_t menu, DM2_V1_SourceMenuPlan *out);
+/* End-game restart enters a fresh dungeon owner before GAME_LOAD. */
+int dm2_v1_boot_reset_defeated_session(DM2_V1_BootProfile *profile);
+
 /* skproject c_dialog.cpp/c_savegame.cpp receive the two rectangle IDs from
  * the original event queue.  This host receipt resolves only those supplied
  * IDs and the source row formula; it never substitutes a click layout. */

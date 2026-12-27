@@ -481,6 +481,61 @@ static int verify_native_f0115_frame_pixels(
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237 and DUNVIEW.C G0209 (MEDIA720) map 32
+ * object rows to the final 20 native graphics, immediately before G584.
+ * Check each mapping and the dimensions decoded from the I34E archive. */
+static int check_tail_items(M11_GameViewState *state)
+{
+    static const struct {
+        unsigned type, first, last, graphic, width, height;
+    } cases[] = {
+        {THING_TYPE_WEAPON, 43,43,564,32,14},
+        {THING_TYPE_JUNK,   36,36,565,25,10},
+        {THING_TYPE_POTION,  0, 5,566,16,18},
+        {THING_TYPE_POTION, 16,19,567,16,17},
+        {THING_TYPE_ARMOUR,  9, 9,568,61,18},
+        {THING_TYPE_ARMOUR, 12,12,568,61,18},
+        {THING_TYPE_ARMOUR, 19,20,568,61,18},
+        {THING_TYPE_JUNK,   34,34,569,30,23},
+        {THING_TYPE_JUNK,   33,33,570,21,24},
+        {THING_TYPE_JUNK,   45,45,571,32,15},
+        {THING_TYPE_JUNK,   46,46,572,16, 7},
+        {THING_TYPE_JUNK,   47,47,573,16,15},
+        {THING_TYPE_JUNK,   51,51,573,16,15},
+        {THING_TYPE_JUNK,   48,48,574,15, 9},
+        {THING_TYPE_JUNK,   25,25,575,23,14},
+        {THING_TYPE_JUNK,   49,49,576,15, 8},
+        {THING_TYPE_JUNK,   50,50,577,17, 9},
+        {THING_TYPE_JUNK,   42,42,578,15,13},
+        {THING_TYPE_POTION, 20,20,579,16,18},
+        {THING_TYPE_ARMOUR, 56,56,580,48,28},
+        {THING_TYPE_WEAPON, 45,45,581,73,13},
+        {THING_TYPE_JUNK,    7, 7,582, 9, 4},
+        {THING_TYPE_ARMOUR, 57,57,583,55,17}
+    };
+    unsigned checked = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const M11_AssetSlot *asset =
+            M11_AssetLoader_Load(&state->assetLoader, cases[i].graphic);
+        if (!asset || !asset->pixels || asset->width != cases[i].width ||
+            asset->height != cases[i].height) {
+            fprintf(stderr, "PC34 G%u native image mismatch\n", cases[i].graphic);
+            return 0;
+        }
+        for (unsigned sub = cases[i].first; sub <= cases[i].last; ++sub) {
+            unsigned actual = dm1_item_sprite_index(cases[i].type, sub);
+            if (actual != cases[i].graphic) {
+                fprintf(stderr, "PC34 item %u/%u expected G%u, got G%u\n",
+                        cases[i].type, sub, cases[i].graphic, actual);
+                return 0;
+            }
+            ++checked;
+        }
+    }
+    printf("PC34 G564-G583 verified %u object mappings\n", checked);
+    return checked == 32;
+}
+
 int main(void)
 {
     const char* dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
@@ -499,6 +554,10 @@ int main(void)
     if (!start_real_dm1_corpus(&state, dataDir) || !state.assetsAvailable) {
         M11_GameView_Shutdown(&state);
         fputs("configured PC34 corpus could not start\n", stderr);
+        return 1;
+    }
+    if (!check_tail_items(&state)) {
+        M11_GameView_Shutdown(&state);
         return 1;
     }
     state.presentationMode = M12_PRESENTATION_V1_ORIGINAL;

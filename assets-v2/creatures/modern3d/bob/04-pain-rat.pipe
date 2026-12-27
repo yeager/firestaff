@@ -1,0 +1,15 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.18)
+#lod dark_nose 260 eye|nose|gums
+#lod accent_teeth 170 incisor
+#lod accent_pinna 590 pinna|whisker
+#lod accent_tail 480 tail
+#lod body_leg_l 610 front L|hind R
+#lod body_leg_r 610 front R|hind L
+#lod body_rat 2300 .*
+body_rat = load("@body_rat.obj") | deform(shear,axis=z,dir=-y,factor=0.061*hit)
+dark_nose = load("@dark_nose.obj")
+accent_teeth = load("@accent_teeth.obj")
+accent_pinna = load("@accent_pinna.obj")
+accent_tail = load("@accent_tail.obj") | rot(0,0,18*s,origin=(0,0.66,0))
+body_leg_l = load("@body_leg_l.obj") | rot(s*13,0,0,origin=(0,0,0.54))
+body_leg_r = load("@body_leg_r.obj") | rot(-s*13,0,0,origin=(0,0,0.54))

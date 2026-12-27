@@ -5,6 +5,8 @@
 static int dm1_pc34_map5_three_iron_real(M11_GameViewState *s,unsigned char *fb)
 {
  TI_REQUIRE(pose(s,5,21,21,0)&&dm1wt_poison(s),"resume the authentic southern grave endpoint");dm1m4_frontier(s);
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.champions[2].hp.current<24)
+  TI_REQUIRE(dm1cavern_drink_ready_vi(s,fb,2)&&dm1wt_poison(s),"the genuine pre-brewed Vi heals the wounded companion without idle ticks");
  unsigned short retained[3*CHAMPION_SLOT_COUNT],spent[3]={0x2911,0x282f,0x282e};int count=0;
  for(int h=0;h<3;h++)for(int k=0;k<CHAMPION_SLOT_COUNT;k++){unsigned short t=s->world.party.champions[h].inventory[k];if(t!=THING_NONE){TI_REQUIRE(dm1cavern_owners(s,t)==1,"all prior inventory lifetimes start genuinely unique");retained[count++]=t;}}
  /* Source wall cells and actual target squares are independent fields. */

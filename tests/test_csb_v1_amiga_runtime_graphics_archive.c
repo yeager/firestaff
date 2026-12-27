@@ -407,6 +407,69 @@ static int verify_original_wall_portraits(const unsigned char *graphics, size_t 
     return 1;
 }
 
+/* PANEL.C F0345/F0344 and COORD.C F0635/F0637. Resolve against the
+ * authentic C696 and decoded C020/C030..032, including the zero-width
+ * interval and warning-color boundaries. No native pixels are stored. */
+static int verify_original_food_water_panel(const unsigned char *graphics,
+                                            size_t size)
+{
+    static const unsigned int indices[4] = {20u, 30u, 31u, 32u};
+    static const uint16_t dimensions[4][2] = {
+        {144u, 73u}, {34u, 9u}, {46u, 9u}, {96u, 15u}
+    };
+    static const int amounts[] = {-1024, -1023, -513, -512, -1, 0, 512, 2047, 2048};
+    static const int widths[] = {0, 0, 15, 15, 31, 31, 47, 94, 95};
+    CSB_V1_AmigaGraphicsItem item;
+    CSB_V1_F31FoodWaterLayout layout;
+    unsigned char pixels[144u * 73u];
+    int label_width[3], label_height[3];
+    if (!csb_v1_amiga_graphics_item(graphics, size, 696u, &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        (size_t)item.dataOffset > size ||
+        (size_t)item.decompressedByteCount > size - item.dataOffset)
+        return 0;
+    for (unsigned int i = 0u; i < 4u; ++i) {
+        uint16_t width = 0u, height = 0u;
+        if (!csb_v1_amiga_graphics_decode_item(graphics, size, (uint16_t)indices[i],
+                pixels, sizeof(pixels), &width, &height) ||
+            width != dimensions[i][0] || height != dimensions[i][1]) {
+            fputs("FAIL: original Amiga C020/C030..032 dimensions\n", stderr);
+            return 0;
+        }
+        if (i) { label_width[i - 1u] = width; label_height[i - 1u] = height; }
+    }
+    if (!csb_v1_media720_f0345_food_water_layout(graphics + item.dataOffset,
+            item.decompressedByteCount, 1, label_width, label_height, &layout) ||
+        layout.panel_x != 80 || layout.panel_y != 52 ||
+        layout.label_x[0] != 112 || layout.label_y[0] != 60 ||
+        layout.label_x[1] != 112 || layout.label_y[1] != 83 ||
+        layout.label_x[2] != 112 || layout.label_y[2] != 102 ||
+        layout.bar_x[0] != 113 || layout.bar_y[0] != 69 ||
+        layout.bar_x[1] != 113 || layout.bar_y[1] != 92 ||
+        layout.bar_width != 95 || layout.bar_height != 6) {
+        fputs("FAIL: original Amiga C696 food/water panel geometry\n", stderr);
+        return 0;
+    }
+    for (int bar = 0; bar < 2; ++bar) {
+        for (size_t i = 0u; i < sizeof(amounts) / sizeof(amounts[0]); ++i) {
+            CSB_V1_F31FoodWaterBar result;
+            int drawn = csb_v1_media720_f0344_food_water_bar(&layout, bar,
+                                                            amounts[i], 2, &result);
+            int color = amounts[i] < -512 ? 8 : amounts[i] < 0 ? 11 : bar ? 14 : 5;
+            if (drawn != (widths[i] != 0) ||
+                (drawn && (result.x != 113 || result.y != (bar ? 92 : 69) ||
+                 result.shadow_x != 115 || result.shadow_y != (bar ? 94 : 71) ||
+                 result.width != widths[i] || result.height != 6 ||
+                 result.color != color))) {
+                fputs("FAIL: original Amiga F0344 food/water bar\n", stderr);
+                return 0;
+            }
+        }
+    }
+    puts("PASS: original Amiga C020/C030..032/C696 food/water geometry and bars");
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_CSB_AMIGA_ADF_ARCHIVE");
@@ -486,6 +549,7 @@ int main(void)
                                                graphics.size) ||
         !verify_original_object_zones(graphics.bytes, graphics.size) ||
         !verify_original_wall_portraits(graphics.bytes, graphics.size) ||
+        !verify_original_food_water_panel(graphics.bytes, graphics.size) ||
         !decode_range(graphics.bytes, graphics.size, 385u, 438u, "floor") ||
         !decode_range(graphics.bytes, graphics.size, 439u, 453u, "door")) {
         free(graphics.bytes);

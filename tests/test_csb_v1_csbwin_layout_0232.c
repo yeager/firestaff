@@ -1254,13 +1254,13 @@ static void check_atari_large_heap_wall_flip(void)
         uint8_t src[128u * 51u];
         uint8_t dst[sizeof(src)];
         memset(src, 1, sizeof(src));
-        memset(src + 127, 2, 1u);
-        memset(src + 12, 3, 1u);
+        memset(src + 116, 2, 1u);
+        memset(src + 1, 3, 1u);
         CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
             CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
             src, sizeof(src), 128, 51, dst, sizeof(dst)));
         CHECK(dst[0] == 2 && dst[115] == 3 &&
-              dst[127] == 1 && dst[128] == 1);
+              dst[116] == 10 && dst[127] == 10 && dst[128] == 1);
         CHECK(!csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
             CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1,
             src, sizeof(src) - 1u, 128, 51, dst, sizeof(dst)));
@@ -1269,13 +1269,13 @@ static void check_atari_large_heap_wall_flip(void)
         uint8_t src[144u * 71u];
         uint8_t dst[sizeof(src)];
         memset(src, 1, sizeof(src));
-        src[143] = 2;
-        src[16] = 3;
+        src[135] = 2;
+        src[0] = 3;
         CHECK(csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
             CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1,
             src, sizeof(src), 144, 71, dst, sizeof(dst)));
-        CHECK(dst[0] == 10 && dst[15] == 10 && dst[16] == 2 &&
-              dst[143] == 3 && dst[144] == 10 && dst[160] == 1);
+        CHECK(dst[0] == 2 && dst[135] == 3 && dst[136] == 10 &&
+              dst[143] == 10 && dst[144] == 1);
     }
     {
         uint8_t src[256u * 111u];

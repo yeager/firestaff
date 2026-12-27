@@ -25,13 +25,15 @@ static int valid_champion_slot(int championSlot) {
 }
 
 const char* dm1_v1_endgame_layout_source_evidence_pc34(void) {
-    return "ReDMCSB ENDGAME.C F0444/F0445; DATA.C "
+    return "ReDMCSB ENDGAME.C F0444/F0445 I34E blits C006 to C005; DATA.C "
            "G0012/G0013/G0014/G0015/G0016; DEFS.H C412..C419";
 }
 
 int dm1_v1_endgame_the_end_rect_pc34(DM1_V1_EndgameRectPc34* out) {
-    /* ENDGAME.C blits G0012 {120,199,95,108}; runtime rect is x1,y1,w,h. */
-    return set_rect(out, 120, 95, 80, 14);
+    /* I34E ENDGAME.C:450 blits C006 to C005. Layout-696 zone 5 is a
+     * type-10 centered child of the 320x200 screen: 80x14 lands at
+     * (120,93). G0012's y=95 belongs to the Atari blit at :453. */
+    return set_rect(out, 120, 93, 80, 14);
 }
 
 int dm1_v1_endgame_champion_mirror_zone_id_pc34(int championSlot) {

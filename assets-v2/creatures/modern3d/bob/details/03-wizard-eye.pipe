@@ -1,0 +1,52 @@
+# G594 and G595. Bob is Z-up. The ten satellite eyes form three
+# curls on each side, two hooks over the brow and two feelers.
+s = 0
+hit = 0
+def reach(a,b,c,d,e) = tube(spline([a,b,c,d,e],n=2),r=[0.078,0.064,0.049,0.043,0.035,0.031,0.029,0.034,0.045],segs=6)
+def orbit(x,f,h) = icosphere(1,1) | scale(0.092,0.087,0.086) | move(x,-f,h)
+def focus(x,f,h,dx,dh) = icosphere(1,0) | scale(0.034,0.024,0.036) | move(x+dx+0.014*s,-f-0.079,h+dh)
+# Keep the two high crowns behind the shorter, nearer brow eyes.
+lx = -0.371-0.022*hit
+rx = 0.477-0.366*hit
+lh = 1.7139
+rh = 1.664-0.167*hit
+stalk_lc = reach((-0.213,0.114,1.046),(-0.141,0.243,1.34),(-0.187,0.292,1.567),(-0.244,0.286,1.673),(lx,0.218,lh))
+stalk_rc = reach((0.184,0.13,1.028),(0.362-0.179*hit,0.207,1.277),(0.296-0.260*hit,0.253,1.519-0.104*hit),(0.339-0.332*hit,0.236,1.674-0.162*hit),(rx,0.188,rh))
+eye_lc = orbit(lx,-0.218,lh)
+eye_rc = orbit(rx,-0.188,rh)
+pupil_lc = focus(lx,-0.218,lh,-0.023,0.015)
+pupil_rc = focus(rx,-0.188,rh,0.009,-0.004)
+# Tall lateral stalks curl back over the sides.
+ax = -0.639-0.103*hit
+bx = 0.685+0.075*hit
+stalk_la = reach((-0.408,0.072,0.844),(-0.556,0.124,1.119),(-0.53,0.122,1.292),(-0.497,0.072,1.473),(ax,-0.036,1.594))
+stalk_ra = reach((0.321,0.092,0.902),(0.472,0.141,1.019),(0.393,0.168,1.265),(0.531,0.033,1.421),(bx,-0.01,1.558))
+eye_la = orbit(ax,0.036,1.594)
+eye_ra = orbit(bx,0.01,1.558)
+pupil_la = focus(ax,0.036,1.594,-0.027,0.009)
+pupil_ra = focus(bx,0.01,1.558,0.023,-0.013)
+# Left and right outer feelers terminate at different heights.
+stalk_lf = reach((-0.455,-0.02,0.627),(-0.635,-0.094,0.84),(-0.635,-0.135,1.157),(-0.713,-0.239,1.172),(-0.793,-0.264,1.023))
+stalk_rf = reach((0.447,-0.054,0.611),(0.589,-0.095,0.722),(0.689,-0.119,0.705),(0.729,-0.249,0.839),(0.797,-0.286,0.975))
+eye_lf = orbit(-0.793,0.264,1.023)
+eye_rf = orbit(0.797,0.286,0.975)
+pupil_lf = focus(-0.793,0.264,1.023,0.025,-0.011)
+pupil_rf = focus(0.797,0.286,0.975,0.022,0.019)
+# Inner orbits break up the body silhouette.
+stalk_lb = reach((-0.263,-0.302,0.952),(-0.181,-0.296,1.176),(-0.126,-0.246,1.327),(-0.278,-0.278,1.358),(-0.36,-0.351,1.178))
+stalk_rb = reach((0.255,-0.331,0.891),(0.395,-0.295,1.059),(0.341,-0.246,1.204),(0.208,-0.277,1.184),(0.242,-0.371,1.065))
+eye_lb = orbit(-0.36,0.351,1.178)
+eye_rb = orbit(0.242,0.371,1.065)
+pupil_lb = focus(-0.36,0.351,1.178,0.016,-0.024)
+pupil_rb = focus(0.242,0.371,1.065,-0.012,0.009)
+# The center lash whips left while the lateral eye looks out.
+mx = 0.054-0.228*hit
+stalk_m = reach((0.111,-0.105,1.025),(0.088,-0.202,1.211),(-0.049,-0.241,1.327),(-0.074-0.098*hit,-0.233,1.48),(mx,-0.173,1.617))
+stalk_r = reach((0.422,-0.072,0.795),(0.519,-0.193,1.039),(0.465,-0.189,1.151),(0.55,-0.158,1.29),(0.682,-0.169,1.284))
+eye_m = orbit(mx,0.173,1.617)
+eye_r = orbit(0.682,0.169,1.284)
+pupil_m = focus(mx,0.173,1.617,-0.019,0.018)
+pupil_r = focus(0.682,0.169,1.284,0.021,0.004)
+# Narrow slit in G594, rounded aperture in G595.
+slit = icosphere(1,1) | scale(0.020+0.008*s+0.098*hit,0.017,0.172-0.079*hit) | move(0,-0.587,0.61)
+glint = icosphere(1,0) | scale(0.043,0.018,0.045) | move(-0.072,-0.589,0.74)

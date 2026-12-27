@@ -1,0 +1,128 @@
+#ifndef DM1_MODERN_CREATURE_MESH_H
+#define DM1_MODERN_CREATURE_MESH_H
+#include <stdint.h>
+
+#define DM1_MODERN_CREATURE_TYPES 27
+#define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
+#define DM1_MODERN_CREATURE_MAX_INDICES 16384u
+#define DM1_MODERN_CREATURE_MATERIALS 4
+/* Only the articulated Vexirk needs extra triangles for its facial
+ * features and seams. Keep ordinary Bob models and item imports
+ * within their original limits. Both fit the CSB actor packet. */
+#define DM1_MODERN_VEXIRK_MAX_INDICES 24000u
+static inline unsigned dm1_modern_creature_index_limit(int type){
+    return type==14 ? DM1_MODERN_VEXIRK_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+}
+
+/* G627 and G630 ambient visibility through the second cuff welt. */
+extern const uint8_t dm1_modern_vexirk_visibility[2][3863];
+/* Irradiance from the white G630 eyes on the 1,092 face vertices. */
+extern const uint8_t dm1_modern_vexirk_eye_light[1092];
+
+/* G631–634. The first Bob tube has 18 annuli, four rings each plus
+ * the end ring. The lip shares the material but has its own surface. */
+#define DM1_MODERN_WORM_RING 16u
+#define DM1_MODERN_WORM_HIDE_VERTICES (73u * DM1_MODERN_WORM_RING)
+
+/* G584–587. The first three Bob parts are the shield, plates and
+ * brow. The second shell group runs from the legs to the venom bulb.
+ * Keep the eyes, mouth and sting smooth. */
+static inline int dm1_modern_scorpion_shell(int type,unsigned index){
+    return type==0 && (index<611u || (index>=947u && index<2813u));
+}
+
+/* G643–646. Only the cuirass, fauld and armet use the study's
+ * eight-flute steel finish. The crest and equipment follow them. */
+#define DM1_MODERN_ARMET_START (436u + 141u)
+static inline int dm1_modern_fluted_plate(int type,unsigned index){
+    return type==18 && index<DM1_MODERN_ARMET_START+278u;
+}
+
+/* The two leg assemblies follow both swords in the Bob scene. */
+static inline int dm1_modern_armour_leg(int type,unsigned index){
+    return type==18 && index>=2286u && index<2983u;
+}
+
+/* All three Bob leg pairs between the thorax and pale feet. */
+static inline int dm1_modern_wasp_leg(int type,unsigned index){
+    return type==17 && index>=1464u && index<2176u;
+}
+
+/* G639–642. The two compound eyes follow the Bob head. */
+static inline int dm1_modern_wasp_eye(int type,unsigned index){
+    return type==17 && index>=1061u && index<1061u+168u;
+}
+
+typedef struct DM1ModernCreatureVertex {
+    float x,y,z,nx,ny,nz,u,v,roughness;
+    uint8_t material;
+} DM1ModernCreatureVertex;
+typedef struct DM1ModernCreatureMesh {
+    unsigned vertexCount,indexCount;
+    DM1ModernCreatureVertex vertices[DM1_MODERN_CREATURE_MAX_VERTICES];
+    uint16_t indices[DM1_MODERN_VEXIRK_MAX_INDICES];
+    float shearX,shearZ; /* Imported corner normals follow the fitted pose. */
+} DM1ModernCreatureMesh;
+typedef struct DM1ModernCreatureMaterial {
+    float baseColor[3],roughness,metallic,emissive[3];
+} DM1ModernCreatureMaterial;
+
+/* Static imported surfaces have independent corner indices. A UV seam
+ * can reuse a position without mixing normals or atlas coordinates. */
+typedef struct DM1ModernCreatureSurface {
+    float u,v,roughness,metallic,baseColor[3],normal[3];
+} DM1ModernCreatureSurface;
+typedef struct DM1ModernCreatureImport {
+    const DM1ModernCreatureMesh *rest;
+    const DM1ModernCreatureMaterial *materials;
+    const DM1ModernCreatureSurface *surfaces;
+    const uint16_t *corners;
+    unsigned materialCount,surfaceCount;
+} DM1ModernCreatureImport;
+const DM1ModernCreatureImport *dm1_modern_creature_import(int type);
+
+/* Linear surface contrast for the reviewed Tripo models, 128 = unity. */
+#define DM1_MODERN_CREATURE_ATLAS_SIZE 256
+extern const uint8_t dm1_vexirk_face[128*128];
+extern const uint8_t dm1_vexirk_palm[128*128];
+extern const uint8_t dm1_modern_mummy_cloth[DM1_MODERN_CREATURE_ATLAS_SIZE *
+                                             DM1_MODERN_CREATURE_ATLAS_SIZE];
+extern const uint8_t dm1_modern_giggler_detail[DM1_MODERN_CREATURE_ATLAS_SIZE *
+                                               DM1_MODERN_CREATURE_ATLAS_SIZE];
+extern const uint8_t dm1_modern_wizard_iris[DM1_MODERN_CREATURE_ATLAS_SIZE *
+                                            DM1_MODERN_CREATURE_ATLAS_SIZE];
+extern const uint8_t dm1_modern_pain_rat_detail[DM1_MODERN_CREATURE_ATLAS_SIZE *
+                                                DM1_MODERN_CREATURE_ATLAS_SIZE];
+
+/* The Dragon's repeating hide detail uses the same neutral midpoint. */
+#define DM1_MODERN_DRAGON_SCALE_SIZE 64
+extern const uint8_t dm1_modern_dragon_scales[DM1_MODERN_DRAGON_SCALE_SIZE *
+                                               DM1_MODERN_DRAGON_SCALE_SIZE];
+
+/* Transfer the reviewed G603 vertex sample over the corresponding Bob slot. */
+int dm1_modern_screamer_material(unsigned index,DM1ModernCreatureMaterial *out);
+
+/* Optional Tripo samples for articulated Bob geometry. A zero value
+ * keeps the original slot, 128 retains the original brightness. */
+typedef struct DM1ModernCreatureFinish {
+    uint8_t value, roughness, metallic;
+} DM1ModernCreatureFinish;
+const DM1ModernCreatureFinish *dm1_modern_creature_finish(int type, unsigned vertexCount);
+
+/* PC34 creature IDs 0..26. Local coordinates are Y-up, +Z forward,
+ * ground at Y=0, nominal height 1.8. Phase is in radians. All materials
+ * contain linear RGB. A failed build leaves an empty mesh. */
+int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *out);
+/* Attack is a source-driven normalized strike amount, clamped to 0..1.
+ * Zero produces exactly the ordinary gait mesh. */
+int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
+    DM1ModernCreatureMesh *out);
+/* G649 uses only the light_core part of the Bob Materializer. */
+int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out);
+int dm1_modern_creature_material(int type,int material,DM1ModernCreatureMaterial *out);
+/* Presentation only. Return a mesh heading, or -1 on a conflicting
+ * source profile. The F0147 group direction is never rewritten. */
+int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
+    int depthIndex,int graphicsId,int mirrored);
+const char *dm1_modern_creature_name(int type);
+#endif

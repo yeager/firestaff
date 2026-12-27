@@ -128,6 +128,12 @@ int  M11_Render_SetIndexedPaletteRgb4(const uint8_t rgb4[256][3]);
 void M11_Render_ClearIndexedPaletteRgb6(void);
 int  M11_Render_CopyIndexedPaletteRgb6(uint8_t out_rgb6[256][3]);
 int  M11_Render_CopyIndexedPaletteRgb8(uint8_t out_rgb8[256][3]);
+/* Expand the current indexed game palette without presenting a frame. */
+int  M11_Render_ExpandIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                  uint8_t* rgba, int strideBytes);
+/* Apply the same 2x EPX source expansion used by V2.1 before palette output. */
+int  M11_Render_ExpandEpxIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                     uint8_t* rgba, int strideBytes);
 
 /* Clear the framebuffer to a single 4-bit palette index value.
    Returns the number of bytes written, or -1 if not initialised. */
@@ -165,6 +171,22 @@ int  M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
 int  M11_Render_PresentIndexed(const unsigned char* framebuffer,
                                int logicalWidth,
                                int logicalHeight);
+struct SDL_Texture;
+struct DM2_V2_LiveScene;
+struct DM2_V2_LiveWallBatch;
+/* Borrow one same-renderer texture for the next successful indexed present.
+ * Coordinates are in the 320x200 source page; the caller owns the texture.
+ * DM2 supplies these coordinates from its mounted RECT_7 receipt. */
+int  M11_Render_SetNextViewportTexture(struct SDL_Texture *texture,
+                                       int x, int y, int width, int height);
+void M11_Render_ClearNextViewportTexture(void);
+/* Optional development preview: draw a source-snapshot mesh on the renderer's
+ * GPU device, then queue it for one DM2 dungeon present. Returns zero when
+ * the build or backend lacks the experimental GPU path. */
+int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene);
+int M11_Render_QueueDm2V2GpuSceneWithWalls(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls);
 /* Queue one source-local RGBA layer for the next indexed presentation.
  * Pixels use RGBA byte order; alpha zero leaves the game pixel unchanged. */
 /* Apply the pending pointer overlay to a native RGBA frame and consume it. */
@@ -221,10 +243,17 @@ int  M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     int targetHeight,
     int specialPalette);
 
-/* Present a caller-owned 32-bit RGBA framebuffer directly, skipping the
- * VGA palette lookup. Used by the modern high-resolution true-color
- * startup-menu renderer. Pixel format is R, G, B, A in memory order
- * (matches SDL_PIXELFORMAT_RGBA32). */
+/* Borrow a tightly packed RGBA canvas for immediate, full-frame composition.
+ * The renderer owns it. Write every pixel and pass the pointer and the same
+ * dimensions to PresentRGBA, or abandon it without disturbing the current
+ * screenshot. The next acquisition, presentation or shutdown ends the loan.
+ * Returns NULL before init or on allocation failure. */
+unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
+
+/* Present a caller-owned or acquired 32-bit RGBA framebuffer, skipping the
+ * VGA palette lookup. Pixel format is R, G, B, A in memory order
+ * (SDL_PIXELFORMAT_RGBA32). Passing the current GetPresentedRGBA result
+ * with its original dimensions replays it without applying brightness again. */
 int  M11_Render_PresentRGBA(const unsigned char* rgba,
                             int logicalWidth,
                             int logicalHeight);
@@ -268,6 +297,10 @@ int  M11_Render_CycleScaleMode(void);
  * the same state. */
 int  M11_Render_SetPresentationFillWindow(int enabled);
 int  M11_Render_GetPresentationFillWindow(void);
+/* Present startup progress at the content's native aspect, independent of
+ * the saved game scale and display-aspect settings. The next fill-window or
+ * normal presentation selection clears this temporary mode. */
+int  M11_Render_SetPresentationFitWindow(int enabled);
 int  M11_Render_ComputeFillWindowPresentationRect(int windowW,
                                                    int windowH,
                                                    int* outX,
@@ -284,6 +317,21 @@ int  M11_Render_MapPointToFillWindowFramebuffer(int windowX,
                                                  int* outFbY);
 int  M11_Render_SetDisplayAspectMode(int aspectMode);
 int  M11_Render_GetDisplayAspectMode(void);
+/* Resolve the presentation transform without changing the saved display
+ * preference. Modern retains the authored canvas proportions on ultrawide
+ * displays until a wider scene composition is available. */
+void M11_Render_SetDm1ModernCanvasFit(int enabled);
+/* Optional world-only bands behind the fitted central DM1 canvas. */
+int M11_Render_Dm1LateralRequested(void);
+void M11_Render_ClearDm1Lateral(void);
+int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
+                                   int centerX,int centerWidth,uint64_t revision);
+void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
+                                        int selectedScale, int integerScaling,
+                                        int *aspect, int *scale, int *integer);
+int M11_Render_ComputeActivePresentationRect(
+    int windowW, int windowH, int drawableW, int drawableH,
+    int contentW, int contentH, int *x, int *y, int *w, int *h);
 int  M11_Render_ComputePresentationRect(int windowW,
                                         int windowH,
                                         int contentW,

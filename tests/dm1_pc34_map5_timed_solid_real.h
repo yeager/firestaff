@@ -20,7 +20,13 @@ static int dm1ts_prepare_load(M11_GameViewState *s,unsigned char *fb)
   if(t==THING_NONE||t==THING_ENDOFLIST||THING_GET_TYPE(t)!=THING_TYPE_JUNK)continue;
   if(dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))==820){ration=t;rationSlot=slot;break;}
  }
- TS_REQUIRE(rationSlot>=0&&dm1cavern_owners(s,ration)==1&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,rationSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==ration&&dm1west_eat_cursor(s,fb,ration,2),"the original carried nutrition820 feeds WUUF through the native mouth and retires only that owner");
+ /* The normal route may already have consumed the original ration.
+  * Movement cadence depends on load and wounds, so feed only when present. */
+ if(rationSlot>=0)
+  TS_REQUIRE(dm1cavern_owners(s,ration)==1&&dm1heal_open_inventory(s,fb,2)&&
+   dm1heal_click_slot(s,fb,rationSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==ration&&
+   dm1west_eat_cursor(s,fb,ration,2),"the actual carried ration feeds WUUF through the native mouth");
+
  for(int transfer=0;transfer<CHAMPION_SLOT_COUNT&&dm1ts_move_ticks(s,1)>2;transfer++){
   int bestSlot=-1,bestOwner=-1,bestDestination=-1,bestWeight=-1;
   for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){

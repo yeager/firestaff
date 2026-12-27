@@ -13,6 +13,7 @@
 static CSB_V2_PresentationModeState g_csb_pm_state;
 static int g_csb_pm_pack_override_valid = 0;
 static int g_csb_pm_pack_override_value = 0;
+static int g_csb_pm_3d_available = 0;
 
 static int csb_pm_modern_pack_detected(void) {
     if (g_csb_pm_pack_override_valid) return g_csb_pm_pack_override_value;
@@ -22,6 +23,10 @@ static int csb_pm_modern_pack_detected(void) {
      * the provenance gate; otherwise retain the V2.1 renderer. */
     return csb_v22_modern_assets_available() &&
            csb_v22_famg_is_finished_real();
+}
+
+static int csb_pm_modern_available(void) {
+    return g_csb_pm_3d_available || csb_pm_modern_pack_detected();
 }
 
 static void csb_pm_recompute(CSB_V2_PresentationModeKind resolved) {
@@ -35,6 +40,7 @@ static void csb_pm_recompute(CSB_V2_PresentationModeKind resolved) {
     g_csb_pm_state.v21UpscaleActive = (resolved == CSB_V2_PM_V21_UPSCALED);
     g_csb_pm_state.v22ModernActive = (resolved == CSB_V2_PM_V22_MODERN);
     g_csb_pm_state.modernPackAvailable = csb_pm_modern_pack_detected();
+    g_csb_pm_state.modern3dAvailable = g_csb_pm_3d_available;
     switch (resolved) {
         case CSB_V2_PM_V1_FAITHFUL:  g_csb_pm_state.upscaleScale = 1; break;
         case CSB_V2_PM_V20_FILTERED: g_csb_pm_state.upscaleScale = 2; break;
@@ -45,7 +51,7 @@ static void csb_pm_recompute(CSB_V2_PresentationModeKind resolved) {
 }
 
 void csb_v2_presentation_mode_set(CSB_V2_PresentationModeKind kind) {
-    int modern_pack_available = csb_pm_modern_pack_detected();
+    int modern_pack_available = csb_pm_modern_available();
     CSB_V2_PresentationModeKind resolved = csb_v2_presentation_mode_resolve(
         kind, modern_pack_available);
     csb_pm_recompute(resolved);
@@ -86,6 +92,7 @@ const CSB_V2_PresentationModeState* csb_v2_presentation_mode_state(void) { retur
 void csb_v2_presentation_mode_reset(void) {
     g_csb_pm_pack_override_valid = 0;
     g_csb_pm_pack_override_value = 0;
+    g_csb_pm_3d_available = 0;
     csb_pm_recompute(CSB_V2_PM_V1_FAITHFUL);
     csb_v2_upscale_set_scale(1);
 }
@@ -108,10 +115,21 @@ int csb_v2_presentation_mode_has_partial_source_overlay(void) {
 void csb_v2_presentation_mode_set_modern_pack_available(int available) {
     g_csb_pm_pack_override_valid = 1;
     g_csb_pm_pack_override_value = (available != 0);
-    g_csb_pm_state.modernPackAvailable = (available != 0);
-    if (g_csb_pm_state.kind == CSB_V2_PM_V22_MODERN && !g_csb_pm_state.modernPackAvailable) {
+    g_csb_pm_state.modernPackAvailable = csb_pm_modern_pack_detected();
+    if (g_csb_pm_state.kind == CSB_V2_PM_V22_MODERN &&
+        !csb_pm_modern_available()) {
         csb_pm_recompute(CSB_V2_PM_V21_UPSCALED);
     }
+}
+
+void csb_v2_presentation_mode_set_modern_3d_available(int available) {
+    /* ReDMCSB DUNVIEW.C F0128:2750-2814 owns the source dungeon view;
+     * the admitted FM Towns 3D path consumes that same live runtime pose. */
+    g_csb_pm_3d_available = available != 0;
+    g_csb_pm_state.modern3dAvailable = g_csb_pm_3d_available;
+    if (g_csb_pm_state.kind == CSB_V2_PM_V22_MODERN &&
+        !csb_pm_modern_available())
+        csb_pm_recompute(CSB_V2_PM_V21_UPSCALED);
 }
 
 const char* csb_v2_presentation_mode_name(CSB_V2_PresentationModeKind kind) {

@@ -1672,7 +1672,8 @@ uint16_t dm2_v1_game_load_sound_owner_query_entry(
 int dm2_v1_game_load_sound_owner_queue_noise_gen2(
     DM2_V1_GameLoadSoundOwner *owner,
     int8_t cls1, int8_t cls2, int8_t cls3, int8_t cls_alt,
-    int16_t x, int16_t y, int16_t ecxw, int16_t volume, int16_t delay_mode,
+    int16_t x, int16_t y, int16_t delay_mode, int16_t priority,
+    int16_t volume,
     const DM2_V1_SoundQueueEnv *env,
     DM2_V1_GameLoadSoundNoiseReceipt *out_receipt)
 {
@@ -1730,7 +1731,7 @@ int dm2_v1_game_load_sound_owner_queue_noise_gen2(
     memcpy(state.sample_slots, sample_slots, sizeof(sample_slots));
 
     queued = dm2_v1_sound_queue_noise_gen2(
-        &state, cls1, cls2, cls3, cls_alt, x, y, ecxw, volume, delay_mode,
+        &state, cls1, cls2, cls3, cls_alt, x, y, delay_mode, priority, volume,
         env, &noise);
     if (!queued) {
         receipt.blocked_queue = noise.rejected_positional_full ||
@@ -1764,8 +1765,9 @@ int dm2_v1_game_load_sound_owner_queue_noise_gen2(
         (uint32_t)(uint16_t)x ^ ((uint32_t)(uint16_t)y << 16));
     receipt.transaction_hash = dm2_v1_game_load_owner_hash_step(
         receipt.transaction_hash,
-        (uint32_t)(uint16_t)ecxw ^ ((uint32_t)(uint16_t)volume << 16) ^
-        (uint32_t)(uint16_t)delay_mode ^ noise.queue_index);
+        (uint32_t)(uint16_t)delay_mode ^
+        ((uint32_t)(uint16_t)volume << 16) ^
+        (uint32_t)(uint16_t)priority ^ noise.queue_index);
     if (receipt.transaction_hash == 0u) receipt.valid = 0;
     if (!receipt.valid) {
         owner->positional_count = positional_count;
@@ -6364,9 +6366,11 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_process_sound_timer(
         env.party_y = candidate->source_party_y;
         env.gametick = (int32_t)game_tick;
         memset(&snd, 0, sizeof(snd));
+        /* SKWINDOS/src/c_sound.cpp:551-566 replays delayed slot bytes
+         * 0, 2, 1 through SKW_QUEUE_NOISE_GEN1. */
         if (!dm2_v1_sound_queue_noise_gen1(
-                &state, (int8_t)slot->barr_04[0], (int8_t)slot->barr_04[1],
-                (int8_t)slot->barr_04[2], slot->w_0a, slot->w_0c,
+                &state, (int8_t)slot->barr_04[0], (int8_t)slot->barr_04[2],
+                (int8_t)slot->barr_04[1], slot->w_0a, slot->w_0c,
                 receipt.x, receipt.y, 1, &env, &snd)) {
             receipt.blocked_sound = 1;
             goto process_sound_rollback;
@@ -7213,6 +7217,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_poison_timer(
     DM2_V1_TimerEntry next_timer;
     DM2_V1_TimerQueue queue_backup;
     DM2_V1_Party party_backup;
+    int16_t pending_backup[DM2_MAX_HEROES];
     DM2_V1_TimerEntry *timer_backup = NULL;
     int16_t *index_backup = NULL;
     int16_t timer_slot;
@@ -7242,6 +7247,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_poison_timer(
     old_map = candidate->current_map;
     queue_backup = candidate->timer_queue;
     party_backup = candidate->party;
+    memcpy(pending_backup, candidate->source_pending_hero_damage,
+           sizeof(pending_backup));
     timer_backup = (DM2_V1_TimerEntry *)malloc(
         (size_t)candidate->timer_capacity * sizeof(*timer_backup));
     index_backup = (int16_t *)malloc(
@@ -7317,9 +7324,9 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_poison_timer(
     if (wound < 1) wound = 1;
     receipt.wound_amount = (int16_t)(wound > INT16_MAX ? INT16_MAX : wound);
     if (hero->curHP != 0) {
-        int32_t pending = (int32_t)hero->damagesuffered + wound;
+        int32_t pending = (int32_t)candidate->source_pending_hero_damage[actor] + wound;
         if (pending > INT16_MAX) pending = INT16_MAX;
-        hero->damagesuffered = (int16_t)pending;
+        candidate->source_pending_hero_damage[actor] = (int16_t)pending;
     }
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x2800u);
     counters = (int16_t)(counters - 1);
@@ -7366,6 +7373,8 @@ poison_rollback:
                (size_t)candidate->timer_capacity * sizeof(*index_backup));
         candidate->timer_queue = queue_backup;
         candidate->party = party_backup;
+        memcpy(candidate->source_pending_hero_damage, pending_backup,
+               sizeof(pending_backup));
         if (candidate->current_map != old_map)
             (void)dm2_v1_game_load_runtime_candidate_change_current_map(
                 candidate, old_map, 0);
@@ -7670,8 +7679,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_ornate_noise_timer(
             (uint32_t)dm2_v1_timer_get_ticks(&timer_entry) + animation_length);
         if (candidate->sound_owner.valid &&
             dm2_v1_game_load_sound_owner_queue_noise_gen2(
-                &candidate->sound_owner, (int8_t)category, (int8_t)decoration,
-                (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y, 1,
+                &candidate->sound_owner, (int8_t)category, (int8_t)0x88,
+                (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y, 1,
                 (int16_t)0x8c, (int16_t)0x80, &sound_env, &sound_receipt))
             receipt.sound_queued = 1;
         if (dm2_v1_timer_queue(&candidate->timer_queue, &next_timer) < 0)
@@ -8249,8 +8258,11 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_resurrection_timer(
             memset(&sound_receipt, 0, sizeof(sound_receipt));
             if (candidate->sound_owner.spatial_context_valid &&
                 dm2_v1_game_load_sound_owner_queue_noise_gen2(
-                    &candidate->sound_owner, 0x0d, 0x64, (int8_t)0x81,
-                    (int8_t)0xfe, (int16_t)x, (int16_t)y, 1, 0x6c, 1,
+                    &candidate->sound_owner, 0x0d, (int8_t)0x81,
+                    (int8_t)0xfe, 0x64, (int16_t)x, (int16_t)y, 1, 0x6c,
+                    (map == candidate->source_party_map &&
+                     x == candidate->source_party_x &&
+                     y == candidate->source_party_y) ? 0xff : 0x80,
                     &sound_env, &sound_receipt)) {
                 receipt.cloud_sound_queued = 1;
             }
@@ -8858,10 +8870,10 @@ static int16_t dm2_game_load_candidate_cloud_wound_party(
     hero = &candidate->party.hero[hero_idx];
     if (hero->curHP == 0)
         return 0;
-    pending = (int32_t)hero->damagesuffered + damage;
+    pending = (int32_t)candidate->source_pending_hero_damage[hero_idx] + damage;
     if (pending > INT16_MAX)
         pending = INT16_MAX;
-    hero->damagesuffered = (int16_t)pending;
+    candidate->source_pending_hero_damage[hero_idx] = (int16_t)pending;
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
                                DM2_V1_HERO_FLAG_0800);
     return damage;
@@ -8953,6 +8965,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_cloud_timer(
     DM2_V1_RecordPoolSet pool_backup;
     DM2_V1_GameLoadSoundOwner sound_backup;
     DM2_V1_Party party_backup;
+    int16_t pending_backup[DM2_MAX_HEROES];
     DM2_V1_DropRng rng_backup;
     uint8_t *caii_backup = NULL;
     size_t caii_bytes = 0u;
@@ -8991,6 +9004,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_cloud_timer(
     }
     old_map = candidate->current_map;
     party_backup = candidate->party;
+    memcpy(pending_backup, candidate->source_pending_hero_damage,
+           sizeof(pending_backup));
     rng_backup = candidate->caii_rng;
     party_backed_up = 1;
     rng_backed_up = candidate->caii_rng_initialized;
@@ -9327,8 +9342,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_cloud_timer(
     memset(&sound_receipt, 0, sizeof(sound_receipt));
     if (candidate->sound_owner.spatial_context_valid &&
         dm2_v1_game_load_sound_owner_queue_noise_gen2(
-            &candidate->sound_owner, 0x0d, 0x64, (int8_t)0x81,
-            (int8_t)0xfe, (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8,
+            &candidate->sound_owner, 0x0d, (int8_t)0x81,
+            (int8_t)0xfe, 0x64, (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8,
             &sound_env, &sound_receipt))
         receipt.sound_queued = 1;
     next_timer = timer_entry;
@@ -9375,8 +9390,11 @@ cloud_rollback:
         candidate->sound_owner = sound_backup;
         memset(&sound_backup, 0, sizeof(sound_backup));
     }
-    if (party_backed_up)
+    if (party_backed_up) {
         candidate->party = party_backup;
+        memcpy(candidate->source_pending_hero_damage, pending_backup,
+               sizeof(pending_backup));
+    }
     if (rng_backed_up)
         candidate->caii_rng = rng_backup;
     if (candidate->current_map != old_map)
@@ -10686,6 +10704,8 @@ int dm2_v1_game_load_runtime_session_candidate_init(
     candidate.event_queue = source->source_event_queue;
     candidate.source_event_hero_index = source->source_event_hero_index;
     candidate.source_next_champion_number = source->source_next_champion_number;
+    candidate.source_option_mode_a = 7u;
+    candidate.source_option_mode_b = 5u;
     /* DM2__INIT_GAME enters DM2_1031_0541(5) before DM2_2f3f_0789 selects
      * the first champion. Clone that already-materialised empty-party state;
      * rebuilding it from candidate.party here would change predicate inputs
@@ -10898,6 +10918,15 @@ int dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
     }
     candidate.source_event_hero_index = (int16_t)source->state.leader_index;
     candidate.source_next_champion_number = 0;
+    /* SKWINDOS c_savegame.cpp:859-860 unpacks ddat.v1d26a0/2 from
+     * s33_00.w_28 after SUPPRESS restores this authenticated buffer. */
+    {
+        uint16_t modes = dm2_v1_game_load_read_u16(
+            source->savegame_buffer + 0x28,
+            source->state.dungeon.words_big_endian);
+        candidate.source_option_mode_a = (uint8_t)(modes & 0x0fu);
+        candidate.source_option_mode_b = (uint8_t)((modes >> 4) & 0x0fu);
+    }
     candidate.source_party_map = (int)source->state.party_map;
     candidate.source_party_x = (uint8_t)source->state.party_x;
     candidate.source_party_y = (uint8_t)source->state.party_y;

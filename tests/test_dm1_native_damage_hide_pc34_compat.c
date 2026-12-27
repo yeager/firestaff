@@ -353,6 +353,21 @@ static int test_actual_pending_output_admission(void)
 
 int main(void)
 {
+    /* F0320 consumes pending wounds before testing the damage total,
+     * including for a dead roster member. No C12 or damage output. */
+    if (!damage_fixture(8)) return 1;
+    f.world.party.championCount = 2;
+    f.world.party.champions[1].present = 1;
+    f.world.pendingChampionCombat[0].woundMaskAdded = 0x0002;
+    f.world.pendingChampionCombat[1].woundMaskAdded = 0x0010;
+    F0889_ORCH_ApplyPendingDamage_Compat(&f.world, NULL);
+    RT_CHECK(!f.world.pc34NativeTimelineFault &&
+        (f.world.party.champions[0].wounds & 0x0002) &&
+        (f.world.party.champions[1].wounds & 0x0010) &&
+        !f.world.pendingChampionCombat[0].woundMaskAdded &&
+        !f.world.pendingChampionCombat[1].woundMaskAdded &&
+        f.world.party.champions[0].hp.current == 100 &&
+        !f.world.pc34ChampionDamageEvents[0].active);
     if (!test_actual_pending_output_admission() ||
         !test_same_phase_mixed_pending_aggregation() ||
         !test_repair_heap_preserves_unrelated_native_c14() ||

@@ -1,3 +1,1494 @@
+## PC34 map 8 Vexirk pair
+
+[Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)
+verified independent turns, reflected casts and rear-to-front overlap
+for 0x1049 in fifteen centred CPU and GL views through D3. Six
+[backstep views](docs/dm1/modern_progressive_creature_ownership.md#centred-casts-while-backing-away)
+verified G852 and G853 casts including both cases where a remote
+button on door 132 used to block the 3D pair. The east-facing
+caster covered 728 pixels of the other member. Nine lateral views
+verified foreground walls, two right-edge strafes, the clipped D2L
+profile and D3L after a strafe and backstep. The D3L wall hides 35
+rear sprite samples. Opening door 132 let the pair walk into D3R.
+Each robe retained all 203 indexed samples in darkness and after Tiggy
+cast Um Ful. Six views of two single Vexirks also passed.
+
+The [spell checks](docs/dm1/modern_progressive_creature_ownership.md#centred-spell-projectiles)
+verified eleven live G482 and G483 draws in seven centred views.
+Both presenters preserved the spell colours over the 3D pair on the
+six backstep frames. The PC34 scale and bottom anchor correction
+puts two spell samples over the eastward pair and seven over the
+northward pair at update 20. Original rejected a damaged fireball
+record while retaining the separate harm non-material shot.
+
+A [native left strafe](docs/dm1/modern_progressive_creature_ownership.md#spell-passing-on-the-right)
+verified one G483 shot in the right lane on two consecutive updates.
+The spell left the viewport at D0R while both C14 records remained
+live. CPU and GL preserved both 3D Vexirks in all three views.
+
+The [DOSBox-X Hall comparison](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
+matched the position and RGB of CHANI's G482 and G483 shots in 24
+centred and 14 right-lane frames, including launch and D3.
+A backstep verified that the farther half of D3C hides a live C14. Admitting the
+G482 fireball in both D1R cells restored 57 then 30 visible pixels.
+The first shot clips at column 223. From the other formation slot each
+spell stays off-screen for three updates before appearing in D2R.
+These are player casts. The Vexirk fight lacks a matching retail capture.
+
+The [forward movement check](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#forward-movement-after-a-spell)
+verified the four-tick projectile delay in English PC34. Original and
+Modern keep a single forward input queued after Lo Des Ew. A sideways
+step remains immediately available and clears the lock. The stationary
+and moved frames match DOSBox-X.
+
+[Throwing CHANI’s shirt](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#forward-movement-after-a-throw)
+also keeps a forward step queued while the shirt flies. Both input types
+and presentation modes waited for the original delay. The action hand
+and full projectile pool paths passed separate synthetic checks.
+[Silk shirt projection](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-projection)
+matched twelve DOSBox-X views across the two front cells and eight
+[adjacent-corridor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-seen-from-the-adjacent-corridor)
+through D3R in both indexed modes. CPU, OpenGL and
+the host agreed on the map 1 launch and next-frame masks. Three
+[matched throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#matched-throw-timing)
+reproduced the four, five and six updates to landing with the recorded
+random states. Both the default queue and native event pool passed.
+The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-after-landing)
+match the retail pixel changes after restoring odd-cell pile shifts at
+D2C and D3C and keeping corridor text separate from mirror possessions.
+
+## Modern 32:9 side Vexirk pair
+
+The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)
+verified seven CPU and OpenGL views of 0x1049 across both bands. Independent
+renders confirmed that a wall hid all of one member and part of the other
+on updates 11 and 20, then both on update 66. A central draw suppressed
+the right band on the second route.
+
+## Modern 32:9 side Vexirk
+
+The [map 8 edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#a-lone-vexirk-at-the-western-map-edge)
+verified six CPU and OpenGL poses of 0x104a across both bands. The
+mesh followed the active turn on update 61 and remained visible after
+Tiggy cast Um Ful. The opposite band and central canvas stayed unchanged.
+
+## Modern 32:9 side Mummy
+
+The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-regression)
+verified one live walking Mummy with CPU and OpenGL. The wall hid every
+sample on updates 2 and 20. The mesh returned on update 52, and the
+central canvas and HUD stayed byte-identical. Cache reuse, changing walk
+phase, stale records and forced CPU fallback passed.
+
+## Modern GL temporal resolve
+
+[Fixed-scale PC34 checks](docs/dm1/modern_display_scaling.md#fixed-scale-temporal-resolve-on-radeonsi)
+measured faster temporal resolve at 4K and both pillarboxed 32:9 sizes.
+All 18 matched canvas hashes and four focused temporal and GL tests passed.
+
+## Authored sky apertures
+
+[CPU and GL tests](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
+verified an open shaft, partial and opaque canopy, wall occlusion and
+reopening. Clear-air checks also verified direct sunlight on walls and
+floors, including a single open canopy texel and a translucent canopy.
+Two native torch views remained byte-identical.
+
+## PC34 wood-mounted wall ring
+
+[Native movement and CPU and GL host captures](docs/dm1/modern_wall_ornaments.md#modeled-g272-fitting)
+verified the Bob G272 model, exact source coverage and fallback on a
+stale asset.
+
+## Atmospheric perspective in PC34 rooms
+
+[CPU and OpenGL checks](docs/dm1/modern_scene_foundation.md#atmospheric-perspective-and-local-light)
+verified height-dependent extinction, local light scattering and wall
+shadows. Native torch transitions preserved all 4,454 indexed grate samples.
+
+## PC34 Vexirk casting
+
+[Map 8 checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-vexirk-profiles-and-casts)
+verified both G628 profiles, the G627 turn and both G630 cast reflections
+with original media on CPU and OpenGL.
+
+## The Vexirk’s robe and casting hands
+
+The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+uses a fitted CC0 MakeHuman head and two hand poses. All three
+derived OBJ files reproduced byte for byte from the pinned inputs.
+The 23,994-index mesh passed the shared CSB packet test. CPU and GL
+checks covered smoother nail beds, knuckle highlights and darker finger
+creases in both poses. The hand shading preserved the indexed screen
+and palette in five controlled map 8 views on both renderers.
+The [skin maps](assets-v2/creatures/modern3d/bob/README.md#vexirk-face-and-palm-detail)
+use the matching CC0 diffuse texture. Both renderers showed the brow
+and cheek variation on map 8. The open-hand UVs remain fixed as
+the fingers curl. The Vexirk render test checks the upper and lower
+iris, the white flash and its shaded edges, and the grey smile.
+It requires shallow and pronounced wool relief on the lower robe.
+The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
+G630 under torchlight. The projected casts kept their ochre robes
+and blue arcs. In the G629 pair view both renderers preserved source
+ownership and measured robe widths of 31 and 33 native columns.
+
+The hood now runs from the folded edge around the face down to the
+nape. The mesh test checks the overlap at the brow and temples at
+rest and during the cast. Compared with the preceding Bob bake, the
+four pose bounds and all points outside the crown and cowl stayed
+identical. Native PC34 torchlight captures covered the front, both
+profiles and both cast directions on CPU and OpenGL.
+
+The [sleeves](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+now meet the angled cuffs. The previous resting sleeves cut across the
+rolled edges in G628. A local edge and triangle check found five
+crossings inside each resting shoulder before the change and none in
+either revised sleeve at 21 cast weights across three gait samples.
+The mesh test checks cuff spacing at rest, halfway through the cast
+and with both hands raised. All four baked pose bounds are unchanged.
+
+G627 and G630 now show a small opening at the foot of the robe.
+The central fold turns underneath the hem and the opening grows
+during the cast. The mesh test checks the depth and lift on both
+sides of the opening. The four baked poses keep their previous
+bounds. CPU and OpenGL captures covered the front, profiles and
+both casting directions under torchlight on map 8.
+
+The G630 eye flash now reaches the surrounding skin. The Bob bake
+added a light table for the face and reproduced all previous tables
+byte for byte. Of 1,092 face vertices, 83 receive some light from
+the eyes. The two PC34 torchlit map 8 casts changed 414–418 pixels
+each at 1280×800 on CPU and OpenGL, all around the eyes. The G627
+and both G628 captures were byte-identical to their previous frames.
+
+## Picking up flasks beside the Oitus
+
+[PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
+verified the red and green flasks beside the map 11 floor ornament.
+Native pickups restored 173 floor samples each and moved the correct
+flask to the leader’s hand. The wall hid 16 helmet samples.
+The [two Oitus](docs/dm1/tripo-item-import.md#oitus-after-pickup)
+stay in 3D on the pickup tick and during the subsequent west turn.
+The centre Oitu and the wall fully hide the third creature.
+The [G656 strike](docs/dm1/tripo-item-import.md#the-g656-strike)
+appears for the attacking Oitu alone. Original and Modern produced
+identical indexed viewports on ticks 7 and 9.
+[Distant Oitu checks](docs/dm1/tripo-item-import.md#distant-oitu-turns)
+verified the active direction during D2 and D3 turns, including
+the hidden rear G902 on the west approach.
+[Reflection checks](docs/dm1/tripo-item-import.md#oitu-reflection)
+matched both approaches, including the six toe pixels hidden
+behind each flask neck.
+
+## Fighting in the first doorway
+
+[PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)
+verified the rear G823 pose, both sole contacts, the G613 turn and
+the first hit. Four overlapping floor items and the visible parts of
+G358 kept their original indexed colours. The Mummy covers the wall
+decoration wherever the mesh wins the depth test. The OpenGL regression
+requests the 44×48 material region again after the forced fallback case.
+At ticks 417, 427 and 447 it counted 165, 12 and 25 covered samples.
+
+## Closing the first grate
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
+verified the centred Mummy during all five impacts, the visible grate
+bars and the indexed death cloud. After polling the queued torch
+release, V1 and V2.2 matched on all 51 dungeon frames, party poses,
+door states, Mummy health values and master RNG seeds on ticks 412–462.
+
+## Sidestepping the first Mummy
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
+verified both turns, the raised-arm attack in OpenGL, the original
+G542 weapon pixels and the floor behind the Mummy.
+
+## Two Screamers beside a wall ornament
+
+[PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)
+verified the approach to group 160 through three distances, including
+the original G268 pixels beside the pair.
+
+## Three Mummies and the floor marking
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
+verified both approaches to group 6, the mirrored side views, the
+turn and every surviving floor mark in both Modern presenters.
+
+## Four Screamers in the map 1 corridor
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
+verified both rows of group 153 at three distances and fallback
+when the wall text faces the party or the group loses a subcell.
+[Side movement](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
+verified five lateral views and four source pixels hidden by a nearer wall.
+
+## Ghost between separate teleporter fields
+
+[Map 7 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
+verified G807 and G607 on both approaches between portals 93 and 94,
+including every visible field sample and fallback after a portal change.
+
+## Third Ghost and wall clipping
+
+[Original-media checks](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
+verified all 39 covered G806 pixels and the original teleporter shimmer
+over three moving Ghosts on map 7.
+
+## Two Ghosts at portal 93
+
+[Controlled original-media checks](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+verified the left and right approaches and two moving Ghosts under
+one field. CPU and OpenGL preserved every visible plate sample.
+
+## Mummy after portal 4
+
+[Original-media CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
+kept the rear-facing Mummy in 3D until it teleported at tick 3290.
+The wall inscription and right-side field retained their source pixels.
+
+## Ghost and teleporter
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-behind-or-inside-a-field)
+kept Ghost 66 in 3D as it walked onto portal 93. From a controlled
+map 7 start, the native field covered 8–38 original creature pixels
+per sample. Each retained its exact indexed foreground.
+
+## Mummy and teleporter
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
+kept portal 3 visible beside the approaching Mummy and verified
+its turn from G821 to G613. Synthetic overlaps retained source art.
+Under default cellar lighting, both renderers matched the direction of
+the outstretched arms in both G821 poses. Reversed, frozen and missing
+meshes failed the paired pose test.
+
+## Visible portal fields
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#visible-teleporter-fields)
+cover the first two party portals on the normal-resource HOLD route.
+Modern preserves the original blue field head-on and at the edge after
+a right strafe. Field animation keeps the room lighting stable.
+
+## First grate during combat
+
+Verified the [first Mummy step](docs/dm1/modern_source_local_light.md#doorway-and-grid-step)
+on CPU and OpenGL over 36 consecutive ticks. The open grate retains
+the green button, both jambs and the floor behind the Mummy. The
+bandages stay distinct on the step into D1.
+
+## First Mummy floor contact
+
+Verified the [two distant poses](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
+in the native PC34 combat route. CPU and OpenGL shade the restored
+G78 floor at both feet in G822 and G819 and retain the G613 result.
+
+## First Mummy and torch transitions
+
+Original-media CPU and OpenGL runs followed group `0x10a9` through
+G822, G819 and G613 at the first open door. The rear view retained
+337 source owner pixels. The [combat replay](docs/dm1/modern_source_local_light.md#first-mummy-encounter)
+covered torch removal and replacement during attacks. A separate
+run reached burnout between two attacks.
+
+## Modern torch burnout
+
+On PC34 map 1, Chani retained the original torch through 15 charge
+losses at the closed grate. CPU and OpenGL checks covered all six
+dungeon palettes and the 4,454 opaque grate pixels. The foreground
+floor fell from 156 to 18 at zero charge, compared with 97 before the
+lighting change. See the [route and measurements](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting).
+
+## Modern Lord Chaos materials
+
+The PC34 map 12 group 0x105f at (15,0) retained its source ownership
+masks on CPU and OpenGL across four controlled directions. The original
+front view uses two warm centers with dark red edges. The rear view has
+no visible eyes. CPU and OpenGL tests cover both views and the attack
+without incident light. All 1,170 Bob vertices and pose deltas matched
+the existing bake.
+
+## Modern Ruster leg and tail colors
+
+Four controlled PC34 directions for map 8 group 0x104c from (23,11)
+kept identical ownership masks on CPU and OpenGL. The G601 profile test
+samples the lower legs below the knee plates. The previous renderer had
+zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
+deltas across the two stride extremes.
+
+## Modern Giggler arm colors
+
+Map 9 group 0x104e kept identical PC34 ownership masks from (7,7)
+in four controlled directions on CPU and OpenGL. The render fixture
+checks both blue and cyan in the front, profile, rear and strike poses.
+The previous front view failed that check with zero deep blue samples.
+
+## Modern Pain Rat tail bands
+
+The CPU and OpenGL map 8 replays preserved the PC34 ownership masks
+across seven views of groups 0x1047, 0x1046 and 0x104d, with source
+lighting and with fixed lighting. The G598 render check looks for
+three separate bands on the visible outer curl. The previous renderer
+showed none. Bob reproduced the 306 articulated additions to the
+imported body.
+
+## Modern Wizard Eye attack iris
+
+A controlled facing and attack cue on map 5 at (1,7) north gave
+G594 and G595 for group `0x10a3`. Both renderers kept the PC34
+ownership masks and changed only the iris area during the attack.
+Five ordinary views remained byte-identical on each backend. Bob
+reproduced 1,134 added vertices and 581 packed motion records.
+
+## Modern Wizard Eye highlights
+
+Five PC34 map 5 views kept their ownership masks on CPU and OpenGL
+under source and fixed lighting. The render fixture checks gold on
+the crown and below the iris in G594 and G595 while retaining cyan
+on the globe. Bob reproduced all 1,134 articulated vertices and their
+gait and attack deltas.
+
+## Modern Swamp Slime folds
+
+Looking east from (23,8) on map 4, the CPU and OpenGL replays kept
+all 5,143 source samples for the two Swamp Slimes under both source
+and fixed lighting. The G588 and G589 fixtures check deep blue in the
+folds and on the siphons while retaining green and cyan. Bob reproduced
+the pose deltas of all 1,292 additions to the imported mantle.
+
+## Modern Rockpile facets
+
+Seven map 2 views of PC34 groups 0x100e and 0x1015 kept identical
+ownership masks on CPU and OpenGL under source and fixed lighting.
+The replays cover G605 and its D2 and D3 derivatives. Bob reproduced
+all 1,590 added vertices and their strike deltas. The G605 render test
+checks normal changes between adjacent stone faces at similar depth.
+
+## Modern Ghost eye highlights
+
+PC34 G607 and G608 each have two yellow pixels among 36 red eye
+pixels. The CPU and OpenGL fixtures check both yellow highlights in
+darkness at rest and on attack, along with the green mouth opening.
+Map 7 group `0x1073` retained its 388 source pixels from (21,14) east
+and (22,15) north on both renderers.
+
+## Modern Red Dragon tongue
+
+The G668 attack fixture checks two lighter grey folds separated by a
+darker groove on CPU and OpenGL. The mesh check keeps the shading on
+the same 90 Bob vertices as the lower jaw moves. On map 13 the three
+original-media profiles looking east from (23,9), (22,9) and (21,9)
+retained G666, G925 and G924 under the existing floor sensor checks.
+Those views do not exercise the 3D attack.
+
+## Modern Black Flame ash
+
+Compared the PC34 G617 and G618 seams against Bob's nine curling
+sheets and eighteen branches. CPU and OpenGL check the grey streaks
+and red flare over sixteen phases at rest and on attack. Seven idle
+views of map 12 groups `0x1081` and `0x1082` retained their original
+source ownership masks with room lighting on and off. Two G617 views
+covered 2,023 pixels each and five G827 views covered 899 each.
+
+## Modern Lord Order and Grey Lord colors
+
+Decoded the 64×93 PC34 fronts G669 and G670. Bob 1.3.1 reproduces the
+912 and 1,518 vertices at rest and in the baked motion poses. The
+material test checks that neither pair of eyes emits light. CPU and GL
+fixtures check both faces, Lord Order's blue shoulders and the Grey
+Lord's blue eyes, gold cuffs and gold hem. These are isolated front
+views. The fusion sequence was not exercised.
+
+## Modern Couatl attack colors
+
+In a controlled original-media probe on map 4 at (28,15) south,
+setting the attack cue and active aspect for group `0x102d` produced
+G626 with 2,557 source pixels. CPU and OpenGL showed cyan wings with
+blue tips and a brown palate in front of the darker throat. Seven
+non-attacking views of groups `0x102a` and `0x102d` retained identical
+frame bytes on each backend. The probe did not wait for an AI attack.
+
+## Modern Mummy face
+
+G613 and G616 have a small black opening below the eye sockets.
+CPU and OpenGL check its contrast against the adjacent linen. Nine
+original-media views on map 1 retained their coverage, with both rear
+views unchanged byte for byte under fixed lighting. A controlled
+attack cue and active aspect for group `0x1009` from (1,18) south
+produced G616 with 4,152 source pixels across the two Mummies.
+
+## Modern Skeleton rib cage
+
+Six pairs of ribs now reach from the spine to the sternum. Bob
+verified the new chest and shoulder geometry at rest, at both gait
+extremes and during the strike. The bounds and every vertex outside
+the 485-point chest assembly stayed unchanged. On CPU and OpenGL,
+five map 9 views retained the indexed frames and ownership masks.
+They covered the controlled G619 guard and G622 strike and the G621
+rear at (3,12) facing north, plus the four Skeletons at (3,17) seen
+from the west and south.
+
+## Modern Skeleton knees
+
+G619 and G621 show grey seams below the white kneecaps. Bob's
+paired femoral condyles now carry this shading through the strike.
+CPU and OpenGL map 9 checks retained the native ownership masks at
+group 0x107e with controlled facing and attack cues, and at four
+unmodified viewpoints. The shield and falchion are unchanged.
+
+## Modern Skeleton sockets
+
+In an original-media probe on map 9 at (3,12) north, controlling
+group `0x107e`'s direction, attack cue and active aspect produced
+G619 and G622. CPU and OpenGL changed 176 and 160 pixels respectively
+around the eye and nose openings. Both retained the 1,490 and 1,558
+source pixels. Three rear views stayed byte-identical in fixed light.
+
+## Modern Screamer root sweep
+
+The leading root hooks left in G603 and crosses the centre in G604.
+Bob's regenerated tables changed 365 vertices of the second root fan
+and its forks. All other creature positions and motion records stayed
+unchanged. CPU and OpenGL retained the source ownership masks in ten
+map 1 views and in a controlled front and attack comparison at
+(31,10) north. The previous renderer left both tip test areas empty.
+
+## Modern Screamer crown spots
+
+Verified the G603 and G604 crown against PC34 and the 2,987-point Bob
+mesh. A controlled map 1 view of group `0x1004` from (31,10) north
+used the attack cue and active aspect for G604. CPU and OpenGL kept
+the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
+idle views with normal room lighting also kept their source masks.
+
+## Modern Screamer bark streaks
+
+Short grey streaks follow the trunk and roots in both G603 and G604.
+Ten map 1 views and controlled front and attack views at (31,10)
+facing north retained the original ownership masks on CPU and OpenGL.
+
+## Modern Magenta Worm profile
+
+The map 3 pair at (16,21) now shows its teeth on the right in G632
+and on the left when mirrored. Both jaws bend about the neck. The
+source group directions, all four Bob pose bounds and the G634 strike
+geometry are unchanged. CPU and OpenGL retained both owner slots in
+seven map 3 views covering front, both profiles, rear and a single
+member attacking. With the heading correction alone, only one tooth
+ring was visible from (15,21) facing east. Bending the jaw exposed
+teeth on both members in that view.
+
+## Modern Magenta Worm ridges
+
+Warm bands follow the raised edges of the coil and the curled tail.
+CPU and OpenGL kept the original ownership masks in map 3 front and
+profile views and a controlled strike at (16,20) facing south. One
+worm attacked while the other held its resting pose.
+
+## Modern Water Elemental spray
+
+Pale tips follow the crests and jets, and the larger airborne drops
+catch light at the top. Three map 10 views and controlled pool and
+strike views at (7,27) facing south retained the original ownership
+masks on CPU and OpenGL.
+
+## Modern Oitu carapace
+
+The Oitu’s paired brows and abdomen now share one shell. The mesh
+keeps the previous bounds in all four baked poses. CPU and OpenGL
+on PC34 map 11 retained the same source masks for the front, back,
+both profiles and a controlled strike. In the live pair the centre
+Oitu struck on tick 7 and its neighbour turned on tick 9. Each
+flask pickup restored 173 floor samples. The pair test checks
+ownership in the default cellar and measures red coverage under
+the calibrated room light.
+
+## Modern Oitu claws and needle
+
+Both Modern renderers show pale claw tips in G653 and G656, with
+yellow barbs and a grey needle during the strike. Thirteen map 11
+views and controlled front and strike views at (24,19) facing north
+retained the original ownership masks on CPU and OpenGL.
+
+## Modern Animated Armour cuirass
+
+One shell joins the breastplate to the three rolled waist plates.
+The lunge retains about 95% of the standing width scale, up from 63%.
+All four baked poses keep their previous bounds. On PC34 map 11,
+CPU and OpenGL checks of group 0x1014 kept the indexed frames and
+ownership masks for the controlled G643 guard and G646 strike at
+(9,24) facing north, the G645 rear and the G644 profile at (10,23)
+facing west. The raised sword can still extend above the frame.
+
+## Modern Animated Armour leg plates
+
+The rear of the thigh plates now shows dark backing and brown trim
+from PC34 G645. Six map 11 views and controlled front and strike views
+at (9,24) facing north kept the original ownership masks on CPU and
+OpenGL. Both swords retain their geometry and finish.
+
+## Modern Demon torso
+
+The Demon’s upper body now bends from a narrow waist into a single
+surface across both shoulders and the neck. The four baked poses
+retain the previous bounds and limb motion. On CPU and OpenGL,
+five PC34 map 12 views kept the same indexed frames and creature
+ownership masks. They include a controlled G660 strike at (13,16)
+facing south and two distances for the pair at (19,5). The G658
+and G909 profiles preserved 206 and 374 side-floor writes.
+
+## Modern Demon spine
+
+Bob reproduced all 2,787 vertices at rest and in the strike.
+CPU and OpenGL map 12 checks preserved all five native ownership
+masks, including the 3,145 pixels of G659 at (19,1) north. G658 and
+G659 showed the ridge. The controlled G657 and G660 captures at
+(13,16) south stayed byte-identical on each backend.
+
+## Modern Demon claws and fangs
+
+The four claws have pale tips in G657 and G660. Both fangs brighten as
+the jaw opens. Five map 12 views and a controlled comparison of the
+front and attack poses at (13,16) facing south retained the original
+ownership masks on CPU and OpenGL.
+
+## Modern Vexirk robe folds
+
+Bob reproduced all 2,805 vertices at rest and during casting.
+CPU and OpenGL map 8 checks kept the G628 and G629 ownership masks.
+Controlled facing and attack cues for group `0x103b` at (23,26)
+north retained all 1,088 G627 pixels and 1,471 G630 pixels in the
+source masks. The central fold changes from dark brown to ochre.
+
+## Modern Vexirk smile and spell arcs
+
+The smile stays grey as the Vexirk casts. G630 uses curved blue arcs
+with bright centres and red inner streaks in the raw palette. Two
+torchlit map 8 casts retained the projected blue trails on CPU and
+OpenGL. The Bob model kept its cast bounds and triangle count.
+CPU and OpenGL retained the original ownership masks
+in two map 8 profile and rear views and a controlled front and cast
+comparison at (23,26) facing north.
+
+## Modern Giant Wasp wingspan
+
+The G639 front view now spreads the wings to the outer legs.
+The prior mesh fell short on both sides in the render fixture.
+Bob regenerated only the 624 wing vertices and their motion.
+CPU and OpenGL map 10 checks retained native ownership in eight
+ordinary views and in a controlled front and attack comparison
+at (25,13) south. The G640 profile passed the existing width check.
+
+## Modern Giant Wasp leg markings
+
+Both Modern renderers follow the yellow bands on the three pairs of
+legs in PC34 G639–G642. Eight map 10 views and a controlled front and
+strike comparison at (25,13) facing south kept the original ownership
+masks. The raised forelegs retain their markings during the strike.
+
+## Modern Giant Scorpion pincer joints
+
+The blue and cyan markings stay on both moving fingers in G584 and
+G587. Four map 9 views and a controlled guard and strike comparison
+at (18,30) facing south kept the original ownership masks on CPU and
+OpenGL. Only the two claws changed in the controlled pair.
+
+## Controlled lighting for Modern material checks
+
+PC34 CPU and OpenGL probes use the fixed atrium only for the
+[calibrated color measurements](docs/dm1/modern_source_local_light.md).
+The original absolute limits pass for food, flasks, Oitus and the
+adjacent helmet and wall, the Trolin, Couatls and the first Mummy.
+Map 11 LIGHT0 and LIGHT5 and the first open door also ran under
+ordinary cellar lighting. The default game lighting is unchanged.
+
+## Modern Trolin face and club strike
+
+The new Bob head joins the double crest, brow, eye sockets, nose
+and jaw in one surface. The face and pupils showed no self-intersections
+at rest, on contact or at the two gait extremes. All four pose bounds
+and all points outside the head are unchanged.
+
+PC34 map 2 at (1,15) south retained 2,522 source pixels in G635 and
+2,527 in G638 on CPU and OpenGL. The LIGHT0 comparison under cellar
+lighting controlled the attack cue and active aspect for group 0x109f.
+Both renderers showed the club moving from above the head to beside
+the chest. The three G636 and G865 profile checks also passed.
+
+## Modern Trolin leg markings
+
+Both Modern renderers follow the green streaks above the feet in
+PC34 G635–G638. Ten map 2 views and a controlled front and strike
+comparison at (1,15) facing south retained the same native ownership
+masks. Only the legs changed in the two controlled views.
+
+## Modern Materializer rear view
+
+On PC34 map 11, looking north from (30,19), group 0x1089 presents two
+G649 cores. The CPU and OpenGL replays retained all 116 source samples
+and placed both shaded cores within a quarter of a native pixel of the
+source bounds. Three captured G647 and G648 views stayed byte-identical
+to their respective baselines. The mesh, CPU, OpenGL and contact shadow
+tests passed. The focused render tests also cover G650 and mismatched
+receipts.
+
+## Modern Stone Golem torso
+
+The [Bob torso](assets-v2/creatures/modern3d/bob/README.md#stone-golem-g609g612)
+now curves from the hips into both shoulders. Bob verified 101 closed
+components in four poses. The overall bounds and the positions, motion
+and finish of the 2,462 retained vertices matched the previous model.
+Four map 6 views of group 0x1071 from (4,15) facing north kept the
+indexed frames and creature masks on CPU and OpenGL, including the
+controlled G612 strike with 3,818 source samples.
+
+## Modern Stone Golem shading
+
+PC34 map 6 group 0x1071 kept its original ownership masks in four
+controlled directions from (4,15) on CPU and OpenGL. The front view
+shows the shadow beneath the hands without changing the eye area.
+All 2,929 Bob vertices and animation deltas matched the bake. The
+render tests cover the G612 strike and check that shading descends
+with the clasp.
+
+## Modern armour beside Oitu profiles
+
+The existing [Boots of Speed and helmet](docs/dm1/tripo-item-import.md#armour-beside-oitu-profiles)
+meshes appear beside Oitu groups on map 11. Across four controlled views,
+all 1,065 floor samples beneath the boots matched a reference draw with
+the pair removed. The CPU and OpenGL tests covered the toe direction,
+foreground wall and right viewport edge. Both 164-frame PC34 runs passed.
+
+The D3 Boots of Speed now follow the PC34 distance palette. The
+six-level check covered the upper, sole and gold trim. Controlled
+map 11 CPU and OpenGL comparisons also verified that the other three
+boot views retained identical output.
+
+## Modern floor at the horizon
+
+[The distant floor](docs/dm1/modern_general_static_ownership.md#distant-floor-and-projected-motion)
+now uses the same filtered PC34 lighting on CPU and OpenGL. A stationary
+camera no longer creates false vertical motion over projected floor and
+ceiling pixels. Tests cover jitter, protected marks and a bright G78
+patch beside the Boots of Speed on map 11.
+
+## Modern floor cracks
+
+[Foreground G78 joints](docs/dm1/modern_general_static_ownership.md#foreground-g78-joints)
+now follow the original floor in progressive PC34 views. CPU and OpenGL
+checks covered all six light levels on map 11. The source crack stays
+visible and the generated vertical seam through the stone is gone.
+Synthetic checks cover all four directions, protected marks and walls.
+
+The [native entrance walk](docs/dm1/modern_general_static_ownership.md#live-floor-transitions)
+also verified that the full and progressive presenters retain the
+same G78 joints on consecutive steps. All 16 poses preserved the
+expected orientation on CPU and with OpenGL enabled.
+
+## Modern ceiling lighting
+
+The [G79 ceiling](docs/dm1/modern_general_static_ownership.md#live-ceiling-transitions)
+now follows the original light gradient on both presentation paths.
+Across the first four Hall views, the near ceiling varied by four
+levels instead of 122. The native walk and six controlled map 11
+light settings were checked on CPU and with OpenGL enabled.
+
+## Modern wall relief
+
+The [built-in masonry](docs/dm1/modern_general_static_ownership.md#wall-relief-under-torchlight)
+now lights raised edges consistently on all four sides. The previous
+renderer inverted the vertical slope on two sides. A four-sided
+test caught the inversion on CPU and OpenGL. The native PC34 Hall,
+torchlit map 8 and controlled map 11 checks passed on both paths.
+
+## Modern wall lighting
+
+[PC34 walls](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
+now use the same per-graphic lighting on both presentation paths.
+The 16-pose Hall walk verified the repeated near wall and removal
+of a second grid of mortar lines. Both 164-frame original-media
+checks passed, along with six controlled map 11 light settings.
+
+## Torch and grate in Modern DM1
+
+The [native Chani route](docs/dm1/modern_source_local_light.md#live-torch-transitions-at-the-first-grate)
+reaches map 1 with the original torch. Both presenters restore the
+lit viewport after removing and replacing the torch. The corridor
+and foreground floor show through the grate while all 4,454 opaque
+source samples remain protected on CPU and OpenGL.
+
+## Shadows across Modern floor joints
+
+The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)
+now shades mortar joints on the built-in floor. The bright map 11
+test found no isolated highlights through the Oitu shadow on CPU or
+OpenGL. Controls covered walls, height, normal direction, custom maps
+and casters without mesh bounds.
+
+## Modern compass
+
+PC34 G533 reuses the CSB compass case and dial with DM1 source binding.
+The inventory needle follows the party direction. CPU/OpenGL projection,
+mirror, source identity and Bob export checks passed, as did the integrated
+164-frame PC34 regression. The dial and needle retain a small clearance
+in the shared model.
+
+## Normal-resource direct map9 arrival
+
+The original-media direct-stair profile reaches map9 at (12,0,S), tick
+33063, with HP 21/72/4. It uses native rest and a third WUUF-funded Ya.
+The Green Gem is uncollected in this profile. This establishes arrival,
+with the rest of the campaign still open.
+
+## Modern copper and gold coins
+
+PC34 G503 copper and gold coins reuse the CSB radial body with distinct
+finishes, embossed rims and milled edges. Raw inventory icons and source
+subtypes are checked before selecting the model. Bob, focused CPU/OpenGL
+tests and the integrated 164-frame PC34 regression passed. Silver G582
+retains its source presentation.
+
+## Modern rolled parchment and waterskin
+
+PC34 G500 scrolls use an authored rolled-parchment mesh with curved paper
+and brown curled ends. G505 waterskins reuse the shared CSB body with
+DM1 source binding, sewn seams and cap rings. Bob exports and focused CPU
+and OpenGL tests passed. The integrated 164-frame PC34 regression passed.
+Waterskin inventory icons retain the original charge-dependent graphics.
+The models interpret the native silhouettes and palette.
+
+## PC34 center floor-object scale
+
+The center floor renderer uses G2027 view depth for PC34 object bitmaps.
+CHANI's sandals now occupy 217 changed pixels near D1C, 127 far D1C
+and 59 far D2C, matching the original English DOS capture counts.
+[The paired Hall measurements](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
+record the remaining origin and sampling differences.
+
+## Modern screen-space floor reflections
+
+The OpenGL presentation traces bounded half-resolution floor reflections
+before temporal resolve. Depth and ownership checks reject invalid hits,
+with HDR environment lighting retained for off-screen or unavailable data.
+The focused offscreen test verified changes only on the floor, zero-strength
+behavior and stale-depth rejection. The integrated 164-frame PC34 test
+passed. Reflections cannot show hidden or off-screen geometry. Physical GPU
+performance remains unmeasured. Set `FIRESTAFF_DM1_MODERN_SSR=0` to disable.
+
+## Adaptive Modern GPU scene resolution
+
+A deterministic controller reduces only the scene target under sustained
+load and delays recovery after an unsuccessful increase. The PC34 12×
+regression verified 10×, 8× and 6× scenes against their fixed-scale renders,
+including protected source pixels, the unchanged HUD and the 12× door
+overlay. The measured map 7 scene averaged 19.71 ms after adaptation and
+58.24 ms with full scale locked. See `docs/dm1/modern_display_scaling.md`
+for the timing method, transient resize costs and quality override.
+
+## Modern high-resolution host presentation
+
+Fixed the inverted renderer success check that skipped large GPU targets.
+The PC34 host regression verified the scene resolution, HUD, pointer,
+touch, aspect fit and GPU failure fallback. Local offscreen timing for
+the 3840×2160 drawable averaged 54.47 ms per warm presentation in one
+map 7 scene. See `docs/dm1/modern_display_scaling.md` for the limits.
+
+## Normal-resource PC34 map8 Door97 checkpoint
+
+The bounded `dm1_pc34_normal_map8_door97` profile passed an original-media
+replay at map8 (10,23,E), T32819, with Door97 open, the original scroll
+uniquely carried, and HP 21/67/4. Three paid Lo doses restored stamina
+through the native flask and mouth input. Rest stops at a health or mana
+boundary. This receipt used retained local objects. The later Door98 route
+and the full campaign remain unverified.
+
+## OpenGL invalid motion rejection
+
+The GPU now rejects invalid previous projections before motion blur in
+both quality modes. CPU blur and GL scene tests passed, including finite
+motion readback and valid moving sprites. The PC34 progressive test passed
+on 164 frames. In a separate controlled check of the map 2 four-mummy
+scene at 896×544, forcing the previous camera to face the opposite way
+changed 1,020,177 color channels by more than one level with blur enabled
+before the fix and zero afterward. Normal game camera cuts reset history.
+
+## Modern Couatl in map 4 corridors
+
+On original PC34 map 4, both CPU and OpenGL bound group 0x102d in
+six views. G623 and its two smaller views retained 2,634, 1,132 and
+507 source pixels. The G625 views retained 2,923, 1,271 and 563.
+Removing a distant teleporter changed no indexed pixels or ownership.
+A controlled near field still blocked mesh admission. The G624 mirror
+flags were checked against 0x102a. Controlled renders exercised the
+G626 bite. The other 26 creatures kept byte-identical vertex and
+index data across nine poses.
+
+## Modern boundary wall behind a side door
+
+PC34 map 11 at (1,12) west looks past the side of door 0x9c at (0,11).
+F0151 supplies the wall beyond it. Both renderers now stop at that plane.
+The original 48×32 wall patch covers 24,576 samples at 4×. The previous
+OpenGL result was uniformly blue-grey and the CPU sampled a distant floor.
+Both now show stone with red values from 30 to 147. Separate checks cover
+all four edges with central and lateral rendering. A closed front-facing
+door still sits at depth 1.0 in front of the boundary wall at 1.5.
+
+## Modern wall margins and distant floor
+
+Original PC34 map 11 at (22,13) east and (26,13) west exposed two
+texture issues. The F0104 side walls continue above and below the
+projected geometry. Both renderers now extend the wall texture along
+the view ray while keeping the nearer depth for occlusion. OpenGL
+uses the CPU ray traversal at each jittered output column. The
+supersampled pass has independent rays at both quarter-pixel offsets.
+
+The F0098 floor starts at viewport row 39, above the 3D horizon at 68.
+The floor now fades from physical shading at D4 to captured luminance
+at the far clip. Both views match the original dark floor band. The
+upper and lower side wall samples averaged 72–75 red on both renderers.
+Two-color tests verified the projected wall pattern and the original
+ground and ceiling depths.
+
+A stepped wall and a perpendicular corner exposed a wrong OpenGL
+face during six of eight jitter phases at 448×272. All phases now
+pass on CPU and OpenGL, including the optional 2× color samples.
+The largest 12× column buffer also passed a direct ray check.
+The 164-frame PC34 regression passed on both renderers with local
+dependency archives.
+
+## Overlapping Oitu profiles on map 11
+
+Original PC34 CPU and OpenGL checks covered six views. At (21,12)
+east and (27,12) west, the foreground G654 and the dungeon cover all
+1,092 G901 pixels. Only G654 enters the scene. The five sensors at
+(24,11) produced 25 and 26 final floor writes. Disabling their ornament
+changed 13 and 10 pixels. The renderer preserves all writes, including
+those matching the floor color. A stale pixel or inconsistent sensor
+ordinal still blocks mesh admission.
+
+At (23,13) east and (25,13) west, 500 G901 pixels remain visible.
+At (22,13) east and (26,13) west, G900 adds 90 and 89 pixels. Checks
+covered the visible knees of the overlapping meshes and every original
+floor item pixel in all six views. Tests used local dependency archives.
+
+## Modern Oitu profiles on map 11
+
+Both G654 views at (24,13) now show the Oitu mesh. The D3L2 and D3R2
+sensors have zero floor ornament ordinal and no visible footprints.
+Changing a distant D5 wall ornament left the native frame unchanged.
+A nonzero outer floor ordinal still blocked admission.
+
+Original PC34 CPU and OpenGL checks matched all 2,552 opaque writes
+per profile. The knee and fork spanned rows 71–151. The near fork
+swapped between columns 61 and 162 when mirrored. All 282 item pixels
+in the west view retained their original presentation. The shared
+transform reflects the lateral axis for positions, normals and the
+previous pose. All 27 creature raster tests passed on CPU and OpenGL.
+
+## Modern Oitu shell, forked feet and strike
+
+On original PC34 map 11, G653 at (22,11) south and G655 at (24,19)
+north retained 2,609 and 2,537 source-owned pixels. CPU and GL showed
+red-orange shells and both green feet spanning rows 75–150. The source
+silhouettes span 75–149 and 75–150 respectively. Controlled views
+verified the extended needle during the G656 strike. The other 26
+meshes retained identical vertex and index data in nine poses.
+
+## Modern Trolin front pose and profile direction
+
+On original PC34 map 2 at (1,15) south, group 0x109f retained 2,522
+source-owned pixels. CPU and GL placed the Trolin’s raised club and
+green feet at rows 61 and 143, the endpoints of G635. Two northbound
+groups composed in both G636 orientations and in the mirrored G865
+view. Controlled profile renders checked the club direction on each
+backend. Both 164-frame progressive runs passed with retained local
+objects. The other 26 meshes were byte-identical across nine poses.
+
+## Modern Vexirk hood and casting pose
+
+Measured all four original PC34 frames. The G629 pair on map 8 at
+(4,8) north retained 2,141 source pixels across the two creature draws.
+Both CPU and GL rendered the robes 30 and 33 columns wide, compared
+with 30 in G629. Controlled renders verified blue eyes at rest, then
+a red robe, white eyes and two blue arcs during the G630 cast.
+The other 26 creatures retained identical mesh data in nine poses.
+
+## Modern Water Elemental pool and spray
+
+The revised Bob mesh follows the G651 pool and G652 surge. On map 10
+at (8,28) west, the CPU and GL presenters bound group 0x1096 to all
+1,288 G651 source pixels. The colored rim reached row 148 in both.
+Both native images were measured in the original PC34 archive. The
+G652 strike was tested in the mesh renderers. Natural combat playback
+of that pose remains unverified.
+
+## Modern Screamer roots and foliage
+
+The revised Bob Screamer has forked roots, a branching ochre collar and
+textured foliage. PC34 single and four-Screamer views passed CPU and
+OpenGL checks. The other 26 creature meshes remained unchanged. Crown
+texture stretches at some edges and motion between source poses is inferred.
+
+## Modern floor apple and cheese
+
+Verified the original PC34 G526 apple and G525 cheese bounds and excluded
+four columns of shadow from their mesh widths. CPU and OpenGL checks
+passed for the isolated objects, the cheese in the 32:9 side view and
+the overlapping group on map 2. The 12× GPU encounter also passed.
+
+## Modern Demon profile
+
+The Bob Demon mesh and profile projection now follow PC34 G658 facing.
+All six distance and mirror combinations passed native source checks.
+CPU and OpenGL map 12 probes preserved 206 D1 and 374 D2 side-floor
+pixels. The other 26 creature meshes remained unchanged. The gait is
+inferred and the arm tips are thicker than the source silhouette.
+
+## Modern long-neck glass transmission
+
+Verified G501 and G579 on PC34 maps 4 and 3. CPU and OpenGL kept all
+1,413 blue liquid samples in G501 and 178 stopper samples in each view.
+A separate dark-to-bright floor test changed 2,583 neck samples per
+model and roughly 9,576 empty-body samples. The blue body and all
+14,993 samples over a wall were unchanged. The test also checks depth
+and material IDs. The single-model path uses the saved floor and
+an estimate of diffuse lighting.
+
+## Modern flask transmission in floor stacks
+
+A final clear flask can transmit the same-pixel shaded color of earlier
+models in a fully restored floor stack. At (30,20,S) on PC34 map 7,
+CPU and OpenGL each changed 939 samples in the empty flask after two
+controlled drops. A separate rear-color test passed on CPU, OpenGL and
+2× supersampled OpenGL with unchanged depth, motion and material IDs.
+See [long-neck flasks](docs/dm1/tripo-item-import.md#long-neck-flasks).
+
+## Modern flask pickup and stacked shadows
+
+Recruited TIGGY through her mirror and used normal pointer input to pick up
+G501, G579 and G567 at controlled map approaches. The three backpack slots
+showed the correct meshes once the pointer moved away. Two drops onto the
+same map 7 cell produced 38 overlapping opaque pixels at the corrected
+27/32 scale. CPU and OpenGL restored the original floor indices for
+all 38, including four shadow pixels. Restoration requires models for
+every draw and no creature writes.
+
+## Modern long-neck flasks
+
+Matched PC34 G501 and G579 to the shared CSB F31 flask profile.
+Potion subtypes 6–15 and 20 now use its geometry with PC34 neck heights,
+blue or pale grey glass and a brown stopper. Original map 4 and map 3
+checks passed on CPU and OpenGL, including all 15 detached shadow samples
+per flask. The isolated floor path restores pre-blit static colors for
+lighting and rejects a nearby teleporter. Controlled inventory and chest
+tests verify slot boundaries, including the first chest’s C544 flask.
+
+## Modern floor flask alignment
+
+The floor mesh now fits the colored G566 and G567 bounds. Both floor
+presenters retain the full source mask coordinates and F0115 draw order.
+Three original PC34 bottles measured 48 colored pixels across at 4×
+on both CPU and OpenGL. The item binding test covers all four directions
+and both mirror states.
+
+## Modern green flask
+
+PC34 G566 has a transparent first row and the same remaining outline as
+G567 after palette substitution. Potion subtypes 0–5 reuse the existing
+flask geometry with a green PBR finish and grey stopper. CPU and OpenGL
+render checks and the original-media inventory receipt test passed. The
+opaque material approximates glass and liquid without refraction.
+## Modern 32:9 side items
+
+PC34 side views now admit a single chest, drumstick or cheese under
+the [side visibility checks](docs/dm1/modern_display_scaling.md).
+The CPU and GL probes verified four original poses in both side bands.
+The central canvas stayed byte-identical with sides enabled and disabled.
+
+## Modern D2 side floor ornaments
+
+PC34 CPU and GL probes preserve 374 native D2 side-ornament pixels
+on each side with the Black Flame. The G823 Mummy case preserves 208
+pixels. Demon profile views now match PC34 G658 at three distances and both
+mirror states. Overlapping and unsupported views stay guarded.
+
+## Native campaign resource handoff
+
+An original-media diagnostic replay used a paid Ya potion and the
+original flask to restore WUUF’s stamina from 0 to 131 at T32693. The
+route reached the map8 stair. Bounded native rest still failed at T32816.
+The replay used retained libraries and objects, so a coherent clean build
+and the full campaign remain unverified.
+
+## Modern GL bloom and ambient occlusion
+
+The four-neighbor bloom and ambient occlusion filters now share their
+neighbor checks. All 164 PC34 4× canvases from maps 0 and 1 and the
+mixed 12× encounter matched the previous bytes. The GL test checks
+both filters separately, together and with Gaussian bloom against
+the CPU reference, including clipped samples at the four corners.
+
+## Modern side floor ornaments
+
+PC34 D1L and D1R Black Flame views now admit the creature mesh while
+preserving all 206 native floor-ornament writes in each view. CPU and GL
+regressions passed. Overlapping and unsupported views remain guarded.
+## Modern GL wall overdraw
+
+The PC34 mixed 12× encounter at map 2 (28,11,W) averaged 116.1 ms
+before and 61.4 ms after ordering the static grid near to far and
+skipping hidden wall faces. These are eight warm offscreen compositor
+frames on a Ryzen 9 9950X3D integrated Radeon. The complete 12× output
+and 164 PC34 4× canvases from maps 0 and 1 matched their earlier bytes.
+The GL adapter also compares all four directions in a closed room.
+
+## Modern mixed encounter at 12×
+
+On PC34 map 2 (28,11,W), the opt-in GL test matched all bytes of the
+3840×2400 canvas with and without material readback. The control kept
+720,144 protected pixels on the source image. Both creature and item
+materials produced visible changes when admitted.
+
+## Modern Animated Armour
+
+The initial DM1 study had 137 closed components in four poses.
+The other 26 creatures remained unchanged across nine sampled poses. All
+27 creature tests passed on CPU and OpenGL. The later
+[cuirass update](#modern-animated-armour-cuirass) corrected the narrow strike.
+
+## Modern Scorpion
+
+The owned DM1 study now has articulated tail plates and alternating legs.
+Bob verified 69 closed components across four poses. All 27 creature tests
+passed on CPU and OpenGL, and the other 26 creatures remained byte-identical
+in the nine-pose geometry comparison. The rear tail is higher than G586.
+## Modern environment lighting at vertical normals
+
+Four visible pixels in the PC34 G620 Skeleton profile had exactly
+vertical normals in a Linux OpenGL probe. The shader previously passed
+two zeros to GLSL atan at those pixels. CPU and GL now use the center
+longitude at either pole. The creature regression checks all three
+HDR channels and reports the failing pixel, channel and backend.
+
+## Modern square alcove
+
+Verified the full-size G262 recess on PC34 map 4 (28, 18) facing east.
+The CPU and GL probes agree on all 4,984 opaque samples. On map 2 at
+(4, 17) facing east, G582 keeps all 28 item pixels, including five
+whose palette index matches the stone behind them.
+
+## Modern ghoul head
+
+Verified G334 on PC34 map 3 (24, 29) facing east. The stone relief
+follows the carving. CPU and GL preserve the transparent row in the
+original image and the complete 2,861-sample mask.
+
+## Modern lion fountain
+
+Verified all 2,323 opaque PC34 G330 samples at map 1 (1, 22) facing
+east. CPU and GL preserve the original mask while shading the lion
+and basin separately from the water. A runtime comparison found no
+changes outside the main image or on the detached source strip.
+
+## Modern iron wall ring
+
+Verified PC34 G280 at map 5 (28, 22) facing east. The CPU and GL probes
+preserve the complete 280-sample mask. The guarded edge pass softens
+the exposed loop while keeping the open center intact.
+
+## Modern wood-mounted ring
+
+On map 0 at (9, 12) facing east, the PC34 G272 CPU and GL probes
+verified 522 opaque samples, the raised loop and separate timber
+mount. Runtime captures showed no differences outside the assembly.
+
+## macOS creature rendering test budget
+
+The macOS OpenGL comparison now has a 120-second CTest timeout. Three
+previous passes took 44.58, 52.86 and 57.28 seconds before the first
+attempt of [run 52012539077](https://github.com/yeager/firestaff/actions/runs/52012539077/job/160818054118)
+timed out at 60.05 seconds. The GL test renders every pose on both
+backends. A focused Linux build passed all four creature tests and
+confirmed that the Darwin CMake branch overrides the 60-second default
+only for the GL test. Native macOS timing remains to be verified in CI.
+
+## Modern front wall hook
+
+Verified all 490 opaque PC34 G268 samples at map 0 (11, 6) facing east.
+CPU and OpenGL preserve the mask while shading the timber and iron
+separately. Only the hanging part receives inward corner filtering.
+
+## Modern manacle edges
+
+The full-size PC34 G332 outline now softens inward on verified wall
+corners. Map 4 (28, 10) facing east passed the original-media CPU and
+GL ownership probe. The 4× comparison changed only 444 corner samples.
+
+## Modern wall manacles
+
+Verified original PC34 G332 at map 4 (28, 10) facing east. CPU and GL
+preserve the full ornament mask. The plank no longer inherits stone
+joints and the iron fittings use source-derived bevels. The focused
+wall probe also checks stale pages and the existing calibration modes.
+
+## Modern open chest contents
+
+Verified C537–C544 against the first PC34 chest. Five food slots use
+the reviewed models. All pixels outside those slots match the EPX base.
+A later write protects that slot while the other four keep their models.
+Tests also cover a pickup gap, pointer overlap, eye inspection, stale
+chest ownership and closure.
+
+## Modern champion inventory models
+
+Verified an original PC34 apple in backpack C520 and ready hand C507.
+At 4× the backpack changed 2,297 output pixels inside its 64×64 slot.
+Every pixel outside matched the EPX base. The original-media test also
+checks stale state, pointer overlap, later writes, weapon fallback,
+Original mode and bounded inventory composition at 6× and 12×.
+
+## PC34 native floor item identities
+
+Corrected the last 20 G0209 native offsets for 32 G0237 object rows.
+Verified all 85 offsets and 180 aspect assignments against ReDMCSB,
+then loaded G564–583 from the original PC34 archive. Updated the
+Modern red flask binding to match the four G567 bomb subtypes.
+The [graphics comparison](docs/dm1/greatstone_graphics_reference.md)
+records the edition differences and the limits of the metadata check.
+
+## Modern floor and ceiling projection
+
+When a PC34 floor or ceiling pixel covers a vertical face, the Modern
+CPU and GL paths now project the texture onto its horizontal plane.
+A two-band test checks both surfaces at known ray intersections and
+retains the original wall depth. Both paths passed 164 original-media
+frames. At map 2 (28,11) west, the 1920×1200 GL capture retained identical
+source owners, luminance, writer records and material IDs.
+
+## Modern background behind overlapping creatures
+
+The partial presenter now restores PC34 wall, floor and ceiling lighting
+from the actual viewport before the first opaque creature draw. The
+original-media check at map 2 (28,11) west covers the wall and floor
+behind the second mummy and verifies that the final source owners stay
+unchanged. When a verified creature covers a verified floor item, the
+presenter now uses the surface captured before the item draw. All 319
+covered samples at this pose matched the owner and luminance of an
+independent diagnostic draw with the item omitted. The 20 visible item
+pixels, door pixels and unsupported overlays retain their original owners.
+
+## PC34 attack bitmap selection
+
+F0115 now selects the second image and its matching D3/D2 cache pair
+for Swamp Slime, Wizard Eye, Screamer, Rockpile, Ghost, Black Flame and
+Water Elemental. The selector test covers all four directions. The PC34
+archive dimensions agree with the Greatstone index for all 542 IMG3 entries,
+including the 87 creature images. Live attack playback remains unverified.
+
+## Modern high-resolution GPU shading
+
+The GL adapter uses a 1792 × 1088 shading pass on large drawables. The
+offscreen adapter test checks 4K and 32:9 drawable sizes, unchanged material
+ownership and a return to the base image after resizing. It does not measure
+performance on physical 4K displays.
+
+## Modern creature meshes and materials
+
+Bob-authored and adapted geometry now supplies all 27 source-visible creature
+types, with baked gait and strike poses. The focused mesh test verifies all
+types and their material roughness. CPU and GL share normal detail and emission.
+The Black Flame's attack now spreads beyond its resting silhouette in all
+16 cached phases in the focused CPU and GL tests.
+Full visual parity and articulated motion vectors remain unverified.
+
+## Modern wall ornament temporal history
+
+Opt-in source luminance history rejection now covers wall ornaments on CPU
+and GL. Controlled CPU temporal probes using original PC34 colors rejected
+stale history. Actual animated transitions and GL temporal output remain
+unverified. See the source light audit for the test settings.
+
+## DM1 blocked-step injury
+
+Non-IIGS DM1 movement now resolves wall, closed-door and fake-wall bumps
+through the live F0286/F0321 sequence. CLIKMENU.C F0366:293-308 selects
+both leading cells and requests party-damage sound only for positive damage.
+Damage remains pending until F0320. A synthetic regression checks a single
+champion is staged once. M11 syntax and the focused runtime test passed.
+No emulator capture was used.
+
+## Modern source door panel luminance
+
+Authenticated panel previews support opt-in CPU and GL luminance
+calibration. Twenty-four original PC34 panel fixtures reduced RGB error
+with unchanged ownership masks. Live campaign and temporal coverage remain
+unverified. See the source light audit for settings and measurements.
+
+## DM1 timed F0324 candidate protection
+
+Timed explosion and door damage now pass the live runtime context to F0321,
+which rejects the mirror candidate after F0324's per-roster random draw.
+CHAMPION.C F0321:1826-1835 and F0324:2015-2020 define this ordering.
+The synthetic regression checks candidate protection and RNG advancement.
+Immediate explosion creation retains its context-free adapter. No emulator
+capture was used.
+
+## DM1 F0320 wound-only pending state
+
+Native F0320 now applies and clears pending wounds for roster entries even
+when no damage is pending or the champion is dead, following CHAMPION.C
+F0320:1720-1727. The synthetic runtime regression checks that this produces
+no damage display or health change. No emulator capture was used.
+
+## Modern source wall ornament luminance
+
+CPU and GL now support opt-in bounded luminance calibration for opaque
+source-owned wall ornaments. Original PC34 static pose probes measured lower
+RGB error with unchanged ornament ownership masks. Temporal behavior and
+broader dungeon coverage remain unverified. See the source light audit for
+settings and measurements.
+
+## DM1 F0324 party damage staging
+
+Native explosion and closing-door party damage now resolves each champion
+through the live F0321 path and stages damage and wounds for F0320.
+CHAMPION.C F0324:2015-2020 calls F0321 for each roster entry.
+The focused synthetic regression checks dead-slot RNG, delayed HP changes,
+and self-damage scaling. No emulator capture was used.
+
+## DM1 F0321 self-damage edition policy
+
+Pit self-damage now excludes Ninja defense on Atari DM1, matching the
+MEDIA720 guard in CHAMPION.C F0321:1888-1892. The registered synthetic pit
+regression checks Atari and PC 3.4 damage with identical RNG and Ninja XP.
+No emulator capture was used for this change.
+
+## DM1 F0312 throw strength and stamina
+
+The F0328 throw planner now applies the source edition's F0306 operand
+evaluation order before the action-hand wound penalty. CHAMPION.C
+F0306:1078-1104 documents the PC 3.4 and Atari differences. The focused
+regression checks both orders at low stamina and verifies projectile energy.
+This is source-based verification without an emulator capture.
+
+## DM1 F0317 scent strength ordering
+
+The F0317 adapter now follows the PC source's ascending SCENT pointer and
+descending strength index. This preserves the source's mirrored updates when
+scents match, including duplicate locations. The focused source fixture
+checks both changed and unchanged strength entries. It is a constructed
+regression without an emulator capture.
+
+## DM1 F0331 stamina underflow staging
+
+M11 now stages starvation and mana-regeneration stamina underflow through
+the shared F0325 pending-damage path. CHAMPION.C F0325 calls F0321 and
+GAMELOOP.C runs F0331 after the current F0320, so HP and the damage
+presentation update at the following F0320. The runtime regression checks
+the intervening HP, pending total and subsequent application. Constructed
+fixtures passed with retained runtime libraries. No emulator capture was
+used for this change.
+
+## DM1 F0308 signed Luck snapshots
+
+The F0322 defender snapshot now decodes PC34 MEDIA722 Luck current,
+minimum and maximum as signed bytes, while preserving MEDIA029 unsigned
+values. The shared I34E F0308 resolver also accepts raw byte values and
+uses signed bounds without an extra random draw for negative Luck.
+Focused regressions cover both edition policies, byte decoding and RNG
+order. These are source-based constructed fixtures, not emulator captures.
+
+## Native audible deferred group move regression
+
+The physical F0267 teleporter path now has a focused C61 producer-to-landing
+regression on both compact and native queues. The native check verifies the
+physical EVENT fields before and after a blocked retry, then checks the
+group and ACTIVE owners after landing. A full-pool control checks the
+terminal publication failure and retained unrelated EVENT. A separate
+off-map control verifies detached retry while another resident blocks the
+destination. The fixture is constructed, with
+retained runtime libraries. It does not establish original-binary parity.
+
+## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
+
+The final source G79 ceiling owner and displayed VGA palette now drive a
+bounded PBR ceiling base-color scale under an explicit opt-in. The three
+source surface classes share one palette lookup and viewport scan. Original
+PC34 fixtures improve ceiling RGB error at bootstrap, entrance west, and
+T447 without changing depth or established object masks. Bright entrance
+ceiling lighting and broader visual parity remain open.
+
+## Opt-in PC34 source-lit Modern wall (2026-12-26)
+
+The admitted same-frame wall owner and displayed VGA palette now drive a
+bounded PBR wall base-color scale under an explicit opt-in. Original-media
+fixtures improve wall RGB error at bootstrap, the west entrance turn, and
+T447 while retaining depth, PBR maps, and established object masks. The
+entrance wall still has substantial lighting/art error, and wider gameplay
+or DOSBox-X color parity remains open.
+
+## Opt-in PC34 source-lit Modern floor (2026-12-26)
+
+The admitted same-frame floor owner and displayed VGA palette now drive a
+bounded PBR floor base-color scale under an explicit opt-in. Original-media
+fixtures improve floor RGB error at bootstrap, the west entrance turn, and
+T447 while retaining depth, PBR maps, and established object masks. This
+does not establish broader gameplay or DOSBox-X color parity.
+
+## Opt-in Modern source surface class before shading (2026-12-23)
+
+The three authenticated PC34 owner pages now feed wall, floor, and ceiling
+classes to CPU and hidden GPU before PBR shading under an explicit opt-in.
+Fixture checks found zero class-ID mismatches and unchanged physical depth
+and established object masks. T447 source floor color is still uncalibrated;
+normal gameplay and DOSBox-X RGB parity remain open.
+
+## Opt-in Modern T447 floor material study (2026-12-23)
+
+The authenticated first-Mummy fixture measures the floor as the largest
+source RGB gap. A one-pose opt-in base-color calibration retains the PBR
+normal and roughness maps and lowers floor RGB error from 87.520 to
+62.582/255. The Mummy and outside-view pixels remain unchanged. This is
+fixture evidence; normal-runtime and DOSBox-X visual parity remain open.
+
+## Opt-in live Modern T447 first-Mummy capture (2026-12-23)
+
+The public original-PC34 T447 `(6,0,S)` frame now admits an exact
+same-frame ownership trial in the live Modern presenter. Its G613 Mummy
+uses the source-projected 64×82 cutout, replacing an oversized generic
+billboard. An offscreen Classic/Modern fixture capture verified the doubled
+7,520-pixel Mummy silhouette and unchanged bytes outside the dungeon view.
+Its source frame is incomplete outside that view. The fixture measured a
+28.396/255 Mummy RGB error and 74.038/255 static RGB error; these do not
+establish full gameplay color or DOSBox-X binary parity.
+
+## Opt-in Modern same-frame ownership (2026-12-23)
+
+F0098/F0128 now records wall, floor, and ceiling owners during the same
+original-PC34 bootstrap, first-turn, and public T447 first-Mummy draws. The
+T447 page also excludes opaque door-frame, button, creature, Scroll, and
+G526/G527 floor-item pixels. The live opt-in Modern view consumes that page
+after CPU or GPU rendering while retaining geometric depth and object IDs.
+The focused original-media probes match independent final graphic
+differentials at all 30,464 native pixels in each pose, and CPU/GPU projected
+normal masks have zero mismatches. The source HUD stays byte-identical in
+the 640×400 composition check. Other poses and static RGB parity remain open. See
+`docs/dm1/modern_same_frame_static_ownership.md`.
+
+## PC34 Eye hold panel emulator parity (2026-12-22)
+
+A fresh DOSBox-X Chani Eye hold/release pair and a live native SDL pair show
+the same transition. Both skill lines and six statistic rows were four source
+pixels too low in the native held panel. Correcting their C557/C559 origins
+made the complete champion panel rectangle pixel identical to the original
+(0 differing pixels). The released FOOD/WATER frame has no fixed geometry
+difference in this pair; remaining pixels track cursor position, random bar
+lengths, and elapsed game time. See
+`docs/parity/DM1_PC34_EYE_HELD_PANEL_2026-12-22.md` for the bounded comparison.
+
+## PC34 held-object and eye presentation (2026-12-22)
+
+`m11_dm1_real_object_names` passed locally with the original DOS 3.4 archive.
+It checked held-cursor rendering for 605 original Things, including the
+apple, and verified the source-font object label, object-description panel,
+and native eye-button release path. Its in-memory frame checks establish
+these runtime routes; they do not compare every cursor or label pixel with
+an independently captured DOS executable frame.
+
+## PC34 focused plates and doors (2026-12-22)
+
+Local original-media checks passed for the Level 8 A plate and its native pit
+fall, the Level 10 east plate/gate campaign receipt, Door125 button and route,
+and the west-facing Door132 approach. The focused PC34 door-button source
+control also passed. The Level 10 and door routes use controlled or
+test-assisted approaches; they verify those local interactions, not a fully
+normal-resource path from the entrance.
+
+## DM1 mirror lifecycle across original editions (2026-12-22)
+
+Eight local original-media lifecycle tests passed for the Amiga playable demo,
+Amiga 2.0 English/French/German, Amiga 3.6, FM Towns English/Japanese, and
+Atari ST. The controlled source mirror poses exercise recruitment,
+cancel/accept and C161 behavior; the Amiga/Towns test also checks its
+edition-specific fountain policy. These receipts do not establish pixel
+parity for every mirror view or complete edition gameplay.
+
+## PC34 complete graphics record decode (2026-12-22)
+
+`m11_dm1_full_graphics_asset_audit_pc34` passed locally against the installed
+original DOS 3.4 archive. It classified all 713 GRAPHICS.DAT records and
+decoded all 543 bitmap records in memory: 0 suspicious bitmaps, 35 special
+records, 4 empty records and 131 zero-sized placeholders. The combined pixel
+digest was `e6f52374ebb6ba51`. This verifies record coverage and decoding;
+matching DOS scene composition and other DM1 editions require separate
+runtime evidence.
+
+## PC34 normal-resource profile excludes assists (2026-12-22)
+
+The campaign executable now rejects a normal-resource profile combined with
+HP, mana or stamina assist flags before gameplay. A local negative invocation
+returned code 2 with the new diagnostic; the original-media first-Gold normal
+profile passed, and the explicit assisted native-map2 profile completed with
+its assisted endpoint receipt. This guards the profile label; it does not
+resolve the map3 Teowand route or reproduce the later six-plate checkpoint.
+
+## Normal-resource PC34 first map3 Gold
+
+`m11_dm1_pc34_normal_map3_first_gold_real` passes locally with the original
+PC 3.4 archive and no resource refill. The continued party destroys Door48
+with the original Axe, activates the timed TP33/HOLD104 transport, takes
+Gold287c through the native C013 storage sensor, and returns through Door65
+to `(23,30,E)` at tick18985 with all three champions alive. Source C696
+places the TP33 button at viewport `(105,63)` with a 12×28 hit zone; the old
+generic D1C center missed it. The route now clicks the material zone actually
+used by the PC34 wall hit test. This checkpoint does not verify the later
+Worm, Teowand or prisoner routes.
+
+## Normal-resource PC34 first map3 supply
+
+`m11_dm1_pc34_normal_map3_first_supply_real` passes locally with the
+original PC 3.4 archive and no resource refill. The real-input Katana
+controller leaves Rockpile29 alive at HP76 but opens a source-passable path
+to the original Axe, three-charge waterskin and Cheese. All three champions
+survive to `(24,31,W)` at tick18624. Native inventory and mouth input consume
+all skin charges and the Cheese, while the independent ReDMCSB F0331 check
+covers the following ordinary nutrition tick, including negative food.
+The longer prisoner-release replay continues through this checkpoint; the
+first-Gold checkpoint above verifies the later TP33 transport.
+
+## Amiga 3.6 ceiling pits
+
+F0112 now selects the native MEDIA720 ceiling-pit route for Amiga 3.6
+and PC34. The original A36 bitmap dimensions and C696 anchors are covered
+by an opt-in media test. Full interactive viewport parity remains open.
+
+## PC 3.4 first-turn capture tooling
+
+The DOSBox-X original viewport harness now permits a writable mount only
+for a resolved disposable `.codex-scratch` stage. A local PC 3.4 capture
+produced distinct initial and right-turn frames; the original archive hash
+remained unchanged. The Firestaff wall-collision probe's optional
+`--presented-palette` mode exports the active indexed RGB palette without
+changing its existing default fixture output. The [capture audit](docs/dm1/DM1_PC34_FIRST_TURN_CAPTURE_AUDIT.md)
+records exact pixel-class agreement and the unproven runtime/palette seams.
+
+## Normal-resource map3 Apple recovery
+
+The original PC 3.4 DOS archive replay reaches map3 `(30,31,N)` through the
+normal-resource campaign. `m11_dm1_pc34_normal_map3_apple_real` retrieves the
+carried original Apple through inventory UI, feeds WUUF through the native
+four-frame mouth transaction, verifies exactly +500 food and complete C08
+owner retirement, then rests through live game ticks until stamina reaches
+100 and wakes with all three champions alive. The test passes locally with
+the original media. This is a supply checkpoint, not a Rockpile or prisoner
+release completion.
+
+The longer normal-resource prisoner-release replay uses this same
+authenticated Apple and REST transaction before its first Rockpile approach.
+Its earlier failure was live Rockpile combat at tick18808; the first-supply
+checkpoint above now passes.
+
 ## PC34 empty line-feed lifetime
 
 F0046 now refreshes the previous message row when F0047 prints an empty
@@ -125,6 +1616,38 @@ and I34M. The runtime now synchronizes this window and draws its C15
 footprints for both authenticated PC profiles. A focused M11 test covers
 I34M transport and decay on trv2. Complete original-frame footprint
 parity remains unverified.
+## Normal-resource PC34 map 8 Door97 and original scroll (2026-12-21)
+
+The continuous original-media replay enters map 8 from the native stair,
+uses a paid IAIDO Lo Vi from the original flask to heal CHANI 15 to 26,
+then walks through the original imaginary fake wall. Rendered button input
+opens Door97 at `(8,23)` by T33956 with HP11/36/21. Ordinary movement
+crosses to `(10,23,E)` at T33961, HP8/36/21. Public floor pickup and
+inventory eye input read the original scroll `0x9c0d` as
+`LIGHTNING BOLT / OH KATH RA.` The native hold keeps the same GameTime;
+public inventory input stores the scroll with one physical owner. The
+focused full original DOS 3.4 replay exits 0 at T33962, HP8/36/21,
+with Door97 open and the same scroll carried. No resource refills or
+state writes occur. CHANI later dies during the Door122 patrol approach
+in the exploratory continuation; that corridor remains open work.
+
+## Normal-resource PC34 Arena keys, Solid lock and map 8 stair (2026-12-21)
+
+From the verified Arena exit at T33759, WUUF pays eight total mana for two
+ordinary Lo Vi casts in the original flask. Native mouth input heals WUUF
+11 to 20 and CHANI 19 to 30 while the nearest group is nine squares away.
+The changed timing avoids a due projectile at the Arena chest approach:
+ordinary rendered pickup retrieves chest `0xA406`, and native chest-slot input
+carries its original Skeleton Key `0x28cf` at T33791. The original Solid Key
+opens sensor225 and Door `(2,12)` at T33835, HP30/35/21. The Skeleton Key
+is then consumed through its two source sensors, opening the Arena shortcut
+fake walls. Ordinary movement reaches the real down stair `(4,20)` and
+transitions to map 8 `(12,26,S)` at T33878. The focused continuous
+original-media replay exits 0 with HP15/35/21, ten live map 8 groups, both
+keys retired with zero owners, and the Solid door open. No resource refills,
+dungeon-state writes, or synthetic combat are used. The later map 8 normal
+resource route remains open.
+
 ## Normal-resource PC34 map 7 Solid Key and Arena exit (2026-12-21)
 
 The continuous original DOS 3.4 replay now takes both source-owned map 6 floor
@@ -10170,3 +11693,1488 @@ remains unverified.
 The native PC 3.4 button frames now follow I34E C696 and F0675 scaling.
 The D1C click zone shares the rendered frame. The focused frame test and
 M11 syntax check passed on trv2. Interactive verification remains open.
+
+## PC 3.4 Level 9 wall-button route
+
+The original-media assisted Level 9 D chamber, Level 10 east plate, and
+Zoooom Door125 tests pass on the local build. The controller now clicks the
+source-rendered front ornament rather than a stale upper-wall coordinate.
+Sensor424 opens the original fakewall `(20,28)`, and D button S351 opens its
+target on the continued route. The Ruster encounter retains test-only
+resource refills; this does not establish a normal-resource campaign.
+
+## PC 3.4 mirror depth material oracle
+
+The original-media C127 viewport-material test passes after correcting its
+expected native backing offset for view indices 10 and 11. The renderer
+already selected C346 and suppressed the side/depth portrait as the test
+requires; the previous failure came from an expected C345 in those two rows.
+The separate original-media mirror skills/equipment test also passes. These
+checks do not establish exact rendered pixels for every mirror pose.
+## Normal PC34 map8 Door122 and Door132 checkpoint (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY=1` exits 0. At native map8
+arrival `(12,26,S)`, T33878, public REST input runs 160 source ticks to
+T34038; IAIDO mana rises 6→10 and WUUF mana 4→8 while all original
+champions stay alive. After Door97 and the authentic Lightning Bolt scroll,
+WUUF pays 4 mana to brew Lo Vi in the carried original flask, and CHANI
+heals 26→37 at T34123. Ordinary movement reaches Door122 `(3,22)` and
+Door132 `(7,12)`; rendered button clicks open both original doors. The
+endpoint is `(8,12,W)`, T34231, HP28/44/30, with both doors open, scroll
+owner count one, and no new resource or pose writes. The upper pit chest,
+Green Gem and map9 stair remain outside this normal-resource proof.
+
+## Normal PC34 map8 chest sensor checkpoint (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY=1` exits 0. After the
+source-paid Door122/Door132 checkpoint, ordinary movement walks to `(9,10)`
+and steps south onto original sensor252 at `(9,11)`. Its native one-shot
+transition changes sensor type to zero, opens the pit at `(28,0)` (`b0→b8`),
+and drops unique original chest `0x2405` onto `(9,7)`. At T34243 the
+party is alive, HP24/44/30, and the Lightning Bolt scroll remains uniquely
+carried. Chest pickup, Green Gem and map9 stair remain outside this focused
+normal-resource proof.
+
+## Normal PC34 map8 upper pit chest checkpoint (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY=1` exits 0. After the verified
+sensor252 chest drop, ordinary movement uses the original up stair to map7
+`(3,5)`. The party rests for 160 native ticks there, then WUUF pays for two
+Lo Vi doses and IAIDO pays for three more using the carried original flask.
+CHANI rises 13→46 HP, WUUF 30→48, and IAIDO mana falls 12→0. Ordinary
+movement reaches the upper pit, its native fall lands on map8 `(9,7)`, and
+public floor pickup removes original chest `0x2405` with exactly one owner.
+At T34558 all three original champions remain alive, HP9/18/13. Green Gem
+extraction, Door98 and the map9 stair remain outside this focused proof.
+
+## Normal PC34 map8 Green Gem extraction (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY=1` exits 0. From the verified
+upper pit chest pickup, ordinary inventory input places original chest
+`0x2405` in CHANI's action hand and opens its native slots. The public
+slot click extracts Green Gem `0x2848` into the leader hand with exactly
+one chest owner and one Gem owner. At map8 `(9,7,N)`, T34558, all three
+original champions remain alive, HP9/18/13. Sensor253, Door98 and the
+map9 stair remain outside this focused normal-resource proof.
+
+## Normal PC34 map8 Door98 Gem crossing (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY=1` exits 0. Public floor drop
+of the extracted original Green Gem activates sensor253; its native door
+event opens Door98 `(9,8)`. Public pickup retrieves the uniquely owned Gem
+and ordinary movement crosses the open door to map8 `(9,9,N)`, T34567,
+HP9/19/13. All three original champions remain alive. The later six-plate
+puzzle and map9 stair remain outside this focused normal-resource proof.
+
+## Normal PC34 native map9 stair arrival (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY=1` exits 0. From the verified
+Door98 Gem crossing, the live map8 stair planner selects original stair
+`(10,5)` and 24 ordinary movement or turn inputs reach it. Native stair
+input hands the party to map9 `(12,0,S)` at T34615, HP9/19/13, with all
+three original champions alive, one chest owner, one Green Gem owner, and
+22 original live groups on arrival. Later map9 puzzles and combat remain
+outside this focused normal-resource proof.
+
+## Normal PC34 reciprocal map8 return (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY=1` exits 0. From the verified
+north map9 arrival `(12,0,S)`, public input faces north, waits for the
+native movement gate, and steps through the reciprocal stair to map8
+`(10,4,N)`, T34617, HP9/19/13. All three original champions remain alive;
+the chest and Green Gem each retain exactly one owner. The original upper
+plate approach is reachable from this returned pose. Alternate stair access
+and map10 remain outside this focused normal-resource proof.
+
+## PC34 first Hall startup frame (2026-12-22)
+
+Fresh DOSBox-X C040 and C007 frames confirm the source movement-control
+hatch. In the narrow M11 indexed comparison, the 87×45 movement zone matches
+all 3,915 pixels in both frames; the full C040 and C007 frames differ at
+4,245 and 5,193 pixels respectively. A later current presented C007 comparison
+is recorded below. See the [focused capture report](docs/parity/DM1_PC34_C040_C007_MOVEMENT_HATCH_2026-12-22.md).
+
+A fresh DOSBox-X original-media route reaches CHANI's first Hall mirror,
+C040, resurrection and the C007 FOOD/WATER inventory. The mirror viewport
+matches all 30,464 pixels. The leader's yellow name and title match all
+247 glyph pixels in the narrow M11 indexed comparison; its full C007 frame
+differs at 5,746 pixels, down from 6,156 before that correction. C040 and
+the remaining inventory surfaces still differ. See the
+[focused parity report](docs/parity/DM1_PC34_FIRST_MIRROR_INVENTORY_NAME_2026-12-22.md).
+
+The Hall door at `(map0,1,3,N)` now matches the same-archive DOSBox-X
+viewport at all 30,464 RGB pixels after restoring ReDMCSB's mirrored right
+center-door frame. The corridor and first right-turn views also match at all
+30,464 viewport pixels. See the [focused source and capture report](docs/parity/DM1_PC34_HALL_DOOR_FRAME_FLIP_2026-12-22.md).
+
+The actual Firestaff menu route captured its first presented Hall frame after
+the PC34 selector handoff. Against a same-archive DOSBox-X screenshot after
+Enter, the 224x136 viewport matches at all 30,464 RGB pixels. The full frame
+differs only at 54 cursor pixels. This is a startup-frame match; the original
+internal pose and subsequent movement remain unverified.
+
+## PC34 first right-turn presented frame (2026-12-22)
+
+After the actual menu handoff, Firestaff's first `key:kp6` right-turn frame at
+host tuple `(map0,1,3,W)` matches a same-archive original DOSBox-X right-turn
+click screenshot at all 30,464 viewport RGB pixels. The full frame differs at
+61 original cursor pixels. The original internal command and pose are not yet
+traced, so this is a bounded visual match.
+
+## PC34 native CLI test fixture repair (2026-12-22)
+
+The original-media CLI fixture now includes the authentic `END` companion in
+its mixed and no-SWSH installations, excludes duplicate PC34 graphics archives
+from the distinct-edition selection case, and maps selector test clicks
+through the current presentation rectangle. Its forward movement assertion
+checks the resulting movement receipt without depending on the diagnostic
+action label. The complete script passed locally with authentic PC34 media;
+its roughly 28-minute run exceeded CTest's previous 1,500-second default, so
+the CTest case now has a 2,400-second timeout. This verifies the scripted
+routes, not all DM1 platform or gameplay parity.
+
+## PC34 first forward presented frame (2026-12-22)
+
+After the actual menu handoff, Firestaff's first `key:kp5` forward frame at
+host tuple `(map0,1,4,S)` matches a same-archive original DOSBox-X forward
+arrow click screenshot at all 30,464 viewport RGB pixels. The full frame
+differs only at 71 original cursor pixels. The original binary's internal
+pose and command dispatch remain untraced; this is a bounded visual match.
+
+## PC34 first Hall champion mirror view (2026-12-22)
+
+After the 28-key Hall route from New Game, the first visible original DOSBox-X
+champion mirror viewport and Firestaff's actual presented view at host tuple
+`(map0,14,3,N)` match at all 30,464 RGB pixels. The full frame differs at
+54 original cursor pixels. The mirror was not clicked in this capture; other
+mirrors, recruitment interactions and the original internal pose remain open.
+
+## PC34 first mirror candidate status row (2026-12-22)
+
+The first mirror click reaches a provisional one-champion candidate. The
+initial status-row repair admitted a leaderless candidate, but ReDMCSB
+`REVIVE.C F0280` actually selects the first candidate as leader immediately.
+That source state is now modeled and the ownership receipt rejects a
+leaderless party. The focused ownership test passed, and the HUD reports
+`pc34-top-row-presented`. A second original DOSBox-X capture held the mirror
+mouse button and showed the same C040 candidate phase as Firestaff. The
+same-phase comparison improved from 4,711 to 3,718 differing full-frame
+pixels. The inventory viewport still differs at 1,818 pixels, so full
+candidate-panel parity remains open.
+
+## PC34 inventory movement-arrow hatch (2026-12-22)
+
+The PC34 inventory draw now applies ReDMCSB `PANEL.C F0355`'s black checker
+hatch to C009. In a same-phase original DOSBox-X candidate comparison, all
+3,915 pixels of the movement-arrow rectangle match; its previous 553
+differences became zero. Full-frame differences fell from 3,718 to 3,165.
+Candidate inventory and the other right-side controls remain open.
+
+## Normal PC34 direct six-plate entry (2026-12-21)
+
+A focused continuous replay of the unchanged original PC 3.4 archive with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1`,
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DIRECT_PLATE_ONLY=1` exits 0. From the
+verified Door98 crossing at map8 `(9,9,N)`, tick34567 and HP9/19/13,
+public inventory input stows the unique Green Gem. WUUF spends finite
+source mana 5→1 on one original-flask Lo Vi, healing CHANI to HP20.
+Ordinary movement then reaches the original six-plate entry `(16,3,N)`
+at tick34593, HP20/19/13. The original chest `0x2405` and Green Gem
+`0x2848` each retain one owner. Plate activation and passage remain open.
+
+## Normal PC34 first six-plate activation (2026-12-21)
+
+A focused continuous original-media replay with the normal-resource,
+Door98, direct-plate and `FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIRST_PLATE_ONLY=1`
+flags exits 0. An original carried item `0x2802` moves through ordinary
+inventory input into the leader hand. A rendered floor click drops it on
+the empty first plate at map8 `(18,3)`, activating original sensor261.
+The party immediately strafes south to `(17,4,E)` and the native first
+plate launches a fireball by tick34599. All three champions remain alive
+at HP20/19/13; item, chest `0x2405` and Green Gem `0x2848` each have one
+owner. The remaining five plates and field exit remain open.
+
+## Normal PC34 second six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_SECOND_PLATE_ONLY=1` to the verified
+first-plate flags and exits 0. After the first fireball retires, public
+inventory input retrieves distinct original carried item `0x1827`.
+A rendered floor click drops it on sensor258 at `(18,4)`, and an immediate
+north strafe escapes the lower firing row. The second native fireball
+launches by tick34613 with the party at `(17,3,E)`, HP20/19/13. Both
+plate items, the chest and Green Gem each retain one owner. Four plates
+and the field exit remain open.
+
+## Normal PC34 third six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_THIRD_PLATE_ONLY=1` to the verified
+first- and second-plate flags and exits 0. After both native firing rows
+become quiet, public movement reaches the first occupied plate.
+Rendered inventory and floor input drops distinct original carried item
+`0x1810` onto sensor262 at `(19,3)`; an immediate south strafe avoids the
+upper-row fireball. The party reaches `(18,4,E)` at tick34628,
+HP20/19/13, and all three plate items, chest and Green Gem retain one
+owner each. Three plates and the field exit remain open.
+
+## PC34 first candidate leader and spell menu (2026-12-22)
+
+The first C127 candidate is now assigned leader and magic caster during
+`F0280`, before the C040 decision panel. `F0456`'s source checker hatch is
+applied to the disabled spell and action menus. The authentic PC34 mirror
+skills/equipment test and focused ownership test pass. A same-phase DOSBox-X
+comparison reduces full-frame differences from 3,165 to 2,785; the spell
+area falls from 395 to 15. At this stage the candidate viewport still differs
+at 1,818 pixels and one action icon at 53 pixels.
+
+## PC34 action-icon palette table (2026-12-22)
+
+The action-icon painter now applies all 16 entries of ReDMCSB
+`ACTIDRAW.C G0498`: only source index 12 becomes cyan; all other source
+indices become black. A same-phase original candidate capture improves from
+2,785 to 2,766 differing full-frame pixels and from 53 to 34 action-area
+pixels. The remaining icon silhouette difference is open.
+## Normal PC34 fourth six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_FOURTH_PLATE_ONLY=1` to the verified
+first-through-third flags and exits 0. No fourth distinct spare item
+remains in the source-carried candidate set. After the third fireball
+retires, ordinary west movement and rendered floor pickup reclaim item
+`0x1827` from the second plate while preserving its unique owner.
+Ordinary east movement and rendered floor drop reuse it on sensor259 at
+`(19,4)`; an immediate north strafe avoids the native lower-row
+fireball. The party reaches `(18,3,E)` at tick34646, HP20/19/13.
+All three plate items, chest and Green Gem retain one owner each.
+Two plates and the field exit remain open.
+
+## Normal PC34 fifth six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIFTH_PLATE_ONLY=1` to the verified
+first-through-fourth flags and exits 0. After the fourth fireball retires,
+rendered floor pickup reclaims source-owned item `0x1810` from the third
+plate. Ordinary east movement and rendered floor drop reuse it on
+sensor263 at `(20,3)`; an immediate south strafe avoids the native
+upper-row fireball. The party reaches `(19,4,E)` at tick34662,
+HP20/19/13. All three plate items, chest and Green Gem retain one owner
+each. The sixth plate and field exit remain open.
+
+## Normal PC34 sixth six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_SIXTH_PLATE_ONLY=1` to the verified
+first-through-fifth flags and exits 0. After the fifth fireball retires,
+ordinary west movement and rendered floor pickup reclaim source-owned
+item `0x1827` from the fourth plate. Ordinary east movement and rendered
+floor drop reuse it on sensor260 at `(20,4)`. West and north movement
+escape the lower firing row before its native fireball arrives. The party
+reaches `(18,3,E)` at tick34682, HP20/19/13; all three plate items,
+chest and Green Gem retain one owner each. The six plate activations are
+verified, while crossing the fireball field remains open.
+
+## Normal PC34 six-plate field exit (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIELD_EXIT_ONLY=1` to the verified
+first-through-sixth flags and exits 0. After the sixth fireball retires,
+public inventory input retrieves unique original carried item `0x282a`.
+A rendered floor drop covers the vacated third plate `(19,3)`; public
+west and south movement escapes its new upper-row fireball. After both
+native firing rows clear, ordinary movement crosses the spent field to
+map8 `(21,3,E)` at tick34720. All three original champions remain alive
+at HP20/19/13. The three reused plate items, cover item, chest and
+Green Gem each retain one owner. The route beyond the field remains open.
+
+## PC34 upgraded-skill eye panel (2026-12-22)
+
+ReDMCSB `CHAMPION.C F0304:981` marks a base skill after a late-edition
+level-up. `PANEL.C F0351:2059` colors that row light green, and
+`PANEL.C F0353:2185-2190` clears the mark on an empty-hand eye release.
+Firestaff now carries the transient flag through DM1 world XP awards and
+the inventory eye panel. The local source-level XP threshold test passed
+for signed and unsigned XP policies with the UI flag independently enabled
+and disabled. The original DOS 3.4 archive eye test passed:
+it rendered green-to-silver skill pixels and cleared the flag on release.
+This verifies the focused interaction, not all skill-panel pixels or every
+edition's level-up presentation.
+## Normal PC34 northwest first Fireball (2026-12-22)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_FIREBALL_ONLY=1` to the verified
+Door98, plate and field-exit flags and exits 0. IAIDO's source-owned
+Vi potion `0xa00c` heals CHANI 20 to 31 through public inventory and
+mouth input without spending her mana. Ordinary guarded movement reaches
+map8 `(9,0,W)` with HP20/19/13. A rendered CHANI Lo Ful Ir spends 13
+mana (27 to 14); native Fire validation accepts the cast and the
+projectile reduces original group75 from 195 to 173 HP. The party stays
+at HP20/19/13. The three plate weights, cover item, chest, Green Gem
+and empty potion retain one owner each. Group75 still guards the next
+step toward `(8,0)`, so the northwest sensor remains open.
+
+## Normal PC34 northwest thrown weapon (2026-12-22)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY=1` to the verified Door98,
+plate and field-exit flags and exits 0. The authenticated F0158 audit
+finds no Bow-class ammunition; IAIDO instead carries original Throwing
+Stars `0x144b` and `0x145d`. Public inventory and throw input launch
+`0x145d` from map8 `(9,0,W)`. Native impact lowers group75 HP173 to 172
+at tick34792. Party HP remains 20/19/13, and the thrown star, chest and
+Green Gem each retain one owner. Group75 still blocks a safe step to
+`(8,0)`.
+
+## Normal PC34 guarded northwest crossing (2026-12-22)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY=1` to the verified Door98,
+plate and field-exit flags and exits 0. After the unique throwing-star
+hit, two public movement inputs retreat to map8 `(10,1,W)`. Group75
+moves from `(7,0)` to `(7,1)` at tick34800 while the party waits only
+five native ticks. Three ordinary inputs reach `(8,0,W)` at tick34807;
+each projected step remains at least two tiles from the group. CHANI,
+IAIDO and WUUF remain alive at HP15/19/13. Group75 retains 172 HP;
+throwing star, chest and Green Gem each retain one owner. The sensor
+approach beyond this waypoint is not yet verified in the normal route.
+
+## Normal PC34 northwest westward continuation (2026-12-22)
+
+A focused continuous original-media replay adds `FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY=1` to the verified Door98, plate and northwest crossing flags. Two further public forward inputs reach map8 `(6,0,W)` at tick34813, HP13/19/13, while group75 remains at `(7,1)` with 172 HP. The first step reaches `(7,0)` at tick34810 and HP14/19/13. The original throwing star, chest and Green Gem remain uniquely owned. The focused run exits 0.
+
+## Assisted PC34 Vexirk73 refuge to spent fireball field (2026-12-22)
+
+A bounded continuous replay against the unchanged original DOS PC34 archive
+used the existing early combat HP assist and the documented Vexirk73 stair
+refuge, including test-assisted combat resources. Public stair input returned
+from map9 after group73's native death, reached Door98 at game tick 44752, and
+carried the unique original chest and Green Gem. Public inventory and floor
+inputs then activated all six original plates and crossed the spent fireball
+field to map8 `(21,3,E)` at tick 44901, HP102/122/5, with one owner each for
+the chest and Gem. This receipt is from a bounded exploratory run that stopped
+later at the northwest approach; it does not prove a continuous key pickup or
+normal-resource survival.
+
+## PC34 first resurrection message pixels (2026-12-22)
+
+The authentic DOSBox-X CHANI C007 frame shows the source green
+`CHANI RESURRECTED.` message. ReDMCSB `REVIVE.C:F0282` publishes that
+message through M11's C015 text state with six-pixel M653 cells. A fresh
+current-upstream presented-frame comparison confirms all 211 green glyph
+pixels, the full C015 area, and the movement hatch match the original.
+The C007 frame differs by 229 of 64,000 RGB pixels, including 177 pointer
+pixels and 52 pixels at the FOOD/WATER bar tips. ReDMCSB initializes both
+needs with random values at resurrection; the bar lengths in both captures
+are possible from that source rule, so no bar drawing change is warranted.
+See
+`docs/parity/DM1_PC34_C007_RESURRECTION_MESSAGE_2026-12-22.md`.
+
+## PC34 first mirror C040 emulator parity (2026-12-22)
+
+A same-state fast-timing capture of the current upstream executable and the
+original DOSBox-X CHANI C040 frame differs in 87 of 64,000 pixels, all within
+the original mouse cursor at x=111–121, y=74–89. Every game pixel outside
+that cursor matches. The source archive, binary and capture hashes, route
+timing, and ReDMCSB leader call order are recorded in
+`parity-evidence/dm1_pc34_c040_current_upstream_emulator_parity_20261222.md`.
+
+## Modern sprite PBR input (2026-12-23)
+
+Modern CPU and GPU renderers now apply authenticated sprite RGB as material
+albedo before lighting. A black dielectric sprite retains its environment
+reflection in the focused GPU regression; transparent sprite discard remains
+unchanged. This is material behavior only, not a source-art parity receipt.
+
+## Modern source door-panel PBR inputs (2026-12-23)
+
+The authenticated PC34 panel-preview material now binds flat normal and matte
+roughness inputs. An original-media GPU check preserves the source alpha mask
+across D1–D3 split and vertical door states; a temporary smooth roughness map
+changes reflected HDR light without moving any masked pixel. A fixture-only
+CPU overlay now matches all 24 tested GPU D1–D3 split and vertical material
+masks, with less than 0.01 mean absolute HDR error on panel pixels. It needs
+the authenticated 448x272 source pose and an explicit call; the live CPU
+renderer and Classic viewport never invoke it.
+
+## Modern GPU BRDF lookup reuse (2026-12-23)
+
+The GGX BRDF integration table is constant for a GL context. Reusing its
+texture across material refreshes reduced focused warm upload median time
+from 18.048 to 10.098 ms over seven runs each. The GPU smoke test verifies
+unchanged HDR and material pixels after repeated uploads. This does not
+resolve source-art or live D1 full-frame HUD parity gaps.
+
+## Modern sprite motion vectors (2026-12-23)
+
+CPU billboards now compute previous-screen position for each rendered pixel, and
+GPU billboard corners use the previous camera-facing axis. In a combined
+camera turn and object move, creature/item/projectile/source-item samples have
+0.0005-pixel CPU/GPU mean absolute velocity error and a 4.07-pixel velocity
+span across the sprite. Warm 96x64 renders measured 0.720 ms CPU and
+0.575 ms GPU including readback. This is a motion-buffer input improvement;
+full live source-art parity remains open.
+
+## Modern object-edge motion blur (2026-12-23)
+
+CPU and GPU velocity blur now replace taps that cross a material boundary
+with the current pixel. The exact CPU split-material fixture passes; the
+moving-source-sprite CPU/GPU 96x64 presentation differs by 1.829/255 mean
+absolute LDR channel value. Warm GPU blur presentation costs 0.060 ms/frame
+at that resolution. This fixes a postprocess bleed, not source-art parity.
+
+## Modern GPU temporal material history (2026-12-23)
+
+GPU TAA now stores material IDs beside its HDR and normal/depth history and
+rejects prior color when a reprojected pixel changes material. A focused wall
+material swap at unchanged geometry passes with byte-identical current-color
+presentation on changed pixels; the old GPU object fails that regression.
+Stable-material HDRI TAA still passes. Five-run median warm 448x272 resolve
+and present measured 0.438 ms versus 0.400 ms before this change. CPU
+temporal history uses a separate caller-owned material buffer.
+
+## Modern CPU temporal material history (2026-12-23)
+
+The Modern host now supplies caller-owned material history to CPU TAA. A
+same-depth material swap rejects the old color, then stable pixels can blend
+again on the next frame. The 512/513-wide temporal reference, jitter, scene,
+GPU smoke, and HDRI tests pass. Warm 448x272 CPU resolves measured 1.166 ms
+with material history versus 1.135 ms without it in the focused fixture.
+Classic and gameplay routes are unchanged.
+
+## Modern same-material depth blur (2026-12-23)
+
+CPU and GPU three-tap velocity blur now replace taps whose depth differs by
+more than 0.1 plus 5% of the current pixel depth. An exact CPU fixture covers
+equal material IDs at 2- and 4-cell depths. The GPU test finds 31 such scene
+edges; CPU/GPU LDR error there is 1.559/255 versus 4.226/255 with the old
+GPU shader. Warm 96x64 GPU blur presentation measured 0.058–0.086 ms/frame
+across focused runs. This preserves existing Classic and gameplay rendering.
+
+## Modern disabled-effect sampling (2026-12-23)
+
+CPU postprocess skips bloom and AO neighbor work when their strengths are
+zero; GPU presentation skips bright-pass sampling when bloom is zero. Focused
+blur, GPU smoke, and HDRI tests pass. A warm 448x272 blur-only CPU fixture
+measured 1.938 ms/frame after the change versus 2.333 ms/frame with the old
+CPU source. Classic and gameplay presentation remain unchanged.
+
+## Modern two-foot floor contacts
+
+Mummies, skeletons, Trolins and Demons now cast separate soft contacts
+under the posed soles. The CPU and GPU contact test passed, including
+the solid-cell and pit controls. The controlled PC34 G613 doorway pose
+lost the concentrated shadow between the feet. Its G819 control stayed
+byte-identical. See [floor contacts](docs/dm1/MODERN_CONTACT_SHADOWS.md).
+
+## Modern Oitu profile contact
+
+The mirrored G654 profile now reflects its floor contact with the mesh.
+CPU and OpenGL checks covered four facings and ten controlled PC34 map 11
+views. Only the two west-facing views with a visible shifted contact
+changed. See [Oitu profiles](docs/dm1/MODERN_CONTACT_SHADOWS.md#oitu-profiles).
+
+## Modern contact shadow solid-cell gate (2026-12-23)
+
+CPU and GPU floor-contact paths now suppress a primitive whose projected
+shadow center lands inside a solid cell. An original scene fixture confirms
+the occluded object leaves both CPU HDR and GPU presentation unchanged;
+existing visible creature, item, and projectile contact checks still pass.
+The focused GPU test passes at 448x272. This remains an approximate floor
+contact model rather than full geometric shadowing.
+
+## Modern point-light specular (2026-12-23)
+
+Optional point lights now add GGX specular light as well as diffuse light to
+Modern PBR materials. A metallic wall fixture with the directional light off
+gains 0.0244 HDR in CPU shading and 0.0243 HDR in GPU shading at the tested
+pixel. GPU smoke and shadow-softness tests pass. Source art and Classic
+presentation are unchanged; this does not establish full scene parity.
+
+## Modern disabled point-light shading (2026-12-23)
+
+CPU and GPU PBR shading now skip optional point-light GGX calculations when
+the light intensity is zero. A focused dark-metal material check confirms
+that enabling the point light still raises CPU and GPU HDR at the test pixel;
+GPU smoke and point-shadow softness checks pass. This does not change source
+art, Classic presentation, or game logic.
+
+## Modern live HDRI specular preview (2026-12-23)
+
+The opt-in live Modern DM1 HDRI preview now builds and owns a filtered
+specular environment when its manifests are admitted, binds it to the CPU
+scene, and destroys it on manifest change. The focused specular environment
+test and M11 build pass. A warm 448x272 CPU fixture measured 16.2 ms per
+frame with filtered reflections versus 13.2 ms before binding; this cost
+keeps broader real-time performance and visual parity open.
+
+## Modern filtered diffuse HDRI parity (2026-12-23)
+
+The CPU renderer now samples the same 16x8 cosine-weighted HDRI diffuse
+irradiance map as the GPU. Nine focused CPU/GPU fixtures passed; dielectric
+HDR mean error fell from about 0.007 to 0.0007–0.0014 across roughness and
+normal-map variants. Reusing the filtered sample for shared normals kept
+the HDR result unchanged and reduced a warm 448x272 CPU fixture from
+16.7 ms to 15.0 ms. This is component parity, not a complete live-frame
+or emulator visual match.
+
+## Public PC34 projectile image identity (2026-12-23)
+
+At the authenticated first-Mummy T448 public throw, map 1 party `(6,0,S)`
+owns projectile slot 0 with associated Thing `0x9827`. The source draw
+receipt identifies G523 at `(39,68)` with size 54x13 and 438 opaque pixels.
+The copied projected RGBA has FNV-1a `8801222e`; every opaque pixel matches
+the indexed Classic frame. The focused Modern CPU scene preserves the doubled
+1,752-pixel projectile material mask with zero mismatches. This is a bounded
+original-media identity and art gate, not a general live Modern projectile
+admission.
+
+## T448 projectile static ownership (2026-12-23)
+
+With `FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE=1` and the existing Modern
+source ownership flag, the public T448 throw now publishes its same-frame
+static owner page. The authenticated T447 and T448 owner pages are byte
+identical across all 30,464 viewport pixels, while the T448 projectile
+receipt retains G523 and the pinned RGBA hash above. Default rendering and
+gameplay are unchanged. Live Modern projectile admission remains open.
+
+## Opt-in T448 live Modern projectile (2026-12-23)
+
+The host now admits the exact public T448 throw only when source ownership,
+the T448 owner page, and the projectile trial flags are enabled and its
+map/pose, C14 slot, Thing `0x9827`, G523 rectangle, and projected RGBA hash
+all match. It adds the projectile from the source F0115 rectangle even
+though its C14 is in the party square. The authenticated CPU host mask is
+1,752/1,752 pixels with zero mismatches; the hidden GL scene has the same
+projectile, button, item, and Mummy object masks. Outside-view pixels and
+the tested tick/C14 owner are unchanged. The trial fails closed without
+its flag. Broader projectile states and full visual parity remain open.
+
+## Second public projectile frame (2026-12-23)
+
+One native idle tick after the authenticated throw moves C14 Thing `0x9827`
+from map 1 `(6,0)` to `(6,1)` at T449. F0115 still draws G523 with the
+same 54x13 RGBA hash `8801222e`, now at `(49,68)`; all 438 opaque pixels
+match the final Classic frame. The static owner page remains byte-identical
+to T447. The opt-in live Modern host admits this second exact receipt, with
+CPU and hidden GL object masks matching all 1,752 doubled projectile pixels;
+outside-view pixels and C14 ownership remain unchanged. At T450 the C14
+receipt is retired and the host trial rejects the frame. The T448 trial
+flags cover both authenticated flight frames only.
+
+- DM1 V2 viewport light falloff ignores nonpositive radii and safely handles extreme center coordinates and radii. Focused viewport tests cover these bounds.
+
+## Opt-in T447 party light (2026-12-23)
+
+The camera-facing Mummy receives no direct light from the default direction. A bounded party-light trial reduces its original-media RGB mean absolute error from 32.299 to 19.697, preserving the 7,520-pixel mask and HUD. Nearby static surfaces brighten and their error rises from 74.038 to 98.118. The trial remains opt-in pending scene-wide lighting calibration.
+
+## Opt-in Modern camera key light (2026-12-23)
+
+The camera-relative directional light reduces authenticated T447 Mummy RGB MAE from 32.299 to 22.646 while static MAE changes from 74.038 to 75.873. Floor error increases, so the trial remains opt-in. CPU and hidden GL object masks match across the tested poses. See `docs/dm1/modern_camera_key_light_trial.md`.
+
+## Opt-in Modern map1 floor color calibration (2026-12-23)
+
+The authenticated PC34 T447, two-weapon, and Arrow-flight views now share
+an opt-in map1 floor material calibration after source surface classification.
+Source floor RGB MAE falls to 52.919, 48.013, and 99.494 respectively.
+CPU/GPU object masks and HUD boundaries remain exact in the Arrow route;
+see `docs/dm1/modern_map1_floor_calibration.md`.
+
+## PC34 Modern wall-ornament static exclusion (2026-12-23)
+
+The opt-in general static owner page clears opaque F0107/F0791 ornament
+pixels at their actual raster writes. An original-media three-pose regression
+now admits the wall-sensor view and checks exclusion within its live ornament
+rectangle. Readable inscriptions remain fail closed.
+## Opt-in Modern Arrow Screamer source cutout (2026-12-23)
+
+At the authenticated Arrow-flight pose, the generic Screamer obscured
+15,132 source floor pixels. The G603 source projected cutout now replaces it
+after a same-frame Thing, graphic, rectangle and RGBA hash check. Its doubled
+8,056-pixel silhouette matches exactly, and all 26,532 source floor pixels
+receive floor material. CPU/GPU owner masks and the original Arrow impact
+remain verified.
+## PC34 frame-local creature draw list (2026-12-23)
+
+F0115 now records each source-anchored creature blit in draw order with its
+group Thing, creature ordinal, source cell, projected rectangle and indexed
+cutout. A bounded RGBA copy API rejects overflow and stale party poses. An
+original-media diagnostic view of map 1 `(0,19,E)` verifies five distinct
+draws from two live groups.
+
+## PC34 frame-local projectile draw list (2026-12-23)
+
+F0115 C2900 now snapshots completed projectile cutouts in source draw order,
+with their C14 pool slot and source cell. The bounded RGBA copy rejects
+overflow, short buffers and stale party poses. The original-media Arrow
+flight checks the list entry against its existing G455 receipt and pixel hash.
+
+## Opt-in Modern source creature draw binding (2026-12-24)
+
+The live presenter now binds bounded same-frame PC34 F0115 creature receipts
+to C04 group Thing and ordinal identities, then rejects any rendered
+silhouette mismatch. Original-media T447 Mummy and Arrow T11/T12 frames
+retain exact 7,520 and 8,056 creature masks. Arrow CPU/GPU owner masks and
+gameplay impact pass. The authentic five-creature source pose remains on
+Classic because the baseline Modern host rejects its visual state. See
+`docs/dm1/modern_source_creature_draws.md`.
+
+## Original-media two-creature Modern owner proof (2026-12-24)
+
+After the live F0003 map1 handoff, a controlled camera at `(2,19,W)` renders
+both members of C04 group `0x1009`. Opt-in Modern CPU and hidden OpenGL each
+match the complete doubled F0115 cutout union of 13,080 pixels. The wider
+five-creature view at `(0,19,E)` remains guarded by source mask differences.
+## Opt-in Modern source projectile draw binding (2026-12-24)
+
+The live presenter now validates bounded PC34 F0115 C14 draw receipts
+against active slots and exact post-render source masks. Original-media
+public fireball T448/T449 and Arrow T11/T12 frames retain their 1,752 and
+348-pixel projectile silhouettes. Arrow CPU/GPU host owner pages match,
+the public fireball isolated GPU mask matches, and the Arrow gameplay
+impact remains intact. See `docs/dm1/modern_source_projectile_draws.md`.
+
+## PC34 creature final-index diagnostics (2026-12-23)
+
+With `FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1`, the ordered F0115
+creature cutouts retain the completed source viewport's indexed pixels for a
+separate, bounded per-draw comparison. The API reports
+transparent, same-index, changed-index, and later-creature-covered pixels;
+same-index pixels remain candidates rather than proven owners. The authentic
+map1 `(0,19,E)` five-creature frame has 3,683 same-index, 123 changed-index,
+and 388 later-creature-covered cutout pixels. Stale-pose and short-buffer
+requests fail closed. No Modern rendering admission changes.
+
+## Original-media simultaneous projectiles (2026-12-24)
+
+Normal PC34 Arrow and Dagger pickup, inventory selection, and pointer throws
+at map1 `(7,5,E)` produce two active C14 slots and two ordered F0115 draws
+at tick13. Their exact combined source mask has 688 doubled pixels. Opt-in
+Modern CPU and hidden OpenGL reproduce the full mask with zero owner or
+outside-viewport differences; original gameplay and archive remain untouched.
+See `docs/dm1/modern_source_projectile_draws.md`.
+
+## Original PC34 first-Hall viewport comparison (2026-12-24)
+
+A local DOSBox-X 2026.08.02 run of the installed PC 3.4 archive captured one
+post-Enter 320×200 VGA screenshot under an isolated X11 display. The capture
+harness passed its raw-frame health check and cropped the 224×136 dungeon
+viewport. A focused Firestaff `M11_GameView` probe built from the current
+source rendered the original-media map0 `(1,3,S)` viewport. The two RGB crops
+matched at all 30,464 pixels (pixel SHA-256
+`06cf0b8721e0abdc740b632b39e1fdea144a0f8fa12d02a32b359e1e6a1129b4`).
+The original shot was labeled by its input route; an original runtime party
+tuple was not captured. This establishes that viewport image match only, not
+input timing, full-screen cursor, or later gameplay parity. The emulator,
+staged media, and screenshots remain in ignored local scratch.
+
+A second fresh DOSBox-X run captured the Hall start and then one `kp5` forward
+input. Both distinct raw frames passed the harness health gate. The second
+224×136 crop matches the original-media Firestaff map0 `(1,4,S)` view at all
+30,464 RGB pixels (pixel SHA-256
+`69d2e4a4e2248903bdb41cfc52ba8ff926e7f9d0dd24db787068afdc57982c46`).
+The two original crops differ at 13,068 pixels. The original guest party tuple
+was not captured, so the second pose identification remains a visual match
+to the input-labeled route rather than an independent state trace.
+
+A third fresh run replayed the recorded 61-token public-input Hall route to
+its mirror shot. The original viewport shows a champion portrait wall ornament;
+its raw capture passed the health gate. The original-media Firestaff map0
+`(14,3,N)` viewport matched the 224×136 original crop at all 30,464 RGB pixels
+(pixel SHA-256
+`74b9529a62fabcaf88dada95fa8c8ea7af42c53e3c51f7d00b6abfe6b33136fc`).
+The route shot is visually identified without an original guest party tuple.
+The media and crops remain only in ignored scratch.
+
+A fourth fresh route continued from that mirror with two public pointer clicks.
+The DOSBox-X full frame visibly reports `CHANI RESURRECTED` and its viewport
+shows the blue emptied mirror. At the visually matched Firestaff map0
+`(14,3,N)` pose, the same clicks were accepted and the party gained one
+champion. The 224×136 RGB viewports differ at 113 of 30,464 pixels; every
+difference lies within the original mouse cursor's 16×16 viewport box
+`x=130..145, y=82..97`. The viewports match everywhere outside that box.
+This verifies the visible mirror transition under public input, with cursor
+and original guest-state capture still outside the comparison.
+
+## PC34 co-visible wall and dynamic cutouts (2026-12-24)
+
+The opt-in Modern presenter admits disjoint source wall ornament and
+floor/creature cutouts after checking their complete material masks.
+Original PC34 map1 `(1,2,W)` and `(1,3,N)` floor views and `(11,2,S)`
+creature view pass CPU checks. Hidden OpenGL passes the floor and creature
+checks, including a virtual boundary wall at the grid edge. Overlapping
+cutouts and missing source draw lists still fall back to Classic.
+See `docs/dm1/modern_wall_ornaments.md`.
+
+## F0107 source raster write diagnostic (2026-12-24)
+
+PC34 sensor ornament receipts now count actual opaque F0107 raster stores,
+including writes of the same palette index. The original sensor fixture
+checks the store count, and the five-creature map1 diagnostic confirms that
+sensor `0x0c20` has no F0107 draw in its complete source frame. This does not
+establish final pixel ownership; Modern admission remains fail-closed.
+## Modern subpixel temporal reprojection
+
+CPU and OpenGL temporal resolves now sample bilinear history taps and reject
+each tap independently at depth, normal and material boundaries. Focused
+tests cover fractional offsets and partial rejection. A moving-camera GPU
+fixture measured 0.040/255 LDR mean absolute error against the CPU resolve.
+Full animated-scene temporal parity remains unverified.
+
+Modern motion blur now runs with temporal resolve and excludes camera jitter
+from its velocity. A stationary OpenGL jitter fixture produced identical
+blurred and unblurred output across all 6,144 pixels. The original PC34 host
+probe checks the combined temporal and blur settings.
+
+Eligible GPU temporal presentation now runs contact processing before history
+resolve. The original PC34 wall/creature host probe covers consecutive frames,
+forced presenter failure and resumed GPU history. Adaptive exposure remains
+on the CPU path.
+
+The Modern host now binds a built-in synthetic atrium HDRI with cached
+diffuse and specular prefilters. The generated image matches the authored
+PFM within 0.000001 radiance units. The focused OpenGL fixture measured
+CPU/GPU HDR mean absolute error of 0.0004 over 6,144 matching pixels.
+This fixture does not establish full dungeon lighting parity.
+
+# DM1 V2.2 Modern core selection
+
+Selecting V2.2 now requests the existing CPU Modern scene without an extra
+environment flag. Explicit overrides and the V2.1 opt-in path remain. The
+scene's existing source ownership and per-pose fallback checks still decide
+whether the Modern frame can be presented. The focused mode-policy test passes;
+this change does not establish full gameplay visual parity.
+
+Ordinary V2.2 selection with the 3D setting unset requests guarded source
+ownership, surface, wall, floor, creature, and projectile paths. Explicit
+settings retain control. Three original PC34 poses pass exact wall and
+dynamic ownership checks. Broader gameplay parity remains unverified.
+
+Unset GPU render and present flags also request their eligible paths.
+Source masks, closed-door eligibility and CPU fallback still decide the
+actual backend. A controlled original-PC34 map1 pose invokes the GPU render
+and presentation callbacks. Separate injected failures verify CPU rendering
+and postprocessing fallback. This does not establish public-input campaign
+or broad GPU parity.
+
+# Modern PC34 cross-lane draw order
+
+The F0115 floor, creature and projectile draw receipts now share a same-frame
+sequence and Modern validates final opaque ownership in that order. The
+original-media first-Mummy T447 frame passed with 77 floor/creature overlap
+pixels and unchanged static RGB error; the focused floor receipt and
+occlusion test passed. See `docs/dm1/modern_cross_lane_draw_order.md`.
+
+The two-projectile original-media route verifies increasing sequence values;
+three wall/dynamic poses retain exact CPU and hidden-GL ownership masks.
+
+# Procedural Modern Mummy anatomy
+
+A standalone V2.2 Mummy mesh now generates bounded head, torso, limbs,
+hands, feet, dark eyes and raised bandage geometry. The focused C11 test
+passes deterministic output, finite bounds/normals, outward winding and
+material coverage. Runtime host and OpenGL integration remain open; see
+`docs/dm1/modern_mummy_anatomy_mesh.md`.
+## Surviving spell area after champion death
+
+The DM1 F0319 runtime preserves an open spell area when another champion
+survives. The focused production-path regression checks the surviving caster's
+symbols and confirms that the area closes on a party wipe. This is a bounded
+source-contract test, not an original-media death capture.
+
+## Modern source luminance detail
+
+The opt-in CPU and GL paths now modulate static shading with bounded,
+per-owner source luminance. Original PC34 entrance, HoC and T447/T448
+probes show lower source RGB error with unchanged ownership masks.
+See [the measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+Broader campaign validation remains open.
+
+Modern source-detail temporal resolve now rejects stale static luminance
+history on CPU and GL. Synthetic tests and original PC34 T447 host frames
+cover the bounded change. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+## F0324 dead roster RNG
+
+Native fireball/door fanout now rolls once per party roster entry before
+rejecting dead champions, as CHAMPION.C F0324:2015-2020 does. The focused
+synthetic C15/C25 regression checks mixed and dead rosters and fails on the
+previous implementation. Original-media combat traces remain unverified.
+
+## F0331 movement-delay word
+
+The needs pass now truncates elapsed movement time to the source unsigned
+16-bit word before applying idle stamina bonuses. The live M11 caller
+preserves the previous timestamp across clock wrap. Focused source-contract
+tests cover 50 and 300 ticks, an extra 65536 ticks, and clock wrap.
+
+Opt-in Modern source luminance calibration reduced RGB error in selected
+original PC34 entrance, HoC and T447/T448 comparisons. See the
+[measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern Mummy source luminance calibration reduced T447 source RGB error
+on CPU and GL. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern source-sprite luminance calibration reduced RGB error in original
+PC34 floor and projectile probes. See the [audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern source projectile motion vectors now have an opt-in receipt-based
+path. Original PC34 T448→449 CPU and GL probes measured the 20-pixel shift.
+See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md) for TAA and blur limits.
+
+## Party collision with resident creature groups
+
+The M11 movement path now consumes the blocked-by-group reaction request.
+It resolves the destination group and schedules the source C31 reaction
+through the existing F0209 path. ReDMCSB CLIKMENU.C F0366:312-313 calls
+F0209 with CM1 before discarding input. The focused native fixture covers
+the scheduled event, unchanged RNG and frozen-group behavior. Interactive
+original-media traversal remains unverified for this change.
+
+## Modern D1 presented transition verification
+
+The original-PC34 host test now checks the controlled D1 state sequence
+through GL temporal presentation and indexed fallback. It verifies history
+cuts on re-entry, exact source HUD and fallback RGB preservation. Door
+event timing and enhanced viewport pixel parity remain unverified. See
+`docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md`.
+
+## Modern source visibility beyond named poses
+
+Frame-bound wall sensor and alcove receipts now permit source-invisible
+wall Things to pass the geometric prefilter. Corridor TextStrings retain
+source message handling without becoming geometry. Original-PC34 controlled
+checks admitted 18 of 25 Hall poses versus zero previously, with unchanged
+source pixels after individually removing and restoring 289 wall items.
+Visible alcoves and unsupported wall inscriptions retain conservative
+fallback. See `docs/dm1/modern_general_static_ownership.md`.
+
+## Modern static visibility GPU verification
+
+The original-PC34 controlled Hall scan presented 17 of 18 admitted poses
+through GL with exact CPU material IDs and HUD. The closed-door pose
+retained CPU fallback with identical RGBA. Forced GPU failures and a
+two-frame temporal resolve passed. Enhanced RGB differs from CPU and
+original-color parity remains unverified. See
+docs/dm1/modern_general_static_ownership.md.
+
+## Modern creature volumes
+
+The Modern source-draw path now builds rounded, source-silhouette volumes for
+admitted creature draws. The source rectangle remains the visibility boundary.
+The shared synthetic geometry test passes. These are inferred volumes from
+original sprites. Full per-type interactive visual verification remains open.
+
+## PC34 F0446 retained group identity
+
+ENDGAME.C F0446:820-825 retains the GROUP pointer across F0445 updates.
+The admitted DM1 path now retains the corresponding Thing handle and writes
+each morph to its raw, typed and active owners. The focused native FUSE test
+relocates the group between updates and verifies the Lord Order write still
+reaches it. This synthetic control does not establish a full ending replay.
+
+## Modern far closed-door source visibility
+
+Verified F0128 scheduling and frame-bound source ownership now allow
+source-invisible D4/D5 closed doors to be omitted from Modern geometry.
+Sixty original-PC34 controlled poses preserved source pixels when the
+door square was removed and restored. Thirteen presented on GL,
+including Hall (6,14,N). Near-door and missing-ownership controls
+remained guarded. See docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md.
+
+## Modern procedural creature geometry
+
+The standalone Modern mesh builder covers all 27 PC34 C000–C026 creature
+IDs from DUNVIEW.C G0219. It provides indexed geometry, normals, UVs,
+material parameters and phase-driven poses in local coordinates. The
+anatomy and colors are original interpretations of the indexed sprites.
+The focused test checks all IDs, bounds, materials and animation phases.
+Runtime presentation and visual acceptance are tracked separately.
+
+The Modern creature builder now joins limb volumes at rounded joints,
+uses higher tessellation and analytic surface normals, and distinguishes
+spectral, elemental and quadruped silhouettes. The optional pose builder
+accepts a source-driven strike amount. The full-roster diagnostic sheet
+was inspected locally. Final in-game visual acceptance remains pending.
+# Modern stone materials
+
+The built-in stone maps now use 256 × 256 tiles with worn joints and
+near-field mineral detail. CPU and OpenGL surface, ownership and material
+checks passed in controlled renderer scenes. The GPU material arrays use
+approximately 12 MiB more memory. Physical 4K performance remains unmeasured.
+
+## Modern creature poses and surface luminance
+
+The owned DM1 Red Dragon, Magenta Worm and Skeleton studies now retain
+closer source-inspired poses through their attack frames. Bob and the
+CPU/OpenGL creature checks passed. Depth and intermediate poses remain
+inferred from the original views. Dragon scale detail is limited to its hide.
+
+Modern source-surface luminance is interpolated only among neighboring samples
+with the same owner. Focused CPU/OpenGL and original-media checks passed.
+## Modern Giant Wasp
+
+The owned DM1 study now has pale wing veins, a banded abdomen and articulated
+poses. Bob verified 76 closed components across four poses. All 27 creature
+tests passed on CPU and OpenGL. The wings have open veins without a membrane,
+and fine feet and veins can disappear at distance.
+## Modern GPU target resizing
+
+Adaptive scale transitions retain the OpenGL context, shader programs and
+uploaded materials. Resize and fresh-target presentations matched in the
+adapter test, including temporal history reset. The original-media 164-frame
+CPU/OpenGL regression and optional 4K checks passed with retained local
+build objects. A focused offscreen grid benchmark reduced the 6× to 8×
+transition from 169 ms to 22 ms on this host. Allocation failure can still
+require context recreation.
+
+## Modern Couatl surface detail
+
+The Couatl skin now uses the existing scale texture on continuous skin UVs.
+Other material regions and discontinuous UV triangles retain their prior
+finish. CPU and OpenGL creature readbacks and the 164-frame original-media
+regression passed. The texture adds color and roughness variation without
+changing the source silhouette.
+
+## Modern Couatl scale relief
+
+Close Couatl skin now derives a normal perturbation from the scale height
+texture in the surface UV frame. The effect fades with depth and excludes
+UV seams. Focused CPU and OpenGL readbacks verify the scale response.
+
+## Modern Couatl profile admission
+
+Both G624 mirror flags now admit the Couatl mesh in the verified map 4
+poses. Captured F0107/F0791 wall ornaments remain protected source pixels.
+The active F0128 plan excludes the outer D2 pit/stairs floor passes.
+Original-media tests replace those tiles with corridors and confirm identical
+native pixels and ownership, then check CPU and OpenGL mesh presentation.
+
+## Native Modern launch admission
+
+Authenticated PC34 English I34E graphics can launch the source-bound V2.2
+renderer without an external reviewed art pack. Other editions retain the
+reviewed-pack gate and V2.1 fallback. This admission does not establish full
+3D coverage or visual parity for every scene.
+
+## Modern braided rope
+
+PC34 G571 uses a Bob-authored three-strand rope with source-bound placement.
+Focused source, inventory and CPU/OpenGL projection checks cover the model.
+
+## Modern box and source controls
+
+G562 uses a Bob-authored green enamel and brass box with a faceted crystal.
+PC34 Modern preserves opaque front mirror and portrait writes and retains
+native controls when no reviewed HUD pack is installed. Original-media
+progressive CPU/OpenGL checks cover 164 frames. Other objects still require
+source-bound geometry or retain native presentation.
+
+## Modern front Mummy
+
+PC34 G613 can use the authored front Mummy when remote D4 wall records do
+not contribute drawable pixels. The guard checks the source scheduler and
+record types. Focused CPU/OpenGL tests preserve floor-item writers. A live
+no-pack session confirmed the mesh and native controls at map 1 (6,0,S).
+
+## Modern jewel amulets
+
+PC34 G514 Jewel Symal and Illumulet reuse the CSB chain and the reviewed
+faceted gem. Raw subtype and charge icons gate the model. Focused source,
+inventory, mirror and CPU/OpenGL projection checks passed.
+
+## Modern material filtering and Mummy linen
+
+Supported GPUs use up to 8x anisotropic filtering on smooth material maps.
+The OpenGL smoke test checks enablement and reset on all three maps.
+The moving PC34 Mummy uses layered linen shading in CPU and OpenGL.
+
+## Modern leader-hand cursor and alcove chest
+
+Supported non-weapon leader-hand objects use the inventory mesh at the
+native F0702 hotspot. The source underlay and current icon are validated
+before replacement. Original-media cursor tests cover the actual host
+presentation, clipping, stale receipts and pack-only views.
+
+G499 alcove chests reuse the existing chest mesh after verifying the
+C2548 source writer and wall ownership. A synthetic wall placement using
+a real PC34 chest verified the source projection and CPU/OpenGL rendering.
+A naturally occurring alcove-chest scene remains unverified.
+
+## Modern open doorway frame
+
+The authenticated PC34 open doorway uses source-owned C733/C726/C727
+frame material while preserving the G315 button pixels. CPU/OpenGL tests
+check the keyed frame against the source projection and reject tampering.
+The 164-frame original-media regression passed with anisotropic filtering.
+
+## Modern footwear geometry
+
+PC34 leather boots, suede boots, elven boots, Boots of Speed and sandals
+reuse matching Bob-authored CSB geometry. DM1 materials preserve the source
+colors. Raw Thing subtypes and inventory icons gate the model selection.
+The focused mesh test verifies geometry bounds, normals and material variants.
+Original PC34 recruitment and floor-drop tests cover all five variants on CPU
+and OpenGL. Sandals use an overhead projection matching the source view.
+
+## Modern iron helmets
+
+Four PC34 armour identities share G508. The model reuses the Bob-authored CSB
+cap and straps with iron finishes. Raw subtype and inventory icons gate
+selection. Focused CPU/OpenGL tests cover the geometry and source binding.
+
+## Modern leather jerkin
+
+PC34 leather jerkin subtype 16 uses the shared Bob-authored CSB jerkin.
+The G522 floor graphic also serves other garments, so their identities retain
+the source presentation. Focused CPU/OpenGL and source checks cover the jerkin.
+
+## Modern plate cuirass
+
+PC34 torso plate and the Lyte and Darc variants share G519 and the Bob-authored
+CSB cuirass. Their distinct inventory icons select separate steel finishes.
+The indexed mesh welds identical corners within the runtime vertex limit.
+Focused source and CPU/OpenGL tests cover the three variants.
+
+## Modern magical plate greaves
+
+PC34 Greave of Lyte/Ra and Greave of Darc/Dragon reuse the Bob-authored CSB
+G555 geometry. Raw subtypes and inventory icons select the two finishes.
+Focused source and CPU/OpenGL tests cover both variants.
+
+## Modern armour surface smoothing and mail
+
+Leather footwear and plate armour smooth coincident corners within the same
+material while retaining sharp edges. Original-media CPU and OpenGL sweeps
+passed 164 frames each. Controlled floor captures show smoother plate surfaces.
+
+Mail Aketon and Mithral Aketon reuse the matching Bob-authored G518 mesh.
+Source subtypes and inventory icons exclude other G518 identities. Focused
+source and CPU/OpenGL tests verify the two finishes and ring relief.
+
+PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
+and icon checks exclude other garments sharing the graphic. Focused CPU and
+OpenGL tests cover cloth relief and source binding.
+
+## Modern velocity shutter
+
+Both Modern presenters share validation of the existing 0.20-strength
+depth-aware velocity shutter. Invalid settings retain the default and
+`FIRESTAFF_DM1_MODERN_MOTION_BLUR=0` disables it. Camera cuts discard motion,
+and the shutter excludes TAA jitter. Focused policy and velocity tests pass.
+
+## Modern boulder
+
+PC34 junk subtype 25 and its inventory icon select the shared Bob-authored
+G575 boulder. Focused source and CPU/OpenGL tests cover its projection.
+
+## Adaptive Modern row composition
+
+The adaptive presenter copies identical output rows when scene samples,
+source ownership and EPX rows agree. Door overlays retain per-pixel
+composition. The focused row-policy test covers all supported scale pairs.
+An original-media OpenGL A/B check compared 1,290,240,000 output bytes across
+three scenes, seven scale pairs and both TAA settings without a difference.
+
+Direct expansion of 6× scene runs onto the 12× canvas matched all
+1,622,016,000 RGBA bytes in a separate original-media OpenGL check.
+This covered all eleven supported scale pairs with TAA on and off at
+map 11 (21,12,E), map 11 (29,29,S) and the closed door at map 1 (6,2,N).
+The mixed map 2 test also checks every 2×2 block across owner boundaries.
+
+## Modern high-resolution RGBA buffers
+
+The large DM1 Modern presenter now swaps renderer-owned RGBA buffers after
+a successful SDL presentation. The display suite passed on SDL dummy and
+private X11. Focused offscreen checks covered RGB brightness, alpha,
+screenshot replay, acquisition failure, resize and indexed fallback.
+Original-media comparisons matched all 220,160,000 bytes in ten frames.
+See [display scaling](docs/dm1/modern_display_scaling.md) for timings.
+
+## Modern Calista and Crown of Nerra
+
+PC34 G552 shares the CSB Bob circlet across armour rows 23 and 24. DM1
+checks icons 103 and 104 and uses blue front jewels. Bob reproduced the
+804-point, 1,560-triangle export byte for byte. Focused source and CPU/GL
+tests passed for both rows and both viewing angles. Live inventory and
+floor captures remain unverified.
+
+## Modern closed helmets
+
+PC34 G551 uses the shared CSB closed helmet for the Armet, Helm of Lyte,
+Helm of Darc and Dexhelm. The four inventory icons remain source-checked.
+Bob reproduced the 512-point, 980-triangle export byte for byte. Focused
+source, CPU and OpenGL tests cover identity, mirroring and occlusion.
+Live floor and inventory captures remain unverified.
+
+## Modern planked shields
+
+PC34 G509 uses a shared Bob model for the Wooden Shield, Large Shield,
+Shield of Lyte and Shield of Darc. Source checks cover the 70x20 graphic,
+icons 108–111 and mirror handling. Bob reproduced all 1,044 triangles
+byte for byte. CPU and OpenGL checks passed for the floor and inventory
+angles. Live shield captures remain unverified.
+
+## Modern round shields
+
+PC34 G553 uses the CSB round shield proportions for the Buckler, Hide
+Shield and Small Shield. Bob verified the adjusted shape is watertight.
+Focused source checks passed for all seven shield icons and both floor
+graphics. CPU and OpenGL checks covered projection, inventory tilt and
+occlusion. Live round shield captures remain unverified.
+
+## Modern golden halter
+
+PC34 G583 uses the shared Bob halter for armour subtype 57 and inventory
+icon 196. Bob reproduced all 1,368 triangles byte for byte. Indexing the
+692 positions preserves separate corner normals and UVs for the chain and
+faceted jewels. Focused source, CPU and OpenGL tests passed, including
+mirroring and the inventory angle. Live halter captures remain unverified.
+
+## Modern floor greaves at a wall corner
+
+[Two map 11 right lanes](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#right-lanes-behind-a-centre-wall)
+now show the surviving G555 image in 3D where the centre wall
+previously hid all or part of it. CPU and OpenGL matched on 3,856
+and 1,753 visible samples, with no material over the final wall mask.
+
+## Modern floor greave leather
+
+The [G555 floor model](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#floor-fastenings)
+has four closed Bob leather pieces. Both plates keep their support
+triangles and the same separation. Item identity, mirrored CPU and
+OpenGL projection and contact checks passed. Three map 11 source
+projections were unchanged on both paths. Two showed visible material
+samples and one remained hidden.
+
+## Supported Modern floor greaves
+
+G555 magical greaves now rest in a V on a shared local plane. The
+inventory and cursor models retain the parallel arrangement. Both
+finishes passed support and CPU/OpenGL tests. The original-media map 11
+probe admitted the pair in three views on both renderers.
+
+## Modern PC34 floor keys
+
+Junk rows 9–24 use the shared CSB beveled key on the floor. G517 and
+G561 retain separate metal finishes. Inventory and leader-cursor paths
+retain icons 176–191. Bob inspected the 420 triangles exported from the
+procedural C builder and found no open or non-manifold edges. Focused
+tests checked all sixteen raw identities, mirroring, support, clipping
+and CPU/OpenGL projection.
+
+Original-media CPU and OpenGL probes admitted the Solid Key at map 1
+(14,8,N) and Gold Keys at map 1 (13,4,S) and map 2 (18,28,W). Other
+probed views retained source presentation. The bow and two teeth are
+interpretations of the small source graphics. These probes do not
+establish every key placement or inventory pixel parity.
+
+## Modern PC34 blue magical box
+
+Junk row 42 requires icon 132 and the 15×13 G578 floor graphic in
+zone 2500. Its source mask matches G562, including the two shadow
+columns. The blue variant shares the green box body and replaces its
+gem and setting with a beveled cross clasp modeled in Bob. The clasp
+depth is an interpretation of the original white cross. Inventory and
+leader cursor retain icon 132.
+
+Both Bob exports reproduced byte for byte. Bob reported a watertight
+clasp with no non-manifold edges. Focused source and CPU/OpenGL tests
+covered both finishes, mirroring, clipping and placement. Original-media
+probes on both renderers showed the blue box at map 1 (15,31) from
+(14,30,S), (14,31,E) and (15,30,S), and the green box from map 6
+(4,14,S). Other sampled views retained source presentation.
+
+## Modern PC34 Gem of Ages and Ekkhard Cross
+
+Junk rows 37 and 38 use G514 on the floor, just like Jewel Symal and
+Illumulet. Reuse the CSB chain and pendant only for matching 32×9
+floor receipts in zone 2500. Inventory and cursor retain icons 120
+and 121. Bob found no boundary or non-manifold edges in the shared
+1,840-triangle mesh. Focused source and CPU/OpenGL tests passed for
+all four necklaces, including mirrored and clipped views.
+
+The sampled original map 4 views retained their sprites. The map 6
+item had no visible draw in the sampled views. In an isolated test
+using original media, the three Things were moved one at a time to
+map 1 (15,31) in memory. Both renderers showed all three from
+(14,31,E) and (15,30,S). The scene guards remain unchanged.
+
+## Modern PC34 Rabbit Foot
+
+Junk row 46 requires icon 137 and G572 in C2500 row 8 (D1C). The
+16×7 graphic occupies columns 2–11. The Bob model interprets the
+pale and brown regions as a paw with three toes, a leather binding
+and a loop. The inventory and cursor retain their original icon.
+Bob reported no open or non-manifold edges. The export reproduced
+544 vertices and 1,068 triangles, and both magical box exports remained
+byte-identical after sharing the exporter.
+
+Focused identity, support, mirror, clipping and CPU/OpenGL tests passed.
+Original-media probes showed the mesh on both renderers from map 2
+(24,3,S) and map 4 (6,27,W). An earlier side view hid the paw and
+a distant view exposed a patch of mismatched floor. Keep the original
+sprite outside D1C. All six sampled CPU fallback frames matched the
+pre-change output byte for byte.
+
+## Modern PC34 Magnifier
+
+Junk row 50 requires icon 193 and the 17×9 G577 floor graphic in
+C2500 row 8 (D1C). Inventory and cursor retain the original icon.
+The Bob model has a silver handle, rim and convex blue lens. The
+cyan streak follows the original pixels as a fixed tint. The lens
+is opaque and does not magnify the floor.
+
+Bob reported no open or non-manifold edges. Both item exports reproduced
+byte for byte. The Rabbit Foot and Magnifier now share the mesh adapter
+and the CPU/OpenGL tests for surface color, clipping and contact.
+Source tests checked identity, dimensions, row, mirroring and support.
+Original media showed the Magnifier at map 9 (18,3) from (17,3,E) on
+both renderers. All three other sampled views and all eight Rabbit Foot
+views per renderer matched the pre-change frames byte for byte.
+
+## Modern PC34 Foot Plate
+
+Armour row 41 requires icon 116 and the 64×25 G555 floor graphic in
+zone 2500. Foot Plate shares the supported Bob pose with the magical
+greaves and uses the ordinary Torso Plate steel finish. Inventory and
+leader cursor retain icon 116. Bob reproduced all 396 positions and
+760 triangles and reported no open or non-manifold edges.
+
+The source and CPU/OpenGL tests passed for all three variants, including
+mirroring and support. Both renderers showed Foot Plate at map 10 (6,3)
+from (6,2,S), (7,3,W), (6,1,S) and (8,3,W). The sampled map 9 views
+retained their sprites. Map 9 and map 11 control frames matched their
+pre-change output byte for byte.
+
+## Modern PC34 Screamer surface relief
+
+G603 and G604 guide the Screamer's leaf folds, cyan flecks and bark
+ridges. Their relief follows the posed Bob mesh on CPU and OpenGL.
+The 2,987 rest positions and their gait and strike deltas reproduced
+from the Bob scene. Both 27-creature render tests passed, including
+the new Screamer surface normal, color and depth checks.
+
+The original-media map 1 (6,24,W) G603 probe retained all 2,014 source
+pixels and byte-identical ownership masks on both renderers. The live
+probe covered the resting view. The attack used the render test scene.
+
+## Modern DM1 Trolin skin
+
+G635 through G638 guide the skin color and pose. Both renderers now
+use the Bob model's rest coordinates for fine skin relief. All 2,762
+rest positions and their gait and strike deltas reproduced from the
+Bob scene. Geometry and club shading are unchanged.
+
+The CPU and OpenGL 27-creature tests passed, including Trolin normals
+at rest and on strike and a CPU depth comparison with relief disabled.
+Original PC34 map 2 probes passed on both renderers for G635 from
+(1,15,S), both G636 profiles and the mirrored G865 distance view.
+The G635 ownership masks matched the previous build byte for byte.
+The strike was checked in the render test scene.
+
+## Modern DM1 Vexirk cloth
+
+G627 through G630 retain their poses and casting palette. The hood,
+sleeves and robe share the cloth weave used by robe items. OpenGL
+now limits stone grain to stone surfaces. Bob reproduced all 2,805
+rest positions and their gait and strike deltas.
+
+Both CPU and OpenGL passed the 27-creature render tests and the robe
+and mail item tests. The original PC34 map 8 (4,8,N) probe verified
+the G627 through G630 source extents. Both G629 figures together
+retained all 2,141 owner pixels with byte-identical masks. The cast
+was checked in the render test scene.
+
+## Modern DM1 Oitu shell
+
+The Oitu's orange streaks guide shallow ridges and pits in the close
+views. Bob reproduced all 2,710 rest positions and their gait and
+strike deltas. The 27-creature CPU and OpenGL tests passed, including
+the shell normals and the G656 needle extension in the render scene.
+
+The original PC34 map 11 probes retained byte-identical ownership
+masks for G653 (22,11,S), G655 (24,19,N) and both G654 profiles at
+(24,13,E/W) on CPU and OpenGL. The profiles kept the green fork on
+the correct side and preserved the 95 item pixels in the west view.
+
+## Modern DM1 Demon hide
+
+G657 through G660 retain their ochre body and cobalt extremities.
+The arm texture follows each of the 19 rings through the attack.
+Bob reproduced all 2,787 rest positions and their motion deltas.
+The mesh and both 27-creature render tests passed, including the
+texture coordinates, surface normals and attack in the render scene.
+
+The original PC34 map 12 G658 (18,5,E) and G909 (17,5,E) probes
+retained byte-identical ownership masks for the paired Demons on
+CPU and OpenGL. The two views kept 6,266 and 2,712 creature pixels
+respectively and preserved 206 and 374 floor ornament pixels.
+
+## Modern DM1 Magenta Worm folds
+
+Bob reproduced the 2,814 rest positions and motion deltas. The mesh
+and both 27-creature render tests passed, including the 73 ring
+coordinates and surface normals at rest and during the G634 strike.
+
+The original map 3 group 0x101f retained byte-identical ownership
+masks in the G631 front (16,20,S) and G632 side (15,21,E) views on
+CPU and OpenGL, with 4,313 and 4,351 owner pixels respectively.
+Five other adjacent views of 0x101e and 0x101f did not admit Modern
+creature rendering before or after this change. The strike was
+checked in the render scene.
+
+## Modern DM1 Giant Wasp eyes
+
+Bob reproduced all 2,872 vertices and their motion deltas. The mesh
+and both 27-creature render tests passed, including the rest and
+G642 attack eye coordinates and surface normals.
+
+Original PC34 map 10 probes for groups 0x1062, 0x106d and 0x1091
+covered eight G639 through G641 views with byte-identical ownership
+masks on CPU and OpenGL. In the single-Wasp views (25,13,S) and
+(24,14,E), changed pixels stayed within the eye regions. Seven other
+nearby probes did not admit Modern creatures before or after this
+change. The attack was checked in the render scene.
+
+## Modern DM1 Giant Scorpion chitin
+
+Bob reproduced all 2,860 vertices and motion deltas. The mesh and
+both 27-creature render tests passed, including shell coordinates
+and surface normals at rest and during the G587 strike.
+
+On original PC34 map 9 the G584 views (18,30,S) and (29,17,S)
+retained 4,049 owner pixels each. The G585 profiles (7,17,E) and
+(17,31,E) retained 4,111 each. All four masks matched byte for byte
+on CPU and OpenGL. Four other nearby views did not admit Modern
+creatures before or after this change. The strike was tested in the
+render scene.
+
+## Modern DM1 Skeleton bone
+
+Bob reproduced all 3,048 vertices and motion deltas. Mesh, CPU and
+OpenGL creature tests passed. G620 now exercises the exact vertical
+normal with detail off and the profile contrast with detail on.
+The bone coordinates stay fixed during G622.
+
+The original map 9 G621 views (3,12,N) and (3,18,N) kept 1,306
+and 4,364 owner pixels. G620 (2,17,E) retained 4,399. All three
+masks matched the previous build byte for byte. A map 7 profile at
+(2,27,W) also rendered on both backends. Other adjacent probes
+included views that did not admit Modern creatures. The front and
+attack were checked in the render scene.
+
+## Modern DM1 Water Elemental ripples
+
+Bob reproduced all 2,809 vertices and motion deltas. Mesh tests
+verified the two wave phases at half and full turns in both poses.
+The CPU and OpenGL 27-creature tests passed, including surface
+normals and unchanged depth at rest and on attack.
+
+The original PC34 map 10 (8,28,W) probe verified the G651 and G652
+source spans. G651 retained the same 1,288 owner pixels and lower
+rim at row 148 on both backends. G652 was rendered in the test scene.
+
+## Modern DM1 Animated Armour plate
+
+Bob reproduced all 2,983 vertices and motion deltas. Mesh tests
+verified the first 855 vertices for fluted steel. CPU and OpenGL
+creature tests passed, including the G646 strike in the render scene.
+The normal checks require 500 affected steel pixels in the standing
+view and 250 in the narrower attack.
+
+Six original PC34 map 11 views of groups 0x103e, 0x1014 and 0x108b
+retained byte-identical ownership masks across G643 through G645,
+including (27,2,E) with two floor items. Four adjacent views did not
+admit Modern creatures before or after this change.
+
+## Modern DM1 Materializer core
+
+Bob reproduced all 1,836 vertices and motion deltas. Mesh and both
+27-creature render tests passed. The unlit checks measure the blue
+and cyan centroids and the white highlight in all four poses.
+
+The PC34 map 11 probes retained byte-identical ownership masks in
+four G647 through G649 views of groups 0x1084, 0x108a and 0x1089.
+Eight other nearby views did not admit Modern creatures before or
+after this change. G650 was checked against the indexed source and
+rendered in the test scene. G649 still has extra strands in Modern.
+
+## PC34 G521 leg plates on Modern floors
+
+The Leg Plate and the Poleyns of Lyte and Darc now use crossed steel
+sleeves in the nearest center floor view. The C2500 row 8 check requires
+G521 at 55 × 26. The decoded and raw armour subtypes 40, 45 and 50 must
+agree with inventory icons 93, 94 and 95 respectively. Other views keep
+the source presentation. Inventory, cursor and gameplay stay unchanged.
+
+Bob produced 1,780 vertices and 3,552 triangles. The item identity check
+and CPU and OpenGL item and greaves tests passed. In an original PC34
+media probe on map 11 facing west at (24,28), both renderers admitted
+Thing 0x1868 at (124,114) in a 36 × 17 rectangle. The farther view and
+the sampled map 9 views retained the original presentation. Only the
+map 11 close view was visually checked in a live dungeon.
+
+## PC34 G506 elven clothing on Modern floors
+
+The Elven Doublet and Elven Huke use one folded Bob model on C2500
+floors. PC34 armour rows 13 and 14 require matching raw data and
+icons 71 and 87 respectively. Both retain their original inventory
+and cursor icons. The 64 × 16 graphic uses two greens, a dark seam,
+yellow dashes and three red marks.
+
+Bob validated the four material groups and reproduced the 2,195
+vertices and 3,130 triangles. The item identity check and the CPU and
+OpenGL item and robe tests passed. In a controlled original-media probe
+on map 2, the Huke at (19,4) kept its source presentation. A pointer
+pickup and drop at (20,4) moved Thing 0x184b to cell 1 as 0x584b.
+Both renderers accepted four of eight sampled views after the drop.
+The other four retained the original presentation. Only the Huke was
+visually reviewed in the dungeon.
+
+## PC34 G518 mail in the nearest center floor view
+
+Leg Mail and Mithral Mail use folded leggings. Hosen uses a pair of
+mail stockings. Flamebain reuses the Aketon. The armour rows 33, 35,
+37 and 54 require matching raw records, equipment masks, icons 91, 92,
+115 and 141 respectively and the 59 × 21 G518 floor image. The new
+rows keep the original sprite outside C2500 row 8. Inventory and
+cursor registrations are unchanged.
+
+Bob reproduced the shared CSB Aketon and the two new meshes. The
+identity check and CPU and OpenGL item and mail tests passed. Original
+PC34 probes admitted Leg Mail on map 3, Leg Mail and Hosen in the
+four-item pile on map 4 and Mithral Mail on map 5. The map 4 pieces
+overlap. A controlled pickup of Hosen there and drop on map 2 also
+showed the stockings separately in two views. The two renderers
+agreed on all 20 sampled item receipts and eight after the drop.
+The map 6 probe did not expose a Flamebain receipt. Its shirt fit
+was checked in the focused render test.
+
+## Modern Screamer Tripo transfer
+
+Recovered the private G603 study and sampled 90,116 positions and UVs.
+The Tripo crown profile guides 77 rosette offsets. Color, roughness
+and metallic samples follow all 2,987 Bob vertices. Bob verified 140
+closed components and 5,414 triangles at rest, both gait extremes and
+strike. All rosettes intersect the central crown in all four poses.
+
+The fixed-light PC34 probe on map 1, looking west from (6,24), retained
+the original 2,014-pixel ownership mask in both renderers. The CPU
+showed 678 green and 533 root samples. OpenGL showed 678 and 535.
+G604 was checked against the indexed image and in the strike fixture.
+The study has no motion and its side depth was inferred from Bob.

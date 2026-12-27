@@ -50,7 +50,8 @@ static void ensure_output_dir(const char* outDir) {
 #endif
 }
 
-static void dump_vga_ppm(const char* path, const unsigned char* fb) {
+static void dump_vga_ppm(const char* path, const unsigned char* fb,
+                         const unsigned char presentedPalette[256][3]) {
     FILE* f;
     int px;
     if (!path || !fb) return;
@@ -64,13 +65,15 @@ static void dump_vga_ppm(const char* path, const unsigned char* fb) {
         const unsigned char* rgb;
         if (level < 0) level = 0;
         if (level >= M11_PALETTE_LEVELS) level = M11_PALETTE_LEVELS - 1;
-        rgb = G9010_auc_VgaPaletteAll_Compat[level][idx];
+        rgb = presentedPalette ? presentedPalette[raw] :
+            G9010_auc_VgaPaletteAll_Compat[level][idx];
         fwrite(rgb, 1, 3, f);
     }
     fclose(f);
 }
 
-static void dump_vga_viewport_ppm(const char* path, const unsigned char* fb) {
+static void dump_vga_viewport_ppm(const char* path, const unsigned char* fb,
+                                  const unsigned char presentedPalette[256][3]) {
     FILE* f;
     int x;
     int y;
@@ -86,7 +89,8 @@ static void dump_vga_viewport_ppm(const char* path, const unsigned char* fb) {
             const unsigned char* rgb;
             if (level < 0) level = 0;
             if (level >= M11_PALETTE_LEVELS) level = M11_PALETTE_LEVELS - 1;
-            rgb = G9010_auc_VgaPaletteAll_Compat[level][idx];
+            rgb = presentedPalette ? presentedPalette[raw] :
+                G9010_auc_VgaPaletteAll_Compat[level][idx];
             fwrite(rgb, 1, 3, f);
         }
     }
@@ -98,15 +102,25 @@ static void snapshot(M11_GameViewState* game,
                      const char* label,
                      const char* action,
                      M11_GameInputResult result,
-                     WallCollisionCapture* out) {
+                     WallCollisionCapture* out,
+                     int capturePresentedPalette) {
     char ppmPath[1024];
     unsigned char framebuffer[CAPTURE_W * CAPTURE_H];
+    unsigned char presentedPalette[256][3];
+    const unsigned char (*palette)[3] = NULL;
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(game, framebuffer, CAPTURE_W, CAPTURE_H);
+    if (capturePresentedPalette) {
+        if (!M11_Render_CopyIndexedPaletteRgb8(presentedPalette)) {
+            fprintf(stderr, "missing active indexed presentation palette\n");
+            exit(3);
+        }
+        palette = presentedPalette;
+    }
     snprintf(ppmPath, sizeof(ppmPath), "%s/%s.ppm", outDir, label);
-    dump_vga_ppm(ppmPath, framebuffer);
+    dump_vga_ppm(ppmPath, framebuffer, palette);
     snprintf(ppmPath, sizeof(ppmPath), "%s/%s_viewport_224x136.ppm", outDir, label);
-    dump_vga_viewport_ppm(ppmPath, framebuffer);
+    dump_vga_viewport_ppm(ppmPath, framebuffer, palette);
 
     memset(out, 0, sizeof(*out));
     out->label = label;
@@ -126,7 +140,8 @@ static void snapshot(M11_GameViewState* game,
 
 static int write_manifest(const char* outDir,
                           const WallCollisionCapture* rows,
-                          int count) {
+                          int count,
+                          int capturePresentedPalette) {
     char jsonPath[1024];
     char mdPath[1024];
     FILE* js;
@@ -144,6 +159,8 @@ static int write_manifest(const char* outDir,
 
     fprintf(js, "{\n");
     fprintf(js, "  \"schema\": \"firestaff.dm1_v1_wall_collision_runtime_capture.v1\",\n");
+    if (capturePresentedPalette)
+        fprintf(js, "  \"paletteMode\": \"active-indexed-presentation-rgb8\",\n");
     fprintf(js, "  \"sourceEvidence\": [\n");
     fprintf(js, "    \"DUNGEON.C:1371-1391 F0150 relative coordinate update\",\n");
     fprintf(js, "    \"CLIKMENU.C:180-347 F0366 step dispatch and wall/door blocker path\",\n");
@@ -157,6 +174,8 @@ static int write_manifest(const char* outDir,
 
     fprintf(md, "# DM1 V1 wall/collision runtime capture\n\n");
     fprintf(md, "Deterministic Firestaff runtime repro for wall/collision reports. Each row records exact map/x/y/direction, movement pipeline state, a full-frame PPM, and a source-geometry viewport crop PPM. This is capture readiness only; it does not claim original DOS pixel parity.\n\n");
+    if (capturePresentedPalette)
+        fprintf(md, "Palette mode: active indexed presentation RGB8, using each full framebuffer byte as SDL does.\n\n");
     fprintf(md, "| label | action | result | map | x | y | dir | command | turn | step | blocked | dirty | screenshot | viewport crop |\n");
     fprintf(md, "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |\n");
 
@@ -183,11 +202,17 @@ static int write_manifest(const char* outDir,
 int main(int argc, char** argv) {
     const char* dataDir = argc > 1 ? argv[1] : NULL;
     const char* outDir = argc > 2 ? argv[2] : "wall-collision-capture";
+    int capturePresentedPalette = argc > 3 && strcmp(argv[3], "--presented-palette") == 0;
     M11_GameViewState game;
     WallCollisionCapture rows[4];
     int rowCount = 0;
     int ok = 1;
     M11_GameInputResult result;
+
+    if (argc > 4 || (argc > 3 && !capturePresentedPalette)) {
+        fprintf(stderr, "usage: %s DATA_DIR OUT_DIR [--presented-palette]\n", argv[0]);
+        return 2;
+    }
 
     if (!dataDir || dataDir[0] == '\0') {
         dataDir = getenv("FIRESTAFF_DATA");
@@ -205,26 +230,26 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    snapshot(&game, outDir, "01_start_south_1_3", "start", M11_GAME_INPUT_REDRAW, &rows[rowCount++]);
+    snapshot(&game, outDir, "01_start_south_1_3", "start", M11_GAME_INPUT_REDRAW, &rows[rowCount++], capturePresentedPalette);
 
     /* v2.8.x layout: arrow-key LEFT/RIGHT strafe, TURN_LEFT/TURN_RIGHT
      * (Home/End/Q/E) turn. Use the explicit TURN inputs so this route
      * exercises the turn command regardless of the arrow-key mapping. */
     result = M11_GameView_HandleInput(&game, M12_MENU_INPUT_TURN_RIGHT);
-    snapshot(&game, outDir, "02_turn_right_west_1_3", "turn_right", result, &rows[rowCount++]);
+    snapshot(&game, outDir, "02_turn_right_west_1_3", "turn_right", result, &rows[rowCount++], capturePresentedPalette);
 
     result = M11_GameView_HandleInput(&game, M12_MENU_INPUT_UP);
-    snapshot(&game, outDir, "03_blocked_west_wall_1_3", "forward_into_west_wall", result, &rows[rowCount++]);
+    snapshot(&game, outDir, "03_blocked_west_wall_1_3", "forward_into_west_wall", result, &rows[rowCount++], capturePresentedPalette);
 
     result = M11_GameView_HandleInput(&game, M12_MENU_INPUT_TURN_LEFT);
     result = M11_GameView_HandleInput(&game, M12_MENU_INPUT_UP);
-    snapshot(&game, outDir, "04_forward_south_1_4", "turn_left_then_forward_south", result, &rows[rowCount++]);
+    snapshot(&game, outDir, "04_forward_south_1_4", "turn_left_then_forward_south", result, &rows[rowCount++], capturePresentedPalette);
 
     ok &= (rows[0].mapIndex == 0 && rows[0].mapX == 1 && rows[0].mapY == 3 && rows[0].direction == 2);
     ok &= (rows[1].mapX == 1 && rows[1].mapY == 3 && rows[1].direction == 3 && rows[1].turnApplied == 1);
     ok &= (rows[2].mapX == 1 && rows[2].mapY == 3 && rows[2].direction == 3 && rows[2].movementBlocked == 1 && rows[2].stepApplied == 0);
     ok &= (rows[3].mapX == 1 && rows[3].mapY == 4 && rows[3].direction == 2 && rows[3].stepApplied == 1 && rows[3].movementBlocked == 0);
-    ok &= write_manifest(outDir, rows, rowCount);
+    ok &= write_manifest(outDir, rows, rowCount, capturePresentedPalette);
 
     M11_GameView_Shutdown(&game);
     printf("%s dm1_v1_wall_collision_runtime_capture rows=%d out=%s\n",

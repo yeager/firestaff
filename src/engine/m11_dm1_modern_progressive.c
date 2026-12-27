@@ -1,0 +1,3079 @@
+#include "m11_dm1_modern_progressive.h"
+#include "m11_dm1_single_pose.h"
+#include "dm1_modern_scene.h"
+#include "dm1_modern_dof.h"
+#include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_item_mesh.h"
+#include "dm1_modern_door_bitmap.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_floor_ornament_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
+#include "dm1_v1_field_teleporter_effect_pc34_compat.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_wall_ornament_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_modern_hdri.h"
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_scene_default.h"
+#include "dm1_modern_dynamic_scale.h"
+#include "menu_startup_m12.h"
+#include "render_sdl_m11.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <SDL3/SDL.h>
+
+enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
+       BASE_W = 640, BASE_H = 400 };
+
+enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
+       LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
+
+/* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
+ * centred creature. No source sprite exists beyond the PC34 viewport.
+ * Use G0219:1637,1641 (G613, 64x82 and G627, 64x49) at one cell
+ * and rest the feet on the world floor. The side pass has no attack
+ * or aspect-shift evidence. */
+static int lateral_creature_pose(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,float x,float z,float fx,float fz,float focal,
+    int type,int facing,int member,float radius,Dm1ModernPrimitive *p)
+{
+    float dx=x-camera->x,dz=z-camera->z;
+    float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    if(depth<0.99f)return 0;
+    /* Signed perpendicular distance to the nearer canvas edge ray.
+     * All walk phases fit a quarter square. Each paired robe fits an eighth.
+     * The scene depth buffer clips the outer edge and foreground walls. */
+    float edge=side<0 ? LATERAL_VIEW_CENTER-LATERAL_CENTER_X :
+                        LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
+    if(fabsf(side)*focal-depth*edge<=radius*sqrtf(focal*focal+edge*edge))return 0;
+    p->kind=DM1_MODERN_CREATURE;p->materialId=6;
+    p->sourceCreatureMesh=1;p->sourceCreatureType=(uint8_t)type;
+    p->sourceCreatureFacing=(uint8_t)facing;
+    p->x=p->previousX=x;p->z=p->previousZ=z;
+    p->width=64.0f/focal;p->height=(type==14?49.0f:82.0f)/focal;
+    p->y=p->previousY=-0.5f+p->height*0.5f;
+    p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f+(float)member;
+    return 1;
+}
+
+static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int index=THING_GET_INDEX(thing);
+    if(!things->groups || index>=things->groupCount ||
+       !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
+       things->groups[index].next!=THING_ENDOFLIST ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+    int slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
+    if(slot<0)return 0;
+    if(slot){
+        /* F0176 (GROUP.C:86-105) uses absolute cells. The only
+         * verified arrangement is member 0 NE and member 1 NW.
+         * Neither may cross the centre, even behind a wall. */
+        const struct CreatureAIState_Compat *pair=&view->world.creatureAI[slot-1];
+        int packed=view->world.pc34ActiveGroupDirections[slot-1];
+        if(pair->groupCells!=0x01 || pair->aspect[0] || pair->aspect[1] || (packed&~15))return 0;
+        for(int i=0;i<2;i++)
+            if(!lateral_creature_pose(view,camera,thing,x+(i?0.25f:0.75f),z+0.25f,
+                 fx,fz,focal,14,(packed>>(2*i))&3,i,0.125f,p+i))return 0;
+        return 1;
+    }
+    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
+        view,thing,view->world.party.mapIndex,x,z);
+    if(!active || active->aspect[0])return 0;
+    /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
+     * rig with horizontal scale fixed by the standing height. */
+    int type=active->creatureType;
+    if(type==10){
+        if(!dm1_modern_creature_import(type))return 0;
+    }else if(type!=14)return 0;
+    return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,fx,fz,focal,
+        type,active->groupDirection&3,0,0.25f,p);
+}
+
+/* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
+ * no F0115 screen rectangles. Use the center of the original quarter
+ * square and size the reviewed mesh from its native PC34 graphic at
+ * one cell distance. Keep it entirely outside the central canvas. */
+static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
+{
+    static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
+        {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
+        {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
+        {571,32,15,THING_TYPE_JUNK,45},    /* Rope */
+        {562,15,13,THING_TYPE_JUNK,43},    /* Magical box */
+        {514,32,9,THING_TYPE_JUNK,2},      /* Jewel Symal */
+        {514,32,9,THING_TYPE_JUNK,3},      /* Illumulet */
+        {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
+        {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
+    };
+    unsigned type,subtype;
+    float heading=((view->world.party.direction&3)-1)*1.570796327f;
+    if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+       M11_GameView_GetDm1FloorItemDrawCount() ||
+       view->world.lifecycle.status.thievesEyeCount ||
+       fabsf(fx-cosf(heading))>0.00001f || fabsf(fz-sinf(heading))>0.00001f ||
+       camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
+       fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
+    if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
+        return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
+    for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
+        if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
+                                      &type,&subtype))continue;
+        if(type!=assets[i].type || subtype!=assets[i].subtype ||
+           !dm1_modern_item_import_checked(type,subtype))return 0;
+        unsigned cell=THING_GET_CELL(thing);
+        p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
+        p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
+        p->width=assets[i].width/focal;p->height=assets[i].height/focal;
+        if(type==THING_TYPE_JUNK&&subtype==0u)
+            p->height=p->width*(2.9327929f/15.388f);
+        if(type==THING_TYPE_JUNK&&subtype==45u)
+            p->height=p->width*(1.06151f/13.3f);
+        if(type==THING_TYPE_JUNK&&subtype==43u){
+            float width=p->width*(13.0f/15.0f);
+            p->width=width*1.34f;p->height=width*0.68f;
+        }
+        if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u))
+            p->height=p->width*(2.5f/31.0f);
+        p->y=p->previousY=-0.5f+p->height*0.5f;
+        float dx=p->x-camera->x,dz=p->z-camera->z;
+        float depth=dx*fx+dz*fz,radius=p->width*0.5f;
+        if(depth<1.0f)return 0;
+        float offset=focal*(dz*fx-dx*fz)/depth;
+        float center=LATERAL_VIEW_CENTER+offset;
+        /* dm1_creature_horizontal_scale fits the mesh in this circle. */
+        float extent=(focal+fabsf(offset))*radius/(depth-radius);
+        if(center+extent>=LATERAL_CENTER_X &&
+           center-extent<=LATERAL_CENTER_X+320)return 0;
+        p->kind=DM1_MODERN_ITEM;p->materialId=13;
+        p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
+        p->sourceItemSubtype=(uint8_t)subtype;
+        p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+        return 1;
+    }
+    return 0;
+}
+
+/* Walk every side ray. Accept at most one independently reviewed Thing
+ * in an ordinary corridor. All other Things and special terrain block
+ * the pass, even if an earlier ray already found a supported mesh. */
+static int lateral_source_visible_at(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
+    const Dm1ModernScene *scene)
+{
+    unsigned short found=THING_NONE;
+    int meshX=0,meshZ=0,wallMismatch=0;
+    if(!view||!camera)return 0;
+    const struct DungeonDatState_Compat *d=view->world.dungeon;
+    const struct DungeonThings_Compat *things=view->world.things;
+    if(!d||!d->loaded||!d->maps||!d->tiles||!things||
+       view->world.party.mapIndex<0||view->world.party.mapIndex>=d->header.mapCount||
+       M11_GameView_GetDm1ProjectileDrawCount()||M11_GameView_GetDm1ProjectileDrawOverflow())
+        return 0;
+    int mapIndex=view->world.party.mapIndex;
+    const struct DungeonMapDesc_Compat *map=&d->maps[mapIndex];
+    const unsigned char *tiles=d->tiles[mapIndex].squareData;
+    if(!tiles||map->width>DM1_MODERN_GRID_SIZE||map->height>DM1_MODERN_GRID_SIZE||
+       map->width<1||map->height<1||!isfinite(camera->x)||!isfinite(camera->z)||
+       camera->x<0||camera->z<0||camera->x>=map->width||camera->z>=map->height||
+       !isfinite(camera->yawRadians)||!isfinite(camera->fieldOfViewRadians)||
+       camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+    float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    for(int px=0;px<LATERAL_W*scale;px++){
+        if(px>=LATERAL_CENTER_X*scale && px<(LATERAL_CENTER_X+320)*scale)continue;
+        float slope=(((float)px+0.5f)/(float)scale-LATERAL_VIEW_CENTER)/focal;
+        float dx=fx-fz*slope,dz=fz+fx*slope;
+        int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
+        int sx=dx<0?-1:1,sz=dz<0?-1:1;
+        float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+        float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+        float edgeX=(sx>0?x+1.0f-camera->x:camera->x-x)*deltaX;
+        float edgeZ=(sz>0?z+1.0f-camera->z:camera->z-z)*deltaZ;
+        for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
+            if(x<0||z<0||x>=map->width||z>=map->height)break;
+            unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
+            if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
+            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+            if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
+                if(found==THING_NONE){
+                    if(element!=DUNGEON_ELEMENT_CORRIDOR ||
+                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh) ||
+                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
+                        return 0;
+                    found=thing;meshX=x;meshZ=z;
+                }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
+            }
+            if(element==DUNGEON_ELEMENT_WALL)break;
+            if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
+            else {z+=sz;edgeZ+=deltaZ;}
+            if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
+        }
+    }
+    return !mesh->sourceCreatureMesh || !wallMismatch;
+}
+
+int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
+                                     const Dm1ModernCamera *camera)
+{
+    Dm1ModernPrimitive mesh[2]={0};
+    return lateral_source_visible_at(view,camera,1,mesh,NULL);
+}
+
+int M11_Dm1ModernLateralScaleForHeight(int height)
+{
+    if(height<=LATERAL_H)return 1;
+    if(height<=LATERAL_H*2)return 2;
+    if(height<=LATERAL_H*3)return 3;
+    return LATERAL_MAX_SCALE;
+}
+
+static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
+{
+    const uint8_t *p=(const uint8_t *)data;
+    while(size--){hash^=*p++;hash*=UINT64_C(1099511628211);}
+    return hash;
+}
+
+int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+{
+    static Dm1ModernScene workspace;
+    static float *storage;
+    static uint16_t *ids;
+    static uint8_t *rgba;
+    static size_t storagePixels,rgbaPixels;
+    static uint64_t cached;
+    static int valid;
+    Dm1ModernCamera side;
+    int ww,wh,dw,dh;
+    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       strcmp(view->sourceId,"dm1")||
+       !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
+    int scale=M11_Dm1ModernLateralScaleForHeight(dh);
+    Dm1ModernPrimitive mesh[2]={0};
+    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return 0;
+    int width=LATERAL_W*scale,height=LATERAL_H*scale;
+    size_t pixels=(size_t)width*(size_t)height;
+    if(pixels>rgbaPixels){
+        uint8_t *next=(uint8_t *)realloc(rgba,pixels*4u);
+        if(!next)return 0;
+        rgba=next;rgbaPixels=pixels;valid=0;
+    }
+    uint64_t hash=UINT64_C(1469598103934665603);
+#define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
+    HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
+    HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
+    HASH_FIELD(creatureMeshDetailStrength);
+    HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
+    HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
+    HASH_FIELD(pointLightPosition);HASH_FIELD(pointLightColor);
+    HASH_FIELD(pointLightIntensity);HASH_FIELD(pointLightRadius);
+    HASH_FIELD(pointLightPhysical);HASH_FIELD(pointShadowSoftnessRadians);
+    HASH_FIELD(environment);HASH_FIELD(environmentColor);HASH_FIELD(atmosphere);
+    HASH_FIELD(floorMaterialId);HASH_FIELD(ceilingMaterialId);
+#undef HASH_FIELD
+    hash=lateral_hash(hash,&camera->x,sizeof(camera->x));
+    hash=lateral_hash(hash,&camera->z,sizeof(camera->z));
+    hash=lateral_hash(hash,&camera->yawRadians,sizeof(camera->yawRadians));
+    hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
+    hash=lateral_hash(hash,&exposure,sizeof(exposure));
+    hash=lateral_hash(hash,&scale,sizeof(scale));
+    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
+    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
+    for(int i=0;i<meshCount;i++){
+        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
+        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
+        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
+        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
+        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
+    }
+    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
+    if(!valid||hash!=cached){
+        side=*camera;
+        side.previousX=side.x;side.previousZ=side.z;
+        side.previousYawRadians=side.yawRadians;
+        side.jitterX=side.previousJitterX=0.0f;
+        /* The 136-line source viewport begins at Y=33 on the 200-line
+         * canvas. Its optical center is therefore at canvas Y=101. */
+        side.jitterY=side.previousJitterY=(float)scale;
+        valid=0;
+        Dm1ModernCamera wide;
+        if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
+            LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
+        for(int i=0;i<meshCount;i++)
+            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return 0;
+        uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
+                                       scene->materials,sizeof(scene->materials));
+        revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
+        int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
+        if(!gpu){
+            if(pixels>storagePixels){
+                float *next=(float *)malloc(pixels*9u*sizeof(float));
+                uint16_t *nextIds=(uint16_t *)malloc(pixels*sizeof(*ids));
+                if(!next||!nextIds){free(next);free(nextIds);return 0;}
+                free(storage);free(ids);storage=next;ids=nextIds;storagePixels=pixels;
+            }
+            float *hdr=storage,*depth=hdr+pixels*3,*normal=depth+pixels;
+            float *velocity=normal+pixels*3;
+            Dm1ModernFrame frame={width,height,hdr,depth,normal,velocity,ids};
+            /* Tonemapping also visits the unused center. Initialize its HDR
+             * samples before rendering only the side columns. */
+            memset(hdr,0,pixels*3u*sizeof(float));
+            int rendered=meshCount?
+                dm1_modern_scene_render(&workspace,&wide,&frame):
+                dm1_modern_scene_render_lateral_at(scene,&side,&frame,
+                    LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);
+            if(!rendered ||
+               !dm1_modern_tonemap_rgba8(&frame,rgba,width*4,exposure))return 0;
+        }
+        cached=hash;valid=1;
+    }
+    return M11_Render_QueueDm1LateralRGBA(rgba,width,height,
+                                         LATERAL_CENTER_X*scale,320*scale,hash);
+}
+
+int M11_Dm1ModernProgressiveScaleForSize(int width,int height)
+{
+    const int scales[]={4,6,8,10,12};
+    for(unsigned i=0;i<sizeof(scales)/sizeof(scales[0]);i++)
+        if(width<=320*scales[i] && height<=200*scales[i])return scales[i];
+    return 12;
+}
+
+/* Scale only the unsupported source lane. Treat a neighbor owned by a
+ * relit surface as the center pixel, so EPX cannot import its color or
+ * expand source ownership across the boundary. */
+static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
+                                  const uint8_t *indexed)
+{
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
+        size_t at=(size_t)y*SOURCE_W+(unsigned)x;
+        uint8_t e=indexed[(y+VIEW_Y)*320+x],b=e,d=e,f=e,h=e;
+        uint8_t q[4]={e,e,e,e};
+        if(owner[at]==0){
+            if(y>0 && !owner[at-SOURCE_W]) b=indexed[(y+VIEW_Y-1)*320+x];
+            if(x>0 && !owner[at-1]) d=indexed[(y+VIEW_Y)*320+x-1];
+            if(x+1<SOURCE_W && !owner[at+1]) f=indexed[(y+VIEW_Y)*320+x+1];
+            if(y+1<SOURCE_H && !owner[at+SOURCE_W]) h=indexed[(y+VIEW_Y+1)*320+x];
+            if(d==b && d!=h && b!=f) q[0]=d;
+            if(b==f && b!=d && f!=h) q[1]=f;
+            if(d==h && d!=b && h!=f) q[2]=d;
+            if(h==f && d!=h && b!=f) q[3]=f;
+        }
+        size_t dst=(size_t)y*2u*(SOURCE_W*2u)+(unsigned)x*2u;
+        out[dst]=q[0];out[dst+1]=q[1];
+        out[dst+SOURCE_W*2]=q[2];out[dst+SOURCE_W*2+1]=q[3];
+    }
+}
+
+enum { G358_WIDTH=11, G358_HEIGHT=12 };
+typedef struct ProgressiveFloorSensor {
+    int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
+    int fieldPlate,splitField,mummyWall;
+    uint64_t spellSlots;
+    const uint8_t *spellWriters;
+    int vexirkLane; /* Signed distance, negative on the left. */
+    int wallX,wallY;
+    uint8_t wallPixels[G358_WIDTH*G358_HEIGHT];
+    unsigned oituPairFirst; /* One-based F0115 ordinal of the lateral Oitu. */
+    unsigned short screamerGroup;
+    M11_Dm1ModernMummyTrio trio;
+    const uint8_t *plateWriters,*wallOrder;
+} ProgressiveFloorSensor;
+
+static int progressive_single_item(void)
+{
+    return M11_GameView_GetDm1FloorItemDrawCount()==1 &&
+           !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
+}
+
+/* A partial frame may contain unsupported source objects. Only admit meshes
+ * when the surrounding source writers are covered by the ownership hooks.
+ * Unknown things, special terrain, animated door gaps and button/ornament
+ * overlays retain the original source presentation. */
+/* A wall Thing is admissible only when F0121/F0124 actually drew
+ * this exact chest through C2548. Ordinary wall Things stay protected. */
+static int progressive_alcove_chest(const M11_GameViewState *view,
+                                   unsigned short thing,int x,int y)
+{
+    static uint8_t rgba[SOURCE_W*SOURCE_H*4];
+    unsigned count=M11_GameView_GetDm1FloorItemDrawCount(),type,subtype;
+    if(THING_GET_TYPE(thing)!=THING_TYPE_CONTAINER || count>=64u ||
+       !dm1_modern_item_identity(view->world.things,thing,499,&type,&subtype))
+        return 0;
+    for(unsigned n=0;n<count;n++){
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        unsigned w,h;
+        if(M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,
+               n,&r,rgba,sizeof(rgba),&w,&h) && r.valid && !r.floorItemLane &&
+           r.graphicsId==499 && r.sourceZone>=2548 && r.sourceZone<2569 &&
+           r.sourceThing==thing && r.sourceMapIndex==view->world.party.mapIndex &&
+           r.sourceMapX==x && r.sourceMapY==y) return 1;
+    }
+    return 0;
+}
+
+static int progressive_visible_field(const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,int x,int y)
+{
+    if(x<0 || x>=map->width || y<0 || y>=map->height)return 0;
+    unsigned cell=tiles->squareData[x*map->height+y];
+    return ((cell&DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_TELEPORTER &&
+           dm1_v1_field_square_is_visible_open_pc34(cell);
+}
+
+static int progressive_source_scope(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,
+    const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,ProgressiveFloorSensor *floorSensor)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int direction=view->world.party.direction&3;
+    unsigned shots=M11_GameView_GetDm1ProjectileDrawCount();
+    int spellPair=0;
+    if(!things || view->world.lifecycle.status.thievesEyeCount ||
+       (shots && (!floorSensor || shots>2 || M11_GameView_GetDm1FloorItemDrawCount())) ||
+       M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
+    int singleItem=!floorSensor && progressive_single_item();
+    unsigned short fieldActor=THING_ENDOFLIST;
+    int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
+    int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
+    int mummyItems=0;
+    unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
+    unsigned short fullGroup=0,pair=0;
+    if(floorSensor && drawCount>=1 && drawCount<=4){
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(draw.valid && draw.creatureLane){
+            M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+            M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+            int planned=schedule.valid && schedule.planReady &&
+                schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            if(shots && planned && drawCount==2 && draw.creatureType==14 &&
+               draw.drawSequence==2 && draw.depthIndex>=1 && draw.depthIndex<=2){
+                M11_Dm1VexirkMember member;
+                if(m11_dm1_pc34_vexirk_draw(view,&draw,1,&member)==1 && member.visible==2){
+                    if(!member.side)spellPair=1;
+                    /* D2R pair behind one D1R shot. G2028[D0R] is
+                     * -1 even if another live C14 passes beside us. */
+                    else if(member.side==1 && draw.depthIndex==1 && shots==1 &&
+                            dm1_viewport_3d_f0115_c2500_c2900_row(0,1)<0)
+                        spellPair=2;
+                }
+            }
+            /* F0115 draws pairs and full groups in the centre lane.
+             * The full group can show three members in a side lane.
+             * Verify every C3200 anchor and group member below. */
+            if(planned && drawCount>=2 && !M11_GameView_GetDm1FloorItemDrawCount() &&
+               draw.creatureType==6 && draw.creatureOrdinal==(int)drawCount-1 &&
+               draw.sourceMapIndex==view->world.party.mapIndex &&
+               draw.depthIndex>=0 && draw.depthIndex<=2){
+                int vx=draw.sourceMapX-view->world.party.mapX;
+                int vy=draw.sourceMapY-view->world.party.mapY;
+                int lane=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
+                if(vx*dx[direction]+vy*dy[direction]==1+draw.depthIndex &&
+                   abs(lane)==(drawCount==3)){
+                    unsigned index=THING_GET_INDEX(draw.groupThing);
+                    if(drawCount>=3)fullGroup=draw.groupThing;
+                    else if(THING_GET_TYPE(draw.groupThing)==THING_TYPE_GROUP && things->groups &&
+                            things->groupCount>0 && index<(unsigned)things->groupCount &&
+                            things->groups[index].count==1)pair=draw.groupThing;
+                }
+            }
+            singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
+            if(planned && !M11_GameView_GetDm1FloorItemDrawCount() && draw.creatureType==14 &&
+               ((drawCount==1 && draw.depthIndex==1) || (drawCount==2 && draw.depthIndex==2))){
+                M11_Dm1VexirkMember member;
+                if(m11_dm1_pc34_vexirk_draw(view,&draw,(int)drawCount-1,&member)==1 &&
+                   member.visible==(int)drawCount && member.side &&
+                   (member.side==-1 || draw.depthIndex==2))
+                    floorSensor->vexirkLane=member.side*(1+draw.depthIndex);
+            }
+            /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
+             * before D1C. A central field can therefore cover a
+             * lateral actor as well as a group in the same lane. */
+            if(planned && drawCount<=3 && !M11_GameView_GetDm1FloorItemDrawCount() &&
+               !draw.creatureOrdinal && draw.sourceMapIndex==view->world.party.mapIndex &&
+               draw.depthIndex>=0 && draw.depthIndex<=2){
+                int vx=draw.sourceMapX-view->world.party.mapX;
+                int vy=draw.sourceMapY-view->world.party.mapY;
+                int depth=vx*dx[direction]+vy*dy[direction];
+                int lane=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
+                for(int d=1;d<=2;d++){
+                    if(depth!=draw.depthIndex+1 || (depth!=d && depth!=d+1))continue;
+                    if(lane && (abs(lane)!=1 || depth!=d || d!=1))continue;
+                    if(drawCount>1 && (lane || depth!=1))continue;
+                    int x=view->world.party.mapX+d*dx[direction];
+                    int y=view->world.party.mapY+d*dy[direction];
+                    if(!progressive_visible_field(map,tiles,x,y))continue;
+                    centerField=d;
+                    if(depth==d && !lane)fieldActor=draw.groupThing;
+                }
+                /* F0678/F0679 draw D2L2/R2 before the D2 side lanes.
+                 * Look for a side field beside a single D1/D2 actor.
+                 * Require a bare opposite outer field below, too. */
+                if(singleCreature && !centerField && depth==draw.depthIndex+1 &&
+                   depth<=2 && abs(lane)<=1){
+                    for(int s=-1;s<=1;s+=2){
+                        int x=view->world.party.mapX+2*dx[direction]+s*dx[(direction+1)&3];
+                        int y=view->world.party.mapY+2*dy[direction]+s*dy[(direction+1)&3];
+                        if(progressive_visible_field(map,tiles,x,y))splitSide=s;
+                    }
+                }
+            }
+            if(planned && (drawCount==2 || drawCount==3) && draw.creatureType==21 &&
+               (draw.graphicsId==653 || draw.graphicsId==656) && !draw.depthIndex &&
+               (M11_GameView_GetFloorOrnamentOrdinal(view,3,-1)==2 ||
+                M11_GameView_GetFloorOrnamentOrdinal(view,3,1)==2))
+                floorSensor->oituPairFirst=drawCount-1;
+            oituProfile=planned && drawCount<=3 && draw.creatureType==21 &&
+                (draw.graphicsId==654 || floorSensor->oituPairFirst) && draw.depthIndex==0;
+            int firstMummy=planned && drawCount==1 && draw.creatureType==10 &&
+                draw.sourceMapIndex==1 && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
+                !draw.mirrored && draw.depthIndex>=0 && draw.depthIndex<=2 &&
+                draw.sourceMapX==view->world.party.mapX+(1+draw.depthIndex)*dx[direction] &&
+                draw.sourceMapY==view->world.party.mapY+(1+draw.depthIndex)*dy[direction];
+            /* The same D4 exclusions apply when the first Mummy
+             * presents its back in D3C before turning toward the party. */
+            floorSensor->mummyRear=firstMummy && draw.graphicsId==822 && draw.depthIndex==2 &&
+                draw.destinationW==28 && draw.destinationH==36;
+            mummyItems=firstMummy && view->world.party.mapIndex==1 &&
+                M11_GameView_GetDm1FloorItemDrawCount()==4 &&
+                ((draw.graphicsId==823 && draw.depthIndex==1 && draw.destinationW==42 &&
+                  draw.destinationH==54) || (draw.graphicsId==613 && draw.depthIndex==0));
+            mummyLane=floorSensor->mummyRear || (planned && floorSensor->trio.floorMarks) ||
+                (planned && drawCount==1 &&
+                draw.creatureType==10 && ((draw.graphicsId==613 && draw.depthIndex==0) ||
+                (draw.graphicsId==819 && draw.depthIndex==1)));
+        }
+    }
+    if(shots && !spellPair)return 0;
+    for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
+        int vx=x-view->world.party.mapX,vy=y-view->world.party.mapY;
+        int forward=vx*dx[direction]+vy*dy[direction];
+        int side=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
+        if(forward<=0 || forward>5 || abs(side)>forward+1)continue;
+        unsigned square=tiles->squareData[x*map->height+y];
+        unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+        /* ReDMCSB DUNVIEW.C F0128:8466-8542 dispatches D4L..R,
+         * D3L2..R2, D2L2..R2 and the near rows. For an isolated
+         * floor draw, remote fields, pits and sensors outside those
+         * slots cannot contribute pixels. Keep D4C and its neighbors
+         * guarded even if they have no F0115 object row. */
+        int outside=forward>4 || (forward>=2 && abs(side)>2);
+        /* F0128:8466-8542 has no D5 pass. A D4 outer pit
+         * without a Thing list has no floor or content pass either. */
+        if(spellPair && (forward>4 || (forward==4 && abs(side)>2 &&
+           element==DUNGEON_ELEMENT_PIT && !(square&DUNGEON_SQUARE_MASK_THING_LIST))) &&
+           M11_GameView_GetF0115ViewSquareIndex(forward,side)<0)continue;
+        /* D2L2/D2R2 have no F0115 step in the active F0128 plan.
+         * The outer lane draws wall-side material before the regular
+         * stairs/pit lanes. Neither feature contributed source pixels in
+         * the verified Couatl profiles. F0128:8466-8477 calls
+         * only F0115 at D4L/C/R. Bare stairs there have no object
+         * list and no stair bitmap pass. */
+        if(((floorSensor && element==DUNGEON_ELEMENT_TELEPORTER && outside) ||
+            (floorSensor && forward==2 && abs(side)==2 &&
+             ((element==DUNGEON_ELEMENT_PIT && (square&8u)) ||
+              element==DUNGEON_ELEMENT_STAIRS)) ||
+            (floorSensor && drawCount==1 && forward==4 && abs(side)<=1 &&
+             element==DUNGEON_ELEMENT_STAIRS && !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
+            (floorSensor && abs(floorSensor->vexirkLane)==3 && outside &&
+             ((forward==5 && element==DUNGEON_ELEMENT_STAIRS) ||
+              (floorSensor->vexirkLane<0 && forward==4 && element==DUNGEON_ELEMENT_PIT && (square&8u))) &&
+             !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
+            (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
+           M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+            M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+            M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+            if(schedule.valid && schedule.planReady && schedule.sourcePlanDispatched &&
+               schedule.planDrivenContentLoop)continue;
+        }
+        /* ReDMCSB DUNVIEW.C F0128:8466-8542 has no text or floor
+         * ornament outside D4L..R, D3L2..R2 or D1L..R. F0678/F0679
+         * at 6837-6900 draw walls and fields only in D2L2/R2. */
+        int remote=oituProfile && drawCount>1 &&
+            (outside || (forward==4 && abs(side)==2) ||
+             (forward<=2 && abs(side)==2)) &&
+            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0;
+        if(remote && forward==3 && abs(side)==3 &&
+           element==DUNGEON_ELEMENT_FAKEWALL && !(square&DUNGEON_SQUARE_MASK_THING_LIST)){
+            floorSensor->oituProfiles=1;
+            continue;
+        }
+        /* DUNVIEW.C F0128:8466-8542 dispatches no F0113 or F0108
+         * outside the three near rows. Check all F0115 receipts and
+         * every final pixel below. */
+        if((centerField || splitSide || pair) && (forward>=4 || abs(side)>2 ||
+           (forward==1 && abs(side)==2)))continue;
+        /* Bare closed fake walls in the outer lanes draw as walls. */
+        if(centerField && (abs(side)==2 || (forward==3 && abs(side)==1)) &&
+           element==DUNGEON_ELEMENT_FAKEWALL &&
+           !(square&(4u|DUNGEON_SQUARE_MASK_THING_LIST)))continue;
+        /* DUNGEON.C F0172 treats closed pits as corridors. Check
+         * their Things normally. DUNVIEW.C F0676/F0677 may also draw
+         * an outer stair. Reject any unclassified writes below. */
+        if(centerField==1 && forward==3){
+            if(abs(side)==1 && element==DUNGEON_ELEMENT_PIT && !(square&8u))
+                element=DUNGEON_ELEMENT_CORRIDOR;
+            if(abs(side)==2 && element==DUNGEON_ELEMENT_STAIRS &&
+               !(square&DUNGEON_SQUARE_MASK_THING_LIST))continue;
+        }
+        /* F0113's bare D3L2/R2 zone lies entirely inside the
+         * matching D1 side zone. Require that near field below and
+         * keep both disjoint from the actor. A central D1C/D2C
+         * field must cover the actor with verified F0113 writes. */
+        int outerPortal=!centerField && forward==3 && abs(side)==2 && !outerFieldSide;
+        int nearPortal=centerField?(forward==centerField && !side):(forward==1 && abs(side)==1);
+        if(splitSide){
+            outerPortal=forward==2 && side==-2*splitSide;
+            nearPortal=forward==2 && side==splitSide;
+        }
+        if((singleCreature || centerField) && element==DUNGEON_ELEMENT_TELEPORTER &&
+           (outerPortal || (nearPortal && !floorSensor->fieldForward)) &&
+           dm1_v1_field_square_is_visible_open_pc34(square)){
+            unsigned short portal=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                dungeon,things,view->world.party.mapIndex,x,y);
+            unsigned index=THING_GET_INDEX(portal);
+            if(THING_GET_TYPE(portal)!=THING_TYPE_TELEPORTER || !things->teleporters ||
+               things->teleporterCount<=0 || index>=(unsigned)things->teleporterCount ||
+               things->teleporters[index].next!=fieldActor)return 0;
+            if(outerPortal){
+                outerFieldSide=side/2;
+                continue;
+            }
+            if(fieldActor!=THING_ENDOFLIST){
+                unsigned group=THING_GET_INDEX(fieldActor);
+                if(THING_GET_TYPE(fieldActor)!=THING_TYPE_GROUP || !things->groups ||
+                   things->groupCount<=0 || group>=(unsigned)things->groupCount ||
+                   things->groups[group].count ||
+                   F0512_DUNGEON_GetThingNext_Compat(things,fieldActor)!=THING_ENDOFLIST)return 0;
+            }
+            floorSensor->fieldForward=forward;
+            floorSensor->fieldSide=side;
+            continue;
+        }
+        if(element!=DUNGEON_ELEMENT_WALL &&
+           element!=DUNGEON_ELEMENT_CORRIDOR &&
+           element!=DUNGEON_ELEMENT_DOOR) return 0;
+        if(element==DUNGEON_ELEMENT_DOOR && (square&7u)>4u) return 0;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            dungeon,things,view->world.party.mapIndex,x,y);
+        int guard,frontOrnament=-1;
+        for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
+            /* DUNVIEW.C F0128:8466-8477 only visits D4L/C/R through
+             * F0162 (DUNGEON.C:1762 skips sensors) and F0115. PC34
+             * G2028[16..18] is -1, so a D4 weapon cannot reach C2500
+             * (DUNVIEW.C:373,4811,4923). Keep visiting the chain and
+             * protect all nearer item and door writers as usual.
+             * F0128 has no D5 pass. A verified three-member formation
+             * also excludes unowned pixels across the whole viewport. */
+            if(mummyLane && (forward==4 || (forward==5 && floorSensor->trio.floorMarks)) &&
+               element==DUNGEON_ELEMENT_WALL &&
+               dm1_viewport_3d_f0115_c2500_c2900_row(forward,side)<0 &&
+               (type==THING_TYPE_SENSOR || type==THING_TYPE_WEAPON)){
+                if(things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
+                   (type==THING_TYPE_SENSOR && (!things->sensors || things->sensorCount<=0 ||
+                       index>=(unsigned)things->sensorCount)) ||
+                   (type==THING_TYPE_WEAPON && (!things->weapons || things->weaponCount<=0 ||
+                       index>=(unsigned)things->weaponCount)))return 0;
+                thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                continue;
+            }
+            /* DUNGEON.C F0172:2573 maps cells relative to the party.
+             * DUNVIEW.C F0676:6263 and F0677:6330 draw only the right
+             * face of D3L2 and left face of D3R2. F0128 has no D4
+             * outer or D5 wall pass. D3C cannot show a back-face text
+             * behind the pair. Require an empty F0107 list. */
+            int outerText=fullGroup && forward>=3 &&
+                (abs(side)==2 || (drawCount==3 && forward>=4 && abs(side)==3 &&
+                                  M11_GameView_GetF0115ViewSquareIndex(forward,side)<0));
+            int backText=pair && !side && forward==3;
+            if((outerText || backText) && type==THING_TYPE_TEXTSTRING && !guard &&
+               element==DUNGEON_ELEMENT_WALL &&
+               things->textStrings && things->textStringCount>0 &&
+               index<(unsigned)things->textStringCount &&
+               F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST){
+                int face=(THING_GET_CELL(thing)+4-direction)&3;
+                M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+                if((backText && face!=0) || (outerText && forward==3 && face==(side<0?1:3)) ||
+                   !frame.valid ||
+                   frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
+                   frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
+                   frame.count || frame.overflow)return 0;
+                if(fullGroup)floorSensor->screamerGroup=fullGroup;
+                break;
+            }
+            /* F0107 draws the unreadable inscription on the D2 side
+             * wall. Match the actual draw and its TextString before
+             * verifying the final F0791 raster below. */
+            if(singleCreature && !centerField && forward==2 && abs(side)==1 &&
+               type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
+               !floorSensor->fieldTextSide){
+                M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+                if(!frame.valid || frame.overflow || frame.count!=1 ||
+                   frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
+                   frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
+                   frame.entries[0].mapX!=x || frame.entries[0].mapY!=y ||
+                   frame.entries[0].textStringIndex!=(int)index || !frame.entries[0].materialAvailable ||
+                   !things->textStrings || things->textStringCount<=0 ||
+                   index>=(unsigned)things->textStringCount || !things->textStrings[index].visible ||
+                   things->textStrings[index].next!=THING_ENDOFLIST)return 0;
+                floorSensor->fieldTextSide=side;
+                thing=THING_ENDOFLIST;
+                continue;
+            }
+            if(remote && type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
+               things->thingCounts[type]>0 && index<(unsigned)things->thingCounts[type]){
+                floorSensor->oituProfiles=1;
+                thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                continue;
+            }
+            if(type==THING_TYPE_SENSOR){
+                if(!things->sensors || things->sensorCount<=0 ||
+                   index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
+                   index>=(unsigned)things->thingCounts[type])return 0;
+                /* F0128:8466-8542 has no D5 pass. Neither remote
+                 * sensor has an F0172 ornament. Validate the rest of
+                 * the chain even though this square cannot draw. */
+                if(floorSensor && forward==5 && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0 &&
+                   ((floorSensor->vexirkLane==-2 && things->sensors[index].sensorType==3) ||
+                    (floorSensor->vexirkLane==3 && things->sensors[index].sensorType==1)) &&
+                   !things->sensors[index].ornamentOrdinal){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* D3R: F0172 selects no floor decoration above the
+                 * unornamented C003 sensor. Its immediate successor
+                 * must be this very pair. F0115 still owns both draws. */
+                if(floorSensor && floorSensor->vexirkLane==3 && forward==3 && side==1 &&
+                   !guard && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal &&
+                   F0512_DUNGEON_GetThingNext_Compat(things,thing)==0x1049 &&
+                   !M11_GameView_GetFloorOrnamentOrdinal(view,forward,side) &&
+                   !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
+                       view->world.party.mapIndex,x,y,square,
+                       view->world.magic.firstScentIndex,view->world.magic.lastScentIndex)){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* F0172 supplies no M558 ornament for ordinal zero.
+                 * D2L2/R2 have no F0108 step. */
+                if((centerField || splitSide || pair) && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   (!things->sensors[index].ornamentOrdinal || (forward==2 && abs(side)==2))){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* A D3 side plate can be entirely hidden. Check that
+                 * no F0108 marks survived in either split-field view. */
+                if(splitSide && forward==3 && side &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   things->sensors[index].ornamentOrdinal<=map->floorOrnamentCount &&
+                   M11_GameView_GetFloorOrnamentOrdinal(view,forward,side)==things->sensors[index].ornamentOrdinal){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* Several C003 sensors may select one D3C F0108
+                 * plate. Require a consistent source selection. */
+                if(centerField==1 && forward==3 && !side &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   things->sensors[index].ornamentOrdinal &&
+                   things->sensors[index].ornamentOrdinal<=map->floorOrnamentCount &&
+                   M11_GameView_GetFloorOrnamentOrdinal(view,3,0)==things->sensors[index].ornamentOrdinal){
+                    floorSensor->fieldPlate=1;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                if(remote && element==DUNGEON_ELEMENT_CORRIDOR){
+                    floorSensor->oituProfiles=1;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* ReDMCSB DUNVIEW.C F0128:8466-8542 has no D5 wall
+                 * or object step. Still validate the entire chain. */
+                if(oituProfile && forward==5 && element==DUNGEON_ELEMENT_WALL &&
+                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+                    if(drawCount>1)floorSensor->oituProfiles=1;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* ReDMCSB DUNGEON.C F0172 selects sensor wall ornaments.
+                 * The F0107/F0791 writer page protects their actual pixels
+                 * from the static surface pass and from creature geometry. */
+                if(element==DUNGEON_ELEMENT_WALL){
+                    static uint8_t ornaments[224u*136u*4u],owners[224u*136u];
+                    unsigned count=0;
+                    if(!things->sensors || things->sensorCount<=0 ||
+                       index>=(unsigned)things->sensorCount ||
+                       things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
+                       !things->sensors[index].ornamentOrdinal ||
+                       things->sensors[index].ornamentOrdinal>map->wallOrnamentCount)
+
+                        return 0;
+                    if(!wallOrnamentsVerified){
+                        if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                               view,ornaments,sizeof(ornaments),&count) ||
+                           !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owners,sizeof(owners)))
+                            return 0;
+                        for(unsigned i=0;i<224u*136u;i++)
+                            if(ornaments[4u*i+3u] && owners[i])return 0;
+                        wallOrnamentsVerified=1;
+                    }
+                    if(mummyItems && forward==3 && !side &&
+                       THING_GET_CELL(thing)==((direction+2)&3) &&
+                       view->ornamentCacheSourceValid[1] && things->sensors[index].ornamentOrdinal<=16)
+                        frontOrnament=view->wallOrnamentIndices[1][things->sensors[index].ornamentOrdinal-1];
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
+                 * DUNVIEW.C F0676:6284 and F0677:6351 send it to F0108,
+                 * which skips zero at line 3959. Only allow the single
+                 * unornamented outer sensor observed with G654. */
+                if(oituProfile && drawCount==1 && forward==3 && abs(side)==2 && !guard &&
+                   element==DUNGEON_ELEMENT_CORRIDOR &&
+                   things->sensors[index].sensorType==6 &&
+                   !things->sensors[index].ornamentOrdinal &&
+                   F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST &&
+                   !M11_GameView_GetFloorOrnamentOrdinal(view,forward,side) &&
+                   !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
+                       view->world.party.mapIndex,x,y,square,
+                       view->world.magic.firstScentIndex,view->world.magic.lastScentIndex))break;
+                /* Five C003 sensors may share one D3 side square.
+                 * F0172 produces one M558 value. Require every record
+                 * to agree before checking the final F0108 writer page. */
+                if(oituProfile && (drawCount==2 || floorSensor->oituPairFirst) &&
+                   forward==3 && abs(side)==1 &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   things->sensors[index].ornamentOrdinal==2 && map->floorOrnamentCount>=2 &&
+                   M11_GameView_GetFloorOrnamentOrdinal(view,forward,side)==2 &&
+                   (!floorSensor->side || (floorSensor->forward==forward &&
+                                           floorSensor->side==side))){
+                    floorSensor->oituProfiles=1;
+                    floorSensor->forward=forward;
+                    floorSensor->side=side;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
+                 * DUNVIEW.C F0108:3989-3998 uses the native side zones.
+                 * Only the creature pass can protect the ornament.
+                 * Leave mixed items and extra visible sensors guarded. */
+                if(!floorSensor || element!=DUNGEON_ELEMENT_CORRIDOR ||
+                   M11_GameView_GetDm1FloorItemDrawCount())return 0;
+                unsigned ordinal=things->sensors[index].ornamentOrdinal;
+                if(!ordinal || ordinal>map->floorOrnamentCount)return 0;
+                if(forward==3 && abs(side)==4){
+                    /* ReDMCSB DUNVIEW.C F0128:8491-8542 reaches only
+                     * D3L2..R2. The G909 profile has one remote sensor
+                     * beyond these slots. Require an active source plan. */
+                    M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+                    M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+                    if(floorSensor->outside || !schedule.valid || !schedule.planReady ||
+                       !schedule.sourcePlanDispatched || !schedule.planDrivenContentLoop ||
+                       M11_GameView_GetF0115ViewSquareIndex(forward,side)>=0)return 0;
+                    floorSensor->outside=1;
+                }else{
+                    if(floorSensor->side || forward>2 || abs(side)!=1 ||
+                       (int)ordinal!=M11_GameView_GetFloorOrnamentOrdinal(view,forward,side))
+                        return 0;
+                    floorSensor->forward=forward;
+                    floorSensor->side=side;
+                }
+            }else if(type==THING_TYPE_DOOR){
+                /* Door pixels and separately drawn button rectangles are
+                 * excluded from the final source-surface ownership page.
+                 * Other meshes may therefore be admitted without replacing
+                 * these overlays. Panel admission has its own bitmap checks. */
+                if(element!=DUNGEON_ELEMENT_DOOR || !things->doors ||
+                   index>=(unsigned)things->doorCount)return 0;
+                if(spellPair && things->doors[index].button &&
+                   (forward!=4 || abs(side)!=5 || (square&7u)!=4u ||
+                    guard || things->doors[index].next!=THING_ENDOFLIST))return 0;
+            }else if(mummyItems && element==DUNGEON_ELEMENT_WALL && forward==3 && !side &&
+                     type==THING_TYPE_WEAPON && frontOrnament==49){
+                /* F0118 (DUNVIEW.C:6716-6720) returns after F0107
+                 * unless this face is an alcove. The stored Falchion
+                 * has no C2548 draw. Preserve the actual G358 writes. */
+                M11_Dm1WallOrnamentHostPresentationReceipt wall={0};
+                M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
+                if(!wall.valid || wall.viewWallIndex!=3 || wall.graphicIndex!=358 ||
+                   wall.globalOrnamentIndex!=frontOrnament ||
+                   wall.width!=G358_WIDTH || wall.height!=G358_HEIGHT ||
+                   wall.destinationX<0 || wall.destinationX>SOURCE_W-G358_WIDTH ||
+                   wall.destinationY<VIEW_Y || wall.destinationY>VIEW_Y+SOURCE_H-G358_HEIGHT ||
+                   dm1_v1_wall_ornament_is_alcove_global_pc34(frontOrnament) ||
+                   THING_GET_CELL(thing)!=((direction+2)&3) ||
+                   !things->weapons || things->weaponCount<=0 || things->thingCounts[type]<=0 ||
+                   index>=(unsigned)things->thingCounts[type] ||
+                   index>=(unsigned)things->weaponCount || things->weapons[index].type!=9 ||
+                   things->weapons[index].next!=THING_ENDOFLIST)return 0;
+                floorSensor->mummyWall=1;
+                floorSensor->wallX=wall.destinationX;
+                floorSensor->wallY=wall.destinationY-VIEW_Y;
+            }else if(type==THING_TYPE_PROJECTILE && element==DUNGEON_ELEMENT_CORRIDOR &&
+                     ((spellPair==1 && !side && forward<=2) ||
+                      (spellPair==2 && side==1 && forward==1)) &&
+                     index<PROJECTILE_LIST_CAPACITY){
+                uint64_t bit=UINT64_C(1)<<index;
+                const struct ProjectileInstance_Compat *live=&view->world.projectiles.entries[index];
+                if((floorSensor->spellSlots&bit) || live->mapX!=x || live->mapY!=y ||
+                   live->cell!=(int)THING_GET_CELL(thing))return 0;
+                floorSensor->spellSlots|=bit;
+            }else if(type!=THING_TYPE_GROUP &&
+                !(element==DUNGEON_ELEMENT_CORRIDOR &&
+                  type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK) &&
+                !(element==DUNGEON_ELEMENT_WALL &&
+                  progressive_alcove_chest(view,thing,x,y))) return 0;
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+        if(guard==64)return 0;
+    }
+    if(pair)floorSensor->screamerGroup=pair;
+    if(centerField && !floorSensor->fieldForward)return 0;
+    if(splitSide){
+        if(floorSensor->fieldSide!=splitSide || outerFieldSide!=-splitSide)return 0;
+        floorSensor->splitField=1;
+    }else if(outerFieldSide){
+        if(floorSensor->fieldSide!=outerFieldSide)return 0;
+        /* The remote D3 sensor passed the schedule check above.
+         * It has no F0108 or F0115 slot in this field view. */
+        floorSensor->outside=0;
+    }
+    if(floorSensor && floorSensor->fieldTextSide &&
+       floorSensor->fieldTextSide!=floorSensor->fieldSide)return 0;
+    return !floorSensor || !floorSensor->outside || floorSensor->forward==2;
+}
+
+/* Authenticate the single F0107 inscription against all final wall
+ * writers. Reuse the pending primitive's mask until the field and
+ * creature pages have also passed the full partition check. */
+static int progressive_field_inscription(const M11_GameViewState *view,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,const uint8_t *indexed,
+    const uint8_t palette[256][3],uint8_t *mask)
+{
+    M11_Dm1ViewportInscriptionIndexedMaterial text;
+    unsigned count=0,matched=0;
+    if(!M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(0,&text) ||
+       !text.valid || text.width<1 || text.height<1 ||
+       text.width>M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+       text.height>M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+       text.destinationX<0 || text.destinationX>SOURCE_W-text.width ||
+       text.destinationY<VIEW_Y || text.destinationY>VIEW_Y+SOURCE_H-text.height ||
+       (draw->destinationX<text.destinationX+text.width &&
+        draw->destinationX+draw->destinationW>text.destinationX) ||
+       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+           view,mask,SOURCE_W*SOURCE_H*4u,&count) || !count)return 0;
+    for(int y=0;y<text.height;y++)for(int x=0;x<text.width;x++){
+        int at=y*M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE+x;
+        if(!text.alpha[at])continue;
+        int px=text.destinationX+x,py=text.destinationY+y;
+        const uint8_t *sample=mask+4*((py-VIEW_Y)*SOURCE_W+px);
+        unsigned color=indexed[py*320+px];
+        if(!sample[3] || color!=(16u|text.indexed[at]) ||
+           memcmp(sample,palette[color],3))return 0;
+        matched++;
+    }
+    return count==matched;
+}
+
+/* F0115 projects the same group graphic at each C3200 anchor. The
+ * individual ACTIVE directions can differ during a turn. Require the
+ * selected bitmap and mirror, plus a complete unobstructed group, before
+ * using the stored direction and separate front and back row depths. */
+int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *indexed,
+    M11_Dm1ModernMummyTrio *trio)
+{
+    static uint8_t marks[SOURCE_W*SOURCE_H],owner[SOURCE_W*SOURCE_H];
+    static uint8_t actual[SOURCE_W*SOURCE_H],expected[SOURCE_W*SOURCE_H];
+    static uint8_t projected[64u*82u*4u];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    M11_Dm1CreatureHostPresentationReceipt last={0};
+    if(!trio)return 0;
+    *trio=(M11_Dm1ModernMummyTrio){0};
+    if(!view || !indexed || M11_GameView_GetDm1CreatureDrawCount()!=3 ||
+       M11_GameView_GetDm1CreatureDrawOverflow() || M11_GameView_GetDm1FloorItemDrawCount() ||
+       M11_GameView_GetDm1ProjectileDrawCount() || M11_GameView_GetDm1ProjectileDrawOverflow())return 0;
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&last);
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned index=THING_GET_INDEX(last.groupThing);
+    int direction=view->world.party.direction&3;
+    if(last.depthIndex<0 || last.depthIndex>2)return 0;
+    int depth=last.depthIndex+1;
+    if(!last.valid || last.creatureType!=10 || last.creatureOrdinal!=2 ||
+       THING_GET_TYPE(last.groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
+       things->groupCount<=0 || index>=(unsigned)things->groupCount ||
+       things->groups[index].count!=2 || things->groups[index].creatureType!=10 ||
+       view->world.creatureAICount<0 || view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY ||
+       last.sourceMapIndex!=view->world.party.mapIndex ||
+       last.sourceMapX!=view->world.party.mapX+depth*dx[direction] ||
+       last.sourceMapY!=view->world.party.mapY+depth*dy[direction])return 0;
+    M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+    M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+    if(!schedule.valid || !schedule.planReady || !schedule.sourcePlanDispatched ||
+       !schedule.planDrivenContentLoop)return 0;
+    int facing=things->groups[index].direction,mirror=0;
+    if((depth==1 && last.graphicsId!=613 && last.graphicsId!=615) ||
+       (depth==2 && last.graphicsId!=821) || (depth==3 && last.graphicsId!=820) ||
+       M11_GameView_GetCreatureSpriteForView(10,depth-1,facing,direction,0,&mirror)!=last.graphicsId ||
+       mirror!=last.mirrored)return 0;
+    unsigned cells,occupied=0;
+    if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+        view->world.creatureAICount,view->world.partyMapIndex,last.sourceMapIndex,(int)index,&cells) ||
+       !M11_GameView_CopyDm1ModernPlanes(view,owner,marks,sizeof(marks)) ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,actual,sizeof(actual)))return 0;
+    memset(expected,0,sizeof(expected));
+    for(unsigned j=0;j<3;j++){
+        unsigned cell=1u<<((cells>>(j*2u))&3u),w,h;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        int x,y;
+        if((occupied&cell) || !things->groups[index].health[j] ||
+           !M11_GameView_CopyDm1CreatureDrawProjectedRgba((M11_GameViewState *)view,j,&r,
+                projected,sizeof(projected),&w,&h) ||
+           !r.valid || !r.creatureLane || r.groupThing!=last.groupThing ||
+           r.creatureOrdinal!=(int)j || r.creatureType!=10 || r.sourceMapIndex!=last.sourceMapIndex ||
+           r.sourceMapX!=last.sourceMapX || r.sourceMapY!=last.sourceMapY ||
+           r.depthIndex!=depth-1 || r.graphicsId!=last.graphicsId || r.mirrored!=mirror ||
+           !dm1_viewport_3d_c3200_creature_zone_point(0,depth-1,3,(int)j,&x,&y) ||
+           !w || !h || w>64 || h>82 || r.destinationW!=(int)w || r.destinationH!=(int)h ||
+           r.destinationX<0 || r.destinationX>SOURCE_W-(int)w ||
+           r.destinationY<VIEW_Y || r.destinationY>VIEW_Y+SOURCE_H-(int)h ||
+           r.destinationX!=x-(int)w/2 || r.destinationY!=VIEW_Y+y-(int)h)return 0;
+        occupied|=cell;
+        for(unsigned v=0;v<h;v++)for(unsigned u=0;u<w;u++)
+            if(projected[4u*(v*w+u)+3u])
+                expected[(r.destinationY-VIEW_Y+v)*SOURCE_W+r.destinationX+u]=(uint8_t)(j+1u);
+    }
+    unsigned seen=0;
+    for(unsigned i=0;i<sizeof(actual);i++){
+        if(actual[i]!=expected[i] || (actual[i]!=0)+(owner[i]!=0)!=1 ||
+           (marks[i] && (owner[i]!=2u || marks[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])))
+            return 0;
+        if(actual[i])seen|=1u<<(actual[i]-1u);
+    }
+    if(seen!=7u)return 0;
+    trio->floorMarks=marks;
+    trio->facing=facing;
+    return 1;
+}
+
+/* F0115 draws are numbered from one. The wall order records the
+ * number of draws already dispatched when F0104/F0105 wrote here. */
+static int progressive_creature_writer_matches(unsigned ordinal,unsigned count,
+    int opaque,unsigned last,unsigned wallAfter,unsigned surface)
+{
+    int clipped=!last && wallAfter>ordinal && surface==1u;
+    return last<=count && wallAfter<=count && (!last || last>wallAfter) &&
+        (opaque?(last>ordinal || clipped):last!=ordinal+1u);
+}
+
+/* F0115 draws four overlapping C2500 objects in D2C before the
+ * approaching Mummy. Validate each final writer against its own
+ * projection, leaving these objects on the indexed source page. */
+static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *indexed,
+    const uint8_t palette[256][3],uint8_t *items,uint8_t *rgba)
+{
+    const unsigned pixels=SOURCE_W*SOURCE_H;
+    if(!M11_GameView_CopyDm1ModernProgressiveItemOwners(view,items,pixels))return 0;
+    for(unsigned j=0;j<4;j++){
+        M11_Dm1FloorItemHostPresentationReceipt draw={0};
+        unsigned width,height,visible=0;
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,j,
+               &draw,rgba,pixels*4u,&width,&height) ||
+           !draw.valid || !draw.floorItemLane || draw.sourceZone!=2500 ||
+           draw.sourceMapIndex!=1 || draw.sourceMapX!=6 || draw.sourceMapY!=3 ||
+           draw.destinationW!=(int)width || draw.destinationH!=(int)height ||
+           !width || width>SOURCE_W || !height || height>SOURCE_H ||
+           draw.destinationX<0 || draw.destinationX>SOURCE_W-(int)width ||
+           draw.destinationY<VIEW_Y || draw.destinationY>VIEW_Y+SOURCE_H-(int)height)return 0;
+        for(unsigned i=0;i<pixels;i++)if(items[i]==j+1){
+            int x=(int)(i%SOURCE_W)-draw.destinationX;
+            int y=(int)(i/SOURCE_W)+VIEW_Y-draw.destinationY;
+            if((unsigned)x>=width || (unsigned)y>=height)return 0;
+            const uint8_t *p=rgba+4u*((unsigned)y*width+(unsigned)x);
+            if(p[3]!=255 || memcmp(p,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3))
+                return 0;
+            visible++;
+        }
+        if(!visible)return 0;
+    }
+    return 1;
+}
+
+/* Source receipts identify the group/member. The writer page restricts
+ * replacement to pixels actually owned by that draw. Geometry may extend
+ * over source static surfaces, with ordinary scene depth testing. */
+/* F0115:5668-5686 draws a C14 in its own cell, after that cell's
+ * creatures. Only accept the reviewed sequence where all projectiles
+ * follow both Vexirks. Their final opaque samples remain indexed. */
+static int progressive_vexirk_spells(const M11_GameViewState *view,
+    const uint8_t *indexed,const uint8_t palette[256][3],ProgressiveFloorSensor *floorSensor)
+{
+    static uint8_t mask[SOURCE_W*SOURCE_H];
+    uint8_t pixels[32*32*4];
+    uint64_t remaining=floorSensor->spellSlots;
+    memset(mask,0,sizeof(mask));
+    for(unsigned j=0;j<M11_GameView_GetDm1ProjectileDrawCount();j++){
+        M11_Dm1ProjectileHostPresentationReceipt draw={0};
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba((M11_GameViewState *)view,
+               j,&draw,pixels,sizeof(pixels),&w,&h) ||
+           !draw.valid || !draw.projectileLane || draw.objectMaterial ||
+           draw.drawSequence!=3+j || draw.sourceProjectileSlot<0 ||
+           draw.sourceProjectileSlot>=PROJECTILE_LIST_CAPACITY ||
+           draw.destinationX<0 || draw.destinationY<VIEW_Y ||
+           draw.destinationX+(int)w>SOURCE_W || draw.destinationY+(int)h>VIEW_Y+SOURCE_H)
+            return 0;
+        uint64_t bit=UINT64_C(1)<<draw.sourceProjectileSlot;
+        const struct ProjectileInstance_Compat *live=&view->world.projectiles.entries[draw.sourceProjectileSlot];
+        if(!(remaining&bit) || live->ownerKind!=PROJECTILE_OWNER_CREATURE ||
+           live->ownerIndex!=0x49 || live->direction!=((view->world.party.direction+2)&3) ||
+           !((live->reserved1==DM1_PROJECTILE_THING_FIREBALL && draw.graphicsId==482) ||
+             (live->reserved1==DM1_PROJECTILE_THING_HARM_NON_MATERIAL && draw.graphicsId==483)))
+            return 0;
+        remaining&=~bit;
+        unsigned opaque=0;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+            const uint8_t *p=pixels+4u*(y*w+x);
+            if(!p[3])continue;
+            unsigned sx=draw.destinationX+x,sy=draw.destinationY+y;
+            unsigned at=(sy-VIEW_Y)*SOURCE_W+sx;
+            if(mask[at] || memcmp(p,palette[indexed[sy*320u+sx]],3u))return 0;
+            mask[at]=1;
+            opaque++;
+        }
+        if(!opaque)return 0;
+    }
+    if(remaining)return 0;
+    floorSensor->spellWriters=mask;
+    return 1;
+}
+
+static int progressive_bind_creatures(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,
+    const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,const Dm1ModernCamera *camera,
+    Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
+    uint8_t *writers,uint8_t *bound,uint8_t *ornaments,ProgressiveFloorSensor *floorSensor,
+    uint64_t *poseKeys)
+{
+    static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
+    static uint8_t masks[M11_DM1_CREATURE_DRAW_MAX][SOURCE_W*SOURCE_H*4];
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned count=M11_GameView_GetDm1CreatureDrawCount(),used=0,meshes=0;
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int direction=view->world.party.direction&3;
+    memset(bound,0,M11_DM1_CREATURE_DRAW_MAX);
+    M11_Dm1ModernMummyTrio *trio=&floorSensor->trio;
+    if(count==3)M11_Dm1ModernBindMummyTrio(view,indexed,trio);
+    if(!count || count>M11_DM1_CREATURE_DRAW_MAX ||
+       M11_GameView_GetDm1CreatureDrawOverflow() ||
+       !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
+                                                            SOURCE_W*SOURCE_H) ||
+       !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
+    if(M11_GameView_GetDm1ProjectileDrawCount() &&
+       !progressive_vexirk_spells(view,indexed,palette,floorSensor))return 0;
+    if(floorSensor->fieldForward && (floorSensor->side || floorSensor->oituProfiles ||
+       !M11_GameView_CopyDm1ModernFieldBackground(view,ornaments,SOURCE_W*SOURCE_H)))return 0;
+    unsigned pairFirst=floorSensor->oituPairFirst;
+    if(pairFirst && (!floorSensor->oituProfiles || floorSensor->forward!=3 ||
+                     !floorSensor->side || floorSensor->fieldForward))return 0;
+    if(pairFirst || floorSensor->vexirkLane ||
+       ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
+        static uint8_t order[SOURCE_W*SOURCE_H];
+        if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
+        floorSensor->wallOrder=order;
+    }
+    const uint8_t *wallOrder=floorSensor->wallOrder;
+    if(floorSensor->screamerGroup && (floorSensor->side || floorSensor->fieldForward))return 0;
+    if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup){
+        static uint8_t marks[SOURCE_W*SOURCE_H];
+        if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
+        int marked=0;
+        for(unsigned i=0;i<sizeof(marks);i++)if(marks[i]){
+            if(writers[i] || ornaments[i] || scene->sourceSurfaceOwner[i]!=2u ||
+               marks[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])return 0;
+            marked=1;
+        }
+        if(marked!=floorSensor->fieldPlate)return 0;
+        if(marked)floorSensor->plateWriters=marks;
+    }
+    int pair=floorSensor->screamerGroup && count==2;
+    if(pair || floorSensor->mummyWall){
+        /* Verify all source overlays before reusing the actor masks.
+         * Only creature writers and static surfaces may be relit. */
+        unsigned pixels;
+        if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,masks[0],sizeof(masks[0]),&pixels))return 0;
+        if(floorSensor->mummyWall && (!pixels ||
+           !progressive_mummy_items(view,indexed,palette,masks[1],arena)))return 0;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+            const uint8_t *wall=masks[0]+4u*i;
+            unsigned item=floorSensor->mummyWall?masks[1][i]:0;
+            if(item>4 || writers[i]>count ||
+               (writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)+(wall[3]!=0)+(item!=0)!=1 ||
+               (wall[3] && memcmp(wall,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3)))
+                return 0;
+            if(floorSensor->mummyWall && wall[3]){
+                int x=(int)(i%SOURCE_W)-floorSensor->wallX;
+                int y=(int)(i/SOURCE_W)-floorSensor->wallY;
+                if((unsigned)x>=G358_WIDTH || (unsigned)y>=G358_HEIGHT)return 0;
+                floorSensor->wallPixels[y*G358_WIDTH+x]=1;
+            }
+        }
+    }
+    if(trio->floorMarks)floorSensor->plateWriters=trio->floorMarks;
+    int floorSide=floorSensor->side;
+    int floorEdge=floorSide>0?SOURCE_W:-1;
+    if(floorSide){
+        if(!M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
+            view,floorSensor->forward,floorSide,ornaments,SOURCE_W*SOURCE_H))return 0;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(ornaments[i]){
+            if(writers[i] || scene->sourceSurfaceOwner[i]!=2u ||
+               ornaments[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])
+                return 0;
+            int x=(int)(i%SOURCE_W);
+            if((floorSide>0 && x<floorEdge) || (floorSide<0 && x>floorEdge))
+                floorEdge=x;
+        }
+        if(floorEdge<0 || floorEdge>=SOURCE_W)return 0;
+    }
+    if(view->world.creatureAICount<0 ||
+       view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
+    unsigned vexirkMembers=0;
+    for(unsigned ordinal=0;ordinal<count;ordinal++){
+        M11_Dm1CreatureHostPresentationReceipt draw;
+        unsigned width=0,height=0,index,directions;
+        int visible=0,forward;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
+            if(writers[i]==ordinal+1u){visible=1;break;}
+        if(!visible && (floorSensor->fieldForward || floorSensor->screamerGroup))goto fail;
+        if(!visible && !floorSensor->oituProfiles)continue;
+        if(used>=sizeof(arena) ||
+           !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+              (M11_GameViewState *)view,ordinal,&draw,arena+used,
+              (unsigned)(sizeof(arena)-used),&width,&height) ||
+           !draw.valid || !draw.creatureLane || !draw.groupThing ||
+           (floorSensor->outside && (draw.creatureType!=22 || draw.graphicsId!=909)) ||
+           draw.sourceMapIndex!=view->world.party.mapIndex ||
+           draw.sourceMapX<0 || draw.sourceMapX>=map->width ||
+           draw.sourceMapY<0 || draw.sourceMapY>=map->height ||
+           draw.creatureOrdinal<0 || draw.creatureOrdinal>=4 ||
+           draw.creatureType<0 || draw.creatureType>=DM1_MODERN_CREATURE_TYPES ||
+           draw.destinationW!=(int)width || draw.destinationH!=(int)height ||
+           draw.destinationX<0 || draw.destinationX>=SOURCE_W ||
+           draw.destinationY<VIEW_Y || draw.destinationY>=VIEW_Y+SOURCE_H ||
+           width==0 || height==0 ||
+           width>(unsigned)(SOURCE_W-draw.destinationX) ||
+           height>(unsigned)(VIEW_Y+SOURCE_H-draw.destinationY)) goto fail;
+        if(floorSensor->fieldForward){
+            DM1_FieldRenderPlanPc34 field;
+            int side=floorSensor->fieldSide,intersections=0;
+            if(!dm1_v1_field_render_plan_for_relative_pc34(floorSensor->fieldForward,side,&field) ||
+               (side && draw.destinationX<field.dstX+field.dstW &&
+                draw.destinationX+(int)width>field.dstX))goto fail;
+            DM1_FieldRenderPlanPc34 outer={0};
+            int split=floorSensor->splitField,seenSide=0,seenOuter=0;
+            if(split && (!dm1_v1_field_render_plan_for_relative_pc34(2,-2*side,&outer) ||
+               (draw.destinationX<outer.dstX+outer.dstW &&
+                draw.destinationX+(int)width>outer.dstX)))goto fail;
+            int inscription=floorSensor->fieldTextSide!=0;
+            if(inscription && !progressive_field_inscription(
+                view,&draw,indexed,palette,masks[ordinal]))goto fail;
+            /* Each final pixel belongs to exactly one writer. Every
+             * opaque F0115 texel must survive, be covered by a later
+             * verified creature or wall, or be recorded beneath F0113. */
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                int x=(int)(i%SOURCE_W),y=(int)(i/SOURCE_W);
+                int wall=inscription && masks[ordinal][4u*i+3u];
+                if(wall+(ornaments[i]!=0)+(writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)
+                    goto fail;
+                if(ornaments[i]){
+                    if(x>=field.dstX && x<field.dstX+field.dstW &&
+                       y>=field.dstY && y<field.dstY+field.dstH)seenSide=1;
+                    else if(split && x>=outer.dstX && x<outer.dstX+outer.dstW &&
+                            y>=outer.dstY && y<outer.dstY+outer.dstH)seenOuter=1;
+                    else goto fail;
+                }
+                unsigned covered=ornaments[i]>>6;
+                intersections+=covered!=0;
+                if(!side || split){
+                    unsigned sx=(unsigned)(x-draw.destinationX);
+                    unsigned sy=(unsigned)(y+VIEW_Y-draw.destinationY);
+                    int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
+                    unsigned last=covered?covered:writers[i];
+                    unsigned wallAfter=wallOrder?wallOrder[i]:0;
+                    unsigned surface=ornaments[i]?(ornaments[i]>>4)&3u:scene->sourceSurfaceOwner[i];
+                    if(!progressive_creature_writer_matches(ordinal,count,opaque,last,
+                                                            wallAfter,surface))goto fail;
+                }
+            }
+            if(split && (!seenSide || !seenOuter))goto fail;
+            if(side?intersections!=0:intersections==0)goto fail;
+        }
+        if(floorSensor->oituProfiles && !pairFirst){
+            static const int profiles[3]={654,901,900};
+            unsigned depth=count-1-ordinal;
+            if(depth>=3 || draw.creatureType!=21 || draw.depthIndex!=(int)depth ||
+               draw.graphicsId!=profiles[depth])goto fail;
+            /* In the D3 ornament view G901 is fully covered by static
+             * geometry and G654. Keep it out of the depth and shadow
+             * passes. Require visible writers for every other profile. */
+            if(floorSensor->forward==3 && depth==1){
+                if(visible)goto fail;
+                for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+                    if(!arena[used+(y*width+x)*4u+3u])continue;
+                    unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
+                    if(!scene->sourceSurfaceOwner[i] && writers[i]!=ordinal+2)goto fail;
+                }
+                continue;
+            }
+            if(!visible)goto fail;
+        }
+        if(pairFirst){
+            /* The side face can reach the same columns as F0108. Check
+             * the actual opaque samples, including the hidden D3L2 Oitu. */
+            for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+                if(!arena[used+(y*width+x)*4u+3u])continue;
+                unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
+                if(ornaments[i] || !progressive_creature_writer_matches(
+                    ordinal,count,1,writers[i],wallOrder[i],scene->sourceSurfaceOwner[i]))
+                    goto fail;
+            }
+        }else if(floorSensor->forward==3){
+            /* G654's transparent margins can extend into the F0108
+             * strip. Verify the actual projected silhouette. */
+            for(unsigned x=0;x<width;x++){
+                int column=draw.destinationX+(int)x;
+                if(floorSide>0 ? column<floorEdge : column>floorEdge)continue;
+                for(unsigned y=0;y<height;y++)
+                    if(arena[used+(y*width+x)*4u+3u])goto fail;
+            }
+        }else if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
+                 (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
+        /* Writer hooks establish ownership. Verify their projected color
+         * against the final source page as a supplementary guard against
+         * an untracked later write. Equal colors alone never grant ownership. */
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(writers[i]==ordinal+1u){
+            int x=(int)(i%SOURCE_W)-draw.destinationX;
+            int y=(int)(i/SOURCE_W)+VIEW_Y-draw.destinationY;
+            if(x<0 || y<0 || (unsigned)x>=width || (unsigned)y>=height)
+                goto fail;
+            const uint8_t *expected=arena+used+((unsigned)y*width+(unsigned)x)*4u;
+            const uint8_t *actual=palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]];
+            if(expected[3]!=255u || (!(floorSensor->spellWriters && floorSensor->spellWriters[i]) &&
+               memcmp(expected,actual,3u)))goto fail;
+        }
+        if(THING_GET_TYPE(draw.groupThing)!=THING_TYPE_GROUP || !things->groups)
+            goto fail;
+        index=THING_GET_INDEX(draw.groupThing);
+        if(index>=(unsigned)things->groupCount ||
+           things->groups[index].creatureType!=draw.creatureType ||
+           draw.creatureOrdinal>things->groups[index].count ||
+           !things->groups[index].health[draw.creatureOrdinal] ||
+           !dm1_v1_dungeon_get_group_directions_f0147_pc34(things,
+              view->world.creatureAI,view->world.creatureAICount,
+              view->world.partyMapIndex,view->world.party.mapIndex,
+              (int)index,&directions)) goto fail;
+        /* Authenticate the receipt's group against its source square. */
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            dungeon,things,view->world.party.mapIndex,draw.sourceMapX,draw.sourceMapY);
+        int found=0;
+        for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            if(thing==draw.groupThing){found=1;break;}
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+        forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
+                (draw.sourceMapY-view->world.party.mapY)*dy[direction];
+        if(!found || forward<1 || forward>5) goto fail;
+        const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
+                                                     draw.creatureType==13)?
+            m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
+                                     draw.sourceMapX,draw.sourceMapY):NULL;
+        int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
+        M11_Dm1VexirkMember member;
+        int vexirkPair=draw.creatureType==14?
+            m11_dm1_pc34_vexirk_draw(view,&draw,(int)ordinal,&member):0;
+        if(vexirkPair<0)goto fail;
+        if(vexirkPair){
+            if(count!=(unsigned)member.visible)goto fail;
+            if(floorSensor->vexirkLane){
+                /* F0104 can hide only a strip of the rear robe at D3L.
+                 * Account for the entire viewport before using wallOrder
+                 * to clip both meshes, including newly exposed edges. */
+                if(!visible || member.side*forward!=floorSensor->vexirkLane)goto fail;
+                for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                    unsigned x=i%SOURCE_W-draw.destinationX;
+                    unsigned y=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                    unsigned surface=scene->sourceSurfaceOwner[i];
+                    int opaque=x<width && y<height && arena[used+(y*width+x)*4u+3u];
+                    if((surface!=0)+(writers[i]!=0)!=1 || surface>3 ||
+                       !progressive_creature_writer_matches(ordinal,count,opaque,writers[i],
+                                                             wallOrder[i],surface))goto fail;
+                }
+            }else if(!m11_dm1_pc34_vexirk_visible(&draw,arena+used,writers,ordinal,count))goto fail;
+            vexirkMembers++;
+        }
+        if(single && singleFacing<0)goto fail;
+        if(pairFirst){
+            /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
+             * centre slot for each single Oitu. D1L/R precedes D1C. */
+            int hidden=ordinal+1<pairFirst;
+            int lane=hidden?-2:ordinal+1==pairFirst?-floorSide:0;
+            /* G2033 maps D3L2 to raw row 3, D1C/L/R to 6/7/8. */
+            int row=hidden?3:lane<0?7:lane>0?8:6;
+            if(!single)goto fail;
+            int x,y;
+            if(draw.creatureType!=21 || draw.creatureOrdinal || things->groups[index].count ||
+               draw.assetWidth!=(int)width || draw.assetHeight!=(int)height ||
+               forward!=(hidden?3:1) || draw.depthIndex!=forward-1 ||
+               draw.sourceMapX!=view->world.party.mapX+forward*dx[direction]+lane*dx[(direction+1)&3] ||
+               draw.sourceMapY!=view->world.party.mapY+forward*dy[direction]+lane*dy[(direction+1)&3] ||
+               !dm1_viewport_3d_c3200_creature_raw_zone_point(1,row,1,0,&x,&y) ||
+               draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)
+                goto fail;
+            if(hidden){
+                /* The third Oitu turns from rear G902 to profile G900
+                 * without ever owning a pixel in the west approach. */
+                if(visible || width!=49 ||
+                   !((draw.graphicsId==902 && height==34) ||
+                     (draw.graphicsId==900 && height==35)))goto fail;
+                continue;
+            }
+            /* On the west approach the D1L Oitu turns in place. */
+            if(!visible || width!=112 ||
+               !(((draw.graphicsId==653 || (!lane && draw.graphicsId==656)) &&
+                  height==77 && singleFacing==((direction+2)&3)) ||
+                 (lane==-1 && draw.graphicsId==654 && height==81)))goto fail;
+        }
+        if(floorSensor->fieldForward && count>1){
+            int side=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
+                     (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
+            if(forward>(wallOrder?3:2) || abs(side)>1 || draw.depthIndex!=forward-1 ||
+               draw.creatureOrdinal || things->groups[index].count)goto fail;
+        }
+        Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
+        Dm1ModernPrimitive primitive;
+        float depth=(float)forward;
+        /* F0115 selects the two back C3200 slots, then the front one. */
+        if(trio->floorMarks)depth+=ordinal<2?0.25f:-0.25f;
+        if(vexirkPair)depth+=member.cell<2?0.25f:-0.25f;
+        /* F0128 draws the lateral square before the centre. Project
+         * its original rectangle at the diagonal square's distance so
+         * its legs stay behind the centre face in both views. */
+        if(pairFirst && ordinal+1==pairFirst)depth=sqrtf(2.0f);
+        if(floorSensor->screamerGroup){
+            static const int graphics[3]={603,799,798};
+            int x,y;
+            int lane=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
+                     (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
+            if(draw.groupThing!=floorSensor->screamerGroup || draw.creatureType!=6 ||
+               draw.creatureOrdinal!=(int)ordinal || things->groups[index].count!=(pair?1:3) ||
+               forward>3 || draw.depthIndex!=forward-1 || draw.graphicsId!=graphics[forward-1] ||
+               abs(lane)!=(count==3) ||
+               !(lane?dm1_viewport_3d_c3200_creature_side_zone_point(0,forward-1,lane,3,(int)ordinal,&x,&y):
+                      dm1_viewport_3d_c3200_creature_zone_point(0,forward-1,(int)count,(int)ordinal,&x,&y)) ||
+               draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)goto fail;
+            if(!ordinal){
+                unsigned cells,occupied=0;
+                if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+                     view->world.creatureAICount,view->world.partyMapIndex,
+                     view->world.party.mapIndex,(int)index,&cells))goto fail;
+                for(unsigned j=0;j<(pair?2u:4u);j++){
+                    unsigned cell=1u<<((cells>>(j*2u))&3u);
+                    if(occupied&cell)goto fail;
+                    occupied|=cell;
+                }
+            }
+            /* Each opaque sample must survive or yield to a later
+             * member or a recorded foreground wall in a side view. */
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                unsigned sx=i%SOURCE_W-draw.destinationX;
+                unsigned sy=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
+                unsigned surface=scene->sourceSurfaceOwner[i];
+                if((!pair && (writers[i]!=0)+(surface!=0)!=1) ||
+                   !progressive_creature_writer_matches(ordinal,count,opaque,writers[i],
+                                                         wallOrder?wallOrder[i]:0,surface))goto fail;
+            }
+            /* F0115 C3200 slots 0/1 are the back row. Only the centre
+             * draws both front slots. Project at the quarter-cell centre
+             * so the two rows do not share a depth plane. */
+            depth+=ordinal<2?0.25f:-0.25f;
+        }
+        if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,
+                draw.destinationX,draw.destinationY,(int)width,(int)height,
+                (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
+        primitive.sourceCreatureMesh=1u;
+        if(vexirkPair)m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
+        if((single || vexirkPair) && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+        int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
+            trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
+            draw.depthIndex,draw.graphicsId,draw.mirrored);
+        if(floorSensor->mummyRear || floorSensor->mummyWall){
+            /* F0115:5330 and F0460:917-920 select the GROUP view.
+             * The indexed draw uses the stored GROUP direction, which
+             * can differ from ACTIVE during the turn. Match the actual
+             * selection and reject a stale group instead of rotating the mesh. */
+            int mirror=0;
+            meshFacing=things->groups[index].direction;
+            if((draw.graphicsId==613 ? meshFacing!=((direction+2)&3) : meshFacing!=direction) ||
+               things->groups[index].count ||
+               M11_GameView_GetCreatureSpriteForView(10,draw.depthIndex,meshFacing,
+                                                     direction,0,&mirror)!=draw.graphicsId ||
+               mirror)goto fail;
+        }
+        if(meshFacing<0)goto fail;
+        primitive.sourceCreatureFacing=(uint8_t)meshFacing;
+        /* G632 mirrors the whole coil, including the offset jaw. */
+        if (draw.creatureType == 15 && ((meshFacing ^ direction) & 1))
+            primitive.sourceOituProfileMirror = (uint8_t)draw.mirrored;
+        /* The first G822/G819 approach has a continuous G78 receiver
+         * behind the open grate. Keep D1 on the normal world floor. */
+        if(count==1 && !floorSide && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
+           draw.sourceMapIndex==1 && draw.sourceMapX==6 && draw.sourceMapY==forward &&
+           view->world.party.mapX==6 && view->world.party.mapY==0 && direction==2 &&
+           draw.creatureType==10 && !draw.mirrored &&
+           ((floorSensor->mummyRear && forward==3) ||
+            (forward==2 && draw.graphicsId==819 && draw.depthIndex==1 &&
+             width==42 && height==54 && meshFacing==0)) &&
+           ((tiles->squareData[draw.sourceMapX*map->height+draw.sourceMapY]&
+             DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_CORRIDOR)
+            scene->sourceMummyFloor=DM1_MUMMY_BEHIND_GRATE;
+        /* From the open door itself there is no D1 frame. Authenticate
+         * the threshold and the rear G823 draw before projecting soles. */
+        if(floorSensor->mummyWall && draw.graphicsId==823 && direction==2 &&
+           view->world.party.mapX==6 && view->world.party.mapY==1 &&
+           tiles->squareData[6*map->height+1]==0x98 &&
+           ((tiles->squareData[6*map->height+3]&DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_CORRIDOR)
+            scene->sourceMummyFloor=DM1_MUMMY_BEYOND_THRESHOLD;
+        /* ReDMCSB DUNVIEW.C G0219:1643,1648. Project the top and
+         * bottom of the 1.8-unit models at the depths of their closest
+         * features. G635 shows the Trolin's club and leading toes.
+         * G653/G655/G656 show the Oitu's tall knees and forked feet. */
+        if ((draw.creatureType == 16 && draw.graphicsId == 635) ||
+            (draw.creatureType == 21 && (draw.graphicsId == 653 || draw.graphicsId == 655 ||
+                                         draw.graphicsId == 656))) {
+            int oitu = draw.creatureType == 21;
+            float scale = primitive.height / (1.8f * depth);
+            float top = (primitive.y + 0.5f * primitive.height) * (1.0f - (oitu ? 0.29f : 0.65f) * scale);
+            float bottom = (primitive.y - 0.5f * primitive.height) * (1.0f - (oitu ? 0.76f : 0.25f) * scale);
+            primitive.height = top - bottom;
+            primitive.previousY = primitive.y = 0.5f * (top + bottom);
+        }
+        /* ReDMCSB DUNVIEW.C G0219:1648. The 112x81 G654 occupies
+         * x=5..99 and y=0..80. Project the Bob stance at 47.5 pixels
+         * per model unit. The nearest knee and fork lie 0.72 and 1.20
+         * units in front of the center. Scale the G901/G900 derivatives
+         * by their projected width and mirror the stance with F0115. */
+        if(draw.creatureType==21 &&
+           ((draw.graphicsId==654 && draw.depthIndex==0 && width==112 && height==81) ||
+            (draw.graphicsId==901 && draw.depthIndex==1 && width==74 && height==53) ||
+            (draw.graphicsId==900 && draw.depthIndex==2 && width==49 && height==35))){
+            float pixel=primitive.width/112.0f;
+            float scale=47.5f*pixel/depth;
+            float top=(primitive.y+0.5f*primitive.height)*(1.0f-0.72f*scale);
+            float bottom=(primitive.y-0.5f*primitive.height)*(1.0f-1.20f*scale);
+            float shift=(draw.mirrored?-1.5f:1.5f)*pixel;
+            primitive.width*=47.5f*2.45f/103.0f;
+            primitive.height=top-bottom;
+            primitive.previousY=primitive.y=0.5f*(top+bottom);
+            primitive.previousX=primitive.x+=shift*dx[(direction+1)&3];
+            primitive.previousZ=primitive.z+=shift*dy[(direction+1)&3];
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+        }
+        /* ReDMCSB DUNVIEW.C G0219:1640. The lower nine G623 rows
+         * contain only the black floor shadow. Fit the hovering coil
+         * above them and let Modern cast its own shadow. */
+        if (draw.creatureType == 13 && (draw.graphicsId == 623 ||
+            draw.graphicsId == 839 || draw.graphicsId == 838)) {
+            float shadow = primitive.height * (9.0f / 96.0f);
+            primitive.height -= shadow;
+            primitive.previousY = primitive.y += 0.5f * shadow;
+        }
+        if (draw.creatureType == 19)
+            dm1_modern_fit_materializer_rear(&primitive,direction,draw.depthIndex,
+                draw.graphicsId,draw.mirrored,(int)width,(int)height);
+        if (draw.creatureType == 20)
+            dm1_modern_fit_water_elemental(&primitive, (float)forward);
+        primitive.sourceMaskX=(int16_t)draw.destinationX;
+        primitive.sourceMaskY=(int16_t)draw.destinationY;
+        primitive.creatureDrawSequence=draw.drawSequence;
+        primitive.creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+
+            (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
+        /* For the pair the checked F0115 selection already resolved
+         * side/back precedence and the owning ACTIVE aspect. */
+        if((single || vexirkPair) && draw.creatureType==14)
+            primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
+        else if(single && draw.creatureType==13)
+            /* F0115 prefers side/back views even while the ACTIVE aspect
+             * is attacking. Pose the bite only for its selected bitmap. */
+            primitive.creatureAttack=(float)(draw.graphicsId==626 ||
+                draw.graphicsId==844 || draw.graphicsId==845);
+        else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
+        else for(int ai=0;ai<view->world.creatureAICount;ai++){
+            const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
+            if(active->reserved0==(int)index &&
+               active->groupMapIndex==view->world.party.mapIndex &&
+               active->groupMapX==draw.sourceMapX && active->groupMapY==draw.sourceMapY){
+                primitive.creatureAttack=(active->aspect[draw.creatureOrdinal]&0x80u)?1.0f:0.0f;
+                break;
+            }
+        }
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+            masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
+            masks[ordinal][i*4u+2u]=255u;
+            masks[ordinal][i*4u+3u]=0u; /* Filled after all mesh admissions. */
+        }
+        primitive.sourceVisibility=(Dm1ModernTexture){
+            masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
+        int primitiveIndex=scene->primitiveCount;
+        if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
+        /* Keep pose velocity across draw-order changes on the same square.
+         * F0115 switches rectangles in one tick at a grid step. Carrying
+         * the previous square into that cut smears the arriving mesh. */
+        poseKeys[primitiveIndex]=((uint64_t)(uint16_t)draw.sourceMapX<<48) |
+            ((uint64_t)(uint16_t)draw.sourceMapY<<32) |
+            ((uint64_t)draw.groupThing<<16) |
+            ((uint64_t)(unsigned)draw.creatureType<<8) | (unsigned)draw.creatureOrdinal;
+        used+=width*height*4u;
+        bound[ordinal]=1u;++meshes;
+    }
+    if((vexirkMembers && vexirkMembers!=count) ||
+       (floorSensor->spellWriters && (vexirkMembers!=2 || meshes!=2)))goto fail;
+    return (int)meshes;
+fail:
+    scene->primitiveCount=0;
+    memset(bound,0,M11_DM1_CREATURE_DRAW_MAX);
+    return 0;
+}
+
+/* ReDMCSB DUNVIEW.C F0128:8517-8533 draws D2R/D1R before the
+ * I34E/I34M centre walls (F0792 at 7300 and 7834). A C2500 side
+ * rectangle can remain partly visible even though
+ * a world ray reaches the centre wall first. For the verified G555
+ * far cells, require every missing opaque write to be a final wall pixel.
+ * Return -1 to keep the original sprite when the overlap is ambiguous. */
+static int progressive_greaves_wall(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,const struct DungeonMapDesc_Compat *map,
+    const Dm1ModernCamera *camera,const uint8_t *owner,const uint8_t *writers,
+    const M11_Dm1FloorItemHostPresentationReceipt *item,Dm1ModernPrimitive *p,
+    int forward,int rightX,int rightY)
+{
+    if(forward<1 || forward>2)return 0;
+    int side=(item->sourceMapX-view->world.party.mapX)*rightX+
+             (item->sourceMapY-view->world.party.mapY)*rightY;
+    if(side!=1)return 0;
+    /* The centre square shares one coordinate with the party and the
+     * other with the already checked item. Reject nearer obstructions. */
+    const uint8_t *tiles=dungeon->tiles[item->sourceMapIndex].squareData;
+    int x=item->sourceMapX-rightX,y=item->sourceMapY-rightY;
+    if(((tiles[x*map->height+y]&DUNGEON_SQUARE_MASK_TYPE)>>5)!=DUNGEON_ELEMENT_WALL)return 0;
+    if(forward==2){
+        int nearX=(x+view->world.party.mapX)/2,nearY=(y+view->world.party.mapY)/2;
+        if(((tiles[nearX*map->height+nearY]&DUNGEON_SQUARE_MASK_TYPE)>>5)!=DUNGEON_ELEMENT_CORRIDOR)
+            return -1;
+    }
+    if(item->sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(forward,1) ||
+       item->sourceScaleUnits!=(forward==1?21:14))return -1;
+    unsigned hidden=0;
+    for(int v=0;v<p->sprite.height;v++)for(int u=0;u<p->sprite.width;u++){
+        unsigned i=(v+item->destinationY-VIEW_Y)*SOURCE_W+item->destinationX+u;
+        if(!p->sprite.rgba8[v*p->sprite.strideBytes+u*4+3] || writers[i])continue;
+        if(owner[i]!=1u)return -1;
+        ++hidden;
+    }
+    if(!hidden)return -1;
+    /* Put the far bound of the fitted pair at the centre wall face.
+     * Scaling about the eye preserves every projected vertex and both
+     * contacts. Only surviving F0115 pixels admit this projection. */
+    float scale=(forward-0.5f)/(forward+0.5f*p->width);
+    p->previousX=p->x=camera->x+(p->x-camera->x)*scale;
+    p->previousZ=p->z=camera->z+(p->z-camera->z)*scale;
+    p->y*=scale;
+    p->previousY=p->y;
+    p->width*=scale;
+    p->height*=scale;
+    return 1;
+}
+
+/* Bind only reviewed non-weapon floor meshes. The final source writer page
+ * protects overlapping creatures, other items and unrepresented objects. */
+static int progressive_bind_items(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,
+    const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
+    Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,
+    uint64_t admittedActors,int *greavesWall)
+{
+    static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
+    static uint8_t masks[64][SOURCE_W*SOURCE_H*4];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned count=M11_GameView_GetDm1FloorItemDrawCount(),used=0,meshes=0;
+    int direction=view->world.party.direction&3,initial=scene->primitiveCount;
+    int floorOnly=1;
+    memset(bound,0,64);
+    if(!count || count>=64 || !things ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,writers,
+                                                         SOURCE_W*SOURCE_H))
+        return 0;
+    if(stripSide){
+        /* Reuse the mask scratch before constructing any primitives.
+         * Only admit an item if its first and last opaque writes restore
+         * an actual G78 floor pixel. Stacks and overlays cannot do so. */
+        uint8_t *under=masks[0],*colors=under+SOURCE_W*SOURCE_H;
+        memset(under,0,SOURCE_W*SOURCE_H);
+        if(!M11_GameView_RestoreDm1ModernCreatureBackground(view,admittedActors,
+             (UINT64_C(1)<<count)-1,under,colors,SOURCE_W*SOURCE_H))return 0;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
+            if(writers[i] && (writers[i]>count || under[i]!=2u))return 0;
+    }
+    for(unsigned ordinal=0;ordinal<count;ordinal++){
+        M11_Dm1FloorItemHostPresentationReceipt item;
+        unsigned width=0,height=0,type,subtype;
+        int visible=0,forward;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
+            if(writers[i]==ordinal+1u){visible=1;break;}
+        if(!visible)continue;
+        if(used>=sizeof(arena) ||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+              (M11_GameViewState *)view,ordinal,&item,arena+used,
+              (unsigned)(sizeof(arena)-used),&width,&height) ||
+           !item.valid || (!item.floorItemLane &&
+            !(item.graphicsId==499 && item.sourceZone>=2548 && item.sourceZone<2569 &&
+              THING_GET_TYPE(item.sourceThing)==THING_TYPE_CONTAINER)) || !item.sourceThing ||
+           item.sourceMapIndex!=view->world.party.mapIndex ||
+           item.sourceMapX<0 || item.sourceMapX>=map->width ||
+           item.sourceMapY<0 || item.sourceMapY>=map->height ||
+           item.sourceCell!=(int)THING_GET_CELL(item.sourceThing) ||
+           item.destinationX<0 || item.destinationX>=SOURCE_W ||
+           item.destinationY<VIEW_Y || item.destinationY>=VIEW_Y+SOURCE_H ||
+           !width || !height || item.destinationW!=(int)width ||
+           item.destinationH!=(int)height ||
+           width>SOURCE_W ||
+           height>(unsigned)(VIEW_Y+SOURCE_H-item.destinationY))goto fail;
+        /* G580 projects past the right edge in the near right lane.
+         * Verify the full sprite against the surviving F0115 writes. */
+        int clipped=item.destinationX+(int)width-SOURCE_W;
+        if(clipped>0 && !(oituOnly && item.graphicsId==580))goto fail;
+        /* F0127:8294 dispatches D0C after the other squares. F0115
+         * uses G2028 row 11 and an unscaled image for the two cells
+         * in front of the party. Only the round flasks are reviewed. */
+        int d0=stripSide && item.floorItemLane && item.sourceZone==2500 &&
+            THING_GET_TYPE(item.sourceThing)==THING_TYPE_POTION &&
+            item.sourceMapX==view->world.party.mapX && item.sourceMapY==view->world.party.mapY &&
+            ((item.sourceCell+4-direction)&3)<2 &&
+            item.sourceZoneRow==dm1_viewport_3d_f0115_c2500_c2900_row(0,0) &&
+            item.sourceScaleIndex==-1 && item.sourceScaleUnits==32 && !item.sourcePaletteIndex &&
+            width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
+            ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
+        if(stripSide && !d0 && !(item.graphicsId==551 &&
+           item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&
+           item.sourceScaleIndex==2 && item.sourceScaleUnits==18 && item.sourcePaletteIndex==1 &&
+           item.sourceZoneRow==dm1_viewport_3d_f0115_c2500_c2900_row(2,-stripSide) &&
+           item.sourceMapX==view->world.party.mapX+2*dx[direction]-stripSide*dx[(direction+1)&3] &&
+           item.sourceMapY==view->world.party.mapY+2*dy[direction]-stripSide*dy[(direction+1)&3]))
+            goto fail;
+        if(oituOnly && !d0 && (!item.floorItemLane || item.sourceZone!=2500 ||
+           THING_GET_TYPE(item.sourceThing)!=THING_TYPE_ARMOUR ||
+           (item.graphicsId!=580 && item.graphicsId!=551)))continue;
+        /* Weapons deliberately retain their original presentation. */
+        if(THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON ||
+           !dm1_modern_item_identity(things,item.sourceThing,item.graphicsId,
+                                     &type,&subtype) ||
+           !dm1_modern_floor_item_import_checked(type,subtype))continue;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            dungeon,things,view->world.party.mapIndex,item.sourceMapX,item.sourceMapY);
+        int found=0;
+        for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            if(thing==item.sourceThing){found=1;break;}
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+        forward=(item.sourceMapX-view->world.party.mapX)*dx[direction]+
+                (item.sourceMapY-view->world.party.mapY)*dy[direction];
+        if(!found || (!d0 && forward<1) || forward>5)goto fail;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(writers[i]==ordinal+1u){
+            int x=(int)(i%SOURCE_W)-item.destinationX;
+            int y=(int)(i/SOURCE_W)+VIEW_Y-item.destinationY;
+            if(x<0 || y<0 || (unsigned)x>=width || (unsigned)y>=height)
+                goto fail;
+            const uint8_t *expected=arena+used+((unsigned)y*width+(unsigned)x)*4u;
+            const uint8_t *actual=palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]];
+            if(expected[3]!=255u || memcmp(expected,actual,3u))goto fail;
+        }
+        Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
+        Dm1ModernPrimitive primitive;
+        /* Project D0C at the front edge of the party square. Its centre
+         * coincides with the camera. This keeps the native rectangle in
+         * front of D1. C2548 puts the alcove chest on the near wall face. */
+        float depth=d0?0.5f:(float)forward-(item.floorItemLane?0.0f:0.55f);
+        if(clipped>0)texture.width-=clipped;
+        if(!dm1_modern_source_creature_from_pc34_rect(camera,
+              depth-(float)ordinal*0.0001f,item.destinationX,
+              item.destinationY,texture.width,(int)height,0,&texture,&primitive))
+            goto fail;
+        if(clipped>0){
+            /* Keep the original projected width and center. Cropping
+             * changes only the visible texture. */
+            float extra=primitive.width*clipped/texture.width;
+            primitive.width+=extra;
+            primitive.x+=0.5f*extra*dx[(direction+1)&3];
+            primitive.z+=0.5f*extra*dy[(direction+1)&3];
+            primitive.previousX=primitive.x;primitive.previousZ=primitive.z;
+        }
+        primitive.kind=DM1_MODERN_ITEM;
+        primitive.materialId=13;
+        dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
+        if(primitive.sourceItemGreavesFloor && !initial && !oituOnly && progressive_single_item()){
+            int wall=progressive_greaves_wall(view,dungeon,map,camera,scene->sourceSurfaceOwner,
+                writers,&item,&primitive,forward,dx[(direction+1)&3],dy[(direction+1)&3]);
+            if(wall<0)continue;
+            *greavesWall=wall;
+        }
+        if(item.sourcePaletteIndex==2)
+            dm1_modern_apply_floor_palette(&primitive,&item,M11_GameView_GetDungeonPaletteIndex(view));
+        if(oituOnly && !primitive.sourceItemMesh)goto fail;
+        if(!item.floorItemLane || item.sourceZone!=2500 || !primitive.sourceItemMesh)
+            floorOnly=0;
+        /* Keep the original writer when a floor-only item falls outside
+         * its verified views or the receipt fails the fit checks. */
+        if(!primitive.sourceItemMesh&&
+           ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u))||
+            (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
+                                       dm1_modern_floor_mail_icon(subtype)>=0||
+                                       subtype==41u||
+                                       dm1_modern_leg_plate_icon(subtype)>=0))))continue;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+            masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
+            masks[ordinal][i*4u+2u]=255u;
+            masks[ordinal][i*4u+3u]=(writers[i]==ordinal+1u ||
+                                     scene->sourceSurfaceOwner[i]!=0u)?255u:0u;
+        }
+        primitive.sourceVisibility=(Dm1ModernTexture){
+            masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
+        if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
+        used+=width*height*4u;
+        bound[ordinal]=1u;++meshes;
+    }
+    /* One layer only. F0115 supplies the draw order and the full set of
+     * source receipts. A missing writer or unverified backdrop vetoes it. */
+    if(floorOnly && !initial && count>1 && meshes==count){
+        const Dm1ModernPrimitive *front=&scene->primitives[count-1];
+        if(dm1_modern_item_glass(front->sourceItemType,front->sourceItemSubtype,2))
+            for(unsigned i=0;i+1<count;i++){
+                const Dm1ModernPrimitive *rear=&scene->primitives[i];
+                if(rear->sourceMaskX<front->sourceMaskX+front->sprite.width &&
+                   rear->sourceMaskY<front->sourceMaskY+front->sprite.height &&
+                   front->sourceMaskX<rear->sourceMaskX+rear->sprite.width &&
+                   front->sourceMaskY<rear->sourceMaskY+rear->sprite.height){
+                    scene->sourceFlaskStack=1;
+                    break;
+                }
+            }
+    }
+    return (int)meshes;
+fail:
+    scene->primitiveCount=initial;
+    memset(bound,0,64);
+    return 0;
+}
+
+/* Bind one centered source panel. The existing C696/F0635
+ * geometry is admitted only when every final panel writer agrees with the
+ * selected native bitmap. Animated set 3 and mixed scenes remain
+ * on the source fallback. */
+static int progressive_prepare_door(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,
+    const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,Dm1ModernScene *scene,
+    const uint8_t *indexed,uint8_t *doorWriters,Dm1ModernPanelSlice slices[2])
+{
+    static uint8_t rgba[96u*88u*4u],panel[96u*88u];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    Dm1ModernDoorBitmap snapshot={0};
+    Dm1ModernDoorZoneBlit blits[2];
+    const struct DungeonThings_Compat *things=view->world.things;
+    int direction=view->world.party.direction&3,doorX=-1,doorY=-1,depth=-1;
+    int count=0,level=M11_GameView_GetDungeonPaletteIndex(view),result=0;
+    Dm1ModernSourceDoor source={0};
+    if(!things || scene->primitiveCount || M11_GameView_GetDm1CreatureDrawCount() ||
+       M11_GameView_GetDm1FloorItemDrawCount() ||
+       !progressive_source_scope(view,dungeon,map,tiles,NULL) ||
+       !M11_GameView_CopyDm1ModernProgressiveDoorOwners(view,doorWriters,
+                                                          SOURCE_W*SOURCE_H))
+        return 0;
+    for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
+        int vx=x-view->world.party.mapX,vy=y-view->world.party.mapY;
+        int f=vx*dx[direction]+vy*dy[direction];
+        int side=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
+        if(f<1 || f>5 || abs(side)>f+1)continue;
+        unsigned square=tiles->squareData[x*map->height+y];
+        if((square&DUNGEON_SQUARE_MASK_TYPE)>>5 != DUNGEON_ELEMENT_DOOR)continue;
+        if(doorX>=0 || side || f>3 || (square&7u)<1u ||
+           (square&7u)>4u)return 0;
+        doorX=x;doorY=y;depth=f-1;
+        source.present=1;source.rawSquare=(uint8_t)square;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            dungeon,things,view->world.party.mapIndex,x,y);
+        int guard;
+        for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            if(THING_GET_TYPE(thing)==THING_TYPE_DOOR){
+                unsigned index=THING_GET_INDEX(thing);
+                if(source.thingPresent || !things->doors ||
+                   index>=(unsigned)things->doorCount)return 0;
+                const struct DungeonDoor_Compat *door=&things->doors[index];
+                /* Split-panel orientation has not yet been verified against
+                 * the live source compositor. Preserve those source pixels. */
+                if((square&7u)<4u && !door->vertical)return 0;
+                if(door->ornamentOrdinal>15 || door->type>1)return 0;
+                source.ornamentOrdinal=door->ornamentOrdinal;
+                source.button=door->button;
+                source.thingPresent=1;source.artType=door->type;
+                source.vertical=door->vertical;source.mapDoorSet=door->type?
+                    map->doorSet1:map->doorSet0;
+                if(source.mapDoorSet==3)return 0;
+                for(int d=0;d<3;d++){
+                    int graphic=dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                        dungeon,view->world.party.mapIndex,door->type,d);
+                    if(graphic<=0 || graphic>32767)return 0;
+                    source.frontGraphic[d]=(int16_t)graphic;
+                }
+            }else return 0;
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+        if(guard==64 || !source.thingPresent)return 0;
+    }
+    int localToGlobal[16],tableValid=0;
+    if(source.ornamentOrdinal)
+        tableValid=M11_GameView_CopyCurrentMapDoorOrnamentTable(
+            (M11_GameViewState *)view,localToGlobal);
+    if(doorX<0 || level<0 ||
+       !dm1_modern_door_bitmap_capture(&snapshot,(M11_AssetLoader *)&view->assetLoader,
+             &source,tableValid?localToGlobal:NULL,tableValid,(unsigned)level))goto done;
+    const Dm1ModernIndexedBitmap *bitmap=&snapshot.panel[depth];
+    if((size_t)bitmap->width*bitmap->height>sizeof(panel) ||
+       !dm1_modern_door_bitmap_compose_indexed(&snapshot,depth,0,0,0,
+                                                panel,sizeof(panel)))goto done;
+    int state=source.rawSquare&7u;
+    int n=dm1_modern_door_pc34_zone_blits(depth,state,source.vertical,
+                                          bitmap->width,bitmap->height,blits);
+    if(n<1 || n>2)goto done;
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
+        if(!doorWriters[y*SOURCE_W+x])continue;
+        int expected=-1;
+        /* Split doors can overlap after clipping. Later F0635 blits win
+         * where their source pixel is opaque. */
+        for(int part=n-1;part>=0;part--){
+            const Dm1ModernDoorZoneBlit *b=&blits[part];
+            int sx=x-b->dstX+b->srcX,sy=y-b->dstY+b->srcY;
+            if(x<b->dstX || y<b->dstY || x>=b->dstX+b->width ||
+               y>=b->dstY+b->height || sx<0 || sy<0 ||
+               sx>=bitmap->width || sy>=bitmap->height)continue;
+            int pixel=panel[sy*bitmap->width+sx];
+            if(pixel!=10){expected=pixel;break;}
+        }
+        if(expected<0 || (indexed[(y+VIEW_Y)*320+x]&15u)!=expected)goto done;
+        count++;
+    }
+    if(!count || !dm1_modern_scene_set_source_door(scene,doorX,doorY,&source) ||
+       !dm1_modern_door_bitmap_bind_panel_preview(&*scene,doorX,doorY,depth,
+                                                   &snapshot,rgba,sizeof(rgba)) ||
+       !dm1_modern_door_bitmap_set_pc34_zone_preview_state(scene,doorX,doorY,state))
+        goto done;
+    for(int part=0;part<n;part++)
+        slices[part]=(Dm1ModernPanelSlice){blits[part].dstX,blits[part].dstY,
+            blits[part].width,blits[part].height,blits[part].srcX,blits[part].srcY};
+    result=n;
+done:
+    dm1_modern_door_bitmap_clear(&snapshot);
+    return result;
+}
+
+/* Inventory and dungeon share the same EPX base and source coordinate map. */
+static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale,int skipViewport)
+{
+    static uint8_t base[BASE_W*BASE_H*4];
+    if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))return 0;
+    const int repeat=scale/2,stride=320*scale*4;
+    for(int y=0;y<BASE_H;y++){
+        uint8_t *row=rgba+(size_t)y*repeat*stride;
+        const uint8_t *src=base+(size_t)y*BASE_W*4u;
+        int first=skipViewport && y>=VIEW_Y*2 && y<(VIEW_Y+SOURCE_H)*2?SOURCE_W*2:0;
+        for(int x=first;x<BASE_W;x++)
+            for(int k=0;k<repeat;k++)
+                memcpy(row+(x*repeat+k)*4u,src+x*4u,4u);
+        for(int k=1;k<repeat;k++)memcpy(row+(size_t)k*stride+(size_t)first*repeat*4u,
+            row+(size_t)first*repeat*4u,(size_t)(BASE_W-first)*repeat*4u);
+    }
+    return 1;
+}
+
+/* Static imports use the same material-13 rasterizer as floor items. Cache
+ * only the isolated mesh, independent of palette, champion and slot. */
+enum { ICON_SIDE=192 };
+typedef struct {
+    const DM1ModernItemImport *asset;
+    unsigned compassDirection;
+    uint8_t rgba[ICON_SIDE*ICON_SIDE*4];
+} InventoryModel;
+
+static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsigned direction,
+    Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
+{
+    enum { W=448,H=272,N=W*H };
+    static InventoryModel cache[16];
+    static unsigned cursor;
+    const DM1ModernItemImport *asset=dm1_modern_item_import_checked(type,subtype);
+    if(!asset||type==THING_TYPE_WEAPON)return NULL;
+    if(type!=THING_TYPE_JUNK||subtype!=0u)direction=0;
+    for(unsigned i=0;i<16;i++)
+        if(cache[i].asset==asset&&cache[i].compassDirection==direction)return cache+i;
+    Dm1ModernFrame frame={W,H,storage,storage+3*N,storage+4*N,storage+7*N,ids};
+    Dm1ModernCamera camera={0};
+    Dm1ModernPrimitive p={0};
+    static const uint8_t clear[4]={0};
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
+    camera.fieldOfViewRadians=1.1f;
+    p.kind=DM1_MODERN_ITEM;p.materialId=13;p.sourceItemMesh=1;
+    p.sourceItemType=(uint8_t)type;p.sourceItemSubtype=(uint8_t)subtype;
+    p.sourceItemFacing=3;p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;
+    p.width=0.8f;p.height=0.75f;p.sourceMaskY=VIEW_Y;
+    if(type==THING_TYPE_JUNK&&subtype==0u){
+        p.height=p.width*(2.9327929f/15.388f);
+        p.sourceItemDisplayTilt=1;
+        p.sourceItemCompassDirection=(uint8_t)(direction&3u);
+    }
+    if(type==THING_TYPE_JUNK&&subtype==25u)p.height=p.width*(14.0f/23.0f);
+    if(type==THING_TYPE_JUNK&&subtype==45u){
+        p.height=p.width*(1.06151f/13.3f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_ARMOUR&&subtype==3u){
+        p.height=p.width*(3.6f/44.0f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==43u){
+        p.height=p.width*(0.9536f/2.414f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u)){
+        p.height=p.width*(2.5f/31.0f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_ARMOUR&&subtype==57u){
+        p.height=p.width*DM1_MODERN_HALTER_HEIGHT_RATIO;
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_ARMOUR&&(subtype==23u||subtype==24u)){
+        p.height=p.width*(6.32f/21.0f);
+        p.sourceItemDisplayTilt=1;
+    }
+    int shieldIcon=type==THING_TYPE_ARMOUR?dm1_modern_shield_icon(subtype):-1;
+    if(shieldIcon>=0){
+        dm1_modern_shield_size(shieldIcon,&p.width,&p.height);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_closed_helmet_icon(subtype)>=0)
+        p.height=p.width*(20.0f/34.0f);
+    if(type==THING_TYPE_ARMOUR&&(subtype==25u||subtype==26u||
+       subtype==27u||subtype==36u)){
+        p.height=p.width*(20.0f/24.0f);
+    }
+    p.sprite=(Dm1ModernTexture){clear,1,1,4};
+    dm1_modern_scene_init(scene);
+    /* Neutral light from above the camera keeps small icons legible. */
+    scene->lightDirection[0]=-0.75f;scene->lightDirection[1]=0.55f;
+    scene->lightDirection[2]=-0.35f;
+    for(int c=0;c<3;c++){
+        scene->lightColor[c]=1.0f;
+        scene->environmentColor[c]=0.24f;
+    }
+    if(!dm1_modern_scene_add_primitive(scene,&p)||
+       !dm1_modern_scene_render(scene,&camera,&frame)||
+       !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return NULL;
+    int l=W,r=-1,t=H,b=-1;
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(ids[y*W+x]==13){
+        if(x<l)l=x;
+        if(x>r)r=x;
+        if(y<t)t=y;
+        if(y>b)b=y;
+    }
+    if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)return NULL;
+    /* The two greaves have different horizontal extents in the floor
+     * pose. Fit each leg independently before turning the inventory icon. */
+    int greaves=type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u);
+    int xmin[2]={W,W},xmax[2]={-1,-1};
+    if(greaves){
+        for(int y=t;y<=b;y++)for(int x=l;x<=r;x++)if(ids[y*W+x]==13){
+            int half=2*y>t+b;
+            if(x<xmin[half])xmin[half]=x;
+            if(x>xmax[half])xmax[half]=x;
+        }
+        if(xmin[0]>=xmax[0]||xmin[1]>=xmax[1])return NULL;
+    }
+    InventoryModel *entry=&cache[cursor++%16];
+    for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
+        /* Garment and cuirass meshes have their necks at the top
+         * of the inventory icons. Preserve the independent floor poses. */
+        int upright=type==THING_TYPE_ARMOUR&&
+            (subtype==5u||subtype==7u||subtype==16u||subtype==32u||subtype==34u||subtype==39u||subtype==44u||subtype==49u||
+             subtype==46u||subtype==51u);
+        int ix=upright?ICON_SIDE-1-y:x;
+        int iy=upright?x:y;
+        int half=x>=ICON_SIDE/2;
+        int x0=greaves?xmin[half]:l,x1=greaves?xmax[half]:r;
+        int sx=x0+(2*ix+1)*(x1-x0+1)/(2*ICON_SIDE);
+        int sy=t+(2*iy+1)*(b-t+1)/(2*ICON_SIDE);
+        int at=sy*W+sx;
+        memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
+    }
+    entry->asset=asset;entry->compassDirection=direction;
+    return entry;
+}
+
+static int progressive_inventory(const M11_GameViewState *view,const uint8_t *indexed,
+    uint8_t *rgba,int scale,Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
+{
+    uint8_t palette[256][3];
+    int drawn=0;
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    /* CHAMDRAW.C F0291 champion slots and CHEST.C F0333 contents. */
+    for(int box=8;box<46;box++){
+        int left,top,l=16,r=-1,t=16,b=-1;
+        unsigned type,sub;
+        if(!M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,box,&left,&top,&type,&sub))continue;
+        /* F0038 writes opaque C12-backed icons. Use the actual atlas
+         * footprint for sizing, keeping the surrounding slot frame intact. */
+        for(int y=0;y<16;y++)for(int x=0;x<16;x++)
+            if(indexed[(top+y)*320+left+x]!=12){
+                if(x<l)l=x;
+                if(x>r)r=x;
+                if(y<t)t=y;
+                if(y>b)b=y;
+            }
+        if(l>=r||t>=b)continue;
+        const InventoryModel *model=inventory_model(type,sub,
+            (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
+        if(!model)continue;
+        if(!drawn&&!progressive_hud(indexed,rgba,scale,0))return 0;
+        drawn++;
+        int w=(r-l+1)*scale,h=(b-t+1)*scale;
+        for(int y=0;y<16*scale;y++)for(int x=0;x<16*scale;x++){
+            uint8_t *dst=rgba+4*((top*scale+y)*320*scale+left*scale+x);
+            int dx=x-l*scale,dy=y-t*scale;
+            memcpy(dst,palette[12],3);dst[3]=255;
+            if(dx<0||dy<0||dx>=w||dy>=h)continue;
+            int samples=scale<8?2:1,amount=0,sum[3]={0};
+            for(int v=0;v<samples;v++)for(int u=0;u<samples;u++){
+                int sx=((dx*samples+u)*2+1)*ICON_SIDE/(2*w*samples);
+                int sy=((dy*samples+v)*2+1)*ICON_SIDE/(2*h*samples);
+                const uint8_t *src=model->rgba+4*(sy*ICON_SIDE+sx);
+                if(src[3]){
+                    for(int c=0;c<3;c++)sum[c]+=src[c];
+                    amount++;
+                }
+            }
+            int n=samples*samples;
+            for(int c=0;c<3;c++)dst[c]=(uint8_t)((sum[c]+(n-amount)*dst[c])/n);
+        }
+    }
+    return drawn>0;
+}
+
+/* Composite the isolated model over the restored F0702 underlay. The native
+ * hotspot and icon bounds stay fixed; the shadow follows the rendered mesh. */
+static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int scale,
+                               int left,int top,int width,int height)
+{
+    const int stride=320*scale,screenH=200*scale;
+    for(int shadow=1;shadow>=0;shadow--){
+        int x0=(left+(shadow?2:0))*scale,y0=(top+(shadow?2:0))*scale;
+        int w=width*scale,h=height*scale;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int dx=x0+x,dy=y0+y;
+            if(dx<0||dy<0||dx>=stride||dy>=screenH)continue;
+            unsigned sum[3]={0},count=0;
+            for(int sy=0;sy<2;sy++)for(int sx=0;sx<2;sx++){
+                int u=((4*x+2*sx+1)*ICON_SIDE)/(4*w);
+                int v=((4*y+2*sy+1)*ICON_SIDE)/(4*h);
+                const uint8_t *p=model->rgba+4*(v*ICON_SIDE+u);
+                if(!p[3])continue;
+                count++;
+                for(int c=0;c<3;c++)sum[c]+=p[c];
+            }
+            if(!count)continue;
+            uint8_t *dst=rgba+4*((size_t)dy*stride+dx);
+            for(int c=0;c<3;c++){
+                unsigned opacity=shadow?count:count*2u;
+                unsigned denominator=shadow?8u:8u;
+                unsigned color=shadow?0u:sum[c]*2u;
+                dst[c]=(uint8_t)((color+(denominator-opacity)*dst[c])/denominator);
+            }
+            dst[3]=255u;
+        }
+    }
+}
+
+/* Grow independently so a GPU-only frame never reserves CPU HDR buffers.
+ * Capacities are in pixels and allocations survive a failed growth. */
+static void *progressive_reserve(void *old,size_t *capacity,size_t pixels,
+                                  size_t bytesPerPixel)
+{
+    if(*capacity>=pixels)return old;
+    void *next=realloc(old,pixels*bytesPerPixel);
+    if(next)*capacity=pixels;
+    return next;
+}
+
+static int progressive_cpu_frame(Dm1ModernFrame *frame,float **storage,
+                                  size_t *capacity,size_t pixels)
+{
+    float *next=progressive_reserve(*storage,capacity,pixels,9u*sizeof(float));
+    if(!next)return 0;
+    *storage=next;
+    frame->hdrRgb=next;frame->depth=next+pixels*3u;
+    frame->normalXyz=frame->depth+pixels;
+    frame->velocityXy=frame->normalXyz+pixels*3u;
+    return 1;
+}
+
+/* Only the display path advances temporal state. Diagnostic composition is
+ * deterministic and must never inherit the display renderer's history. */
+typedef struct ProgressiveTemporal {
+    int valid,map,x,z,direction,width,height,taa,paletteIndex;
+    float pointLightIntensity;
+    const void *dungeon;
+    uint32_t frame;
+    float jitterX,jitterY;
+    uint64_t ownership;
+    unsigned count;
+    struct { uint64_t key; Dm1ModernPrimitive pose; } poses[M11_DM1_CREATURE_DRAW_MAX];
+} ProgressiveTemporal;
+
+static ProgressiveTemporal progressiveTemporal;
+
+void M11_Dm1ModernProgressiveResetTemporal(void)
+{
+    memset(&progressiveTemporal,0,sizeof(progressiveTemporal));
+}
+
+static int progressive_temporal_prepare(const M11_GameViewState *view,
+    Dm1ModernCamera *camera,Dm1ModernScene *scene,const uint64_t *keys,
+    int width,int height,uint64_t ownership,int taa)
+{
+    ProgressiveTemporal *t=&progressiveTemporal;
+    int cut=!t->valid || t->dungeon!=view->world.dungeon ||
+        t->map!=view->world.party.mapIndex || t->x!=view->world.party.mapX ||
+        t->z!=view->world.party.mapY || t->direction!=(view->world.party.direction&3) ||
+        /* F0337 can change both illumination and palette while the
+         * camera and every source writer remain in place. */
+        t->paletteIndex!=M11_GameView_GetDungeonPaletteIndex(view) ||
+        t->pointLightIntensity!=scene->pointLightIntensity ||
+        t->width!=width || t->height!=height || t->taa!=taa;
+    if(cut){
+        t->frame=0;
+        camera->jitterX=camera->jitterY=0.0f;
+    }else{
+        camera->jitterX=t->jitterX;
+        camera->jitterY=t->jitterY;
+    }
+    if(taa)dm1_modern_camera_advance_jitter(camera,t->frame);
+    else camera->jitterX=camera->jitterY=0.0f;
+    if(cut){
+        camera->previousJitterX=camera->jitterX;
+        camera->previousJitterY=camera->jitterY;
+    }else{
+        for(int i=0;i<scene->primitiveCount;i++){
+            Dm1ModernPrimitive *p=&scene->primitives[i];
+            if(!keys[i] || !p->sourceCreatureMesh)continue;
+            for(unsigned j=0;j<t->count;j++){
+                const Dm1ModernPrimitive *old=&t->poses[j].pose;
+                if(t->poses[j].key!=keys[i] ||
+                   old->sourceCreatureFacing!=p->sourceCreatureFacing ||
+                   old->sourceMaterializerCoreOnly!=p->sourceMaterializerCoreOnly ||
+                   old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
+                p->hasPreviousCreaturePose=1;
+                p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;
+                p->previousCreatureFacing=old->sourceCreatureFacing;
+                p->previousCreaturePhase=old->creaturePhase;
+                p->previousCreatureAttack=old->creatureAttack;
+                p->previousCreatureWidth=old->width;p->previousCreatureHeight=old->height;
+                break;
+            }
+        }
+    }
+    /* A changed owner page cannot safely reuse the old pixel history. */
+    return cut || t->ownership!=ownership;
+}
+
+static void progressive_temporal_commit(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,const Dm1ModernScene *scene,const uint64_t *keys,
+    int width,int height,uint64_t ownership,int taa)
+{
+    ProgressiveTemporal *t=&progressiveTemporal;
+    t->taa=taa;t->valid=1;t->dungeon=view->world.dungeon;t->map=view->world.party.mapIndex;
+    t->x=view->world.party.mapX;t->z=view->world.party.mapY;
+    t->direction=view->world.party.direction&3;t->width=width;t->height=height;
+    t->paletteIndex=M11_GameView_GetDungeonPaletteIndex(view);
+    t->pointLightIntensity=scene->pointLightIntensity;
+    t->ownership=ownership;t->jitterX=camera->jitterX;t->jitterY=camera->jitterY;
+    ++t->frame;t->count=0;
+    for(int i=0;i<scene->primitiveCount && t->count<M11_DM1_CREATURE_DRAW_MAX;i++){
+        if(!keys[i] || !scene->primitives[i].sourceCreatureMesh)continue;
+        t->poses[t->count].key=keys[i];
+        t->poses[t->count++].pose=scene->primitives[i];
+    }
+}
+
+/* Each 2:1 run contains complete pairs of RGBA output pixels. Keep the
+ * loads and stores safe for byte-aligned caller-owned canvases. */
+static void progressive_double_run(uint8_t *out,const uint8_t *in,int count)
+{
+    for(int i=0;i<count;i++){
+        uint32_t color;
+        memcpy(&color,in+i*4,4);
+        memcpy(out+i*8,&color,4);
+        memcpy(out+i*8+4,&color,4);
+    }
+}
+
+/* This is deliberately separate from full scene admission. The source writer
+ * page determines which pixels can be relit. All other pixels are copied
+ * from the final source frame after postprocessing, in source draw order. */
+static int progressive_compose(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,int sceneScale,uint64_t *drawMask,
+    uint64_t *itemMask,int *panelBound,int live)
+{
+    if(scale!=4 && scale!=6 && scale!=8 && scale!=10 && scale!=12)return 0;
+    if(sceneScale!=scale && (sceneScale<6 || sceneScale>scale || sceneScale%2 ||
+       !dm1_modern_backend_can_render_present_only()))return 0;
+    if(!view || !indexed || !rgba || !view->world.dungeon ||
+       !view->world.dungeon->loaded ||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
+       strcmp(view->sourceId,"dm1"))return 0;
+    if(scale>4 &&
+       (!dm1_modern_gpu_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) ||
+        (!dm1_modern_backend_can_render_materials() &&
+         !dm1_modern_backend_can_render_present_only()) ||
+        !dm1_modern_backend_can_present()))
+        return 0;
+    const int SCALE=scale,W=SOURCE_W*scale,H=SOURCE_H*scale;
+    const int OUT_W=320*scale,OUT_H=200*scale;
+    const size_t pixels=(size_t)W*H;
+    static float *storage,*scratch;
+    static uint16_t *ids;
+    static uint8_t *viewport,*doorViewport;
+    static size_t storageCapacity,scratchCapacity,idCapacity,viewportCapacity,doorCapacity;
+    static uint8_t owner[SOURCE_W*SOURCE_H], luminance[SOURCE_W*SOURCE_H];
+    static uint8_t sourceEpx[SOURCE_W*SOURCE_H*4];
+    static uint8_t creatureWriters[SOURCE_W*SOURCE_H], creatureBound[M11_DM1_CREATURE_DRAW_MAX];
+    static uint8_t itemWriters[SOURCE_W*SOURCE_H], itemBound[64];
+    static uint8_t doorWriters[SOURCE_W*SOURCE_H];
+    if(drawMask)*drawMask=0;
+    if(itemMask)*itemMask=0;
+    if(panelBound)*panelBound=0;
+    if(capacity<(size_t)OUT_W*OUT_H*4u)return 0;
+    static Dm1ModernScene scene;
+    Dm1ModernFrame frame={W,H,NULL,NULL,NULL,NULL,NULL};
+    static uint8_t restored[320*200];
+    static InventoryModel cursorCopy;
+    const InventoryModel *cursorModel=NULL;
+    int cursorLeft=0,cursorTop=0,cursorWidth=0,cursorHeight=0;
+    unsigned cursorType=0,cursorSubtype=0;
+    if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")) &&
+       M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,
+           &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype)){
+        const DM1ModernItemImport *asset=dm1_modern_item_import_checked(cursorType,cursorSubtype);
+        unsigned direction=cursorType==THING_TYPE_JUNK&&cursorSubtype==0u?
+            (unsigned)view->world.party.direction&3u:0u;
+        if(asset&&cursorCopy.asset==asset&&cursorCopy.compassDirection==direction){
+            cursorModel=&cursorCopy;indexed=restored;
+        }else if(asset){
+            const size_t iconPixels=448u*272u;
+            if(progressive_cpu_frame(&frame,&storage,&storageCapacity,iconPixels)){
+                uint16_t *nextIds=progressive_reserve(ids,&idCapacity,iconPixels,sizeof(*ids));
+                uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
+                if(nextIds)ids=nextIds;
+                if(nextViewport)viewport=nextViewport;
+                if(nextIds&&nextViewport){
+                    const InventoryModel *model=inventory_model(cursorType,cursorSubtype,
+                        (unsigned)view->world.party.direction&3u,&scene,storage,ids,viewport);
+                    if(model){cursorCopy=*model;cursorModel=&cursorCopy;indexed=restored;}
+                }
+            }
+        }
+    }
+    if(view->inventoryPanelActive){
+        if(live)M11_Dm1ModernProgressiveResetTemporal();
+        const size_t iconPixels=448u*272u;
+        if(!dm1_modern_scene_requested(view->presentationMode,
+               getenv("FIRESTAFF_DM1_MODERN_3D")) ||
+           !progressive_cpu_frame(&frame,&storage,&storageCapacity,iconPixels))
+            return 0;
+        uint16_t *nextIds=progressive_reserve(ids,&idCapacity,iconPixels,sizeof(*ids));
+        if(!nextIds)return 0;
+        ids=nextIds;
+        uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
+        if(!nextViewport)return 0;
+        viewport=nextViewport;
+        int ok=progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
+        /* A pack containing only the leader-hand object still needs the
+         * native HUD under its rendered cursor. */
+        if(!ok&&cursorModel)ok=progressive_hud(indexed,rgba,scale,0);
+        if(ok)M11_Dm1ModernInvalidateFullTemporal();
+        if(ok&&cursorModel)progressive_cursor(cursorModel,rgba,scale,
+            cursorLeft,cursorTop,cursorWidth,cursorHeight);
+        return ok;
+    }
+    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL,0.0f,0.0f};
+    if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
+        getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
+    uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
+    /* Absolute material probes use the original fixed atrium. Keep the
+     * two irradiance caches and GPU revisions distinct across test draws.
+     * Ordinary composition, including the "0" room-light override, uses
+     * the cellar. Only "1" or the ordinary default enables F0337. */
+    const char *roomLight=getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT");
+    int reference=roomLight && !strcmp(roomLight,"test-atrium");
+    uint64_t materialRevision=reference?2u:1u;
+    static struct Lighting {
+        float pixels[DM1_MODERN_ATRIUM_FLOATS];
+        Dm1ModernEnvironment environment;
+        Dm1ModernSpecularEnvironment specular;
+        int attempted,ready,specularReady;
+    } lights[2];
+    struct Lighting *light=&lights[reference];
+    Dm1ModernCamera camera = {0};
+    uint8_t palette[256][3];
+    const struct DungeonDatState_Compat *dungeon;
+    const struct DungeonMapDesc_Compat *map;
+    const struct DungeonMapTiles_Compat *tiles;
+    int mapIndex, direction, gpuPresented=0;
+    dungeon=view->world.dungeon;
+    if (!dungeon->maps || !dungeon->tiles ||
+        !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owner,sizeof(owner)) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette))
+        return 0;
+    mapIndex=view->world.party.mapIndex;
+    if(mapIndex<0 || mapIndex>=dungeon->header.mapCount) return 0;
+    map=&dungeon->maps[mapIndex]; tiles=&dungeon->tiles[mapIndex];
+    if(!tiles->squareData || map->width<1 || map->height<1 ||
+       map->width>DM1_MODERN_GRID_SIZE || map->height>DM1_MODERN_GRID_SIZE ||
+       view->world.party.mapX<0 || view->world.party.mapX>=map->width ||
+       view->world.party.mapY<0 || view->world.party.mapY>=map->height) return 0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;
+    scene.primitiveContactShadowStrength=0.6f;
+    scene.creatureMeshDetailStrength=0.8f;
+    if(!light->attempted){
+        light->attempted=1;
+        light->ready=(reference?dm1_modern_hdri_make_atrium:dm1_modern_hdri_make_cellar)(
+            light->pixels,DM1_MODERN_ATRIUM_FLOATS,&light->environment);
+        if(light->ready)
+            light->specularReady=dm1_modern_specular_environment_build(
+                &light->specular,&light->environment,scene.environmentColor);
+    }
+    if(light->ready){
+        scene.environment=light->environment;
+        if(light->specularReady)scene.specularEnvironment=&light->specular;
+    }
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+        int solid=1; unsigned kind=0;
+        if(x<map->width && z<map->height){
+            unsigned square=tiles->squareData[x*map->height+z];
+            unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            kind=element==DUNGEON_ELEMENT_PIT?((square&8u)?2u:1u):
+                 element==DUNGEON_ELEMENT_STAIRS?3u:
+                 element==DUNGEON_ELEMENT_DOOR?(((square&7u)==0u||(square&7u)==5u)?1u:4u):
+                 (element==DUNGEON_ELEMENT_CORRIDOR||element==DUNGEON_ELEMENT_TELEPORTER)?1u:0u;
+            solid=kind==0u || kind==4u;
+        }
+        if(!dm1_modern_scene_set_cell(&scene,x,z,solid,kind==4u?3u:0u)) return 0;
+        scene.sourceClass[z][x]=(uint8_t)kind;
+        if(kind==4u){
+            Dm1ModernSourceDoor door={0};
+            door.present=1u;door.rawSquare=tiles->squareData[x*map->height+z];
+            if(!dm1_modern_scene_set_source_door(&scene,x,z,&door))return 0;
+        }
+    }
+    direction=view->world.party.direction&3;
+    camera.x=view->world.party.mapX+0.5f;
+    camera.z=view->world.party.mapY+0.5f;
+    camera.yawRadians=(direction-1)*1.570796327f;
+    camera.fieldOfViewRadians=1.10f;
+    camera.previousX=camera.x; camera.previousZ=camera.z;
+    camera.previousYawRadians=camera.yawRadians;
+    if(dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT"),
+            getenv("FIRESTAFF_DM1_MODERN_3D"))){
+        /* ReDMCSB PANEL.C F0337 combines torch and magical light.
+         * Use the same bounded presentation emitter as the full scene. */
+        int light=M11_GameView_GetLightLevel(view);
+        if(light>0){
+            float strength=fminf((float)light/100.0f,1.0f);
+            float fxDir=cosf(camera.yawRadians),fzDir=sinf(camera.yawRadians);
+            scene.pointLightPosition[0]=camera.x+0.12f*fxDir-0.10f*fzDir;
+            scene.pointLightPosition[1]=0.15f;
+            scene.pointLightPosition[2]=camera.z+0.12f*fzDir+0.10f*fxDir;
+            scene.pointLightColor[0]=1.0f;
+            scene.pointLightColor[1]=0.72f;
+            scene.pointLightColor[2]=0.42f;
+            scene.pointLightIntensity=0.15f*strength;
+            scene.pointLightRadius=3.0f+2.0f*strength;
+            scene.pointLightPhysical=1;
+            scene.pointShadowSoftnessRadians=0.035f;
+        }
+    }
+    scene.sourceSurfaceOwner=owner; scene.sourceSurfaceOwnerStride=SOURCE_W;
+    const uint8_t *surface=indexed+VIEW_Y*320;
+    unsigned stride=320;
+    memset(creatureWriters,0,sizeof(creatureWriters));
+    memset(creatureBound,0,sizeof(creatureBound));
+    ProgressiveFloorSensor floorSensor={0};
+    /* Preserve F0108 indices until the final per-pixel source choice. */
+    static uint8_t sourceKind[SOURCE_W*SOURCE_H];
+    uint8_t *ornaments=sourceKind;
+    int creatures=progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
+        indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor,poseKeys);
+    memset(itemWriters,0,sizeof(itemWriters));
+    memset(itemBound,0,sizeof(itemBound));
+    unsigned itemMeshes=0;
+    int greavesWall=0;
+    /* Preserve the verified D3 F0108 strip in both the profile
+     * and the pair view. Keep fully covered Oitus out of the scene. */
+    uint64_t admittedActors=0;
+    for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
+        if(creatureBound[i])admittedActors|=UINT64_C(1)<<i;
+    int normalItems=progressive_source_scope(view,dungeon,map,tiles,NULL);
+    int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
+        ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
+          !creatureBound[0] && creatureBound[1]) ||
+         (creatures==2 && floorSensor.oituPairFirst))?floorSensor.side:0;
+    if(normalItems || stripSide ||
+       (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
+        floorSensor.oituProfiles && !floorSensor.side))
+        itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
+                               itemWriters,itemBound,!normalItems,stripSide,admittedActors,&greavesWall);
+    int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
+        !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
+    if(!allItems)scene.sourceFlaskStack=0;
+    /* Keep the native field on top. Its changing F0113 phase must
+     * neither relight the floor nor invalidate static room history. */
+    int field=creatures?floorSensor.fieldForward!=0:
+        !allItems && M11_GameView_CopyDm1ModernFieldBackground(view,sourceKind,sizeof(sourceKind));
+    if(creatures || allItems || field){
+        /* Calibrate newly exposed surfaces from the pixels underneath the
+         * original sprites. Never expand the final writer or EPX masks. */
+        static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
+        uint64_t admittedItems=0;
+        for(unsigned i=0;i<64;i++)
+            if(itemBound[i])admittedItems|=UINT64_C(1)<<i;
+        memcpy(backdrop,owner,sizeof(backdrop));
+        for(unsigned y=0;y<SOURCE_H;y++)
+            memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
+        if(field){
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(sourceKind[i] && !owner[i]){
+                if(!creatures && (sourceKind[i]&M11_DM1_FIELD_CREATURE_UNDERLAY))continue;
+                backdrop[i]=(sourceKind[i]>>4)&3u;
+                indices[i]=16u|(sourceKind[i]&15u);
+            }
+        }
+        if(allItems){
+            if(!M11_GameView_RestoreDm1ModernItemBackground(
+                view,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
+        }else if(creatures && !M11_GameView_RestoreDm1ModernCreatureBackground(
+            view,admittedActors,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
+        scene.sourceSurfaceOwner=backdrop;
+        surface=indices;stride=SOURCE_W;
+        for(int c=0;c<3;c++)scene.materials[6].baseColor[c]=1.0f;
+    }
+    if(!dm1_modern_source_luminance_build(luminance,SOURCE_W,scene.sourceSurfaceOwner,
+            SOURCE_W,surface,stride,palette))return 0;
+    const uint8_t *floorMarks=creatures?(floorSensor.side?ornaments:floorSensor.plateWriters):NULL;
+    dm1_modern_filter_distant_floor(luminance,scene.sourceSurfaceOwner,
+        floorMarks,camera.fieldOfViewRadians);
+    scene.sourceSurfaceLuminance=luminance;
+    /* ReDMCSB DUNVIEW.C F0098:2962-3000 uses G78 for PC34 floor set
+     * zero. Derive relief only after restoring admitted sprite underlays. */
+    uint8_t pigment[256][3];
+    int havePigment=dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment);
+    if(!map->floorSet && havePigment){
+        static uint8_t slopes[SOURCE_W*SOURCE_H*3];
+        dm1_modern_source_floor_relief(slopes,luminance,scene.sourceSurfaceOwner,
+            floorMarks,surface,stride,pigment,
+            direction,camera.fieldOfViewRadians);
+        scene.sourceFloorRelief=slopes;
+        if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
+           dm1_modern_source_stone_active(&scene))
+            scene.sourceStoneLight=M11_GameView_ApplyDm1ModernWallLight(
+                view,luminance,scene.sourceSurfaceOwner,sizeof(luminance),palette);
+        if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA") &&
+           !getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE"))
+            dm1_modern_source_ceiling_light(&scene,luminance);
+        if(dm1_modern_source_feature_requested(view->presentationMode,
+               roomLight,getenv("FIRESTAFF_DM1_MODERN_3D")))
+            dm1_modern_source_room_light(&scene,palette);
+        if(dm1_modern_source_feature_requested(view->presentationMode,
+               getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE"),getenv("FIRESTAFF_DM1_MODERN_3D")))
+            dm1_modern_source_atmosphere(&scene);
+    }
+    /* Bound meshes share the union of admitted source pixels. Restricting
+     * each mesh to its own old sprite silhouette cuts overlapping new meshes
+     * into strips. Unbound source pixels remain protected, and depth testing
+     * resolves overlap between the actual meshes. */
+    for(int p=0;p<scene.primitiveCount;p++){
+        Dm1ModernPrimitive *primitive=&scene.primitives[p];
+        if(!primitive->sourceVisibility.rgba8)continue;
+        uint8_t *mask=(uint8_t *)primitive->sourceVisibility.rgba8;
+        /* F0115 draws G580 and the D2 side helmet before the D0 wall.
+         * Geometry may extend onto floor but never over the nearer wall. */
+        int behindWall=!normalItems && primitive->sourceItemMesh &&
+            primitive->sourceItemType==THING_TYPE_ARMOUR &&
+            (primitive->sourceItemSubtype==56 || stripSide);
+        /* A hidden Oitu counts in F0104 order but has no primitive. */
+        unsigned ordinal=p+(floorSensor.oituPairFirst?floorSensor.oituPairFirst-1:0);
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+            int admitted=owner[i]!=0u ||
+                (creatureWriters[i] && creatureBound[creatureWriters[i]-1u]) ||
+                (itemWriters[i] && itemBound[itemWriters[i]-1u]);
+            /* Keep the native field as the final EPX overlay, with
+             * complete geometry behind its changing shimmer. This pass
+             * admits every F0115 draw in order. A later F0104 wall
+             * blocks the full mesh, including newly exposed edges. */
+            if(creatures && primitive->sourceCreatureMesh){
+                if(field && sourceKind[i])admitted=1;
+                if(floorSensor.wallOrder && floorSensor.wallOrder[i]>ordinal)
+                    admitted=0;
+            }
+            if(creatures && floorSensor.spellWriters && floorSensor.spellWriters[i])admitted=0;
+            if(behindWall && owner[i]==1u)admitted=0;
+            if(greavesWall)admitted=itemWriters[i]==1u;
+            if(creatures && floorSensor.side && ornaments[i])admitted=0;
+            mask[i*4u+3u]=admitted?255u:0u;
+        }
+    }
+    /* F0128 draws the D3C wall before the D2C and D1C occupants.
+     * Let the mesh pass through the surviving G358 holes in the old
+     * silhouette. The final depth test below preserves all visible EPX. */
+    Dm1ModernMaterialRegion patch={0};
+    if(floorSensor.mummyWall && creatures==1 && scene.primitiveCount==1 &&
+       scene.primitives[0].sourceCreatureMesh && scene.primitives[0].sourceVisibility.rgba8){
+        uint8_t *mask=(uint8_t *)scene.primitives[0].sourceVisibility.rgba8;
+        static uint16_t samples[G358_WIDTH*G358_HEIGHT*12*12];
+        patch=(Dm1ModernMaterialRegion){floorSensor.wallX*sceneScale,floorSensor.wallY*sceneScale,
+            G358_WIDTH*sceneScale,G358_HEIGHT*sceneScale,samples,sizeof(samples)/sizeof(*samples),0};
+        for(int y=0;y<G358_HEIGHT;y++)for(int x=0;x<G358_WIDTH;x++)
+            if(floorSensor.wallPixels[y*G358_WIDTH+x])
+                mask[((floorSensor.wallY+y)*SOURCE_W+floorSensor.wallX+x)*4+3]=255;
+    }
+    /* F0124:7887-7892 draws G091 across the lintel and G087 twice,
+     * mirrored on the right. Use the undimmed source palette as pigment
+     * for the existing wall material. Lighting is applied by the scene.
+     * Keep the door outside the admitted creature and item masks. */
+    static uint8_t frameOwners[SOURCE_W*SOURCE_H],framePaint[SOURCE_W*SOURCE_H*4];
+    static uint8_t frameBevel[SOURCE_W*SOURCE_H];
+    int occupiedGrate=creatures==1 && scene.primitiveCount==1 &&
+        M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(
+            view,frameOwners,sizeof(frameOwners));
+    int openFrame=occupiedGrate || M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+        view,frameOwners,sizeof(frameOwners));
+    if(openFrame){
+        openFrame=havePigment;
+        memset(framePaint,0,sizeof(framePaint));
+        memset(frameBevel,255,sizeof(frameBevel));
+        for(unsigned i=0;openFrame && i<SOURCE_W*SOURCE_H;i++)if(frameOwners[i]){
+            unsigned color=16u|(frameOwners[i]&15u);
+            if(owner[i] || color!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]){
+                openFrame=0;
+                break;
+            }
+            for(int c=0;c<3;c++)
+                framePaint[i*4+c]=(uint8_t)((pigment[color][c]*255u+31u)/63u);
+            framePaint[i*4+3]=255;
+            /* Neutral slopes in the existing wall fitting codes.
+             * The button uses metal (4+4*16), the jambs and lintel
+             * use matte stone (144+4+4*9), without projecting the
+             * masonry joints of the corridor behind them. */
+            frameBevel[i]=frameOwners[i]>=32u?68u:184u;
+        }
+        if(openFrame){
+            scene.sourceFramePaint=1;
+            scene.sourceWallOrnamentsRgba=framePaint;
+            scene.sourceWallBevel=frameBevel;
+        }
+    }
+    /* F0111 already owns the opaque grate pixels on the source grid.
+     * Render the corridor behind them without the solid proxy that
+     * would cover the transparent slots and the floor in front. Keep
+     * the door record for the independent panel overlay below. */
+    int grateX,grateY;
+    int grate=M11_GameView_GetDm1ModernFrontGrate(view,&grateX,&grateY);
+    if(grate && (!scene.primitiveCount || occupiedGrate) &&
+       grateX>=0 && grateX<map->width &&
+       grateY>=0 && grateY<map->height &&
+       scene.sourceDoor[grateY][grateX].rawSquare==grate &&
+       !dm1_modern_source_door_side(&scene,grateX,grateY,direction&1))
+        scene.solid[grateY][grateX]=0;
+    uint64_t ownership=UINT64_C(1469598103934665603);
+    int taa=0,temporalCut=1;
+    if(live){
+        const char *setting=getenv("FIRESTAFF_DM1_MODERN_TAA");
+        taa=setting?strcmp(setting,"1")==0:
+            dm1_modern_source_feature_requested(view->presentationMode,NULL,
+                getenv("FIRESTAFF_DM1_MODERN_3D"));
+        ownership=lateral_hash(ownership,scene.sourceSurfaceOwner,SOURCE_W*SOURCE_H);
+        /* Dynamic writer pages and admission masks can change while the
+         * static owner page stays identical. Reject history across those
+         * changes even when depth and material happen to match. */
+        /* F0113 changes the final writers each tick. Hash the verified
+         * pre-field silhouette for the 3D pass. Keep creatureWriters
+         * untouched for the final native composition below. */
+        const uint8_t *silhouette=creatureWriters;
+        if(creatures && field && !floorSensor.fieldSide){
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
+                sourceKind[i]=(uint8_t)(creatureWriters[i] | (sourceKind[i]>>6));
+            silhouette=sourceKind;
+        }
+        ownership=lateral_hash(ownership,silhouette,sizeof(creatureWriters));
+        if(creatures && floorSensor.spellWriters)
+            ownership=lateral_hash(ownership,floorSensor.spellWriters,SOURCE_W*SOURCE_H);
+        ownership=lateral_hash(ownership,itemWriters,sizeof(itemWriters));
+        ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
+        ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
+        ownership=lateral_hash(ownership,poseKeys,sizeof(poseKeys));
+        if(openFrame)ownership=lateral_hash(ownership,frameOwners,sizeof(frameOwners));
+        temporalCut=progressive_temporal_prepare(view,&camera,&scene,poseKeys,
+            SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);
+        fx.motionJitterX=camera.jitterX-camera.previousJitterX;
+        fx.motionJitterY=camera.jitterY-camera.previousJitterY;
+    }
+    {
+        uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,pixels,4u);
+        if(!nextViewport)return 0;
+        viewport=nextViewport;
+    }
+    /* The full presenter may have rendered before this fallback, and its
+     * temporal state cannot span a progressive frame. This also covers CPU
+     * fallback and diagnostic GPU renders. */
+    M11_Dm1ModernInvalidateFullTemporal();
+    {
+        static Dm1ModernFocusHistory focusHistory;
+        dm1_modern_dof_configure(&fx,&scene,&camera,getenv("FIRESTAFF_DM1_MODERN_DOF"));
+        dm1_modern_dof_smooth_focus(&fx,&focusHistory,(uint64_t)SDL_GetTicks(),temporalCut);
+    }
+    /* GPU presentation consumes its own attachments. Avoid synchronously
+     * reading back a full material page unless the backend requires it. */
+    if(dm1_modern_gpu_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
+       dm1_modern_backend_can_present()){
+        int rendered=0;
+        if(dm1_modern_backend_can_render_present_only()){
+            if(patch.ids)fx.materialRegion=&patch;
+            rendered=dm1_modern_backend_render_present_only(&scene,&camera,materialRevision,
+                SOURCE_W*sceneScale,SOURCE_H*sceneScale);
+        }else if(dm1_modern_backend_can_render_materials()){
+            uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
+            if(!nextIds)return 0;
+            ids=nextIds;frame.materialId=ids;
+            rendered=dm1_modern_backend_render_materials(&scene,&camera,materialRevision,&frame);
+        }
+        if(rendered)
+            gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,SOURCE_W*sceneScale*4,
+                                                    1.0f,&fx,taa?0.85f:0.0f,temporalCut);
+        if(live){
+            if(gpuPresented)
+                progressive_temporal_commit(view,&camera,&scene,poseKeys,
+                    SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);
+            else M11_Dm1ModernProgressiveResetTemporal();
+        }
+    }
+    /* Large frames require the GPU. Retry at the established scale if the
+     * GPU cannot allocate or present the requested target. */
+    if(live && !gpuPresented)M11_Dm1ModernProgressiveResetTemporal();
+    if(scale>4 && !gpuPresented)return 0;
+    if(!gpuPresented){
+        if(live){
+            /* The CPU fallback has no temporal history or jitter resolve. */
+            camera.jitterX=camera.jitterY=0.0f;
+            camera.previousJitterX=camera.previousJitterY=0.0f;
+            fx.motionJitterX=fx.motionJitterY=0.0f;
+            for(int i=0;i<scene.primitiveCount;i++){
+                Dm1ModernPrimitive *p=&scene.primitives[i];
+                p->hasPreviousCreaturePose=0;
+                p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+            }
+        }
+        uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
+        if(!nextIds)return 0;
+        ids=nextIds;frame.materialId=ids;
+        if(!progressive_cpu_frame(&frame,&storage,&storageCapacity,pixels))return 0;
+        float *nextScratch=progressive_reserve(scratch,&scratchCapacity,pixels,
+                                                 3u*sizeof(float));
+        if(!nextScratch)return 0;
+        scratch=nextScratch;
+        if(!dm1_modern_scene_render(&scene,&camera,&frame) ||
+           !dm1_modern_postprocess(&frame,scratch,&fx) ||
+           !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return 0;
+    }
+    /* The source panel overlay is shaded through the same PBR scene
+     * function on both backends. Only final F0111 writer pixels are copied.
+     * GPU presentation stays available for the surrounding scene. */
+    int doorPresented=0;
+    Dm1ModernPanelSlice doorSlices[2];
+    int doorSliceCount=progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
+                                 doorWriters,doorSlices);
+    if(doorSliceCount &&
+       progressive_cpu_frame(&frame,&storage,&storageCapacity,pixels)){
+        uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
+        if(!nextIds)return 0;
+        ids=nextIds;frame.materialId=ids;
+        uint8_t *nextDoor=progressive_reserve(doorViewport,&doorCapacity,pixels,4u);
+        if(!nextDoor)doorSliceCount=0;
+        else doorViewport=nextDoor;
+        /* Clear only the panel rectangles. Overlay shading writes opaque
+         * texels, and composition never reads IDs outside these bounds. */
+        for(int part=0;part<doorSliceCount;part++){
+            const Dm1ModernPanelSlice *b=&doorSlices[part];
+            for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
+                size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
+                size_t count=(size_t)b->width*SCALE;
+                memset(ids+at,0,count*sizeof(*ids));
+                /* Tonemapping visits transparent panel texels as well. A
+                 * GPU-only frame has no initialized CPU HDR page. */
+                if(gpuPresented)memset(frame.hdrRgb+at*3u,0,count*3u*sizeof(float));
+            }
+        }
+        /* Panel texels are composited on the fixed source grid. They are
+         * outside the temporal resolve and must use the unjittered camera. */
+        Dm1ModernCamera panelCamera=camera;
+        panelCamera.jitterX=panelCamera.jitterY=0.0f;
+        panelCamera.previousJitterX=panelCamera.previousJitterY=0.0f;
+        if(doorSliceCount && dm1_modern_scene_overlay_panel_preview(&scene,&panelCamera,doorSlices,doorSliceCount,&frame)){
+            /* Tone-map only the panel bounds. The source writer and material
+             * IDs below prevent transparent or unrelated samples being used. */
+            doorPresented=1;
+            for(int part=0;part<doorSliceCount && doorPresented;part++){
+                const Dm1ModernPanelSlice *b=&doorSlices[part];
+                for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
+                    size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
+                    Dm1ModernFrame row=frame;
+                    row.width=b->width*SCALE;row.height=1;row.hdrRgb=frame.hdrRgb+at*3u;
+                    if(!dm1_modern_tonemap_rgba8(&row,doorViewport+at*4u,W*4,1.0f)){
+                        doorPresented=0;break;
+                    }
+                }
+            }
+        }
+    }
+    if(!progressive_hud(indexed,rgba,scale,1))return 0;
+    const int repeat=scale/2;
+    progressive_source_epx(sourceEpx,owner,indexed);
+    static uint8_t runEnd[SOURCE_W*SOURCE_H];
+    uint32_t packedPalette[256];
+    for(int i=0;i<256;i++){
+        uint8_t color[4]={palette[i][0],palette[i][1],palette[i][2],255u};
+        memcpy(&packedPalette[i],color,sizeof(color));
+    }
+    for(int y=0;y<SOURCE_H;y++){
+        size_t row=(size_t)y*SOURCE_W;
+        for(int x=SOURCE_W-1;x>=0;x--){
+            size_t src=row+(unsigned)x;
+            int owned=owner[src] || (openFrame && frameOwners[src]) ||
+                (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
+                (itemWriters[src] && itemBound[itemWriters[src]-1u]);
+            if(floorMarks && (floorSensor.forward==3 || floorSensor.plateWriters) && floorMarks[src])owned=0;
+            if(creatures && floorSensor.spellWriters && floorSensor.spellWriters[src]){
+                /* Keep C10 transparent and copy every surviving spell
+                 * sample exactly, including edges near the old robe. */
+                uint8_t *p=sourceEpx+4*row+2*x;
+                p[0]=p[1]=p[2*SOURCE_W]=p[2*SOURCE_W+1]=indexed[(y+VIEW_Y)*320+x];
+                owned=0;
+            }
+            sourceKind[src]=(doorPresented && doorWriters[src])?2u:owned?1u:0u;
+            runEnd[src]=(uint8_t)((x+1<SOURCE_W &&
+                sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);
+        }
+    }
+    /* Sample the nearest scene pixel at each output pixel center. Because
+     * both scales are integral, no tap ever crosses a PC34 owner boundary.
+     * Keep the original contiguous copies when running at full resolution. */
+    uint16_t sourceX[SOURCE_W*12];
+    uint8_t expanded[SOURCE_W*12*4];
+    int lastRow=-1;
+    /* At 2:1, each scene sample covers exactly two canvas columns.
+     * Door fallback samples the expanded row at individual canvas pixels. */
+    const int doubleScene=!doorPresented && scale==2*sceneScale;
+    if(sceneScale!=scale && !doubleScene)for(int x=0;x<W;x++)
+        sourceX[x]=(uint16_t)(((2*x+1)*sceneScale)/(2*SCALE));
+    for(int y=0;y<H;y++){
+        uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
+        /* Adaptive scaling often repeats the complete output row. Ownership
+         * and EPX are constant within these rows. Door overlays can vary at
+         * canvas resolution, so keep their per-pixel composition unchanged. */
+        if(!doorPresented && dm1_modern_dynamic_scale_reuses_row(y,SCALE,sceneScale)){
+            memcpy(dst,dst-(size_t)OUT_W*4u,(size_t)W*4u);
+            continue;
+        }
+        const uint8_t *sceneRow;
+        if(doubleScene){
+            sceneRow=viewport+(size_t)(y/2)*SOURCE_W*sceneScale*4u;
+        }else if(sceneScale!=scale){
+            int sy=((2*y+1)*sceneScale)/(2*SCALE);
+            if(sy!=lastRow){
+                const uint8_t *src=viewport+(size_t)sy*SOURCE_W*sceneScale*4u;
+                for(int x=0;x<W;x++)memcpy(expanded+x*4,src+sourceX[x]*4,4);
+                lastRow=sy;
+            }
+            sceneRow=expanded;
+        }else{
+            sceneRow=viewport+(size_t)y*W*4u;
+        }
+        size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;
+        const uint8_t *epx=sourceEpx+(size_t)(y/repeat)*SOURCE_W*2u;
+        size_t row=(size_t)y*W;
+        for(int sx=0;sx<SOURCE_W;){
+            size_t src=sourceRow+(unsigned)sx;
+            uint8_t *pixel=dst+(size_t)sx*SCALE*4u;
+            int end=runEnd[src];
+            if(sourceKind[src]==1u){
+                if(doubleScene)
+                    progressive_double_run(pixel,sceneRow+(size_t)sx*sceneScale*4u,
+                                           (end-sx)*sceneScale);
+                else
+                    memcpy(pixel,sceneRow+(size_t)sx*SCALE*4u,(size_t)(end-sx)*SCALE*4u);
+            }else if(sourceKind[src]==2u){
+                for(int x=sx;x<end;x++)for(int k=0;k<SCALE;k++){
+                    size_t pos=row+(unsigned)x*SCALE+(unsigned)k;
+                    size_t offset=(size_t)(x-sx)*SCALE+(unsigned)k;
+                    uint8_t *out=pixel+offset*4u;
+                    if(ids[pos]==15u)memcpy(out,doorViewport+pos*4u,4u);
+                    else if(owner[sourceRow+(unsigned)x] ||
+                       (creatureWriters[sourceRow+(unsigned)x] &&
+                        creatureBound[creatureWriters[sourceRow+(unsigned)x]-1u]) ||
+                       (itemWriters[sourceRow+(unsigned)x] &&
+                        itemBound[itemWriters[sourceRow+(unsigned)x]-1u]))
+                        memcpy(out,sceneRow+(pos-row)*4u,4u);
+                    else{
+                        uint32_t color=packedPalette[epx[x*2+(k>=repeat)]];
+                        memcpy(out,&color,4u);
+                    }
+                }
+            }else{
+                for(int x=sx;x<end;x++){
+                    uint32_t left=packedPalette[epx[x*2]];
+                    uint32_t right=packedPalette[epx[x*2+1]];
+                    for(int k=0;k<repeat;k++){
+                        memcpy(dst+((size_t)x*SCALE+k)*4u,&left,4u);
+                        memcpy(dst+((size_t)x*SCALE+repeat+k)*4u,&right,4u);
+                    }
+                }
+            }
+            sx=end;
+        }
+    }
+    /* Preserve native ornament samples unless the authenticated mesh
+     * actually won at the same scene sample used for canvas scaling. */
+    if(patch.ids && !doorSliceCount && (patch.valid || frame.materialId)){
+        for(int y=0;y<G358_HEIGHT;y++)for(int x=0;x<G358_WIDTH;x++){
+            if(!floorSensor.wallPixels[y*G358_WIDTH+x])continue;
+            for(int j=0;j<SCALE;j++)for(int k=0;k<SCALE;k++){
+                int sy=y*sceneScale+((2*j+1)*sceneScale)/(2*SCALE);
+                int sx=x*sceneScale+((2*k+1)*sceneScale)/(2*SCALE);
+                int src=(sy+patch.y)*SOURCE_W*sceneScale+sx+patch.x;
+                unsigned material=patch.valid?patch.ids[sy*patch.width+sx]:frame.materialId[src];
+                if(material!=scene.primitives[0].materialId)continue;
+                int dst=((floorSensor.wallY+y+VIEW_Y)*SCALE+j)*OUT_W+
+                         (floorSensor.wallX+x)*SCALE+k;
+                memcpy(rgba+dst*4,viewport+src*4,4);
+            }
+        }
+    }
+    if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
+        if(creatureBound[i])*drawMask|=UINT64_C(1)<<i;
+    if(itemMask)for(unsigned i=0;i<64;i++)
+        if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
+    if(panelBound)*panelBound=doorPresented;
+    if(cursorModel)progressive_cursor(cursorModel,rgba,scale,
+        cursorLeft,cursorTop,cursorWidth,cursorHeight);
+    (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
+    return 1;
+}
+
+int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const uint8_t *indexed)
+{
+    static uint8_t restored[320*200];
+    int x,y,w,h;
+    unsigned type,subtype;
+    return view&&indexed&&dm1_modern_scene_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"))&&
+        M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,&x,&y,&w,&h,&type,&subtype)&&
+        dm1_modern_item_import_checked(type,subtype)!=NULL;
+}
+
+int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale)
+{
+    int ok=progressive_compose(view,indexed,rgba,capacity,canvasScale,sceneScale,NULL,NULL,NULL,1);
+    if(!ok)M11_Dm1ModernProgressiveResetTemporal();
+    return ok;
+}
+
+int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,uint64_t *drawMask,
+    uint64_t *itemMask,int *panelBound)
+{
+    M11_Dm1ModernProgressiveResetTemporal();
+    return progressive_compose(view,indexed,rgba,capacity,scale,scale,drawMask,itemMask,panelBound,0);
+}
+
+int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask,
+    uint64_t *itemMask,int *panelBound)
+{
+    return M11_Dm1ModernProgressiveComposeAtScale(view,indexed,rgba,capacity,4,
+                                                 drawMask,itemMask,panelBound);
+}
+
+int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
+    uint64_t *itemMask)
+{
+    return M11_Dm1ModernProgressiveComposeWithPanels(
+        view,indexed,rgba,capacity,creatureMask,itemMask,NULL);
+}
+
+int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask)
+{
+    return M11_Dm1ModernProgressiveComposeWithObjects(
+        view,indexed,rgba,capacity,drawMask,NULL);
+}
+
+int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity)
+{
+    return M11_Dm1ModernProgressiveComposeWithCreatures(
+        view,indexed,rgba,capacity,NULL);
+}

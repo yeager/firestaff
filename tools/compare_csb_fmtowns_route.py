@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Compare a private, pose-confirmed series of F31 viewport captures."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import struct
+import sys
+
+from PIL import Image
+
+sys.dont_write_bytecode = True
+from compare_csb_fmtowns_viewport import capture_origin, compare_viewport, dungeon_palette
+
+
+def read_pose(path, offset):
+    """Read the three little-endian source words in direction, X, Y order."""
+    if type(offset) is not int or offset < 0:
+        raise ValueError("memory offset must be a nonnegative integer")
+    with path.open("rb") as memory:
+        memory.seek(offset)
+        words = memory.read(6)
+    if len(words) != 6:
+        raise ValueError("memory dump is too short for the pose")
+    direction, x, y = struct.unpack("<HHH", words)
+    if direction > 3 or x > 31 or y > 31:
+        raise ValueError("memory dump contains an invalid pose")
+    return x, y, direction
+
+
+def read_tsugaru_palettes(path, page):
+    """Read the selected 16-color page from each consecutive DUMP PALETTE."""
+    if type(page) is not int or page not in (0, 1):
+        raise ValueError("palette page must be 0 or 1")
+    text = path.read_text(encoding="utf-8", errors="replace")
+    blocks = re.findall(r"^16-Color Palette\r?\nPage0:([^\r\n]*)\r?\nPage1:([^\r\n]*)",
+                        text, re.MULTILINE)
+    if not blocks:
+        raise ValueError("no complete Tsugaru 16-color palette dumps found")
+    palettes = []
+    for block in blocks:
+        pages = []
+        for line in block:
+            colors = line.split()
+            if len(colors) != 16 or any(not re.fullmatch(r"[0-9A-Fa-f]{6}", c) for c in colors):
+                raise ValueError("invalid Tsugaru 16-color palette")
+            pages.append([tuple(bytes.fromhex(c)) for c in colors])
+        palettes.append(pages[page])
+    return palettes
+
+
+def compare_route(manifest_path):
+    """Return per-frame counts after checking each declared pose against RAM."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    edition = manifest["edition"]
+    if edition not in ("f31e", "f31j"):
+        raise ValueError("edition must be f31e or f31j")
+    scale = manifest.get("scale", 2)
+    if type(scale) is not int or scale < 1:
+        raise ValueError("scale must be a positive integer")
+    light = manifest.get("light", 0)
+    if type(light) is not int or light not in range(6):
+        raise ValueError("light must be in the range 0..5")
+    frames = manifest["frames"]
+    if not isinstance(frames, list) or not frames:
+        raise ValueError("frames must be a nonempty list")
+    root = manifest_path.parent
+    palette = dungeon_palette((root / manifest["executable"]).read_bytes(), light)
+    if ("palette_log" in manifest) != ("palette_page" in manifest):
+        raise ValueError("palette_log and palette_page must be supplied together")
+    palettes = (read_tsugaru_palettes(root / manifest["palette_log"], manifest["palette_page"])
+                if "palette_log" in manifest else None)
+    if palettes is not None and len(palettes) != len(frames):
+        raise ValueError("palette dump count must match the frame count")
+    offset = manifest["memory_offset"]
+    results = []
+    for index, frame in enumerate(frames):
+        pose = frame["pose"]
+        if (not isinstance(pose, list) or len(pose) != 3 or
+                any(type(value) is not int for value in pose)):
+            raise ValueError("pose must contain integer X, Y and direction")
+        actual = read_pose(root / frame["memory"], offset)
+        if tuple(pose) != actual:
+            raise ValueError(f"pose mismatch: declared {pose}, memory {actual}")
+        indices = (root / frame["indexed"]).read_bytes()
+        if palettes is None and light == 3 and 7 in indices:
+            raise ValueError("LIGHT3 leaves register 7 undefined")
+        with Image.open(root / frame["capture"]) as image:
+            differences, nonuniform = compare_viewport(
+                indices, palettes[index] if palettes is not None else palette,
+                image, capture_origin(edition, scale), scale)
+        results.append((actual, len(differences), nonuniform))
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path, help="private JSON route manifest")
+    args = parser.parse_args()
+    try:
+        results = compare_route(args.manifest)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"Invalid route: {exc}", file=sys.stderr)
+        return 2
+    for index, (pose, different, nonuniform) in enumerate(results):
+        print(f"{index}: {pose} different={different} nonuniform={nonuniform}")
+    total = sum(different for _, different, _ in results)
+    print(f"Frames: {len(results)}  Different: {total}/{len(results) * 224 * 136}")
+    return int(total != 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

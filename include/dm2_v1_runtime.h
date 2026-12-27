@@ -155,7 +155,27 @@ typedef struct {
     int16_t first_item;
     uint16_t heroflag;
     uint8_t hand_cooldown[3];
+    int16_t damage_suffered;
+    /* Source v1e0bb0 is separate from the displayed wound. */
+    int16_t pending_damage;
 } DM2_V1_RuntimeSourceHeroStateReceipt;
+
+/* Most recent committed SKW_PLAYER_DEFEATED transaction. Empty inventory
+ * slots are omitted while drop_slots preserves table1d69b0 order. */
+typedef struct {
+    int valid;
+    uint8_t hero_index;
+    uint8_t drop_count;
+    uint8_t drop_slots[30];
+    uint16_t drop_records[30];
+    uint16_t death_record;
+    int16_t map;
+    int16_t x;
+    int16_t y;
+    int16_t leader_before;
+    int16_t leader_after;
+    uint8_t all_dead;
+} DM2_V1_RuntimeDefeatReceipt;
 
 /* Read-only result of the most recent type-0x32 ornate sound request.
  * Queue admission and audio playback are distinct from source timer entry. */
@@ -179,6 +199,13 @@ typedef struct {
     int play_requested;
     int play_processed;
 } DM2_V1_RuntimeOrnateSoundReceipt;
+
+/* Read-only active map and delayed-sound admission maps. */
+typedef struct {
+    int16_t current_map;
+    int16_t audible_map;
+    int16_t alternate_map;
+} DM2_V1_RuntimeSoundMapReceipt;
 
 /* Read-only inputs to SKW_24a5_1532's inventory-eye skill panel. */
 typedef struct {
@@ -635,8 +662,69 @@ void dm2_v1_runtime_note_startup_frame_consumption(
     int title_gdat_blits, int menu_gdat_blits);
 int dm2_v1_runtime_last_frame_ownership(
     DM2_V1_RuntimeFrameOwnershipReceipt *out_receipt);
+
+/* Owned copy of the successful creature blits for one accepted frame. */
+typedef struct {
+    uint64_t generation;
+    int count;
+    int map, x, y, direction;
+    DM2_V1_CreatureAssetBlit blits[DM2_MAX_CREATURES_PER_SQ];
+} DM2_V1_RuntimeCreatureBlits;
+
+int dm2_v1_runtime_last_creature_blits(DM2_V1_RuntimeCreatureBlits *out);
 int dm2_v1_runtime_last_m11_frame_receipt(
     DM2_V1_ViewportM11FrameReceipt *out_receipt);
+/* Copy one panel command from the last consumed M11 door plan. The caller
+ * owns the returned allocation. Only command.pixels points into this copy;
+ * raw GDAT material_source_bytes is cleared, so this is not a V1 draw plan.
+ * Call in the same render transaction, before the next runtime frame. */
+typedef struct DM2_V1_RuntimeDoorPanelCopy {
+    uint32_t frame_door_plan_hash;
+    uint32_t frame_map_load_token;
+    size_t pixel_count;
+    DM2_V1_GdatDoorOverlayM11Command command;
+    uint8_t pixels[];
+} DM2_V1_RuntimeDoorPanelCopy;
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index);
+/* Copy any consumed door overlay command in the same accepted frame. */
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_overlay_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index);
+void dm2_v1_runtime_free_door_panel_copy(
+    DM2_V1_RuntimeDoorPanelCopy *copy);
+/* Copy a wall panel only when its cell was consumed by the expected accepted
+ * M11 frame. The copy owns its decoded pixels; source GDAT bytes are cleared.
+ * Source crop, destination rectangle and mirror state remain frame evidence,
+ * not a proven 3D UV mapping. */
+typedef struct DM2_V1_RuntimeWallPanelCopy {
+    uint32_t frame_wall_plan_hash;
+    uint32_t frame_map_load_token;
+    size_t pixel_count;
+    DM2_V1_GdatWallM11Command command;
+    uint8_t pixels[];
+} DM2_V1_RuntimeWallPanelCopy;
+DM2_V1_RuntimeWallPanelCopy *
+dm2_v1_runtime_copy_last_wall_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell);
+void dm2_v1_runtime_free_wall_panel_copy(
+    DM2_V1_RuntimeWallPanelCopy *copy);
+/* Validate the selected panel against the current accepted frame without
+ * allocating or returning borrowed source pixels. The command keeps its
+ * source metadata and local palette, with both data pointers cleared. */
+typedef struct DM2_V1_RuntimeWallPanelIdentity {
+    uint64_t frame_generation;
+    uint32_t frame_wall_plan_hash, frame_map_load_token, frame_palette_hash;
+    size_t pixel_count;
+    DM2_V1_GdatWallM11Command command;
+} DM2_V1_RuntimeWallPanelIdentity;
+int dm2_v1_runtime_last_wall_panel_identity(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell, DM2_V1_RuntimeWallPanelIdentity *out);
 /* Read the current source-derived c_light receipt before the next frame
  * refresh. Intended for transaction checks and debug evidence. */
 int dm2_v1_runtime_current_c_light_receipt(
@@ -1462,6 +1550,9 @@ int dm2_v1_runtime_last_fallback_hud_portrait_count(void);
 int dm2_v1_runtime_get_party_x(void);
 int dm2_v1_runtime_get_party_y(void);
 int dm2_v1_runtime_get_party_dir(void);
+/* Coherent live pose for read-only V2 scene capture. Returns zero before
+ * GAME_LOAD or if the runtime and game-state map owners disagree. */
+int dm2_v1_runtime_get_party_pose(int *map, int *x, int *y, int *dir);
 int dm2_v1_runtime_get_weather(void);
 int dm2_v1_runtime_get_weather_intensity(void);
 int dm2_v1_runtime_last_timer_post_load_receipt(
@@ -1541,6 +1632,14 @@ int dm2_v1_runtime_update_weather_frame(
  * intentionally absent from production builds; the fixture runtime variant is
  * linked only by test_dm2_v1_runtime_weather_frame_slot. */
 #if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+typedef struct {
+    int resolved, pending, injury, hp_before, hp_after, body_before, body_after;
+    int sleeping_after, timer_after, pending_after, injury_after, armor_word;
+} DM2_V1_WoundRuntimeTestReceipt;
+int dm2_v1_runtime_test_live_wound(int hero_index, int16_t damage,
+    uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out);
+int dm2_v1_runtime_test_wound(int16_t damage, uint16_t body_mask,
+    int16_t damage_type, int sleeping, DM2_V1_WoundRuntimeTestReceipt *out);
 struct DM2_V1_UpdateWeatherState;
 int dm2_v1_runtime_set_weather_chain_state_for_test(
     const struct DM2_V1_UpdateWeatherState *state);
@@ -1826,6 +1925,8 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void);
 uint32_t dm2_v1_runtime_mouth_sound_request_count(void);
 int dm2_v1_runtime_last_ornate_sound_receipt(
     DM2_V1_RuntimeOrnateSoundReceipt *out_receipt);
+int dm2_v1_runtime_sound_map_receipt(
+    DM2_V1_RuntimeSoundMapReceipt *out_receipt);
 /* Source UI event 142/143 (SLEEP/WAKE). This state is owned by the DM2
  * runtime input boundary and is consumed only by source HUD overlay logic. */
 int dm2_v1_runtime_is_sleeping(void);
@@ -1914,6 +2015,18 @@ int dm2_v1_runtime_get_source_leader_champion_index(void);
  * inventory name. The event index is independent of dirty hero flags. */
 int dm2_v1_runtime_get_inventory_name_source_state(
     int *out_event_hero, int *out_next_champion);
+/* Opcode 13 ORs the source CHARSHEET mask for the selected hero and
+ * returns its index, or -1 when no sheet owns the update. */
+int dm2_v1_runtime_add_charsheet_option_bits(uint8_t mask);
+/* Return the event bits plus the sound-mode-derived bit 0x10. */
+int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask);
+/* SKWINDOS R_5BFB: the two sound-dialog selections are independent. */
+int dm2_v1_runtime_get_sound_modes(uint8_t *a, uint8_t *b);
+int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value);
+/* Diagnostic for the most recent effects-level confirmation request.
+ * queued is -1 when the source queue rejected the request, 0 when no
+ * queue was available, and 1 when accepted. played reports backend acceptance. */
+int dm2_v1_runtime_get_sound_option_feedback(int *queued, int *played);
 /* Select the living champion at a source-relative formation position as leader. */
 int dm2_v1_runtime_select_leader_at_position(int relative_position);
 /* SKProject DRAW_PLAYER status selection. A negative index closes the
@@ -1999,6 +2112,10 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
                                                int16_t *out_timeridx,
                                                uint16_t *out_heroflag,
                                                int16_t *out_cur_hp);
+/* Read the unique live 0x0C timer owned by c_hero::timeridx. */
+int dm2_v1_runtime_get_damage_timer(uint8_t champion,
+                                    uint16_t *out_source_slot,
+                                    DM2_V1_SourceTimer *out_timer);
 /* Live source type-0x4b timer receipt for potion-cure postconditions. */
 int dm2_v1_runtime_get_poison_timer_summary(uint8_t champion,
                                             uint16_t *out_count,
@@ -2016,6 +2133,8 @@ int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
                                      DM2_V1_SourceTimer *out_timer);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
+int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt);
+int dm2_v1_runtime_all_heroes_defeated(void);
 /* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs
  * 0..19 map to source skill[5][4] without rounding to display levels. */
 int dm2_v1_runtime_get_source_hero_skill_exp(

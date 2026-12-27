@@ -76,8 +76,22 @@ static int dm1m4_bow_mirror_route(M11_GameViewState *s,unsigned char *fb)
  if(!bow){
   M4_REQUIRE(dm1m4_walk(s,4,0,13,1)&&dm1m4_walk(s,4,2,13,0)&&dm1m4_stairs(s,3,7,12,3)&&dm1m4_reach_map3(s,fb,6,12,0),"real upper shortcut reaches the actual south-facing wall actuator");
   M4_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&chain_has(s,3,6,11,0x8e1c)&&dm1g3_sensor(s,540,0xfffe,0x0002,0xb0e0,0x6140)&&dm1m3_square(s,5,12)==0xc0,"native empty-hand button540 and closed fakewall retain original source bytes");
-  M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
-  M4_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&s->world.gameTick==t+1,"actual rendered ornament receives F0372/F0275 hit and ends one source phase");
+  M11_GameView_Draw(s,fb,320,200);uint32_t t=s->world.gameTick;
+  int mx=0,my=0,elem=0,ord=0,portrait=0,inscription=0,floorOrd=0;
+  DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
+  M4_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,&portrait,&inscription,&floorOrd)&&
+   mx==6&&my==11&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&
+   s->ornamentCacheLoaded[3]&&s->dm1PcWallOrnamentLayoutStatus>0,
+   "native front-wall ornament metadata owns the original button click");
+  int global=s->wallOrnamentIndices[3][ord-1];
+  int set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
+  M4_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),
+   "original map ornament resolves to its PC34 F0791 graphic and coordinate set");
+  const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
+  M4_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(
+   s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone)&&
+   dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2)&&
+   s->world.gameTick==t+1,"actual F0791 ornament receives F0372/F0275 click and ends one source phase");
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==5&&e->mapY==12&&e->aux0==7&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+1;}
   M4_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&(dm1m3_square(s,5,12)&4)&&dm1wt_poison(s),"real C07 at T+1 opens the original shortcut before crossing");
   static const int way[][3]={{0,12,0},{0,10,1},{1,10,0},{1,9,1},{5,9,2},{5,10,1},{8,10,0},{8,9,1},{10,9,0}};

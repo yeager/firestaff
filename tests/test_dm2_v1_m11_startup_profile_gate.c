@@ -1620,6 +1620,88 @@ static void expect_true(int condition, const char* message) {
     }
 }
 
+/* Compare the live frame against the mounted DOS GDAT damage picture. The
+ * button string can overwrite its center, so count only source icon pixels
+ * outside the single-digit text placement. */
+static int dm2_test_damage_icon_matches(
+    const DM2_V1_BootProfile *profile, const uint8_t *frame, int actor,
+    int *out_matched, int *out_total)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_InterfaceRect icon_rect, text_rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16], *pixels;
+    uint32_t palette_hash = 0;
+    int width = 0, height = 0, matched = 0, total = 0;
+    int16_t source_x = 0, source_y = 0;
+    if (!loader || !frame || !out_matched || !out_total ||
+        !dm2_v1_asset_load_image_local_palette(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, 3,
+            palette, &palette_hash) || !palette_hash) return 0;
+    pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, 3,
+        &width, &height, &format);
+    if (!pixels) return 0;
+    if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+        !dm2_v1_boot_query_blit_rect_details(profile,
+            (uint16_t)(0xb1 + actor), width, height, &icon_rect,
+            &source_x, &source_y) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+            (uint16_t)(0xb1 + actor), 5, 5, &text_rect) ||
+        source_x < 0 || source_y < 0 || icon_rect.x < 0 || icon_rect.y < 0 ||
+        icon_rect.x + icon_rect.w > 320 || icon_rect.y + icon_rect.h > 200 ||
+        source_x + icon_rect.w > width || source_y + icon_rect.h > height) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < icon_rect.h; ++y)
+        for (int x = 0; x < icon_rect.w; ++x) {
+            int dx = icon_rect.x + x, dy = icon_rect.y + y;
+            uint8_t source = pixels[(source_y + y) * width + source_x + x];
+            if (source == 10u || source >= 16u ||
+                (dx >= text_rect.x && dx < text_rect.x + text_rect.w &&
+                 dy >= text_rect.y && dy < text_rect.y + 6)) continue;
+            ++total;
+            matched += frame[dy * 320 + dx] == palette[source];
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    *out_matched = matched;
+    *out_total = total;
+    return total > 0;
+}
+
+static int dm2_test_damage_digit_one_matches(
+    DM2_V1_BootProfile *profile, const uint8_t *frame,
+    int actor, uint8_t *out_foreground)
+{
+    const uint8_t *font_rows = NULL;
+    DM2_V1_InterfaceRect rect;
+    uint32_t font_hash = 0;
+    uint8_t foreground = 0;
+    int on_count = 0, off_count = 0, has_foreground = 0;
+    if (!profile || !frame || !out_foreground ||
+        !dm2_v1_boot_interface_font_table(profile, &font_rows, &font_hash) ||
+        !font_rows || !font_hash ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+            (uint16_t)(0xb1 + actor), 5, 5, &rect)) return 0;
+    for (int row = 0; row < 6; ++row)
+        for (int col = 0; col < 5; ++col) {
+            uint8_t pixel = frame[(rect.y + row) * 320 + rect.x + col];
+            if (font_rows[row * 128 + '1'] & (0x10u >> col)) {
+                if (!has_foreground) {
+                    foreground = pixel;
+                    has_foreground = 1;
+                }
+                if (pixel != foreground) return 0;
+                ++on_count;
+            } else if (has_foreground && pixel != foreground) {
+                ++off_count;
+            }
+        }
+    *out_foreground = foreground;
+    return on_count >= 5 && off_count > 0;
+}
+
 typedef struct {
     int gdat_count;
     int fill_count;
@@ -6540,6 +6622,8 @@ int main(void) {
                                         &resurrection_candidate.record_pools,
                                         party_cloud);
                                 int16_t damage_before =
+                                    resurrection_candidate.source_pending_hero_damage[0];
+                                int16_t displayed_before =
                                     resurrection_candidate.party.hero[0].damagesuffered;
                                 int party_fixture_ready =
                                     party_cloud >= 0 && party_cloud_bytes != NULL &&
@@ -6581,8 +6665,10 @@ int main(void) {
                                         cloud_process.cloud.deallocated &&
                                         cloud_process.cloud.party_damage > 0 &&
                                         cloud_process.cloud.party_wounded_mask != 0 &&
-                                        resurrection_candidate.party.hero[0].damagesuffered >
+                                        resurrection_candidate.source_pending_hero_damage[0] >
                                             damage_before &&
+                                        resurrection_candidate.party.hero[0].damagesuffered ==
+                                            displayed_before &&
                                         (resurrection_candidate.party.hero[0].heroflag &
                                             0x0800u) != 0,
                                         "DM2 candidate applies ordinary cloud strength to the party owner");
@@ -6798,7 +6884,8 @@ int main(void) {
                             poison_timer_receipt.poison.poisoned_before == 2 &&
                             poison_timer_receipt.poison.poisoned_after == 2 &&
                             poison_timer_receipt.poison.requeued &&
-                            poison_candidate.party.hero[0].damagesuffered == 1 &&
+                            poison_candidate.source_pending_hero_damage[0] == 1 &&
+                            poison_candidate.party.hero[0].damagesuffered == 0 &&
                             (poison_candidate.party.hero[0].heroflag & 0x2800) == 0x2800 &&
                             poison_candidate.timer_queue.num_timers == 1 &&
                             !profile->source_game_load_session_ready,
@@ -9449,6 +9536,9 @@ int main(void) {
         int commit_map = -1;
         uint8_t commit_dir = 0u;
         uint8_t commit_framebuffer[320 * 200];
+        int damage_icon_active_matches = -1;
+        int damage_icon_active_total = 0;
+        uint8_t damage_digit_foreground = 0;
         DM2_V1_ProceedTimersReceipt commit_tick_receipt;
         DM2_V1_BootRuntimeRenderReceipt commit_render_receipt;
         DM2_V1_ViewportM11FrameReceipt commit_frame_receipt;
@@ -9490,6 +9580,7 @@ int main(void) {
         DM2_V1_RuntimeSourceHeroStateReceipt poison_before;
         DM2_V1_RuntimeSourceHeroStateReceipt poison_after;
         int poison_actor = 0;
+        int16_t poison_damage_slot = -1;
         DM2_V1_SourceTimer ench_flag_timer;
         DM2_V1_RuntimeSourceHeroStateReceipt ench_flag_after;
         DM2_V1_SourceTimer light_timer;
@@ -10313,17 +10404,62 @@ int main(void) {
                                 DM2_V1_SOURCE_TIMER_OK,
                         "DM2 admits source 0x4B POISON after GAME_LOAD commit");
             dm2_v1_runtime_tick();
-            expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
+            {
+                DM2_V1_SourceTimer damage_timer;
+                uint16_t damage_source_slot = UINT16_MAX;
+                int16_t damage_timeridx = -1;
+                memset(&damage_timer, 0, sizeof(damage_timer));
+                expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
                             &commit_tick_receipt) == 1 &&
                             commit_tick_receipt.type_tally[
                                 DM2_V1_TIMER_POISON] > 0 &&
                             commit_tick_receipt.handler_rejected_count == 0 &&
                             dm2_v1_runtime_get_source_hero_state(
                                 (uint8_t)poison_actor, &poison_after) == 1 &&
-                            poison_after.cur_hp == poison_before.cur_hp &&
+                            poison_after.cur_hp == poison_before.cur_hp - 1 &&
+                            poison_after.damage_suffered == 1 &&
+                            dm2_v1_runtime_get_source_hero_timer_state(
+                                (uint8_t)poison_actor, &damage_timeridx,
+                                NULL, NULL) == 1 &&
+                            damage_timeridx >= 0 &&
+                            dm2_v1_runtime_get_damage_timer(
+                                (uint8_t)poison_actor,
+                                &damage_source_slot, &damage_timer) == 1 &&
+                            damage_source_slot == (uint16_t)damage_timeridx &&
+                            damage_timer.actor == (uint8_t)poison_actor &&
+                            (damage_timer.ticks_and_map &
+                                DM2_V1_SOURCE_TIMER_TICK_MASK) ==
+                                (uint32_t)dm2_v1_runtime_get_tick_count() + 5u &&
                             poison_after.heroflag ==
                                 (uint16_t)(poison_before.heroflag | 0x2800u),
-                        "DM2 applies source 0x4B POISON wound semantics to the committed c_hero");
+                        "DM2 applies poison pending damage to HP and schedules the source 0x0C indicator timer");
+                poison_damage_slot = damage_timeridx;
+            }
+            {
+                int matched = 0, total = 0;
+                memset(commit_framebuffer, 0, sizeof(commit_framebuffer));
+                memset(&commit_render_receipt, 0, sizeof(commit_render_receipt));
+                expect_true(dm2_v1_boot_runtime_render_frame(
+                                commit_profile, commit_framebuffer,
+                                320, 320, 200, NULL, NULL,
+                                &commit_render_receipt) == 1 &&
+                            commit_render_receipt.render_result == 0 &&
+                            dm2_test_damage_icon_matches(commit_profile,
+                                commit_framebuffer, poison_actor,
+                                &matched, &total) && total >= 8 &&
+                            matched == total &&
+                            dm2_test_damage_digit_one_matches(commit_profile,
+                                commit_framebuffer, poison_actor,
+                                &damage_digit_foreground),
+                            "DM2 renders the mounted DOS damage icon and one-digit RAW7 number during the live 0x0C timer");
+                damage_icon_active_matches = matched;
+                damage_icon_active_total = total;
+            }
+            poison_timer.ticks_and_map = 14u |
+                ((uint32_t)(uint8_t)commit_map << 24);
+            expect_true(dm2_v1_runtime_enqueue_source_timer(
+                            &poison_timer, 12u) == DM2_V1_SOURCE_TIMER_OK,
+                        "DM2 admits a second source poison wound before indicator expiry");
             memset(&ench_flag_timer, 0, sizeof(ench_flag_timer));
             ench_flag_timer.ticks_and_map = 14u |
                 ((uint32_t)(uint8_t)commit_map << 24);
@@ -10342,6 +10478,29 @@ int main(void) {
                                 (uint8_t)poison_actor, &ench_flag_after) == 1 &&
                             (ench_flag_after.heroflag & 0x4000u) != 0u,
                         "DM2 applies source 0x47 HERO_ENCH_FLAG to the committed c_hero");
+            {
+                DM2_V1_SourceTimer refreshed;
+                uint16_t source_slot = UINT16_MAX;
+                int16_t timeridx = -1;
+                DM2_V1_RuntimeSourceHeroStateReceipt wounded;
+                memset(&refreshed, 0, sizeof(refreshed));
+                expect_true(poison_damage_slot >= 0 &&
+                            dm2_v1_runtime_get_source_hero_state(
+                                (uint8_t)poison_actor, &wounded) == 1 &&
+                            wounded.cur_hp == poison_before.cur_hp - 2 &&
+                            dm2_v1_runtime_get_source_hero_timer_state(
+                                (uint8_t)poison_actor, &timeridx,
+                                NULL, NULL) == 1 &&
+                            timeridx == poison_damage_slot &&
+                            dm2_v1_runtime_get_damage_timer(
+                                (uint8_t)poison_actor, &source_slot,
+                                &refreshed) == 1 &&
+                            source_slot == (uint16_t)poison_damage_slot &&
+                            (refreshed.ticks_and_map &
+                                DM2_V1_SOURCE_TIMER_TICK_MASK) ==
+                                (uint32_t)dm2_v1_runtime_get_tick_count() + 5u,
+                        "DM2 refreshes the same source 0x0C slot after a second poison wound");
+            }
             for (int cloud_tick = 0; cloud_tick < 1; ++cloud_tick)
                 dm2_v1_runtime_tick();
             expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
@@ -10379,6 +10538,42 @@ int main(void) {
                             commit_frame_receipt.valid &&
                             commit_frame_receipt.m11_consume_frame,
                         "DM2 produces the first source-owned runtime frame after the committed tick");
+            dm2_v1_runtime_tick();
+            dm2_v1_runtime_tick();
+            expect_true(dm2_v1_runtime_get_damage_timer(
+                            (uint8_t)poison_actor, NULL,
+                            &poison_timer) == 1,
+                        "DM2 keeps refreshed damage indicator active on its former expiry tick");
+            dm2_v1_runtime_tick();
+            {
+                int16_t damage_timeridx = 0;
+                expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
+                                &commit_tick_receipt) == 1 &&
+                            commit_tick_receipt.type_tally[
+                                DM2_V1_TIMER_PROCESS_0C] > 0 &&
+                            dm2_v1_runtime_get_source_hero_timer_state(
+                                (uint8_t)poison_actor, &damage_timeridx,
+                                NULL, NULL) == 1 &&
+                            damage_timeridx == -1,
+                        "DM2 expires the poison damage indicator after five source ticks");
+            }
+            {
+                int matched = 0, total = 0;
+                memset(commit_framebuffer, 0, sizeof(commit_framebuffer));
+                memset(&commit_render_receipt, 0, sizeof(commit_render_receipt));
+                expect_true(dm2_v1_boot_runtime_render_frame(
+                                commit_profile, commit_framebuffer,
+                                320, 320, 200, NULL, NULL,
+                                &commit_render_receipt) == 1 &&
+                            commit_render_receipt.render_result == 0 &&
+                            dm2_test_damage_icon_matches(commit_profile,
+                                commit_framebuffer, poison_actor,
+                                &matched, &total) &&
+                            total == damage_icon_active_total &&
+                            damage_icon_active_matches == total &&
+                            matched < total,
+                            "DM2 removes the DOS damage icon after source 0x0C expiry");
+            }
         }
         M11_GameView_Shutdown(&commit_view);
     }

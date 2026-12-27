@@ -9,6 +9,7 @@
 
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_dungeon_square_structs_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -924,6 +925,7 @@ int dm1_v1_f0115_world_candidates_pc34(
     const struct DungeonMapDesc_Compat* map;
     unsigned short thing;
     int elementType;
+    unsigned char square;
     int routeThingCount = 0;
     int i;
 
@@ -940,8 +942,8 @@ int dm1_v1_f0115_world_candidates_pc34(
         !world->dungeon->tiles[mapIndex].squareData) {
         return 0;
     }
-    elementType = (world->dungeon->tiles[mapIndex].squareData[
-        mapX * (int)map->height + mapY] & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+    square = world->dungeon->tiles[mapIndex].squareData[mapX * (int)map->height + mapY];
+    elementType = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
 
     /* ReDMCSB DUNVIEW.C F0115:4547-4581, DUNGEON.C F0160/F0161:
      * enumerate only the compact SFT chain belonging to this square. */
@@ -959,7 +961,13 @@ int dm1_v1_f0115_world_candidates_pc34(
             sensorType = world->things->sensors[index].sensorType;
         }
 
+        /* DUNGEON.C F0172:2567-2613,2651-2682,2721. Only a wall
+         * (including a closed fake wall) can own a champion portrait.
+         * Corridor text is skipped before M550_FIRST_THING, even if its
+         * index occurs in the mirror catalog. Keep C127 controls intact. */
         if (type == THING_TYPE_TEXTSTRING && mirrorOrdinalLookup &&
+            (elementType == DUNGEON_ELEMENT_WALL ||
+             (elementType == DUNGEON_ELEMENT_FAKEWALL && !(square & DM1_FAKEWALL_OPEN))) &&
             world->things->textStrings && index >= 0 &&
             index < world->things->textStringCount) {
             mirrorOrdinal = mirrorOrdinalLookup(mirrorUser, index);

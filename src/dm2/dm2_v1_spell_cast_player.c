@@ -663,8 +663,8 @@ DM2_V1_SpellCastApplyReceipt dm2_v1_spell_cast_player_apply(
                 cast, champion_index, game_tick, map_id, party_x, party_y);
             if (t.type != 0u) {
                 DM2_V1_SourceTimerResult r;
-                a.timer_ticket = dm2_v1_source_timer_enqueue_ticketed(
-                    queue, &t, 0, &r);
+                r = dm2_v1_source_timer_enqueue_allocated(
+                    queue, &t, NULL, &a.timer_ticket);
                 if (a.timer_ticket != 0u) {
                     a.timer_enqueued = 1;
                     a.applied = 1;
@@ -688,8 +688,8 @@ DM2_V1_SpellCastApplyReceipt dm2_v1_spell_cast_player_apply(
             DM2_V1_SourceTimer t = dm2_cast_player_build_timer(
                 cast, champion_index, game_tick, map_id, party_x, party_y);
             DM2_V1_SourceTimerResult r;
-            a.timer_ticket = dm2_v1_source_timer_enqueue_ticketed(
-                queue, &t, 0, &r);
+            r = dm2_v1_source_timer_enqueue_allocated(
+                queue, &t, NULL, &a.timer_ticket);
             if (a.timer_ticket != 0u) {
                 a.timer_enqueued = 1;
                 a.applied = 1;

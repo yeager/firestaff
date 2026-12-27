@@ -253,6 +253,17 @@ static int dm1time_resource_trip(M11_GameViewState *s,unsigned char *fb)
  }
  TIME_REQUIRE(dm1time_screamer153_rations_recovered||recoveredFood>0,
   "actual Screamer food remains available for the return route");
+ if(extraApple) {
+  TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,8,26,0),"ordinary movement reaches the source-owned spare Screamer Slice floor");
+  unsigned short before=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,1,8,26);
+  TIME_REQUIRE(before!=THING_NONE&&before!=THING_ENDOFLIST&&THING_GET_TYPE(before)==THING_TYPE_JUNK&&
+   s->world.things->junks[THING_GET_INDEX(before)].type==33&&dm1cavern_owners(s,before)==1&&
+   M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)!=M11_GAME_INPUT_IGNORED&&
+   (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==(before&0x3fff)&&dm1gem_store(s,fb),
+   "ordinary floor pickup and inventory storage transfer one real spare Screamer Slice");
+  fprintf(stderr,"TIME_SPARE_SLICE thing%04x tick%u owners%d\n",before,s->world.gameTick,dm1cavern_owners(s,before));
+  TIME_REQUIRE(dm1time_map1_frontier_walk(s,fb,14,28,1),"ordinary return to the proven meal square retains the original normal-resource feeding target");
+ }
  /* ReDMCSB CHAMPION.C F0331:2254+ applies food effects on native ticks.
   * This return walk requires positive food, while the assisted rest route
   * retains the existing controller target of 512. */
@@ -701,6 +712,12 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
  TIME_REQUIRE(dm1cavern_walk(s,fb,16,3,1)&&dm1gem_raw_sensor(s,94,0xcc5d,0x0001,0xb3c0,0x1be0)&&
   dm1gem_raw_sensor(s,93,0xfffe,0x0001,0xb048,0x1be0)&&(dm1central_square(s,15,3)&8),
   "actual closed first pit and inactive TP admit the party to the original CLEAR0/SET7 second-pit switch");
+ /* Let the live guard leave the far side of the open pit while ordinary
+  * REST advances every source AI, food and timer owner. */
+ TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"ordinary REST begins behind the open source pit");
+ for(int restTick=0;restTick<256&&s->resting&&dm1iron_party_alive(s);restTick++)(void)M11_GameView_AdvanceIdleTick(s);
+ if(s->resting)TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake ends bounded rest behind the open pit");
+ TIME_REQUIRE(dm1iron_party_alive(s),"bounded native rest retains all original champions");
  tick=s->world.gameTick;
  int shortClick=dm1gem_wall_click(s,fb);
  fprintf(stderr,"actual Time source93 CLEAR0 click%d GT%u->%u pit%02x nativeCLEAR0=%d SET7=%d\n",shortClick,tick,s->world.gameTick,dm1central_square(s,15,3),dm1matrix_events(s,15,3,1,tick),dm1matrix_events(s,15,3,0,tick+7));

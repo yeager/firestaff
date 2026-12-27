@@ -1,0 +1,41 @@
+# CSB Animated Armour. The four F31 M643-646 views show a skull helm,
+# layered plate and two swords. Bob uses Z-up coordinates and faces -Y.
+attack = 0
+def gem(x, y, z, p) = icosphere(1, 0) | scale(x, y, z) | move(p[0], p[1], p[2])
+def plate(x, y, z, p) = icosphere(1, 1) | scale(x, y, z) | move(p[0], p[1], p[2])
+def arm(s) = [(s*0.19, 0, 1.39),
+              (s*0.31, -0.02, 1.60 if attack else 1.16),
+              (s*0.37, -0.24, 1.80 if attack else 1.10)]
+def leg(s) = [(s*0.10, 0, 0.91),
+              (s*0.12, -0.08 if s<0 else 0.07, 0.52),
+              (s*0.12, -0.13 if s<0 else 0.12, 0.12)]
+_breast = plate(0.23, 0.145, 0.26, (0, 0, 1.27))
+_hips = cone(0.19, 0.15, 0.19, segs=8) | scale(1, 0.72, 1) | move(0, 0, 0.84)
+_helm = plate(0.145, 0.15, 0.17, (0, 0, 1.65))
+_shoulders = [gem(0.15, 0.17, 0.10, (s*0.22, 0, 1.43)) for s in (-1, 1)]
+_arms = [tube(arm(s), [0.09, 0.075, 0.065], segs=6) for s in (-1, 1)]
+_legs = [tube(leg(s), [0.10, 0.083, 0.065], segs=7) for s in (-1, 1)]
+_boots = [gem(0.085, 0.16, 0.07, (s*0.12, leg(s)[2][1]-0.055, 0.07))
+          for s in (-1, 1)]
+steel = join(_breast, _hips, _helm, _shoulders, _arms, _legs, _boots) | mat("armour_steel", color="#77777b", metallic=0.75)
+_knees = [gem(0.105, 0.085, 0.095, leg(s)[1]) for s in (-1, 1)]
+_ridges = [tube([(-0.15, -0.12, z), (0, -0.16, z-0.025),
+                 (0.15, -0.12, z)], 0.012, segs=5)
+           for z in (1.19, 1.29, 1.39)]
+_spikes = [tube([(s*0.23, 0.035, 1.47), (s*0.29, 0.04, 1.63)],
+                 [0.05, 0.008], segs=5) for s in (-1, 1)]
+edges = join(_knees, _ridges, _spikes,
+  cone(0.12, 0.13, 0.035, segs=8) | move(0, 0, 1.49)) | mat("armour_edges", color="#a6a4a0", metallic=0.65)
+def grip(s) = arm(s)[2]
+def blade_tip(s) = (s*0.43, -0.66 if attack else -0.28,
+                    2.26 if attack else 1.78)
+_swords = [tube([grip(s), blade_tip(s)], [0.043, 0.003], segs=4)
+           for s in (-1, 1)]
+_guards = [tube([(s*0.27, -0.24, grip(s)[2]+0.05),
+                  (s*0.48, -0.24, grip(s)[2]+0.05)], 0.023, segs=5)
+           for s in (-1, 1)]
+weapons = join(_swords, _guards) | mat("armour_blades", color="#c6c5c2", metallic=0.8)
+_eyes = [gem(0.044, 0.023, 0.029, (s*0.062, -0.14, 1.67)) for s in (-1, 1)]
+_visor = [tube([(x, -0.14, 1.56), (x, -0.15, 1.62)], 0.012, segs=4)
+          for x in (-0.065, -0.022, 0.022, 0.065)]
+visor = join(_eyes, _visor) | mat("armour_visor", color="#29272a")

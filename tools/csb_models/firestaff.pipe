@@ -1,0 +1,14 @@
+# F31 G0209 G538, The Firestaff, 71 by 9 native pixels.
+# A tapered shaft terminates in a forked setting around a mineral core.
+shaft = join(tube([(-35,0,1.3),(-27,0.2,1.4),(-12,0,1.5),
+                   (8,0,1.6),(22,0,1.8),(26,0,2.1)],0.8,segs=8),
+             icosphere(1,1) | scale(1.7,1.2,1.1) | move(-34,0,1.3))
+    | mat("shaft",color="#67442c")
+def collar(x) = torus(1,0.20,segs=12,rings=5) | rotate(0,90,0)
+    | scale(1.1,1.1,1.1) | move(x,0,1.6)
+def fork(s) = tube([(22,0,1.8),(26,s*2.7,2.4),(30,s*3.4,2.6),
+                     (34,s*1.6,2.8)],0.55,segs=6)
+setting = join([collar(x) for x in (-32,-28,13,16,19,22)],
+               [fork(s) for s in (-1,1)]) | mat("setting",color="#9f7738",metallic=0.8)
+core = icosphere(1,0) | scale(4.0,2.35,2.1) | move(30,0,2.8)
+    | mat("core",color="#db5422")

@@ -79,10 +79,10 @@ int dm2_v1_invoke_message(
   receipt->value_b = timer.value_b;
   receipt->ticks_and_map = timer.ticks_and_map;
 
-  /* c_tim_proc.cpp:4361 DM2_QUEUE_TIMER — bound ticketed with the
-   * producer-module source_index 0u convention. */
-  receipt->ticket =
-      dm2_v1_source_timer_enqueue_ticketed(queue, &timer, 0u, &enq);
+  /* c_tim_proc.cpp:4361 DM2_QUEUE_TIMER allocates a free source slot. */
+  if (dm2_v1_source_timer_enqueue_allocated(queue, &timer, NULL,
+          &receipt->ticket) != DM2_V1_SOURCE_TIMER_OK)
+    enq = DM2_V1_SOURCE_TIMER_DISPATCH_REJECTED;
   if (enq != DM2_V1_SOURCE_TIMER_OK || receipt->ticket == 0u) {
     receipt->queue_rejected = 1;
     return 0;

@@ -73,7 +73,8 @@ typedef struct {
 int dm2_v1_game_load_sound_owner_queue_noise_gen2(
     DM2_V1_GameLoadSoundOwner *owner,
     int8_t cls1, int8_t cls2, int8_t cls3, int8_t cls_alt,
-    int16_t x, int16_t y, int16_t ecxw, int16_t volume, int16_t delay_mode,
+    int16_t x, int16_t y, int16_t delay_mode, int16_t priority,
+    int16_t volume,
     const DM2_V1_SoundQueueEnv *env,
     DM2_V1_GameLoadSoundNoiseReceipt *out_receipt);
 
@@ -688,6 +689,9 @@ typedef struct {
      * the static dungeon but allocated by later source effects (DB14/DB15). */
     uint16_t record_capacities[DM2_V1_RECORD_POOL_COUNT];
     DM2_V1_Party party;
+    /* SKWINDOS/dm2bya.cpp:3019-3041 keeps v1e0bb0 separate from
+     * c_hero::damagesuffered until SKW_PROCESS_PLAYERS_DAMAGE. */
+    int16_t source_pending_hero_damage[DM2_MAX_HEROES];
     int16_t leader_hand_record;
     DM2_V1_GameLoadMovementState movement;
     DM2_V1_GameLoadMoverecState moverec;
@@ -699,6 +703,10 @@ typedef struct {
     /* Private source owner for ddat.v1e0288.  PROCESS_POISON excludes the
      * hero whose one-based index equals this value. */
     int16_t source_next_champion_number;
+    /* SKWINDOS c_savegame.cpp:859-860 restores these from w_28; the
+     * fresh-game ddat defaults are 7 and 5 (src/dm2data.cpp:1446-1447). */
+    uint8_t source_option_mode_a;
+    uint8_t source_option_mode_b;
     /* Deep copy of the source's pre-champion DM2_1031_0541(5) state. It
      * owns copies of the mutable UI tables and remains unpublished until the
      * following LOAD_NEWMAP/CAII transaction is source-complete. */

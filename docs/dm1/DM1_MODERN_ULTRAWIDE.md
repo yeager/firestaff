@@ -1,0 +1,147 @@
+# Modern DM1 ultrawide presentation
+
+The optional 32:9 Modern presentation retains the original central viewport,
+HUD and input mapping. Separate world-only bands are drawn on either side.
+A source-map ray walk accepts ordinary corridors with at most one reviewed
+floor item or one verified group. Supported groups are a lone walking
+Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things,
+visible projectiles, doors and special terrain retain the fitted central
+canvas.
+
+The lateral image uses an integer scale chosen from the drawable height,
+bounded to 4×. Its maximum size is 2848 × 800. The independent OpenGL adapter
+renders and presents the bands when the Modern GPU backend is available.
+It does not share the central viewport's temporal history. The CPU reference
+renders the same world-only scene if the GPU is unavailable or fails. The
+CPU scratch allocation is bounded to approximately 83 MiB, plus an RGBA
+image of approximately 9 MiB. GPU driver allocations are additional.
+
+The image and its SDL upload are reused while the scene, camera, exposure
+and scale remain unchanged. The source visibility gate is still checked
+against the current map on every submission. The 4× cap limits memory and
+work on large displays. At 2160 drawable lines the bands are still scaled
+up for presentation. CPU fallback can be expensive during camera movement.
+The bands do not contain source sprites, doors or interactive objects.
+
+## Maximum canvas verification
+
+With the PC 3.4 archive and an OpenGL-capable test build, set
+`FIRESTAFF_PROGRESSIVE_TEST_GPU=1` and
+`FIRESTAFF_PROGRESSIVE_TEST_4K=1` when running the Modern progressive
+original-media test. The additional case exercises the 2688 × 1632 viewport
+and 3840 × 2400 canvas used before fitting to a 4K drawable. It verifies GPU
+presentation and source admission. It does not measure sustained frame rate
+or the final physical display scaling.
+
+## A single Mummy in the side bands
+
+The PC34 224×136 viewport has no lateral sprites to sample here. The
+renderer uses the native group on the square and its unique active owner.
+GROUP.C F0176 line 86 and DUNVIEW.C F0115 line 5244 identify a single
+centred creature by cells 0xff. DUNGEON.C F0147 lines 1303–1310 select
+the active direction on the party map. The group must be alive and alone
+on its square, and both its position and direction must match the active
+records. Any nonzero aspect, including a strike, rejects this pass.
+
+G0219 in DUNVIEW.C line 1637 gives the dimensions of G613. The estimated
+world scale uses 64×82 pixels at one square, with feet on the floor.
+All 16 walk phases fit a radius of 0.183 squares. A quarter-square
+clearance from the central canvas keeps the mesh outside the HUD.
+The renderer checks each side ray against the scene's solid cells before
+using the depth buffer to clip the mesh against walls. Position, facing
+and walk phase participate in the lateral image cache. Unchanged frames
+reuse the image. No side-band action or hit target is added.
+
+### Original-media regression
+
+The test recruits Tiggy through the mirror and controls entry to map 1
+at (26,17,W). Native idle updates move Mummy 0x1005. At a 1600×450
+drawable the side target is 2136×600. The GPU comparison uses the same
+scene without the mesh. The CPU reference uses a 712×200 material page.
+
+| Update | Mummy position | Facing | Right band |
+| --- | --- | --- | --- |
+| 1 | (24,13) | North | Rear view |
+| 2 | (24,14) | West | Hidden by the corner |
+| 20 | (24,14) | North | Still hidden |
+| 52, 53 | (25,15) | South | Visible, walk phase changes |
+| 72 | (25,16) | South | Bounds reach the central canvas, so the bands are rejected |
+
+Both hidden poses produced zero CPU creature samples and no changed GPU
+pixels. The central 1280×800 canvas was byte-identical with and without
+side rendering. The test also checks stale ownership, a dead member,
+a second member or Thing, mismatched wall geometry, repeated frames and
+forced GPU failure. This covers the right-side route after controlled
+map entry. Left-side movement, combat and physical monitor scaling remain
+unverified.
+
+## A lone Vexirk at the western map edge
+
+The same ownership and clearance checks apply to a single Vexirk. The
+renderer uses the existing Bob mesh at the standing height of G627
+(DUNVIEW.C G0219 line 1641, 64×49). Its horizontal scale follows its
+height. The largest measured radius across the 16 walk phases was
+0.101 squares when rounded up. Creature type participates in the cache
+key alongside position, facing and phase.
+
+Two controlled entries on PC34 map 8 exercise group 0x104a using native
+idle updates. From (1,2,N) the Vexirk at (0,1) appears to the left on
+update 1. Its next step to (0,2) puts it level with the party, so the
+pass rejects the view. From (2,4,W) it appears to the right.
+
+| Update from (2,4,W) | Square | Active direction | Observation |
+| --- | --- | --- | --- |
+| 1 | (0,1) | North | Back and side of the robe are visible |
+| 2 | (0,1) | West | Turns in place |
+| 52 | (0,0) | North | Visible at the map corner |
+| 61 | (0,1) | East | Stored group still faces south |
+| 62 | (0,1) | East | Tiggy casts Um Ful through the rune panel |
+
+The spell costs nine mana and changes the palette from 5 to 3. The test
+compares CPU material coverage with the OpenGL image before and after
+removing the mesh. No change reaches the opposite band or the central
+canvas. An invalid owner, wrong direction, shifted pose, attack, second
+member, second Thing or stale wall grid suppresses the side view.
+Vexirk attacks in the side bands remain unsupported.
+
+## Two Vexirks in one side band
+
+The original PC34 map 8 group 0x1049 occupies quarter cells 1 and 0.
+DUNGEON.C F0145 and F0147 lines 1264–1310 read the active cells and
+directions on the party map. GROUP.C F0176 lines 86–105 locate each
+member in its absolute cell. The side pass uses the same owner check
+as the [central pair](modern_progressive_creature_ownership.md#map-8-pair-0x1049).
+It places member 0 in the northeast quarter and member 1 in the
+northwest. Each uses its own two direction bits. Both walk phases,
+positions and facings enter the image cache key.
+
+Each mesh must clear the central canvas by at least an eighth of a
+square, larger than its measured walk radius. Neither member can
+have an attack, flip or shifted pose. Both must be alive. Any other
+cell arrangement, duplicate owner, central creature draw or second
+Thing rejects the side view.
+
+### Independent visibility checks
+
+The test controls the entry position, then uses native idle updates.
+From (7,4,W), the pair moves around a corner in the left band. The
+table gives visible CPU samples for each member at 712×200. The second
+number is the coverage in a separate render with the walls removed.
+The game map stays intact.
+
+| Update | Square | Facings | Member 0 | Member 1 |
+| --- | --- | --- | --- | --- |
+| 1 | (5,7) | North, north | 694 / 694 | 351 / 351 |
+| 11 | (4,7) | South, north | 114 / 215 | 0 / 136 |
+| 20 | (4,7) | South, east | 113 / 210 | 0 / 145 |
+| 30 | (4,8) | South, east | 237 / 257 | 157 / 157 |
+| 54 | (4,8) | West, east | 245 / 249 | 160 / 160 |
+| 66 | (4,9) | South, east | 0 / 14 | 0 / 186 |
+
+From (3,8,N), both members appear on the right at update 1. Update 2
+produces a central F0115 draw and suppresses the bands. For all seven
+side views the GPU test compares each member alone with the pair and
+an empty reference. The projected robes are disjoint in these views.
+Every changed sample of each separate render survived in the pair.
+No changes reached the opposite band or the central canvas. Overlapping
+robes in the side bands remain unverified.

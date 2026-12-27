@@ -1,5 +1,1286 @@
 # Unreleased development notes
 
+- In Modern DM1, Magenta Worms now face the same way as the original
+  side views, with the teeth visible from either side.
+
+- A lone map 4 Couatl now uses its live attack aspect to show its bite
+  in Modern, even when the party has not taken damage.
+
+- Modern DM1 now uses image lighting sampled from a real castle cellar.
+  The original dungeon palette and the older presentation are preserved.
+- Modern DM1 Skeletons now have distinct, connected ribs that remain
+  visible as they raise their shields.
+- The Animated Armour in Modern DM1 keeps its shoulder width as it
+  lunges. Its waist plates now curve smoothly around the body.
+- The Modern DM1 Demon’s shoulders now curve into its chest and back
+  as it leans forward to strike.
+- The Oitu’s raised brows now curve into a single shell that lifts
+  with its needle strike in Modern DM1.
+- Nearby Modern stone has stronger scanned surface detail and smoother
+  transitions across the original masonry joints. Raised stone edges
+  now catch the light consistently on all four sides of a wall.
+
+- The Vexirk pair on DM1 map 8 now turns and casts independently in
+  centred views. Modern shows one robe passing in front of the other
+  when the pair lines up with the party. Foreground walls hide the
+  pair at the corridor edges, and stepping sideways reveals the visible
+  portion of each robe. The left-edge profile and the distant pair
+  behind a wall corner now use 3D models. When the pair follows the
+  party through the door, both distant Vexirks now appear on the
+  correct side of the corridor and face the party. Backing away while
+  they cast also keeps both models visible when a distant door button
+  is outside the viewport.
+- Fireballs and harm non-material spells now appear from launch
+  through the third square down the centre of the DM1 viewport.
+  Stepping left reveals them on the right through the third square.
+  Both spells use the PC34 size, placement and clipping rules.
+  Modern preserves the original spell colours over the casting Vexirks.
+- In English DOS DM1, stepping forward immediately after throwing an
+  object or casting a projectile spell waits for the original four-tick
+  delay. You can still step sideways while the projectile travels.
+- Ordinary thrown objects in the centre corridor now start at full size
+  and shrink with each half-step, matching the DOS silk shirt throw.
+  Stepping left keeps the shirt at the correct size and position as it
+  enters from the right edge.
+- Floor objects two or three squares straight ahead use the DOS pile
+  positions. A shirt landing on corridor text in the Hall of Champions
+  stays visible in both Original and Modern.
+
+- On 32:9 displays, Modern DM1 can show a lone walking Mummy or
+  one or two Vexirks beside the main view. The Vexirks turn independently,
+  and corridor walls can hide one while the other remains visible.
+  The HUD and pointer controls stay in place.
+
+- Modern DM1 spends less GPU time on temporal anti-aliasing in local
+  RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier
+  output at all three tested sizes.
+
+- The front wood-mounted iron ring in Modern DM1 now has a modeled
+  loop, bracket, rivets and wood grain. The original interaction area
+  stays in place.
+
+- Authored Modern DM1 scenes can admit sunlight through a masked
+  ceiling opening. Solid walls block sunlight in the air and on surfaces.
+  Native PC34 rooms retain their existing lighting.
+
+- Modern DM1 gently blurs the distant background when a creature is
+  visible, keeping the focus plane sharp during camera movement.
+
+- Modern DM1 adds atmospheric depth to lit stone rooms. Nearby torch
+  and magic light scatter through the air where walls allow it.
+
+- Lone PC34 Vexirks now turn and cast with their active animation.
+  Modern restores the wall and floor behind their spell trails.
+
+- Modern DM1 Vexirks have finer creases across their brows, cheeks
+  and palms. Tiny highlights catch in their blue eyes. As their fingers
+  uncurl from gathered sleeves, a white flash lights the eyelids
+  and the bridge of the nose. Golden light picks out the nails and
+  knuckles while the finger creases stay shaded. The robes retain
+  the ochre colors seen under torchlight on map 8. The hood folds
+  back over the brow and temples and gathers at the nape. The sleeves
+  crease at the elbows and tuck into the rolled cuffs as the hands rise.
+  The front panels part a little farther at the feet during a cast.
+
+- Modern DM1 Trolins have a continuous ridged forehead, deeper eye
+  sockets and a jaw that opens slightly as the club swings down.
+
+- Modern DM1 Screamers now use the recovered Tripo study for the
+  crown shape, cyan markings and bark finish. Their roots still sweep
+  forward during the attack.
+
+- In the nearest center floor view, Modern DM1 shows folded Leg Mail
+  and Mithral Mail, paired Hosen and a mail shirt for Flamebain.
+
+- Modern DM1 shows the Elven Doublet and Elven Huke as folded green
+  cloth with yellow stitching and red studs on the dungeon floor.
+
+- Modern DM1 shows crossed steel leg plates with leather lining in the
+  nearest center floor view for Leg Plate, Poleyn of Lyte and Poleyn of
+  Darc. Each keeps its original inventory icon.
+
+- In Modern DM1, the red and green flasks at your feet beside the
+  Oitus on map 11 now appear in 3D before and after pickup. The
+  nearby helmet stays partly hidden behind the wall. Both Oitus
+  stay in 3D when they turn to face you as you pick up a flask.
+
+- In Original and Modern DM1, nearby Oitus now show their attack
+  poses independently when they stand side by side. Distant Oitus
+  also show their new direction as soon as they turn. Both modes
+  show the same side of each Oitu and keep the flask in front
+  of its foot.
+
+- In Modern DM1, the first Mummy stays in 3D when you step into the
+  open doorway. It faces away before turning to attack, and the light
+  now casts small shadows beneath its feet in the rear view. The
+  Mummy’s shoulders also hide the wall decoration behind them.
+
+- The first Mummy remains visible when you close the grate on it in
+  PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate
+  and shows the original cloud when the Mummy dies.
+
+- The first Mummy now stays in 3D when you sidestep either way and
+  turn to face it in Modern DM1. Distant doors and stairs no longer
+  leave a dark block or a small gap in the floor behind it.
+
+- Modern DM1 now shows both Screamers in 3D as you approach the
+  westward corridor on map 1. The wall ornament beside them keeps
+  its original colours.
+
+- Keep the three Mummies on map 1 in separate rows when they turn.
+  Modern DM1 now preserves the blue floor marking beside them and
+  removes the dark outlines left by their original sprites.
+
+- Render the four Screamers in the map 1 corridor in two rows in
+  Modern DM1. An inscription on a hidden wall face no longer forces
+  the group back to sprites. The Screamers stay in 3D when they
+  move to either side, with the nearer wall hiding their roots.
+
+- Show the approaching Ghost in 3D between the two map 7 teleporters
+  in Modern DM1 while preserving the original shimmer on both sides.
+
+- Keep up to three moving Ghosts in 3D behind the teleporter shimmer
+  on map 7 in Modern DM1. The nearer wall hides the far Ghost’s
+  eyes and wisps where it blocks the view.
+
+- Keep the Mummy in 3D when you return through the second teleporter
+  during the HOLD encounter in Modern DM1.
+
+- Keep the map 7 Ghost in 3D as it walks into a teleporter in
+  Modern DM1. The original blue shimmer stays in front.
+
+- Keep a lone creature in 3D beside a separate teleporter field in
+  Modern DM1 and correct which way the Mummy faces from the side.
+
+- Restore the blue shimmer of visible teleporters in Modern DM1.
+
+- Keep the first doorway visible during combat in Modern DM1 and
+  prevent a sudden blur when a creature steps to a new square.
+
+- Add shadows under the first Mummy’s feet as it approaches the open
+  grate in Modern DM1.
+
+- Keep the first Mummy in 3D when it faces away at the far end of
+  the corridor in Modern DM1.
+
+- Dim Modern DM1 walls, floors and 3D models as the torch burns down.
+  Removing the torch at the first grate now darkens the corridor.
+
+- Restore the red glow around Lord Chaos’s eyes and deepen the shadows
+  on the back of his robe in Modern DM1.
+
+- Restore the cyan edges of the Ruster’s legs and tail in Modern DM1.
+
+- Bring out the Giggler’s cyan highlights and deep blue arms in Modern DM1.
+
+- Restore the dark bands around the Pain Rat’s curled tail in Modern DM1.
+
+- Show the brown inner ring of the Wizard Eye’s red iris when it
+  attacks in Modern DM1.
+
+- Restore the gold highlights along the Wizard Eye’s stalks and scales
+  in Modern DM1.
+
+- Restore the deep blue folds and siphon shading on the Swamp Slime
+  in Modern DM1.
+
+- Give the Rockpile’s moving stones more distinct faces in Modern DM1.
+
+- Keep the Ghost’s yellow eye highlights visible in dark corridors in
+  Modern DM1.
+
+- Shade the two gray folds on the Red Dragon’s tongue when its 3D
+  model opens its jaws in Modern DM1.
+
+- Restore the gray streaks along the Black Flame’s curling branches
+  in Modern DM1. They fade as the red attack flares up.
+
+- Restore Lord Order’s blue shoulders and the Grey Lord’s gold trim
+  in Modern DM1. Both faces now have natural skin tones, and their
+  eyes no longer glow amber.
+
+- Show the Couatl’s cyan wings, blue feather tips and brown palate
+  during its Modern DM1 attack.
+
+- Show the small opening in the Mummy’s face wraps and darken it as
+  the Mummy raises its arms in Modern DM1.
+
+- Show the grey seams under the Skeleton’s white kneecaps as it
+  steps and strikes in Modern DM1.
+
+- Remove the brown highlights inside the Skeleton’s empty eye sockets
+  and nose in Modern DM1.
+
+- Make the Screamer’s front root curl left and sweep across the
+  centre as it attacks in Modern DM1.
+
+- Expand the dark spots on the Screamer’s green crown as it attacks
+  in Modern DM1.
+
+- Restore the short grey streaks on the Screamer’s bark in Modern DM1.
+
+- Restore the warm ridges and bright tail tip on the Magenta Worm
+  in Modern DM1.
+
+- Show white highlights on the Water Elemental’s rising jets and
+  airborne droplets in Modern DM1.
+
+- Restore the Oitu’s pale claw tips and the yellow barbs and grey
+  needle visible when it strikes in Modern DM1.
+
+- Show the dark backing and brown fastenings behind Animated Armour’s
+  leg plates in Modern DM1.
+
+- Restore the red stripe along the Demon’s spine in rear and side
+  views in Modern DM1.
+
+- Restore the Demon’s pale claw tips and the fangs visible when it
+  attacks in Modern DM1.
+
+- Show the dark central fold of the Vexirk’s robe and its change to
+  ochre during casting in Modern DM1.
+
+- The Vexirk’s spell arcs in Modern DM1 curve above the hands and
+  glow along the centre. The map 8 torchlit casts stay blue. Other
+  palettes can show red inner streaks. The smile stays grey.
+
+- Spread the Giant Wasp’s wings to match the reach of its legs
+  in the Modern DM1 front view.
+
+- Restore the yellow bands on all six Giant Wasp legs in Modern DM1.
+
+- Show the blue joints of the Giant Scorpion’s pincers in Modern DM1.
+  More cyan shows as the pincers turn forward to strike.
+
+- Restore green streaks on the Trolin’s knees and shins in Modern DM1.
+
+- Show only the floating core when a nearby Materializer turns its back
+  in Modern DM1.
+
+- Give the Modern DM1 Stone Golem a continuous stone back that narrows
+  at the waist and flares over the hips.
+
+- Deepen the shadows between the Stone Golem’s legs and under its arms
+  as it strikes in Modern DM1.
+
+- Give the Materializer’s floating core a cyan upper glow, deep blue
+  lower edge and a brighter spot during attacks in Modern DM1.
+
+- Let highlights follow the fluted breastplate, waist and helmet of
+  the Animated Armour in Modern DM1.
+
+- Add moving ripples to the Water Elemental’s violet pool and rising
+  surge in Modern DM1.
+
+- Show fine grain and mottling on the Skeleton’s exposed bones at
+  close range in Modern DM1.
+
+- Give the Giant Scorpion shallow ridges and pits on its amber shell,
+  pincers and tail plates in Modern DM1.
+
+- Light the Giant Wasp’s compound eyes as individual facets at close
+  range in Modern DM1.
+
+- Give the Magenta Worm fine wrinkles that follow its folds as it coils
+  and strikes in Modern DM1.
+
+- Add fine muscle lines to the Demon's ochre hide in Modern DM1.
+  They follow the bend of its arms as it attacks.
+
+- Add shallow ridges and pits to the Oitu’s orange and red shell in
+  Modern DM1. The highlights follow the creature as it moves.
+
+- Show woven fabric on the Vexirk's hood and robe in Modern DM1.
+  OpenGL also stops adding stone grain to cloth and mail.
+
+- Give the Trolin mottled skin that catches the light as it moves in
+  Modern DM1. The detail fades with distance.
+
+- Give the Screamer raised leaf folds, cyan highlights and furrowed bark
+  in Modern DM1. The relief follows its existing animation.
+
+- Show the color of overlapping floor items through the clear glass of
+  a foreground flask in Modern DM1.
+
+- Show the Boots of Speed and helmet in 3D beside the Oitu on map 11
+  in Modern DM1. Restore the floor visible around the boots and
+  darken the distant pair while keeping its gold trim.
+
+- Smooth the distant floor near the horizon in Modern DM1 and remove
+  vertical streaks that appeared on CPU with a stationary camera.
+
+- Restore the floor and corridor visible through the first grate in
+  Modern DM1. Refresh the lighting when a torch changes hands.
+
+- Remove the extra grid of mortar lines on distant Modern DM1
+  walls and keep nearby stone lighting steadier while walking.
+
+- Keep the Modern DM1 ceiling from flashing between bright and dark
+  stone on consecutive steps in the Hall of Champions.
+
+- Follow the original cracked stone floor in Modern DM1 without
+  drawing a second set of joints through it. Keep the same stone
+  pattern when walking through the Hall of Champions.
+
+- Keep grounded shadows continuous across stone joints on the
+  Modern DM1 floor.
+
+- Show ordinary Foot Plate in steel on the Modern DM1 floor while
+  preserving its inventory and cursor icon.
+
+- Show the Magnifier with a silver rim and blue lens in the nearest
+  center square on the Modern DM1 floor.
+
+- Show a modeled Rabbit Foot in the nearest center square on the Modern
+  DM1 floor. Other views retain the original sprite.
+
+- Show the Gem of Ages and Ekkhard Cross with the shared necklace model
+  on the Modern DM1 floor while preserving their distinct icons.
+
+- Show the blue magical box with its silver cross clasp on the Modern DM1
+  floor while preserving its inventory and cursor icon.
+
+- Remove a full-frame copy from high-resolution Modern DM1 presentation
+  while retaining screenshot and brightness handling.
+- Foot Plate and both magical greaves now rest on the Modern DM1
+  floor with brown leather fastenings. They remain visible around
+  right-hand wall corners. Their inventory appearance stays the same.
+
+- Place soft floor shadows under each foot of Mummies, skeletons, Trolins
+  and Demons in Modern DM1.
+
+- Align the Oitu’s soft floor shadow with its mirrored side view in
+  Modern DM1.
+
+- Reuse identical output rows during adaptive Modern scaling when no door
+  overlay requires per-pixel composition. At 2× enlargement, copy scene
+  pixels directly to the canvas within each source-owned region.
+
+- Share motion-blur setting validation between the Modern DM1 presenters,
+  retaining the existing 0.20 default and the zero-strength override.
+
+- Smooth adjoining leather and plate armor surfaces in Modern DM1 while
+  preserving sharp seams and material boundaries.
+- Render the source-backed Mail Aketon and Mithral Aketon with ring relief.
+- Render the source-backed robe bodies with woven cloth relief.
+- Render the source-backed boulder with shared Bob geometry.
+- Match PC34 floor-item scale and bottom-row placement to the original
+  view-square coordinates, including pickup rectangles.
+- Render Calista and Crown of Nerra in Modern DM1 with a shared gold circlet
+  and faceted jewels.
+- Render the four closed helmets in Modern DM1 with a hinged visor and dark vents.
+- Show the four large DM1 shields with modeled planks, metal rims and raised grips in Modern mode.
+- Render the Buckler, Hide Shield and Small Shield with their round proportions in Modern DM1.
+- Render the DM1 halter with a gold chain and two faceted jewels in Modern mode.
+- Show iron and gold key models on Modern DM1 floors while keeping the distinct inventory and cursor icons.
+
+- Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
+  drawing for split and lifting panels.
+
+- Launch source-bound Modern directly for authenticated PC34 English graphics;
+  retain reviewed-pack admission for other editions.
+- Add source-bound braided rope and compass models to Modern DM1.
+- Add the source-bound magical box and preserve PC34 Modern portrait and
+  control layers when no reviewed HUD pack is installed.
+- Present the front Mummy in eligible PC34 scenes with non-drawing D4 wall
+  records while retaining source item ownership.
+- Add source-bound Jewel Symal and Illumulet models using the shared chain.
+- Filter smooth Modern material maps anisotropically on supported GPUs and
+  add layered linen shading to the moving Mummy.
+- Relight authenticated open PC34 doorway frames while preserving the
+  original button and source ownership.
+- Render supported leader-hand cursor objects and source-owned alcove
+  chests with their shared 3D models.
+- Reuse Bob-authored footwear geometry for five source-bound DM1 armour
+  variants with distinct leather and metal finishes.
+- Render the four PC34 iron helmet identities with shared Bob geometry.
+- Render the PC34 leather jerkin with the shared Bob-authored CSB model.
+- Render three PC34 plate cuirass variants with source-bound steel finishes.
+- Render the two magical plate greave variants using shared Bob geometry.
+
+- Add soft torch shadows from grounded actor proxies onto Modern
+  dungeon floors, including elevated actors.
+
+- Compare authenticated CSB save viewports against Tsugaru's captured
+  video palette, including front-wall portraits.
+
+- Soften CSB Modern torch shadows near solid wall edges using a
+  bounded flame radius.
+
+- Adapt CSB Modern scene resolution under sustained load on large
+  viewports while preserving the output page and HUD.
+- Add source-bound copper and gold coin models to Modern DM1.
+
+- Model DM1 rolled parchment and reuse the detailed CSB waterskin in Modern.
+
+- Add bounded screen-space floor reflections to Modern DM1, with HDR lighting as the fallback.
+
+- Add optional beveled PBR volumes for partially open and closed DM2 door panels in the experimental GPU preview.
+- CSB Modern gives moving door panels shallow 3D sections while
+  retaining the original panel masks for torch shadows.
+- Modern DM1 adds scale color and roughness variation to Couatl skin.
+- Show the Modern Couatl mesh in both verified G624 profile orientations.
+
+- Modern DM1 adds scale color, roughness and close-range normal relief to Couatl skin.
+
+- Compose source-bound DM2 doors with GPU creatures in eligible preview frames.
+- Retain Modern DM1 OpenGL shaders and materials when adaptive resolution
+  changes, reducing the cost of switching render targets.
+
+- Extend the experimental DM2 GPU preview with source-bound door display passes and visibility clipping. Unsupported compositions retain V1 presentation.
+
+- Adapt Modern DM1 GPU scene resolution under sustained load while
+  preserving the displayed canvas, controls and HUD. Set
+  `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to retain full scene quality.
+
+- Enable higher-resolution GPU scenes on large Modern DM1 windows and
+  keep mouse and touch targets aligned with the displayed canvas.
+
+- Restore default builds of the shared SDL renderer after the DM2 GPU integration.
+
+- Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
+
+- Show long-neck potions and empty flasks in Modern DM1 on the floor,
+  in the inventory and in chests. Remove leftover sprite shadows under
+  floor items, including overlapping bottles when the entire stack
+  has visible models. In single-bottle views, light from the floor
+  shows through the glass neck and empty flask.
+
+- Show the Modern DM1 Couatl in six map 4 views previously blocked
+  by distant teleporters. Restore its coiled body, blue wings, gold
+  belly and open-jaw strike, and correct its profile direction.
+
+- Restore the stone wall behind side-facing doors at the edge of a
+  Modern DM1 map. This removes a blue-grey strip on map 11.
+
+- Remove stretched stonework at the upper and lower edges of Modern DM1
+  side walls and restore the dark floor in the distance. OpenGL tracks
+  wall corners as the camera shifts between antialiasing samples.
+
+- Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
+  forked feet and extending sting. Both profile views in the map 11
+  corridor now show the near leg on the correct side at the original
+  height. Overlapping Oitus appear in depth order, preserving floor
+  markings and keeping fully obscured creatures hidden.
+
+- Give the Modern DM1 Trolin its blue-violet skin, green feet and
+  raised club, and correct its profile direction.
+
+- Narrow the Modern DM1 Vexirk’s robe and raise its hands under blue
+  sparks when it casts, following the original PC34 frames.
+
+- Give the Modern DM1 Water Elemental a low blue and violet pool that
+  rises into a fan of spray on attack.
+
+- Shape Modern DM1 Screamer roots, stalks and foliage after PC34.
+- Replay source-ordered foreground walls over eligible DM2 Modern GPU
+  creatures and retain the V1 fallback order for unproven rows.
+
+- Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.
+- The experimental DM2 Modern GPU preview draws eligible source-derived
+  creature volumes with cached meshes and textures. Unsupported compositions
+  retain the V1 viewport.
+
+- Bind the DM2 Modern scene snapshot to the accepted frame’s creature blits.
+- Expand DM2 Modern creature frames with their original local palettes.
+
+- Correct the width and position of apples and cheese on the dungeon
+  floor in Modern DM1, including cheese in 32:9 side views.
+- Align Modern DM1 floor flasks with the original bottle outlines by
+  excluding the painted shadow from their size.
+- Render the PC34 green potion flask with a polished green finish in Modern DM1.
+- Show a single chest, drumstick or cheese in supported Modern DM1
+  32:9 side views. The central interface and controls stay in place.
+
+- Preserve verified D2 side floor ornaments with Modern DM1 creature meshes.
+
+- Reduce repeated work in the Modern DM1 OpenGL bloom and ambient
+  occlusion filters.
+
+- Preserve verified side floor ornaments alongside Modern DM1 creature meshes.
+- Reduce redundant wall shading on centered Modern DM1 OpenGL views.
+
+- Extend the optional Modern DM1 4K regression test to cover four
+  mummies and a floor item together.
+
+- Retain DM2 source creature blits for future Modern scene composition.
+- Restore the Modern DM1 Animated Armour’s plate silhouette and visor tilt.
+
+- Articulate the Modern DM1 Scorpion’s tail and legs using its owned study.
+- Use a consistent environment lighting direction on horizontal
+  surfaces, including the flat facets of the Modern DM1 Skeleton.
+
+- Restore the Modern DM1 Giant Wasp’s veined wings, banded abdomen and
+  articulated strike. Add relief to the supported PC34 front ghoul carving.
+- Keep wall joints out of full-size square alcoves in Modern DM1 and
+  preserve item pixels that match the stone behind them.
+
+- Shade the front ghoul head as carved stone on supported Modern
+  DM1 PC34 views and keep wall joints off its face.
+
+- Restore the Modern DM1 Red Dragon’s crouch and open-jaw strike,
+  the Magenta Worm’s low coil and bite, and the Skeleton’s spine and skull.
+- Smooth authored surface luminance within the same source surface in
+  Modern DM1 while preserving Original mode.
+
+- Give the front lion fountain carved stone relief, smoother edges and
+  a separate water surface on supported Modern DM1 PC34 views.
+
+- Add metal highlights and a smoother outline to the front iron wall
+  ring on supported Modern DM1 PC34 views.
+
+- Shade the front ring and wooden mount separately in Modern DM1
+  and soften the exposed curve on supported PC34 views.
+
+- Brace the Modern DM1 Stone Golem’s legs during its strike and retain
+  mineral detail on its moving stone surfaces.
+
+- Animate the Modern DM1 Black Flame’s branching plumes, embers and
+  rolling heat using the reviewed Tripo shell and Bob geometry.
+- Respect original door transparency in CSB Modern torch shadows.
+- Animate CSB Modern torch light and flame shape with the source lit state.
+- Give the CSB Modern Flamitt a faceted flame-shaped blade.
+- Render CSB Modern swords, axes, clubs, bows, crossbows, arrows,
+  Slayers, shared staves and the Morningstar with source-scaled geometry
+  and palette-based materials.
+- Orient CSB Modern arrows and Slayers using the active projectile event.
+- Map CSB Modern weapon surfaces across their material bands for PBR detail.
+- Separate CSB Modern weapon metalness by material band.
+- Reduce CSB Modern bloom work with a quarter-resolution HDR pyramid.
+
+- Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
+  rightward attack curl using the existing Tripo study and Bob geometry.
+
+- Add overlapping silver armor scales, a low visor and hooked claws to
+  the Modern DM1 Ruster.
+
+- Separate the Modern DM1 Rockpile’s moving stones and timber during
+  its lightning attack.
+- Give the front wall hook in Modern DM1 separate iron and timber
+  shading and soften its curved tip on verified PC34 views.
+
+- Soften stair-step edges on full-size wall manacles in Modern DM1
+  wherever the original wall remains visible beside them.
+
+- Give the front-facing DM1 manacles raised fittings and keep stone
+  joints off their wooden backing in supported Modern PC34 views.
+
+- Articulate the Modern DM1 Rockpile’s stones and timber to reveal its
+  eye and lightning arcs during the attack.
+- Preserve distinct source timer slots for DM2 spell effects and missile
+  backlinks when multiple effects are active.
+
+- Restore the Swamp Slime’s five curling siphons and distinct attack lash
+  using the reviewed Tripo mantle and Bob geometry.
+
+- Refine the Modern DM1 Wizard Eye with ten articulated satellite eyes,
+  a folding crown and a detailed gray/red iris.
+
+- Avoid unused CPU buffers and material readback in Modern GPU presentation.
+
+- Articulate the Modern DM1 Pain Rat’s bite and refine its coat and
+  directional proportions using the reviewed Tripo and Bob models.
+
+- Show supported non-weapon item models in the Modern DM1 champion
+  inventory, including backpack slots, hand slots and open chest contents.
+
+- Ground Modern DM1 mesh contact shadows beneath source-fitted soles,
+  with floor masking and bounded projection.
+
+- Give the Modern DM1 Giggler a raised-hand reach and alternating stride
+  using the reviewed Tripo mesh and Bob-guided poses.
+
+- Correct 32 DM1 item mappings. The completed Firestaff, silver coin and
+  halter could display creature graphics on the dungeon floor.
+
+- Render the Modern DM1 Mummy with softer linen detail and a raised-hand
+  strike pose. The legs retain a fixed split stance.
+
+- Render verified ultrawide Modern DM1 side bands at adaptive resolution
+  with an independent GPU pass and a cached CPU fallback.
+
+- Fix stretched floor and ceiling textures near walls in Modern DM1.
+
+- Add finer stone relief, worn joints and restrained near-field mineral
+  detail to Modern DM1 materials.
+
+- Fix incorrect DM1 attack sprites for seven creatures with only front and
+  attack images. Nearby attacks could display a different creature, and
+  distant attacks could reuse another creature's cached image.
+- Allocate distinct DM2 source slots for creature scheduling and invocation
+  messages to avoid collisions with active hero timers.
+
+- Fix DM2 poison damage with no champion being recruited and preserve
+  the active hero damage timer when processing poison.
+- Fill verified empty 32:9 Modern DM1 side bands with cached world-surface shading, keeping the central HUD and pointer mapping intact.
+
+- Scale the partial Modern DM1 GPU viewport up to 2688 × 1632 for 4K
+  drawables, with a bounded fallback when high-resolution rendering fails.
+
+- Remove old sprite outlines from exposed walls and floors behind Modern
+  DM1 creature meshes in partially rendered scenes, including where a
+  creature covers a verified floor item.
+
+- Keep the DM1 Stone Golem’s club attached to its grip during attacks and
+  apply source-derived mineral shading.
+
+- Parallelize Modern DM1 CPU fallback shading across up to eight workers.
+  Set `FIRESTAFF_DM1_CPU_WORKERS` to 1–8 to tune the limit.
+- Preserve Modern DM1 canvas proportions and pointer mapping on 32:9 displays.
+
+- Relight verified vertically moving DM1 door panels while retaining source
+  rendering for unsupported split panels.
+
+- Apply DOS body-part armor, resistance and deferred injuries to live DM2
+  creature, cloud and door wounds.
+- Render the Modern DM1 Ruster with an articulated six-legged body and a
+  Tripo-derived carapace across its directional poses.
+
+- Preserve source door ornaments and buttons alongside verified Modern DM1
+  creature and item meshes.
+
+- Render the Modern DM1 Black Flame with volumetric fire and attack forks
+  that spread above a stable bed of coals.
+
+- Relight verified ornamented closed DM1 doors while preserving source overlays.
+
+- Render the Modern DM1 Ghost with open volumetric wisps, a modeled hood,
+  and raised claws during its attack.
+
+- Resolve overlapping partial Modern DM1 meshes by depth across their shared admitted source pixels, avoiding cuts from old sprite silhouettes.
+- Relight verified closed PC34 door panels in supported partial Modern DM1 scenes while retaining source button overlays.
+
+- Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
+
+- Preserve verified volumetric DM1 creatures in supported partial Modern scenes, with source-writer occlusion and original-pixel fallback for unsupported scenes.
+- Add a reproducible local pcrecomp comparison for additional CSB PC-9801 instruction windows.
+
+- Apply shared PBR materials to every CSB Modern door set and stabilize texture filtering.
+
+- Use Tripo PBR normal and roughness maps for the CSB Modern Stone Golem.
+
+- Extend shared Bob and imported geometry to seven more CSB Modern
+  creatures using source-selected poses and active-map colors.
+
+- Reuse shared Bob geometry for six more CSB Modern creatures, with
+  source-selected poses and active-map colors.
+
+- Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
+  callbacks in the live combat resolver.
+- Reuse the Bob Giant Scorpion geometry in CSB Modern with F31 colors.
+
+- Reuse the Bob Red Dragon geometry in CSB Modern with F31 colors and
+  source-selected attack poses.
+
+- Render the CSB Modern dungeon at a minimum of three times the source
+  resolution in the M11 presenter.
+
+- Enable a bounded, source-light-driven local emitter by default in Modern DM1 and add distance-faded stone height-field shading.
+
+- Render the experimental DM2 GPU scene preview at 3× logical resolution.
+
+- Supersample Modern DM1 geometry on GPU drawables of at least 1920 × 1200,
+  including 4K and 5120 × 1440. Set `FIRESTAFF_DM1_MODERN_SSAA=0` to skip
+  the extra shading pass.
+- Render the live Modern DM1 dungeon at 896 × 544 in a 1280 × 800 frame, with source-aware GPU and CPU paths, smoother material filtering and detailed stone PBR maps. Original mode remains unchanged.
+- Render Modern DM1 floor blue, orange and green gems as faceted polished PBR meshes.
+
+- Complete the Modern DM1 floor food family with screamer slice, worm round,
+  drumstick and dragon steak meshes. Reserve GPU triangle capacity for repeated
+  detailed floor items.
+
+- Render Modern DM1 floor apples, corn, bread and cheese as authored
+  volumetric PBR models with source identity and occlusion checks.
+
+- Smooth Modern DM1 source wall pigment and static surface detail within
+  source-owned boundaries, with wall-space normal and roughness shading.
+
+- Render Modern DM1 authored creature and item silhouettes without clipping to
+  the original sprite alpha, while retaining later source-writer occlusion.
+- Prepare native HD partial Modern DM1 presentation with source-owned surfaces and ownership-constrained EPX for unsupported pixels.
+- Render CSB Modern Animated Armour with a Bob-authored plate model,
+  paired swords and a metallic material.
+
+- DM2 DOS effects-level selection now requests the source confirmation sound
+  when its sample is registered.
+
+- Replace the Modern DM1 Mummy with a volumetric realistic mesh and pale PC34-inspired bandages.
+
+- Render Modern DM1 floor red flasks with a smooth source-profile bottle and stopper.
+
+- Render Modern DM1 Pain Rats with a reviewed volumetric Tripo mesh, preserving their elongated body and tail.
+
+- Add authenticated Modern DM1 floor-item mesh imports with source occlusion and sprite fallback for unregistered items.
+- Render Modern CSB Stone Golems with a volumetric, source-palette mesh and
+  a projected Tripo texture and an interpreted attack pose. Matched encounter
+  parity remains under review.
+
+- Add a Tripo-derived Modern DM1 floor chest with source occlusion and sprite fallback for unregistered items.
+
+
+- Reproject articulated Modern DM1 creature poses for temporal antialiasing
+  and motion blur on CPU and GPU.
+
+- Add Bob-authored and adapted Modern DM1 creature meshes with gait and strike
+  poses, material-specific roughness, normal detail and emission.
+
+- Render Modern CSB Mummies and Skeletons as volumetric models. The Skeleton
+  uses a Tripo-derived mesh.
+
+- Add Bob-authored Modern CSB models for Ruster, Zytaz and Lord Order.
+
+- Add rounded source-derived Modern creature volumes for admitted DM1 and CSB draws and prepare the DM2 source-frame mesh adapter. DM2 live rendering remains pending.
+
+- Select CSB Modern door panels from the active map’s source door sets.
+
+- Preserve opaque source texels on coarse CSB V2.2 creature sides.
+
+- Correct CSB V2.2 normal-map orientation on mirrored UV surfaces.
+- Retain the ceiling above CSB V2.2 stair geometry.
+
+- Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
+
+- Add opt-in temporal history rejection for changed source wall ornament luminance.
+
+- Resolve DM1 wall and door bump injuries through F0286/F0321 on non-IIGS editions.
+
+- Add opt-in source luminance calibration for authenticated Modern door panels.
+
+- Connect the DOS DM2 sound-settings dialog to its two source mode values.
+
+- Protect the mirror candidate from timed DM1 door and explosion damage.
+
+- Apply native DM1 pending wounds independently of the damage total.
+
+- Add opt-in source luminance calibration for Modern wall ornaments.
+
+- Stage native DM1 explosion and door party damage through F0321/F0320.
+
+- Respect the Atari DM1 F0321 self-damage Ninja defense policy.
+
+- Respect the source edition’s F0306 stamina evaluation order for DM1 throws.
+
+- Add guarded source projectile motion reprojection and a bounded Modern motion-blur strength setting.
+
+- Add opt-in source luminance calibration for Modern floor-item and projectile receipts.
+
+- Match DM1 F0317 scent-strength updates to the original array traversal.
+
+- Add guarded source luminance calibration for the Modern Mummy mesh and CPU cutout.
+
+- Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,
+  separately from the displayed damage indicator.
+
+- Stage DM1 needs-related stamina underflow for the next pending-damage pass.
+
+- Correct signed PC34 DM1 Luck handling in defender snapshots and the F0308 combat resolver.
+
+- Add opt-in source luminance calibration for Modern static surfaces on CPU and GL.
+
+- Add the DOS DM2 party-wipe Restart Game and Quit Game choices. Restart
+  reloads the last selected numbered save when available. The DOS menu now
+  uses source viewport, palette, font and choice rectangles.
+
+- Match DM1's 16-bit elapsed movement delay when calculating stamina
+  recovery after long idle periods or clock wrap.
+
+- Return to the host launcher after a DOS DM2 party wipe. The native
+  save-load offer and restart remain unbound.
+
+- Preserve DM1 F0324 explosion and door damage RNG order for dead
+  champions and limit fanout to actual party roster entries.
+
+- Add an optional generated dungeon HDR lighting study to CSB V2.2.
+  The source-derived lighting remains available as a fallback.
+- Reject stale source luminance history per tap in opt-in Modern CPU and GL temporal resolve.
+
+- Allow Back to return to the launcher from the provisional DM2 all-dead
+  screen. The original DOS restart sequence remains unverified.
+
+
+- Add an opt-in CSB V2.2 OpenGL preview of the shared dungeon PBR study.
+  Original presentation and source cutouts remain unchanged.
+- Add opt-in source luminance detail to Modern static surfaces on CPU and
+  OpenGL. Original PC34 entrance, HoC and T447/T448 probes measured lower
+  static or viewport RGB error. Broader campaign coverage remains open.
+
+- Preserve the selected living DM1 champion's spell area when another
+  champion dies. Close the area on a party wipe.
+
+- Add an offline DM2 V2.2 cavern material study with original generated
+  source images and reproducible local PBR exports. It is not wired to the
+  playable renderer.
+
+- Add an original shared DM1/CSB PBR art study with wall, floor, ceiling and
+  iron-door maps, reproducible generation and a Blender material importer.
+  The pack is available for art development and is not connected to runtime.
+
+- Add an opt-in static HDR calibration for the verified zero-light T447/T448
+  poses. It preserves object masks and leaves lit views unchanged.
+- Apply the opt-in static HDR calibration in the Modern GL shader as well
+  as the CPU renderer, allowing GPU presentation for eligible poses.
+
+- Match CPU source-owned boundary rays to the GPU virtual wall plane.
+  A bounded geometry test checks depth and material agreement.
+
+- Restore the two DM2 DOS character-sheet option modes from save data and
+  render the first option's pressed image when both modes are zero. Original
+  DOS media verifies the two icon states; live option events remain open.
+- Admit the exact torch-lit HoC Modern pose on CPU under an explicit guard.
+  A separate opt-in admits GPU presentation after source depth checks.
+
+- Record source-light receipts for the T447/T448 and torch-lit HoC
+  fixtures.
+
+- Admit the exact T448 Modern side-wall trial behind explicit settings,
+  with source-writer guards and byte-exact CPU fallback on GPU failure.
+- Compose mixed inner D3 CSB fluxcages and teleporters in source order
+  with guarded foreground ownership.
+
+
+- Skip source-page expansion inside the CSB 3D aperture, where the GPU
+  owns every output pixel. Original-media composite checks passed.
+
+
+- Cache unchanged CSB source-page rows and DAC conversion in the F31
+  3D bridge. Original-media tests cover palette and pixel changes.
+
+
+- Avoid repeated CSB GL context creation after a failed attempt while
+  retaining the source presentation fallback.
+
+- Compose combined inner D3 CSB teleporters in source order for clear
+  foreground corridors, verified with original-media GPU probes.
+
+- Compose paired D3 side teleporters in the guarded CSB F31 3D viewport.
+  Original-media GPU checks cover clear foreground corridors.
+
+- Compose paired outer D3 CSB teleporter fields in the guarded F31 3D
+  viewport. Original-media GPU checks cover empty foreground corridors.
+
+- Route CSB F31 V2.2 selection to the live OpenGL viewport when built.
+  Other editions retain V2.1. Interactive parity remains under verification.
+
+- Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
+  zones, with original-media and GPU checks. Live presentation and
+  complex overlapping fields remain under verification.
+- Reuse suitable macOS runner CMake during future releases and suppress
+  upgrades of explicitly installed Homebrew dependencies where possible.
+
+- Cache the opt-in anatomical Mummy mesh per GPU backend and verify repeat
+  rendering and CPU fallback with the original PC34 fixture.
+
+- Add an opt-in PC34 wall-writer diagnostic that distinguishes same-color
+  overdraw from visible creature pixels at T448.
+
+- Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
+  DB10 bones, leader selection, allocation rollback, and a frozen all-dead
+  tick. The original DOS exit/restart handoff remains unverified.
+
+- Add opt-in source-driven local lighting with bounded physical attenuation and
+  soft shadows. An original-media torch probe verifies the controlled scene.
+
+- Add an opt-in GPU Mummy silhouette extrusion for the original PC34 T447
+  pose. Its source mask and CPU fallback are verified. Other poses retain
+  the existing presentation.
+
+- Reduce native Modern GPU readback to material IDs when GPU presentation
+  can finish the frame. Failed presentation rerenders and revalidates the
+  CPU scene. A controlled original-PC34 probe measures both paths.
+
+- Enable source-lit static materials and Gaussian bloom in ordinary V2.2
+  Modern selection. At the original PC34 T447 pose, static RGB error fell
+  from 95.172 to 49.181 levels. Explicit scene diagnostics retain their
+  previous defaults.
+- Add a standalone procedural DM1 Modern Mummy mesh with modeled limbs,
+  raised bandage geometry, normals, UVs and material roughness. Runtime
+  presentation is available through the guarded opt-in GPU path.
+
+- Use actual PC34 F0115 draw sequence for overlapping Modern floor items,
+  creatures, and projectiles. A first-Mummy frame verifies 77 authentic
+  floor/creature overlap pixels while retaining exact source-mask guards.
+
+- Request eligible GPU rendering and presentation for ordinary V2.2 Modern
+  selection. Original PC34 checks verify GPU rendering and CPU fallback.
+  Final source ownership now accounts for later creature and projectile
+  passes covering floor items. GPU presentation remains guarded.
+
+- Add opt-in source-lit ceiling indirect illumination. Two PC34 poses show
+  lower ceiling color error while source geometry and object masks remain
+  unchanged. Full visual parity remains unverified.
+
+- Start the CPU Modern scene when DM1 V2.2 Modern is selected. Explicit
+  `FIRESTAFF_DM1_MODERN_3D=0` still disables it; V2.1 remains opt-in.
+  V2.2 also requests guarded PC34 source ownership and wall, floor, creature,
+  and projectile draw receipts when their settings and the 3D override are
+  unset. Explicit scene selection preserves diagnostic defaults.
+
+
+- Retry Modern source ownership on the CPU when GPU rasterization disagrees
+  with verified source masks. Unsupported CPU overlaps and GPU-only door
+  states retain the original presentation.
+
+- Allow velocity motion blur alongside Modern temporal resolve. Exclude
+  camera jitter from blur on CPU and GPU to keep stationary views sharp.
+
+- Add an opt-in PC34 source-lit ceiling PBR material for Modern DM1 and
+  scan all enabled source surface classes together. Three authenticated
+  poses improve ceiling color; lighting and art parity remain open.
+
+
+- Light Modern scenes with a built-in synthetic atrium HDRI and cached
+  diffuse and specular prefilters. Explicit preview bundles can override it.
+
+- Add an opt-in PC34 source-lit wall PBR material for Modern DM1. Three
+  authenticated poses improve wall color while preserving physical depth
+  and established source object masks; broader visual parity remains open.
+
+
+- Allow eligible Modern GPU scenes to resolve contacts and temporal history
+  before GPU presentation, with a CPU fallback and history reset on resumption.
+- Enable subtle primitive floor contacts in Modern presentation and bound
+  the CPU contact pass to each primitive's projected horizontal extent.
+
+- Reproject Modern temporal history with depth-, normal- and material-aware
+  bilinear sampling on CPU and GPU.
+
+- Add an opt-in PC34 source-lit floor material for Modern DM1. Three
+  authenticated poses improve floor color in CPU and hidden GL fixtures;
+  broader gameplay color parity remains open.
+
+
+- Stop a blinking cyan machine from covering the DM2 DOS New Game cave at
+  map 0 `(1,3,N)` by selecting the source wall-image quartet for each phase.
+
+- Admit opt-in Modern wall ornaments alongside disjoint source floor or
+  creature cutouts. Original PC34 CPU and hidden OpenGL checks verify
+  the masks, including a virtual grid-boundary wall. Overlaps remain guarded.
+
+- Record opaque PC34 F0107 sensor ornament raster stores, including same-index writes. The guarded five-creature map1 pose has no draw from sensor `0x0c20`; Modern admission remains closed pending complete last-writer provenance.
+
+- Verify simultaneous original PC34 Arrow and Dagger flight in opt-in Modern: two ordered C14/F0115 draw receipts yield an exact 688-pixel source mask on CPU and hidden OpenGL, with unchanged Classic pixels outside the viewport.
+
+- Verify an opt-in two-creature PC34 Modern view against both original
+  F0115 cutouts on CPU and hidden OpenGL. A wider five-creature view remains
+  Classic because source-visible creature pixels conflict with ray-wall depth.
+- Add opt-in Modern projectile presentation from the bounded PC34 F0115
+  C14 draw list. Live slot identity and exact post-render source masks gate
+  the CPU and GPU path. Original fireball and Arrow flight frames pass;
+  unsupported visual states retain Classic fallback.
+
+- Add PC34 creature final-index diagnostics for each ordered source draw.
+  The original five-creature frame distinguishes changed pixels and later
+  creature coverage; matching palette values remain candidate visibility,
+  and do not authorize Modern rendering.
+
+- Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
+  6 pass source-color and CPU/GPU ownership checks. Translated glyphs and
+  unsupported overlaps retain the original presentation.
+- Capture ordered PC34 C2900 projectile cutouts for Modern scene binding.
+  The original-media Arrow flight test verifies C14 identity, pixels and
+  stale-pose rejection; multiple simultaneous projectiles remain unverified.
+
+- Add opt-in PC34 wall-ornament source colors to CPU and GPU Modern shading.
+  Original-media tests check visible pixels and backend color agreement.
+  Unsupported dynamic overlaps retain the original view.
+- Add opt-in live Modern creature binding from the bounded PC34 F0115 draw
+  list. The presenter validates group identity and exact source masks before
+  display. T447 Mummy and two Arrow flight frames pass original-media checks;
+  unsupported multi-creature views keep Classic fallback.
+
+- Capture ordered PC34 creature draw cutouts for multi-creature Modern views.
+  The original-media five-creature probe verifies source identity and RGBA;
+  scene binding still needs a matching final ownership mask.
+
+- Reject Modern floor-receipt frames when geometric occlusion changes the
+  source cutout mask. Original PC34 map 0 probes cover both admitted and
+  rejected views.
+- Record opaque PC34 wall-sensor ornament pixels in the opt-in Modern static
+  owner page. A three-pose original-media test covers the new sensor view;
+  readable inscriptions still fall back to Classic.
+
+- Bind opt-in Modern PC34 floor sprites to same-frame source draw receipts.
+  The original-media pile test verifies the CPU ownership mask and ordinary
+  pickup. Other views still require complete source ownership.
+
+- Admit PC34 Modern static wall, floor and ceiling source ownership beyond named poses under a separate opt-in flag; reject frames with unowned wall sensors or inscriptions.
+- Bind the authenticated Arrow-flight Screamer to its exact original PC34
+  projected cutout. Its 8,056 doubled object pixels match the source, all
+  26,532 source floor pixels regain floor material, and GPU masks match CPU.
+
+- Add an opt-in source-authenticated map1 floor color calibration across
+  three live Modern DM1 poses. Original-media floor RGB error falls while
+  CPU/GPU object ownership, Arrow gameplay, and the Classic HUD boundary
+  remain intact. Door geometry remains a visible gap.
+
+- Add an opt-in Modern DM1 camera key light that improves Mummy visibility with less static-surface brightening than the party point-light trial. Floor calibration remains open.
+
+- Add an opt-in Modern DM1 T447 party light to improve the source Mummy silhouette lighting. Nearby surfaces brighten, so wider lighting calibration remains open.
+
+- Ignore invalid DM1 V2 viewport light radii and keep large-radius falloff arithmetic in range.
+
+- Add an opt-in Modern DM1 source surface-class path before CPU and GPU
+  PBR shading at three authenticated PC34 poses. Depth and established
+  object masks remain intact; material color calibration is still open.
+
+- Admit the authenticated T448 public projectile cutout in the opt-in
+  Modern DM1 host when its source identity and RGBA hash match. CPU host
+  and hidden GPU object masks match the source. This trial fails closed
+  when its authenticated receipt differs.
+- Extend that trial to the next public flight frame at T449, validating the
+  moved C14 owner and shifted source sprite; the retired T450 frame falls
+  back to Classic.
+
+- Expose the authenticated T448 public projectile frame's static source
+  ownership behind an opt-in gate. Its viewport owner page matches T447
+  byte for byte; live Modern projectile presentation remains open.
+
+- Match Modern DM1 CPU diffuse HDRI to the GPU irradiance map, and reuse
+  filtered samples across pixels with the same normal. Focused CPU/GPU HDR
+  error fell while warm CPU render cost remained near 15 ms at 448×272.
+
+- The opt-in Modern DM1 HDRI preview now binds its filtered specular
+  environment to live CPU materials and rebuilds it when the manifests
+  change. This improves rough-surface reflections while retaining the
+  existing preview gate.
+
+- Skip Modern DM1 point-light GGX work when the light has zero intensity.
+  Focused dark-metal CPU/GPU checks retain the visible point-light response.
+
+- Modern DM1 optional point lights now contribute GGX specular highlights
+  across physically based materials, including metallic objects, with CPU and
+  GPU shading in close agreement.
+
+- Modern DM1 floor contacts now skip a primitive whose projected shadow
+  center lies inside a solid cell, avoiding light leakage from occluded
+  objects across walls.
+
+- Decode the original F31 fireball projectile image for isolated CSB V2.2
+  material use, retain source-visible cells and draw fireball, slime,
+  default, poison and event-directed lightning pseudo-projectile silhouettes.
+  English/Japanese
+  original-media GPU checks pass; natural C14
+  timing and matched emulator parity remain open.
+- Extend the isolated CSB V2.2 3D viewport with source-derived F31
+  fire, spell, poison and smoke explosion effects. English/Japanese original-media
+  GPU probes pass; live M11 presentation and matched emulator parity remain
+  open. D0C patterns and fluxcage remain unimplemented.
+- Keep startup intro and scan progress at their native 16:9 aspect on
+  ultrawide displays, including 32:9, while preserving the full-window menu.
+- Keep physical Escape from exiting a live DM2 dungeon; an explicit host
+  Back command still returns to the launcher.
+
+- Skip disabled bloom and contact AO sampling in Modern DM1 postprocessing.
+  The blur-only CPU path is faster while retaining exact output, and the GPU
+  presenter skips its bright-pass loop when bloom strength is zero.
+
+- Add an opt-in Modern DM1 T447 floor material calibration. An
+  original-media fixture reduces floor RGB error while preserving PBR
+  normal and roughness maps; broader pose validation remains open.
+
+- Modern DM1 velocity blur now rejects taps across a depth break even when
+  both surfaces share one material, preventing near and far stone or object
+  pixels from bleeding together.
+
+- Modern DM1 CPU temporal AA now records material IDs in the live history
+  buffer and rejects prior color when a reprojected surface changes material.
+  Callers without material buffers retain their prior behavior.
+
+- Modern DM1 GPU temporal AA now records material identity in its history and
+  rejects prior color when a wall, door, or object replaces a surface at the
+  same depth. A material-swap regression reproduces the former ghosting.
+
+- Modern DM1 velocity blur now keeps each tap on the current material, so
+  moving item and creature silhouettes do not pull wall or floor color across
+  their edges. CPU and GPU presentation remain closely matched.
+
+- Modern DM1 creature, item, projectile, and source-item billboards now
+  reproject each visible pixel from its previous camera-facing position.
+  CPU and GPU velocity buffers agree during combined object motion and camera
+  turns, improving the inputs to temporal AA and motion blur.
+
+- Reuse the scene-independent Modern DM1 GPU GGX BRDF lookup table across
+  material refreshes in one GL context. Focused warm uploads fell from about
+  18.0 to 10.1 ms without changing HDR or material pixels.
+
+- A fixture-only Modern DM1 CPU door-panel overlay now matches the GPU source
+  material mask at 24 D1–D3 partial poses, with close HDR shading. It remains
+  outside the live and Classic rendering paths.
+
+- The opt-in DM1 source door-panel preview now binds neutral normal and
+  roughness maps for PBR lighting. Original panel RGB and alpha stay intact;
+  an original-media GPU check preserves all tested door-state masks.
+
+- Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
+  lighting, preserving dielectric environment reflections on dark objects.
+  The opt-in 3D view still needs broader source-art and emulator parity work.
+
+- The opt-in first-Mummy T447 pose uses its source-sized cutout in the live
+  Modern scene. A same-frame fixture capture verifies the creature silhouette;
+  static geometry, material color, and a representative gameplay capture
+  remain open.
+
+- Add an opt-in same-frame PC34 static and object ownership feed for two
+  Modern DM1 entrance views and the first-Mummy pose. Each source mask
+  matches all 30,464 native pixels; CPU and hidden GPU readback consume them
+  without changing geometric depth or object IDs. Broader poses and
+  source-color static art remain open.
+
+- Consume queued DM2 damage for an already defeated hero in the DOS source
+  order, so it cannot carry into a later revival. Full lethal defeat remains
+  open.
+
+- Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
+  a DOS New Game regression checks palette and color-key invalidation, and a
+  matched local X11 frame remains pixel-identical. The preview stays opt-in.
+
+- Prewarm the four source F31 dungeon-light materials and IBL maps when
+  a V2.2 3D session starts on the original first light row, avoiding
+  first-use stalls during later row changes.
+
+- Cache all four original CSB FM Towns dungeon-light rows in the V2.2
+  3D atlas and environment path. English/Japanese original-media cycles
+  return exactly to the first-row frame.
+
+- Spread CSB V2.2 HDR highlight bloom across near and wider radii while
+  keeping its low gain. English/Japanese original-media GPU probes pass.
+
+- Expose CSB V2.2 temporal AA history and motion-blur controls through
+  the isolated 3D frame bridge; English/Japanese original-media probes
+  verify the controls and exact return to the source-composed frame.
+
+- Allocate CSB V2.2 creature and floor-object silhouette cache entries
+  when first used, instead of reserving every source aspect at startup.
+  English/Japanese original-media GPU probes still pass.
+
+- Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
+  floor objects and Giant Scorpion, Swamp Slime, Giggler, Wizard Eye, Pain Rat,
+  Screamer, Ghost,
+  Skeleton, Stone Golem, Black Flame,
+  Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour,
+  Water Elemental, Oitu, Demon, Lord Chaos, Red Dragon and Grey Lord art.
+  English/Japanese
+  original-media GPU probes pass; live M11 presentation and matched
+  emulator visual parity remain open.
+
+- Capture the actual presented SDL output for explicit DM2 GPU preview
+  screenshots, including the dungeon texture overlay.
+- Add an experimental DM2 V2 GPU dungeon preview behind an explicit runtime
+  flag. It presents source-derived mesh geometry while retaining V1 gameplay
+  and HUD; incomplete materials and record geometry keep normal play on V1.
+- Verify an opt-in SDL GPU scene can share M11's GPU device and present through
+  the one-frame DM2 dungeon texture overlay without CPU readback.
+- Record the authenticated DOS DM2 V2 dungeon rectangle and hashes in the
+  optional live scene. Add a one-frame SDL texture overlay for that rectangle
+  while preserving the indexed HUD. Live GPU scene composition remains open.
+- Add a bounded RGBA8 conversion for DM2 V2 door images that preserves the
+  original local palette and transparency key, with an opt-in sRGB GPU upload
+  and sampled camera-facing panel pass validated by synthetic and DOS
+  original-media offscreen readback. Playable GPU viewport composition remains
+  open. A mounted DOS New Game frame also passes from its accepted V1 door
+  command and active palette to GPU sampled readback after V1 redraws. The
+  material snapshot survives release of V1 decoded door pixels.
+- Preserve depth between the opt-in DM2 V2 GPU scene and sampled door passes.
+  An offscreen cube/door fixture verifies front and rear occlusion; source
+  placement and playable viewport composition remain open.
+- Map a fully sourced closed DM2 door to the optional V2 scene's unit-cell
+  center, with a mounted DOS pose check. Panel dimensions and animation still
+  need source matching before playable composition.
+- Allow the opt-in DM2 V2 door texture upload to be recorded in the same GPU
+  command buffer as scene rendering, removing its per-upload fence wait from
+  that path. A bounded exact-pixel texture cache avoids repeated uploads;
+  playable frame ownership and cache eviction remain open.
+- Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
+  mounted distance-two and distance-three door image entries.
+- Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,
+  nearby object billboards, reviewed texture binding, and an optional GPU
+  renderer. Add opt-in temporal filtering and HDR exposure controls. The
+  original-media west view agrees closely between CPU and GPU; complete scene
+  coverage, final artwork, and campaign verification remain open.
+- Add bounded depth atmosphere and static-cell contact shadow controls to the
+  Modern renderer, plus a static swamp-slime mesh study in the optional GPU
+  path. Other creatures still use billboards; the closed-door source view
+  remains on the CPU path until GPU visibility matches it.
+- Add an explicit opt-in admission path and reproducible synthetic preview
+  maps for Modern wall, floor, and door albedo, normal, and roughness. The
+  pack is disabled by default and creates no V2.2 review receipt. A separate
+  bounded HDRI preview supplies optional image-based lighting without claiming
+  dynamic scene reflections.
+- Capture the original PC 3.4 first-Mummy loss sequence through its natural
+  public-input route in DOSBox-X. A matching physical Firestaff loss frame
+  remains to be verified.
+- Advance the original-media DM1 PC34 normal-resource route by feeding the
+  existing prisoner ration to WUUF. The verified replay now reaches tick
+  30348; the later prisoner corridor remains blocked by a nearby group.
+- Identify DM2 V2 door panels through the mounted GDAT image entry and mark
+  missing images unresolved in the live scene.
+- Carry the mounted DM2 map's door graphics slot into the V2 live scene so
+  future door panels can select their source GDAT image.
+- Draw the DOS DM2 hero damage indicator from the original GDAT icon and
+  live wound timer, including its number and expiry.
+- Add an optional DM2 V2 SDL3 GPU scene prototype with a depth-tested direct-lit cube; the playable dungeon remains on the existing renderer.
+- Apply nonlethal DM2 hero wounds after the source tick and manage their five-tick damage timers.
+- Verify that the first west command after the Atari CSB map 1 stair is blocked by a creature group in both Hatari and Firestaff; combat timing remains open.
+- Verify the original Atari CSB two-champion route through the west stair to map 1 at (5,12) west in both Hatari and Firestaff; combat timing remains open.
+- Verify the original Atari CSB second Mirror Resurrect result with Dema against Hatari; the immediate two-champion frame matches outside the pointer pose.
+- Preserve the first Atari CSB champion's spell controls beneath the second Mirror candidate's disabled menu hatch, without marking the candidate's spell tab live; the frame matches Hatari outside the independent pointer pose.
+- Match the original Atari CSB second Champion Mirror approach at (10,8) north to Hatari on all 64,000 RGB pixels after recruiting the first champion.
+- Restore DOS DM2 delayed sound lookup when PROCESS_SOUND replays a queued event.
+- Present the original Atari CSB C015 message's intermediate scroll frames during the normal SDL loop; one live original-STX frame now matches Hatari across the full message area.
+- Enable the DOS DM2 character-sheet Sleep button and dungeon Wake click through the source pointer rectangles.
+- Slow the Atari CSB Entrance door animation to the original ST 2.1 emulator's measured step cadence while retaining the PAL clock for the rest of startup.
+- Match the original DM1 PC 3.4 leader inventory name color and glyph position in a fresh Hall mirror route.
+- Restore DOS DM2 potion spell creation from an original empty flask, including oriented record handles; the cast preserves the potion class and record flags, spends mana and recomputes equipped weight.
+- Restore the Atari CSB D3 wall ornament palette from the original source; the post-Cancel east passage at (14,7) now matches Hatari pixel for pixel.
+- Match the original Atari CSB CHAOS title zoom's centered horizontal sampling; three intermediate zoom frames and the completed title now match Hatari pixel for pixel.
+- Flip the original DOS DM1 Hall door's right frame; the corrected viewport matches the same-archive DOSBox-X capture pixel for pixel.
+- Darken DOS DM2 wall ornaments through the source distance and scene-light palette translations, including custom GRAPHICSSET tables; the authenticated New Game machine displays now resemble the original capture more closely.
+- Verify the first Atari CSB Mirror Resurrect and F1 inventory through the normal SDL game loop against Hatari, including live title and Entrance handoffs; the open panel matches outside the known RNG bar-tip zone.
+- Verify that Escape stays within Atari CSB's C027 Reincarnate editor, matching Hatari's modal keyboard list without freezing the game.
+- Verify against Hatari that Atari CSB Reincarnate rejects OK with an empty name and keeps the original C027 form visible at full-frame pixel parity.
+- Verify against Hatari the first Atari CSB Mirror recruit's left turn, adjacent wall view and four blocked forward commands at full-frame pixel parity.
+- Seed a fresh Atari CSB game from changing host clock entropy as the original Atari branch does through TOS Random(); exact numeric alignment with a separate Hatari session remains open.
+- Restore the Atari CSB hand pointer over a Champion Mirror candidate after unfreezing, as the original menu reenable path does; frozen and restored frames now match Hatari pixel for pixel.
+- Verify against Hatari that Atari CSB freeze preserves the selected inventory panel and that unfreeze restores it outside the known Food and Water bar-tip difference.
+- Use the original arrow pointer over the Atari CSB frozen viewport; the first freeze and unfreeze frames now match Hatari pixel for pixel.
+- Verify against Hatari that F2 cannot open an absent second champion's inventory after the first Atari CSB Mirror recruit, whether the first inventory is closed or open.
+- Verify that pressing F1 twice after the first Atari CSB Mirror Resurrect restores the exact original dungeon frame; the open inventory still has an unresolved Food and Water RNG seed difference.
+- Enable host text input while the Atari CSB Reincarnate name form is open, allowing physical keyboard text to reach the original C027 editor.
+- Initialize Atari CSB Mirror recruits' Food and Water from the source RNG stream, correcting their initial inventory bar lengths; exact Hatari RNG alignment remains open.
+- Clear the Atari CSB inventory owner's status box before restoring its portrait, removing stale name pixels above the portrait.
+- Mark the DOS DM2 SKSAVE0 push/pull fixture as unavailable after corrected save decoding showed its supposed body tile is empty; its prior movement claims need a new authentic pose.
+- Preserve a newly fired DOS DM2 missile's energy through its first movement step; later ticks resume normal energy loss.
+- Present the Atari CSB Reincarnate C027 name form with its original art and source text; name and title entry, Backspace and OK frames match Hatari outside the synthetic pointer positions. Return in the title field now leaves the form open, as in the Atari source.
+- Use the original arrow pointer during Atari CSB rest; the first complete rest frame now matches Hatari pixel for pixel.
+- Match the first Atari CSB Champion Mirror Resurrect result, blocked forward command, right turn and five corridor steps to Hatari at all 64,000 RGB pixels, including native status hand slots and the post-admission pointer.
+- Bounce a DM2 Fireball from a Spell Reflector cloud, keeping its record and next movement step in sync with the DOS source path.
+- Match the first Atari CSB Champion Mirror candidate and Cancel result frames to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
+- Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
+- Refresh DM2's audible sound map when the party changes maps; the authentic DOS pit and stairs transitions now retain the destination map for delayed sound admission.
+- Resolve DM2 GEN1/GEN2 sound entries using the DOS source's field and index argument order, including the retail food and water fallback.
+- Preserve DOS DM2 Spell Reflector clouds through their source timer and remove them at expiry; protect unrelated cloud timers from restored creature timer index collisions.
+- Match the skproject GEN2 sound wrapper's class selection for DM2 sound requests.
+- Restore the Atari CSB Entrance image and its original pointer, then draw the first live dungeon frame after the doors open. The closed frame, opening steps 1, 13 and 31, the first stable dungeon frame and the first forward move match Hatari at all 64,000 RGB pixels.
+- Use Atari ST20/ST21's original wall ornament graphic base for the Champion Mirror. Its D3 and D2 side views now match original-STX Hatari frames at all 64,000 RGB pixels.
+- Use ReDMCSB's native, flipped D1 side bitmap for the Atari Champion Mirror; its D1R view also matches Hatari at all 64,000 RGB pixels.
+- Draw the Atari Champion Mirror's D1C front bitmap without the derived D2 palette; its frame and portrait now match original-STX Hatari at all 64,000 RGB pixels.
+- Schedule DM2 creature thinking from the creature cell after a retail WIELD hit, so pending damage reaches HP naturally.
+- Fix extra line breaks in CSB Amiga messages when a space at the right edge ends the message or precedes a newline.
+- Show a recently upgraded DM1 skill in green in the eye panel until the empty-hand eye release.
+- Match one same-phase DM1 PC 3.4 mirror candidate C040 frame against the original DOS capture at all 64,000 RGB pixels, including empty inventory slots and the action and spell controls.
+- Match the following DM1 PC 3.4 resurrection frame, including its source message and status hand boxes, against the original DOS capture at all 64,000 RGB pixels.
+- Align the DM1 PC 3.4 inventory food and water bar zones with the original DOS frame; exact bar lengths still depend on matching the source RNG state.
+- Use ReDMCSB's two-step integer rounding when scaling DM1 PC 3.4 food and water bars.
+- Preserve the DM1 PC 3.4 inventory's embedded eye icon until the eye press and release path draws its replacement.
+- Draw the DM1 PC 3.4 mirror candidate's inventory body beneath its C040 decision panel and clear the unavailable inventory controls.
+- Use the original DM1 PC 3.4 leader and nonleader colors for inventory names and titles.
+- Assign the first DM1 PC 3.4 mirror candidate as leader and magic caster, and show its status row and disabled spell menu.
+- Apply the original DM1 action-icon palette table when drawing held-hand icons.
+- Match the original DM1 PC 3.4 inventory movement-arrow hatch.
+- Draw the CSB Amiga C019 eye indicator at its native description-panel anchor.
+- Use native Amiga 3.6 ceiling-pit bitmaps and add original-media checks.
+- Verify CSB Amiga food and water panel geometry against original media.
+- Draw DM2 Macintosh inventory and held-chest icons with source color indices.
 - Bind the CSB Amiga front-wall portrait pass to native C696 geometry.
 - Draw DM2 inventory eye and mouth pictures using Amiga, Towns and Mac resources.
 - Correct DM2 Macintosh C8 image metadata and direct color indices.
@@ -94,6 +1375,60 @@
 - Preserve the next CSB FM Towns English message when the previous one ends at the right edge.
 
 - Correct DM1 PC message wrapping at the available pixel width and center scrolls with double trailing newlines.
+
+# Firestaff v3.0.603
+
+## User-facing changes
+
+- `DM1 Modern`: enable guarded V2.2 scene presentation with source-lit walls, floors and ceilings, temporal resolve, contact shading and Gaussian bloom. Suppress motion streaks from invalid prior projections. Preserve Classic presentation when source ownership cannot be verified.
+- `DM1 Modern objects`: render source-owned floor items, ornaments, creatures and projectiles in their original draw order. Add bounded physical local-light and anatomical Mummy mesh experiments behind explicit settings.
+- `CSB Modern`: extend source F31 teleporter, fluxcage and explosion presentation, including side views and padded bitmap rows.
+- `DM2`: correct wall ornament frame selection and apply lethal defeat transactions with source-owned item drops. The all-dead source exit remains incomplete.
+- `DM1 gameplay`: correct wall-button routing and add original-media checks for map access, sensor behavior and creature interactions.
+
+## Developer changes
+
+- `DM1 renderer`: add GPU HDR buffer retention for eligible presentation, use CPU ownership retry after disagreement, and validate original PC34 draw receipts and CPU fallback.
+- `DM1 rendering tests`: add hidden OpenGL and original-media checks for overlapping draw lanes, temporal rejection, physical attenuation and controlled Mummy presentation. Verify the opt-in anatomical mesh at T447 and the generalized source mask at T448.
+- `CSB rendering tests`: add field-mask and original-emulator comparisons and cover source explosion scale and composition.
+- `DM2 and CSB runtime`: reject mismatched CSB runtime/media editions and add authentic DOS lethal-defeat and live Escape regression checks.
+- `Release metadata`: update the project version, embedded changelog and reproducible SPDX source SBOM for v3.0.603.
+
+## Known limitations
+
+- Full DM1 Modern visual parity and continuous normal-resource campaign completion remain unverified. Controlled fixtures do not establish an uninterrupted campaign.
+- Experimental local lighting uses an approximate emitter position and spectrum. Source-masked Mummy geometry is limited to guarded front-facing source receipts. T448 final-frame parity remains unverified because of later wall overdraw.
+
+# Firestaff v3.0.602
+
+## User-facing changes
+
+- `Modern Graphics camera light`: add an opt-in camera-relative light that improves Mummy visibility, with floor color calibration still open.
+- `Modern Graphics`: extend source-backed material handling for walls, floors, ceilings, doors, objects, creatures and projectiles in bounded previews. Add filtered HDRI lighting, point-light specular highlights and material-aware temporal effects. Several bindings remain opt-in or limited to authenticated capture poses; full visual parity is open.
+- `Modern Graphics floor items`: render authenticated Arrow and two-weapon floor piles in their source-backed positions, and add an independently authenticated Arrow flight frame.
+- `Modern Graphics motion`: prevent sprite motion blur and CPU/GPU temporal history from crossing object material and depth boundaries. Suppress floor contacts inside solid cells.
+
+- `DOS hero damage`: apply queued lethal wounds to the defeated hero and keep defeat presentation and Escape handling in the correct context.
+- `V2 viewport`: reuse validated wall snapshots across frames, while leaving unresolved source wall images visible through the existing presentation path.
+
+- `FM Towns V2 viewport`: use source-backed F31 fireball, lightning, smoke and explosion materials in the isolated viewport, using active projectile and explosion direction and ownership.
+
+## Developer changes
+
+- `Modern Graphics rendering`: bind same-frame source static ownership, source door panels and surface-class materials; add authenticated T447/T448 projectile and wall-projection probes, pixel-cache reuse, filtered HDRI sampling caches and GPU BRDF lookup reuse.
+- `Modern Graphics T447 lighting`: add an opt-in party light that improves Mummy visibility while increasing brightness on nearby walls.
+- `Modern Graphics viewport light`: reject nonpositive light radii and keep extreme center and radius arithmetic in range.
+- `PC34 original-media tests`: add first-Mummy and projectile-impact evidence, including public Arrow pickup and independently authenticated flight frames. Eye/CALM and Staff of Claws route investigations remain incomplete.
+- `Localization`: update DM1 catalogs for added Modern item, projectile and startup labels.
+
+- `V2 wall batches`: cache validated wall snapshots after renderer recreation and retain the source view for unresolved walls; add live-scene and original-media checks for the DOS wound lifecycle.
+
+- `F31 V2 materials`: add projectile and explosion records, source image patterns and smoke palette remaps; add focused original-media material probes.
+
+- `Startup and menu`: restore startup progress and DM2 Escape handling in their intended contexts; refresh startup-menu catalogs.
+- `Display presentation`: add aspect-ratio presentation-rectangle coverage.
+
+- `Release scope`: document that original game media is not included and that DM1 unassisted normal-resource completion and full Modern visual parity remain unverified.
 
 # Firestaff v3.0.601
 
@@ -570,9 +1905,11 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.428...v3.0.429
   its second Iron key through the real lock and door route. The southern
   grave then verifies genuine inventory space/recovery, both wall buttons,
   the AND-controlled passage and a third distinct Iron key, with all three
-  champions alive. It now consumes all three Iron keys at their real locks,
-  solves the timed Solid-key puzzle, stops its clock and recovers finite
-  Corn nutrition. The map6 approach, later levels and ending remain open.
+  champions alive in the targeted replay. The controller also exercises
+  the three Iron locks, timed Solid and Corn, and the map6 stair. These later
+  observations used mixed retained libraries and need a coherent clean build
+  before they can establish current-source parity. Later levels and the
+  ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion
@@ -816,10 +2153,10 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
   unnamed slots for viewport identity, allowing source item materials to
   render. An original saved-game fixture verifies item blits and floor click
   pixels; large piles still exceed the current item and click budgets.
-- `DOS ornate animator sound`: pass source delay, priority and volume to the
-  sound queue and process accepted timer or playback requests. An original
-  saved-game fixture verifies the request and its map-gate rejection; audible
-  playback remains unverified.
+- `DOS ornate animator sound`: pass source class order, delay, priority and
+  volume to the sound queue and process accepted timer or playback requests.
+  An original saved-game fixture verifies the request and its map-gate
+  rejection; audible playback remains unverified.
 - `DOS push/pull`: connect the retail creature and movement-arrow clicks to
   source-ordered party and body movement. An authentic saved-game fixture
   verifies one delayed move, five blocked arrows and stale-pose cancellation;
@@ -9230,3 +10567,14 @@ US startup inline helper through $D1F6. Cold movement remains unverified.
 
 Continue the selected JP far helper to $C559 and the US startup helper
 through $D1F6. Interactive native movement remains under verification.
+
+- DM1: schedule the native party-adjacent creature reaction when movement
+  is blocked by a resident group.
+
+- DM1 PC34 FUSE now retains the native group identity across ending updates
+  when changing its creature type.
+
+- Modern DM1 adds procedural 3D geometry and animated poses for the full
+  27-creature PC34 roster. Runtime visual verification remains in progress.
+- Modern DM1 creature geometry now has connected joints, more varied
+  silhouettes and an optional strike pose.

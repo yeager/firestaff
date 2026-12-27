@@ -26,7 +26,7 @@ static const char* ENDGAME_Compat_SourceEventLine(EndgameCompatSourceEventKind k
         case ENDGAME_COMPAT_SOURCE_EVENT_CHAMPION_SUMMARY_WAIT_INPUT:
                 return "ENDGAME.C:396-424 fades champion summary then waits for keyboard/mouse input";
         case ENDGAME_COMPAT_SOURCE_EVENT_THE_END_BLIT:
-                return "ENDGAME.C:440-456 clears screen, starts music, blits C006 THE END; DATA.C:575 box {120,199,95,108}";
+                return "ENDGAME.C:440-456 clears screen, starts music, blits I34E C006 into C005 centered dialog; DATA.C:575 G0012 box is Atari";
         case ENDGAME_COMPAT_SOURCE_EVENT_THE_END_PALETTE_FADE:
                 return "ENDGAME.C:458-467 prepares dark-blue palette, sets color 15 white, fades in";
         case ENDGAME_COMPAT_SOURCE_EVENT_RESTART_DELAY:
@@ -71,7 +71,7 @@ int ENDGAME_Compat_GetSourceAnimationStep(unsigned int sourceStepOrdinal,
                 break;
         case 6u:
                 step.kind = ENDGAME_COMPAT_SOURCE_EVENT_THE_END_BLIT;
-                step.x = 120u; step.y = 95u; step.width = 80u; step.height = 14u;
+                step.x = 120u; step.y = 93u; step.width = 80u; step.height = 14u;
                 break;
         case 7u:
                 step.kind = ENDGAME_COMPAT_SOURCE_EVENT_THE_END_PALETTE_FADE;
@@ -98,5 +98,5 @@ int ENDGAME_Compat_GetSourceAnimationStep(unsigned int sourceStepOrdinal,
 }
 
 const char* ENDGAME_Compat_GetSourceAnimationEvidence(void) {
-        return "ReDMCSB ENDGAME.C:F0444_STARTEND_Endgame PC/F20 path: optional 240-tick loss delay, load THE_END/mirror/credits assets, fade black, optional champion summary and input wait when game won, blit THE END at DATA.C box {120,199,95,108}, fade dark-blue/white palette, delay 300, draw restart controls, wait 900 ticks/VBlanks, then credits fade/path.";
+        return "ReDMCSB ENDGAME.C:F0444_STARTEND_Endgame PC/F20 path: optional 240-tick loss delay, load THE_END/mirror/credits assets, fade black, optional champion summary and input wait when game won, blit I34E THE END in C005 centered dialog, fade dark-blue/white palette, delay 300, draw restart controls, wait 900 ticks/VBlanks, then credits fade/path.";
 }

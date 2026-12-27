@@ -1,0 +1,23 @@
+# PC34 G272, looking along Bob +Y. One unit spans one native pixel.
+# The back rests against the wall, and the iron projects toward the viewer.
+_board = box(27,1.52,16,z0=7) | bevel(all,0.44,segs=3) | move(0.5,-0.76,0)
+# Raised grain follows the plank around a shallow knot.
+def cut(x,z) = z + 0.18*sin(0.39*x+0.9*z) + 0.55*exp(-0.15*((x+7)**2+(z-17)**2))
+def grain(x,z) = (x,-1.546-0.018*sin(6.54*cut(x,z))-0.013*sin(3.43*cut(x,z)+0.58),z)
+_face = sheet([[grain(x,z) for x in linspace(-12.56,13.56,21)] for z in linspace(7.44,22.56,35)],t=0.07)
+timber = join(_board,_face)
+    | mat("timber",color="#813f24",roughness=0.82)
+loop = torus(7.14,1.22,segs=48,rings=14) | rotate(90,0,0) | move(0.36,-3.39,8.86)
+    | mat("iron",color="#393738",roughness=0.34,metallic=0.72)
+def pin(x,z) = icosphere(1,1) | scale(1.13,0.63,1.13) | move(x,-1.45,z)
+_pins = [pin(x,z) for x in [-10,11] for z in [10,20]]
+_strap = box(4.0,1.15,21.98,z0=4) | bevel(all,0.39,segs=3) | move(0,-0.66,0)
+# Front collar, wrapped around the top of the free hanging loop.
+_collar = tube([(0.36,-1.32,20.8),(0.36,-1.8,20.4),(0.36,-3.7,19.65),
+               (0.36,-5.27,18.22),(0.36,-5.47,16.54),(0.36,-5.21,15.2),
+               (0.36,-3.8,14.01),(0.36,-1.42,13.3)],0.59,segs=12)
+    | scale(4.1,1,1) | move(-1.116,0,0)
+silver = join(_strap,_pins,_collar) | mat("silver",color="#aaaaaf",roughness=0.31,metallic=0.70)
+mark = tube([(6.35,-1.50,19.36),(6.64,-1.56,20.35),(7.52,-1.56,21.42),
+             (8.18,-1.50,22.72)],[0.06,0.31,0.43,0.08],segs=8)
+    | mat("red",color="#9f2118",roughness=0.78)

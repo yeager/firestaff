@@ -1,0 +1,211 @@
+#include "csb_v22_shared_creature.h"
+#include "dm1_modern_creature_mesh.h"
+
+#include <math.h>
+#include <stdlib.h>
+
+/* F31 front heights and DAC indices for body, accent, dark and light.
+ * The models are shared, while these colors follow the active CSB map. */
+static const struct {
+    int type, height;
+    uint8_t colors[4];
+} shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
+    {0, 84, {9,3,0,11}}, {1, 64, {9,3,0,15}},
+    {2, 48, {4,14,0,15}}, {3, 61, {9,8,0,11}},
+    {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
+    {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
+    {11, 80, {1,8,0,11}},
+    {13, 96, {6,14,0,4}},
+    {14, 49, {1,12,0,11}}, {15, 59, {10,5,0,9}},
+    {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
+    {20, 80, {14,9,13,15}},
+    {21, 77, {10,9,0,2}}, {22, 87, {5,3,0,8}},
+    {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
+    {26, 90, {13,2,0,15}}
+};
+
+int csb_v22_shared_creature_index(int type)
+{
+    for (int i = 0; i < CSB_V22_SHARED_CREATURE_COUNT; ++i)
+        if (shared_creatures[i].type == type) return i;
+    return -1;
+}
+
+int csb_v22_shared_creature_build(int type, int delta, int attack,
+                                  float *vertices, size_t capacity,
+                                  int *vertex_count)
+{
+    static const float cosine[4] = {-1, 0, 1, 0};
+    static const float sine[4] = {0, 1, 0, -1};
+    DM1ModernCreatureMesh *mesh;
+    float cs, sn;
+    int asset = csb_v22_shared_creature_index(type);
+    if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
+        (attack != 0 && attack != 1)) return 0;
+    mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
+    if (!mesh) return 0;
+    if (!dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh) ||
+        mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        capacity < (size_t)mesh->indexCount * 8u) {
+        free(mesh);
+        return 0;
+    }
+    cs = cosine[delta];
+    sn = sine[delta];
+    /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
+    const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
+    /* F31 M618+23/24, +33/34 and +67/68 have distinct
+     * front and attack heights. */
+    const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
+                       type == 8 ? (attack ? 1.0f : 13.0f/93.0f) :
+                       type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+                       type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
+    for (unsigned i = 0; i < mesh->indexCount; ++i) {
+        const unsigned index = mesh->indices[i];
+        if (index >= mesh->vertexCount) { free(mesh); return 0; }
+        const DM1ModernCreatureVertex *v = &mesh->vertices[index];
+        float *out = vertices + (size_t)i * 8u;
+        if (v->material >= 4 || !isfinite(v->u) || !isfinite(v->v)) {
+            free(mesh);
+            return 0;
+        }
+        out[0] = scale * (cs*v->x + sn*v->z);
+        out[1] = scale * v->y * rise;
+        out[2] = scale * (-sn*v->x + cs*v->z);
+        out[3] = (v->material*144.0f + 1.5f +
+                  141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
+        out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        float nx = cs*v->nx + sn*v->nz;
+        float ny = v->ny / rise;
+        float nz = -sn*v->nx + cs*v->nz;
+        float length = sqrtf(nx*nx + ny*ny + nz*nz);
+        if (!(length > 0) || !isfinite(length)) { free(mesh); return 0; }
+        out[5] = nx / length;
+        out[6] = ny / length;
+        out[7] = nz / length;
+    }
+    *vertex_count = (int)mesh->indexCount;
+    free(mesh);
+    return 1;
+}
+
+static float slime_noise(int x, int y, int period)
+{
+    unsigned h = (unsigned)(x % period) * 73856093u ^
+                 (unsigned)(y % period) * 19349663u;
+    h ^= h >> 13;
+    h *= 1274126177u;
+    return (float)(h & 65535u) / 65535.0f;
+}
+
+static float slime_field(float u, float v, int period)
+{
+    float x = u * period, y = v * period;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    float a = x - floorf(x), b = y - floorf(y);
+    a = a*a*(3.0f-2.0f*a);
+    b = b*b*(3.0f-2.0f*b);
+    float top = slime_noise(ix, iy, period)*(1-a) +
+                slime_noise(ix+1, iy, period)*a;
+    float bottom = slime_noise(ix, iy+1, period)*(1-a) +
+                   slime_noise(ix+1, iy+1, period)*a;
+    return top*(1-b) + bottom*b;
+}
+
+/* Rest-space streaks follow the shell UVs authored for the shared Oitu.
+ * The field is periodic so filtering across the texture edge stays smooth. */
+static float oitu_shell(float u, float v)
+{
+    const float tau = 6.28318530718f;
+    float warp = sinf(tau*(2.0f*u - 3.0f*v));
+    float streak = sinf(tau*(5.0f*u + 3.0f*v) + 0.75f*warp);
+    float grain = sinf(tau*(23.0f*u + 11.0f*v) + warp);
+    return 0.5f + 0.32f*streak + 0.12f*warp + 0.06f*grain;
+}
+
+int csb_v22_oitu_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            int band = x / 144;
+            float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
+            float nx = 0, ny = 0, roughness;
+            if (band == 0) {
+                const float du = 1.0f/143.0f, dv = 1.0f/383.0f;
+                nx = -2.0f * (oitu_shell(u+du, v) - oitu_shell(u-du, v));
+                ny = -2.0f * (383.0f/143.0f) *
+                    (oitu_shell(u, v+dv) - oitu_shell(u, v-dv));
+                roughness = 0.30f + 0.16f*oitu_shell(u, v);
+            } else {
+                static const float rough[] = {0.36f, 0.51f, 0.21f, 0.19f};
+                roughness = rough[band];
+            }
+            float length = sqrtf(nx*nx + ny*ny + 1.0f);
+            size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x) * 4u;
+            detail[i] = (uint8_t)(127.5f + 127.5f*nx/length + 0.5f);
+            detail[i+1] = (uint8_t)(127.5f + 127.5f*ny/length + 0.5f);
+            detail[i+2] = (uint8_t)(127.5f + 127.5f/length + 0.5f);
+            detail[i+3] = (uint8_t)(roughness*255.0f + 0.5f);
+        }
+    }
+    return 1;
+}
+
+int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
+                                    uint8_t *rgba, size_t capacity)
+{
+    int asset = csb_v22_shared_creature_index(type);
+    if (asset < 0 || !palette || !rgba ||
+        capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int material = x / 144;
+        float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
+        float shade;
+        if (type == 21) {
+            /* F31 G653/G656 show the striped shell in indices 9 and 10.
+             * Keep the active CSB palette and the shared rest-space streaks. */
+            shade = material == 0 ? 0.82f + 0.18f*oitu_shell(u, v) : 0.96f;
+        } else if (type == 1) {
+            /* F31 C01 is a soft, mottled mass. Keep its active DAC
+             * colors while varying the surface without masonry seams. */
+            float field = 0.55f*slime_field(u,v,4) +
+                          0.30f*slime_field(u,v,8) +
+                          0.15f*slime_field(u,v,24);
+            shade = 0.78f + 0.24f*field;
+        } else {
+            float row = floorf(v*34.0f);
+            float a = fabsf(sinf(3.14159265f * (u*23.0f + fmodf(row, 2.0f)*0.5f)));
+            float b = fabsf(sinf(3.14159265f * v*34.0f));
+            float seam = fminf(a, b);
+            shade = material < 2 ? 0.88f + 0.12f*fminf(1, seam*3.0f) : 1;
+        }
+        float fleck = 0;
+        if (material == 0 && type == 24) {
+            /* The F31 front has scattered red markings on the gold body.
+             * Use smooth dots so the marks survive filtering at distance. */
+            float sx = u*36.0f, sy = v*70.0f;
+            unsigned ix = (unsigned)floorf(sx), iy = (unsigned)floorf(sy);
+            unsigned hash = (ix*73856093u) ^ (iy*19349663u);
+            hash ^= hash >> 13;
+            hash *= 1274126177u;
+            if ((hash & 255u) < 54u) {
+                float dx = (sx-floorf(sx)-0.5f)*2.8f;
+                float dy = (sy-floorf(sy)-0.5f)*2.8f;
+                fleck = fmaxf(0, 1.0f-dx*dx-dy*dy);
+            }
+        }
+        size_t dst = ((size_t)y * 576u + (size_t)x) * 4u;
+        for (int c = 0; c < 3; ++c) {
+            float base = palette[shared_creatures[asset].colors[material]][c] *
+                         (255.0f/63.0f) * shade;
+            float red = palette[8][c] * (255.0f/63.0f);
+            rgba[dst+c] = (uint8_t)(base*(1-fleck) + red*fleck);
+        }
+        rgba[dst+3] = 255;
+    }
+    return 1;
+}

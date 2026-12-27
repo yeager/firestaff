@@ -43,7 +43,8 @@ int dm1_v1_champion_leader_ownership_handoff_pc34(
 
     if (!party || !input || !outReceipt || !party_is_compact(party) ||
         !ordinal_is_valid(input->candidateChampionOrdinal) ||
-        !ordinal_is_valid(input->inventoryChampionOrdinal)) return 0;
+        !ordinal_is_valid(input->inventoryChampionOrdinal) ||
+        input->candidateChampionOrdinal > party->championCount) return 0;
     memset(outReceipt, 0, sizeof(*outReceipt));
     outReceipt->inventoryChampionIndex = -1;
     outReceipt->leaderChampionIndex = -1;
@@ -60,6 +61,8 @@ int dm1_v1_champion_leader_ownership_handoff_pc34(
     outReceipt->partyChampionCount = party->championCount;
     outReceipt->topRowChampionMask = topRowMask;
     outReceipt->leaderChampionIndex = party->activeChampionIndex;
+    /* REVIVE.C F0280:277-283 assigns the first candidate as leader before
+     * F0355 opens that candidate's G0423 inventory at line 353. */
     outReceipt->leaderChampionOrdinal = party->championCount == 0 ? 0 :
         party->activeChampionIndex + 1;
 

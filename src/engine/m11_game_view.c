@@ -16,6 +16,8 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "m11_dm1_single_pose.h"
+#include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 
@@ -450,109 +452,6 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state);
 static const char *m11_nexus_startup_render_blocker_message(
     const M11_GameViewState *state);
 
-/* Extract only the assets referenced by CSB's reviewed V2.2 route table.
- * The archive stays user-owned and immutable; its MD5 becomes the cache key.
- * This avoids trusting a filename or replacing original game data. */
-static int m11_csb_v22_materialize_artpack(const char *artpack_path,
-                                           char *out_manifest,
-                                           size_t out_manifest_size) {
-    static const char *const extra_door_ids[] = {
-        "door_set_1_d1", "door_set_1_d2", "door_set_1_d3",
-        "door_set_2_d1", "door_set_2_d2", "door_set_2_d3",
-        "door_set_3_d1", "door_set_3_d2", "door_set_3_d3"
-    };
-    char md5[33];
-    char user_data[FSP_PATH_MAX];
-    char cache_root[FSP_PATH_MAX];
-    char cache_dir[FSP_PATH_MAX];
-    char manifest[FSP_PATH_MAX];
-    int slot;
-    size_t i;
-
-    if (!artpack_path || !artpack_path[0] || !out_manifest ||
-        out_manifest_size == 0U ||
-        !asset_file_md5_hex(artpack_path, md5) ||
-        !FSP_GetUserDataDir(user_data, sizeof(user_data)) ||
-        !FSP_JoinPath(cache_root, sizeof(cache_root), user_data, "artpack-cache") ||
-        !FSP_JoinPath(cache_root, sizeof(cache_root), cache_root, "csb") ||
-        !FSP_JoinPath(cache_dir, sizeof(cache_dir), cache_root, md5) ||
-        !FSP_CreateDirectoryRecursive(cache_dir) ||
-        !FSP_JoinPath(manifest, sizeof(manifest), cache_dir,
-                      "modern_asset_manifest.json")) {
-        return 0;
-    }
-    {
-        char virtual_path[ASSET_PATH_MAX];
-        if (snprintf(virtual_path, sizeof(virtual_path), "%s::%s",
-                     artpack_path, "modern_asset_manifest.json") >=
-                (int)sizeof(virtual_path) ||
-            !asset_extract_virtual_path(virtual_path, manifest)) {
-            return 0;
-        }
-    }
-    /* Do not extract `v22_inplace_cache.bin`. It is a generated host-art
-     * cache, not original CSB material, and the CSB V2.2 renderer rejects it
-     * outright. The manifest may still be inspected by the provenance gate. */
-    csb_v22_set_manifest_file_path(manifest);
-    for (slot = 0; slot < CSB_V22_FAMG_MATERIAL_COUNT; ++slot) {
-        CSB_V22_FamgSlotInfo info;
-        char destination[FSP_PATH_MAX];
-        char virtual_path[ASSET_PATH_MAX];
-        if (!csb_v22_famg_get_slot_info((CSB_V22_FamgSlot)slot, &info) ||
-            !info.category[0] || !info.source_file[0] ||
-            strchr(info.source_file, '/') || strchr(info.source_file, '\\') ||
-            strstr(info.source_file, "..") ||
-            !FSP_JoinPath(destination, sizeof(destination), cache_dir,
-                          info.category) ||
-            !FSP_CreateDirectoryRecursive(destination) ||
-            !FSP_JoinPath(destination, sizeof(destination), destination,
-                          info.source_file) ||
-            snprintf(virtual_path, sizeof(virtual_path), "%s::%s/%s",
-                     artpack_path, info.category, info.source_file) >=
-                (int)sizeof(virtual_path) ||
-            !asset_extract_virtual_path(virtual_path, destination)) {
-            return 0;
-        }
-    }
-    for (i = 0U; i < sizeof(extra_door_ids) / sizeof(extra_door_ids[0]); ++i) {
-        char destination[FSP_PATH_MAX];
-        char virtual_path[ASSET_PATH_MAX];
-        size_t destination_length;
-        if (!FSP_JoinPath(destination, sizeof(destination), cache_dir,
-                          "door_shapes") ||
-            !FSP_CreateDirectoryRecursive(destination) ||
-            !FSP_JoinPath(destination, sizeof(destination), destination,
-                          extra_door_ids[i])) {
-            return 0;
-        }
-        destination_length = strlen(destination);
-        if (destination_length >= sizeof(destination) ||
-            snprintf(destination + destination_length,
-                     sizeof(destination) - destination_length,
-                     ".png") >=
-                (int)(sizeof(destination) - destination_length)) {
-            return 0;
-        }
-        if (snprintf(virtual_path, sizeof(virtual_path), "%s::door_shapes/%s.png",
-                     artpack_path, extra_door_ids[i]) >= (int)sizeof(virtual_path) ||
-            !asset_extract_virtual_path(virtual_path, destination)) {
-            /* DoorSet variants extend the reviewed core F0128 pack but are
-             * not part of its complete FAMG contract yet. Their absence may
-             * affect only that optional material, never reject a verified
-             * complete core package. */
-            continue;
-        }
-    }
-    /* The launcher scan runs before an optional user package is materialized.
-     * Publish the post-extraction admission result before the presentation
-     * mode resolver selects V2.2. The resolver independently rechecks FAMG
-     * against this exact manifest before admitting modern rendering. */
-    csb_v22_set_installed(csb_v22_famg_is_finished_real());
-    csb_v2_presentation_mode_set_modern_pack_available(
-        csb_v22_famg_is_finished_real());
-    snprintf(out_manifest, out_manifest_size, "%s", manifest);
-    return 1;
-}
 #include "firestaff_po_loader.h"
 #include "firestaff_cp932.h"
 #include "dm1_v1_legacy_graphics_dat.h"
@@ -1143,8 +1042,9 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
 static int dm1_v1_champion_panel_action_icon_map_palette_color_pc34(
         int color,
         int applyActionPalette) {
-    if (applyActionPalette && color == 12) return 4;
-    return color;
+    /* ReDMCSB ACTIDRAW.C:3 G0498 maps source index 12 to cyan 4 and
+     * all other action-icon indices to black on PC34. */
+    return applyActionPalette ? (color == 12 ? 4 : 0) : color;
 }
 
 
@@ -1309,7 +1209,10 @@ static int m11_draw_creature_sprite_source_anchored(
     int fbW, int fbH,
     const DM1_CreatureDrawPlacement* placement,
     int creatureType,
-    int creatureDir);
+    int creatureDir,
+    unsigned short groupThing,
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int creatureOrdinal);
 static int m11_dm1_media009_metadata(M11_GameViewState* state);
 static int m11_dm1_media009_square(int forward, int side);
 static int m11_dm1_graphics_is_amiga(const char *md5);
@@ -2069,6 +1972,53 @@ static int m11_count_source_action_menu_rows(
 static const M11_GameViewState* g_drawState = NULL;
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_host_presentation_receipt;
+#define M11_DM1_FLOOR_ITEM_DRAW_MAX 64u
+static M11_Dm1FloorItemHostPresentationReceipt
+    s_m11_dm1_floor_item_draws[M11_DM1_FLOOR_ITEM_DRAW_MAX];
+static unsigned int s_m11_dm1_floor_item_draw_count;
+static void m11_dm1_record_progressive_item(const M11_GameViewState *,
+    const M11_Dm1FloorItemHostPresentationReceipt *,unsigned);
+static int m11_copy_dm1_floor_item_projected_indexed_receipt(
+    const M11_Dm1FloorItemHostPresentationReceipt *receipt,
+    M11_GameViewState *state, unsigned char *pixels, unsigned int capacity,
+    unsigned int *outWidth, unsigned int *outHeight, int *outTransparentColor);
+/* ReDMCSB DUNVIEW.C F0115:4567-4584 iterates each view cell with object,
+ * creature, then projectile blits. The same-frame counter records the actual
+ * completed cross-lane order, including interleaved cells. */
+static unsigned int s_m11_dm1_cross_lane_draw_sequence;
+/* F0132 writes a MEDIA009-derived material with geometry and palette
+ * distinct from PC34 F0129. Keep its last floor-item pixels for a bounded
+ * read-only copy; the source draw remains authoritative. */
+static struct {
+    const M11_GameViewState* owner;
+    int graphicsId;
+    unsigned int width, height;
+    unsigned char pixels[224u * 136u];
+    M11_Dm1Media009ItemTransportReceipt transport;
+} s_m11_dm1_media009_floor_item_projected;
+
+static unsigned int m11_dm1_media009_item_same_count(
+    const unsigned char* framebuffer, int fbW, int fbH, int banked)
+{
+    const M11_Dm1Media009ItemTransportReceipt* t =
+        &s_m11_dm1_media009_floor_item_projected.transport;
+    unsigned int same = 0;
+    int x, y;
+    if (!framebuffer || !t->valid || fbW < 1 || fbH < 1) return 0;
+    for (y = 0; y < t->height; ++y) for (x = 0; x < t->width; ++x) {
+        int dx = t->destinationX + x, dy = t->destinationY + y;
+        unsigned char pixel = s_m11_dm1_media009_floor_item_projected.pixels[
+            (size_t)y * (unsigned int)t->width + (unsigned int)x];
+        if (pixel == 10 || dx < 0 || dy < 0 || dx >= fbW || dy >= fbH)
+            continue;
+        {
+            unsigned char actual = framebuffer[(size_t)dy * (unsigned int)fbW +
+                                               (unsigned int)dx];
+            same += actual == (unsigned char)(banked ? (0x10u | (pixel & 15u)) : pixel);
+        }
+    }
+    return same;
+}
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_alcove_item_host_presentation_receipt;
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_floor_click_bounds[4];
@@ -2204,8 +2154,69 @@ enum {
 };
 static M11_Dm1CreatureHostPresentationReceipt
     s_m11_dm1_creature_host_presentation_receipt;
+static struct {
+    const M11_GameViewState* owner;
+    unsigned int width, height;
+    unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_creature_projected;
+/* F0115 can draw more than one creature in a frame. Keep the projected
+ * indexed cutouts in source draw order, bounded independently of the last
+ * draw's diagnostic receipt. ReDMCSB DUNVIEW.C F0115:5442-5463. */
+#define M11_DM1_CREATURE_DRAW_ARENA_BYTES (512u * 1024u)
+static struct {
+    const M11_GameViewState* owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
+    unsigned int count, used;
+    int overflow, finalReady;
+    struct {
+        M11_Dm1CreatureHostPresentationReceipt receipt;
+        unsigned int offset, width, height;
+    } draws[M11_DM1_CREATURE_DRAW_MAX];
+    unsigned char indexed[M11_DM1_CREATURE_DRAW_ARENA_BYTES];
+    unsigned char finalIndexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_creature_draws;
+static struct {
+    const M11_GameViewState* owner;
+    unsigned int width, height;
+    unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_creature_post_blit;
+static M11_Dm1CreatureOverdrawStage s_m11_dm1_creature_overdraw_stages[64];
+static unsigned int s_m11_dm1_creature_overdraw_stage_count;
+static unsigned int s_m11_dm1_creature_overdraw_last_changed;
+static int s_m11_dm1_creature_overdraw_audit_enabled;
+/* Diagnostic F0115/F0104 writer provenance, independent of palette equality. */
+static struct {
+    const M11_GameViewState *owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
+    uint8_t pixels[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_creature_wall_writers;
 static M11_Dm1ProjectileHostPresentationReceipt
     s_m11_dm1_projectile_host_presentation_receipt;
+static struct {
+    const M11_GameViewState* owner;
+    unsigned int width, height;
+    unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_projectile_projected;
+/* ReDMCSB DUNVIEW.C F0115:5635-5900 visits every admitted C14 in C2900
+ * order. Preserve each materialized projected cutout before the next draw
+ * replaces the legacy last-projectile diagnostic buffer. */
+#define M11_DM1_PROJECTILE_DRAW_ARENA_BYTES (512u * 1024u)
+static struct {
+    const M11_GameViewState* owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
+    unsigned int count, used;
+    int overflow;
+    struct {
+        M11_Dm1ProjectileHostPresentationReceipt receipt;
+        unsigned int offset, width, height;
+        unsigned short spell;
+        int cell, direction;
+    } draws[M11_DM1_PROJECTILE_DRAW_MAX];
+    unsigned char indexed[M11_DM1_PROJECTILE_DRAW_ARENA_BYTES];
+} s_m11_dm1_projectile_draws;
 static M11_Dm1DoorHostPresentationReceipt
     s_m11_dm1_door_host_presentation_receipt;
 static M11_Dm1WallOrnamentHostPresentationReceipt
@@ -2218,10 +2229,213 @@ static M11_Dm1InscriptionHostPresentationReceipt
     s_m11_dm1_inscription_host_presentation_receipt;
 static M11_Dm1UnreadableInscriptionHostPresentationReceipt
     s_m11_dm1_unreadable_inscription_host_presentation_receipt;
+static M11_Dm1ViewportInscriptionDrawFrameReceipt
+    s_m11_dm1_viewport_inscription_draw_frame_receipt;
+static M11_Dm1WallSensorDrawFrameReceipt
+    s_m11_dm1_wall_sensor_draw_frame_receipt;
+static unsigned int s_m11_dm1_last_wall_ornament_opaque_writes;
+/* Read-only opt-in probe. The normal renderer never copies source pixels. */
+static struct {
+    int configured;
+    unsigned short thing;
+    int active;
+    int entryIndex;
+    int width;
+    int height;
+    unsigned int count;
+    unsigned char before[320 * 200];
+    unsigned short positions[320 * 200];
+    unsigned char after[320 * 200];
+} s_m11_dm1_wall_sensor_final_probe;
+static M11_Dm1ViewportInscriptionIndexedMaterial
+    s_m11_dm1_viewport_inscription_materials[M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX];
+static M11_Dm1ViewportInscriptionIndexedMaterial
+    s_m11_dm1_last_ornament_inscription_material;
 /* ReDMCSB DUNVIEW.C F0128:8318-8561 per-square scheduler bridge receipt.
  * Frame-local evidence: republished by every DM1 dungeon-view pass. */
 static M11_Dm1F0128PerSquareSchedulerReceipt
     s_m11_dm1_f0128_per_square_scheduler_receipt;
+
+/* Test-gated PC34 source ownership for the public entrance pose. F0098
+ * seeds the two background materials and F0128/F0104 overwrites wall pixels
+ * in draw order (ReDMCSB DUNVIEW.C:2962-3000, 7831-7840, 8318-8561).
+ * This records the current draw, without mutating assets or redrawing it. */
+static struct {
+    const M11_GameViewState *owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
+    uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
+    uint8_t planes[224u*136u];
+    uint8_t wall[224u*136u];
+    unsigned wallColors[DM1_WALL_SET_COUNT+1][16];
+    int grateX,grateY;
+    uint8_t grateSquare,haveField;
+    int havePlanes;
+} s_m11_dm1_modern_static_ownership;
+
+/* Source palette indices of visible PC34 wall ornaments. Zero means no
+ * ornament; indices are stored plus one to retain source color zero. */
+/* F0111 writes its composed panel directly rather than through the generic
+ * zone blitter. Keep this supplemental mask private to the partial presenter
+ * so full-scene ownership and its validation remain unchanged. */
+static uint8_t s_m11_dm1_progressive_door_pixels[224u * 136u];
+/* Zero denotes an unrepresented writer. Other values are the one-based
+ * F0115 creature draw ordinal, recorded only at an actual opaque write. */
+static uint8_t s_m11_dm1_progressive_creature_pixels[224u * 136u];
+static uint8_t s_m11_dm1_creature_background_owner[224u * 136u];
+static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
+static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
+/* An opaque D0C flask can cover a D1 creature after its floor capture. */
+static uint8_t s_m11_dm1_creature_under_flask[224u * 136u];
+static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
+/* 1 excludes a button. 16..47 encode the open frame and its button.
+ * F0113 uses the remaining 192 tags for four writer states (room or
+ * F0115 draws 1..3), three room surfaces and sixteen palette entries.
+ * Use contiguous ranges here to keep one byte per viewport pixel. */
+enum { M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
+static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned index)
+{
+    if(writer>3 || !owner || owner>3)return 0;
+    return (uint8_t)(M11_DM1_FIELD_UNDERLAY + writer*M11_DM1_FIELD_WRITER_RANGE +
+                     (owner-1u)*16u + (index&15u));
+}
+
+static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
+static int s_m11_dm1_progressive_item_invalid;
+/* The source floor still owns these pixels for lighting. Track F0108
+ * separately so later meshes respect its opaque writes, even when the
+ * ornament and the floor happen to use the same palette index. */
+static uint8_t s_m11_dm1_progressive_floor_ornaments[224u * 136u];
+static int s_m11_dm1_progressive_side_ordinal[3][2];
+
+
+static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
+{
+    if(s_m11_dm1_modern_static_ownership.owner==state &&
+       x>=0 && x<224 && y>=0 && y<136)
+    {
+        size_t at=(size_t)y*224u+(size_t)x;
+        s_m11_dm1_progressive_door_pixels[at]=0u;
+        s_m11_dm1_progressive_overlay_pixels[at]=0u;
+        s_m11_dm1_progressive_floor_ornaments[at]=0u;
+        s_m11_dm1_progressive_creature_pixels[at]=0u;
+        s_m11_dm1_progressive_item_pixels[at]=0u;
+    }
+}
+
+
+/* Keep the conservative F0110 exclusion unless a native D1C button
+ * covers an authenticated open frame. C10 then preserves the frame. */
+static void m11_dm1_progressive_button_rect(const M11_GameViewState *state,
+    int x,int y,int width,int height,const M11_AssetSlot *native)
+{
+    if(s_m11_dm1_modern_static_ownership.owner!=state)return;
+    for(int py=y;py<y+height;py++)for(int px=x;px<x+width;px++){
+        if(px<0 || px>=224 || py<0 || py>=136)continue;
+        size_t at=(size_t)py*224u+(unsigned)px;
+        uint8_t tag=1u;
+        if(native && native->graphicIndex==315u && native->width==width && native->height==height &&
+           s_m11_dm1_progressive_overlay_pixels[at]>=16u &&
+           s_m11_dm1_progressive_overlay_pixels[at]<M11_DM1_FIELD_UNDERLAY){
+            unsigned pixel=native->pixels[(py-y)*width+px-x];
+            if(pixel==10u)continue;
+            if(pixel<16u)tag=(uint8_t)(32u|pixel);
+        }
+        m11_dm1_progressive_clear(state,px,py);
+        s_m11_dm1_progressive_overlay_pixels[at]=tag;
+    }
+}
+
+static void m11_dm1_progressive_door_pixel(const M11_GameViewState *state,
+    int x, int y)
+{
+    m11_dm1_progressive_clear(state,x,y);
+    if (s_m11_dm1_modern_static_ownership.owner == state &&
+        x >= 0 && x < 224 && y >= 0 && y < 136)
+        s_m11_dm1_progressive_door_pixels[(size_t)y * 224u + (size_t)x] = 1u;
+}
+
+static struct {
+    const M11_GameViewState *owner;
+    int invalid;
+    int allowInscriptions;
+    uint8_t pixels[224u * 136u];
+    uint8_t bevel[224u * 136u];
+    uint8_t fittingOnWall[224u * 136u];
+} s_m11_dm1_modern_wall_ornaments;
+
+static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
+    int x, int y, uint8_t pixel)
+{
+    if (s_m11_dm1_modern_wall_ornaments.owner != state ||
+        x < 0 || x >= 224 || y < 0 || y >= 136) return;
+    if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
+    else {
+        size_t at = (size_t)y * 224u + (size_t)x;
+        s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel + 1u);
+        s_m11_dm1_modern_wall_ornaments.bevel[at] = 255u;
+        s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] = 0u;
+    }
+}
+
+static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
+{
+    const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
+    return state && dm1_modern_source_feature_requested(
+        state->presentationMode, flag, getenv("FIRESTAFF_DM1_MODERN_3D")) &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns;
+}
+
+static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
+    int x, int viewportY, int graphic, uint8_t pixel)
+{
+    if (s_m11_dm1_creature_wall_writers.owner == state &&
+        x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136) {
+        size_t at = (size_t)viewportY * 224u + (size_t)x;
+        if (s_m11_dm1_creature_wall_writers.pixels[at])
+            s_m11_dm1_creature_wall_writers.pixels[at] = 1u;
+    }
+    if (s_m11_dm1_modern_static_ownership.owner == state &&
+        x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136) {
+        m11_dm1_progressive_clear(state,x,viewportY);
+        s_m11_dm1_modern_static_ownership.pixels[
+            (size_t)viewportY * 224u + (size_t)x] = 1u;
+        /* ReDMCSB DUNVIEW.C F0104:3113-3156 and F0105:3185-3247.
+         * Count opaque G2107 wall blits before later overlays. The
+         * final wall writer selects a material, even on equal colors. */
+        unsigned face=graphic>=93 && graphic<=107?(unsigned)graphic-92u:0u;
+        /* F0128 can interleave these wall blits with F0115. Record
+         * their draw order across the full wall, including where a
+         * mesh extends beyond its original opaque silhouette. */
+        unsigned order=s_m11_dm1_creature_draws.owner==state?s_m11_dm1_creature_draws.count:0;
+        if(order>15u)order=15u;
+        s_m11_dm1_modern_static_ownership.wall[viewportY*224+x]=
+            face?(uint8_t)((order<<4)|face):0;
+        if(face)s_m11_dm1_modern_static_ownership.wallColors[face][pixel&15u]++;
+        s_m11_dm1_progressive_door_pixels[
+            (size_t)viewportY * 224u + (size_t)x] = 0u;
+        if (s_m11_dm1_modern_wall_ornaments.owner == state)
+            s_m11_dm1_modern_wall_ornaments.pixels[
+                (size_t)viewportY * 224u + (size_t)x] = 0u;
+    }
+}
+
+static void m11_dm1_modern_static_object_pixel(const M11_GameViewState *state,
+    int x, int viewportY)
+{
+    if (s_m11_dm1_modern_static_ownership.owner == state &&
+        x >= 0 && x < 224 &&
+        viewportY >= 0 && viewportY < 136) {
+        m11_dm1_progressive_clear(state,x,viewportY);
+        s_m11_dm1_modern_static_ownership.pixels[
+            (size_t)viewportY * 224u + (size_t)x] = 0u;
+        if (s_m11_dm1_modern_wall_ornaments.owner == state)
+            s_m11_dm1_modern_wall_ornaments.pixels[
+                (size_t)viewportY * 224u + (size_t)x] = 0u;
+    }
+}
 static DM1_V1_HocPresentedFrameConsumerReceiptPc34
     s_m11_dm1_hoc_presented_frame_consumer_receipt;
 
@@ -2234,6 +2448,142 @@ static void m11_dm1_invalidate_wall_inscription_material(void)
            sizeof(s_m11_dm1_inscription_host_presentation_receipt));
     memset(&s_m11_dm1_unreadable_inscription_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_unreadable_inscription_host_presentation_receipt));
+    memset(&s_m11_dm1_viewport_inscription_draw_frame_receipt, 0,
+           sizeof(s_m11_dm1_viewport_inscription_draw_frame_receipt));
+    memset(&s_m11_dm1_wall_sensor_draw_frame_receipt, 0,
+           sizeof(s_m11_dm1_wall_sensor_draw_frame_receipt));
+    s_m11_dm1_wall_sensor_final_probe.active = 0;
+    s_m11_dm1_wall_sensor_final_probe.entryIndex = -1;
+    s_m11_dm1_wall_sensor_final_probe.count = 0;
+}
+
+static void m11_dm1_note_wall_sensor_draw(int mapX, int mapY,
+    unsigned short sensorThing, int viewWallIndex,
+    unsigned int changedPixelCount, unsigned int opaqueWritePixelCount)
+{
+    M11_Dm1WallSensorDrawFrameReceipt* frame =
+        &s_m11_dm1_wall_sensor_draw_frame_receipt;
+    M11_Dm1WallSensorDrawEntry* entry;
+    if (sensorThing == THING_NONE || sensorThing == THING_ENDOFLIST) return;
+    if (frame->count >= M11_DM1_WALL_SENSOR_DRAW_MAX) {
+        frame->overflow = 1;
+        return;
+    }
+    entry = &frame->entries[frame->count++];
+    entry->mapX = mapX;
+    entry->mapY = mapY;
+    entry->sensorThing = sensorThing;
+    entry->viewWallIndex = viewWallIndex;
+    entry->changedPixelCount = changedPixelCount;
+    entry->opaqueWritePixelCount = opaqueWritePixelCount;
+}
+
+static void m11_dm1_note_viewport_inscription_frame(
+    const M11_GameViewState* state)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    if (!state || frame->valid) return;
+    frame->valid = 1;
+    frame->mapIndex = state->world.party.mapIndex;
+    frame->partyX = state->world.party.mapX;
+    frame->partyY = state->world.party.mapY;
+    frame->direction = state->world.party.direction;
+}
+
+/* F0107/F0128 read-only visibility probe. A matching final index can
+ * still be a same-color later write, so this never authorizes Modern art. */
+static int m11_dm1_wall_sensor_final_probe_begin(unsigned short thing,
+    const unsigned char* framebuffer, int width, int height)
+{
+    const char* configuredThing;
+    unsigned long parsed;
+    char* end;
+    if (!s_m11_dm1_wall_sensor_final_probe.configured) {
+        configuredThing = getenv("FIRESTAFF_DM1_SENSOR_FINAL_THING");
+        s_m11_dm1_wall_sensor_final_probe.thing = THING_NONE;
+        if (configuredThing && configuredThing[0]) {
+            parsed = strtoul(configuredThing, &end, 0);
+            if (*end == '\0' && parsed <= 0xfffful)
+                s_m11_dm1_wall_sensor_final_probe.thing = (unsigned short)parsed;
+        }
+        s_m11_dm1_wall_sensor_final_probe.configured = 1;
+    }
+    if (!framebuffer || width != 320 || height != 200 ||
+        thing != s_m11_dm1_wall_sensor_final_probe.thing ||
+        thing == THING_NONE) return 0;
+    if (s_m11_dm1_wall_sensor_final_probe.entryIndex >= 0) {
+        s_m11_dm1_wall_sensor_final_probe.active = 2;
+        return 0;
+    }
+    memcpy(s_m11_dm1_wall_sensor_final_probe.before, framebuffer, 320u * 200u);
+    s_m11_dm1_wall_sensor_final_probe.width = width;
+    s_m11_dm1_wall_sensor_final_probe.height = height;
+    s_m11_dm1_wall_sensor_final_probe.active = 1;
+    return 1;
+}
+
+static void m11_dm1_wall_sensor_final_probe_after(
+    const unsigned char* framebuffer, int entryIndex)
+{
+    unsigned int count = 0;
+    int y, x;
+    if (s_m11_dm1_wall_sensor_final_probe.active != 1 ||
+        !framebuffer || entryIndex < 0 ||
+        entryIndex >= M11_DM1_WALL_SENSOR_DRAW_MAX) return;
+    for (y = 33; y < 169; ++y) for (x = 0; x < 224; ++x) {
+        const unsigned int pos = (unsigned int)y * 320u + (unsigned int)x;
+        if (framebuffer[pos] == s_m11_dm1_wall_sensor_final_probe.before[pos])
+            continue;
+        s_m11_dm1_wall_sensor_final_probe.positions[count] = (unsigned short)pos;
+        s_m11_dm1_wall_sensor_final_probe.after[count] = framebuffer[pos];
+        ++count;
+    }
+    s_m11_dm1_wall_sensor_final_probe.count = count;
+    s_m11_dm1_wall_sensor_draw_frame_receipt.entries[entryIndex]
+        .changedPixelCount = count;
+    s_m11_dm1_wall_sensor_final_probe.entryIndex = entryIndex;
+}
+
+static void m11_dm1_wall_sensor_final_probe_finish(
+    const unsigned char* framebuffer, int width, int height)
+{
+    M11_Dm1WallSensorDrawFrameReceipt* frame =
+        &s_m11_dm1_wall_sensor_draw_frame_receipt;
+    M11_Dm1WallSensorDrawEntry* entry;
+    unsigned int i, same = 0;
+    if (!framebuffer || width != 320 || height != 200 || !frame->valid ||
+        frame->overflow || s_m11_dm1_wall_sensor_final_probe.active != 1 ||
+        s_m11_dm1_wall_sensor_final_probe.entryIndex < 0 ||
+        s_m11_dm1_wall_sensor_final_probe.entryIndex >= frame->count) return;
+    entry = &frame->entries[s_m11_dm1_wall_sensor_final_probe.entryIndex];
+    for (i = 0; i < s_m11_dm1_wall_sensor_final_probe.count; ++i) {
+        const unsigned int pos = s_m11_dm1_wall_sensor_final_probe.positions[i];
+        same += framebuffer[pos] == s_m11_dm1_wall_sensor_final_probe.after[i];
+    }
+    entry->finalCompareValid = 1;
+    entry->finalSameValueCount = same;
+    entry->finalDifferentValueCount =
+        s_m11_dm1_wall_sensor_final_probe.count - same;
+}
+
+static int m11_dm1_note_viewport_inscription_draw(
+    const M11_GameViewState* state, int mapX, int mapY,
+    int textStringIndex, int viewWallIndex)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    m11_dm1_note_viewport_inscription_frame(state);
+    if (!frame->valid || textStringIndex < 0) return -1;
+    if (frame->count >= M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX) {
+        frame->overflow = 1;
+        return -1;
+    }
+    frame->entries[frame->count].mapX = mapX;
+    frame->entries[frame->count].mapY = mapY;
+    frame->entries[frame->count].textStringIndex = textStringIndex;
+    frame->entries[frame->count].viewWallIndex = viewWallIndex;
+    return frame->count++;
 }
 
 static void m11_publish_dm1_hoc_mirror_viewport_material(
@@ -2907,6 +3257,8 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_choice(
             return M11_GAME_INPUT_REDRAW;
         }
         state->dm2StartupSaveSelectActive = 0;
+        state->dm2DosLastSaveSlotPlusOne = slot + 1;
+        state->dm2DosFatalMenuActive = 0;
         state->dm2StartupSaveSelectVisibleCount = 0u;
         M11_GameView_DismissDialogOverlay(state);
         m11_set_status(state, NULL, NULL);
@@ -6998,7 +7350,7 @@ static int m11_csb_draw_atari_st_inventory_values(
             /* F0020 blits G0048/G0049 at viewport (55,12)/(11,12),
              * using C12 as the transparent color. */
             M11_AssetLoader_BlitRegion(asset, 0, 0, 18, 18, pixels, 320, 200,
-                                       which ? 59 : 103, 45, 12);
+                                       which ? 11 : 55, 45, 12);
         }
     }
     current[0] = champion->hp.current;
@@ -7040,11 +7392,11 @@ static int m11_csb_draw_atari_st_inventory_values(
                 kg, sizeof(kg)) ||
             !CSB_ChampionPanel_FormatIntegerF0288((int)((maximum + 5u) / 10u),
                 1, 3, max_kg, sizeof(max_kg))) goto fail;
-        snprintf(value, sizeof(value), "%s.%u/%s", kg, load % 10u, max_kg);
+        snprintf(value, sizeof(value), "%s.%u/%s KG", kg, load % 10u, max_kg);
         color = (uint8_t)CSB_ChampionPanel_LoadColor((int)load, (int)maximum);
         /* CHAMDRAW.C F0292 draws LOAD and the padded decimal value in
          * viewport coordinates (104,132) and (148,132), with C12 behind
-         * the F0052 glyphs. Atari has no KG suffix. */
+         * the F0052 glyphs, including its English KG suffix. */
         m11_csb_atari_st_print_identity(&state->originalFont, pixels,
             104, 33 + 132 - 4, "LOAD ", color, 12u);
         m11_csb_atari_st_print_identity(&state->originalFont, pixels,
@@ -7119,6 +7471,10 @@ static int m11_csb_draw_atari_st_champion_identity(
 
         if (!champion->present) continue;
         m11_format_champion_name(champion->name, name, sizeof(name));
+        /* REVIVE.C F0281 clears the inventory name/title before C027.
+         * The runtime party snapshot still retains the old identity. */
+        if (state->candidateMirrorRenameActive && state->inventoryPanelActive &&
+            index == m11_inventory_champion_index(state)) continue;
         if (champion->hp.current == 0u) {
             const M11_AssetSlot *dead_box = M11_AssetLoader_Load(
                 (M11_AssetLoader *)&state->assetLoader, 8u);
@@ -7225,6 +7581,11 @@ static int m11_csb_atari_st_draw_spell_area(
         unsigned living_mask = 0;
         for (int index = 0; index < profile->runtime.party_state.ChampionCount &&
                             index < CSB_V1_MAX_CHAMPIONS; ++index) {
+            /* REVIVE.C F0280:273-286 admits the candidate into party
+             * storage, but redraws F0394's spell tabs only for the first
+             * champion. Later candidates do not receive a live tab. */
+            if (profile->runtime.candidate_champion_ordinal == index + 1)
+                continue;
             if (profile->runtime.party_state.Champions[index].CurrentHealth > 0)
                 living_mask |= 1u << index;
         }
@@ -7509,14 +7870,15 @@ void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *pixels)
     if (!pixels) return;
     for (y = 124; y <= 168; ++y)
         for (x = 224; x <= 319; ++x)
-            if (((x ^ y) & 1) == 0) pixels[y * 320 + x] = 0;
+            if (((x ^ y) & 1) != 0) pixels[y * 320 + x] = 0;
 }
 
 /* TEXT.C F0046/F0047: Atari prints four 6x7 cells per column.
  * F0044 clears expired rows independently. The native viewport clears the
  * screen, so the C015 text must be repainted after it on every frame. */
-int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
-    const CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, int width)
+static int m11_csb_draw_atari_st_message_area_with_waits(
+    const M11_FontState *font, const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *pixels, int width, int present_source_waits)
 {
     const CSB_V1_RuntimePartyTextRowsReceipt *rows;
     const CSB_V1_RuntimeTextMessageReceipt *message;
@@ -7526,11 +7888,17 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         !runtime || !pixels || width < 320) return 0;
     rows = &runtime->csb_party_text_rows_receipt;
     if (rows->atari_bound) {
+        /* Boot probes advance scripted game ticks without driving the host
+         * VBlank handler. Keep their source-logical capture; the ordinary
+         * SDL loop replays F0045's intermediate C015 source rasters. */
+        const uint8_t *message_pixels = present_source_waits
+            ? csb_atari_message_presented(&rows->atari_area)
+            : &rows->atari_area.screen[0][0];
         for (row = 169; row < 172; ++row)
             memset(pixels + (size_t)row * width, 0, 320u);
         for (row = 0; row < 28; ++row)
             memcpy(pixels + (size_t)(172 + row) * width,
-                   rows->atari_area.screen[row], 320u);
+                   message_pixels + (size_t)row * 320u, 320u);
         return 1;
     }
     message = &runtime->csbwin_text_message_receipt;
@@ -7561,6 +7929,13 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         }
     }
     return 1;
+}
+
+int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
+    const CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, int width)
+{
+    return m11_csb_draw_atari_st_message_area_with_waits(
+        font, runtime, pixels, width, 0);
 }
 
 /* Amiga C696 C014/C015 owns the bottom 320x27 pixels. TEXT.C F0046
@@ -7761,9 +8136,101 @@ static int m11_csb_present_atari_st_runtime_hud(
     /* F0456 hatches the entire spell/action areas before F0379
      * replaces the viewport with the rest screen. The movement box is
      * also disabled when the inventory is closed. */
-    if (state->resting || state->world.partyIsResting ||
-        profile->runtime.csbwin_party_sleeping)
+    if (!state->candidateMirrorPanelActive &&
+        (state->resting ||
+        state->world.partyIsResting ||
+        profile->runtime.csbwin_party_sleeping))
         m11_csb_atari_st_hatch_rest_menus(candidate, state->inventoryPanelActive);
+    if (state->candidateMirrorPanelActive) {
+        const uint8_t *panel = NULL;
+        int panel_width = 0, panel_height = 0;
+        /* ReDMCSB REVIVE.C F0280:353-354 opens C017, then F0456
+         * hatches the menus. PANEL.C F0346:1632 overlays C040 at the
+         * G0032 panel box (80,52) within the (0,33) viewport, with
+         * C06 transparent. */
+        if (!m11_csb_csbwin_hud_source_resolver(
+                state, 40u, &panel, &panel_width, &panel_height) ||
+            !panel || panel_width != 144 || panel_height != 73) return 0;
+        /* PANEL.C F0355:2375-2379 fills G0041 (174..218, 2..12)
+         * within C017 with C12 before C040 is painted. */
+        for (int clear_y = 35; clear_y <= 45; ++clear_y)
+            memset(candidate + clear_y * 320 + 174, 12, 45u);
+        /* REVIVE.C F0280:273 sets the candidate ordinal to the previous
+         * party count plus one. STARTUP2.C F0456:335-385 hatches the
+         * existing spell area; only ordinal one has no prior champion's
+         * controls to retain beneath that checkerboard. */
+        if (profile->runtime.candidate_champion_ordinal == 1)
+            for (int clear_y = 42; clear_y <= 74; ++clear_y)
+                memset(candidate + clear_y * 320 + 224, 0, 96u);
+        for (int icon_y = 86; icon_y <= 120; ++icon_y)
+            memset(candidate + icon_y * 320 + 233, 4, 20u);
+        /* ACTIDRAW.C F0386 paints C201 for the newly admitted, empty
+         * action hand before F0456 disables the action area. The runtime
+         * party snapshot used above still precedes F0280's admission. */
+        {
+            DM1_V1_ObjectIconSourceZonePc34 zone;
+            const uint8_t *atlas = NULL;
+            int atlas_width = 0, atlas_height = 0;
+            if (!dm1_v1_object_icon_source_zone_pc34(201, &zone) ||
+                !m11_csb_csbwin_hud_source_resolver(
+                    state, zone.graphic_index, &atlas,
+                    &atlas_width, &atlas_height) || !atlas ||
+                atlas_width != 256 || zone.x + 16 > atlas_width ||
+                zone.y + 16 > atlas_height) return 0;
+            for (int icon_y = 0; icon_y < 16; ++icon_y)
+                for (int icon_x = 0; icon_x < 16; ++icon_x) {
+                    const uint8_t color = atlas[
+                        (zone.y + icon_y) * atlas_width + zone.x + icon_x];
+                    candidate[(95 + icon_y) * 320 + 235 + icon_x] =
+                        color == 12u ? 4u : 0u;
+                }
+        }
+        m11_csb_atari_st_hatch_rest_menus(candidate, 1);
+        for (int panel_y = 0; panel_y < 73; ++panel_y)
+            for (int panel_x = 0; panel_x < 144; ++panel_x) {
+                const uint8_t color = panel[panel_y * 144 + panel_x];
+                if (color != 6u)
+                    candidate[(85 + panel_y) * 320 + 80 + panel_x] = color;
+            }
+    }
+    if (state->candidateMirrorRenameActive) {
+        const uint8_t *panel = NULL;
+        const DM1_V1_ResurrectionRenameUiGatePc34Compat *rename =
+            &state->candidateMirrorRename;
+        int panel_width = 0, panel_height = 0;
+        /* REVIVE.C F0281 clears the inventory name/title, blits C027
+         * over G0032 with C04 transparent, then prints the two guides
+         * and the current cursor through the Atari F0052/F0040 font. */
+        if (!m11_csb_csbwin_hud_source_resolver(
+                state, 27u, &panel, &panel_width, &panel_height) ||
+            !panel || panel_width != 144 || panel_height != 73 ||
+            !state->originalFontAvailable ||
+            !M11_Font_IsLoaded(&state->originalFont)) return 0;
+        for (int clear_y = 36; clear_y <= 41; ++clear_y)
+            memset(candidate + clear_y * 320 + 3, 12, 168u);
+        for (int panel_y = 0; panel_y < 73; ++panel_y)
+            for (int panel_x = 0; panel_x < 144; ++panel_x) {
+                const uint8_t color = panel[panel_y * 144 + panel_x];
+                if (color != 4u)
+                    candidate[(85 + panel_y) * 320 + 80 + panel_x] = color;
+            }
+        m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+            177, 87, "_______", 13u, 12u);
+        m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+            105, 105, "___________________", 13u, 12u);
+        if (rename->name[0])
+            m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+                177, 87, rename->name, 13u, 12u);
+        if (rename->title[0])
+            m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+                105, 105, rename->title, 13u, 12u);
+        if (!(rename->fieldMode ==
+                  DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT &&
+              rename->characterIndex >=
+                  DM1_V1_RESURRECTION_RENAME_UI_TITLE_MAX_PC34_COMPAT))
+            m11_csb_atari_st_print_identity(&state->originalFont, candidate,
+                rename->cursorX, rename->cursorY - 4, "_", 9u, 12u);
+    }
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {
         const struct ChampionState_Compat *champion =
@@ -9922,7 +10389,9 @@ static int m11_csb_atari_st_draw_wall_ornament(
     if (!csb_v1_atari_f0132_visible_span(
             blit_source_x, (uint16_t)blit_bitmap_width,
             (uint16_t)target_width, &visible_span)) return 0;
-    graphic = (uint16_t)(259u + global_ordinal * 2u +
+    /* ReDMCSB DEFS.H:2306 and DUNVIEW.C F0095:2690-2694: ST20/ST21
+     * M615 starts at C121. C259 belongs to the later MEDIA720 layout. */
+    graphic = (uint16_t)(121u + global_ordinal * 2u +
                          route.bitmap_increment);
     if (!m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
     asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
@@ -10160,7 +10629,7 @@ static int m11_csb_atari_st_draw_floor_ornament(
 static int m11_csb_atari_st_draw_scheduled_cell(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
     const CSB_V1_RuntimeProfile *runtime, uint8_t *viewport,
-    uint8_t source_function, unsigned pass)
+    uint8_t source_function, unsigned pass, int entrance_micro_dungeon)
 {
     enum { FRAME_WIDTH = 320, FRAME_HEIGHT = 200 };
     enum {
@@ -10178,6 +10647,12 @@ static int m11_csb_atari_st_draw_scheduled_cell(
         source_function < 115u || source_function > 127u || pass > 2u) {
         return -1;
     }
+    /* ReDMCSB ENTRANCE.C F0797:63-86 builds only a 5x5 square map,
+     * before the real dungeon is loaded. DUNVIEW.C F0115:4547-4582
+     * scans Things for these content layers, so every scan is empty.
+     * Keep F0128 wall/floor drawing, but do not require a live handoff
+     * or Things metadata for this synthetic source-owned view. */
+    if (entrance_micro_dungeon) return 0;
     memset(frame, 0, sizeof(frame));
     for (row = 0; row < 136; ++row) {
         memcpy(frame + (size_t)(33 + row) * FRAME_WIDTH + 48,
@@ -10448,7 +10923,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             profile->runtime.party_dir))
         return 0;
     if (m11_csb_atari_st_draw_scheduled_cell(
-            state, dungeon, &profile->runtime, viewport, 115u, 0u) < 0)
+            state, dungeon, &profile->runtime, viewport, 115u, 0u, entrance_micro_dungeon) < 0)
         return 0;
     for (draw_index = 0u; draw_index < material_plan.wall_command_count;
          ++draw_index) {
@@ -10583,7 +11058,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 0u) < 0) return 0;
+                    source_function, 0u, entrance_micro_dungeon) < 0) return 0;
             continue;
         }
         if (square_type == 3) { /* roomSTAIRS */
@@ -10617,7 +11092,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 0u) < 0) return 0;
+                    source_function, 0u, entrance_micro_dungeon) < 0) return 0;
             continue;
         }
         if (square_type == 4 && csb_v1_csbwin_viewport_door_is_facing(
@@ -10647,7 +11122,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 1u) < 0) return 0;
+                    source_function, 1u, entrance_micro_dungeon) < 0) return 0;
             if (!csb_v1_csbwin_viewport_build_door_frame_plan(
                     &layout, family, &door_plan)) return 0;
             for (door_draw = 0u; door_draw < door_plan.count; ++door_draw) {
@@ -10684,7 +11159,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     &door_word)) {
                 if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                         state, dungeon, &profile->runtime, viewport,
-                        source_function, 2u) < 0) return 0;
+                        source_function, 2u, entrance_micro_dungeon) < 0) return 0;
                 continue;
             }
             if (!csb_v1_csbwin_viewport_door_panel_projections(
@@ -10759,7 +11234,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             }
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 2u) < 0) return 0;
+                    source_function, 2u, entrance_micro_dungeon) < 0) return 0;
             continue;
         }
         /* CSBWin Codea59a.cpp::SummarizeRoomInfo routes an unrevealed
@@ -10778,7 +11253,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 0u) < 0) return 0;
+                    source_function, 0u, entrance_micro_dungeon) < 0) return 0;
             /* G20E F0172 sets M554 only when OPEN and VISIBLE are both set. */
             if (square_type == 5 && (raw_square & 0x0cu) == 0x0cu &&
                 !m11_csb_atari_st_draw_teleporter_field(state, &layout,
@@ -10934,7 +11409,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
          * dispatched immediately by draw_wall_ornament(). */
         if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                 state, dungeon, &profile->runtime, viewport,
-                source_function, 0u) < 0) return 0;
+                source_function, 0u, entrance_micro_dungeon) < 0) return 0;
     }
     {
         int raw = csb_v1_dungeon_f0152_get_relative_square_pc34(
@@ -10975,7 +11450,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             0, 0, &layout, viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
     /* F0127 owns D0C's F0115 transaction after F0125/F0126. */
     if (m11_csb_atari_st_draw_scheduled_cell(
-            state, dungeon, &profile->runtime, viewport, 127u, 0u) < 0) {
+            state, dungeon, &profile->runtime, viewport, 127u, 0u, entrance_micro_dungeon) < 0) {
         return 0;
     }
     {
@@ -12040,6 +12515,20 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     }
     m11_draw_v1_champion_icons(party_state, candidate, 320, 200);
     m11_draw_party_panel(party_state, candidate, 320, 200);
+    {
+        const int inventory_index = m11_inventory_champion_index(state);
+        const int status_index = state->candidateMirrorPanelActive
+            ? state->candidateMirrorPartyIndex : inventory_index;
+        if (state->inventoryPanelActive && status_index >= 0 &&
+            status_index < 4) {
+            const int left = 69 * status_index;
+            /* CHAMDRAW.C F0292:779-815 clears the selected C151 status box
+             * to C12 before PANEL.C F0354 restores its portrait. This also
+             * removes the previous name strip when F0355 opens inventory. */
+            for (int y = 0; y < 29; ++y)
+                memset(candidate + y * 320 + left, 12, 67u);
+        }
+    }
     if (!m11_csb_atari_st_draw_shield_borders(party_state,
             (const CSB_V1_BootProfile *)state->csbBootProfile, candidate)) goto fail;
     (void)m11_csb_draw_atari_st_inventory_champion_portrait(
@@ -16368,11 +16857,11 @@ int m11_csb_draw_amiga_object_description(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint8_t *fb, int width, int height)
 {
-    const M11_AssetSlot *panel, *circle;
+    const M11_AssetSlot *panel, *circle, *eye;
     const char *name, *prefix, *decimal, *unit;
     uint16_t thing;
     char weight_text[64], detail_text[64] = {0}, formatted_name[64];
-    int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, english, n;
+    int icon, weight, cx, cy, ix, iy, nx, ny, tx, ty, ex, ey, english, n;
     size_t len;
     if (!state || !profile || !fb || width < 224 || height < 169 ||
         !state->inventoryPanelActive || !state->v1EyePressActive ||
@@ -16500,11 +16989,15 @@ int m11_csb_draw_amiga_object_description(
         !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
             506, -1, (int)len*6-1, 5, &nx, &ny) ||
         !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
-            556, -1, 1, 1, &tx, &ty)) return 0;
+            556, -1, 1, 1, &tx, &ty) ||
+        !csb_v1_media720_f0635_amiga_panel_anchor(state->csbAmigaLayout696, state->csbAmigaLayout696Size,
+            503, 0, 16, 9, &ex, &ey)) return 0;
     panel = M11_AssetLoader_Load(&state->assetLoader, 20u);
     circle = M11_AssetLoader_Load(&state->assetLoader, 29u);
+    eye = M11_AssetLoader_Load(&state->assetLoader, 19u);
     if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
-        !circle || !circle->pixels || circle->width != 26 || circle->height != 26) return 0;
+        !circle || !circle->pixels || circle->width != 26 || circle->height != 26 ||
+        !eye || !eye->pixels || eye->width != 16 || eye->height != 9) return 0;
     M11_AssetLoader_Blit(panel, fb, width, height, 80, 85, 8);
     M11_AssetLoader_Blit(circle, fb, width, height, cx, 33+cy, 12);
     (void)m11_draw_dm_object_icon_index(state, fb, width, height, icon, ix, 33+iy, 0);
@@ -16533,6 +17026,9 @@ int m11_csb_draw_amiga_object_description(
         p = next;
       }
     }
+    /* PANEL.C F0342:1472 calls F0339:504-514 after the description.
+     * C019 is the C503 indicator, distinct from the C203 eye button. */
+    M11_AssetLoader_Blit(eye, fb, width, height, ex, 33 + ey, 8);
     return 1;
 }
 
@@ -17892,6 +18388,11 @@ static int m11_csb_complete_atari_st_runtime_handoff(M11_GameViewState *state)
     state->csbState.startup_entrance_source_step =
         csb_v1_startup_entrance_wait_stage_pc34();
     state->csbState.startup_entrance_frame = 0;
+    /* ReDMCSB ENTRANCE.C F0441:830 resets the F20E pointer before the
+     * interactive Entrance wait, even if it moved during the title. */
+    state->pointerX = 251;
+    state->pointerY = 51;
+    state->pointerPositionKnown = 1;
     state->csbAtariStRuntimeHandoffComplete = 1;
     m11_sync_csb_state_from_boot_profile(state, profile);
     /* ReDMCSB ANIM.C main lines 2100-2130 finishes its palette curtain and
@@ -18258,6 +18759,17 @@ static int m11_apply_dm1_startup_runtime_start_receipt(
          strcmp(skillEditionMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0)
         ? DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE
         : DM1_SKILL_ACCUMULATOR_SIGNED_EARLY;
+    /* CHAMPION.C F0304:980-981 and PANEL.C F0351:2059: G2016 is an
+     * edition UI capability, independent of signed/unsigned XP storage.
+     * A31E shares the PC34 graphics digest (asset_status_m12.c:7437).
+     * Unknown identities remain disabled until their package is admitted. */
+    state->world.skillUpgradeFlagEnabled =
+        (strcmp(skillEditionMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(skillEditionMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
+         strcmp(skillEditionMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0 ||
+         strcmp(skillEditionMd5, "eaec2131541573658da99c13865c2e67") == 0 ||
+         strcmp(skillEditionMd5, "3e3b9b1800c67b4ce850e087813c325d") == 0 ||
+         strcmp(skillEditionMd5, "fe08a97c64766614b71164fa06eda545") == 0);
     snprintf(state->bootAssetMd5,
              sizeof(state->bootAssetMd5),
              "%s",
@@ -25313,9 +25825,16 @@ static int m11_csb_apply_boot_runtime_receipt(
          identity_text && *identity_text; ++identity_text) {
         package_identity = (package_identity ^ (unsigned char)*identity_text) * 16777619u;
     }
-    /* Keep this in sync with the CSB V2.2 material admission decision. A
-     * requested V2.2 mode resolves to V2.1 until original-CSB material is
-     * decoded and pixel-verified; M11 must not restore the raw request. */
+    /* F31 C007 is owned by the live source pose (ReDMCSB DUNVIEW.C
+     * F0128:2750-2814). Admit its 3D presenter only after the actual
+     * edition has been authenticated, regardless of remembered art packs. */
+#ifdef FIRESTAFF_CSB_V22_GL
+    csb_v2_presentation_mode_set_modern_3d_available(
+        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
+#else
+    csb_v2_presentation_mode_set_modern_3d_available(0);
+#endif
     csb_v2_presentation_mode_set_m12(spec->presentationMode);
     switch (csb_v2_presentation_mode_get()) {
         case CSB_V2_PM_V20_FILTERED:
@@ -25801,7 +26320,8 @@ static int m11_csb_apply_boot_runtime_receipt(
     (void)m11_csb_startup_apply_host_receipt(
         state,
         &receipt->receipts.launch_host_receipt);
-    if ((state->presentationMode == M12_PRESENTATION_V22_MODERN ||
+    if (!csb_v2_presentation_mode_state()->modern3dAvailable &&
+        (state->presentationMode == M12_PRESENTATION_V22_MODERN ||
          csb_v2_presentation_mode_has_partial_source_overlay()) &&
         !csb_v22_inplace_draw_init()) {
         /* The CSB-specific finished-pack gate admitted the manifest, but the
@@ -31142,6 +31662,14 @@ static int m11_v2_vertical_slice_enabled(const M11_GameViewState* state) {
     if (m11_v2_vertical_slice_test_override()) {
         return 1;
     }
+    /* The source-backed PC34 renderer replaces the viewport only. The
+     * pre-baked V2 layout uses different slot coordinates and suppresses
+     * the original champion, spell, action and movement panels. */
+    if (state && state->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        m11_is_dm1_source_kind(state->sourceKind) &&
+        !state->dm1ModernRealArtGate.admitted &&
+        dm1_modern_source_admitted_pc34(state->bootAssetMd5))
+        return 0;
     /* CSB V2.x keeps the source-owned C017/C040 HUD and F0128 page. Its
      * filters, upscale and admitted V2.2 door projections are not the DM1
      * vertical-slice layout; applying that layout overwrites CSB HUD pixels
@@ -32834,7 +33362,10 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
         state->dm1IgnoreMouseMovements = 0;
         state->dm1SourcePointerHidden = 0;
     }
-    state->spellPanelOpen = 0;
+    /* F0319:1679-1680 redraws the spell area with F0393/F0394. A
+     * surviving caster keeps the area and their own symbols. Closing it
+     * on every death discards the live selection's input route. */
+    if (!m11_is_dm1_source_kind(state->sourceKind)) state->spellPanelOpen = 0;
 
     for (slot = 0; slot < dm1_v1_slot_drop_order_size_pc34(); ++slot) {
         /* DATA.C G0057 stores source C00..C29 slot ordinals, not M10
@@ -32936,6 +33467,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
             m11_dm1_spell_sync_caster_to_legacy(state);
         }
     }
+    if (aliveIndex < 0) state->spellPanelOpen = 0;
     m11_refresh_hash(state);
 }
 
@@ -34780,6 +35312,20 @@ static int m11_csb_fmtowns_spell_table_lookup(
     return 0;
 }
 
+/* CHAMPION.C F0326:2065-2069 and F0328:2189-2193 set G0311/G0312
+ * even if F0212 finds no slot. F0380 (COMMAND.C:2096) reads these same
+ * values. Publish the world gate before GAMELOOP.C:150-155 consumes
+ * the launch tick in both clocks. */
+static void m11_publish_projectile_movement_delay_pc34(M11_GameViewState* state)
+{
+    if (!m11_dm1_english_input_identity(state) ||
+        state->world.projectileDisabledMovementTicks != 4) return;
+    state->dm1V1MovementPipeline.projectileDisabledMovementTicks =
+        state->world.projectileDisabledMovementTicks;
+    state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection =
+        state->world.lastProjectileDisabledMovementDirection;
+}
+
 int M11_GameView_CastSpell(M11_GameViewState* state) {
     if (m11_native_input_blocked(state)) return 0;
     DM1_V1_SpellPanelStatePc34 panel =
@@ -35280,6 +35826,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if (F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
                 &state->world, &input, &state->lastTickResult, &sourceContext, &castRuntimeContext) != ORCH_FAIL) {
             liveTickAccepted = 1;
+            if (sourceContext.pc34ProgramAdmitted)
+                m11_publish_projectile_movement_delay_pc34(state);
             /* MENU.C F0412:1861-1870 requests ICON only when the actual
              * successful projectile cast changes this champion's facing. */
             if(champ->direction!=beforeCastDirection)m11_c71_refresh_icon(state,casterIndex);
@@ -35320,6 +35868,7 @@ static void m11_apply_champion_time_effects_pass(
     int godMode;
     int infiniteMana;
     int infiniteStamina;
+    int pendingStaminaDamage[CHAMPION_MAX_PARTY] = {0};
     if (!state || !state->active) {
         return;
     }
@@ -35394,9 +35943,9 @@ static void m11_apply_champion_time_effects_pass(
         if (needs.wizard_skill_level < 0) needs.wizard_skill_level = 0;
 
         ctx.game_time = state->world.gameTick;
-        ctx.last_movement_time = state->lastPartyMovementTick <= state->world.gameTick
-            ? state->lastPartyMovementTick
-            : state->world.gameTick;
+        /* F0331 truncates the elapsed difference to a source word. Keep
+         * the previous timestamp across game-clock wrap or restored time. */
+        ctx.last_movement_time = state->lastPartyMovementTick;
         ctx.party_is_resting = isResting;
 
         /* ReDMCSB CHAMPION.C F0331: food/water drain embedded in stamina cycle.
@@ -35432,14 +35981,10 @@ static void m11_apply_champion_time_effects_pass(
             champ->hp.current = (unsigned short)health;
         }
 
-        /* F0325 underflow produces pending HP damage */
-        if (out.pending_health_damage > 0) {
-            if (!godMode) {
-                int hp = (int)champ->hp.current - (int)out.pending_health_damage;
-                champ->hp.current = (unsigned short)(hp > 0 ? hp : 0);
-                M11_GameView_NotifyDamageFlash(state, -1);
-            }
-        }
+        /* CHAMPION.C F0325 adds underflow damage through F0321.
+         * GAMELOOP.C calls F0331 after this frame's F0320, so HP
+         * remains unchanged until the next pending-damage application. */
+        if (!godMode) pendingStaminaDamage[i] = out.pending_health_damage;
         if (infiniteMana) champ->mana.current = champ->mana.maximum;
         if (infiniteStamina) champ->stamina.current = champ->stamina.maximum;
 
@@ -35483,6 +36028,10 @@ static void m11_apply_champion_time_effects_pass(
             state->world.party.direction, isResting, state->world.gameTick,
             state->world.lifecycle.lastCreatureAttackTime))
             m11_c71_refresh_icon(state,i);
+    }
+    if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(
+            &state->world, pendingStaminaDamage)) {
+        state->world.pc34NativeTimelineFault = 1;
     }
 }
 
@@ -36136,6 +36685,29 @@ static int m11_dm1_kill_notify_plan(
 static void m11_apply_kill_notify_plan(
     M11_GameViewState* state,
     const DM1_MeleeKillNotifyPlanPc34* plan);
+/* ENDGAME.C F0446 retains L1428_ps_Group across F0445 updates. The
+ * coordinate is used for bursts, but Type writes belong to that same Thing. */
+static int m11_set_native_f0446_type_pc34(M11_GameViewState* state, int type) {
+    unsigned short thing = state->dm1Pc34F0446ChaosThing;
+    const unsigned char* raw = dm1_v1_dungeon_get_thing_data_pc34(state->world.things, thing);
+    int index = THING_GET_INDEX(thing), owner = -1;
+    if (!raw || THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
+        !state->world.things->groups || index >= state->world.things->groupCount ||
+        raw[4] != state->world.things->groups[index].creatureType ||
+        state->world.creatureAICount < 0 ||
+        state->world.creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY) return 0;
+    for (int i = 0; i < state->world.creatureAICount; ++i) {
+        if (state->world.creatureAI[i].reserved0 != index) continue;
+        if (owner >= 0) return 0;
+        owner = i;
+    }
+    if (owner < 0 || state->world.creatureAI[owner].creatureType != raw[4]) return 0;
+    state->world.things->rawThingData[THING_TYPE_GROUP][index * 16 + 4] = (unsigned char)type;
+    state->world.things->groups[index].creatureType = (unsigned char)type;
+    state->world.creatureAI[owner].creatureType = type;
+    return 1;
+}
+
 static void m11_remove_creature_ai_for_group_f0446(M11_GameViewState* state,
                                                    int groupIndex);
 
@@ -39782,23 +40354,27 @@ static void m11_apply_launcher_options_handoff(
     (void)M11_Audio_SetVolumes(&state->audioState, master, sfx, music, sfx);
 }
 
-/* Resolve DM1's requested presentation against the selected media and the
- * finished real-art gate. The normal DM1 path reinitializes GameView after it
- * has decoded the selected dungeon, so apply this after that reset as well as
- * at the initial handoff. */
+/* Resolve DM1's requested presentation against the authenticated source
+ * renderer or the finished real-art gate. The normal DM1 path reinitializes
+ * GameView after decoding the dungeon, so apply this after that reset as well
+ * as at the initial handoff. */
 static void m11_apply_dm1_presentation_mode_resolution(
     M11_GameViewState* state,
     const M11_GameLaunchSpec* spec,
     const char* phase) {
     DM1_V2_BootStartupReceipt_PC34 receipt;
+    if (state && spec && spec->gameId && strcmp(spec->gameId, "dm1") == 0)
+        memset(&state->dm1ModernRealArtGate, 0,
+               sizeof(state->dm1ModernRealArtGate));
     if (!state || !spec || !spec->gameId ||
         strcmp(spec->gameId, "dm1") != 0 ||
-        !dm1_v2_boot_startup_prepare_pc34(spec->gameId,
-                                          spec->dataDir,
-                                          spec->presentationMode,
-                                          &receipt)) {
+        !dm1_v2_boot_startup_prepare_source_pc34(spec->gameId,
+            spec->dataDir,
+            spec->presentationMode,
+            spec->verifiedAssetMd5, &receipt)) {
         return;
     }
+    state->dm1ModernRealArtGate = receipt.v22_real_art_runtime_gate;
     if (spec->debugStartup) {
         const DM1_V22_RealArtRuntimeGate_PC34* gate =
             &receipt.v22_real_art_runtime_gate;
@@ -39928,25 +40504,12 @@ static int m11_start_with_menu_newgame_policy(
     if (spec->gameId && strcmp(spec->gameId, "dm1") == 0) {
         m11_apply_dm1_presentation_mode_resolution(state, spec, "initial");
     } else if (spec->gameId && strcmp(spec->gameId, "csb") == 0) {
-        char selected_manifest[FSP_PATH_MAX];
-        int selected_artpack_ready = 0;
-        /* A selected .fsart is V2.2 material, not a presentation-mode
-         * override.  Explicit V1/V2.0/V2.1 requests must keep their
-         * source page untouched even when the launcher remembers a pack. */
-        if (spec->presentationMode == M12_PRESENTATION_V22_MODERN &&
-            spec->artpackPath && spec->artpackPath[0]) {
-            selected_artpack_ready = m11_csb_v22_materialize_artpack(
-                spec->artpackPath, selected_manifest, sizeof(selected_manifest));
-        }
-        if (!selected_artpack_ready) {
-            csb_v22_set_manifest_path(spec->dataDir);
-            csb_v22_famg_set_manifest_path(spec->dataDir);
-        }
+        /* The authenticated boot receipt selects F31 3D below. Keep a
+         * previous session's admission from affecting this initial state. */
+        csb_v2_presentation_mode_set_modern_3d_available(0);
+        csb_v22_set_manifest_path(spec->dataDir);
+        csb_v22_famg_set_manifest_path(spec->dataDir);
         csb_v2_presentation_mode_set_m12(spec->presentationMode);
-        if (selected_artpack_ready && csb_v2_presentation_mode_get() ==
-            CSB_V2_PM_V22_MODERN) {
-            state->presentationMode = M12_PRESENTATION_V22_MODERN;
-        }
         if (csb_v2_presentation_mode_get() == CSB_V2_PM_V21_UPSCALED &&
             spec->presentationMode == M12_PRESENTATION_V22_MODERN) {
             state->presentationMode = M12_PRESENTATION_V21_UPSCALED;
@@ -47659,6 +48222,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
                     state->csbState.startup_entrance_dismissed = 1;
+                    /* ReDMCSB STARTUP2.C:1444-1451 enters F0435 after
+                     * F0441 returns. The verified game-disk profile already
+                     * owns that dungeon; admit its first live F0128 frame. */
+                    state->csbAtariStRuntimeHandoffComplete = 1;
                 }
             }
             return M11_GAME_INPUT_REDRAW;
@@ -47969,6 +48536,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
      * (reads from zero-initialised memory).
      * Source: dm2_v1_runtime.c dm2_v1_runtime_tick(), dm2_v1_boot.c. */
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+        if (dm2_v1_runtime_all_heroes_defeated()) {
+            /* SKWINDOS/dm2byc.cpp:1388-1397 clears the page and prepares
+             * exit on all-dead. This host wait is provisional; it does not
+             * establish the DOS exit/restart presentation sequence. */
+            return M11_GAME_INPUT_REDRAW;
+        }
         if (state->dm2State.startup_menu_active) {
             DM2_V1_StartupIdleReceipt receipt;
             DM2_V1_MusicScheduleReceipt music_schedule;
@@ -48207,10 +48780,70 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
     csb_v1_audio_runtime_atari_st_sound_payload_free(&payload);
 }
 
+/* SKWINDOS/dm2byf.cpp:6266-6270 returns from the game loop on
+ * v1e0250. SKW_MAIN then calls SKW_END_GAME (dm2byb.cpp:360-365),
+ * whose fatal branch offers restart/quit before the static-picture wait
+ * (dm2byc.cpp:1373-1399). */
+static int m11_dm2_dos_fatal_text_rect(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id, const char *text,
+    DM2_V1_InterfaceRect *rect);
+
+static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
+{
+    const DM2_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
+        !dm2_v1_runtime_all_heroes_defeated()) return 0;
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    return profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                       profile->platform == DM2_PLATFORM_PC_FR);
+}
+
+static M11_GameInputResult m11_dm2_dos_fatal_choice(
+    M11_GameViewState *state, int choice)
+{
+    if (!state || state->dm2DosFatalMenuActive != 1) return M11_GAME_INPUT_IGNORED;
+    if (choice == 1) {
+        DM2_V1_BootStartupLaunch launch = {0};
+        char save_path[256];
+        /* boolsavegamel2 bypasses SELECT_LOAD_GAME's picker and reuses
+         * savegamew4 (SKWINDOS/src/c_savegame.cpp:101-103, 797).
+         * An unselected slot or failed load falls through to exit. */
+        launch.profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
+        if (state->dm2DosLastSaveSlotPlusOne > 0 &&
+            state->dm2DosLastSaveSlotPlusOne <= 10 &&
+            m11_dm2_startup_save_path_for_slot(state,
+                (uint8_t)(state->dm2DosLastSaveSlotPlusOne - 1), save_path) &&
+            dm2_v1_boot_reset_defeated_session(launch.profile) &&
+            m11_dm2_resume_from_save_path(state, &launch, save_path)) {
+            state->dm2DosFatalMenuActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+    }
+    state->dm2DosFatalMenuActive = 0;
+    return M11_GAME_INPUT_RETURN_TO_MENU;
+}
+
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    /* R_AB26 owns a blocking source dialogue while the game loop waits. */
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosSoundDialogActive) return M11_GAME_INPUT_IGNORED;
+    if (m11_dm2_dos_fatal_handoff(state)) {
+        if (!state->dm2DosFatalMenuActive) {
+            DM2_V1_SourceMenuPlan plan;
+            if (!dm2_v1_boot_source_menu_plan(state->dm2BootProfile, 0x10u, &plan) ||
+                plan.count != 2u || plan.code[0] != 0u || plan.code[1] != 1u)
+                return M11_GAME_INPUT_RETURN_TO_MENU;
+            for (int i = 0; i < 2; ++i)
+                snprintf(state->dialogChoices[i], sizeof(state->dialogChoices[i]),
+                         "%s", plan.text[i]);
+            state->dialogSelectedChoice = 1;
+            state->dm2DosFatalMenuActive = 1;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state && state->csbFmtownsUtilityBound &&
         state->csbFmtownsUtilityLoadDialogActive >= 5 &&
         state->csbFmtownsUtilityLoadDialogActive <= 7) {
@@ -48655,16 +49288,17 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             &state->world.party);
     }
 
-    /* CLIKMENU.C blocked wall/door steps use the source metallic thud
-     * (C00_SOUND_METALLIC_THUD).  Emit it only for a dequeued step rejected
-     * by the source collision gate; turns and cooldown drops stay silent. */
-    if (!state->dm1IigsActive &&
-        state->lastDm1V1MovementPipelineResult.core.queue.dispatchedMove &&
-        state->lastDm1V1MovementPipelineResult.core.movementBlocked) {
-        m11_audio_emit_source_sound(state, DM1_SND_METALLIC_THUD,
-                                    M11_AUDIO_MARKER_FOOTSTEP);
+    if (state->lastDm1V1MovementPipelineResult.core.groupReactionPartyAdjacentRequested) {
+        const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
+            &state->lastDm1V1MovementPipelineResult.core;
+        if (!F0209G_WORLD_SchedulePartyAdjacent_Compat(&state->world,
+                core->sourceMapIndex, core->movement.newMapX, core->movement.newMapY)) {
+            state->world.pc34NativeTimelineFault = 1;
+            m11_set_status(state, actionLabel, "GROUP REACTION REJECTED");
+            return 0;
+        }
     }
-    if (state->dm1IigsActive &&
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core
             .blockedByWallOrDoorDamageRequested) {
         const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
@@ -48691,17 +49325,37 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         /* ReDMCSB CLIKMENU.C:293-308: F0286/F0321 resolve at the blocked
          * destination, then C18 plays immediately there only for actual
          * positive damage. F0320 consumes the staged damage next loop. */
-        if (!F0321G_WORLD_StageIigsWallBump_Compat(&state->world,
+        struct DM1RuntimeContext_Compat runtimeContext;
+        m11_source_runtime_context(state, &runtimeContext);
+        int bumpOk = state->dm1IigsActive
+            ? F0321G_WORLD_StageIigsWallBump_Compat(&state->world,
                 targetX,targetY,
                 (unsigned)core->blockedByWallOrDoorDamageFirstCell,
-                (unsigned)core->blockedByWallOrDoorDamageSecondCell,&bump)) {
+                (unsigned)core->blockedByWallOrDoorDamageSecondCell,&bump)
+            : F0321G_WORLD_StageWallBumpWithContext_Compat(&state->world,
+                targetX,targetY,
+                (unsigned)core->blockedByWallOrDoorDamageFirstCell,
+                (unsigned)core->blockedByWallOrDoorDamageSecondCell,
+                &runtimeContext,&bump);
+        if (!bumpOk) {
             state->world.party = beforeParty;
             state->dm1V1MovementPipeline = beforePipeline;
             m11_set_status(state,actionLabel,"NATIVE WALL DAMAGE REJECTED");
             return 0;
         }
-        if (bump.damagePositive)
-            m11_iigs_request_sound(state,18,targetX,targetY,0);
+        if (bump.damagePositive) {
+            if (state->dm1IigsActive) m11_iigs_request_sound(state,18,targetX,targetY,0);
+            else {
+                /* CLIKMENU.C uses the party square for PC and the
+                 * destination square for the Atari sound request. */
+                int soundX = state->world.pc34PreserveMegamaxF0307Bug
+                    ? targetX : state->world.party.mapX;
+                int soundY = state->world.pc34PreserveMegamaxF0307Bug
+                    ? targetY : state->world.party.mapY;
+                m11_audio_emit_immediate_source(state, DM1_SND_PARTY_DAMAGED,
+                    soundX, soundY, state->world.party.mapIndex);
+            }
+        }
     }
 
     /* ReDMCSB GAMELOOP.C:60-68 enters NEWMAP.C F0003 on every map change,
@@ -48760,6 +49414,12 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                 m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
         }
     }
+    /* CLIKMENU.C F0366:345-346 clears G0311 after a successful step
+     * in another direction. Keep the world copy in step with F0380. */
+    if (beforePipeline.projectileDisabledMovementTicks &&
+        state->lastDm1V1MovementPipelineResult.core.stepApplied &&
+        m11_dm1_english_input_identity(state))
+        state->world.projectileDisabledMovementTicks = 0;
     /* CLIKMENU.C:317-323 restores StopWaiting=FALSE for blocked moves;
      * COMMAND.C's cooldown gate never dispatches F0366. Only a genuine
      * input-wait timeout may end those still-open input phases. */
@@ -51362,6 +52022,7 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
     state->candidateMirrorOrdinal = mirrorOrdinal;
     state->candidateMirrorPartyIndex = previousPartyCount;
     state->candidateMirrorPanelActive = 1;
+    state->csbAtariCandidatePointerReenabled = 0;
     if (m11_source_is_csb(state)) {
         /* PANEL.C G0423 owns the candidate inventory independently of
          * G0411 (the leader). Preserve it across GAMEBLOCK mirror refresh. */
@@ -51372,6 +52033,14 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
         state->dm1NormalPanel = M11_DM1_PANEL_CANDIDATE;
         state->dm1VisiblePanel = M11_DM1_PANEL_CANDIDATE;
+        if (previousPartyCount == 0) {
+            /* ReDMCSB REVIVE.C F0280:277-283 assigns the first C127
+             * candidate as leader and calls F0394 for that magic caster
+             * before F0355 opens the candidate inventory at line 353. */
+            state->world.party.activeChampionIndex = 0;
+            (void)m11_dm1_spell_select_caster(state, 0);
+            state->spellPanelOpen = 1;
+        }
     }
     state->candidateMirrorRenameActive = 0;
     memset(&state->candidateMirrorRename, 0, sizeof(state->candidateMirrorRename));
@@ -51975,6 +52644,7 @@ static int m11_iigs_select_front_candidate(M11_GameViewState* state)
     if (slot == 0) state->world.party.activeChampionIndex = 0;
     state->candidateMirrorOrdinal = ordinal; state->candidateMirrorPartyIndex = slot;
     state->candidateMirrorPanelActive = 1; state->inventoryPanelActive = 1;
+    state->csbAtariCandidatePointerReenabled = 0;
     state->dm1IigsCandidateSensorIndex = sensor;
     state->dm1IigsCandidateMap = state->world.party.mapIndex;
     state->dm1IigsCandidateX = state->world.party.mapX;
@@ -52264,6 +52934,19 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
      * C127/C026 ordinals do not identify the catalog's text-storage order. */
     m11_format_champion_name(state->world.party.champions[championIndex].name,
                              mirrorName, sizeof(mirrorName));
+    if (m11_dm1_english_input_identity(state)) {
+        /* REVIVE.C F0282:847-875 prints F0051, the champion name and the
+         * I34E C160 suffix through F0047 in G0046's champion color. */
+        static const unsigned char championColors[4] = {7u, 11u, 8u, 14u};
+        int color = championColors[championIndex];
+        dm1_v1_text_set_game_time(&state->dm1V1TextMessage,
+                                  (long)state->world.gameTick);
+        dm1_v1_text_print_linefeed(&state->dm1V1TextMessage);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color, mirrorName);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color,
+            fs_po_gettext_in_domain("dm1", reincarnate ?
+                " REINCARNATED." : " RESURRECTED."));
+    }
     m11_refresh_hash(state);
     m11_set_status(state, "MIRROR", reincarnate ? "REINCARNATED" : "RESURRECTED");
     snprintf(state->inspectTitle, sizeof(state->inspectTitle),
@@ -54650,6 +55333,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (state->dm2GameFrozen) {
             return M11_GAME_INPUT_IGNORED;
         }
+        if (state->dm2DosSoundDialogActive) {
+            if (input == M12_MENU_INPUT_BACK) {
+                state->dm2DosSoundDialogActive = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
         if (state->dm2SaveDialoguePanelActive) {
             if (input == M12_MENU_INPUT_BACK) {
                 state->dm2SaveDialoguePanelActive = 0;
@@ -55378,6 +56068,28 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosSoundDialogActive) {
+        if (input == M12_MENU_INPUT_BACK) {
+            state->dm2DosSoundDialogActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated()) {
+        if (state->dm2DosFatalMenuActive == 1) {
+            if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
+                state->dialogSelectedChoice = 3 - state->dialogSelectedChoice;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            if (input == M12_MENU_INPUT_ACCEPT || input == M12_MENU_INPUT_ACTION)
+                return m11_dm2_dos_fatal_choice(state, state->dialogSelectedChoice);
+        }
+        if (input == M12_MENU_INPUT_BACK)
+            return M11_GAME_INPUT_RETURN_TO_MENU;
+        return M11_GAME_INPUT_IGNORED;
+    }
     /* F0352 owns the source until its F0022 wait has completed. */
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->dm1EyeDelayPending)
@@ -56554,6 +57266,9 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int x,
                                                int y,
                                                int primaryButton) {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -56809,6 +57524,9 @@ static M11_GameInputResult m11_release_dm1_source_champion_icon(M11_GameViewStat
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y) {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -57201,6 +57919,9 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
 M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -57902,6 +58623,33 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                                                      int x,
                                                      int y,
                                                      int buttonMask) {
+    if (state && state->active &&
+        state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_is_sleeping()) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)state->dm2BootProfile;
+        if (profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                        profile->platform == DM2_PLATFORM_PC_FR)) {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            /* SKWINSPX/v4/skuievnt.cpp:918-923 gives the sleeping input
+             * list priority over the ordinary status and panel controls.
+             * DOS event 0x92 is command 146 on left viewport clicks and
+             * right clicks anywhere on the 320x200 page. */
+            if (dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_SLEEP_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 146u) {
+                dm2_v1_runtime_set_sleeping(0);
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
+    }
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->dm1EyeDelayPending)
         return M11_GAME_INPUT_IGNORED;
@@ -59084,6 +59832,17 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
         const DM2_V1_AssetLoader *eye_loader = dm2_v1_boot_asset_loader(profile);
+        DM2_V1_BootExpandedRectReceipt sound_rect;
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+            dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238u, &sound_rect) &&
+            m11_point_in_rect(x, y, sound_rect.rect.x, sound_rect.rect.y,
+                              sound_rect.rect.w, sound_rect.rect.h)) {
+            int hero, next;
+            if (!dm2_v1_runtime_get_inventory_name_source_state(&hero, &next) ||
+                next != 0) return M11_GAME_INPUT_IGNORED;
+            state->dm2DosSoundDialogActive = 1;
+            return M11_GAME_INPUT_REDRAW;
+        }
         /* SKW_DRAW_PLAYER_STAT_DISP and SKW_CLICK_INVENTORY_EYE use
          * rectangle 0x222 (SKWINDOS/dm2bye.cpp:1106). Resolve the same
          * RAW4 blit placement used to draw this edition's eye image.
@@ -59167,11 +59926,38 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_REDRAW;
             }
         }
+        if (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            int event_hero, next_champion;
+            /* SKWINSPX/v4/skuievnt.cpp:900-920 closes CHARSHEET before
+             * entering sleep on event 0x91. The DOS inventory table maps
+             * its source rectangle to command 145; v5/uiinput.cpp:459-485
+             * rejects the transition while a recruit is pending. */
+            if (dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 145u &&
+                dm2_v1_runtime_get_inventory_name_source_state(
+                    &event_hero, &next_champion) && next_champion == 0 &&
+                dm2_v1_runtime_select_status_champion(-1)) {
+                state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
+                dm2_v1_runtime_set_sleeping(1);
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
             DM2_V1_DungeonInputOwner owner;
             DM2_V1_DungeonInputReceipt route;
-            if (dm2_v1_dungeon_input_owner_init(
-                    &owner, profile->graphics_md5) &&
+            if (profile &&
+                (profile->platform == DM2_PLATFORM_PC_EN ||
+                 profile->platform == DM2_PLATFORM_PC_FR) &&
+                dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
                 dm2_v1_dungeon_input_owner_route_pc_view(
                     &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
                     (int16_t)x, (int16_t)y, buttonMask,
@@ -59924,6 +60710,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_IGNORED;
             }
             switch (input_receipt.event_index) {
+            case 141:
+                if ((profile->platform == DM2_PLATFORM_PC_EN ||
+                     profile->platform == DM2_PLATFORM_PC_FR) &&
+                    !dm2_v1_runtime_is_sleeping()) {
+                    state->dm2DosSoundDialogActive = 1;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                return M11_GAME_INPUT_IGNORED;
             case 16: case 17: case 18: case 19:
                 if (dm2_v1_runtime_select_leader_at_position(
                         (int)(input_receipt.event_index - 16u))) {
@@ -60209,9 +61003,77 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
 
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
+/* R_AB26 draws the two banks at RAW4 0x160 and 0x171. Resolve the
+ * same clipped source picture rectangles for pointer input. */
+static M11_GameInputResult m11_dm2_dos_sound_pointer(
+    M11_GameViewState *state, int x, int y, int button_mask)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int w = 0, h = 0;
+    uint8_t *pixels;
+    if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) || !loader)
+        return M11_GAME_INPUT_IGNORED;
+    pixels = dm2_v1_asset_load_image_field(loader, 0x1au, 0x87u, 2u,
+                                           &w, &h, &format);
+    if (!pixels) return M11_GAME_INPUT_IGNORED;
+    dm2_v1_asset_free_pixels(pixels);
+    for (unsigned bank = 0; bank < 2; ++bank) {
+        for (unsigned value = 0; value < 8; ++value) {
+            DM2_V1_GdatRaw4BlitPlacement p;
+            if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                    (uint16_t)(0x160u + bank * 0x11u + value), w, h, &p) ||
+                !m11_point_in_rect(x, y, p.destination.x, p.destination.y,
+                                   p.destination.w, p.destination.h)) continue;
+            return dm2_v1_runtime_set_sound_mode(bank, value)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+    }
+    {
+        DM2_V1_DungeonInputOwner owner;
+        DM2_V1_DungeonInputReceipt route;
+        if (profile && dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+            dm2_v1_dungeon_input_owner_route_pc_view(&owner,
+                DM2_TOUCH_CLICK_VIEW_DIALOG_PC34_COMPAT, (int16_t)x, (int16_t)y,
+                button_mask, NULL, NULL, &route) && route.accepted &&
+            route.event_index == 219u) {
+            state->dm2DosSoundDialogActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosSoundDialogActive)
+        return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosFatalMenuActive == 1) {
+        if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))
+            return M11_GAME_INPUT_IGNORED;
+        {
+            DM2_V1_InterfaceRect viewport;
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    state->dm2BootProfile, 5u, 224, 136, &viewport))
+                return M11_GAME_INPUT_IGNORED;
+            for (int i = 0; i < 2; ++i) {
+                DM2_V1_InterfaceRect rect;
+                if (m11_dm2_dos_fatal_text_rect(state->dm2BootProfile,
+                        (uint16_t)(0x1ceu + i), state->dialogChoices[i], &rect) &&
+                    m11_point_in_rect(x - viewport.x, y - viewport.y,
+                                      rect.x, rect.y, rect.w, rect.h))
+                    return m11_dm2_dos_fatal_choice(state, i + 1);
+            }
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -61184,6 +62046,7 @@ typedef struct M11_ViewportCell {
     int creatureCountsPerGroup[M11_MAX_CELL_CREATURES]; /* creature count per group (count+1) */
     int creatureDirections[M11_MAX_CELL_CREATURES]; /* DungeonGroup_Compat.direction per group */
     int creatureCells[M11_MAX_CELL_CREATURES]; /* F0115-relative cell 0..3 */
+    unsigned short creatureGroupThings[M11_MAX_CELL_CREATURES];
     int creatureGroupCount; /* number of valid entries in creatureTypes[] */
     /* First floor item info for sprite rendering (legacy single-item) */
     int firstItemThingType;    /* THING_TYPE_WEAPON..JUNK, or -1 if no item */
@@ -61196,12 +62059,14 @@ typedef struct M11_ViewportCell {
     int floorItemCount; /* number of valid entries in floorItem arrays */
     /* Wall/door ornament ordinal from thing data (0-15, -1 if none) */
     int wallOrnamentOrdinal;
+    unsigned short wallOrnamentSensorThing; /* F0172 face-selected owner. */
     int championPortraitOrdinal; /* ReDMCSB G0289: 0-based portrait index, or -1 */
     /* Original C127 sensor cell accepted by F0172 for this visible wall. */
     int championPortraitWallCell;
     int doorOrnamentOrdinal;
     /* First projectile graphic index (416-438) from GRAPHICS.DAT, or -1 */
     int firstProjectileGfxIndex;
+    int firstProjectileSlot;
     /* Set only after the live F0142/F0115 record has resolved its exact
      * PC34 material.  A live object Slot with unavailable thing data must
      * not inherit an older spell graphic or a procedural marker. */
@@ -61228,6 +62093,7 @@ typedef struct M11_ViewportCell {
     /* F0115 C2900 draws every admitted live C14 in effect-list order. */
     int renderableProjectileCount;
     int projectileGfxIndices[M11_MAX_CELL_PROJECTILES];
+    int projectileSlots[M11_MAX_CELL_PROJECTILES];
     int projectileSubtypes[M11_MAX_CELL_PROJECTILES];
     int projectileUsesObjectMaterial[M11_MAX_CELL_PROJECTILES];
     int projectileObjectAspectIndices[M11_MAX_CELL_PROJECTILES];
@@ -61321,6 +62187,7 @@ static int m11_viewport_cell_projectile_sample(
     *outSample = *cell;
     outSample->summary.projectiles = 1;
     outSample->firstProjectileGfxIndex = cell->projectileGfxIndices[index];
+    outSample->firstProjectileSlot = cell->projectileSlots[index];
     outSample->firstProjectileMaterialReady = 1;
     outSample->firstProjectileSubtype = cell->projectileSubtypes[index];
     outSample->firstProjectileUsesObjectMaterial =
@@ -61512,18 +62379,86 @@ static int m11_fluxcage_field_source_bound(
         &state->world.explosions, mapIndex, mapX, mapY);
 }
 
+/* DUNGEON.C F0142:1178-1201. These two C14 Slot values denote
+ * explosion aspects and bypass F0140 object weight. Bind the real
+ * decoded and raw C14, moving event and dungeon cell before selecting
+ * G0210. Missing or stale owners cannot create a spell from a subtype. */
+static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
+    const struct ProjectileInstance_Compat *live)
+{
+    const struct GameWorld_Compat *world = &state->world;
+    const struct DungeonThings_Compat *things = world->things;
+    int i = live->slotIndex;
+    if (s_m11_dm1_projectile_draws.owner != state ||
+        (live->reserved1 != DM1_PROJECTILE_THING_FIREBALL &&
+         live->reserved1 != DM1_PROJECTILE_THING_HARM_NON_MATERIAL) ||
+        live->projectileSubtype != (live->reserved1 & 255) ||
+        !live->reserved3 || i < 0 || i >= PROJECTILE_LIST_CAPACITY ||
+        i >= world->projectiles.count || live != &world->projectiles.entries[i] ||
+        live->mapIndex != world->party.mapIndex || (unsigned)live->cell > 3u ||
+        (unsigned)live->direction > 3u || !world->dungeon ||
+        !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
+        things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
+        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return 0;
+    /* DUNVIEW.C F0115:5668-5686, D1R:7691 (0x0041), D2R:7211 (0x4312).
+     * C2930 centres at x=236. Even G482 at full energy starts at x=227
+     * (G0215[3]=18), so cell 2 never reaches the 224-pixel viewport. */
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    int facing = world->party.direction & 3;
+    int x = live->mapX - world->party.mapX, y = live->mapY - world->party.mapY;
+    int forward = x * dx[facing] + y * dy[facing];
+    int side = y * dx[facing] - x * dy[facing];
+    int cell = (live->cell - facing) & 3;
+    if (forward < 0 || forward > 3 || side < 0 || side > 1) return 0;
+    if (forward == 0 && (side || cell >= 2)) return 0;
+    if (forward == 3 && cell < 2) return 0;
+    if (side && forward == 1 && cell != 0 && cell != 3) return 0;
+    if (side && forward == 2 && cell == 2) return 0;
+    const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
+    if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
+        owner->attack != live->attack) return 0;
+    struct TimelineEvent_Compat event;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        struct DM1_Event_V1 source;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,
+                 owner->eventIndex, &source, &event)) return 0;
+    } else {
+        if (owner->eventIndex >= world->timeline.count) return 0;
+        event = world->timeline.events[owner->eventIndex];
+    }
+    unsigned short expected = (unsigned short)((live->cell << 14) |
+        (THING_TYPE_PROJECTILE << 10) | i);
+    if (event.kind != TIMELINE_EVENT_PROJECTILE_MOVE || event.aux0 != i ||
+        event.aux1 != expected || event.aux3 != live->projectileSubtype ||
+        event.aux2 != (live->firstMoveGraceFlag ? DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS :
+                                                   DM1_EVENT_MOVE_PROJECTILE) ||
+        event.mapIndex != live->mapIndex || event.mapX != live->mapX ||
+        event.mapY != live->mapY || event.cell != live->cell ||
+        event.fireAtTick != (uint32_t)live->scheduledAtTick) return 0;
+    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, things, live->mapIndex, live->mapX, live->mapY);
+    int found = 0;
+    for (int n = 0; n < 64 && thing != THING_NONE && thing != THING_ENDOFLIST; ++n) {
+        if (thing == expected) found++;
+        thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+    }
+    return found == 1 && thing == THING_ENDOFLIST;
+}
+
 static int m11_admit_live_object_projectile(const void* owner,
     const struct ProjectileInstance_Compat* projectile)
 {
     const M11_GameViewState* state = (const M11_GameViewState*)owner;
     DM1_ProjectileMaterialResolutionPc34 material;
     const M11_AssetSlot* slot;
-    int type, subtype, ordinal, flags;
+    int type = -1, subtype = -1, ordinal = 0, flags;
     if (!state || !projectile || !state->assetsAvailable ||
-        !m11_is_dm1_source_kind(state->sourceKind) ||
-        !m11_projectile_associated_thing_material(state,
-            (unsigned short)projectile->reserved1, &type, &subtype, &ordinal) ||
-        !dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
+        !m11_is_dm1_source_kind(state->sourceKind)) return 0;
+    if (THING_GET_TYPE(projectile->reserved1) == THING_TYPE_EXPLOSION) {
+        if (!m11_dm1_live_spell_slot(state, projectile)) return 0;
+    } else if (!m11_projectile_associated_thing_material(state,
+            (unsigned short)projectile->reserved1, &type, &subtype, &ordinal)) return 0;
+    if (!dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
             type, subtype, ordinal, &material) || !material.valid) return 0;
     if (m11_is_dm1_media009(state)) {
         /* F0142's non-negative aspect is shared G0237 semantics, but
@@ -61609,6 +62544,7 @@ static int m11_build_dm1_viewport_materialization_decision(
      * owns this projection; M11 only transfers it to the legacy blitters. */
     cell->renderableProjectileCount = 0;
     cell->firstProjectileGfxIndex = -1;
+    cell->firstProjectileSlot = -1;
     cell->firstProjectileMaterialReady = 0;
     cell->firstProjectileUsesObjectMaterial = 0;
     cell->firstProjectileObjectAspectIndex = -1;
@@ -61644,7 +62580,11 @@ static int m11_build_dm1_viewport_materialization_decision(
             hasAssociatedThing =
                 outDecision->liveRenderableProjectileAssociatedThings[projectileIndex] != THING_NONE &&
                 outDecision->liveRenderableProjectileAssociatedThings[projectileIndex] != THING_ENDOFLIST;
-            associatedThingResolved = m11_projectile_associated_thing_material(
+            /* The live admission above authenticated the magic token. Its
+             * subtype selects G0210 without a carried inventory record. */
+            associatedThingResolved =
+                THING_GET_TYPE(outDecision->liveRenderableProjectileAssociatedThings[projectileIndex]) == THING_TYPE_EXPLOSION ||
+                m11_projectile_associated_thing_material(
                 state, outDecision->liveRenderableProjectileAssociatedThings[projectileIndex],
                 &thingType, &thingSubtype, &weaponProjectileAspectOrdinal);
             if ((hasAssociatedThing && !associatedThingResolved) ||
@@ -61667,6 +62607,8 @@ static int m11_build_dm1_viewport_materialization_decision(
             }
             renderIndex = cell->renderableProjectileCount++;
             cell->projectileGfxIndices[renderIndex] = material.graphic_index;
+            cell->projectileSlots[renderIndex] =
+                outDecision->liveRenderableProjectileSlots[projectileIndex];
             cell->projectileSubtypes[renderIndex] =
                 outDecision->liveRenderableProjectileSubtypes[projectileIndex];
             cell->projectileUsesObjectMaterial[renderIndex] =
@@ -61700,6 +62642,7 @@ static int m11_build_dm1_viewport_materialization_decision(
             M11_ViewportCell firstProjectile;
             if (m11_viewport_cell_projectile_sample(cell, 0, &firstProjectile)) {
                 cell->firstProjectileGfxIndex = firstProjectile.firstProjectileGfxIndex;
+                cell->firstProjectileSlot = firstProjectile.firstProjectileSlot;
                 cell->firstProjectileMaterialReady = 1;
                 cell->firstProjectileSubtype = firstProjectile.firstProjectileSubtype;
                 cell->firstProjectileUsesObjectMaterial =
@@ -61865,6 +62808,154 @@ static int m11_draw_projectile_sprite(const M11_GameViewState* state,
                                         255);
 }
 
+static void m11_capture_projectile_projected_pc34(
+    const M11_GameViewState* state, const M11_AssetSlot* slot,
+    int width, int height, int flipFlags, int transparentColor)
+{
+    int x, y;
+    s_m11_dm1_projectile_projected.owner = NULL;
+    if (!state || !slot || !slot->pixels || !slot->width || !slot->height ||
+        width < 1 || height < 1 || width > M11_VIEWPORT_W ||
+        height > M11_VIEWPORT_H ||
+        !m11_is_dm1_source_kind(state->sourceKind)) return;
+    for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+        int sx = x * (int)slot->width / width;
+        int sy = y * (int)slot->height / height;
+        unsigned char pixel;
+        if (flipFlags & 1) sx = (int)slot->width - 1 - sx;
+        if (flipFlags & 2) sy = (int)slot->height - 1 - sy;
+        pixel = slot->pixels[sy * (int)slot->width + sx];
+        s_m11_dm1_projectile_projected.indexed[(size_t)y * width + x] =
+            transparentColor >= 0 && pixel == (unsigned char)transparentColor ?
+                255u : pixel;
+    }
+    s_m11_dm1_projectile_projected.width = (unsigned int)width;
+    s_m11_dm1_projectile_projected.height = (unsigned int)height;
+    s_m11_dm1_projectile_projected.owner = state;
+}
+
+static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
+{
+    const unsigned int width = s_m11_dm1_projectile_projected.width;
+    const unsigned int height = s_m11_dm1_projectile_projected.height;
+    unsigned int bytes, ordinal;
+    if (s_m11_dm1_projectile_draws.owner != state ||
+        s_m11_dm1_projectile_draws.overflow) return;
+    if (s_m11_dm1_projectile_projected.owner != state ||
+        !s_m11_dm1_projectile_host_presentation_receipt.valid ||
+        !width || !height || width > M11_DM1_PROJECTILE_PROJECTED_MAX_W ||
+        height > M11_DM1_PROJECTILE_PROJECTED_MAX_H ||
+        width != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationH ||
+        width > UINT_MAX / height ||
+        s_m11_dm1_projectile_draws.count >= M11_DM1_PROJECTILE_DRAW_MAX) {
+        s_m11_dm1_projectile_draws.overflow = 1;
+        return;
+    }
+    bytes = width * height;
+    if (bytes > M11_DM1_PROJECTILE_DRAW_ARENA_BYTES -
+            s_m11_dm1_projectile_draws.used) {
+        s_m11_dm1_projectile_draws.overflow = 1;
+        return;
+    }
+    ordinal = s_m11_dm1_projectile_draws.count++;
+    s_m11_dm1_projectile_host_presentation_receipt.drawSequence =
+        ++s_m11_dm1_cross_lane_draw_sequence;
+    s_m11_dm1_projectile_draws.draws[ordinal].receipt =
+        s_m11_dm1_projectile_host_presentation_receipt;
+    int slot = s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot;
+    s_m11_dm1_projectile_draws.draws[ordinal].spell = 0;
+    if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
+        const struct ProjectileInstance_Compat *live = &state->world.projectiles.entries[slot];
+        if (live->reserved1 == DM1_PROJECTILE_THING_FIREBALL ||
+            live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL) {
+            s_m11_dm1_projectile_draws.draws[ordinal].spell = (unsigned short)live->reserved1;
+            s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
+            s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
+        }
+    }
+    s_m11_dm1_projectile_draws.draws[ordinal].offset =
+        s_m11_dm1_projectile_draws.used;
+    s_m11_dm1_projectile_draws.draws[ordinal].width = width;
+    s_m11_dm1_projectile_draws.draws[ordinal].height = height;
+    memcpy(s_m11_dm1_projectile_draws.indexed + s_m11_dm1_projectile_draws.used,
+           s_m11_dm1_projectile_projected.indexed, bytes);
+    s_m11_dm1_projectile_draws.used += bytes;
+}
+
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807. Only the registered centre and
+ * right-hand C2900 rows are admitted by the current spell path. */
+static int m11_pc34_projectile_depth(int row)
+{
+    static const signed char depths[] = {3, -1, 3, -1, -1, 2, -1, 2, 1, -1, 1, 0};
+    return (unsigned)row < sizeof(depths) ? depths[row] : -1;
+}
+
+/* G2027 physical depth and G2028 C2900 row are distinct. Spells and
+ * objects share F0675/F0791 sampling, with separate scale and palette
+ * selection in DUNVIEW.C F0115. Preserve this exact raster for Modern. */
+static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int scale, int mirror, const uint8_t *palette,
+    DM1_ProjectileSpriteBlitPlan *plan)
+{
+    int zx, zy;
+    if (!frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
+        !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
+    /* F0675 uses M078 on the native pixel dimensions. C696 type 7
+     * anchors the last row, centred with half width rounded up
+     * (COORD.C:2355-2357). F0791 then clips the resulting bitmap. */
+    int width = ((int)slot->width * scale + (scale >> 1)) >> 5;
+    int h = ((int)slot->height * scale + (scale >> 1)) >> 5;
+    int x = zx - ((width + 1) >> 1), y = M11_VIEWPORT_Y + zy - h + 1;
+    if (x < 0 || x >= M11_VIEWPORT_W || y < M11_VIEWPORT_Y || width < 1 ||
+        h < 1 || h > M11_VIEWPORT_H || y + h > M11_VIEWPORT_Y + M11_VIEWPORT_H)
+        return 0;
+    if (x + width > M11_VIEWPORT_W) width = M11_VIEWPORT_W - x;
+    uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
+    s_m11_dm1_projectile_projected.owner = NULL;
+    memset(pixels, 255, (size_t)width * h);
+    if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+            pixels, width, h, width, 0, 0, width, h, slot->pixels,
+            slot->width, slot->height, slot->width, 0, 0, scale, scale,
+            10, mirror, palette)) return 0;
+    for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
+        uint8_t color = pixels[v * width + u];
+        if (color != 255u) frame[(y + v) * stride + x + u] = color;
+    }
+    s_m11_dm1_projectile_projected.owner = state;
+    s_m11_dm1_projectile_projected.width = (unsigned)width;
+    s_m11_dm1_projectile_projected.height = (unsigned)h;
+    plan->draw_x = x;
+    plan->draw_y = y;
+    plan->draw_w = width;
+    plan->draw_h = h;
+    plan->scale_units = scale;
+    plan->flip_flags = mirror;
+    return 1;
+}
+
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807,5713-5721. G2027 supplies
+ * physical depth, while G2028 selects the C2900 row. BASE.C:1640-1649
+ * takes the larger of 96 and energy+1. Keep the compatibility renderer
+ * for other materials and editions. */
+static int m11_draw_pc34_spell(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
+{
+    int depth = m11_pc34_projectile_depth(row);
+    if (depth < 0 || (unsigned)cell > 3u || (unsigned)energy > 255u) return 0;
+    int scale = dm1_v1_projectile_scale_units(depth, cell);
+    scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
+    if (scale < 2) scale = 2;
+    /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
+     * indices 4 and 5. F0129 uses centred 6.6 sampling. */
+    int scaleIndex = 2 * depth - (cell >> 1);
+    const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
+    return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
+        row, cell, scale, 0, palette, plan);
+}
+
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
                                          int framebufferWidth,
@@ -61895,6 +62986,15 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
      * with dimensions but no pixel payload is not source material. */
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
+    if (!csb_local && s_m11_dm1_projectile_draws.owner == state &&
+        ((gfxIndex == 482 && projectileAspectIndex == DM1_PROJ_ASPECT_FIREBALL) ||
+         (gfxIndex == 483 && projectileAspectIndex == DM1_PROJ_ASPECT_DEFAULT))) {
+        if (flipFlags || !m11_draw_pc34_spell(state, slot, framebuffer,
+                framebufferWidth, framebufferHeight, sourceZoneRow, relativeCell,
+                kineticEnergy, &plan)) return 0;
+        effectiveTransparentColor = 10;
+        goto record_projectile;
+    }
     if (!dm1_v1_projectile_sprite_blit_plan_for_energy(
             &plan,
             gfxIndex,
@@ -61954,6 +63054,9 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                    plan.draw_w, plan.draw_h,
                                    effectiveTransparentColor);
     }
+    m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
+        plan.draw_h, plan.flip_flags, effectiveTransparentColor);
+record_projectile:
     /* ReDMCSB DUNVIEW.C F0115:5645-5683 materializes M613 projectile
      * bitmaps in the C2900 lane after its source-zone/flip plan resolves. */
     if (m11_is_dm1_source_kind(state->sourceKind)) {
@@ -62021,16 +63124,46 @@ static int m11_draw_thrown_object_projectile_sprite(
             (int)slot->height, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h, plan.use_mirror);
     }
-    if (plan.use_mirror) {
-        M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
-                                         framebufferHeight, plan.draw_x,
-                                         plan.draw_y, plan.draw_w, plan.draw_h,
-                                         plan.transparent_color);
+    int depth = m11_pc34_projectile_depth(sourceZoneRow);
+    /* F0115:5668-5686,5896-5900. G2028 selects the side-specific
+     * C2900 anchor, while G2027 keeps the same physical depth. The
+     * 64-pixel G523 reaches into D2R even from C2930 at x=236. */
+    if (s_m11_dm1_projectile_draws.owner == state &&
+        m11_dm1_english_input_identity(state) && depth >= 0 &&
+        (viewLane == 0 || (viewLane == 1 && gfxIndex == 523)) &&
+        dm1_viewport_3d_f0115_c2500_c2900_row(depth, viewLane) == sourceZoneRow) {
+        /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
+         * G2030/G2031 use physical depth and the near/far half-cell
+         * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */
+        if ((!depth && relativeCell >= 2) || (depth == 3 && relativeCell < 2)) return 0;
+        int index = depth ? 2 * depth - 1 - (relativeCell >> 1) : -1;
+        int scale = depth ? dm1_viewport_3d_object_source_scale_units(index) : 32;
+        int paletteIndex = (index + 1) >> 1;
+        const uint8_t *palette = paletteIndex == 1 ? DM1_FloorOrnPalette_D2 :
+                                 paletteIndex == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+        DM1_ProjectileSpriteBlitPlan raster;
+        if (!m11_draw_pc34_projectile_raster(state, slot, framebuffer, framebufferWidth,
+                framebufferHeight, sourceZoneRow, relativeCell, scale, plan.use_mirror,
+                palette, &raster)) return 0;
+        plan.draw_x = raster.draw_x;
+        plan.draw_y = raster.draw_y;
+        plan.draw_w = raster.draw_w;
+        plan.draw_h = raster.draw_h;
+        s_m11_dm1_projectile_host_presentation_receipt.scaleUnits = scale;
     } else {
-        M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
-                                   framebufferHeight, plan.draw_x, plan.draw_y,
-                                   plan.draw_w, plan.draw_h,
-                                   plan.transparent_color);
+        if (plan.use_mirror) {
+            M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
+                                             framebufferHeight, plan.draw_x,
+                                             plan.draw_y, plan.draw_w, plan.draw_h,
+                                             plan.transparent_color);
+        } else {
+            M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
+                                       framebufferHeight, plan.draw_x, plan.draw_y,
+                                       plan.draw_w, plan.draw_h,
+                                       plan.transparent_color);
+        }
+        m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
+            plan.draw_h, plan.use_mirror ? 1 : 0, plan.transparent_color);
     }
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_projectile_host_presentation_receipt.valid = 1;
@@ -62105,6 +63238,19 @@ static int m11_draw_viewport_projectile_sprite(
             -1, 0,
             cell->firstProjectileObjectAspectIndex,
             cell->firstProjectileKineticEnergy);
+    }
+    if (rendered && m11_is_dm1_source_kind(state->sourceKind)) {
+        s_m11_dm1_projectile_host_presentation_receipt.sourceMapIndex =
+            state->world.party.mapIndex;
+        s_m11_dm1_projectile_host_presentation_receipt.sourceMapX = cell->mapX;
+        s_m11_dm1_projectile_host_presentation_receipt.sourceMapY = cell->mapY;
+        s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot =
+            cell->firstProjectileSlot;
+    }
+    if (state && m11_is_dm1_source_kind(state->sourceKind) &&
+        s_m11_dm1_projectile_draws.owner == state) {
+        if (rendered) m11_dm1_record_projectile_draw(state);
+        else s_m11_dm1_projectile_draws.overflow = 1;
     }
     if (!rendered || capture->owner != state ||
         capture->runtimeTick != state->world.gameTick ||
@@ -63397,13 +64543,14 @@ static int m11_sample_viewport_cell_for_wall_face(
     cell.doorState = -1;
     cell.doorType = 0;
     cell.creatureType = -1;
-    { int ci; for (ci = 0; ci < M11_MAX_CELL_CREATURES; ++ci) { cell.creatureTypes[ci] = -1; cell.creatureCountsPerGroup[ci] = 0; cell.creatureDirections[ci] = -1; cell.creatureCells[ci] = -1; } }
+    { int ci; for (ci = 0; ci < M11_MAX_CELL_CREATURES; ++ci) { cell.creatureTypes[ci] = -1; cell.creatureCountsPerGroup[ci] = 0; cell.creatureDirections[ci] = -1; cell.creatureCells[ci] = -1; cell.creatureGroupThings[ci] = THING_NONE; } }
     cell.creatureGroupCount = 0;
     cell.firstItemThingType = -1;
     cell.firstItemSubtype = -1;
     { int fi; for (fi = 0; fi < M11_MAX_CELL_ITEMS; ++fi) { cell.floorItemTypes[fi] = -1; cell.floorItemSubtypes[fi] = -1; cell.floorItemCells[fi] = 0; cell.floorItemThings[fi] = THING_NONE; } }
     cell.floorItemCount = 0;
     cell.wallOrnamentOrdinal = -1;
+    cell.wallOrnamentSensorThing = THING_NONE;
     cell.inscriptionTextIndex = -1;
     cell.championPortraitOrdinal = -1;
     cell.championPortraitWallCell = -1;
@@ -63576,6 +64723,7 @@ static int m11_sample_viewport_cell_for_wall_face(
             cell.creatureCountsPerGroup[cell.creatureGroupCount] =
                 group->creatureCount;
             cell.creatureDirections[cell.creatureGroupCount] = group->direction;
+            cell.creatureGroupThings[cell.creatureGroupCount] = group->thing;
             cell.creatureCells[cell.creatureGroupCount] =
                 ((int)THING_GET_CELL(group->thing) -
                  state->world.party.direction) & 3;
@@ -63813,6 +64961,7 @@ static int m11_sample_viewport_cell_for_wall_face(
                      * remote ordinal for each sensor on this visible face,
                      * including zero. Later sensors replace earlier ones. */
                     cell.wallOrnamentOrdinal = (int)sensor->ornamentOrdinal;
+                    cell.wallOrnamentSensorThing = scanThing;
                 }
             }
             scanThing = m11_raw_next_thing(state->world.things, scanThing);
@@ -63903,6 +65052,7 @@ static int m11_sample_viewport_cell_for_wall_face(
                             if (localIdx != inscSlot) {
                                 cell.wallOrnamentOrdinal = inscSlot + 1;
                             }
+                            cell.wallOrnamentSensorThing = THING_NONE;
                             cell.inscriptionTextIndex = tsIdx;
                             break;
                         }
@@ -66305,6 +67455,13 @@ static int m11_dm1_authenticated_viewport_source_active(void)
     return 1;
 }
 
+static int m11_dm1_pc34_floor_layout_active(const M11_GameViewState* state)
+{
+    return state == g_drawState && m11_dm1_authenticated_viewport_source_active() &&
+        (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
 /* Forward declarations for asset-backed rendering helpers */
 static int m11_draw_door_frame_asset(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
@@ -66640,19 +67797,38 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                 g_drawState, framebuffer, framebufferWidth,
                 framebufferHeight, cell, f0115CellOrder);
         } else {
+            /* ReDMCSB DUNVIEW.C G2027/G2028:372-373, F0115:4807-4811,
+             * 5004-5007,5030-5039. I34E/I34M select the C2500 row and
+             * G2030 scale with the same view square. The zero-based
+             * center pane index would give D1C the full D0C bitmap. */
+            int objectDepth = depthIndex;
+            int pc34Center = cell->relSide == 0 && cell->relForward >= 1 &&
+                cell->relForward <= 3 && m11_dm1_pc34_floor_layout_active(g_drawState);
+            if (pc34Center) objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
                     (sourceOrderedPass &&
                      !m11_dm1_f0115_order_includes_cell(
                          f0115CellOrder, cell->floorItemCells[ii]))) continue;
                 if (g_drawState) {
+                    int pile = ii;
+                    /* DUNVIEW.C F0115:4826-4837,5077-5090. Distant C2500
+                     * objects start at shift 8 in odd absolute cells. Only
+                     * preceding objects in the same cell move the pile.
+                     * Leave the separate near pickup routes unchanged. */
+                    if (pc34Center && objectDepth >= 2) {
+                        pile = (THING_GET_CELL(cell->floorItemThings[ii]) & 1) << 3;
+                        for (int previous = 0; previous < ii; ++previous)
+                            if (cell->floorItemCells[previous] == cell->floorItemCells[ii])
+                                ++pile;
+                    }
                     /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
                      * missing PC34 aspect/material deliberately draws nothing. */
                     (void)m11_draw_dm1_f0115_floor_item_sprite(
                         g_drawState, framebuffer, framebufferWidth, framebufferHeight,
                         faceX + 2, faceY + 2, faceW - 4, faceH - 4,
                         cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                        cell->floorItemCells[ii], ii, depthIndex, sourceZoneRow,
+                        cell->floorItemCells[ii], pile, objectDepth, sourceZoneRow,
                         cell->floorItemThings[ii], cell->mapX, cell->mapY);
                 }
             }
@@ -66686,11 +67862,16 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                      cell->creatureCells[entry->group_index]))) {
                 continue;
             }
-            if (g_drawState && g_drawState->assetsAvailable) {
+            if (g_drawState && g_drawState->assetsAvailable &&
+                entry->group_index >= 0 &&
+                entry->group_index < cell->creatureGroupCount) {
                 (void)m11_draw_creature_sprite_source_anchored(
                     g_drawState, framebuffer, framebufferWidth,
                     framebufferHeight, placement, entry->creature_type,
-                    entry->creature_direction);
+                    entry->creature_direction,
+                    cell->creatureGroupThings[entry->group_index],
+                    g_drawState->world.party.mapIndex, cell->mapX, cell->mapY,
+                            entry->duplicate_index);
             }
         }
     }
@@ -67038,6 +68219,7 @@ typedef struct M11_DM1F0098GraphicProvider {
     const M11_GameViewState* state;
     unsigned int floor_graphic;
     unsigned int ceiling_graphic;
+    unsigned int pc34_pair;
 } M11_DM1F0098GraphicProvider;
 
 static int m11_dm1_f0098_graphic_provider(void* user_data,
@@ -67046,8 +68228,8 @@ static int m11_dm1_f0098_graphic_provider(void* user_data,
                                            int* out_width,
                                            int* out_height)
 {
-    const M11_DM1F0098GraphicProvider* provider =
-        (const M11_DM1F0098GraphicProvider*)user_data;
+    M11_DM1F0098GraphicProvider* provider =
+        (M11_DM1F0098GraphicProvider*)user_data;
     const M11_AssetSlot* slot;
     unsigned int source_graphic;
 
@@ -67067,6 +68249,12 @@ static int m11_dm1_f0098_graphic_provider(void* user_data,
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) {
         return 0;
+    }
+    if (slot->width == DM1_VIEWPORT_WIDTH) {
+        if (source_graphic == 78 && slot->height == DM1_PC34_VIEWPORT_FLOOR_H)
+            provider->pc34_pair |= 1u;
+        if (source_graphic == 79 && slot->height == DM1_PC34_VIEWPORT_CEILING_H)
+            provider->pc34_pair |= 2u;
     }
     *out_pixels = slot->pixels;
     *out_width = (int)slot->width;
@@ -67132,11 +68320,13 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
     uint8_t viewport[DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT];
     uint8_t flipped[DM1_VIEWPORT_WIDTH * DM1_PC34_VIEWPORT_FLOOR_H];
     DM1_Viewport3DState f0098;
-    M11_DM1F0098GraphicProvider provider;
+    M11_DM1F0098GraphicProvider provider = {0};
     int floor_set;
     int floor_y = DM1_PC34_VIEWPORT_FLOOR_Y;
     int floor_height = DM1_PC34_VIEWPORT_FLOOR_H;
     int ceiling_height = DM1_PC34_VIEWPORT_CEILING_H;
+
+    s_m11_dm1_modern_static_ownership.owner = NULL;
 
     if (!state || !state->assetsAvailable || !framebuffer ||
         vpW != DM1_VIEWPORT_WIDTH || vpH != DM1_VIEWPORT_HEIGHT ||
@@ -67220,6 +68410,92 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         memcpy(framebuffer + (vpY + y) * fbW + vpX,
                viewport + y * DM1_VIEWPORT_WIDTH,
                DM1_VIEWPORT_WIDTH);
+    }
+    s_m11_dm1_modern_wall_ornaments.owner = NULL;
+    if (m11_dm1_modern_general_static_capture(state) ||
+        (dm1_modern_source_feature_requested(state->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"),
+            getenv("FIRESTAFF_DM1_MODERN_3D")) &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
+        ((state->world.party.mapIndex == 0 &&
+          state->world.party.mapX == 1 && state->world.party.mapY == 3 &&
+          (state->world.party.direction == 2 ||
+           state->world.party.direction == 3)) ||
+         (state->world.party.mapIndex == 1 &&
+          state->world.party.mapX == 6 && state->world.party.mapY == 0 &&
+          state->world.party.direction == 2 &&
+          (state->world.gameTick == 447u ||
+           ((state->world.gameTick == 448u ||
+             state->world.gameTick == 449u) &&
+            getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE"), "1") == 0))) ||
+         (state->world.party.mapIndex == 1 &&
+          state->world.party.mapX == 11 && state->world.party.mapY == 5 &&
+          state->world.party.direction == 3 &&
+          getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE") &&
+          strcmp(getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE"), "1") == 0) ||
+         (state->world.party.mapIndex == 1 &&
+          state->world.party.mapX == 7 && state->world.party.mapY == 5 &&
+          state->world.party.direction == 1 &&
+          ((getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE"), "1") == 0) ||
+           (getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0)))))) {
+        for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)
+            memset(s_m11_dm1_modern_static_ownership.pixels +
+                       (size_t)y * DM1_VIEWPORT_WIDTH,
+                   y < ceiling_height ? 3 : 2, DM1_VIEWPORT_WIDTH);
+        memset(s_m11_dm1_progressive_door_pixels, 0,
+               sizeof(s_m11_dm1_progressive_door_pixels));
+        memset(s_m11_dm1_progressive_creature_pixels, 0,
+               sizeof(s_m11_dm1_progressive_creature_pixels));
+        memset(s_m11_dm1_progressive_item_pixels, 0,
+               sizeof(s_m11_dm1_progressive_item_pixels));
+        memset(s_m11_dm1_creature_background_item, 0,
+               sizeof(s_m11_dm1_creature_background_item));
+        memset(s_m11_dm1_creature_background_owner, 0,
+               sizeof(s_m11_dm1_creature_background_owner));
+        memset(s_m11_dm1_progressive_overlay_pixels, 0,
+               sizeof(s_m11_dm1_progressive_overlay_pixels));
+        s_m11_dm1_progressive_item_invalid=0;
+        memset(s_m11_dm1_progressive_floor_ornaments,0,
+               sizeof(s_m11_dm1_progressive_floor_ornaments));
+        memset(s_m11_dm1_progressive_side_ordinal,0,sizeof(s_m11_dm1_progressive_side_ordinal));
+        /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
+         * Save the oriented G78/G79 pair before walls, marks or sprites.
+         * This underlay lights the floor and ceiling in the full presenter. */
+        s_m11_dm1_modern_static_ownership.grateSquare=0;
+        s_m11_dm1_modern_static_ownership.haveField=0;
+        memset(s_m11_dm1_modern_static_ownership.wall,0,
+               sizeof(s_m11_dm1_modern_static_ownership.wall));
+        memset(s_m11_dm1_modern_static_ownership.wallColors,0,
+               sizeof(s_m11_dm1_modern_static_ownership.wallColors));
+        s_m11_dm1_modern_static_ownership.havePlanes =
+            provider.pc34_pair == 3u && provider.floor_graphic == 78 &&
+            m11_dm1_modern_general_static_capture(state);
+        if (s_m11_dm1_modern_static_ownership.havePlanes)
+            memcpy(s_m11_dm1_modern_static_ownership.planes,viewport,
+                   sizeof(s_m11_dm1_modern_static_ownership.planes));
+        s_m11_dm1_modern_static_ownership.owner = state;
+        s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
+        s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
+        s_m11_dm1_modern_static_ownership.partyY = state->world.party.mapY;
+        s_m11_dm1_modern_static_ownership.direction = state->world.party.direction;
+        s_m11_dm1_modern_static_ownership.gameTick = state->world.gameTick;
+        if (m11_dm1_modern_general_static_capture(state) &&
+            dm1_modern_source_feature_requested(state->presentationMode,
+                getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"),
+                getenv("FIRESTAFF_DM1_MODERN_3D"))) {
+            memset(s_m11_dm1_modern_wall_ornaments.pixels, 0,
+                   sizeof(s_m11_dm1_modern_wall_ornaments.pixels));
+            s_m11_dm1_modern_wall_ornaments.invalid = 0;
+            s_m11_dm1_modern_wall_ornaments.allowInscriptions =
+                getenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS") &&
+                strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS"), "1") == 0;
+            s_m11_dm1_modern_wall_ornaments.owner = state;
+        }
     }
 }
 
@@ -67827,6 +69103,7 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
     DM1_ViewportWallHostMaterialReceiptPc34 material;
     int map_wall_set;
     int y;
+    int capture;
     if (!state || !state->assetsAvailable || !blit || !framebuffer) {
         return 0;
     }
@@ -67866,6 +69143,7 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
         slot->height != (unsigned int)material.expected_height) {
         return 0;
     }
+    capture = s_m11_dm1_modern_static_ownership.owner == state;
     for (y = 0; y < blit->height; ++y) {
         int x;
         int fbY = M11_VIEWPORT_Y + blit->dstY + y;
@@ -67882,6 +69160,9 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
                 continue;
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            if (capture || s_m11_dm1_creature_wall_writers.owner == state)
+                m11_dm1_modern_static_wall_pixel(state, blit->dstX + x,
+                    blit->dstY + y,material.graphic_index,pixel);
         }
     }
     return 1;
@@ -67986,6 +69267,16 @@ static int m11_draw_dm1_wall_blit_with_transparency(const M11_GameViewState* sta
                                M11_VIEWPORT_X + blit->dstX,
                                M11_VIEWPORT_Y + blit->dstY,
                                transparentColor);
+    if (s_m11_dm1_modern_static_ownership.owner == state ||
+        s_m11_dm1_creature_wall_writers.owner == state)
+        for (int y = 0; y < blit->height; ++y)
+            for (int x = 0; x < blit->width; ++x)
+                if (transparentColor < 0 || slot->pixels[
+                        (size_t)y * slot->width + (size_t)x] !=
+                        (unsigned char)transparentColor)
+                    m11_dm1_modern_static_wall_pixel(state, blit->dstX + x,
+                        blit->dstY + y,material.graphic_index,
+                        slot->pixels[(size_t)y * slot->width + (size_t)x]);
     return 1;
 }
 
@@ -68004,6 +69295,7 @@ static int m11_draw_dm1_side_wall_host_receipt(
     int nativePc34;
     int source_backing_accepts_zone;
     int y;
+    int capture;
     if (!state || !state->assetsAvailable || !framebuffer || !receipt ||
         !receipt->handled || !receipt->draw_wall || !receipt->material.valid) {
         return 0;
@@ -68060,6 +69352,7 @@ static int m11_draw_dm1_side_wall_host_receipt(
            slot->width == 78 && slot->height == 74))) {
         return 0;
     }
+    capture = s_m11_dm1_modern_static_ownership.owner == state;
     for (y = 0; y < receipt->height; ++y) {
         int x;
         int fbY = M11_VIEWPORT_Y + receipt->dst_y + y;
@@ -68080,6 +69373,9 @@ static int m11_draw_dm1_side_wall_host_receipt(
                 continue;
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            if (capture || s_m11_dm1_creature_wall_writers.owner == state)
+                m11_dm1_modern_static_wall_pixel(state, receipt->dst_x + x,
+                    receipt->dst_y + y,receipt->material.graphic_index,pixel);
         }
     }
     return 1;
@@ -68189,21 +69485,32 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
                                M11_VIEWPORT_X + blit->dstX,
                                M11_VIEWPORT_Y + blit->dstY,
                                transparentColor);
+    if (s_m11_dm1_modern_static_ownership.owner == state)
+        for (int y = 0; y < blit->height; ++y)
+            for (int x = 0; x < blit->width; ++x) {
+                unsigned char pixel = slot->pixels[
+                    (size_t)(blit->srcY + y) * slot->width +
+                    (size_t)(blit->srcX + x)];
+                if (transparentColor < 0 ||
+                    pixel != (unsigned char)transparentColor)
+                    m11_dm1_modern_static_object_pixel(
+                        state, blit->dstX + x, blit->dstY + y);
+            }
     return 1;
 }
 
 enum { M11_DM1_FLIP_FULL_BITMAP = 4 };
 
-static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
+static int m11_draw_dm1_zone_blit_tracked(const M11_GameViewState* state,
                                              unsigned char* framebuffer,
                                              int fbW,
                                              int fbH,
                                              const M11_DM1ZoneBlit* blit,
                                              int transparentColor,
-                                             int flipMask) {
+                                             int flipMask, int openFrame) {
     const M11_AssetSlot* slot;
     int y;
-    if (!flipMask) {
+    if (!flipMask && !openFrame) {
         return m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, blit, transparentColor);
     }
     if (!state || !state->assetsAvailable || !blit || !framebuffer) {
@@ -68251,9 +69558,30 @@ static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
                 continue;
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            m11_dm1_modern_static_object_pixel(state, blit->dstX + x,
+                                                blit->dstY + y);
+            /* F0104/F0105 write only opaque texels. Keep the final
+             * banked color alongside the button exclusion (value 1).
+             * Later object, panel and F0110 writes clear this tag. */
+            if (openFrame && s_m11_dm1_modern_static_ownership.owner == state &&
+                pixel < 16 && (unsigned)(blit->dstX+x) < 224u &&
+                (unsigned)(blit->dstY+y) < 136u)
+                s_m11_dm1_progressive_overlay_pixels[(blit->dstY+y)*224+blit->dstX+x] =
+                    (uint8_t)(16u | pixel);
         }
     }
     return 1;
+}
+
+static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
+                                             unsigned char* framebuffer,
+                                             int fbW,
+                                             int fbH,
+                                             const M11_DM1ZoneBlit* blit,
+                                             int transparentColor,
+                                             int flipMask) {
+    return m11_draw_dm1_zone_blit_tracked(state, framebuffer, fbW, fbH,
+                                           blit, transparentColor, flipMask, 0);
 }
 
 static int m11_draw_dm1_field_zone(M11_GameViewState* state,
@@ -68338,6 +69666,37 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
              * as transparency, after the source-color and mask passes. */
             if (pc34FinalBlackTransparent &&
                 !dm1_v1_field_final_pixel_visible_pc34(pixel)) continue;
+            /* F0113 follows this square's F0115. Exclude exactly the
+             * F0133 writes from the room, even on equal colours. Keep
+             * the first static surface beneath overlapping fields for
+             * lighting. Nearer walls and objects clear this overlay. */
+            if (pc34FinalBlackTransparent &&
+                s_m11_dm1_modern_static_ownership.owner == state &&
+                (unsigned)(dstX+x)<224u && (unsigned)(dstY+y)<136u) {
+                size_t at=(size_t)(dstY+y)*224u+(unsigned)(dstX+x);
+                uint8_t tag=s_m11_dm1_progressive_overlay_pixels[at];
+                uint8_t owner=s_m11_dm1_modern_static_ownership.pixels[at];
+                if (!tag && owner && !s_m11_dm1_progressive_door_pixels[at] &&
+                    !s_m11_dm1_progressive_item_pixels[at] &&
+                    !s_m11_dm1_progressive_creature_pixels[at])
+                    tag=m11_dm1_field_underlay(0,owner,framebuffer[fbY*fbW+fbX]);
+                /* A nearer F0113 can replace an opaque F0115 write.
+                 * Keep that exact intersection and its pre-creature
+                 * surface. Never infer it from equal palette colours. */
+                unsigned writer=s_m11_dm1_progressive_creature_pixels[at];
+                if (!tag && !owner && writer &&
+                    !s_m11_dm1_progressive_door_pixels[at] &&
+                    !s_m11_dm1_progressive_item_pixels[at] &&
+                    !s_m11_dm1_creature_background_item[at] &&
+                    s_m11_dm1_creature_background_owner[at])
+                    tag=m11_dm1_field_underlay(writer,s_m11_dm1_creature_background_owner[at],
+                        s_m11_dm1_creature_background_index[at]);
+                m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
+                if (tag>=M11_DM1_FIELD_UNDERLAY) {
+                    s_m11_dm1_progressive_overlay_pixels[at]=tag;
+                    s_m11_dm1_modern_static_ownership.haveField=1;
+                }
+            }
             framebuffer[fbY * fbW + fbX] = pixel;
         }
     }
@@ -68501,7 +69860,8 @@ static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                                                int dstW,
                                                int dstH,
                                                int transparentColor,
-                                               const unsigned char paletteMap[16]) {
+                                               const unsigned char paletteMap[16],
+                                               const M11_GameViewState *mirror) {
     int dy;
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer ||
         srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
@@ -68546,6 +69906,14 @@ static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                 pixel = paletteMap[pixel & 0x0f];
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            /* DUNVIEW.C:3913-3928 replaces the F0107 wall ornament with
+             * C346, then paints C026. Record both actual writes, including
+             * same-color pixels. Transparent texels leave the prior owner. */
+            if (mirror && s_m11_dm1_modern_static_ownership.owner == mirror) {
+                int x = fbX - M11_VIEWPORT_X, y = fbY - M11_VIEWPORT_Y;
+                m11_dm1_modern_static_object_pixel(mirror, x, y);
+                m11_dm1_modern_wall_color_pixel(mirror, x, y, pixel);
+            }
         }
     }
 }
@@ -69236,6 +70604,26 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
             !m11_sample_viewport_cell(state, routes[i].relForward,
                                       routes[i].relSide, &cell) ||
             !m11_dm1_f0112_has_open_pit_above(state, &cell)) continue;
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            (state->assetLoader.dm1Amiga36 ||
+             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5))) {
+            DM1V1CeilingPitNativeRoutePc34 native;
+            if (!dm1_v1_ceiling_pit_native_pc34_route(relForward, relSide, &native))
+                return;
+            /* I34E and Amiga use MEDIA720, not MEDIA508 C063/C862.
+             * F0112 delegates to F0104/F0105 with the native bitmap size. */
+            blit.graphicIndex = native.graphic;
+            blit.srcX = blit.srcY = 0;
+            blit.dstX = native.rect.x;
+            blit.dstY = native.rect.y;
+            blit.width = native.rect.width;
+            blit.height = native.rect.height;
+            (void)m11_draw_dm1_zone_blit_maybe_flip(
+                state, framebuffer, fbW, fbH, &blit,
+                DM1_V1_CEILING_PIT_TRANSPARENT_PC34,
+                native.flip ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
+            return;
+        }
         if (m11_is_dm1_media009(state)) {
             const int* frame = dm1_v1_ceiling_pit_media009_frame_pc34(
                 relForward, relSide);
@@ -69268,25 +70656,6 @@ static void m11_draw_dm1_ceiling_pit_at(const M11_GameViewState* state,
                         framebuffer[fy * fbW + fx] = pixel;
                 }
             }
-            return;
-        }
-        if (m11_is_dm1_source_kind(state->sourceKind) &&
-            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
-            DM1V1CeilingPitNativeRoutePc34 native;
-            if (!dm1_v1_ceiling_pit_native_pc34_route(relForward, relSide, &native))
-                return;
-            /* I34E uses MEDIA720, not the MEDIA508 C063/C862 family.
-             * F0112 delegates to F0104/F0105 with the native bitmap size. */
-            blit.graphicIndex = native.graphic;
-            blit.srcX = blit.srcY = 0;
-            blit.dstX = native.rect.x;
-            blit.dstY = native.rect.y;
-            blit.width = native.rect.width;
-            blit.height = native.rect.height;
-            (void)m11_draw_dm1_zone_blit_maybe_flip(
-                state, framebuffer, fbW, fbH, &blit,
-                DM1_V1_CEILING_PIT_TRANSPARENT_PC34,
-                native.flip ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
             return;
         }
         rect = dm1_v1_ceiling_pit_viewport_rect_for_profile_pc34(
@@ -69353,7 +70722,7 @@ static int m11_draw_dm1_media009_floor_ornament(
  * through the selected G0206 zone with C10 transparency. F0791 clips at the
  * zone; it does not scale a short bitmap to fill it. */
 static void m11_draw_dm1_floor_ornament_native_clipped(
-    const M11_AssetSlot* slot, unsigned char* framebuffer, int fbW, int fbH,
+    const M11_GameViewState *state,const M11_AssetSlot* slot, unsigned char* framebuffer, int fbW, int fbH,
     const M11_DM1ZoneBlit* blit, int flipHorizontal)
 {
     int width, height, y;
@@ -69377,8 +70746,15 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
             unsigned char pixel;
             if (dx < 0 || dx >= fbW) continue;
             pixel = slot->pixels[(size_t)(blit->srcY + y) * slot->width + (size_t)sx];
-            if (pixel != 10u)
+            if (pixel != 10u) {
                 framebuffer[(size_t)dy * (size_t)fbW + (size_t)dx] = pixel;
+                int vx=dx-M11_VIEWPORT_X,vy=dy-M11_VIEWPORT_Y;
+                m11_dm1_progressive_clear(state,vx,vy);
+                if (s_m11_dm1_modern_static_ownership.owner==state &&
+                    vx>=0 && vx<224 && vy>=0 && vy<136)
+                    s_m11_dm1_progressive_floor_ornaments[vy*224+vx]=
+                        (uint8_t)(0x10u | (pixel & 15u));
+            }
         }
     }
 }
@@ -69387,7 +70763,7 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
  * rather than the fixed MEDIA009 G0206 rectangles. */
 static void m11_draw_dm1_pc34_native_floor_ornament(
     const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
-    int relForward, int relSide, int globalIndex)
+    int relForward, int relSide, int globalIndex, int ordinal)
 {
     DM1_FloorOrnamentRenderPlanPc34 plan;
     M11_DM1ZoneBlit blit;
@@ -69403,12 +70779,15 @@ static void m11_draw_dm1_pc34_native_floor_ornament(
         !dm1_v1_floor_ornament_native_plan_pc34(
             relForward, relSide, globalIndex, slot->width, slot->height,
             m11_dm1_use_flipped_walls(state), &plan)) return;
+    if (s_m11_dm1_modern_static_ownership.owner==state &&
+        relForward>=1 && relForward<=3 && (relSide==-1 || relSide==1) && ordinal>0)
+        s_m11_dm1_progressive_side_ordinal[relForward-1][relSide==1]=ordinal;
     blit.graphicIndex = plan.blit.graphicIndex;
     blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
     blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
     blit.width = plan.blit.width; blit.height = plan.blit.height;
     m11_draw_dm1_floor_ornament_native_clipped(
-        slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+        state,slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
 }
 
 /* F0108 D3L2/D3R2 have native-size C1500/C1501 zones, outside the
@@ -69454,7 +70833,7 @@ static void m11_draw_dm1_pc34_outer_floor_ornament(
         blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
         blit.width = plan.blit.width; blit.height = plan.blit.height;
         m11_draw_dm1_floor_ornament_native_clipped(
-            slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+            state,slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
     }
 }
 
@@ -69535,7 +70914,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
             m11_draw_dm1_pc34_native_floor_ornament(
                 state, framebuffer, fbW, fbH, plan.relForward, plan.relSide,
-                ornGlobalIdx);
+                ornGlobalIdx, cell.floorOrnamentOrdinal);
             continue;
         }
         if (!m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
@@ -69552,7 +70931,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
             if (slot && slot->loaded && slot->pixels &&
                 slot->width > 0u && slot->height > 0u) {
                 m11_draw_dm1_floor_ornament_native_clipped(
-                    slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+                    state,slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
             }
         }
     }
@@ -69585,7 +70964,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
             if (m11_is_dm1_source_kind(state->sourceKind) &&
                 DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
                 m11_draw_dm1_pc34_native_floor_ornament(
-                    state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15);
+                    state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15, 0);
                 continue;
             }
             plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
@@ -69601,7 +70980,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
             slot = graphicIndex == M11_GFX_UNAVAILABLE ? NULL : M11_AssetLoader_Load(
                 (M11_AssetLoader*)&state->assetLoader, graphicIndex);
             m11_draw_dm1_floor_ornament_native_clipped(
-                slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
+                state,slot, framebuffer, fbW, fbH, &blit, plan.flipHorizontal);
         }
     }
 }
@@ -69903,6 +71282,31 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             alcoveCellRelativeToParty, ii, cell->relForward - 1,
             material.source_zone, material.source_zone,
             material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE)) {
+            /* F0121/F0124 presents G499 through C2548, separately
+             * from the C2500 floor lane (DUNVIEW.C F0115:4932-5078). */
+            if (m11_is_dm1_source_kind(state->sourceKind) &&
+                cell->floorItemTypes[ii] == THING_TYPE_CONTAINER &&
+                sourceSubtype == 0 &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
+                s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX) {
+                M11_Dm1FloorItemHostPresentationReceipt *item =
+                    &s_m11_dm1_alcove_item_host_presentation_receipt;
+                item->sourceThing = cell->floorItemThings[ii];
+                item->sourceMapIndex = state->world.party.mapIndex;
+                item->sourceMapX = cell->mapX;
+                item->sourceMapY = cell->mapY;
+                item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
+                item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
+                m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
+                s_m11_dm1_floor_item_draws[s_m11_dm1_floor_item_draw_count++] = *item;
+            } else if (m11_is_dm1_source_kind(state->sourceKind) &&
+                cell->floorItemTypes[ii] == THING_TYPE_CONTAINER && sourceSubtype == 0 &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
+                s_m11_dm1_floor_item_draw_count >= M11_DM1_FLOOR_ITEM_DRAW_MAX) {
+                s_m11_dm1_progressive_item_invalid = 1;
+            }
             m11_debug_dm1_f0115_item_presentation(
                 state, "alcove", cell->floorItemThings[ii],
                 cell->floorItemTypes[ii], sourceSubtype,
@@ -69979,6 +71383,7 @@ static const M11_AssetSlot* m11_dm1_inscription_font_slot_for_material(
 }
 
 static int m11_draw_dm1_inscription_glyph_line(
+                                               const M11_GameViewState* state,
                                                const M11_AssetSlot* fontSlot,
                                                const DM1_V1_InscriptionHostMaterialReceiptPc34* material,
                                                int lineIndex,
@@ -70021,6 +71426,18 @@ static int m11_draw_dm1_inscription_glyph_line(
                                    x + binding.destinationX,
                                    y + binding.destinationY,
                                    binding.transparentColor);
+        if (s_m11_dm1_modern_wall_ornaments.owner == state &&
+            s_m11_dm1_modern_wall_ornaments.allowInscriptions)
+            for (int sy = 0; sy < binding.sourceHeight; ++sy)
+                for (int sx = 0; sx < binding.sourceWidth; ++sx) {
+                    uint8_t pixel = fontSlot->pixels[
+                        (size_t)(binding.sourceY + sy) * fontSlot->width +
+                        (size_t)(binding.sourceX + sx)];
+                    if (pixel != binding.transparentColor)
+                        m11_dm1_modern_wall_color_pixel(state,
+                            binding.destinationX + sx,
+                            binding.destinationY + sy, pixel);
+                }
     }
     return 1;
 }
@@ -70324,9 +71741,11 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
         int x;
         for (x = 0; x < width; ++x) {
             const int sx = flipped ? 159 - (sourceX + x) : sourceX + x;
+            uint8_t pixel = wall->pixels[(sourceY + y) * (int)wall->width + sx];
             framebuffer[(M11_VIEWPORT_Y + dstY + y) * fbW +
-                        M11_VIEWPORT_X + dstX + x] =
-                wall->pixels[(sourceY + y) * (int)wall->width + sx];
+                        M11_VIEWPORT_X + dstX + x] = pixel;
+            if (s_m11_dm1_modern_wall_ornaments.allowInscriptions)
+                m11_dm1_modern_wall_color_pixel(state, dstX + x, dstY + y, pixel);
         }
     }
     return 1;
@@ -70368,6 +71787,8 @@ static void m11_draw_dm1_front_wall_inscription_material(
     if (presentationText && strcmp(presentationText, material.sourceText) != 0 &&
         m11_draw_dm1_translated_inscription(fontSlot, presentationText,
                                              framebuffer, fbW, fbH)) {
+        if (s_m11_dm1_modern_wall_ornaments.owner == state)
+            s_m11_dm1_modern_wall_ornaments.invalid = 1;
         /* The original receipt remains authoritative below. Translation is
          * a final presentation only and never rewrites F0168/M648 material. */
     } else for (line = 0; line < DM1_V1_INSCRIPTION_MAX_LINES; ++line) {
@@ -70375,7 +71796,7 @@ static void m11_draw_dm1_front_wall_inscription_material(
             &material.lines[line];
         if (drawPlan->glyphCount > 0) {
             if (!m11_draw_dm1_inscription_glyph_line(
-                    fontSlot, &material, line, framebuffer, fbW, fbH,
+                    state, fontSlot, &material, line, framebuffer, fbW, fbH,
                     M11_VIEWPORT_X, M11_VIEWPORT_Y)) {
                 return;
             }
@@ -70739,7 +72160,7 @@ static int m11_draw_dm1_front_mirror_backing_host_receipt(
         receipt->backingWidth,
         receipt->backingHeight,
         receipt->backingTransparentColor,
-        paletteMap);
+        paletteMap, state);
     return 1;
 }
 
@@ -70776,17 +72197,14 @@ static int m11_draw_dm1_front_champion_portrait_host_receipt(
     }
     /* F0097 applies the source viewport palette after F0128; C026 retains
      * its raw indices here and is copied without host scaling or remapping. */
-    M11_AssetLoader_BlitRegion(portraits,
-                               receipt->portraitSourceX,
-                               receipt->portraitSourceY,
-                               receipt->portraitWidth,
-                               receipt->portraitHeight,
-                               framebuffer,
-                               fbW,
-                               fbH,
-                               M11_VIEWPORT_X + receipt->portraitDstX,
-                               M11_VIEWPORT_Y + receipt->portraitDstY,
-                               receipt->portraitTransparentColor);
+    m11_blit_scaled_palette_map_region(
+        portraits, receipt->portraitSourceX, receipt->portraitSourceY,
+        receipt->portraitWidth, receipt->portraitHeight,
+        framebuffer, fbW, fbH,
+        M11_VIEWPORT_X + receipt->portraitDstX,
+        M11_VIEWPORT_Y + receipt->portraitDstY,
+        receipt->portraitWidth, receipt->portraitHeight,
+        receipt->portraitTransparentColor, NULL, state);
     return 1;
 }
 
@@ -71019,6 +72437,9 @@ typedef struct M11_PcOrnamentRaster {
     unsigned int destinationBeforeFNV1a;
     unsigned int destinationAfterFNV1a;
     unsigned int destinationChangedPixelCount;
+    unsigned int opaqueWritePixelCount;
+    M11_Dm1ViewportInscriptionIndexedMaterial* inscriptionCapture;
+    int inscriptionCaptureBlits;
 } M11_PcOrnamentRaster;
 
 /* COORD.C F0635:2300-2419, restricted to C696's checked ornament chain.
@@ -71106,6 +72527,107 @@ static int16_t m11_pc_ornament_height(void* user, const void* bitmap)
     return (int16_t)(bitmap == raster ? raster->height : 136);
 }
 
+static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
+{
+    return (slot->graphicIndex == 262u && slot->width == 90 && slot->height == 56) ||
+           (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
+           (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28) ||
+           (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26) ||
+           (slot->graphicIndex == 280u && slot->width == 20 && slot->height == 28) ||
+           (slot->graphicIndex == 330u && slot->width == 96 && slot->height == 56) ||
+           (slot->graphicIndex == 334u && slot->width == 88 && slot->height == 55);
+}
+
+/* Read the native image before F0129 palette reduction. G332 uses
+ * C1/C2/C13/C15 for the iron fittings and rivets. G268 also uses C12
+ * within the hook and screws. Exclude the dark right and lower rim
+ * of its timber plate, except where the hook crosses the bottom. */
+static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
+{
+    if ((unsigned)x >= slot->width || (unsigned)y >= slot->height) return 0;
+    uint8_t c = slot->pixels[y * slot->width + x];
+    if (slot->graphicIndex == 262u || slot->graphicIndex == 330u ||
+        slot->graphicIndex == 334u) {
+        /* G262, G330 and G334 share a stone grey ramp. Use
+         * its native luminance order as a shallow relief estimate. C10
+         * is transparent. Keep the fountain lip near midtone stone. */
+        static const uint8_t level[16] = {1,4,5,4,4,4,4,4,4,4,0,4,3,6,4,8};
+        return level[c & 15u];
+    }
+    if (slot->graphicIndex == 268u) {
+        if (x == 27 || (y == 19 && (x < 12 || x > 16))) return 0;
+        if (c == 12u) return 1;
+    } else if (slot->graphicIndex == 272u) {
+        /* G272's black loop hangs over a timber plate. Its grey
+         * shadow continues below the loop. Raise C12 only within
+         * the four screw heads and leave the plate rim flat. */
+        if (c == 0u) return 1;
+        if (c == 2u && (y == 3 || y == 18)) return 0;
+        if (c == 12u) return (x == 3 || x == 4 || x == 24 || x == 25) &&
+                             (y == 5 || y == 6 || y == 15 || y == 16);
+    } else if (slot->graphicIndex == 280u && c == 0u) {
+        /* G280 uses black for both the iron and its offset shadow.
+         * Only lift black samples surrounded by opaque native texels.
+         * Leave the exposed black fringe and C12 shading on the wall. */
+        const uint8_t *p = slot->pixels + y * 20 + x;
+        return x > 0 && x < 19 && y > 0 && y < 27 &&
+            p[-1] != 10u && p[1] != 10u && p[-20] != 10u && p[20] != 10u;
+    }
+    return c == 1u || c == 2u || c == 13u || c == 15u;
+}
+
+static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
+                                uint16_t flip)
+{
+    int right = 0, up = 0;
+    if (!m11_wall_fitting_supported(slot)) return 255u;
+    if (slot->graphicIndex == 330u) {
+        /* The detached strip at x=90..95 is outside the carving. */
+        if (x >= 90) return 255u;
+        uint8_t c = slot->pixels[y * 96 + x];
+        if (y >= 37 && y <= 40 && (c == 4u || c == 14u)) return 253u;
+    } else if (!m11_wall_fitting_height(slot, x, y)) {
+        uint8_t c = slot->pixels[y * slot->width + x];
+        if (slot->graphicIndex == 268u || slot->graphicIndex == 272u)
+            return c == 3u || c == 5u || (slot->graphicIndex == 272u && c == 8u) ?
+                254u : 255u;
+        return slot->graphicIndex == 332u && y >= 6 && y <= 16 &&
+            (c == 3u || c == 5u || c == 12u) ?
+            254u : 255u;
+    }
+    /* Sobel gradient in native space, including clipped neighbours. */
+    for (int i = -1; i <= 1; ++i) {
+        int weight = i == 0 ? 2 : 1;
+        right += weight * (m11_wall_fitting_height(slot, x-1, y+i) -
+                           m11_wall_fitting_height(slot, x+1, y+i));
+        up += weight * (m11_wall_fitting_height(slot, x+i, y+1) -
+                        m11_wall_fitting_height(slot, x+i, y-1));
+    }
+    if (slot->graphicIndex == 262u) {
+        /* G262 square alcove. The back is bounded by the dark seams
+         * at x=16,74 and y=5,48. Taper the inward-facing returns to
+         * the lip and keep a quarter of the native stone gradient. */
+        int side = x < 45 ? x - 3 : 87 - x;
+        int end = y < 28 ? y : 55 - y;
+        int depth = y < 28 ? 5 : 7;
+        if (side >= 0 && side < 13 && side * depth <= end * 13)
+            right = (x < 45 ? 24 : -24) + right / 4;
+        else if (side >= 0 && end < depth)
+            up = (y < 28 ? -24 : 24) + up / 4;
+    }
+    if (flip & 1) right = -right;
+    if (flip & 2) up = -up;
+    if (slot->graphicIndex == 262u || slot->graphicIndex == 330u ||
+        slot->graphicIndex == 334u) {
+        /* Scale the 0..8 height gradient back to -4..4. The 9x9
+         * stone codes start above the largest iron nibble pair (0x88). */
+        right = (right + (right < 0 ? -4 : 4)) / 8;
+        up = (up + (up < 0 ? -4 : 4)) / 8;
+        return (uint8_t)(144 + (right + 4) + 9 * (up + 4));
+    }
+    return (uint8_t)((right + 4) + 16 * (up + 4));
+}
+
 static void m11_pc_ornament_blit(void* user, const void* source, void* destination,
     const int16_t xyz[4], int16_t source_x, int16_t source_y,
     int16_t source_width, int16_t destination_width, int16_t transparent, uint16_t flip)
@@ -71116,6 +72638,17 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
     (void)source; (void)destination; (void)source_width; (void)destination_width;
     if (source_x < 0 || source_y < 0 || source_x+xyz[2] > r->width ||
         source_y+xyz[3] > r->height) return;
+    if (r->inscriptionCapture && ++r->inscriptionCaptureBlits == 1 &&
+        xyz[2] > 0 && xyz[3] > 0 &&
+        xyz[2] <= M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE &&
+        xyz[3] <= M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE) {
+        r->inscriptionCapture->valid = 1;
+        r->inscriptionCapture->destinationX = M11_VIEWPORT_X + xyz[0];
+        r->inscriptionCapture->destinationY = M11_VIEWPORT_Y + xyz[1];
+        r->inscriptionCapture->width = xyz[2];
+        r->inscriptionCapture->height = xyz[3];
+        r->inscriptionCapture->transparentColor = transparent;
+    } else if (r->inscriptionCapture) r->inscriptionCapture->valid = 0;
     if (r->debugCapture) {
         r->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
             r->framebuffer, r->fbWidth, r->fbHeight,
@@ -71128,10 +72661,15 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
     for (int y = 0; y < xyz[3]; ++y) for (int x = 0; x < xyz[2]; ++x) {
         int sx = source_x + ((flip & 1) ? xyz[2]-1-x : x);
         int sy = source_y + ((flip & 2) ? xyz[3]-1-y : y);
-        unsigned char pixel = r->slot->pixels[
-            ((dy/2+(unsigned int)sy*dy)>>6)*r->slot->width +
-            ((dx/2+(unsigned int)sx*dx)>>6)];
+        unsigned ix = (dx/2+(unsigned int)sx*dx)>>6;
+        unsigned iy = (dy/2+(unsigned int)sy*dy)>>6;
+        unsigned char pixel = r->slot->pixels[iy*r->slot->width + ix];
         if (r->palette) pixel = r->palette[pixel & 15];
+        if (r->inscriptionCapture && r->inscriptionCapture->valid) {
+            size_t captureAt = (size_t)y * M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE + (size_t)x;
+            r->inscriptionCapture->indexed[captureAt] = pixel;
+            r->inscriptionCapture->alpha[captureAt] = pixel != transparent ? 255 : 0;
+        }
         if (pixel != transparent) {
             unsigned char* destination = r->framebuffer +
                 (M11_VIEWPORT_Y + xyz[1] + y) * r->fbWidth +
@@ -71139,6 +72677,41 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             if (r->debugCapture && *destination != pixel)
                 ++r->destinationChangedPixelCount;
             *destination = pixel;
+            ++r->opaqueWritePixelCount;
+            /* ReDMCSB DUNVIEW.C F0107:3608-3717 sends the selected wall
+             * ornament through F0791/F0132. Record its opaque raster writes
+             * after source scaling, palette mapping, clipping and flip. */
+            int captured = s_m11_dm1_modern_wall_ornaments.owner == r->state &&
+                xyz[0] + x >= 0 && xyz[0] + x < 224 &&
+                xyz[1] + y >= 0 && xyz[1] + y < 136;
+            if (captured) {
+                size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
+                /* Save full-size writes directly over masonry before
+                 * F0132 replaces the previous writer. Keep the square
+                 * mounts crisp above the G268 hook and G272 ring. */
+                s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] =
+                    r->slot->graphicIndex != 262u &&
+                    m11_wall_fitting_supported(r->slot) &&
+                    r->width == r->slot->width && r->height == r->slot->height &&
+                    (r->slot->graphicIndex != 268u || iy >= 20u) &&
+                    (r->slot->graphicIndex != 272u || iy >= 19u) &&
+                    (r->slot->graphicIndex != 280u || iy >= 9u) &&
+                    (r->slot->graphicIndex != 330u || ix < 90u) &&
+                    s_m11_dm1_modern_static_ownership.pixels[at] == 1u;
+            }
+            m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
+                                                xyz[1] + y);
+            if (captured) {
+                if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
+                else {
+                    size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
+                    s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
+                    s_m11_dm1_modern_wall_ornaments.bevel[at] =
+                        r->slot->graphicIndex == 262u &&
+                        (r->width != 90 || r->height != 56) ? 255u :
+                        m11_wall_fitting_bevel(r->slot, (int)ix, (int)iy, flip);
+                }
+            }
         }
     }
     memcpy(r->rect, xyz, sizeof(r->rect));
@@ -71216,6 +72789,8 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
     unsigned int destinationChangedPixelCount = 0u;
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_wall_ornament_host_presentation_receipt));
+    s_m11_dm1_last_wall_ornament_opaque_writes = 0;
+    s_m11_dm1_last_ornament_inscription_material.valid = 0;
     if (!state || !framebuffer || !material || !material->valid) {
         return 0;
     }
@@ -71282,6 +72857,19 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
         raster.debugCapture = state->debugMovementTraceEnabled ? 1 : 0;
         raster.framebuffer = framebuffer; raster.fbWidth = fbW; raster.fbHeight = fbH;
         raster.palette = plan->paletteMapValid ? plan->paletteMap : NULL;
+        if (material->unreadableLineCount > 0) {
+            memset(&s_m11_dm1_last_ornament_inscription_material, 0,
+                   sizeof(s_m11_dm1_last_ornament_inscription_material));
+            s_m11_dm1_last_ornament_inscription_material.graphicIndex =
+                plan->graphicIndex;
+            s_m11_dm1_last_ornament_inscription_material.paletteMapValid =
+                plan->paletteMapValid;
+            if (plan->paletteMapValid)
+                memcpy(s_m11_dm1_last_ornament_inscription_material.paletteMap,
+                       plan->paletteMap, 16);
+            raster.inscriptionCapture =
+                &s_m11_dm1_last_ornament_inscription_material;
+        }
         /* DEFS.H M078 rounds by scale/2, not by a constant sixteen. */
         raster.width = ((int)slot->width*plan->sourceScaleX32 + (plan->sourceScaleX32>>1))>>5;
         raster.height = ((int)slot->height*plan->sourceScaleY32 + (plan->sourceScaleY32>>1))>>5;
@@ -71298,6 +72886,8 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
         destinationBeforeFNV1a = raster.destinationBeforeFNV1a;
         destinationAfterFNV1a = raster.destinationAfterFNV1a;
         destinationChangedPixelCount = raster.destinationChangedPixelCount;
+        s_m11_dm1_last_wall_ornament_opaque_writes =
+            raster.opaqueWritePixelCount;
         if (raster.debugCapture) {
             sourcePixelFNV1a = m11_dm1_runtime_capture_fnv1a(
                 slot->pixels, (size_t)slot->width * (size_t)slot->height);
@@ -71520,6 +73110,7 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
     if (!state || !state->assetsAvailable) {
         return;
     }
+    m11_dm1_note_viewport_inscription_frame(state);
     /* ReDMCSB DUNVIEW.C F0128 draws wall/ornament work square-by-square
      * from distant D3 toward near D1/D0.  Once a center wall-like square is
      * encountered, deeper squares are not visible behind that occluder.  The
@@ -71708,8 +73299,22 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                  * ornament pass. */
                 continue;
             }
+            (void)m11_dm1_wall_sensor_final_probe_begin(
+                cell.wallOrnamentSensorThing, framebuffer, fbW, fbH);
             if (m11_draw_dm1_wall_ornament_host_material_receipt(
                     state, framebuffer, fbW, fbH, &material)) {
+                m11_dm1_note_wall_sensor_draw(cell.mapX, cell.mapY,
+                    cell.wallOrnamentSensorThing, spec.viewWallIndex,
+                    s_m11_dm1_wall_ornament_host_presentation_receipt
+                        .destinationChangedPixelCount,
+                    s_m11_dm1_last_wall_ornament_opaque_writes);
+                if (cell.wallOrnamentSensorThing ==
+                        s_m11_dm1_wall_sensor_final_probe.thing &&
+                    s_m11_dm1_wall_sensor_final_probe.active == 1 &&
+                    s_m11_dm1_wall_sensor_final_probe.entryIndex < 0) {
+                    m11_dm1_wall_sensor_final_probe_after(framebuffer,
+                        s_m11_dm1_wall_sensor_draw_frame_receipt.count - 1);
+                }
                 m11_debug_dm1_pc34_wall_ornament(
                     state, &cell, &spec, localOrdinal,
                     ornGlobalIdx, isInscription, hasMirrorProjection,
@@ -71724,6 +73329,16 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                 }
                 if (isInscription && spec.viewWallIndex != 12 &&
                     inscription.valid && maxHeight > 0) {
+                    int drawIndex = m11_dm1_note_viewport_inscription_draw(
+                        state, cell.mapX, cell.mapY,
+                        inscription.textStringIndex, spec.viewWallIndex);
+                    if (drawIndex >= 0 &&
+                        s_m11_dm1_last_ornament_inscription_material.valid) {
+                        s_m11_dm1_viewport_inscription_materials[drawIndex] =
+                            s_m11_dm1_last_ornament_inscription_material;
+                        s_m11_dm1_viewport_inscription_draw_frame_receipt
+                            .entries[drawIndex].materialAvailable = 1;
+                    }
                     /* ReDMCSB DUNVIEW.C F0107:3864-3901: side/depth views
                      * retain original ornament pixels, with TextString line
                      * count selecting only the unreadable box height. */
@@ -72305,6 +73920,7 @@ static int m11_draw_dm1_center_door_material_receipt(
 {
     int i;
     int drawn = 0;
+    int nativePc34;
     if (!state || !receipt || !receipt->valid ||
         receipt->blitCount < receipt->frameCount ||
         receipt->blitCount > DM1_CENTER_DOOR_HOST_MATERIAL_MAX_BLITS) {
@@ -72312,12 +73928,27 @@ static int m11_draw_dm1_center_door_material_receipt(
     }
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_door_host_presentation_receipt));
+    nativePc34 = m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0 && !state->assetLoader.legacyDm1 &&
+        !state->assetLoader.atariStDm1 && !state->assetLoader.dm1Amiga36 &&
+        !state->assetLoader.dm1Fmtowns;
     for (i = 0; i < receipt->blitCount; ++i) {
         M11_DM1ZoneBlit blit =
             m11_dm1_center_door_blit_from_plan(&receipt->blits[i]);
-        if (!m11_draw_dm1_zone_blit_maybe_flip(
+        /* ReDMCSB DUNVIEW.C F0124:7887-7892 (I34E) mirrors G2117 into
+         * C727. F0118/F0121 mirror their right frame likewise. The right
+         * frame is the final frame blit; panel flip remains independent. */
+        int frameFlip = nativePc34 && i == receipt->frameCount - 1;
+        /* Keep the same jambs while a quarter-closed G248 grate
+         * hits a centred occupant. Later panel and creature writes
+         * remove only the frame tags they cover. */
+        int openFrame = nativePc34 && s_m11_dm1_modern_static_ownership.owner == state &&
+            receipt->depthIndex == 0 &&
+            (receipt->doorState == 0 || receipt->doorState == 1) && i < receipt->frameCount;
+        if (!m11_draw_dm1_zone_blit_tracked(
                 state, framebuffer, fbW, fbH, &blit, 10,
-                i >= receipt->frameCount ? receipt->panelFlipMask : 0)) {
+                i >= receipt->frameCount ? receipt->panelFlipMask :
+                frameFlip, openFrame)) {
             return 0;
         }
         s_m11_dm1_door_host_presentation_receipt.graphicsId[drawn] =
@@ -72466,9 +74097,25 @@ static int m11_draw_dm1_center_door_composite(
                         b->srcX + x, b->srcY + y, 0,
                         &sx, &sy)) continue;
                 pixel = compositeSlot.pixels[sy * panelSlot->width + sx];
-                if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
+                if (pixel != 10) {
+                    framebuffer[dy * fbW + dx] = pixel;
+                    m11_dm1_progressive_door_pixel(state,
+                        b->dstX + x, b->dstY + y);
+                }
             }
         }
+    }
+    /* F0111 draws only opaque panel texels. Retain the successful D1C
+     * G248 transaction separately from F0124's G091 and G087 frame. */
+    if (depthIndex==0 && graphicIndex==248 && cell->hasDoorThing &&
+        cell->doorVertical && cell->doorOrnamentOrdinal<=0 &&
+        cell->doorState>=1 && cell->doorState<=4 &&
+        !state->world.lifecycle.status.thievesEyeCount &&
+        panelSlot->width==96 && panelSlot->height==88 &&
+        s_m11_dm1_modern_static_ownership.owner==state) {
+        s_m11_dm1_modern_static_ownership.grateX=cell->mapX;
+        s_m11_dm1_modern_static_ownership.grateY=cell->mapY;
+        s_m11_dm1_modern_static_ownership.grateSquare=cell->square;
     }
     return 1;
 }
@@ -72789,7 +74436,7 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                     framebuffer, fbW, fbH,
                     M11_VIEWPORT_X + frame->left_x,
                     M11_VIEWPORT_Y + frame->top_y,
-                    dstW, dstH, 10, paletteMap);
+                    dstW, dstH, 10, paletteMap, NULL);
             } else {
                 /* D2/D3 use ReDMCSB's derived, palette-adjusted F0129
                  * button bitmaps; preserve F0129's centered Q16 sampling. */
@@ -72799,6 +74446,8 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                     M11_VIEWPORT_Y + frame->top_y,
                     dstW, dstH, 10, paletteMap);
             }
+            m11_dm1_progressive_button_rect(state,frame->left_x,frame->top_y,
+                                             dstW,dstH,viewIndex==DM1_VIEW_DOOR_BUTTON_D1C?slot:NULL);
         }
     }
 }
@@ -72999,7 +74648,11 @@ static int m11_draw_dm1_side_door_composite(
                         (int)panelSlot->width, (int)panelSlot->height,
                         b->srcX + x, b->srcY + y, 0, &sx, &sy)) continue;
                 pixel = pixels[sy * panelSlot->width + sx];
-                if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
+                if (pixel != 10) {
+                    framebuffer[dy * fbW + dx] = pixel;
+                    m11_dm1_progressive_door_pixel(state,
+                        b->dstX + x, b->dstY + y);
+                }
             }
         }
     }
@@ -73821,6 +75474,30 @@ static int m11_draw_dm1_media009_object(
         receipt->destinationH = bottom-top+1;
         receipt->assetWidth = slot->width;
         receipt->assetHeight = slot->height;
+        if (!alcove && receipt->destinationW > 0 &&
+            receipt->destinationH > 0 &&
+            receipt->destinationW <= 224 && receipt->destinationH <= 136) {
+            s_m11_dm1_media009_floor_item_projected.owner = state;
+            s_m11_dm1_media009_floor_item_projected.graphicsId = graphic;
+            s_m11_dm1_media009_floor_item_projected.width =
+                (unsigned int)receipt->destinationW;
+            s_m11_dm1_media009_floor_item_projected.height =
+                (unsigned int)receipt->destinationH;
+            memset(s_m11_dm1_media009_floor_item_projected.pixels, 10,
+                   (size_t)receipt->destinationW * receipt->destinationH);
+            memset(&s_m11_dm1_media009_floor_item_projected.transport, 0,
+                   sizeof(s_m11_dm1_media009_floor_item_projected.transport));
+            s_m11_dm1_media009_floor_item_projected.transport.valid = 1;
+            s_m11_dm1_media009_floor_item_projected.transport.graphicsId = graphic;
+            s_m11_dm1_media009_floor_item_projected.transport.destinationX =
+                receipt->destinationX;
+            s_m11_dm1_media009_floor_item_projected.transport.destinationY =
+                receipt->destinationY;
+            s_m11_dm1_media009_floor_item_projected.transport.width =
+                receipt->destinationW;
+            s_m11_dm1_media009_floor_item_projected.transport.height =
+                receipt->destinationH;
+        }
         receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(framebuffer,
             fbW, fbH, receipt->destinationX, receipt->destinationY,
             receipt->destinationW, receipt->destinationH);
@@ -73846,10 +75523,25 @@ static int m11_draw_dm1_media009_object(
                     ? palette[color & 15]
                     : palette[color & 15] / 10;
             }
-            if (color != 10) { framebuffer[dy*fbW+dx] = color; drawn = 1; }
+            if (color != 10) {
+                framebuffer[dy*fbW+dx] = color;
+                if (receipt && !alcove &&
+                    s_m11_dm1_media009_floor_item_projected.owner == state) {
+                    s_m11_dm1_media009_floor_item_projected.pixels[
+                        (size_t)(y-top) *
+                        s_m11_dm1_media009_floor_item_projected.width +
+                        (unsigned int)(x-left)] = color;
+                    ++s_m11_dm1_media009_floor_item_projected.transport.opaqueCount;
+                }
+                drawn = 1;
+            }
         }
     }
     if (receipt) {
+        if (!alcove && s_m11_dm1_media009_floor_item_projected.owner == state)
+            s_m11_dm1_media009_floor_item_projected.transport
+                .afterF0132SameCount = m11_dm1_media009_item_same_count(
+                    framebuffer, fbW, fbH, 0);
         receipt->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(framebuffer,
             fbW, fbH, receipt->destinationX, receipt->destinationY,
             receipt->destinationW, receipt->destinationH);
@@ -73899,6 +75591,9 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     DM1_F0115FloorObjectMaterialReceiptPc34 materialReceipt;
     M11_Dm1FloorItemHostPresentationReceipt* presentation = NULL;
     unsigned int destinationBeforeFNV1a = 0u;
+    static uint8_t alcoveChestPixels[224u * 136u];
+    unsigned int alcoveChestWidth = 0, alcoveChestHeight = 0;
+    int alcoveChestTransparent = -1;
     int effectiveSourceZoneRow;
     int effectiveTransparentColor;
     int csb_native_graphic = -1;
@@ -73955,6 +75650,20 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                                    x, y, w, h,
                                    (int)slot->width, (int)slot->height)) {
         return 0;
+    }
+
+    /* I34E/I34M C2500. DUNVIEW.C F0115:5109 calls F0791:3423,
+     * then COORD.C F0635:2355-2357 anchors type 7 at the inclusive
+     * bottom row and subtracts ceil(width/2). Adjust the shared plan
+     * before drawing, publishing hitboxes or recording pixel owners. */
+    if (publishFloorItemHostReceipt && usesF0791Blit && sourceZone == -1 &&
+        effectiveSourceZoneRow >= 0 && effectiveSourceZoneRow < 12 &&
+        x >= M11_VIEWPORT_X && y >= M11_VIEWPORT_Y &&
+        m11_dm1_pc34_floor_layout_active(state) &&
+        dm1_viewport_3d_c2500_object_raw_zone_point(
+            effectiveSourceZoneRow, relativeCell, NULL, NULL)) {
+        plan.draw_x -= plan.draw_w & 1;
+        ++plan.draw_y;
     }
 
     if (csb_native_graphic >= 0 && state->csbBootProfile &&
@@ -74117,6 +75826,58 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             framebuffer, fbW, fbH, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h);
         presentation->destinationBeforeFNV1a = destinationBeforeFNV1a;
+        /* Capture the wall beneath the dedicated G499 alcove chest.
+         * Other alcove objects retain their original presentation. */
+        if (publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE &&
+            m11_is_dm1_source_kind(state->sourceKind) &&
+            thingType == THING_TYPE_CONTAINER && subtype == 0 &&
+            gfxIdx == 499u && s_m11_dm1_modern_static_ownership.owner == state &&
+            s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX &&
+            fbW >= 224 && fbH >= 169 &&
+            m11_copy_dm1_floor_item_projected_indexed_receipt(presentation,
+                (M11_GameViewState *)state,alcoveChestPixels,
+                sizeof(alcoveChestPixels),&alcoveChestWidth,&alcoveChestHeight,
+                &alcoveChestTransparent)) {
+            for (unsigned y=0;y<alcoveChestHeight;y++)
+                for (unsigned x=0;x<alcoveChestWidth;x++) {
+                    int dx=plan.draw_x+(int)x,dy=plan.draw_y+(int)y;
+                    if (alcoveChestPixels[y*alcoveChestWidth+x]==
+                        (uint8_t)alcoveChestTransparent ||
+                        dx<0 || dx>=224 || dy<33 || dy>=169) continue;
+                    size_t at=(size_t)(dy-33)*224u+(unsigned)dx;
+                    if (!s_m11_dm1_modern_static_ownership.pixels[at] ||
+                        s_m11_dm1_progressive_item_pixels[at] ||
+                        s_m11_dm1_progressive_creature_pixels[at] ||
+                        s_m11_dm1_progressive_door_pixels[at] ||
+                        s_m11_dm1_progressive_overlay_pixels[at]) continue;
+                    s_m11_dm1_creature_background_item[at]=
+                        (uint8_t)(s_m11_dm1_floor_item_draw_count+1u);
+                    s_m11_dm1_creature_background_owner[at]=
+                        s_m11_dm1_modern_static_ownership.pixels[at];
+                    s_m11_dm1_creature_background_index[at]=framebuffer[(size_t)dy*fbW+dx];
+                }
+        }
+        /* ReDMCSB DUNVIEW.C F0115:5109 draws the keyed floor item before
+         * the creature at :5627. Save only bare static pixels. A transparent
+         * texel cannot qualify because the subsequent opaque writer page
+         * must independently identify this exact item ordinal. */
+        if(presentation->floorItemLane && s_m11_dm1_modern_static_ownership.owner==state &&
+           s_m11_dm1_floor_item_draw_count<M11_DM1_FLOOR_ITEM_DRAW_MAX &&
+           plan.draw_x>=0 && plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
+           plan.draw_y+plan.draw_h<=169 && fbW>=224 && fbH>=169){
+            for(int y=plan.draw_y;y<plan.draw_y+plan.draw_h;y++)
+                for(int x=plan.draw_x;x<224 && x<plan.draw_x+plan.draw_w;x++){
+                    size_t at=(size_t)(y-33)*224u+(unsigned)x;
+                    if(!s_m11_dm1_modern_static_ownership.pixels[at] ||
+                       s_m11_dm1_progressive_item_pixels[at] ||
+                       s_m11_dm1_progressive_creature_pixels[at] ||
+                       s_m11_dm1_progressive_door_pixels[at] ||
+                       s_m11_dm1_progressive_overlay_pixels[at])continue;
+                    s_m11_dm1_creature_background_item[at]=
+                        (uint8_t)(s_m11_dm1_floor_item_draw_count+1u);
+                    s_m11_dm1_creature_background_index[at]=framebuffer[(size_t)y*fbW+x];
+                }
+        }
     }
     {
         const unsigned char *palette = plan.palette_index == 1
@@ -74160,11 +75921,25 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                             pixel == (unsigned char)effectiveTransparentColor) {
                             continue;
                         }
+                        /* ReDMCSB DUNVIEW.C F0115 after F0107. An opaque
+                         * alcove item owns even a matching stone color. */
+                        if (publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE &&
+                            s_m11_dm1_modern_wall_ornaments.owner == state)
+                            m11_dm1_modern_static_object_pixel(state,
+                                fbX - M11_VIEWPORT_X, fbY - M11_VIEWPORT_Y);
                         framebuffer[fbY * fbW + fbX] = pixel;
                     }
                 }
             }
         }
+    }
+    /* Scaled alcove blits also replace the static writer page. */
+    if (alcoveChestWidth && alcoveChestHeight) {
+        for (unsigned y=0;y<alcoveChestHeight;y++)
+            for (unsigned x=0;x<alcoveChestWidth;x++)
+                if (alcoveChestPixels[y*alcoveChestWidth+x]!=(uint8_t)alcoveChestTransparent)
+                    m11_dm1_modern_static_object_pixel(state,
+                        plan.draw_x+(int)x,plan.draw_y+(int)y-M11_VIEWPORT_Y);
     }
     if (presentation) {
         presentation->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(
@@ -74207,6 +75982,47 @@ static int m11_draw_item_sprite(const M11_GameViewState* state,
                                          depthIndex,
                                          -1, sourceZoneRow,
                                          -1, 0, 0);
+}
+
+/* Record the actual projected F0115 opaque writes in source draw order.
+ * This supplemental page never changes the strict ownership page. */
+static void m11_dm1_record_progressive_item(const M11_GameViewState *state,
+    const M11_Dm1FloorItemHostPresentationReceipt *item,unsigned ordinal)
+{
+    static uint8_t pixels[224u*136u];
+    unsigned width=0,height=0;
+    int transparent=-1;
+    if(s_m11_dm1_modern_static_ownership.owner!=state)return;
+    if(ordinal>=M11_DM1_FLOOR_ITEM_DRAW_MAX || m11_is_dm1_media009(state) ||
+       !m11_copy_dm1_floor_item_projected_indexed_receipt(item,
+          (M11_GameViewState *)state,pixels,sizeof(pixels),
+          &width,&height,&transparent)){
+        s_m11_dm1_progressive_item_invalid=1;
+        return;
+    }
+    for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++)
+        if(pixels[y*width+x]!=(uint8_t)transparent){
+            int dx=item->destinationX+(int)x,dy=item->destinationY+(int)y-33;
+            if(dx<0 || dx>=224 || dy<0 || dy>=136)continue;
+            size_t at=(size_t)dy*224u+(unsigned)dx;
+            /* F0127:8294 dispatches D0C after D1C. Preserve the first
+             * G78 capture only if this flask directly covers the Oitu.
+             * The final item ordinal and both admissions are checked
+             * again before exposing the original floor. */
+            unsigned actor=s_m11_dm1_progressive_creature_pixels[at];
+            s_m11_dm1_creature_under_flask[at]=0;
+            if(actor && actor<=s_m11_dm1_creature_draws.count &&
+               s_m11_dm1_creature_draws.draws[actor-1].receipt.graphicsId==654 &&
+               item->floorItemLane && item->sourceZone==2500 && item->sourceZoneRow==11 &&
+               (item->graphicsId==566 || item->graphicsId==567) &&
+               s_m11_dm1_creature_background_owner[at]==2 &&
+               !s_m11_dm1_creature_background_item[at] && !s_m11_dm1_progressive_item_pixels[at]){
+                s_m11_dm1_creature_under_flask[at]=(uint8_t)actor;
+                s_m11_dm1_creature_background_item[at]=(uint8_t)(ordinal+1u);
+            }
+            s_m11_dm1_progressive_creature_pixels[at]=0u;
+            s_m11_dm1_progressive_item_pixels[at]=(uint8_t)(ordinal+1u);
+        }
 }
 
 static int m11_draw_dm1_f0115_floor_item_sprite(
@@ -74291,6 +76107,34 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
      * blit. Keep the exact final F0791 destination and its source THING so
      * C080 cannot pick an unseen neighbour from the compact chain. */
     if (drawn && thing != THING_NONE && thing != THING_ENDOFLIST) {
+        if (state && s_m11_dm1_floor_item_host_presentation_receipt.valid &&
+            s_m11_dm1_floor_item_host_presentation_receipt.floorItemLane) {
+            M11_Dm1FloorItemHostPresentationReceipt* item =
+                &s_m11_dm1_floor_item_host_presentation_receipt;
+            item->sourceThing = thing;
+            item->sourceMapIndex = state->world.party.mapIndex;
+            item->sourceMapX = mapX;
+            item->sourceMapY = mapY;
+            item->sourceCell = (int)THING_GET_CELL(thing);
+            item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
+            m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
+            if (s_m11_dm1_floor_item_draw_count <
+                M11_DM1_FLOOR_ITEM_DRAW_MAX)
+                s_m11_dm1_floor_item_draws[
+                    s_m11_dm1_floor_item_draw_count++] = *item;
+        } else if(s_m11_dm1_modern_static_ownership.owner==state){
+            s_m11_dm1_progressive_item_invalid=1;
+        }
+        if (m11_is_dm1_media009(state) &&
+            s_m11_dm1_media009_floor_item_projected.owner == state) {
+            M11_Dm1Media009ItemTransportReceipt* transport =
+                &s_m11_dm1_media009_floor_item_projected.transport;
+            transport->sourceThing = thing;
+            transport->sourceMapIndex = state->world.party.mapIndex;
+            transport->sourceMapX = mapX;
+            transport->sourceMapY = mapY;
+            transport->sourceCell = (int)THING_GET_CELL(thing);
+        }
         const M11_Dm1FloorItemHostPresentationReceipt* presentation =
             &s_m11_dm1_floor_item_host_presentation_receipt;
         m11_debug_dm1_f0115_item_presentation(
@@ -74715,6 +76559,82 @@ static int m11_draw_creature_sprite_ex(const M11_GameViewState* state,
 /* ReDMCSB: DUNVIEW.C F0115:5442-5463 derives D2/D3 creature surfaces from
  * native C584+ records through G0222/G0221, after F0093 has installed the
  * per-creature G2025 replacements for palette slots 9 and 10. */
+static void m11_capture_creature_projected_pc34(
+        const M11_GameViewState* state, const M11_AssetSlot* slot,
+        int width, int height, int mirror, int transparentColor,
+        const uint8_t palette[16]) {
+    int x, y;
+    s_m11_dm1_creature_projected.owner = NULL;
+    if (!state || !slot || !slot->pixels || !slot->width || !slot->height ||
+        !palette || width < 1 || height < 1 || width > M11_VIEWPORT_W ||
+        height > M11_VIEWPORT_H || !m11_is_dm1_source_kind(state->sourceKind))
+        return;
+    for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+        int sx = x * (int)slot->width / width;
+        int sy = y * (int)slot->height / height;
+        unsigned char pixel;
+        if (mirror) sx = (int)slot->width - 1 - sx;
+        pixel = slot->pixels[sy * (int)slot->width + sx];
+        s_m11_dm1_creature_projected.indexed[y * width + x] =
+            transparentColor >= 0 && pixel == (unsigned char)transparentColor ?
+                255u : palette[pixel & 15u];
+    }
+    s_m11_dm1_creature_projected.width = (unsigned int)width;
+    s_m11_dm1_creature_projected.height = (unsigned int)height;
+    s_m11_dm1_creature_projected.owner = state;
+}
+
+static void m11_dm1_record_creature_draw(const M11_GameViewState* state)
+{
+    const unsigned int width = s_m11_dm1_creature_projected.width;
+    const unsigned int height = s_m11_dm1_creature_projected.height;
+    unsigned int bytes;
+    unsigned int ordinal;
+    if (s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow) return;
+    if (s_m11_dm1_creature_projected.owner != state ||
+        !s_m11_dm1_creature_host_presentation_receipt.valid ||
+        !width || !height || width > M11_DM1_CREATURE_PROJECTED_MAX_W ||
+        height > M11_DM1_CREATURE_PROJECTED_MAX_H ||
+        width != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationH ||
+        width > UINT_MAX / height ||
+        s_m11_dm1_creature_draws.count >= M11_DM1_CREATURE_DRAW_MAX) {
+        s_m11_dm1_creature_draws.overflow = 1;
+        return;
+    }
+    bytes = width * height;
+    if (bytes > M11_DM1_CREATURE_DRAW_ARENA_BYTES -
+            s_m11_dm1_creature_draws.used) {
+        s_m11_dm1_creature_draws.overflow = 1;
+        return;
+    }
+    ordinal = s_m11_dm1_creature_draws.count++;
+    s_m11_dm1_creature_host_presentation_receipt.drawSequence =
+        ++s_m11_dm1_cross_lane_draw_sequence;
+    s_m11_dm1_creature_draws.draws[ordinal].receipt =
+        s_m11_dm1_creature_host_presentation_receipt;
+    s_m11_dm1_creature_draws.draws[ordinal].offset =
+        s_m11_dm1_creature_draws.used;
+    s_m11_dm1_creature_draws.draws[ordinal].width = width;
+    s_m11_dm1_creature_draws.draws[ordinal].height = height;
+    memcpy(s_m11_dm1_creature_draws.indexed + s_m11_dm1_creature_draws.used,
+           s_m11_dm1_creature_projected.indexed, bytes);
+    s_m11_dm1_creature_draws.used += bytes;
+    if(s_m11_dm1_modern_static_ownership.owner==state &&
+       ordinal<255u && s_m11_dm1_creature_host_presentation_receipt.destinationX>=0 &&
+       s_m11_dm1_creature_host_presentation_receipt.destinationY>=33 &&
+       s_m11_dm1_creature_host_presentation_receipt.destinationX+(int)width<=224 &&
+       s_m11_dm1_creature_host_presentation_receipt.destinationY+(int)height<=169){
+        int x0=s_m11_dm1_creature_host_presentation_receipt.destinationX;
+        int y0=s_m11_dm1_creature_host_presentation_receipt.destinationY-33;
+        for(unsigned int y=0;y<height;y++)for(unsigned int x=0;x<width;x++)
+            if(s_m11_dm1_creature_projected.indexed[y*width+x]!=255u)
+                s_m11_dm1_progressive_creature_pixels[
+                    (size_t)(y0+(int)y)*224u+(size_t)(x0+(int)x)]=(uint8_t)(ordinal+1u);
+    }
+}
+
 static void m11_blit_creature_pc34_palette(const M11_AssetSlot* slot,
                                            unsigned char* framebuffer,
                                            int fbW, int fbH,
@@ -74904,6 +76824,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
     /* ReDMCSB DUNVIEW.C F0115:5442-5463 materializes the native C584+
      * bitmap only after G0221/G0222 has selected the depth palette. Keep
      * that real host draw observable instead of inferring it from a plan. */
+    m11_capture_creature_projected_pc34(state, slot, drawW, drawH,
+        useMirror, transparentColor, palette);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
@@ -74936,7 +76858,10 @@ static int m11_draw_creature_sprite_source_anchored(
     int fbH,
     const DM1_CreatureDrawPlacement* placement,
     int creatureType,
-    int creatureDir)
+    int creatureDir,
+    unsigned short groupThing,
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int creatureOrdinal)
 {
     unsigned int spriteIdx;
     const M11_AssetSlot* slot;
@@ -74955,13 +76880,34 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_anchor_y >= M11_VIEWPORT_H) {
         return 0;
     }
-    if (state->attackCueTimer > 0 &&
-        state->attackCueCreatureType == creatureType) {
-        useAttackPose = 1;
-    }
     if (placement->source_depth_index < 0 ||
         placement->source_depth_index > 2) {
         return 0;
+    }
+    const struct CreatureAIState_Compat *active = NULL;
+    M11_Dm1VexirkMember pair;
+    int pairMember = creatureType == 14 && m11_dm1_pc34_floor_layout_active(state) &&
+        m11_dm1_pc34_vexirk_member(state,groupThing,sourceMapIndex,sourceMapX,sourceMapY,
+                                   placement->source_depth_index,creatureOrdinal,&pair) > 0;
+    if (pairMember) {
+        if (pair.member < 0) return 0;
+        creatureOrdinal = pair.member;
+        creatureDir = pair.facing;
+        useAttackPose = pair.attacking;
+    } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13) &&
+        creatureOrdinal == 0 &&
+        m11_dm1_pc34_floor_layout_active(state)) {
+        active = m11_dm1_pc34_single_active(
+            state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
+        if (active) {
+            creatureDir = active->groupDirection & 3;
+            useAttackPose = (active->aspect[0] & 0x80u) != 0;
+        }
+        else if ((creatureType == 14 || creatureType == 13) && state->attackCueTimer > 0 &&
+                 state->attackCueCreatureType == creatureType) useAttackPose = 1;
+    } else if (state->attackCueTimer > 0 &&
+               state->attackCueCreatureType == creatureType) {
+        useAttackPose = 1;
     }
     {
         int depthIndex = placement->source_depth_index;
@@ -74969,6 +76915,10 @@ static int m11_draw_creature_sprite_source_anchored(
                                                  creatureDir,
                                                  state->world.party.direction,
                                                  useAttackPose, &useMirror);
+        if (pairMember) useMirror = pair.mirror;
+        else if (active) {
+            useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
+        }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
             return 0;
         }
@@ -74995,21 +76945,104 @@ static int m11_draw_creature_sprite_source_anchored(
         slot->width == 0 || slot->height == 0) {
         return 0;
     }
-    drawX = M11_VIEWPORT_X + placement->source_anchor_x - (int)slot->width / 2;
+    int assetWidth = (int)slot->width;
+    M11_AssetSlot clipped;
+    unsigned char crop[64 * 56];
+    drawX = M11_VIEWPORT_X + placement->source_anchor_x - assetWidth / 2;
     drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
+    if (pairMember) {
+        /* PC34 C696 type 7 has an inclusive bottom and rounds half-width
+         * up. F0635 clips to parent 4. F0791:3424-3433 takes the crop
+         * from the opposite end of the source when mirrored. */
+        int left = pair.x - (assetWidth + 1) / 2;
+        int skip = left < 0 ? -left : 0;
+        int trim = left + assetWidth > M11_VIEWPORT_W ? left + assetWidth - M11_VIEWPORT_W : 0;
+        drawX = M11_VIEWPORT_X + left + skip;
+        drawY = M11_VIEWPORT_Y + pair.y + 1 - (int)slot->height;
+        if (skip || trim) {
+            if (assetWidth > 64 || slot->height > 56 || skip + trim >= assetWidth) return 0;
+            clipped = *slot;
+            clipped.width = (unsigned short)(assetWidth - skip - trim);
+            clipped.pixels = crop;
+            for (int row = 0; row < slot->height; ++row)
+                memcpy(crop + row * clipped.width,
+                       slot->pixels + row * assetWidth + (useMirror ? trim : skip), clipped.width);
+            slot = &clipped;
+        }
+    }
     if (drawX < M11_VIEWPORT_X || drawY < M11_VIEWPORT_Y ||
         drawX + (int)slot->width > M11_VIEWPORT_X + M11_VIEWPORT_W ||
         drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H) {
         return 0;
     }
+    if (s_m11_dm1_modern_static_ownership.owner == state)
+        for (int sy = 0; sy < (int)slot->height; ++sy)
+            for (int sx = 0; sx < (int)slot->width; ++sx) {
+                int sourceX = useMirror ? (int)slot->width - 1 - sx : sx;
+                unsigned char pixel = slot->pixels[
+                    (size_t)sy * slot->width + (size_t)sourceX];
+                if (pixel != (unsigned char)transparentColor) {
+                    /* ReDMCSB DUNVIEW.C F0115:5598-5627 draws the keyed
+                     * bitmap over the viewport. Retain the actual static
+                     * surface before its first opaque creature write.
+                     * Overlapping creatures share that original surface. */
+                    size_t at=(size_t)(drawY-M11_VIEWPORT_Y+sy)*224u+
+                              (unsigned)(drawX-M11_VIEWPORT_X+sx);
+                    if(!s_m11_dm1_progressive_creature_pixels[at]){
+                        unsigned item=s_m11_dm1_progressive_item_pixels[at];
+                        s_m11_dm1_creature_background_owner[at]=0;
+                        if(drawX+sx<fbW && drawY+sy<fbH &&
+                           (!item || s_m11_dm1_creature_background_item[at]==item) &&
+                           !s_m11_dm1_progressive_door_pixels[at] &&
+                           !s_m11_dm1_progressive_overlay_pixels[at]){
+                            s_m11_dm1_creature_background_owner[at]=
+                                s_m11_dm1_modern_static_ownership.pixels[at];
+                            if(!item){
+                                s_m11_dm1_creature_background_item[at]=0;
+                                s_m11_dm1_creature_background_index[at]=
+                                    framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
+                            }
+                        }
+                    }
+                    m11_dm1_modern_static_object_pixel(state,
+                        drawX - M11_VIEWPORT_X + sx,
+                        drawY - M11_VIEWPORT_Y + sy);
+                }
+            }
     m11_blit_creature_pc34_palette(slot, framebuffer, fbW, fbH,
                                    drawX, drawY, (int)slot->width,
                                    (int)slot->height, transparentColor,
                                    useMirror, palette);
+    m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
+        (int)slot->height, useMirror, transparentColor, palette);
+    if (s_m11_dm1_creature_wall_writers.owner == state)
+        for (int sy = 0; sy < (int)slot->height; ++sy)
+            for (int sx = 0; sx < (int)slot->width; ++sx)
+                if (s_m11_dm1_creature_projected.indexed[
+                        (size_t)sy * slot->width + (size_t)sx] != 255u)
+                    s_m11_dm1_creature_wall_writers.pixels[
+                        (size_t)(drawY - M11_VIEWPORT_Y + sy) * 224u +
+                        (size_t)(drawX - M11_VIEWPORT_X + sx)] = 2u;
     if (m11_is_dm1_source_kind(state->sourceKind)) {
+        int row;
+        s_m11_dm1_creature_post_blit.owner = NULL;
+        for (row = 0; row < (int)slot->height; ++row)
+            memcpy(s_m11_dm1_creature_post_blit.indexed +
+                    row * (int)slot->width,
+                   framebuffer + (drawY + row) * fbW + drawX,
+                   (size_t)slot->width);
+        s_m11_dm1_creature_post_blit.width = slot->width;
+        s_m11_dm1_creature_post_blit.height = slot->height;
+        s_m11_dm1_creature_post_blit.owner = state;
+        s_m11_dm1_creature_overdraw_stage_count = 0;
+        s_m11_dm1_creature_overdraw_last_changed = 0;
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureType = creatureType;
+        s_m11_dm1_creature_host_presentation_receipt.groupThing = groupThing;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapIndex = sourceMapIndex;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapX = sourceMapX;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapY = sourceMapY;
         s_m11_dm1_creature_host_presentation_receipt.depthIndex =
             placement->source_depth_index;
         s_m11_dm1_creature_host_presentation_receipt.graphicsId = (int)spriteIdx;
@@ -75019,10 +77052,13 @@ static int m11_draw_creature_sprite_source_anchored(
         s_m11_dm1_creature_host_presentation_receipt.destinationY = drawY;
         s_m11_dm1_creature_host_presentation_receipt.destinationW = (int)slot->width;
         s_m11_dm1_creature_host_presentation_receipt.destinationH = (int)slot->height;
-        s_m11_dm1_creature_host_presentation_receipt.assetWidth = (int)slot->width;
+        s_m11_dm1_creature_host_presentation_receipt.assetWidth = assetWidth;
         s_m11_dm1_creature_host_presentation_receipt.assetHeight = (int)slot->height;
         s_m11_dm1_creature_host_presentation_receipt.paletteChecksum =
             m11_creature_palette_checksum_pc34(palette);
+        s_m11_dm1_creature_host_presentation_receipt.creatureOrdinal =
+            creatureOrdinal;
+        m11_dm1_record_creature_draw(state);
     }
     return 1;
 }
@@ -75249,12 +77285,17 @@ static void m11_draw_side_feature(unsigned char* framebuffer,
             for (pi = 0; pi < plan.count; ++pi) {
                 const DM1_CreatureDrawPlanEntry *entry = &plan.entries[pi];
                 const DM1_CreatureDrawPlacement *placement = &entry->placement;
-                if (g_drawState && g_drawState->assetsAvailable) {
+                if (g_drawState && g_drawState->assetsAvailable &&
+                    entry->group_index >= 0 &&
+                    entry->group_index < cell->creatureGroupCount) {
                     if (placement->source_anchor_valid) {
                         (void)m11_draw_creature_sprite_source_anchored(
                             g_drawState, framebuffer, framebufferWidth,
                             framebufferHeight, placement, entry->creature_type,
-                            entry->creature_direction);
+                            entry->creature_direction,
+                            cell->creatureGroupThings[entry->group_index],
+                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY,
+                            entry->duplicate_index);
                     } else {
                         (void)m11_draw_creature_sprite_ex(
                             g_drawState, framebuffer, framebufferWidth,
@@ -75429,9 +77470,9 @@ static void m11_draw_dm1_side_contents_at_depth(
                 for (pi = 0; pi < plan.count; ++pi) {
                     const DM1_CreatureDrawPlanEntry *entry = &plan.entries[pi];
                     const DM1_CreatureDrawPlacement *placement = &entry->placement;
-                    if (sourceOrderedPass &&
-                        (entry->group_index < 0 ||
-                         entry->group_index >= cell->creatureGroupCount ||
+                    if (entry->group_index < 0 ||
+                        entry->group_index >= cell->creatureGroupCount ||
+                        (sourceOrderedPass &&
                          !m11_dm1_f0115_order_includes_cell(
                              f0115CellOrder,
                              cell->creatureCells[entry->group_index]))) {
@@ -75441,7 +77482,10 @@ static void m11_draw_dm1_side_contents_at_depth(
                         (void)m11_draw_creature_sprite_source_anchored(
                             g_drawState, framebuffer, framebufferWidth,
                             framebufferHeight, placement, entry->creature_type,
-                            entry->creature_direction);
+                            entry->creature_direction,
+                            cell->creatureGroupThings[entry->group_index],
+                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY,
+                            entry->duplicate_index);
                     }
                 }
             }
@@ -75555,7 +77599,10 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
             (void)m11_draw_creature_sprite_source_anchored(
                 state, framebuffer, framebufferWidth, framebufferHeight,
                 &entry->placement, entry->creature_type,
-                entry->creature_direction);
+                entry->creature_direction,
+                cell.creatureGroupThings[entry->group_index],
+                state->world.party.mapIndex, cell.mapX, cell.mapY,
+                entry->duplicate_index);
         }
     }
     if (cell.dm1MaterializationDecisionReady &&
@@ -76011,7 +78058,10 @@ static void m11_draw_dm1_d0_side_f0115_creatures(
         (void)m11_draw_creature_sprite_source_anchored(
             state, framebuffer, framebufferWidth, framebufferHeight,
             &entry->placement, entry->creature_type,
-            entry->creature_direction);
+            entry->creature_direction,
+            cell.creatureGroupThings[entry->group_index],
+            state->world.party.mapIndex, cell.mapX, cell.mapY,
+            entry->duplicate_index);
     }
 }
 
@@ -76139,7 +78189,15 @@ static int m11_draw_dm1_f0115_explosions_for_square(
     spec = dm1_viewport_3d_get_explosion_occlusion_spec_for_square(
         (DM1_ViewSquareIndex)viewportSquares[square]);
     if (!spec || spec->d0c_pattern_zone || spec->g2034_row < 0) return 0;
-    for (int y = 0; y < M11_VIEWPORT_H; ++y) {
+    /* PC34 F0115:5915-6137 blits keyed four-bit explosion sprites.
+     * An unused index records the holes without mistaking an opaque
+     * write of the existing colour for a transparent texel. Keep the
+     * actual blitter, including its palette changes and clipping. */
+    const int trackWriters = m11_dm1_modern_general_static_capture(state) &&
+        s_m11_dm1_modern_static_ownership.owner == state;
+    if (trackWriters) {
+        memset(viewport, 0xff, sizeof(viewport));
+    } else for (int y = 0; y < M11_VIEWPORT_H; ++y) {
         memcpy(viewport + y * M11_VIEWPORT_W,
                framebuffer + (M11_VIEWPORT_Y + y) * framebufferWidth +
                    M11_VIEWPORT_X, M11_VIEWPORT_W);
@@ -76176,6 +78234,16 @@ static int m11_draw_dm1_f0115_explosions_for_square(
     }
     if (rendered > 0) {
         for (int y = 0; y < M11_VIEWPORT_H; ++y) {
+            if (trackWriters) {
+                for (int x = 0; x < M11_VIEWPORT_W; ++x) {
+                    unsigned char pixel = viewport[y * M11_VIEWPORT_W + x];
+                    if (pixel == 0xffu) continue;
+                    framebuffer[(M11_VIEWPORT_Y + y) * framebufferWidth +
+                                M11_VIEWPORT_X + x] = pixel;
+                    m11_dm1_modern_static_object_pixel(state, x, y);
+                }
+                continue;
+            }
             memcpy(framebuffer + (M11_VIEWPORT_Y + y) * framebufferWidth +
                        M11_VIEWPORT_X,
                    viewport + y * M11_VIEWPORT_W, M11_VIEWPORT_W);
@@ -77013,6 +79081,23 @@ int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
 
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state) {
     return m11_compute_dungeon_palette_index(state);
+}
+
+int M11_GameView_CopyCurrentMapDoorOrnamentTable(M11_GameViewState* state,
+    int outLocalToGlobal[16]) {
+    int mapIndex;
+    if (!state || !outLocalToGlobal || !state->world.dungeon) return 0;
+    mapIndex = state->world.party.mapIndex;
+    if (mapIndex < 0 || mapIndex >= state->world.dungeon->header.mapCount ||
+        mapIndex >= 32) return 0;
+    /* ReDMCSB DUNGEON.C F0173/F0174 selects map-local ornament bytes.
+     * The classic renderer's m11_dm1_door_ornament_info uses this owner. */
+    m11_ensure_ornament_cache(state, mapIndex);
+    if (!state->ornamentCacheLoaded[mapIndex] ||
+        !state->ornamentCacheSourceValid[mapIndex]) return 0;
+    memcpy(outLocalToGlobal, state->doorOrnamentIndices[mapIndex],
+           sizeof(state->doorOrnamentIndices[mapIndex]));
+    return 1;
 }
 
 /* Classic-DM right column geometry (320x200 screen).
@@ -79451,6 +81536,7 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         : (int)champ->maxLoad;
     throwIn.championCurrentStamina = (int)champ->stamina.current;
     throwIn.championMaximumStamina = (int)champ->stamina.maximum;
+    throwIn.f0306FirstOperandFirst = state->world.pc34F0306FirstOperandFirst;
     /* CHAMPION.C F0312 uses native DEFS.H bit 1 for the action hand.
      * The legacy combat snapshot uses a different bit assignment. */
     throwIn.actionHandWounded =
@@ -79556,6 +81642,8 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         throwPlan.projectileDisabledMovementTicks;
     state->world.lastProjectileDisabledMovementDirection =
         throwPlan.lastProjectileDisabledMovementDirection;
+    /* The English program also uses F0328 on compact timelines. */
+    m11_publish_projectile_movement_delay_pc34(state);
     return 1;
 }
 
@@ -81062,10 +83150,13 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
     } else {
     /* ENDGAME.C:819 first draws before locating/preparing Chaos and
      * removing cages. Setup belongs between the first two F0445 calls. */
-    if (state->dm1Pc34F0446Step == 1 &&
-        (!m11_prepare_native_chaos_f0446(state, map, x, y) ||
-         !dm1_v1_f0446_remove_cages_pc34(&state->world, map,
-            state->world.party.mapX, state->world.party.mapY, x, y))) return 0;
+    if (state->dm1Pc34F0446Step == 1) {
+        if (!m11_prepare_native_chaos_f0446(state, map, x, y)) return 0;
+        state->dm1Pc34F0446ChaosThing = dm1_v1_group_get_thing_f0175_pc34(
+            state->world.dungeon, state->world.things, map, x, y);
+        if (!dm1_v1_f0446_remove_cages_pc34(&state->world, map,
+            state->world.party.mapX, state->world.party.mapY, x, y)) return 0;
+    }
     if (step->spawnFireball &&
         !m11_native_f0446_burst_pc34(state, C000_EXPLOSION_FIREBALL, step->attackValue)) return 0;
     if (step->spawnHarmNonMaterial &&
@@ -81082,8 +83173,8 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
         if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH)
             ++state->endgameChaosOrderSwitchCount;
     }
-    if (step->setCreatureType && !m11_set_group_type_on_square(state, map, x, y,
-            step->creatureType, state->world.party.direction)) return 0;
+    if (step->setCreatureType &&
+        !m11_set_native_f0446_type_pc34(state, step->creatureType)) return 0;
     if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
     if (step->deleteOtherGroups && !m11_delete_other_groups_for_endgame_f0446(
             state, map, x, y)) return 0;
@@ -85690,10 +87781,20 @@ static int s_csb_st_cursor_valid;
 int M11_GameView_CsbAtariCursorReady(const M11_GameViewState* state)
 {
     const CSB_V1_BootProfile *p;
-    if (!state || !state->active || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        !state->pointerPositionKnown || state->csbAtariStHeldChampionIconOrdinal ||
+    int entrance_active;
+    if (!state) return 0;
+    entrance_active = state->csbState.startup_entrance_active;
+    if (!state->active || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        (!entrance_active && !state->pointerPositionKnown) ||
+        state->csbAtariStHeldChampionIconOrdinal ||
         state->csbState.startup_title_active ||
-        state->csbState.startup_entrance_active ||
+        (entrance_active && m11_csb_atari_st_entrance_pointer_hidden(
+            entrance_active, state->csbState.startup_entrance_opening_active,
+            state->csbState.startup_entrance_opening_step,
+            state->csbState.startup_entrance_credits_active,
+            state->csbEntranceCreditsFadePhase != M11_CSB_ST_FADE_NONE)) ||
+        (entrance_active &&
+         state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE) ||
         !(p = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         (p->variant_id != CSB_V1_VARIANT_ST20_EN &&
          p->variant_id != CSB_V1_VARIANT_ST21_EN) ||
@@ -85717,20 +87818,58 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     int type, inventory, x, y;
     if (!fb || !M11_GameView_CsbAtariCursorReady(s)) return 0;
     p = (const CSB_V1_BootProfile *)s->csbBootProfile;
+    /* ReDMCSB ENTRANCE.C F0441:830 places F20E's arrow at (251,51).
+     * IO.C F0073 uses the G0042 arrow from GRAPHICS.DAT item 562.
+     * A boot probe has no host mouse event, so use the source position until
+     * an actual pointer motion establishes one. */
+    x = s->csbState.startup_entrance_active && !s->pointerPositionKnown
+        ? 251 : s->pointerX;
+    y = s->csbState.startup_entrance_active && !s->pointerPositionKnown
+        ? 51 : s->pointerY;
     inventory = s->inventoryPanelActive ? m11_inventory_champion_index(s) + 1 : 0;
-    type = csb_st_cursor_type(s->pointerX, s->pointerY, p->runtime.champion_count,
+    type = csb_st_cursor_type(x, y, p->runtime.champion_count,
         inventory, p->runtime.leader_index,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
+    /* ReDMCSB STARTUP2.C F0456:383 restores the arrow when F0280
+     * opens the candidate C040 panel after a mirror click. */
+    /* ReDMCSB COMMAND.C F0380:2344-2352 switches C145 rest to the
+     * C146 wake input list. The original Atari rest frame keeps the arrow
+     * over the former rest icon, not the dungeon interaction hand. */
+    /* COMMAND.C F0380:2383-2419 switches C147 freeze to the C148 input
+     * list. Hatari keeps the arrow over the frozen viewport. */
+    if (s->resting || s->csbGameFrozen ||
+        (s->candidateMirrorPanelActive &&
+         !s->csbAtariCandidatePointerReenabled) ||
+        s->candidateMirrorRenameActive)
+        type = CSB_ST_CURSOR_ARROW;
+    if (s->candidateMirrorPanelActive || s->candidateMirrorRenameActive ||
+        p->runtime.champion_count > 0) {
+        /* F0456 restores the arrow, and F0073 subsequently selects the
+         * hand over the dungeon. Hatari's Atari hotspot places both
+         * raster shapes left/down of the host event after admission. */
+        --x;
+        ++y;
+    }
     if (type == CSB_ST_CURSOR_OBJECT) return 0;
     pixels = type == CSB_ST_CURSOR_HAND ? s_csb_st_cursor.hand : s_csb_st_cursor.arrow;
-    for (y = 0; y < 16; ++y) for (x = 0; x < 16; ++x) {
-        int dx = s->pointerX+x, dy = s->pointerY+y;
-        unsigned char color = pixels[y*16+x];
+    for (int row = 0; row < 16; ++row) for (int column = 0; column < 16; ++column) {
+        int dx = x + column, dy = y + row;
+        unsigned char color = pixels[row * 16 + column];
         if (color != 12 && dx >= 0 && dx < w && dy >= 0 && dy < h)
             fb[dy*w+dx] = color;
     }
     return 1;
 }
+
+/* F0702 writes the object and its offset shadow over the composed source.
+ * Retain the underlay so Modern can replace this exact writer safely. */
+static struct {
+    const M11_GameViewState *owner;
+    unsigned long tick;
+    unsigned short thing;
+    int x,y,left,top,right,bottom,icon,subtype;
+    uint8_t before[18*18],after[18*18],written[18*18];
+} s_dm1ModernCursor;
 
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
@@ -85741,6 +87880,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     uint8_t objectBitmap[REDMCSB_F0702_OBJECT_BITMAP_BYTES_PC34];
     uint8_t pointerBitmap[REDMCSB_F0702_POINTER_BITMAP_BYTES_PC34];
     int iconIndex;
+    memset(&s_dm1ModernCursor,0,sizeof(s_dm1ModernCursor));
     if (M11_GameView_Dm1SourcePointerHidden(state)) return;
     if (m11_draw_csb_st_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     if (m11_draw_dm1_formation_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
@@ -85795,6 +87935,32 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
             sizeof(pointerBitmap))) {
         return;
     }
+    if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
+        m11_dm1_english_input_identity(state) && state->world.things &&
+        framebufferWidth==320 && framebufferHeight==200) {
+        unsigned short thing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+        int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+        if (thing!=THING_NONE && thing!=THING_ENDOFLIST && sub>=0 &&
+            THING_GET_TYPE(thing)!=THING_TYPE_WEAPON &&
+            dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,thing,
+                state->world.party.direction)==iconIndex) {
+            s_dm1ModernCursor.owner=state;s_dm1ModernCursor.tick=state->world.gameTick;
+            s_dm1ModernCursor.thing=thing;
+            s_dm1ModernCursor.icon=iconIndex;s_dm1ModernCursor.subtype=sub;
+            s_dm1ModernCursor.x=state->pointerX-8;s_dm1ModernCursor.y=state->pointerY-8;
+            s_dm1ModernCursor.left=s_dm1ModernCursor.top=16;
+            s_dm1ModernCursor.right=s_dm1ModernCursor.bottom=-1;
+            for(int y=0;y<16;y++)for(int x=0;x<16;x++){
+                uint8_t packed=objectBitmap[y*8+x/2];
+                unsigned pixel=(x&1)?packed&15u:packed>>4;
+                if(pixel==12u)continue;
+                if(x<s_dm1ModernCursor.left)s_dm1ModernCursor.left=x;
+                if(x>s_dm1ModernCursor.right)s_dm1ModernCursor.right=x;
+                if(y<s_dm1ModernCursor.top)s_dm1ModernCursor.top=y;
+                if(y>s_dm1ModernCursor.bottom)s_dm1ModernCursor.bottom=y;
+            }
+        }
+    }
     {
         int y;
         for (y = 0; y < REDMCSB_F0702_POINTER_HEIGHT_PC34; ++y) {
@@ -85814,11 +87980,55 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                     dstY < 0 || dstY >= framebufferHeight) {
                     continue;
                 }
+                if(s_dm1ModernCursor.owner==state){
+                    int at=y*18+x;
+                    s_dm1ModernCursor.before[at]=framebuffer[dstY*framebufferWidth+dstX];
+                    s_dm1ModernCursor.after[at]=(unsigned char)(pixel & M11_FB_INDEX_MASK);
+                    s_dm1ModernCursor.written[at]=1;
+                }
                 framebuffer[dstY * framebufferWidth + dstX] =
                     (unsigned char)(pixel & M11_FB_INDEX_MASK);
             }
         }
     }
+}
+
+/* Restore only an intact, current F0702 writer. Later overlays retain the
+ * native cursor when they touch its pixels. The caller owns the output page. */
+int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
+    const uint8_t *indexed,uint8_t *restored,int *left,int *top,int *width,int *height,
+    unsigned *type,unsigned *subtype)
+{
+    if(!state||!indexed||!restored||!left||!top||!width||!height||!type||!subtype||
+       M11_GameView_Dm1SourcePointerHidden(state)||
+       s_dm1ModernCursor.owner!=state||s_dm1ModernCursor.tick!=state->world.gameTick||
+       !state->pointerPositionKnown||s_dm1ModernCursor.x!=state->pointerX-8||
+       s_dm1ModernCursor.y!=state->pointerY-8||
+       s_dm1ModernCursor.thing!=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)||
+       !state->world.things||s_dm1ModernCursor.right<=s_dm1ModernCursor.left||
+       s_dm1ModernCursor.bottom<=s_dm1ModernCursor.top)return 0;
+    int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,s_dm1ModernCursor.thing);
+    if(sub<0||sub!=s_dm1ModernCursor.subtype||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       !m11_dm1_english_input_identity(state)||
+       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state)!=s_dm1ModernCursor.icon||
+       dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
+           s_dm1ModernCursor.thing,state->world.party.direction)!=s_dm1ModernCursor.icon)return 0;
+    for(int y=0;y<18;y++)for(int x=0;x<18;x++){
+        int at=y*18+x,dx=s_dm1ModernCursor.x+x,dy=s_dm1ModernCursor.y+y;
+        if(s_dm1ModernCursor.written[at] && indexed[dy*320+dx]!=s_dm1ModernCursor.after[at])return 0;
+    }
+    memcpy(restored,indexed,320u*200u);
+    for(int y=0;y<18;y++)for(int x=0;x<18;x++){
+        int at=y*18+x,dx=s_dm1ModernCursor.x+x,dy=s_dm1ModernCursor.y+y;
+        if(s_dm1ModernCursor.written[at])restored[dy*320+dx]=s_dm1ModernCursor.before[at];
+    }
+    *left=s_dm1ModernCursor.x+s_dm1ModernCursor.left;
+    *top=s_dm1ModernCursor.y+s_dm1ModernCursor.top;
+    *width=s_dm1ModernCursor.right-s_dm1ModernCursor.left+1;
+    *height=s_dm1ModernCursor.bottom-s_dm1ModernCursor.top+1;
+    *type=THING_GET_TYPE(s_dm1ModernCursor.thing);*subtype=(unsigned)sub;
+    return 1;
 }
 
 static int m11_v1_inventory_slot_icon_index_for_thing(const M11_GameViewState* state,
@@ -86163,6 +88373,11 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     if (!state || !state->v1EyePressActive) return 0;
     state->v1EyePressActive = 0;
     state->dm1EyeLookingIcon=0;
+    if (m11_dm1_english_input_identity(state)) {
+        /* PANEL.C F0353:2178 blits C202 only after an actual eye release.
+         * Preserve C017's embedded eye before the first press. */
+        state->dm1EyeLookingIcon = M11_CSB_NATIVE_EYE_RELEASED;
+    }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile) {
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
         if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -86178,6 +88393,14 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     int restored = m11_restore_v1_inventory_panel(state);
     /* PANEL.C F0353:2185-2190 clears G2016 for G0423 only when
      * G4055 is empty, after the normal panel has been restored. */
+    if (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
+        int owner = m11_inventory_champion_index(state);
+        if (owner >= 0 && owner < state->world.party.championCount &&
+            owner < CHAMPION_MAX_PARTY)
+            memset(state->world.skillRecentlyUpgraded[owner], 0,
+                   sizeof(state->world.skillRecentlyUpgraded[owner]));
+    }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile &&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
@@ -86928,7 +89151,8 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                                M11_VIEWPORT_X + panelX, M11_VIEWPORT_Y + panelY,
                                materialReceipt.panelTransparentColor);
 
-    skillY = panelY + 6;
+    /* PANEL.C F0351:2020-2060 starts skill text at the C557 zone origin. */
+    skillY = panelY + 2;
     for (i = 0; i < CHAMPION_SKILL_COUNT; ++i) {
         unsigned int level = (unsigned int)champ->skillLevels[i];
         const char* levelName = m11_dm1_v1_skill_level_name_pc34(level);
@@ -86944,7 +89168,10 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + panelX + 28,
                                   M11_VIEWPORT_Y + skillY,
-                                  line, M11_COLOR_SILVER);
+                                  line,
+                                  state->world.skillRecentlyUpgraded[
+                                      m11_inventory_champion_index(state)][i]
+                                      ? M11_COLOR_LIGHT_GREEN : M11_COLOR_SILVER);
         skillY += DM1_PANEL_TEXT_LINE_HEIGHT;
     }
 
@@ -88141,6 +90368,10 @@ static int m11_draw_dm_action_icon_cells(const M11_GameViewState* state,
         innerW = iconReceipt.inner_rect.w;
         innerH = iconReceipt.inner_rect.h;
 
+        /* PC34 C093 is one row below the S20 direct box used by F0386.
+         * The original DOS C201 icon begins at screen y=96. */
+        if (m11_dm1_english_input_identity(state)) innerY = 96;
+
         /* ACTIDRAW.C F0386:235,280-288 uses C089+slot for fill/hatch
          * and C093+slot for the centered icon. JDM C088 is20x62,
          * not EDM's20x35; COORD.C:2177 centers in that larger parent.
@@ -88630,6 +90861,10 @@ static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
                 championSlot, handIndex, &iconRect)) {
             iconX = iconRect.x;
             iconY = iconRect.y;
+        }
+        if (m11_csb_atari_st_damage_owned(state)) {
+            --iconX;
+            --iconY;
         }
         (void)m11_draw_dm_object_icon_index(
             state, framebuffer, framebufferWidth, framebufferHeight,
@@ -90789,9 +93024,17 @@ static void m11_draw_v1_movement_arrows(const M11_GameViewState* state,
      * hatch/cyan keyboard cue below is an M11 affordance, not a CSBWin or
      * ReDMCSB framebuffer operation; CSB therefore keeps C013 unchanged
      * until a source-owned pressed-arrow state is available. */
-    if (drewMovementPanel && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+    if (drewMovementPanel && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+        !(state->inventoryPanelActive && m11_dm1_english_input_identity(state))) {
         m11_draw_v1_movement_arrow_visual_feedback(
             state, framebuffer, framebufferWidth, framebufferHeight);
+    }
+    if (drewMovementPanel && state->inventoryPanelActive &&
+        m11_dm1_english_input_identity(state)) {
+        /* ReDMCSB PANEL.C F0355:2367-2384 hatches C009 when opening
+         * inventory; VIDEODRV.C F8155 preserves odd checker pixels. */
+        m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                       arrowX, arrowY, arrowW, arrowH, M11_COLOR_BLACK, 0);
     }
 }
 
@@ -91088,10 +93331,17 @@ static int m11_draw_v1_spell_area_overlay_with_mirror(
                 framebufferWidth, framebufferHeight, 235 + 14 * caster,
                 42, bounded, 0, 0, 4);
         } else if (m11_dm1_pc34_hud_font_is_source_bound(state)) {
-            for (i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i) {
+            char displayedName[CHAMPION_NAME_LENGTH + 1];
+            /* F0393/F0650 print the terminated name. Imported PC34 names
+             * may be space padded; painting those cells adds cyan beyond
+             * the original last glyph. */
+            m11_format_champion_name(name, displayedName,
+                                     sizeof(displayedName));
+            for (i = 0; displayedName[i]; ++i) {
                 (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
                     g_activeOriginalFont, framebuffer, framebufferWidth,
-                    framebufferHeight, 235 + 14 * caster + 6 * i, 48 + spellYOffset, name[i],
+                    framebufferHeight, 235 + 14 * caster + 6 * i, 48 + spellYOffset,
+                    (unsigned char)displayedName[i],
                     0, DM1_V1_CPSAO_COLOR_CYAN_PC34,
                     0, 0, framebufferWidth, framebufferHeight);
             }
@@ -91909,6 +94159,15 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
         m11_draw_dm1_front_wall_inscription_material(
             state, &viewportReceipt.frontMaterial, framebuffer,
             framebufferWidth, framebufferHeight);
+        if (s_m11_dm1_inscription_host_presentation_receipt.valid) {
+            int index = m11_dm1_note_viewport_inscription_draw(
+                state, frontCell.mapX, frontCell.mapY,
+                s_m11_dm1_inscription_host_presentation_receipt.textStringIndex,
+                12);
+            if (index >= 0)
+                s_m11_dm1_viewport_inscription_draw_frame_receipt
+                    .entries[index].materialAvailable = 1;
+        }
         if (trace && s_m11_dm1_inscription_host_presentation_receipt.valid) {
             unsigned int afterFNV1a = m11_framebuffer_rect_fnv1a(
                 framebuffer, framebufferWidth, framebufferHeight,
@@ -92143,6 +94402,41 @@ typedef struct M11_Dm1F0128DispatchContext {
     int thievesEyeRestoreStepCount;
     int d0SideThingFieldStepCount;
 } M11_Dm1F0128DispatchContext;
+
+/* ReDMCSB DUNVIEW.C F0124:7875,7907-7910,7937 runs F0115 after
+ * the panel even while it moves. F0115:5244-5247 defers a single
+ * centred creature to this second pass. The closed lane still blocks
+ * the squares behind it. Only replay this occupant, never that lane. */
+static void m11_dm1_draw_quarter_door_occupant(const M11_Dm1F0128DispatchContext *dispatch)
+{
+    const M11_GameViewState *state = dispatch->state;
+    const M11_ViewportCell *cell = &dispatch->cells[0][1];
+    const M11_ViewRect *rect = &dispatch->frames[1];
+    DM1_CreatureDrawPlacement placement;
+    unsigned cells;
+    if (!cell->valid || cell->elementType != DUNGEON_ELEMENT_DOOR ||
+        cell->doorState != 1 || !cell->hasDoorThing || !cell->doorVertical ||
+        cell->creatureGroupCount != 1 || cell->creatureCountsPerGroup[0] != 1 ||
+        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_floor_layout_active(state) ||
+        !state->world.things || !state->world.things->groups ||
+        state->world.creatureAICount < 0 ||
+        state->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY) return;
+    unsigned short thing = cell->creatureGroupThings[0];
+    int group = THING_GET_INDEX(thing);
+    if (THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
+        group >= state->world.things->groupCount ||
+        !state->world.things->groups[group].health[0] ||
+        !dm1_v1_dungeon_get_group_cells_f0145_pc34(state->world.things,
+            state->world.creatureAI, state->world.creatureAICount,
+            state->world.partyMapIndex, state->world.party.mapIndex, group, &cells) ||
+        cells != 0xffu ||
+        !dm1_creature_center_draw_placement(cell->creatureTypes[0], 0,
+            rect->x, rect->y, rect->w, rect->h, 1, 0, 1, 0, &placement)) return;
+    (void)m11_draw_creature_sprite_source_anchored(state, dispatch->framebuffer,
+        dispatch->framebufferWidth, dispatch->framebufferHeight, &placement,
+        cell->creatureTypes[0], cell->creatureDirections[0], thing,
+        state->world.party.mapIndex, cell->mapX, cell->mapY, 0);
+}
 
 enum {
     M11_DM1_F0128_EXECUTE_ADMISSION_ONLY = 0,
@@ -92534,6 +94828,9 @@ static void m11_dm1_f0128_execute_source_step(
                         &dispatch->frames[squareDepth + 1],
                         &dispatch->cells[squareDepth][1], squareDepth,
                         step->cellOrderWord);
+                } else if (!squareDepth && step->op == DM1_V1_F0128_STEP_F0115_DOOR_PASS2 &&
+                           step->cellOrderWord == DM1_V1_F0128_ORDER_DOORPASS2_FRONTLEFT_FRONTRIGHT) {
+                    m11_dm1_draw_quarter_door_occupant(dispatch);
                 }
             } else if (relSide == -1 || relSide == 1) {
                 m11_draw_dm1_side_contents_at_depth(
@@ -92781,6 +95078,34 @@ static int m11_dm1_f0128_dispatch_raster_phase(
             m11_dm1_f0128_execute_source_step, &dispatch, &rejectedStep) ||
         rejectedStep != -1 || dispatch.executeCount != plan->stepCount) {
         return 0;
+    }
+    if (s_m11_dm1_creature_overdraw_audit_enabled &&
+        s_m11_dm1_creature_post_blit.owner == state &&
+        s_m11_dm1_creature_host_presentation_receipt.valid &&
+        s_m11_dm1_creature_overdraw_stage_count < 64u) {
+        const M11_Dm1CreatureHostPresentationReceipt* creature =
+            &s_m11_dm1_creature_host_presentation_receipt;
+        unsigned int changed = 0;
+        unsigned int y, x;
+        const unsigned int width = s_m11_dm1_creature_post_blit.width;
+        const unsigned int height = s_m11_dm1_creature_post_blit.height;
+        for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+            size_t local = (size_t)y * width + x;
+            size_t target = (size_t)(creature->destinationY + (int)y) *
+                (size_t)framebufferWidth + (size_t)(creature->destinationX + (int)x);
+            if (s_m11_dm1_creature_projected.indexed[local] != 255u &&
+                framebuffer[target] != s_m11_dm1_creature_post_blit.indexed[local])
+                ++changed;
+        }
+        if (changed != s_m11_dm1_creature_overdraw_last_changed) {
+            M11_Dm1CreatureOverdrawStage* stage =
+                &s_m11_dm1_creature_overdraw_stages[
+                    s_m11_dm1_creature_overdraw_stage_count++];
+            stage->phase = executionPhase;
+            stage->square = targetSquare;
+            stage->changedOpaquePixels = changed;
+            s_m11_dm1_creature_overdraw_last_changed = changed;
+        }
     }
     if (executionPhase == M11_DM1_F0128_EXECUTE_D0C_THINGS) {
         s_m11_dm1_f0128_per_square_scheduler_receipt
@@ -93092,6 +95417,15 @@ static void m11_draw_viewport(M11_GameViewState* state,
         m11_dm1_f0128_dispatch_live_view_plan(state, &dm1F0128Plan);
     s_m11_dm1_f0128_per_square_scheduler_receipt.sourcePlanDispatched =
         dm1F0128PlanDispatched ? 1 : 0;
+    if (dm1F0128PlanDispatched) {
+        M11_Dm1WallSensorDrawFrameReceipt* sensorFrame =
+            &s_m11_dm1_wall_sensor_draw_frame_receipt;
+        sensorFrame->valid = 1;
+        sensorFrame->mapIndex = state->world.party.mapIndex;
+        sensorFrame->partyX = state->world.party.mapX;
+        sensorFrame->partyY = state->world.party.mapY;
+        sensorFrame->direction = state->world.party.direction;
+    }
     s_m11_dm1_f0128_per_square_scheduler_receipt.sourcePlanExecutedStepCount =
         dm1F0128PlanDispatched ? dm1F0128Plan.stepCount : 0;
 
@@ -93665,6 +95999,18 @@ static void m11_draw_viewport(M11_GameViewState* state,
         }
     }
 skip_debug_legacy_texture_tiling:
+
+    if (s_m11_dm1_media009_floor_item_projected.owner == state) {
+        s_m11_dm1_media009_floor_item_projected.transport.afterF0128SameCount =
+            m11_dm1_media009_item_same_count(
+                framebuffer, framebufferWidth, framebufferHeight, 0);
+        s_m11_dm1_media009_floor_item_projected.transport.afterF0128Valid = 1;
+    }
+
+    /* Compare the completed source F0128 pixels before F0097 palette
+     * transport. Equal values are possible survivors, not ownership proof. */
+    m11_dm1_wall_sensor_final_probe_finish(
+        framebuffer, framebufferWidth, framebufferHeight);
 
     /* ReDMCSB source lock: F0337 selects one G0304 dungeon-view
      * palette index, and DRAWVIEW applies that palette to the whole
@@ -94292,6 +96638,11 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
     }
     if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
         state->csbGameFrozen = !state->csbGameFrozen;
+        /* ReDMCSB STARTUP2.C F0456:383 sets the candidate arrow when
+         * disabling menus; F0457:425 calls F0069 to select the pointer
+         * again after C148 unfreezes. */
+        if (!state->csbGameFrozen && state->candidateMirrorPanelActive)
+            state->csbAtariCandidatePointerReenabled = 1;
         /* STARTUP2.C F0456 closes the Atari inventory chest before
          * COMMAND.C C147 clears the viewport. F0457 redraws the inventory
          * through F0355/F0347 on C148, reopening only the action-hand chest.
@@ -96109,7 +98460,10 @@ static int m11_draw_dm1_v1_top_row_receipt(
                                 (void)m11_draw_dm_object_icon_index(
                                     state, framebuffer, framebufferWidth,
                                     framebufferHeight, iconIndex,
-                                    iconRect.x, iconRect.y, 0);
+                                    /* F0291 F0038 overlays C020 at C211's
+                                     * 16x16 origin, one pixel inside the
+                                     * expanded C033 frame. */
+                                    iconRect.x - 1, iconRect.y - 1, 0);
                             }
                         }
                     }
@@ -96179,6 +98533,30 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 m11_clear_dm1_v1_top_row_receipt_zones(
                     state, framebuffer, framebufferWidth, framebufferHeight);
                 return 0;
+        }
+    }
+
+    if (m11_dm1_english_input_identity(state)) {
+        /* ReDMCSB CHAMDRAW.C F0292:810-812 calls PANEL.C F0354:2195-2236
+         * after clearing the selected status box. C175+n is at
+         * (championIndex * 69 + 7, 0), outside the inventory viewport. */
+        const int selected = state->candidateMirrorPanelActive
+            ? state->candidateMirrorPartyIndex
+            : state->inventoryPanelActive
+                ? m11_inventory_champion_index(state) : -1;
+        if (selected >= 0 && selected < state->world.party.championCount &&
+            selected < CHAMPION_MAX_PARTY &&
+            state->world.party.champions[selected].present &&
+            state->world.party.champions[selected].hp.current > 0) {
+            /* CHAMDRAW.C F0292:771-812 fills C151+selected with C12 before
+             * F0354 paints M516's portrait. The status bars to its right
+             * are already composed by the top-row receipt above. */
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          selected * 69, 0, 43, 29, M11_COLOR_DARK_GRAY);
+            (void)m11_draw_saved_champion_portrait_pc34(
+                &state->world.party.champions[selected], framebuffer,
+                framebufferWidth, framebufferHeight,
+                DM1_ChampionPanel_PortraitScreenX(selected), 0);
         }
     }
 
@@ -96815,6 +99193,15 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                 readyY = readyRect.y;
                 actionX = actionRect.x;
                 actionY = actionRect.y;
+                if (m11_csb_atari_st_damage_owned(state)) {
+                    /* CHAMDRAW.C F0291 uses Atari G0030 slot coordinates
+                     * (4,10)/(24,10) as icon origins and places the
+                     * 18x18 C033 frame one pixel above and left. */
+                    --readyX;
+                    --readyY;
+                    --actionX;
+                    --actionY;
+                }
                 (void)m11_draw_v1_status_hand_slot(
                     state, champ, framebuffer, framebufferWidth, framebufferHeight,
                     slot, 0, readyX, readyY);
@@ -98383,6 +100770,7 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
     char value[16];
     char load[24];
     int titleX;
+    int nameColor;
 
     if (!state || !champ || !framebuffer || !champ->present ||
         champ->hp.current == 0 ||
@@ -98392,13 +100780,19 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
 
     m11_format_champion_name(champ->name, name, sizeof(name));
     m11_format_champion_title(champ->title, title, sizeof(title));
-    /* CHAMDRAW.C F0292:841-875: F0052 name starts at (3,7); its title
-     * starts after six pixels per name cell plus the source's conditional
-     * separating cell. */
+    /* ReDMCSB CHAMDRAW.C F0292:847-850 (I34E/I34M) selects C11
+     * for the leader's inventory name/title and C09 for other champions. */
+    nameColor = state->world.party.activeChampionIndex >= 0 &&
+        state->world.party.activeChampionIndex < CHAMPION_MAX_PARTY &&
+        champ == &state->world.party.champions[
+            state->world.party.activeChampionIndex] ?
+        M11_COLOR_YELLOW : M11_COLOR_ORANGE;
+    /* CHAMDRAW.C F0292:841-875 uses the C553 name zone for PC34. Its
+     * glyphs start at viewport row 3 in the original DOS C040 capture. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 3, M11_VIEWPORT_Y + 7,
-                              name, M11_COLOR_SILVER);
+                              M11_VIEWPORT_X + 3, M11_VIEWPORT_Y + 3,
+                              name, nameColor);
     titleX = 3 + (int)strlen(name) * DM1_PANEL_TEXT_CHAR_WIDTH;
     if (title[0] != '\0') {
         if (title[0] != ',' && title[0] != ';' && title[0] != '-') {
@@ -98407,8 +100801,8 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + titleX,
-                                  M11_VIEWPORT_Y + 7, title,
-                                  M11_COLOR_SILVER);
+                                  M11_VIEWPORT_Y + 3, title,
+                                  nameColor);
     }
 
     /* PANEL.C F0355:2397-2414.  These remain presented strings so a
@@ -98416,41 +100810,42 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
      * without changing the original geometry or original glyph source. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 116,
+                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 112,
                               m11_translate_for_state(state, "HEALTH"),
                               M11_COLOR_SILVER);
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 124,
+                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 120,
                               m11_translate_for_state(state, "STAMINA"),
                               M11_COLOR_SILVER);
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 132,
+                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 128,
                               m11_translate_for_state(state, "MANA"),
                               M11_COLOR_SILVER);
 
-    /* CHAMDRAW.C F0289/F0290: PC's direct F0052 positions are x=55 and
-     * y=116/124/132.  Stamina, unlike health and mana, is in tenths. */
+    /* CHAMDRAW.C F0289/F0290: PC34 text at x=55 uses baselines
+     * 116/124/132; the five-pixel glyphs begin four rows above them.
+     * Stamina, unlike health and mana, is in tenths. */
     if (m11_format_v1_inventory_status_value(
             state, DM1_STATUS_VALUE_HEALTH, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 116,
+                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 112,
                                   value, M11_COLOR_SILVER);
     }
     if (m11_format_v1_inventory_status_value(
             state, DM1_STATUS_VALUE_STAMINA, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 124,
+                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 120,
                                   value, M11_COLOR_SILVER);
     }
     if (m11_format_v1_inventory_status_value(
             state, DM1_STATUS_VALUE_MANA, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 132,
+                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 128,
                                   value, M11_COLOR_SILVER);
     }
     if (DM1_ChampionPanel_FormatLoadValue(champ->load, champ->maxLoad,
@@ -98459,14 +100854,104 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
             champ->load, champ->maxLoad);
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 104, M11_VIEWPORT_Y + 132,
+                                  M11_VIEWPORT_X + 104, M11_VIEWPORT_Y + 128,
                                   m11_translate_for_state(state, "LOAD "),
                                   loadColor);
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 148, M11_VIEWPORT_Y + 132,
+                                  M11_VIEWPORT_X + 148, M11_VIEWPORT_Y + 128,
                                   load, loadColor);
     }
+}
+
+/* F0291 and CHEST.C F0333 draw complete F0038 icons before overlays.
+ * Champion slots and chest contents use absolute screen coordinates. */
+typedef struct {
+    const M11_GameViewState *owner;
+    const struct ChampionState_Compat *champion;
+    unsigned short thing,chest;
+    unsigned long tick;
+    int icon, subtype, x, y;
+    uint8_t pixels[16*16];
+} M11Dm1SlotWrite;
+static M11Dm1SlotWrite s_dm1InventoryIcons[DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT];
+
+static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuffer,
+    int width,int height,int icon,int x,int y,int box,
+    const struct ChampionState_Compat *champion,unsigned short thing)
+{
+    if(!m11_draw_dm_object_icon_index(state,framebuffer,width,height,icon,x,y,0)||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->inventoryPanelActive||
+       !m11_dm1_english_input_identity(state)||state->candidateMirrorPanelActive||
+       width!=320||height!=200||x<0||x>304||y<0||y>184||
+       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       thing==THING_NONE||thing==THING_ENDOFLIST)return;
+    M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
+    draw->owner=state;
+    draw->tick=state->world.gameTick;
+    draw->champion=champion;
+    draw->thing=thing;
+    draw->chest=state->v1OpenChestThing;
+    draw->icon=icon;
+    draw->subtype=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+    draw->x=x;
+    draw->y=y;
+    for(int row=0;row<16;row++)
+        memcpy(draw->pixels+row*16,framebuffer+(y+row)*320+x,16);
+}
+
+int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
+    const uint8_t *indexed,int box,int *x,int *y,unsigned *type,unsigned *subtype)
+{
+    if(!state||!indexed||!x||!y||!type||!subtype||
+       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       state->candidateMirrorPanelActive||state->showDebugHUD||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       !m11_dm1_english_input_identity(state)||!state->world.things)return 0;
+    const M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
+    if(draw->owner!=state||draw->tick!=state->world.gameTick||
+       !state->inventoryPanelActive)return 0;
+    int owner=m11_inventory_champion_index(state);
+    if(owner<0||owner>=CHAMPION_MAX_PARTY||owner>=state->world.party.championCount)return 0;
+    const struct ChampionState_Compat *champ=&state->world.party.champions[owner];
+    if(champ!=draw->champion||!champ->present||!champ->hp.current)return 0;
+    unsigned short thing;
+    if(box<38){
+        int slot=dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(box);
+        if(slot<0||slot>=CHAMPION_SLOT_COUNT)return 0;
+        thing=champ->inventory[slot];
+        if(draw->icon!=m11_v1_inventory_slot_icon_index_for_thing(state,slot,thing))return 0;
+    }else{
+        /* F0333's visible G0425 array preserves holes until F0334.
+         * Accept only the normal action-hand chest, never pressing-eye. */
+        if(!state->v1OpenChestSlotsValid||state->v1OpenChestOpenedByEye||
+           state->dm1VisiblePanel!=M11_DM1_PANEL_CHEST||
+           draw->chest!=state->v1OpenChestSlotsOwner||
+           draw->chest!=champ->inventory[CHAMPION_SLOT_ACTION_HAND]||
+           draw->chest!=DM1_V1_M11Runtime_GetOpenChestThingPc34Compat(state)||
+           !m11_v1_open_chest_valid(state))return 0;
+        thing=state->v1OpenChestSlots[box-38];
+    }
+    if(thing==THING_NONE||thing==THING_ENDOFLIST||thing!=draw->thing)return 0;
+    int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+    if(sub<0||sub!=draw->subtype||
+       draw->icon!=dm1_v1_dungeon_get_object_icon_index_pc34(
+           state->world.things,thing,state->world.party.direction))return 0;
+    int left=draw->x,top=draw->y;
+    /* Also protect an object pointer whose pixels happen to match the icon. */
+    if(state->pointerPositionKnown && state->pointerX>=left-16 && state->pointerX<left+32 &&
+       state->pointerY>=top-16 && state->pointerY<top+32)return 0;
+    for(int row=0;row<16;row++)
+        if(memcmp(indexed+(top+row)*320+left,draw->pixels+row*16,16))return 0;
+    *x=left;*y=top;*type=THING_GET_TYPE(thing);*subtype=(unsigned)sub;
+    return 1;
+}
+
+int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,
+    const uint8_t *indexed,int slot,int *x,int *y,unsigned *type,unsigned *subtype)
+{
+    int box=dm1_v1_inventory_source_slot_box_for_champion_slot_pc34(slot);
+    return box>=8&&M11_GameView_Dm1ModernSlotBoxIcon(state,indexed,box,x,y,type,subtype);
 }
 
 static void m11_draw_inventory_panel(const M11_GameViewState* state,
@@ -98520,7 +101005,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     isDead = 0;
     const int showCandidatePanel=state->candidateMirrorPanelActive &&
         (!state->dm1VisiblePanel || state->dm1VisiblePanel==M11_DM1_PANEL_CANDIDATE);
-    if (!showCandidatePanel) {
+    {
         const int owner=state->candidateMirrorPanelActive ?
             state->candidateMirrorPartyIndex : m11_inventory_champion_index(state);
         if(owner<0||owner>=state->world.party.championCount||owner>=CHAMPION_MAX_PARTY)return;
@@ -98574,57 +101059,37 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     }
 
     if (!state->showDebugHUD && m11_dm1_english_input_identity(state)) {
+        /* PANEL.C F0355:2391-2393 clears C568 unless the original DOS
+         * -M option enables G2106_ShowMusicState. That switch is separate
+         * from audio playback; PC34 places C568 at viewport (168,3). */
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 168, M11_VIEWPORT_Y + 3, 9, 9, 12);
+    }
+
+    if (!state->showDebugHUD && showCandidatePanel &&
+        m11_dm1_english_input_identity(state)) {
+        /* ReDMCSB PANEL.C F0355:2381-2384 and BLITFILL.C F0734:475-482
+         * clear these three C017 controls to C12 before slot drawing. */
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 179, M11_VIEWPORT_Y + 2, 11, 11, 12);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 190, M11_VIEWPORT_Y + 2, 19, 11, 12);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 209, M11_VIEWPORT_Y + 2, 11, 11, 12);
+    }
+
+    if (!state->showDebugHUD && !showCandidatePanel &&
+        state->dm1EyeLookingIcon != 0 &&
+        m11_dm1_english_input_identity(state)) {
         /* PANEL.C F0352:2151 writes C203 after Delay(8); F0353:2178
-         * restores C202. C546 is viewport-local (12,13), not C019. */
+         * restores C202. F0355's C017 retains its embedded eye until
+         * that release event. C546 is viewport-local (12,13). */
         (void)m11_draw_dm_object_icon_index(state,framebuffer,
             framebufferWidth,framebufferHeight,
-            state->dm1EyeLookingIcon ? 203 : 202,
+            state->dm1EyeLookingIcon == M11_CSB_NATIVE_EYE_RELEASED ? 202 : 203,
             M11_VIEWPORT_X+12,M11_VIEWPORT_Y+13,0);
     }
 
-    /* F0345 changes only current G0424. Overlay panels retain the
-     * ordinary C017/slot/portrait body and G2008's candidate command owner. */
-    if (!state->showDebugHUD && showCandidatePanel) {
-        int zx = 0, zy = 0, zw = 0, zh = 0;
-        int drewPanel = 0;
-        {
-            DM1_V1_LayoutZoneRectPc34 panelRect =
-                dm1_v1_inventory_panel_rect_pc34();
-            zx = panelRect.x;
-            zy = panelRect.y;
-            zw = panelRect.w;
-            zh = panelRect.h;
-        }
-        if (dm1_v1_inventory_panel_zone_id_pc34() && state->assetsAvailable) {
-            const M11_AssetSlot* rrPanel = M11_AssetLoader_Load(
-                (M11_AssetLoader*)&state->assetLoader,
-                (unsigned int)(state->candidateMirrorRenameActive
-                    ? M11_GFX_PANEL_RENAME_CHAMPION
-                    : M11_GFX_PANEL_RESURRECT_REINCARNATE));
-            if (rrPanel && rrPanel->loaded && rrPanel->pixels &&
-                rrPanel->width == zw && rrPanel->height == zh) {
-                M11_AssetLoader_Blit(rrPanel, framebuffer, framebufferWidth,
-                                     framebufferHeight,
-                                     M11_VIEWPORT_X + zx,
-                                     M11_VIEWPORT_Y + zy, 6);
-                drewPanel = 1;
-            }
-        }
-        /* ReDMCSB REVIVE.C F0281 draws C027 and F0282 draws C040. These
-         * are original GRAPHICS.DAT panels, not host UI layouts: when the
-         * exact panel cannot be loaded, keep the already-cleared C017
-         * viewport and fail closed. Do not replace it with host art/text. */
-        if (!drewPanel) {
-            return;
-        }
-        if (state->candidateMirrorRenameActive) {
-            /* C027 alone is valid when M653 cannot be proven.  Do not use
-             * host text or guessed coordinates as a substitute. */
-            (void)m11_draw_dm1_hoc_rename_pc34_text(
-                state, framebuffer, framebufferWidth, framebufferHeight);
-        }
-        return;
-    }
 
     if (state->showDebugHUD) {
         m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -98689,14 +101154,33 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
             unsigned short thingId = champ->inventory[slotIdx];
             int sourceSlotBox =
                 dm1_v1_inventory_source_slot_box_for_champion_slot_pc34(slotIdx);
+            int sourceSlotIndex = sourceSlotBox - 8;
+            int iconIndex;
             if (!sourceSlotBox) continue;
-            if (thingId != THING_NONE && thingId != THING_ENDOFLIST &&
-                state->assetsAvailable &&
-                (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
-                 state->world.things)) {
+            if (!state->assetsAvailable ||
+                (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+                 !state->world.things)) continue;
+            if (thingId == THING_NONE || thingId == THING_ENDOFLIST) {
+                /* CHAMDRAW.C F0291:594-614 indexes empty silhouettes by
+                 * original C507..C536 order, not the host slot enum. C204
+                 * is a flat C12 cell already supplied by C017. */
+                if (!m11_dm1_english_input_identity(state)) continue;
+                if (sourceSlotIndex <= 5) {
+                    iconIndex = 212 + sourceSlotIndex * 2 +
+                        ((champ->wounds & (1u << sourceSlotIndex)) ? 1 : 0);
+                } else if (sourceSlotIndex >= 10 && sourceSlotIndex <= 13) {
+                    iconIndex = 208 + sourceSlotIndex - 10;
+                } else {
+                    continue;
+                }
+            } else {
+                iconIndex = m11_dm1_get_slot_box_icon_index(
+                    state, sourceSlotBox,
+                    m11_v1_inventory_slot_icon_index_for_thing(
+                        state, slotIdx, thingId));
+            }
+            {
                 DM1_V1_InventorySlotBoxZonePc34 zone;
-                int iconIndex = m11_v1_inventory_slot_icon_index_for_thing(
-                    state, slotIdx, thingId);
                 int zx = 0, zy = 0;
                 int f31_profile = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                     m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)
@@ -98708,26 +101192,61 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                      dm1_v1_inventory_source_slot_box_zone_pc34(
                          sourceSlotBox, &zone)) || f31_slot) {
                     if (!f31_slot) { zx = zone.x; zy = zone.y; }
-                    (void)m11_draw_dm_object_icon_index(
-                        state, framebuffer, framebufferWidth, framebufferHeight,
-                        m11_dm1_get_slot_box_icon_index(
-                            state, sourceSlotBox, iconIndex),
-                        M11_VIEWPORT_X + zx,
-                        M11_VIEWPORT_Y + zy,
-                        0);
+                    int x=M11_VIEWPORT_X+zx,y=M11_VIEWPORT_Y+zy;
+                    m11_draw_slot_icon(state,framebuffer,framebufferWidth,
+                        framebufferHeight,iconIndex,x,y,sourceSlotBox,champ,thingId);
                 }
             }
         }
-        /* PANEL.C F0355 calls CHAMDRAW.C F0292 after its F0291 slot loop.
-         * F0435 restored this exact 32x29 M516 bitmap from the save; it is
-         * not interchangeable with the C026 recruit atlas.  The order is
-         * observable because C509's box overlaps the portrait's lower edge.
-         * Leave the C017 inset untouched when no saved portrait is valid. */
-        (void)m11_draw_saved_champion_portrait_pc34(
-            champ, framebuffer, framebufferWidth, framebufferHeight,
-            M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 4);
+        /* ReDMCSB PANEL.C F0354:2195-2236 and CHAMDRAW.C F0292:811
+         * draw M516's portrait in the top status box, not in C017. */
         m11_draw_dm1_v1_inventory_state_overlay(
             state, champ, framebuffer, framebufferWidth, framebufferHeight);
+        /* PANEL.C F0355:2427-2434 draws slots, then CHAMDRAW.C F0292
+         * draws the candidate body and F0347 overlays C040. */
+        if (!state->showDebugHUD && showCandidatePanel) {
+            int zx = 0, zy = 0, zw = 0, zh = 0;
+            int drewPanel = 0;
+            {
+                DM1_V1_LayoutZoneRectPc34 panelRect =
+                    dm1_v1_inventory_panel_rect_pc34();
+                zx = panelRect.x;
+                zy = panelRect.y;
+                zw = panelRect.w;
+                zh = panelRect.h;
+            }
+            if (dm1_v1_inventory_panel_zone_id_pc34() && state->assetsAvailable) {
+                const M11_AssetSlot* rrPanel = M11_AssetLoader_Load(
+                    (M11_AssetLoader*)&state->assetLoader,
+                    (unsigned int)(state->candidateMirrorRenameActive
+                        ? M11_GFX_PANEL_RENAME_CHAMPION
+                        : M11_GFX_PANEL_RESURRECT_REINCARNATE));
+                if (rrPanel && rrPanel->loaded && rrPanel->pixels &&
+                    rrPanel->width == zw && rrPanel->height == zh) {
+                    M11_AssetLoader_Blit(rrPanel, framebuffer, framebufferWidth,
+                                         framebufferHeight,
+                                         M11_VIEWPORT_X + zx,
+                                         M11_VIEWPORT_Y + zy, 6);
+                    drewPanel = 1;
+                }
+            }
+            /* ReDMCSB PANEL.C F0346:1619-1636 draws C040. C027 is used
+             * during the F0281 rename path. These
+             * are original GRAPHICS.DAT panels, not host UI layouts: when the
+             * exact panel cannot be loaded, keep the already-cleared C017
+             * viewport and fail closed. Do not replace it with host art/text. */
+            if (!drewPanel) {
+                return;
+            }
+            if (state->candidateMirrorRenameActive) {
+                /* C027 alone is valid when M653 cannot be proven.  Do not use
+                 * host text or guessed coordinates as a substitute. */
+                (void)m11_draw_dm1_hoc_rename_pc34_text(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
+            }
+            return;
+        }
+
         if (DM1_V1_M11Runtime_GetOpenChestThingPc34Compat(state) != THING_NONE) {
             unsigned short chestSlots[8];
             int chestOrdinal;
@@ -98792,11 +101311,12 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                      state->world.things)) {
                     int iconIndex = m11_object_icon_index_for_thing(
                         state, state->world.things, chestSlots[chestOrdinal]);
-                    (void)m11_draw_dm_object_icon_index(
+                    m11_draw_slot_icon(
                         state, framebuffer, framebufferWidth, framebufferHeight,
                         m11_dm1_get_slot_box_icon_index(
                             state, 38 + chestOrdinal, iconIndex),
-                        M11_VIEWPORT_X + zx, M11_VIEWPORT_Y + zy, 0);
+                        M11_VIEWPORT_X + zx, M11_VIEWPORT_Y + zy,
+                        38+chestOrdinal,champ,chestSlots[chestOrdinal]);
                 }
             }
             (void)m11_draw_v1_inventory_panel_arrow_or_eye(
@@ -100429,6 +102949,12 @@ static void m11_draw_dm2_eye_held_chest_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader);
 
+static int m11_dm2_eye_held_chest_present(void)
+{
+    uint16_t items[8];
+    return dm2_v1_runtime_get_eye_held_chest(NULL, items);
+}
+
 /* SKWINSPX skguidrw.cpp:4692-4699 draws the mouth at 0x221
  * before the eye at 0x222. Both are opaque CHARSHEET images. */
 static void m11_draw_dm2_inventory_glyph(
@@ -100787,7 +103313,7 @@ static int m11_draw_dm2_item_survey_image(
     if (!pixels) return 0;
     if (width <= 0 || height <= 0 ||
         (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
-         format != DM2_IMG_FMT_IMG9) ||
+         format != DM2_IMG_FMT_IMG9 && format != DM2_IMG_FMT_U8) ||
         !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
             loader, rect_number, width, height, &placement) ||
         placement.source_x < 0 || placement.source_y < 0 ||
@@ -100833,6 +103359,119 @@ static int m11_draw_dm2_item_survey_image(
     }
     dm2_v1_asset_free_pixels(pixels);
     return valid;
+}
+
+/* SKWINDOS/dm2byg.cpp:4409-4540 draws the menu picture in
+ * expanded rect 4, then V1.0 and the two source menu strings. */
+static int m11_dm2_dos_fatal_text_rect(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id, const char *text,
+    DM2_V1_InterfaceRect *rect)
+{
+    size_t length;
+    if (!profile || !text || !rect || !(length = strlen(text)) || length > 32u)
+        return 0;
+    return dm2_v1_boot_query_blit_rect_for_dimensions(
+        profile, rect_id, (int)length * 6, 5, rect);
+}
+
+static int m11_draw_dm2_dos_fatal_menu(
+    const M11_GameViewState *state, uint8_t *framebuffer, int width, int height)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceRect viewport;
+    uint8_t page[224 * 136];
+    const char *labels[3] = {"V1.0", state->dialogChoices[0],
+                                    state->dialogChoices[1]};
+    static const uint16_t rects[3] = {0x1c2u, 0x1ceu, 0x1cfu};
+    if (!loader || !dm2_v1_boot_interface_font_table(
+            (DM2_V1_BootProfile *)profile, &font, &font_hash) ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
+                                                     &viewport) ||
+        viewport.w != 224 || viewport.h != 136 || viewport.x < 0 ||
+        viewport.y < 0 || viewport.x + 224 > width ||
+        viewport.y + 136 > height)
+        return 0;
+    memset(page, 0, sizeof(page));
+    if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
+                                       0x1au, 0u, 0x10u, 4u, 0xffu)) {
+        /* SKW_0aaf_02f8's no-picture path fills the viewport, then
+         * insets it by ten pixels. SKW_0aaf_01db clears each choice. */
+        m11_fill_rect(page, 224, 136, 0, 0, 224, 136,
+                      palette.palette16[1]);
+        m11_fill_rect(page, 224, 136, 10, 10, 204, 116, palette.palette16[5]);
+        for (int i = 0; i < 2; ++i) {
+            DM2_V1_BootExpandedRectReceipt box;
+            if (dm2_v1_boot_query_expanded_rect_receipt(profile,
+                    (uint16_t)(0x1c8u + i), &box) && box.valid)
+                m11_fill_rect(page, 224, 136, box.rect.x, box.rect.y,
+                              box.rect.w, box.rect.h, palette.palette16[0]);
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        DM2_V1_InterfaceRect rect;
+        if (!m11_dm2_dos_fatal_text_rect(profile, rects[i], labels[i], &rect))
+            return 0;
+        m11_draw_dm2_panel_string(page, 224, 136, font,
+            palette.palette16, rect.x, rect.y + rect.h - 1, labels[i],
+            i == 0 ? 12 : 11);
+    }
+    for (int y = 0; y < 136; ++y)
+        memcpy(framebuffer + (viewport.y + y) * width + viewport.x,
+               page + y * 224, 224u);
+    return 1;
+}
+
+/* SKWINDOS/dm2byh.cpp:4659-4719 draws the settings over the current
+ * page. Keep GDAT text, RAW4 placement and the two selected images together. */
+static void m11_draw_dm2_dos_sound_dialog(
+    const M11_GameViewState *state, uint8_t *framebuffer, int width, int height)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0;
+    DM2_V1_InterfacePalette palette;
+    uint8_t modes[2];
+    if (!loader || !dm2_v1_runtime_get_sound_modes(&modes[0], &modes[1]) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                         &font, &font_hash) ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette))
+        return;
+    for (unsigned bank = 0; bank < 2; ++bank) {
+        for (int i = 8; i >= 0; --i) {
+            uint16_t rect = (uint16_t)(0x160u + bank * 0x11u + (unsigned)i);
+            uint16_t label = (uint16_t)(0x168u + bank * 0x11u + (unsigned)i);
+            DM2_V1_InterfaceRect anchor;
+            DM2_V1_GdatTextReceipt text;
+            char digit[2] = {(char)('0' + i), 0};
+            const char *caption = digit;
+            (void)m11_draw_dm2_item_survey_image(loader, framebuffer, width,
+                height, 0x1au, 0x87u, (uint8_t)(2 + (i == modes[bank])),
+                rect, 0xffu);
+            if (i == 0 && dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
+                    bank ? 0x3d : 0x29, &text) && text.accepted)
+                caption = text.text;
+            if (dm2_v1_boot_query_blit_rect_for_dimensions(profile, label, 1, 1,
+                                                           &anchor))
+                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                    palette.palette16, anchor.x, anchor.y + 4, caption, 11);
+        }
+        {
+            DM2_V1_InterfaceRect anchor;
+            DM2_V1_GdatTextReceipt text;
+            if (dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
+                    bank ? 0x3c : 0x28, &text) && text.accepted &&
+                dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)(0x15fu + bank * 0x11u), 1, 1, &anchor))
+                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                    palette.palette16, anchor.x, anchor.y + 4, text.text, 11);
+        }
+    }
 }
 
 static void m11_dm2_scroll_draw_static_pic(
@@ -101091,7 +103730,9 @@ static int m11_draw_dm2_dos_item_survey(
     if (!state || !framebuffer || !loader ||
         !(profile = (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR) ||
+         profile->platform != DM2_PLATFORM_PC_FR &&
+         !(m11_dm2_is_mac_profile(profile) &&
+           m11_dm2_eye_held_chest_present())) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                           &font, &font_hash) ||
         !font || !font_hash ||
@@ -101381,10 +104022,10 @@ static void m11_draw_dm2_inventory_name(
 /* SKWINSPX v5 skguidr5.cpp:4460-4489 redraws the CHARSHEET option
  * pictures after the background. Opening the sheet invalidates all five
  * options. v1e0288 suppresses name, disk and sleep during recruitment.
- * The normal mouse modes v1d26a0/2 default to 7/5, clearing bit 0x10.
- * Other option bits are set by uiinput.cpp case 13; their modal owners
- * and v1d26a0/2 settings are not yet bound. Eye hold is v1e0228 and
- * does not set any of these bits. */
+ * The default modes v1d26a0/2 are 7/5; the runtime restores them from
+ * SKSAVE w_28 and derives bit 0x10 when both are zero. Other option bits
+ * are set by uiinput.cpp case 13 and remain unbound. Eye hold is v1e0228
+ * and does not set any of these bits. */
 static void m11_draw_dm2_inventory_options(
     const M11_GameViewState *state, const DM2_V1_BootProfile *profile,
     const DM2_V1_AssetLoader *loader, uint8_t *framebuffer, int width, int height)
@@ -101398,16 +104039,17 @@ static void m11_draw_dm2_inventory_options(
         {0x0bu, 0x236u, 0x02u}
     };
     int event_hero, next_champion;
+    uint16_t active;
     if (!state || !profile || !loader || !framebuffer ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         dm2_v1_runtime_get_inventory_eye_champion_index() < 0 ||
         !dm2_v1_runtime_get_inventory_name_source_state(
-            &event_hero, &next_champion)) return;
+            &event_hero, &next_champion) ||
+        !dm2_v1_runtime_get_charsheet_option_mode_mask(&active)) return;
     (void)event_hero;
     for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
         DM2_V1_SkprojectCharsheetOptionIconReceipt icon;
-        const uint16_t active = 0u;
         if (next_champion != 0 && i >= 1u && i <= 3u) continue;
         if (!dm2_v1_skproject_draw_charsheet_option_icon(
                 options[i].entry, options[i].rect, options[i].mask,
@@ -101534,7 +104176,8 @@ static int m11_draw_dm2_source_inventory_panel(
         m11_draw_dm2_source_inventory_icons(state, framebuffer,
                                             framebuffer_width,
                                             framebuffer_height, loader);
-        if (is_dos && state->dm2State.inventoryEyeHeld) {
+        if ((is_dos || (is_mac && m11_dm2_eye_held_chest_present())) &&
+            state->dm2State.inventoryEyeHeld) {
             uint32_t held_item = dm2_v1_runtime_get_leader_hand_object();
             if (held_item == 0u || held_item == 0xffffu) {
                 (void)m11_draw_dm2_dos_skill_panel(
@@ -101544,12 +104187,13 @@ static int m11_draw_dm2_source_inventory_panel(
                 /* The source eye describes the live cursor-hand object.
                  * Keep unsupported item classes on the authenticated panel
                  * underlay rather than substituting food/water statistics. */
-                (void)m11_draw_dm2_dos_item_survey(
+                int survey_drawn = m11_draw_dm2_dos_item_survey(
                     state, framebuffer, framebuffer_width,
                     framebuffer_height, loader);
-                m11_draw_dm2_eye_held_chest_icons(
-                    state, framebuffer, framebuffer_width,
-                    framebuffer_height, loader);
+                if (is_dos || survey_drawn)
+                    m11_draw_dm2_eye_held_chest_icons(
+                        state, framebuffer, framebuffer_width,
+                        framebuffer_height, loader);
             }
         } else {
             (void)m11_draw_dm2_source_inventory_status(
@@ -101624,7 +104268,8 @@ static void m11_draw_dm2_source_inventory_icons(
     if (!profile ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR &&
-         !m11_dm2_is_amiga_profile(profile)) ||
+         !m11_dm2_is_amiga_profile(profile) &&
+         !m11_dm2_is_mac_profile(profile)) ||
         champion < 0 || champion >= 4) return;
 
     /* SKProject DRAW_ITEM_ICON (skguidrw.cpp:2445-2462) restores each
@@ -101726,7 +104371,11 @@ static void m11_draw_dm2_source_inventory_icons(
             loader, source.category, source.item_type, source.image_field,
             &width, &height, &format);
         if (!pixels || width <= 0 || height <= 0 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !((summary.metadata.bits_per_pixel == 4u &&
+               (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4)) ||
+              (m11_dm2_is_mac_profile(profile) &&
+               summary.metadata.bits_per_pixel == 8u &&
+               (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8))) ||
             !dm2_v1_boot_query_blit_rect_details(
                 profile, inventory_slot_rects[slot], width, height, &destination,
                 &source_x, &source_y) ||
@@ -101739,20 +104388,19 @@ static void m11_draw_dm2_source_inventory_icons(
             dm2_v1_asset_free_pixels(pixels);
             continue;
         }
-        for (int row = 0; row < destination.h; ++row) {
-            for (int column = 0; column < destination.w; ++column) {
-                const uint8_t index = pixels[
-                    (size_t)(source_y + row) * (size_t)width +
-                    (size_t)(source_x + column)];
-                if (index >= 16u) continue;
-                /* DRAW_STATIC_PIC(..., 0x0c) preserves palette entry 12. */
-                if (index == 0x0cu) continue;
-                framebuffer[(size_t)(destination.y + row) *
-                                (size_t)framebuffer_width +
-                            (size_t)(destination.x + column)] =
-                    summary.palette16[index];
-            }
+        {
+            DM2_V1_InventoryPanelHudSurface surface = {
+                framebuffer, framebuffer_width, framebuffer_height, framebuffer_width
+            };
+            DM2_V1_InventoryPanelHudBlit blit = {
+                inventory_slot_rects[slot], destination.x, destination.y,
+                (uint16_t)destination.w, (uint16_t)destination.h, 0x0cu
+            };
+            (void)dm2_v1_inventory_panel_blit_icon(
+                &surface, pixels, width, height, source_x, source_y, &blit,
+                summary.palette16, summary.metadata.bits_per_pixel);
         }
+
         dm2_v1_asset_free_pixels(pixels);
     }
 }
@@ -101803,7 +104451,11 @@ static void m11_draw_dm2_eye_held_chest_icons(
             &width, &height, &format);
         if (!pixels) continue;
         if (width <= 0 || height <= 0 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !((summary.metadata.bits_per_pixel == 4u &&
+               (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4)) ||
+              (m11_dm2_is_mac_profile(profile) &&
+               summary.metadata.bits_per_pixel == 8u &&
+               (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8))) ||
             !dm2_v1_boot_query_blit_rect_details(
                 profile, (uint16_t)(0x219u + slot), width, height,
                 &destination, &source_x, &source_y) ||
@@ -101816,16 +104468,19 @@ static void m11_draw_dm2_eye_held_chest_icons(
             dm2_v1_asset_free_pixels(pixels);
             continue;
         }
-        for (int row = 0; row < destination.h; ++row)
-            for (int column = 0; column < destination.w; ++column) {
-                uint8_t index = pixels[(size_t)(source_y + row) *
-                                       (size_t)width + (size_t)(source_x + column)];
-                if (index < 16u && index != 0x0cu)
-                    framebuffer[(size_t)(destination.y + row) *
-                                (size_t)framebuffer_width +
-                                (size_t)(destination.x + column)] =
-                        summary.palette16[index];
-            }
+        {
+            DM2_V1_InventoryPanelHudSurface surface = {
+                framebuffer, framebuffer_width, framebuffer_height, framebuffer_width
+            };
+            DM2_V1_InventoryPanelHudBlit blit = {
+                (uint16_t)(0x219u + slot), destination.x, destination.y,
+                (uint16_t)destination.w, (uint16_t)destination.h, 0x0cu
+            };
+            (void)dm2_v1_inventory_panel_blit_icon(
+                &surface, pixels, width, height, source_x, source_y, &blit,
+                summary.palette16, summary.metadata.bits_per_pixel);
+        }
+
         dm2_v1_asset_free_pixels(pixels);
     }
 }
@@ -102672,6 +105327,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     int avgFood = 0;
     int avgWater = 0;
     int retainDm2DosMveFrame = 0;
+    const char* creatureFinalIndexDiagnostic =
+        getenv("FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC");
     char champion[24];
     if (!framebuffer || framebufferWidth <= 0 || framebufferHeight <= 0) {
         return;
@@ -102694,6 +105351,16 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         s_m11_csb_rendered_floor_target_count = 0;
         memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
+        s_m11_dm1_floor_item_draw_count = 0;
+        s_m11_dm1_projectile_draws.owner = NULL;
+        s_m11_dm1_projectile_draws.count = 0;
+        s_m11_dm1_projectile_draws.used = 0;
+        s_m11_dm1_projectile_draws.overflow = 0;
+        s_m11_dm1_creature_draws.owner = NULL;
+        s_m11_dm1_creature_draws.count = 0;
+        s_m11_dm1_creature_draws.used = 0;
+        s_m11_dm1_creature_draws.overflow = 0;
+        s_m11_dm1_media009_floor_item_projected.owner = NULL;
         memset(&s_m11_dm1_alcove_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
         if (state->world.dungeon && state->world.dungeon->maps &&
@@ -102728,6 +105395,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
      * blit. Do not let a prior frame authorize a later projectile-only view. */
     memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
+    s_m11_dm1_floor_item_draw_count = 0;
+    s_m11_dm1_cross_lane_draw_sequence = 0;
+    s_m11_dm1_media009_floor_item_projected.owner = NULL;
     memset(s_m11_dm1_rendered_pile_targets, 0,
            sizeof(s_m11_dm1_rendered_pile_targets));
     s_m11_dm1_rendered_pile_target_count = 0;
@@ -102738,8 +105408,51 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
            sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
+    s_m11_dm1_creature_draws.owner = state;
+    s_m11_dm1_creature_draws.mapIndex = state->world.party.mapIndex;
+    s_m11_dm1_creature_draws.partyX = state->world.party.mapX;
+    s_m11_dm1_creature_draws.partyY = state->world.party.mapY;
+    s_m11_dm1_creature_draws.direction = state->world.party.direction;
+    s_m11_dm1_creature_draws.gameTick = state->world.gameTick;
+    s_m11_dm1_creature_draws.count = 0;
+    s_m11_dm1_creature_draws.used = 0;
+    s_m11_dm1_creature_draws.overflow = 0;
+    s_m11_dm1_creature_draws.finalReady = 0;
+    s_m11_dm1_creature_projected.owner = NULL;
+    s_m11_dm1_creature_post_blit.owner = NULL;
+    s_m11_dm1_creature_overdraw_audit_enabled =
+        getenv("FIRESTAFF_DM1_CREATURE_OVERDRAW_AUDIT") != NULL;
+    s_m11_dm1_creature_wall_writers.owner = NULL;
+    if ((getenv("FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC") &&
+         strcmp(getenv("FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC"), "1") == 0) ||
+        (getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL") &&
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL"), "1") == 0)) {
+        memset(s_m11_dm1_creature_wall_writers.pixels, 0,
+            sizeof(s_m11_dm1_creature_wall_writers.pixels));
+        s_m11_dm1_creature_wall_writers.owner = state;
+        s_m11_dm1_creature_wall_writers.mapIndex = state->world.party.mapIndex;
+        s_m11_dm1_creature_wall_writers.partyX = state->world.party.mapX;
+        s_m11_dm1_creature_wall_writers.partyY = state->world.party.mapY;
+        s_m11_dm1_creature_wall_writers.direction = state->world.party.direction;
+        s_m11_dm1_creature_wall_writers.gameTick = state->world.gameTick;
+    }
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
+    s_m11_dm1_projectile_draws.owner =
+        m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns
+            ? state : NULL;
+    s_m11_dm1_projectile_draws.mapIndex = state->world.party.mapIndex;
+    s_m11_dm1_projectile_draws.partyX = state->world.party.mapX;
+    s_m11_dm1_projectile_draws.partyY = state->world.party.mapY;
+    s_m11_dm1_projectile_draws.direction = state->world.party.direction;
+    s_m11_dm1_projectile_draws.gameTick = state->world.gameTick;
+    s_m11_dm1_projectile_draws.count = 0;
+    s_m11_dm1_projectile_draws.used = 0;
+    s_m11_dm1_projectile_draws.overflow = 0;
+    s_m11_dm1_projectile_projected.owner = NULL;
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_door_host_presentation_receipt));
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
@@ -103244,9 +105957,11 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             (void)m11_csb_present_atari_st_runtime_champion_panel(
                 csb_state, framebuffer, framebufferWidth, framebufferHeight);
             if (csb_state->originalFontAvailable && csb_state->csbBootProfile)
-                (void)m11_csb_draw_atari_st_message_area(&csb_state->originalFont,
+                (void)m11_csb_draw_atari_st_message_area_with_waits(
+                    &csb_state->originalFont,
                     &((const CSB_V1_BootProfile *)csb_state->csbBootProfile)->runtime,
-                    framebuffer, framebufferWidth);
+                    framebuffer, framebufferWidth,
+                    !csb_state->bootProbeFastForward);
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;
@@ -103672,6 +106387,21 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             return;
         }
 
+        if (dm2_v1_runtime_all_heroes_defeated()) {
+            /* SKW_END_GAME clears the screen before opening the DOS
+             * source menu. Keep the screen cleared if its assets are absent. */
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          0, 0, framebufferWidth, framebufferHeight,
+                          M11_COLOR_BLACK);
+            if (state->dm2DosFatalMenuActive == 1)
+                (void)m11_draw_dm2_dos_fatal_menu(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
+
         if (state->dm2World) {
             /* The mounted DM2 V1 profile already owns the exact G1 pose and
              * GDAT material transaction.  Do not let the optional V2
@@ -103781,6 +106511,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                                                    framebufferWidth,
                                                    framebufferHeight);
         }
+        if (state->dm2DosSoundDialogActive)
+            m11_draw_dm2_dos_sound_dialog(state, framebuffer,
+                                         framebufferWidth, framebufferHeight);
         m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                             framebufferHeight);
         g_drawState = NULL;
@@ -103867,6 +106600,18 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                   M11_VIEWPORT_X, M11_VIEWPORT_Y,
                   M11_VIEWPORT_W, M11_VIEWPORT_H, M11_COLOR_BLACK);
     m11_draw_viewport(state, framebuffer, framebufferWidth, framebufferHeight);
+    if (creatureFinalIndexDiagnostic &&
+        strcmp(creatureFinalIndexDiagnostic, "1") == 0 &&
+        s_m11_dm1_creature_draws.owner == state &&
+        !s_m11_dm1_creature_draws.overflow && framebufferWidth >= DM1_VIEWPORT_W &&
+        framebufferHeight >= M11_VIEWPORT_Y + DM1_VIEWPORT_H) {
+        for (unsigned int row = 0; row < DM1_VIEWPORT_H; ++row)
+            memcpy(s_m11_dm1_creature_draws.finalIndexed +
+                       row * DM1_VIEWPORT_W,
+                   framebuffer + (M11_VIEWPORT_Y + row) * framebufferWidth +
+                       M11_VIEWPORT_X, DM1_VIEWPORT_W);
+        s_m11_dm1_creature_draws.finalReady = 1;
+    }
     /* Consume only the completed F0115 floor-object material from this
      * non-HoC viewport pass. Missing or stale GRAPHICS.DAT never retains a
      * prior receipt and prevents final runtime capture for this frame. */
@@ -104292,6 +107037,20 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     }
     m11_draw_v1_movement_arrows(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
+    if (state->candidateMirrorPanelActive &&
+        m11_dm1_english_input_identity(state)) {
+        DM1_V1_SpellAreaRectPc34 spell =
+            dm1_v1_spell_area_source_box_rect_pc34();
+        DM1_V1_ActionAreaRectPc34 action =
+            dm1_v1_action_area_rect_pc34();
+        /* ReDMCSB REVIVE.C F0280:353 invokes STARTUP2.C F0456, which
+         * hatches C013 and C011 after drawing the first candidate's
+         * spell and action menus. VIDEODRV.C F8155 preserves odd pixels. */
+        m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                       spell.x, spell.y, spell.w, spell.h, M11_COLOR_BLACK, 0);
+        m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                       action.x, action.y, action.w, action.h, M11_COLOR_BLACK, 0);
+    }
     m11_draw_v1_message_area(state, framebuffer, framebufferWidth,
                              framebufferHeight);
 
@@ -104929,6 +107688,19 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     if(!m11_dm1_loss_material_bound(state,&end,&credits))return;
     if(state->endgameF0444PresentationPhase==3) {
         if(credits&&credits->loaded&&credits->pixels&&credits->width==320u&&credits->height==200u) {
+            /* I34E ENDGAME.C:653-657 selects G2098=6 after blacking the
+             * screen. VIDEODRV.C:41-80 G8147_CREDITS owns these VGA RGB6
+             * colors; G0019 is the separate Atari credits palette. F0444
+             * returns before the normal dungeon palette setup. */
+            static const uint8_t creditsRgb6[16][3] = {
+                {0,0,0}, {0,45,45}, {63,63,27}, {36,18,0},
+                {63,63,36}, {0,0,0}, {0,36,0}, {45,0,0},
+                {54,36,18}, {63,63,45}, {63,36,18}, {63,54,0},
+                {63,45,0}, {0,0,0}, {27,9,0}, {63,63,54}
+            };
+            uint8_t palette[256][3] = {{0}};
+            memcpy(palette, creditsRgb6, sizeof(creditsRgb6));
+            (void)M11_Render_SetIndexedPaletteRgb6(palette);
             M11_AssetLoader_Blit(credits,frame,width,height,0,0,-1);
             m11_enter_f0444_source_input_stage(state,M11_DM1_F0444_INPUT_CREDITS_WAIT);
         }
@@ -104942,10 +107714,12 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     m11_fill_rect(frame,width,height,0,0,width,height,M11_COLOR_BLACK);
     if(state->endgameF0444PresentationPhase==M11_DM1_LOSS_PENDING_DRAW && state->dm1MusicSourceBound)
         (void)M11_Audio_RequestSourceMusicTrack(&state->audioState,3);
-    /* ENDGAME.C:440-468: black, MUSIC3, then authentic C006 at120,95.
-     * Only the actual emitted raster can mint the pending-present marker. */
-    M11_AssetLoader_Blit(end,frame,width,height,120,95,-1);
-    for(int y=0;y<14;y++)if(memcmp(frame+(95+y)*width+120,end->pixels+y*80,80)) {
+    /* I34E ENDGAME.C:450 blits C006 to centered C005 zone. Only the
+     * actual emitted raster can mint the pending-present marker. */
+    DM1_V1_EndgameRectPc34 theEndRect;
+    if(!dm1_v1_endgame_the_end_rect_pc34(&theEndRect))return;
+    M11_AssetLoader_Blit(end,frame,width,height,theEndRect.x,theEndRect.y,-1);
+    for(int y=0;y<14;y++)if(memcmp(frame+(theEndRect.y+y)*width+theEndRect.x,end->pixels+y*80,80)) {
         state->endgameF0444PresentationPhase=-1;
         m11_set_status(state,"DEATH","SOURCE LOSS C006 DRAW REJECTED");return;
     }
@@ -104992,6 +107766,9 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    memset(s_dm1InventoryIcons,0,sizeof(s_dm1InventoryIcons));
+    /* A non-dungeon draw must never reuse the preceding ornament page. */
+    s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
         return;
@@ -105055,6 +107832,24 @@ void M11_GameView_Draw(M11_GameViewState* state,
     }
     m11_game_view_draw_source(state, framebuffer,
                               framebufferWidth, framebufferHeight);
+    if (state && framebuffer && framebufferWidth >= 320 && framebufferHeight >= 200 &&
+        s_m11_dm1_modern_wall_ornaments.owner == state) {
+        /* Later F0128 passes can overwrite ornament pixels. Keep only
+         * source colors still present in the completed viewport. */
+        for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+            size_t at = (size_t)y * 224u + (size_t)x;
+            uint8_t stored = s_m11_dm1_modern_wall_ornaments.pixels[at];
+            if (stored && (framebuffer[(y + 33) * framebufferWidth + x] & 15u) !=
+                          (unsigned)(stored - 1u))
+                s_m11_dm1_modern_wall_ornaments.pixels[at] = 0u;
+        }
+    }
+    if (s_m11_dm1_media009_floor_item_projected.owner == state) {
+        s_m11_dm1_media009_floor_item_projected.transport.afterComposeSameCount =
+            m11_dm1_media009_item_same_count(
+                framebuffer, framebufferWidth, framebufferHeight, 1);
+        s_m11_dm1_media009_floor_item_projected.transport.afterComposeValid = 1;
+    }
     if (state && state->dm1Pc34F0446Phase == 1 && framebuffer &&
         framebufferWidth == 320 && framebufferHeight == 200) {
         memcpy(state->dm1Pc34F0445Frame, framebuffer, sizeof(state->dm1Pc34F0445Frame));
@@ -105702,6 +108497,685 @@ void M11_GameView_GetDm1FloorItemHostPresentationReceipt(
     }
 }
 
+int M11_GameView_CopyDm1FloorItemSourceIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    const M11_AssetSlot* slot;
+    unsigned int count;
+    if (!state || !pixels || !outWidth || !outHeight ||
+        !outTransparentColor || !receipt->valid || !receipt->floorItemLane ||
+        receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind))
+        return 0;
+    slot = M11_AssetLoader_Load(&state->assetLoader,
+                                (unsigned int)receipt->graphicsId);
+    if (!slot || !slot->loaded || !slot->pixels || !slot->width ||
+        !slot->height || slot->width != (unsigned int)receipt->assetWidth ||
+        slot->height != (unsigned int)receipt->assetHeight ||
+        slot->width > 1024u || slot->height > 1024u ||
+        slot->width > capacity / slot->height) return 0;
+    count = slot->width * slot->height;
+    memcpy(pixels, slot->pixels, count);
+    *outWidth = slot->width;
+    *outHeight = slot->height;
+    *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
+static int m11_copy_dm1_floor_item_projected_indexed_receipt(
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt,
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    const M11_AssetSlot* slot;
+    const unsigned char* palette;
+    unsigned int width, height;
+    int y, x;
+    if (!state || !pixels || !outWidth || !outHeight ||
+        !outTransparentColor || !receipt->valid ||
+        (!receipt->floorItemLane && !(receipt->graphicsId==499 &&
+          receipt->sourceZone>=2548 && receipt->sourceZone<2569)) ||
+        receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind) ||
+        receipt->transparentColor < 0 || receipt->transparentColor > 255 ||
+        receipt->destinationW < 1 || receipt->destinationH < 1 ||
+        receipt->destinationW > 1024 || receipt->destinationH > 1024)
+        return 0;
+    width = (unsigned int)receipt->destinationW;
+    height = (unsigned int)receipt->destinationH;
+    if (width > capacity / height) return 0;
+    if (m11_is_dm1_media009(state)) {
+        if (s_m11_dm1_media009_floor_item_projected.owner != state ||
+            s_m11_dm1_media009_floor_item_projected.graphicsId !=
+                receipt->graphicsId ||
+            s_m11_dm1_media009_floor_item_projected.width != width ||
+            s_m11_dm1_media009_floor_item_projected.height != height)
+            return 0;
+        memcpy(pixels, s_m11_dm1_media009_floor_item_projected.pixels,
+               width * height);
+        *outWidth = width;
+        *outHeight = height;
+        *outTransparentColor = receipt->transparentColor;
+        return 1;
+    }
+    slot = M11_AssetLoader_Load(&state->assetLoader,
+                                (unsigned int)receipt->graphicsId);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        slot->width != (unsigned int)receipt->assetWidth ||
+        slot->height != (unsigned int)receipt->assetHeight) return 0;
+    memset(pixels, receipt->transparentColor, width * height);
+    palette = receipt->sourcePaletteIndex == 1 ? DM1_FloorOrnPalette_D2 :
+        receipt->sourcePaletteIndex == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+    if (receipt->sourceScaleUnits != 32) {
+        if (!dm1_v1_f0129_blit_indexed_pc34(slot->pixels,
+                (int)slot->width, (int)slot->height, pixels,
+                (int)width, (int)height, 0, 0, (int)width, (int)height,
+                palette, receipt->sourceMirrored,
+                receipt->transparentColor)) return 0;
+    } else {
+        if (width > slot->width || height > slot->height) return 0;
+        for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
+            unsigned int sourceX = receipt->sourceMirrored ?
+                slot->width - 1u - (unsigned int)x : (unsigned int)x;
+            unsigned char pixel = slot->pixels[(size_t)y * slot->width + sourceX];
+            if (pixel != (unsigned char)receipt->transparentColor)
+                pixels[(size_t)y * width + (unsigned int)x] = pixel;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    return m11_copy_dm1_floor_item_projected_indexed_receipt(
+        &s_m11_dm1_floor_item_host_presentation_receipt, state, pixels,
+        capacity, outWidth, outHeight, outTransparentColor);
+}
+
+int M11_GameView_CopyDm1FloorItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    uint8_t indexed[224u * 136u], palette[256][3];
+    unsigned int width = 0, height = 0, count, i;
+    int transparent = -1;
+    if (!state || !rgba || !outWidth || !outHeight || !receipt->valid ||
+        !receipt->floorItemLane || !receipt->sourceThing ||
+        receipt->destinationW < 1 || receipt->destinationW > 224 ||
+        receipt->destinationH < 1 || receipt->destinationH > 136 ||
+        !M11_GameView_CopyDm1FloorItemProjectedIndexed(
+            state, indexed, sizeof(indexed), &width, &height, &transparent) ||
+        width > capacity / (height * 4u) || transparent < 0 ||
+        transparent > 255 || !M11_Render_CopyIndexedPaletteRgb8(palette))
+        return 0;
+    count = width * height;
+    for (i = 0; i < count; ++i) {
+        unsigned char pixel = indexed[i];
+        if (pixel == (unsigned char)transparent) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+unsigned int M11_GameView_GetDm1FloorItemDrawCount(void)
+{
+    return s_m11_dm1_floor_item_draw_count;
+}
+
+/* A captured page belongs to one source view, even when it contains no
+ * dynamic draws. Never authorize a later pose with an empty stale list. */
+static int m11_dm1_modern_static_page_current(const M11_GameViewState *state)
+{
+    return state && s_m11_dm1_modern_static_ownership.owner == state &&
+        s_m11_dm1_modern_static_ownership.mapIndex == state->world.party.mapIndex &&
+        s_m11_dm1_modern_static_ownership.partyX == state->world.party.mapX &&
+        s_m11_dm1_modern_static_ownership.partyY == state->world.party.mapY &&
+        s_m11_dm1_modern_static_ownership.direction == state->world.party.direction &&
+        s_m11_dm1_modern_static_ownership.gameTick == state->world.gameTick;
+}
+
+void M11_GameView_ResolveDm1ModernWallFittingEdges(
+    const M11_GameViewState *state, const uint8_t *owner,
+    const uint16_t *material, uint8_t *rgba, int scale)
+{
+    if (!owner || !material || !rgba || scale < 4 || scale > 12 || (scale & 1) ||
+        !m11_dm1_modern_static_page_current(state) ||
+        state->presentationMode != M12_PRESENTATION_V22_MODERN ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid ||
+        !m11_dm1_english_input_identity(state)) return;
+    int width = 224 * scale;
+    const uint8_t *ornament = s_m11_dm1_modern_wall_ornaments.pixels;
+    const uint8_t *eligible = s_m11_dm1_modern_wall_ornaments.fittingOnWall;
+    for (int y = 1; y < 135; ++y) for (int x = 1; x < 223; ++x) {
+        int at = y * 224 + x;
+        if (!ornament[at] || !eligible[at] || owner[at]) continue;
+        for (int dy = -1; dy <= 1; dy += 2) for (int dx = -1; dx <= 1; dx += 2) {
+            /* Only round convex corners with three surviving wall neighbours.
+             * The two axial samples are read-only and cannot be another
+             * ornament, a door or an unclassified later writer. */
+            if (owner[at+dx] != 1u || owner[at+dy*224] != 1u ||
+                owner[at+dy*224+dx] != 1u) continue;
+            int edgeX = (x + (dx > 0)) * scale - (dx > 0);
+            int edgeY = (y + (dy > 0)) * scale - (dy > 0);
+            if (material[(edgeY+dy)*width + edgeX+dx] != 0u) continue;
+            /* Clip half a source pixel diagonally with a one-pixel
+             * transition. Retain at least 1/8 ornament at every sample. */
+            for (int j = 0; j < scale/2; ++j) for (int i = 0; i < scale/2; ++i) {
+                int weight = 4 * scale - 8 * (i + j) - 4;
+                if (weight <= 0) continue;
+                if (weight > 7) weight = 7;
+                int dst = (edgeY - dy*j) * width + edgeX - dx*i;
+                int a = dst + dx * (i + 1);
+                int b = dst + dy * (j + 1) * width;
+                if (material[dst] != 12u || material[a] || material[b]) continue;
+                for (int c = 0; c < 3; ++c) {
+                    int wall = (rgba[4*a+c] + rgba[4*b+c] + 1) / 2;
+                    rgba[4*dst+c] = (uint8_t)((rgba[4*dst+c] * (8-weight) +
+                                               wall * weight + 4) / 8);
+                }
+            }
+        }
+    }
+}
+
+int M11_GameView_CopyDm1ModernWallBevel(
+    const M11_GameViewState *state, uint8_t *bevel, size_t capacity)
+{
+    int found = 0;
+    if (!bevel || capacity < 224u * 136u ||
+        !m11_dm1_modern_static_page_current(state) ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid ||
+        !m11_dm1_english_input_identity(state)) return 0;
+    for (size_t i = 0; i < 224u * 136u; ++i) {
+        bevel[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] ?
+            s_m11_dm1_modern_wall_ornaments.bevel[i] : 255u;
+        found |= bevel[i] != 255u;
+    }
+    return found;
+}
+
+int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+    const M11_GameViewState *state, uint8_t *rgba, size_t capacity,
+    unsigned int *outOpaqueCount)
+{
+    uint8_t palette[256][3];
+    unsigned int count = 0;
+    if (!state || !rgba || !outOpaqueCount || capacity < 224u * 136u * 4u ||
+        !m11_dm1_modern_static_page_current(state) ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (size_t i = 0; i < 224u * 136u; ++i) {
+        unsigned int stored = s_m11_dm1_modern_wall_ornaments.pixels[i];
+        if (!stored) memset(rgba + i * 4u, 0, 4u);
+        else {
+            unsigned int index = 0x10u | (stored - 1u);
+            memcpy(rgba + i * 4u, palette[index], 3u);
+            rgba[i * 4u + 3u] = 255u;
+            ++count;
+        }
+    }
+    *outOpaqueCount = count;
+    return 1;
+}
+
+static int m11_dm1_progressive_creature_page_current(const M11_GameViewState *state)
+{
+    return state && m11_dm1_modern_general_static_capture(state) &&
+        m11_dm1_modern_static_page_current(state) &&
+        s_m11_dm1_creature_draws.owner==state &&
+        !s_m11_dm1_creature_draws.overflow &&
+        s_m11_dm1_creature_draws.count<=M11_DM1_CREATURE_DRAW_MAX &&
+        s_m11_dm1_creature_draws.mapIndex==state->world.party.mapIndex &&
+        s_m11_dm1_creature_draws.partyX==state->world.party.mapX &&
+        s_m11_dm1_creature_draws.partyY==state->world.party.mapY &&
+        s_m11_dm1_creature_draws.direction==state->world.party.direction &&
+        s_m11_dm1_creature_draws.gameTick==state->world.gameTick;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!pixels || capacity<224u*136u ||
+       !m11_dm1_progressive_creature_page_current(state))return 0;
+    memcpy(pixels,s_m11_dm1_progressive_creature_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_RestoreDm1ModernCreatureBackground(
+    const M11_GameViewState *state,uint64_t admitted,uint64_t admittedItems,
+    uint8_t *owners,uint8_t *indices,size_t capacity)
+{
+    if(!owners || !indices || capacity<224u*136u ||
+       !m11_dm1_progressive_creature_page_current(state))return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        unsigned writer=s_m11_dm1_progressive_creature_pixels[i];
+        unsigned item=s_m11_dm1_creature_background_item[i];
+        if(item && !(admittedItems & (UINT64_C(1)<<(item-1u))))continue;
+        /* F0115:5109 precedes the creature at :5627. Where the final
+         * opaque item is exactly the first captured draw, restore the
+         * exposed static surface too. A stack or intervening overlay
+         * cannot establish that underlay from this one receipt. */
+        if(!writer && item && item==s_m11_dm1_progressive_item_pixels[i] &&
+           !s_m11_dm1_progressive_item_invalid &&
+           !s_m11_dm1_progressive_overlay_pixels[i] &&
+           !s_m11_dm1_progressive_door_pixels[i]){
+            unsigned actor=s_m11_dm1_creature_under_flask[i];
+            unsigned surface=s_m11_dm1_modern_static_ownership.pixels[i];
+            if(actor){
+                if(actor>64 || !(admitted & (UINT64_C(1)<<(actor-1u))) ||
+                   surface || s_m11_dm1_creature_background_owner[i]!=2)continue;
+                surface=2;
+            }
+            if(!surface)continue;
+            owners[i]=(uint8_t)surface;
+            indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+        }
+        if(writer && writer<=64u && (admitted & (UINT64_C(1)<<(writer-1u))) &&
+           s_m11_dm1_creature_background_owner[i]){
+            owners[i]=s_m11_dm1_creature_background_owner[i];
+            /* The source blit precedes viewport palette banking. */
+            indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+        }
+    }
+    return 1;
+}
+
+int M11_GameView_ApplyDm1ModernWallLight(
+    const M11_GameViewState *state,uint8_t *luma,const uint8_t *owner,
+    size_t capacity,const uint8_t palette[256][3])
+{
+    if (!state || !luma || !owner || !palette || capacity<224u*136u ||
+        !m11_dm1_modern_general_static_capture(state) ||
+        !m11_dm1_modern_static_page_current(state) ||
+        !s_m11_dm1_modern_static_ownership.havePlanes) return 0;
+    /* Each G93..G107 graphic supplies its own distance and orientation
+     * tone. Applying each texel would overlay the original mortar on
+     * the world-space masonry. Preserve the active palette instead. */
+    const uint8_t *wall=s_m11_dm1_modern_static_ownership.wall;
+    uint8_t tone[DM1_WALL_SET_COUNT+1]={0};
+    for(unsigned i=0;i<224u*136u;i++)
+        if(owner[i]==1u&&!wall[i])return 0;
+    for(unsigned face=1;face<=DM1_WALL_SET_COUNT;face++){
+        unsigned total=0,count=0;
+        for(unsigned color=0;color<16;color++){
+            unsigned n=s_m11_dm1_modern_static_ownership.wallColors[face][color];
+            const uint8_t *c=palette[16u+color];
+            total+=n*((54u*c[0]+183u*c[1]+19u*c[2]+128u)>>8);
+            count+=n;
+        }
+        if(count)tone[face]=(uint8_t)((total+count/2u)/count);
+    }
+    /* PC34 wall edges and projected 3D corners can differ by several
+     * source pixels. Fade the tone over an eight-pixel radius within
+     * each unbroken wall span, behind any later foreground draws. */
+    uint8_t light[224u*136u];
+    for(unsigned i=0;i<224u*136u;i++)light[i]=tone[wall[i]&15u];
+    for(unsigned axis=0;axis<2;axis++){
+        unsigned step=axis?224u:1u, length=axis?136u:224u;
+        for(unsigned row=0;row<(axis?224u:136u);row++){
+            unsigned base=axis?row:row*224u, sum[225]={0};
+            for(unsigned x=0;x<length;){
+                if(!wall[base+x*step]){x++;continue;}
+                unsigned start=x;
+                sum[start]=0;
+                do {
+                    sum[x+1]=sum[x]+light[base+x*step];
+                    x++;
+                } while(x<length&&wall[base+x*step]);
+                for(unsigned pos=start;pos<x;pos++){
+                    unsigned lo=pos>start+8u?pos-8u:start;
+                    unsigned hi=pos+9u<x?pos+9u:x;
+                    unsigned at=base+pos*step;
+                    unsigned mean=(sum[hi]-sum[lo]+(hi-lo)/2u)/(hi-lo);
+                    if(!axis)light[at]=(uint8_t)mean;
+                    else if(owner[at]==1u)luma[at]=(uint8_t)mean;
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernWallCreatureOrder(
+    const M11_GameViewState *state,uint8_t *order,size_t capacity)
+{
+    if(!order || capacity<224u*136u || !m11_dm1_progressive_creature_page_current(state) ||
+       s_m11_dm1_creature_draws.count>15u)return 0;
+    for(unsigned i=0;i<224u*136u;i++)
+        order[i]=s_m11_dm1_modern_static_ownership.wall[i]>>4;
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernPlanes(
+    const M11_GameViewState *state,uint8_t *indices,uint8_t *marks,size_t capacity)
+{
+    if (!state || !indices || !marks || capacity<224u*136u ||
+        !m11_dm1_modern_general_static_capture(state) ||
+        !m11_dm1_modern_static_page_current(state) ||
+        !s_m11_dm1_modern_static_ownership.havePlanes) return 0;
+    for (unsigned i=0;i<sizeof(s_m11_dm1_modern_static_ownership.planes);i++)
+        indices[i]=0x10u|(s_m11_dm1_modern_static_ownership.planes[i]&15u);
+    memcpy(marks,s_m11_dm1_progressive_floor_ornaments,224u*136u);
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
+    const M11_GameViewState *state,int forward,int side,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<sizeof(s_m11_dm1_progressive_floor_ornaments) ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid || forward<1 || forward>3 || (side!=-1 && side!=1) ||
+       !s_m11_dm1_progressive_side_ordinal[forward-1][side==1] ||
+       M11_GameView_GetFloorOrnamentOrdinal(state,forward,side)!=
+           s_m11_dm1_progressive_side_ordinal[forward-1][side==1])return 0;
+    memcpy(pixels,s_m11_dm1_progressive_floor_ornaments,
+           sizeof(s_m11_dm1_progressive_floor_ornaments));
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    memcpy(pixels,s_m11_dm1_progressive_door_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_GetDm1ModernFrontGrate(
+    const M11_GameViewState *state,int *x,int *y)
+{
+    const M11_Dm1DoorHostPresentationReceipt *r=&s_m11_dm1_door_host_presentation_receipt;
+    uint8_t square=s_m11_dm1_modern_static_ownership.grateSquare;
+    if(!state || !x || !y || !square || !r->valid || r->depthIndex ||
+       r->doorState!=(square&7u) || state->world.lifecycle.status.thievesEyeCount ||
+       r->frameCount!=3 || r->blitCount!=3 ||
+       r->graphicsId[0]!=91 || r->graphicsId[1]!=87 || r->graphicsId[2]!=87 ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    *x=s_m11_dm1_modern_static_ownership.grateX;
+    *y=s_m11_dm1_modern_static_ownership.grateY;
+    return square;
+}
+
+int M11_GameView_CopyDm1ModernFieldBackground(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !s_m11_dm1_modern_static_ownership.haveField ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    int any=0;
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        pixels[i]=0;
+        if(tag>=M11_DM1_FIELD_UNDERLAY){
+            unsigned packed=tag-M11_DM1_FIELD_UNDERLAY;
+            unsigned writer=packed/M11_DM1_FIELD_WRITER_RANGE;
+            pixels[i]=(uint8_t)((writer<<6) | (16u+packed%M11_DM1_FIELD_WRITER_RANGE));
+        }
+        any|=pixels[i];
+    }
+    return any!=0;
+}
+
+static int m11_dm1_copy_progressive_frame_tags(uint8_t *pixels)
+{
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        pixels[i]=tag>=16u && tag<M11_DM1_FIELD_UNDERLAY?tag:0;
+    }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    M11_Dm1CreatureHostPresentationReceipt draw={0};
+    int x,y;
+    if(!pixels || capacity<224u*136u ||
+       (M11_GameView_GetDm1ModernFrontGrate(state,&x,&y)&7)!=1 ||
+       !m11_dm1_progressive_creature_page_current(state) ||
+       M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount() ||
+       M11_GameView_GetDm1ProjectileDrawCount())return 0;
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+    if(!draw.valid || draw.sourceMapIndex!=state->world.party.mapIndex ||
+       draw.sourceMapX!=x || draw.sourceMapY!=y || draw.depthIndex ||
+       draw.creatureType!=10 || draw.creatureOrdinal || draw.graphicsId!=613)return 0;
+    return m11_dm1_copy_progressive_frame_tags(pixels);
+}
+
+int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    const M11_Dm1DoorHostPresentationReceipt *r=&s_m11_dm1_door_host_presentation_receipt;
+    if(!state || !pixels || capacity<224u*136u || !r->valid || r->depthIndex ||
+       r->doorState || r->panelVisible || r->frameCount!=3 || r->blitCount!=3 ||
+       r->graphicsId[0]!=91 || r->graphicsId[1]!=87 || r->graphicsId[2]!=87 ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    return m11_dm1_copy_progressive_frame_tags(pixels);
+}
+
+int M11_GameView_CopyDm1ModernProgressiveItemOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid ||
+       s_m11_dm1_floor_item_draw_count>=M11_DM1_FLOOR_ITEM_DRAW_MAX)return 0;
+    memcpy(pixels,s_m11_dm1_progressive_item_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_RestoreDm1ModernItemBackground(
+    const M11_GameViewState *state,uint64_t admittedItems,
+    uint8_t *owners,uint8_t *indices,size_t capacity)
+{
+    if(!state || !owners || !indices || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid || !s_m11_dm1_floor_item_draw_count ||
+       s_m11_dm1_floor_item_draw_count>=M11_DM1_FLOOR_ITEM_DRAW_MAX ||
+       admittedItems!=((UINT64_C(1)<<s_m11_dm1_floor_item_draw_count)-1u) ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())
+        return 0;
+    /* ReDMCSB DUNVIEW.C F0115:5109. The first opaque item blocks later
+     * pre-blit captures at that pixel. Its saved floor index also applies
+     * to a later final writer only when the entire stack is admitted. */
+    for(size_t i=0;i<224u*136u;i++){
+        unsigned first=s_m11_dm1_creature_background_item[i];
+        unsigned last=s_m11_dm1_progressive_item_pixels[i];
+        if(!first || first>last || last>s_m11_dm1_floor_item_draw_count ||
+           s_m11_dm1_progressive_creature_pixels[i] ||
+           s_m11_dm1_progressive_overlay_pixels[i] ||
+           s_m11_dm1_progressive_door_pixels[i] ||
+           (!s_m11_dm1_modern_static_ownership.pixels[i] &&
+            !s_m11_dm1_creature_background_owner[i]))continue;
+        owners[i]=s_m11_dm1_modern_static_ownership.pixels[i] ?
+            s_m11_dm1_modern_static_ownership.pixels[i] :
+            s_m11_dm1_creature_background_owner[i];
+        indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+    }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveOwnership(
+    const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
+{
+    if (!state || !pixels || capacity < 224u * 136u ||
+        s_m11_dm1_progressive_item_invalid ||
+        !m11_dm1_modern_general_static_capture(state) ||
+        !m11_dm1_modern_static_page_current(state))
+        return 0;
+    memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
+    for (size_t i = 0; i < 224u * 136u; ++i)
+        if (s_m11_dm1_progressive_door_pixels[i] ||
+            s_m11_dm1_progressive_item_pixels[i] ||
+            s_m11_dm1_progressive_overlay_pixels[i]) pixels[i] = 0u;
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernStaticOwnership(
+    const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
+{
+    if (!state || !pixels || capacity < 224u * 136u ||
+        !m11_dm1_modern_static_page_current(state)) return 0;
+    /* F0107 ornaments and native M648 glyphs can share the captured wall
+     * page. Translated glyphs, missing materials and overflow fail closed. */
+    if (m11_dm1_modern_general_static_capture(state)) {
+        const M11_Dm1ViewportInscriptionDrawFrameReceipt *inscriptions =
+            &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+        if (s_m11_dm1_wall_sensor_draw_frame_receipt.overflow ||
+            inscriptions->overflow) return 0;
+        if (inscriptions->count) {
+            if (s_m11_dm1_modern_wall_ornaments.owner != state ||
+                !s_m11_dm1_modern_wall_ornaments.allowInscriptions ||
+                s_m11_dm1_modern_wall_ornaments.invalid) return 0;
+            for (int i = 0; i < inscriptions->count; ++i)
+                if (!inscriptions->entries[i].materialAvailable) return 0;
+        }
+    }
+    memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
+    if (m11_dm1_modern_general_static_capture(state) ||
+        state->world.party.mapIndex == 1) {
+        uint8_t rgba[64u * 64u * 4u];
+        unsigned int count = M11_GameView_GetDm1FloorItemDrawCount();
+        if (count > M11_DM1_FLOOR_ITEM_DRAW_MAX) return 0;
+        for (unsigned int ordinal = 0; ordinal < count; ++ordinal) {
+            M11_Dm1FloorItemHostPresentationReceipt receipt = {0};
+            unsigned int width = 0, height = 0;
+            if (!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                    (M11_GameViewState *)state, ordinal, &receipt,
+                    rgba, sizeof(rgba), &width, &height) ||
+                receipt.sourceMapIndex != state->world.party.mapIndex ||
+                receipt.destinationW != (int)width ||
+                receipt.destinationH != (int)height ||
+                width > 64u || height > 64u) return 0;
+            for (unsigned int y = 0; y < height; ++y)
+                for (unsigned int x = 0; x < width; ++x) {
+                    int dx = receipt.destinationX - M11_VIEWPORT_X + (int)x;
+                    int dy = receipt.destinationY - M11_VIEWPORT_Y + (int)y;
+                    if (rgba[((size_t)y * width + x) * 4u + 3u] &&
+                        dx >= 0 && dx < 224 && dy >= 0 && dy < 136)
+                        pixels[(size_t)dy * 224u + (size_t)dx] = 0u;
+                }
+        }
+    }
+    return 1;
+}
+
+int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1FloorItemHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    uint8_t indexed[224u * 136u], palette[256][3];
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt;
+    unsigned int width = 0, height = 0, count, i;
+    int transparent = -1;
+    if (!state || !rgba || !outReceipt || !outWidth || !outHeight ||
+        ordinal >= s_m11_dm1_floor_item_draw_count ||
+        m11_is_dm1_media009(state)) return 0;
+    receipt = &s_m11_dm1_floor_item_draws[ordinal];
+    if (!receipt->sourceThing || !receipt->valid ||
+        !m11_copy_dm1_floor_item_projected_indexed_receipt(
+            receipt, state, indexed, sizeof(indexed), &width, &height,
+            &transparent) || width > capacity / (height * 4u) ||
+        transparent < 0 || transparent > 255 ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    count = width * height;
+    for (i = 0; i < count; ++i) {
+        unsigned char pixel = indexed[i];
+        if (pixel == (unsigned char)transparent) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outReceipt = *receipt;
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+void M11_GameView_GetDm1Media009ItemTransportReceipt(
+    const M11_GameViewState* state,
+    M11_Dm1Media009ItemTransportReceipt* outReceipt)
+{
+    if (!outReceipt) return;
+    memset(outReceipt, 0, sizeof(*outReceipt));
+    if (state && s_m11_dm1_media009_floor_item_projected.owner == state)
+        *outReceipt = s_m11_dm1_media009_floor_item_projected.transport;
+}
+
+int M11_GameView_CopyDm1Media009ItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const M11_Dm1Media009ItemTransportReceipt* t =
+        &s_m11_dm1_media009_floor_item_projected.transport;
+    uint8_t palette[256][3];
+    unsigned int count, i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_media009_floor_item_projected.owner != state ||
+        !t->valid || !t->afterComposeValid || !t->sourceThing ||
+        t->width < 1 || t->height < 1 || t->width > 224 || t->height > 136 ||
+        (unsigned int)t->width > capacity / ((unsigned int)t->height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    count = (unsigned int)t->width * (unsigned int)t->height;
+    for (i = 0; i < count; ++i) {
+        unsigned char index = s_m11_dm1_media009_floor_item_projected.pixels[i];
+        if (index == 10u) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (index & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = (unsigned int)t->width;
+    *outHeight = (unsigned int)t->height;
+    return 1;
+}
+
 void M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt)
 {
@@ -105892,6 +109366,216 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     }
 }
 
+unsigned int M11_GameView_GetDm1CreatureDrawCount(void)
+{
+    return s_m11_dm1_creature_draws.count;
+}
+
+int M11_GameView_GetDm1CreatureDrawOverflow(void)
+{
+    return s_m11_dm1_creature_draws.overflow;
+}
+
+int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1CreatureHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int count = s_m11_dm1_creature_draws.count;
+    uint8_t palette[256][3];
+    unsigned int width, height, offset;
+    if (!state || !outReceipt || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow || ordinal >= count ||
+        s_m11_dm1_creature_draws.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_creature_draws.partyX != state->world.party.mapX ||
+        s_m11_dm1_creature_draws.partyY != state->world.party.mapY ||
+        s_m11_dm1_creature_draws.direction != state->world.party.direction ||
+        s_m11_dm1_creature_draws.gameTick != state->world.gameTick) return 0;
+    width = s_m11_dm1_creature_draws.draws[ordinal].width;
+    height = s_m11_dm1_creature_draws.draws[ordinal].height;
+    offset = s_m11_dm1_creature_draws.draws[ordinal].offset;
+    if (!width || !height || width > M11_DM1_CREATURE_PROJECTED_MAX_W ||
+        height > M11_DM1_CREATURE_PROJECTED_MAX_H ||
+        width > capacity / (height * 4u) ||
+        width * height > s_m11_dm1_creature_draws.used - offset ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (unsigned int i = 0; i < width * height; ++i) {
+        const unsigned char pixel =
+            s_m11_dm1_creature_draws.indexed[offset + i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            /* ReDMCSB VIDEODRV.C F8161/F8151 presents C007 through VGA
+             * bank 16 after the F0115 depth palette has been applied. */
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outReceipt = s_m11_dm1_creature_draws.draws[ordinal].receipt;
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+int M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
+    const M11_GameViewState* state, unsigned int ordinal,
+    unsigned char* status, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int count = s_m11_dm1_creature_draws.count;
+    unsigned int width, height, offset;
+    const M11_Dm1CreatureHostPresentationReceipt* receipt;
+    if (!state || !status || !outWidth || !outHeight ||
+        s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow ||
+        !s_m11_dm1_creature_draws.finalReady || ordinal >= count ||
+        s_m11_dm1_creature_draws.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_creature_draws.partyX != state->world.party.mapX ||
+        s_m11_dm1_creature_draws.partyY != state->world.party.mapY ||
+        s_m11_dm1_creature_draws.direction != state->world.party.direction ||
+        s_m11_dm1_creature_draws.gameTick != state->world.gameTick) return 0;
+    width = s_m11_dm1_creature_draws.draws[ordinal].width;
+    height = s_m11_dm1_creature_draws.draws[ordinal].height;
+    offset = s_m11_dm1_creature_draws.draws[ordinal].offset;
+    receipt = &s_m11_dm1_creature_draws.draws[ordinal].receipt;
+    if (!width || !height || width > M11_DM1_CREATURE_PROJECTED_MAX_W ||
+        height > M11_DM1_CREATURE_PROJECTED_MAX_H ||
+        width > capacity / height ||
+        offset > s_m11_dm1_creature_draws.used ||
+        width * height > s_m11_dm1_creature_draws.used - offset ||
+        receipt->destinationX < M11_VIEWPORT_X ||
+        receipt->destinationY < M11_VIEWPORT_Y ||
+        receipt->destinationX + (int)width > M11_VIEWPORT_X + DM1_VIEWPORT_W ||
+        receipt->destinationY + (int)height > M11_VIEWPORT_Y + DM1_VIEWPORT_H)
+        return 0;
+    for (unsigned int row = 0; row < height; ++row)
+        for (unsigned int col = 0; col < width; ++col) {
+            unsigned int local = row * width + col;
+            unsigned char pixel =
+                s_m11_dm1_creature_draws.indexed[offset + local];
+            unsigned char value = 0;
+            if (pixel != 255u) {
+                unsigned int x = (unsigned int)(receipt->destinationX -
+                    M11_VIEWPORT_X) + col;
+                unsigned int y = (unsigned int)(receipt->destinationY -
+                    M11_VIEWPORT_Y) + row;
+                /* The PC34 viewport stores the source four-bit color in
+                 * VGA bank 16; the cutout arena stores its low nibble. */
+                value = s_m11_dm1_creature_draws.finalIndexed[
+                    y * DM1_VIEWPORT_W + x] == (unsigned char)(0x10u |
+                    (pixel & 15u)) ? 1u : 2u;
+                for (unsigned int later = ordinal + 1u;
+                     later < count; ++later) {
+                    const M11_Dm1CreatureHostPresentationReceipt* next =
+                        &s_m11_dm1_creature_draws.draws[later].receipt;
+                    int nextX = receipt->destinationX + (int)col -
+                        next->destinationX;
+                    int nextY = receipt->destinationY + (int)row -
+                        next->destinationY;
+                    if (nextX >= 0 && nextY >= 0 &&
+                        nextX < (int)s_m11_dm1_creature_draws.draws[later].width &&
+                        nextY < (int)s_m11_dm1_creature_draws.draws[later].height &&
+                        s_m11_dm1_creature_draws.indexed[
+                            s_m11_dm1_creature_draws.draws[later].offset +
+                            (unsigned int)nextY *
+                                s_m11_dm1_creature_draws.draws[later].width +
+                            (unsigned int)nextX] != 255u) {
+                        value = 3u;
+                        break;
+                    }
+                }
+            }
+            status[local] = value;
+        }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+unsigned int M11_GameView_CopyDm1CreatureOverdrawStages(
+    M11_GameViewState* state, M11_Dm1CreatureOverdrawStage* stages,
+    unsigned int capacity)
+{
+    unsigned int count = s_m11_dm1_creature_overdraw_stage_count;
+    if (!state || !stages ||
+        s_m11_dm1_creature_post_blit.owner != state || capacity < count)
+        return 0;
+    memcpy(stages, s_m11_dm1_creature_overdraw_stages,
+           count * sizeof(*stages));
+    return count;
+}
+
+int M11_GameView_CopyDm1CreatureWallWriters(
+    const M11_GameViewState* state, unsigned char* writers,
+    unsigned int capacity)
+{
+    if (!state || !writers || capacity < DM1_VIEWPORT_W * DM1_VIEWPORT_H ||
+        s_m11_dm1_creature_wall_writers.owner != state ||
+        s_m11_dm1_creature_wall_writers.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_creature_wall_writers.partyX != state->world.party.mapX ||
+        s_m11_dm1_creature_wall_writers.partyY != state->world.party.mapY ||
+        s_m11_dm1_creature_wall_writers.direction != state->world.party.direction ||
+        s_m11_dm1_creature_wall_writers.gameTick != state->world.gameTick ||
+        s_m11_dm1_creature_draws.overflow) return 0;
+    memcpy(writers, s_m11_dm1_creature_wall_writers.pixels,
+        DM1_VIEWPORT_W * DM1_VIEWPORT_H);
+    return 1;
+}
+
+int M11_GameView_CopyDm1CreaturePostBlitIndexed(
+    M11_GameViewState* state, unsigned char* indexed, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int width = s_m11_dm1_creature_post_blit.width;
+    const unsigned int height = s_m11_dm1_creature_post_blit.height;
+    if (!state || !indexed || !outWidth || !outHeight ||
+        !s_m11_dm1_creature_host_presentation_receipt.valid ||
+        s_m11_dm1_creature_post_blit.owner != state || !width || !height ||
+        width > capacity / height) return 0;
+    memcpy(indexed, s_m11_dm1_creature_post_blit.indexed, width * height);
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+int M11_GameView_CopyDm1CreatureProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int width = s_m11_dm1_creature_projected.width;
+    const unsigned int height = s_m11_dm1_creature_projected.height;
+    uint8_t palette[256][3];
+    unsigned int i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        !s_m11_dm1_creature_host_presentation_receipt.valid ||
+        s_m11_dm1_creature_projected.owner != state || !width || !height ||
+        width != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationH ||
+        width > capacity / (height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (i = 0; i < width * height; ++i) {
+        unsigned char pixel = s_m11_dm1_creature_projected.indexed[i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            /* ReDMCSB VIDEODRV.C F8161/F8151 presents C007 through VGA
+             * bank 16. The captured sprite has already selected its D1/D2/D3
+             * source color, but remains in the raw F0128 4-bit buffer. */
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
 int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
     M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -105901,6 +109585,12 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
     if (!state) return 0;
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
+    s_m11_dm1_creature_draws.owner = NULL;
+    s_m11_dm1_creature_draws.count = 0;
+    s_m11_dm1_creature_draws.used = 0;
+    s_m11_dm1_creature_draws.overflow = 0;
+    s_m11_dm1_creature_projected.owner = NULL;
+    s_m11_dm1_creature_post_blit.owner = NULL;
     /* ReDMCSB DUNVIEW.C F0115:5442-5463: Mummy type 10 has a PC34 native
      * creature aspect and requires the D2 G0221 palette route. */
     return m11_draw_creature_sprite_ex_material(
@@ -105908,6 +109598,107 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
         M11_VIEWPORT_X + 48, M11_VIEWPORT_Y + 40, 96, 72,
         DM1_CREATURE_MUMMY, 1, 0, 0,
         dm1_creature_transparent_color(DM1_CREATURE_MUMMY), -1);
+}
+
+unsigned int M11_GameView_GetDm1ProjectileDrawCount(void)
+{
+    return s_m11_dm1_projectile_draws.count;
+}
+
+int M11_GameView_GetDm1ProjectileDrawOverflow(void)
+{
+    return s_m11_dm1_projectile_draws.overflow;
+}
+
+int M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1ProjectileHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    uint8_t palette[256][3];
+    unsigned int width, height, offset;
+    if (!state || !outReceipt || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_projectile_draws.owner != state ||
+        s_m11_dm1_projectile_draws.overflow ||
+        ordinal >= s_m11_dm1_projectile_draws.count ||
+        s_m11_dm1_projectile_draws.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_projectile_draws.partyX != state->world.party.mapX ||
+        s_m11_dm1_projectile_draws.partyY != state->world.party.mapY ||
+        s_m11_dm1_projectile_draws.direction != state->world.party.direction ||
+        s_m11_dm1_projectile_draws.gameTick != state->world.gameTick) return 0;
+    if (s_m11_dm1_projectile_draws.draws[ordinal].spell) {
+        const M11_Dm1ProjectileHostPresentationReceipt *draw =
+            &s_m11_dm1_projectile_draws.draws[ordinal].receipt;
+        if (draw->sourceProjectileSlot < 0 ||
+            draw->sourceProjectileSlot >= PROJECTILE_LIST_CAPACITY) return 0;
+        const struct ProjectileInstance_Compat *live =
+            &state->world.projectiles.entries[draw->sourceProjectileSlot];
+        if (live->reserved1 != s_m11_dm1_projectile_draws.draws[ordinal].spell ||
+            live->cell != s_m11_dm1_projectile_draws.draws[ordinal].cell ||
+            live->direction != s_m11_dm1_projectile_draws.draws[ordinal].direction ||
+            live->mapX != draw->sourceMapX || live->mapY != draw->sourceMapY ||
+            live->kineticEnergy != draw->kineticEnergy ||
+            !m11_dm1_live_spell_slot(state, live)) return 0;
+    }
+    width = s_m11_dm1_projectile_draws.draws[ordinal].width;
+    height = s_m11_dm1_projectile_draws.draws[ordinal].height;
+    offset = s_m11_dm1_projectile_draws.draws[ordinal].offset;
+    if (!width || !height || width > M11_DM1_PROJECTILE_PROJECTED_MAX_W ||
+        height > M11_DM1_PROJECTILE_PROJECTED_MAX_H ||
+        width > capacity / (height * 4u) ||
+        offset > s_m11_dm1_projectile_draws.used ||
+        width * height > s_m11_dm1_projectile_draws.used - offset ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (unsigned int i = 0; i < width * height; ++i) {
+        const unsigned char pixel =
+            s_m11_dm1_projectile_draws.indexed[offset + i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            /* ReDMCSB VIDEODRV.C F8161/F8151 presents C007 through VGA
+             * bank 16 after F0115 has selected the projected source bitmap. */
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outReceipt = s_m11_dm1_projectile_draws.draws[ordinal].receipt;
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+int M11_GameView_CopyDm1ProjectileProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int width = s_m11_dm1_projectile_projected.width;
+    const unsigned int height = s_m11_dm1_projectile_projected.height;
+    uint8_t palette[256][3];
+    unsigned int i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        !s_m11_dm1_projectile_host_presentation_receipt.valid ||
+        s_m11_dm1_projectile_projected.owner != state || !width || !height ||
+        width != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationH ||
+        width > capacity / (height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (i = 0; i < width * height; ++i) {
+        unsigned char pixel = s_m11_dm1_projectile_projected.indexed[i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
 }
 
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(
@@ -105927,6 +109718,10 @@ int M11_GameView_ProbeDrawDm1ThrownObjectProjectileHostReceipt(
     if (!state) return 0;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
+    s_m11_dm1_projectile_draws.owner = NULL;
+    s_m11_dm1_projectile_draws.count = 0;
+    s_m11_dm1_projectile_draws.used = 0;
+    s_m11_dm1_projectile_draws.overflow = 0;
     /* ReDMCSB DUNGEON.C F0142 + DUNVIEW.C F0115:5896-5900: weapon 0
      * takes G0209 aspect 38 / native object bitmap 537 in C2900. */
     return m11_draw_thrown_object_projectile_sprite(
@@ -105987,6 +109782,32 @@ void M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
     if (outReceipt) {
         *outReceipt = s_m11_dm1_unreadable_inscription_host_presentation_receipt;
     }
+}
+
+void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* outReceipt)
+{
+    if (outReceipt) {
+        *outReceipt = s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    }
+}
+
+void M11_GameView_GetDm1WallSensorDrawFrameReceipt(
+    M11_Dm1WallSensorDrawFrameReceipt* outReceipt)
+{
+    if (outReceipt) *outReceipt = s_m11_dm1_wall_sensor_draw_frame_receipt;
+}
+
+int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
+    int drawIndex, M11_Dm1ViewportInscriptionIndexedMaterial* outMaterial)
+{
+    const M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    if (!outMaterial || !frame->valid || frame->overflow ||
+        drawIndex < 0 || drawIndex >= frame->count ||
+        !frame->entries[drawIndex].materialAvailable) return 0;
+    *outMaterial = s_m11_dm1_viewport_inscription_materials[drawIndex];
+    return outMaterial->valid;
 }
 
 void M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(
@@ -107387,4 +111208,34 @@ int M11_GameView_TestProbeCsbAtariF0115Pass(
     return m11_csb_atari_st_draw_f0115_pass(
         state, dungeon, runtime, framebuffer, forward, side, view_square,
         cell_order, source_function, map_x, map_y, square_type, raw_square);
+}
+
+/* Test fixture for the PC34 F0115 alcove pass. The original chest is moved
+ * into a synthetic wall square because the sampled route has no alcove chest.
+ * This exercises the real blitter and ownership recording without claiming
+ * that the synthetic pose occurs in the original dungeon. */
+int M11_GameView_TestDrawDm1AlcoveChest(M11_GameViewState *view,
+    uint8_t *framebuffer, uint16_t thing, int map_x, int map_y, int forward)
+{
+    M11_ViewportCell cell = {0};
+    M11_DM1ZoneBlit blit = {0};
+    if (!view || !framebuffer || forward < 1 || forward > 3 ||
+        THING_GET_TYPE(thing) != THING_TYPE_CONTAINER) return -1;
+    cell.valid = 1;
+    cell.mapX = map_x;
+    cell.mapY = map_y;
+    cell.relForward = forward;
+    cell.relSide = 0;
+    cell.dm1MaterializationDecisionReady = 1;
+    cell.floorItemCount = 1;
+    cell.floorItemTypes[0] = THING_TYPE_CONTAINER;
+    cell.floorItemSubtypes[0] = 0;
+    cell.floorItemCells[0] = 2;
+    cell.floorItemThings[0] = thing;
+    s_m11_dm1_floor_item_draw_count = 0;
+    memset(s_m11_dm1_progressive_item_pixels, 0, sizeof(s_m11_dm1_progressive_item_pixels));
+    memset(s_m11_dm1_creature_background_item, 0, sizeof(s_m11_dm1_creature_background_item));
+    memset(s_m11_dm1_creature_background_owner, 0, sizeof(s_m11_dm1_creature_background_owner));
+    m11_draw_dm1_alcove_wall_items(view, framebuffer, 320, 200, &cell, &blit, 0);
+    return s_m11_dm1_floor_item_draw_count;
 }

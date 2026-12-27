@@ -90,8 +90,8 @@ int main(void) {
     check("C346 champion mirror graphic used",
           receipt.championMirrorGraphicId == 346);
     check("C026 portrait atlas used", receipt.championPortraitsGraphicId == 26);
-    check("G0012 THE END rect used",
-          receipt.theEndX == 120 && receipt.theEndY == 95 &&
+    check("I34E C005 THE END rect used",
+          receipt.theEndX == 120 && receipt.theEndY == 93 &&
           receipt.theEndW == 80 && receipt.theEndH == 14);
     check("G0019 credits palette endpoints used",
           receipt.creditsPaletteSize == 16 &&

@@ -8,18 +8,28 @@ static int dm1m7_clear_ghost118_real(M11_GameViewState *s,unsigned char *fb)
  if(s->world.party.mapIndex!=7||!dm1wt_poison(s))return 0;
  if(dm1fd_walk_to_square(s,7,20,2))return 1;
  struct DungeonGroup_Compat *ghost=&s->world.things->groups[118];
- int gx=-1,gy=-1;
+ int gx=-1,gy=-1,face=-1;
  unsigned short thing=(unsigned short)((THING_TYPE_GROUP<<10)|118);
- if(!pose(s,7,17,15,1)||ghost->creatureType!=8||ghost->health[0]!=1||
-    locate_group(s,118,&gx,&gy,NULL)!=7||gx!=17||gy!=16||
-    dm1cavern_owners(s,thing)!=1||
-    s->world.party.champions[0].mana.current<12)return 0;
+ int ghostMap=locate_group(s,118,&gx,&gy,NULL);
+ static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ if(ghostMap==7){
+  for(int d=0;d<4;d++){
+   int x=gx-dx[d],y=gy-dy[d];
+   if(x<0||y<0||x>=s->world.dungeon->maps[7].width||y>=s->world.dungeon->maps[7].height)continue;
+   if(dm1fd_plan_square(s,7,x,y,NULL,0)&&dm1fd_walk_to_square(s,7,x,y)){face=d;break;}
+  }
+ }
+ fprintf(stderr,"Map7 ghost adjacent pose%d:%d,%d,d%d ghost%d:%d,%d face%d mana%u tick%u\n",
+  s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+  ghostMap,gx,gy,face,s->world.party.champions[0].mana.current,s->world.gameTick);
+ if(face<0||ghost->creatureType!=8||ghost->health[0]!=1||
+    dm1cavern_owners(s,thing)!=1||s->world.party.champions[0].mana.current<12)return 0;
  uint32_t before=s->world.gameTick;
  unsigned mana=s->world.party.champions[0].mana.current;
  unsigned hp[3]={s->world.party.champions[0].hp.current,
                  s->world.party.champions[1].hp.current,
                  s->world.party.champions[2].hp.current};
- if(!dm1cavern_face(s,2)||!dm1wt_front_formation(s,fb)||
+ if(!dm1cavern_face(s,face)||!dm1wt_front_formation(s,fb)||
     !dm1des_ew_cast_for_caster(s,fb,0)||
     s->world.party.champions[0].mana.current+12!=mana||
     !dm1des_ew_last_cast_created)return 0;

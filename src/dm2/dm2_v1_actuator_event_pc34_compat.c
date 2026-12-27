@@ -105,7 +105,7 @@ int dm2_v1_invoke_actuator(DM2_V1_SourceTimerQueue *queue,
     /* value_b encoding: low byte = Value2 (direction), high byte = ActionType
      * Source: c_timer.h — the source's INVOKE_MESSAGE sets Value2 and
      * ActionType as separate nibbles.  We pack them into value_b. */
-    dm2_v1_source_timer_enqueue(queue, &t, 0);
+    dm2_v1_source_timer_enqueue_allocated(queue, &t, NULL, NULL);
     return 1;
 }
 
@@ -155,7 +155,7 @@ int dm2_v1_activate_relay1(DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_SourceTimer t = make_timer(map, fire_tick, 0x04, 0,
                                        encode_xy(target_x, target_y),
                                        (int16_t)((dir & 0xFF) | ((action & 0xFF) << 8)));
-    dm2_v1_source_timer_enqueue(queue, &t, 0);
+    dm2_v1_source_timer_enqueue_allocated(queue, &t, NULL, NULL);
     return 1;
 }
 
@@ -247,7 +247,7 @@ int dm2_v1_activate_tick_generator(DM2_V1_RecordPoolSet *pool_set,
                    DM2_V1_TIMER_TICK_GENERATOR, 0,
                    record_link,
                    (int16_t)(si & 0xFF));
-    dm2_v1_source_timer_enqueue(queue, &t, 0);
+    dm2_v1_source_timer_enqueue_allocated(queue, &t, NULL, NULL);
     return 1;
 }
 
@@ -1478,7 +1478,7 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
         follow.value_b = (int16_t)((launch_x & 0x1f) |
             ((launch_y & 0x1f) << 5) | ((projectile_dir & 3) << 10) |
             (((i == 0 ? high : dir) & 0xf) << 12));
-        if (dm2_v1_source_timer_enqueue(queue, &follow, 0) !=
+        if (dm2_v1_source_timer_enqueue_allocated(queue, &follow, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK) return 0;
         ++receipt->projectiles_created;
         ++receipt->continuation_timers_queued;
@@ -1542,7 +1542,7 @@ static int wall_mecha_visitor(void *context,
             DM2_V1_SourceTimer t = make_timer(ctx->map,
                 ctx->game_tick + actu_data,
                 0x5B, 0, handle, 0);
-            dm2_v1_source_timer_enqueue(ctx->queue, &t, 0);
+            dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
             dm2_actu_set_active_status(record_mut, 1);
         }
         if (dm2_actu_revert_effect(record) != 0 || ctx->action_type != 0) {
@@ -1698,7 +1698,7 @@ static int wall_mecha_visitor(void *context,
                       dm2_actu_ycoord(record)),
             (int16_t)(((actu_data >> 6) & 3) |
                       ((ctx->action_type & 0xFF) << 8)));
-        dm2_v1_source_timer_enqueue(ctx->queue, &t, 0);
+        dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
         r->cross_map_invoked++;
         break;
     }
@@ -1720,7 +1720,7 @@ static int wall_mecha_visitor(void *context,
                     ctx->game_tick + 1,
                     DM2_V1_TIMER_ORNATE_ANIMATOR, 0,
                     handle, 1 /* isWall=1 */);
-                dm2_v1_source_timer_enqueue(ctx->queue, &t, 0);
+                dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
             }
             if (ctx->queue_ornate_sound)
                 ctx->queue_ornate_sound(ctx->ornate_sound_ctx, handle,
@@ -1796,7 +1796,7 @@ static int wall_mecha_visitor(void *context,
                     DM2_V1_SourceTimer t = make_timer(ctx->map,
                         ctx->game_tick + (uint32_t)di,
                         0x59, 0, handle, 0);
-                    dm2_v1_source_timer_enqueue(ctx->queue, &t, 0);
+                    dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
                 }
             }
         }
@@ -2227,7 +2227,7 @@ static int floor_mecha_visitor(void *context,
                     DM2_V1_SourceTimer t = make_timer(ctx->map,
                         ctx->game_tick + (uint32_t)di,
                         0x59, 0, handle, 0);
-                    dm2_v1_source_timer_enqueue(ctx->queue, &t, 0);
+                    dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
                 }
             }
         }
@@ -2333,7 +2333,7 @@ static int floor_mecha_visitor(void *context,
                     ctx->game_tick + 1,
                     DM2_V1_TIMER_ORNATE_ANIMATOR, 0,
                     handle, 0 /* isWall=0 */);
-                dm2_v1_source_timer_enqueue(ctx->queue, &t, 0);
+                dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
             }
             if (ctx->queue_ornate_sound)
                 ctx->queue_ornate_sound(ctx->ornate_sound_ctx, handle,

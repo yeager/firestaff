@@ -1,0 +1,13 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.16)
+# G669. White ceremonial robe, a peaked headdress and hands folded inside.
+width = 1.04
+hem = 0.475
+#include lords
+def sleeve(d) = stem([(d*0.188,0,1.333),(d*0.279,-0.039,1.203),(d*0.264,-0.207,1.011),(d*0.082,-0.303,1.104)],[0.147,0.118,0.131,0.12])
+body_sleeve_l = sleeve(1) | move(-0.041*hit,-0.108*hit,0)
+body_sleeve_r = sleeve(-1) | move(0.041*hit,-0.108*hit,0)
+body_diadem = face_ring(-0.077,1.655,0.191,0.209,0.239) | move(s*0.046,0,0)
+accent_band = hoop(0,-0.042,1.733,0.195,0.197,0.152) | move(s*0.046,0,0)
+body_peak = flare(1.728,1.954,0.192,0.003) | move(s*0.046,-0.046,0)
+accent_chin = egg(0,-0.223,1.475,0.076,0.049,0.048) | move(s*0.046,0,0)
+dark_seam = stem([(0,-0.412,0.041),(0,-0.274,0.58),(0,-0.203,0.916)],[0.068,0.037,0.019])

@@ -11758,8 +11758,62 @@ static void test_f31_d1_wall_material(void)
     check_int("non_f31.d1c.front_bitmap", receipt.graphic[14], 262);
 }
 
+typedef struct {
+    int count;
+    int order[DM1_VP_VIEW_SQUARE_COUNT + 8];
+} F31WallOrder;
+
+static void record_f31_wall_order(void *user, DM1_ViewSquareIndex square,
+                                  int depth, int side)
+{
+    F31WallOrder *order = user;
+    (void)depth;
+    (void)side;
+    if (order->count < (int)(sizeof(order->order) / sizeof(order->order[0])))
+        order->order[order->count++] = square;
+}
+
+static int f31_wall_order_index(const F31WallOrder *order, int square)
+{
+    for (int i = 0; i < order->count; ++i)
+        if (order->order[i] == square) return i;
+    return -1;
+}
+
+static void test_f31_extra_wall_order(void)
+{
+    static uint8_t grid[16 * 16];
+    static uint8_t pixels[224 * 136];
+    DM1_Viewport3DState state = {0};
+    F31WallOrder order = {0};
+    state.viewport_pixels = pixels;
+    state.viewport_stride = 224;
+    state.dungeon_aspect_grid = grid;
+    state.dungeon_width = state.dungeon_height = 16;
+    state.source_graphics_required = true;
+    state.csb_native_wall_front_ornaments = true;
+    state.fmtowns_background_parity = true;
+    state.pre_square_draw_callback = record_f31_wall_order;
+    state.pre_square_draw_user_data = &order;
+    dm1_viewport_3d_draw_frame(&state, 0, 8, 8);
+    int l3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3L2);
+    int r3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3R2);
+    int c3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3C);
+    int l2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2L2);
+    int r2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2R2);
+    int c2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2C);
+    check_true("F31 outer walls precede their depth centers",
+               l3 >= 0 && l3 < r3 && r3 < c3 &&
+               c3 < l2 && l2 < r2 && r2 < c2);
+    int occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D3R2) ++occurrences;
+    check_int("F31 outer wall dispatched once", occurrences, 1);
+}
+
 int main(void)
 {
+    test_f31_extra_wall_order();
     test_f31_d1_wall_material();
     test_f31_scaled_bitmap_sampling();
     test_f31_inscription_wall_patch();

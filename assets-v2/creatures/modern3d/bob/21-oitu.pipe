@@ -1,0 +1,114 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.043)
+#closed
+# G653-G656. The carapace rises between splayed knees as the
+# mouthparts open. Keep the abdomen low and the two eyes far apart.
+h = hit
+def lift(k) = k | rot(-3*s,0,2*s,origin=(0,0,0.93)) | move(0,-0.076*h,0.198*h+0.026*s)
+# The paired G653 eye lobes share one carapace. Continue the ridge
+# from the cheeks to the back as in G654, above the soft underside.
+def mound(x,w) = max(0,1-(x/w)**2)**2
+def lobe(x,z) = 0.137*mound(x-0.218,0.231)*mound(z-0.957,0.258)
+def groove(x,z) = 0.019*mound(x,0.083)*mound(z-1.071,0.225)
+def plate(a,x,z) = max(0,cos(a))*(lobe(x,z)-groove(x,z))
+def arch(x,z) = 0.069*mound(x-0.204,0.185)*mound(z-1.193,0.214)
+def notch(x,z) = 0.059*mound(x,0.159)*mound(z-0.783,0.156)
+def shell(a,x,y,z) = (x,y-plate(a,abs(x),z),
+    z+max(0,cos(a))*notch(x,z)+arch(abs(x),z))
+def ring(z,w,tip,back) = [shell(a,w*sin(a),(back-tip)/2-(back+tip)*cos(a)/2,z)
+    for a in linspace(0,2*pi*27/28,28)]
+body_shell = lift(loft([[(0,0.041,0.673)],
+    ring(0.681,0.094,0.091,0.175),ring(0.707,0.19,0.205,0.279),
+    ring(0.731,0.254,0.24,0.333),ring(0.756,0.301,0.257,0.369),
+    ring(0.777,0.322,0.277,0.399),ring(0.789,0.345,0.301,0.413),
+    ring(0.804,0.36,0.319,0.423),ring(0.821,0.355,0.311,0.434),
+    ring(0.833,0.341,0.295,0.449),ring(0.853,0.357,0.323,0.468),
+    ring(0.887,0.377,0.343,0.504),ring(0.929,0.387,0.358,0.516),
+    ring(0.969,0.393,0.368,0.505),ring(0.996,0.394,0.363,0.497),
+    ring(1.026,0.389,0.361,0.481),ring(1.054,0.376,0.356,0.46),
+    ring(1.076,0.37,0.349,0.436),ring(1.089,0.374,0.354,0.422),
+    ring(1.106,0.383,0.351,0.397),ring(1.129,0.388,0.345,0.363),
+    ring(1.153,0.361,0.329,0.328),ring(1.17,0.327,0.301,0.299),
+    ring(1.184,0.286,0.27,0.263),ring(1.195,0.241,0.232,0.232),
+    ring(1.203,0.193,0.19,0.18),ring(1.207,0.121,0.135,0.107),
+    [(0,-0.01,1.21)]]))
+dark_eyes = lift(egg(0.209,-0.396,0.975,0.073,0.059,0.106) | rot(0,-38,0,origin=(0.209,-0.396,0.975)) | mirror("x"))
+light_eyes = lift(egg(0.196,-0.449,1.004,0.019,0.012,0.023) | mirror("x"))
+
+# The long legs pivot in opposite directions in profile. Spread the
+# knees for the strike while keeping the forks near the floor.
+def stance(k,d) = k | scale(0.925-0.065*d,0.696,1) | rot(1.7*d*s,0,1.1*d*s,origin=(0,0,1.076))
+def upper(k,d) = stance(k | rot(0,30*d*h,0,origin=(d*0.272,0,1.132)) | move(0,-0.076*h,0.198*h),d)
+def knee(d) = upper(tube([(d*0.239,-0.024,1.109),(d*0.358,-0.112*d,1.189),(d*0.516,-0.236*d,1.438),(d*(0.652+0.013*h),-0.316*d,1.594+0.056*h),(d*(0.719+0.024*h),-0.391*d+0.022*h,1.682+0.139*h)],r=[0.107,0.095,0.076,0.061,0.025],segs=10),d)
+body_upper_l = knee(-1)
+body_upper_r = knee(1)
+def barb(d) = upper(stem([(d*0.5,-0.232*d,1.386),(d*0.519,-0.239*d,1.481),(d*0.492,-0.269*d,1.621)],[0.061,0.051,0.004]),d)
+body_barb_l = barb(-1)
+body_barb_r = barb(1)
+def spur(d) = upper(stem([(d*0.331,-0.112*d,1.162),(d*0.38,-0.119*d,1.234),(d*0.352,-0.139*d,1.345)],[0.051,0.037,0.005]),d)
+body_spur_l = spur(-1)
+body_spur_r = spur(1)
+def shin(k,d) = stance(k | rot(0,d*13.8*h,0,origin=(d*1.04,-0.73*d,0.393)) | move(d*0.022*h,-0.055*h,0),d)
+def tibia(d) = shin(tube([(d*0.689,-0.379*d,1.62),(d*0.709,-0.41*d,1.672),(d*0.745,-0.456*d,1.515),(d*0.839,-0.557*d,1.099),(d*0.96,-0.684*d,0.681),(d*1.035,-0.764*d,0.431),(d*1.069,-0.796*d,0.245)],r=[0.036,0.046,0.051,0.047,0.042,0.067,0.031],segs=10),d)
+body_shin_l = tibia(-1)
+body_shin_r = tibia(1)
+def thorn(d,j) = shin(stem([(d*(0.728+0.1*j),-d*(0.455+0.11*j),1.532-0.418*j),(d*(0.78+0.108*j),-d*(0.497+0.11*j),1.491-0.418*j),(d*(0.877+0.113*j),-d*(0.512+0.11*j),1.432-0.418*j)],[0.047,0.042,0.004]),d)
+body_thorn_la = thorn(-1,0)
+body_thorn_lb = thorn(-1,1)
+body_thorn_lc = thorn(-1,2)
+body_thorn_ra = thorn(1,0)
+body_thorn_rb = thorn(1,1)
+body_thorn_rc = thorn(1,2)
+def ankle(d) = shin(stem([(d*1.027,-0.754*d,0.437),(d*1.103,-0.77*d,0.462),(d*1.197,-0.829*d,0.496)],[0.071,0.044,0.004]),d)
+body_ankle_l = ankle(-1)
+body_ankle_r = ankle(1)
+def foot(d,j) = shin(stem([(d*1.058,-0.785*d,0.302),(d*(1.053+0.044*j),-0.806*d+0.063*j,0.223),(d*(1.052+0.103*j),-0.83*d+0.162*j,0.086),(d*(1.054+0.116*j),-0.836*d+0.214*j,0.023)],[0.034,0.037,0.027,0.006]),d)
+accent_foot_la = foot(-1,-1)
+accent_foot_lb = foot(-1,1)
+accent_foot_ra = foot(1,-1)
+accent_foot_rb = foot(1,1)
+
+# Short walking legs and the dark lower pair pass behind the claws.
+def rear(d) = stance(tube([(d*0.267,0.048,1.071+0.198*h),(d*0.468,0.194*d,1.126+0.197*h),(d*0.669,0.384*d,1.197+0.086*h),(d*0.821,0.496*d,0.955),(d*0.956,0.624*d,0.68),(d*1.055,0.802*d,0.325),(d*1.084,0.881*d,0.193)],r=[0.073,0.054,0.042,0.036,0.031,0.023,0.006],segs=9),-d)
+body_rear_l = rear(-1)
+body_rear_r = rear(1)
+def lower(d) = stance(stem([(d*0.275,0.038,0.93+0.196*h),(d*0.612,0.113*d,0.941+0.128*h),(d*0.874,0.3*d,0.703),(d*0.992,0.447*d,0.461),(d*1.044,0.48*d,0.253)],[0.049,0.034,0.032,0.019,0.004]),-d)
+dark_leg_l = lower(-1)
+dark_leg_r = lower(1)
+
+# The jaws fold along the belly in G654 and open outward in G656.
+def bite(k,d) = lift(k | rot(0,-d*29*h,d*8*h,origin=(d*0.32,-0.075,0.711)) | move(d*0.225*h,-0.088*h,-0.088*h))
+def jaw(d) = bite(tube([(d*0.258,0.169,0.794),(d*0.334,0.333,0.694),(d*0.374,0.366,0.639),(d*0.404,0.192,0.608),(d*0.421,-0.105,0.57),(d*0.456,-0.353,0.555),(d*0.467,-0.468,0.541)],r=[0.08,0.09,0.084,0.078,0.066,0.081,0.058],segs=10),d)
+body_jaw_l = jaw(-1)
+body_jaw_r = jaw(1)
+def claw(d) = bite(stem([(d*0.455,-0.448,0.55),(d*0.494,-0.476,0.519),(d*0.542,-0.532,0.544),(d*0.586,-0.579,0.63),(d*0.602,-0.611,0.7)],[0.055,0.071,0.052,0.033,0.006]),d)
+dark_claw_l = claw(-1)
+dark_claw_r = claw(1)
+def fang(d) = bite(stem([(d*0.478,-0.494,0.547),(d*0.47,-0.538,0.475),(d*0.391,-0.592,0.393),(d*0.294,-0.653,0.331)],[0.063,0.059,0.029,0.005]),d)
+dark_fang_l = fang(-1)
+dark_fang_r = fang(1)
+def tooth(d) = bite(stem([(d*0.537,-0.524,0.551),(d*0.497,-0.597,0.626),(d*0.481,-0.641,0.675)],[0.026,0.015,0.004]),d)
+dark_tooth_l = tooth(-1)
+dark_tooth_r = tooth(1)
+body_mouth = lift(egg(0,-0.376,0.786,0.115,0.116,0.077))
+body_snout = lift(stem([(0,-0.453,0.818),(0,-0.492,0.777),(0,-0.503-0.077*h,0.692-0.205*h)],[0.06,0.046,0.029]))
+dark_needle = lift(stem([(0,-0.487,0.746),(0,-0.527-0.107*h,0.675-0.267*h),(0,-0.545-0.222*h,0.627-0.544*h)],[0.026,0.021,0.004]))
+
+# Overlapping knee joints, tapered cuticle ridges and jaw hinges.
+def joint(d) = shin(egg(d*0.71,-0.407*d,1.627,0.063,0.063,0.077),d)
+body_knee_l = joint(-1)
+body_knee_r = joint(1)
+def ridge(d) = shin(stem([(d*0.74,-0.456*d-0.042,1.532),(d*0.792,-0.52*d-0.042,1.291),(d*0.85,-0.57*d-0.039,1.059),(d*0.959,-0.685*d-0.027,0.676)],[0.009,0.026,0.021,0.006]),d)
+body_ridge_l = ridge(-1)
+body_ridge_r = ridge(1)
+def hinge(d) = lift(stem([(d*0.187,0.032,0.856),(d*(0.248+0.093*h),0.094-0.012*h,0.818-0.019*h),(d*(0.299+0.156*h),0.224-0.081*h,0.722-0.024*h)],[0.092,0.087,0.063]))
+body_hinge_l = hinge(-1)
+body_hinge_r = hinge(1)
+def fold(d) = bite(stem([(d*0.409,0.223,0.654),(d*0.454,0.093,0.602),(d*0.47,-0.157,0.548),(d*0.489,-0.391,0.546)],[0.012,0.039,0.037,0.012]),d)
+body_fold_l = fold(-1)
+body_fold_r = fold(1)
+def point(d) = bite(egg(d*0.545,-0.567,0.565,0.015,0.012,0.016),d)
+light_point_l = point(-1)
+light_point_r = point(1)
+body_carapace = lift(stem([(0.053,0.139,1.17),(0.115,0.206,1.127),(0.191,0.274,1.081),(0.216,0.339,1.022),(0.171,0.445,0.946)],[0.019,0.054,0.062,0.045,0.012]) | mirror("x"))
+body_dorsum = lift(stem([(0,0.076,1.17),(0,0.237,1.138),(0,0.394,1.068),(0,0.487,0.963),(0,0.484,0.901)],[0.021,0.037,0.041,0.026,0.009]))
+body_socket = lift(stem([(0.101,-0.367,1.006),(0.16,-0.364,1.068),(0.262,-0.366,1.035),(0.312,-0.331,0.973)],[0.016,0.038,0.042,0.013]) | mirror("x"))

@@ -449,4 +449,8 @@ for case_item in up:1,7,0 down:1,8,2 left:1,8,3 right:1,8,1 \
                  strafe-left:1,8,3 strafe-right:2,8,1 action:1,8,0; do
     probe_input "${case_item%%:*}" "${case_item#*:}"
 done
+# Physical Escape must not leave the live DOS dungeon. The following forward
+# step proves that the same source session still owns input after Escape.
+probe_input 'key:escape,up' '1,7,0'
+echo 'PASS: physical Escape leaves the DM2 DOS New Game session active'
 echo 'PASS: native DM2 DOS ZIP start menu -> MVE -> SKULL -> New Game accepts the complete observed input matrix in memory'

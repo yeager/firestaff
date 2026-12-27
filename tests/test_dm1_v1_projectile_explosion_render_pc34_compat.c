@@ -7,6 +7,7 @@
 
 #include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_dungeon_square_structs_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -564,6 +565,11 @@ static void test_f0115_runtime_instance_summary(void) {
               "F0115 typed runtime summary filters invalid and off-square explosions");
 }
 
+static int mirror_text_ordinal(void *unused, int index) {
+    (void)unused;
+    return index == 0 ? 17 : -1;
+}
+
 static void test_f0115_runtime_summary_from_world(void) {
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat map;
@@ -639,6 +645,35 @@ static void test_f0115_runtime_summary_from_world(void) {
               "F0115 world summary includes active local explosion");
     ASSERT_EQ(summary.total, 4,
               "F0115 world summary joins M10 static and live layers");
+
+    /* F0172 skips corridor text, including a match in the mirror catalog.
+     * Hold the compact C02 -> C05 chain fixed and vary only wall status. */
+    {
+        static const unsigned char surfaces[] = {
+            DUNGEON_ELEMENT_WALL << 5, DUNGEON_ELEMENT_FAKEWALL << 5,
+            (DUNGEON_ELEMENT_FAKEWALL << 5) | DM1_FAKEWALL_OPEN,
+            DUNGEON_ELEMENT_CORRIDOR << 5
+        };
+        struct DungeonTextString_Compat text = {0};
+        unsigned char textRaw[4] = {(unsigned char)weaponThing, (unsigned char)(weaponThing >> 8)};
+        text.next = weaponThing;
+        squareFirstThings[0] = make_thing(THING_TYPE_TEXTSTRING, 0, 0);
+        things.rawThingData[THING_TYPE_TEXTSTRING] = textRaw;
+        things.thingCounts[THING_TYPE_TEXTSTRING] = 1;
+        things.textStrings = &text;
+        things.textStringCount = 1;
+        for (unsigned i = 0; i < sizeof(surfaces) / sizeof(surfaces[0]); ++i) {
+            DM1_F0115WorldCandidatesPc34 candidates;
+            squareData[0] = DUNGEON_SQUARE_MASK_THING_LIST | surfaces[i];
+            ASSERT_EQ(dm1_v1_f0115_world_candidates_pc34(&world, 0, 0, 0,
+                          mirror_text_ordinal, NULL, &candidates), 1,
+                      "F0172 reads the text and floor Thing from the same chain");
+            ASSERT_EQ(candidates.staticReceipt.ignoredHallPayloadItems, i < 2,
+                      "wall and closed fake wall protect mirror inventory");
+            ASSERT_EQ(candidates.itemCount, i >= 2,
+                      "floor text permits a normal item on a traversable square");
+        }
+    }
 }
 
 static const char* dm1_pc34_dungeon_dat_path(void) {

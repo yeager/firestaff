@@ -1,0 +1,11 @@
+# Bob's Z is up and -Y is forward. A gait cycle samples s = sin(phase).
+s = 0
+hit = 0
+sides = (-1,1)
+def egg(x,y,z,a,b,c) = icosphere(1,1) | scale(a,b,c) | move(x,y,z)
+def slab(x,y,z,a,b,c) = box(a,b,c) | bevel(all,min(a,b,c)*0.20) | move(x,y,z)
+def stem(pts,rs) = tube(pts,r=rs,segs=8)
+def hoop(x,y,z,a,b,w) = torus(1,w,segs=12) | scale(a,b,min(a,b)) | move(x,y,z)
+def face_ring(y,z,a,b,w) = torus(1,w,segs=12) | scale(a,b,min(a,b)) | rot(90,0,0) | move(0,y,z)
+def stud(a,b,c) = egg(0,0,0,a,b,c)
+def flare(z1,z2,r1,r2) = cone(r1,r2,z2-z1,segs=12,z0=z1)

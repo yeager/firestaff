@@ -183,16 +183,6 @@ static int dm1_creature_m11_relative_facing(int creatureDir, int partyDir) {
     return (creatureDir - partyDir) & 3;
 }
 
-static int dm1_creature_m11_pose_for_view(int relFacing, int attacking) {
-    if (attacking && relFacing == 2) return DM1_CREATURE_POSE_ATTACK;
-    switch (relFacing & 3) {
-        case 0: return DM1_CREATURE_POSE_BACK;
-        case 1:
-        case 3: return DM1_CREATURE_POSE_SIDE;
-        default: return DM1_CREATURE_POSE_FRONT;
-    }
-}
-
 static int dm1_creature_m11_pose_mirror_with_info(int creatureType,
                                                   int relFacing,
                                                   int pose,
@@ -202,7 +192,8 @@ static int dm1_creature_m11_pose_mirror_with_info(int creatureType,
         return pose == DM1_CREATURE_POSE_SIDE && ((relFacing & 3) == 1);
     }
     gi = (unsigned int)s_aspects[creatureType].graphicInfo;
-    if (pose == DM1_CREATURE_POSE_SIDE) {
+    if (pose == DM1_CREATURE_POSE_SIDE ||
+        (pose == DM1_CREATURE_POSE_FRONT && (relFacing & 1))) {
         if (gi & DM1_GI_MASK_SIDE) return (relFacing & 3) == 1;
         if (gi & DM1_GI_MASK_FLIP_NON_ATTACK) return (relFacing & 3) == 1;
         return 0;
@@ -226,35 +217,17 @@ static int dm1_creature_m11_pose_mirror_with_info(int creatureType,
 static unsigned int dm1_creature_sprite_for_pose(int creatureType,
                                                  int depthIndex,
                                                  int pose) {
-    static const unsigned char k_native_pose_offset[4] = {0, 1, 2, 3};
-    static const unsigned char k_derived_pose_offset[4][2] = {
-        {0, 1}, {2, 3}, {4, 5}, {6, 7}
-    };
-    const DM1_CreatureAspect *aspect;
-    unsigned int gi;
-    int dIdx;
-
-    if (creatureType < 0 || creatureType >= DM1_CREATURE_TYPE_COUNT) return 0;
-    if (pose < DM1_CREATURE_POSE_FRONT || pose > DM1_CREATURE_POSE_ATTACK) {
-        pose = DM1_CREATURE_POSE_FRONT;
-    }
-    aspect = &s_aspects[creatureType];
-    gi = (unsigned int)aspect->graphicInfo;
-    if (pose == DM1_CREATURE_POSE_SIDE && !(gi & DM1_GI_MASK_SIDE)) {
-        pose = DM1_CREATURE_POSE_FRONT;
-    } else if (pose == DM1_CREATURE_POSE_BACK && !(gi & DM1_GI_MASK_BACK)) {
-        pose = DM1_CREATURE_POSE_FRONT;
-    } else if (pose == DM1_CREATURE_POSE_ATTACK && !(gi & DM1_GI_MASK_ATTACK)) {
-        pose = DM1_CREATURE_POSE_FRONT;
-    }
-    if (depthIndex <= 0) {
-        return (unsigned int)(DM1_GRAPHIC_FIRST_CREATURE +
-                              aspect->firstNativeBitmapRelativeIndex +
-                              k_native_pose_offset[pose]);
-    }
-    dIdx = depthIndex >= 2 ? 0 : 1;
-    return (unsigned int)aspect->firstDerivedBitmapIndex +
-           (unsigned int)k_derived_pose_offset[pose][dIdx];
+    /* ReDMCSB DUNVIEW.C F0115:5314-5368 skips only images present
+     * in GraphicInfo. STARTUP2.C F0460:907-926 stores a D3/D2 pair
+     * per image. A front/attack creature therefore advances one native
+     * record and two derived slots, regardless of the pose enum value. */
+    unsigned int native = dm1_creature_native_bitmap_index(creatureType, pose);
+    if (!native || depthIndex <= 0) return native;
+    const DM1_CreatureAspect *aspect = &s_aspects[creatureType];
+    unsigned int offset = native - DM1_GRAPHIC_FIRST_CREATURE -
+                          aspect->firstNativeBitmapRelativeIndex;
+    return aspect->firstDerivedBitmapIndex + 2u * offset +
+           (depthIndex >= 2 ? 0u : 1u);
 }
 
 unsigned int dm1_creature_sprite_for_view(int creatureType,
@@ -264,7 +237,8 @@ unsigned int dm1_creature_sprite_for_view(int creatureType,
                                           int attacking,
                                           int *outMirror) {
     int relFacing = dm1_creature_m11_relative_facing(creatureDir, partyDir);
-    int pose = dm1_creature_m11_pose_for_view(relFacing, attacking);
+    int pose = dm1_creature_pose_from_delta(relFacing, attacking,
+        (uint16_t)dm1_creature_graphic_info(creatureType));
     if (outMirror) {
         *outMirror = dm1_creature_m11_pose_mirror_with_info(creatureType,
                                                             relFacing,
@@ -278,9 +252,8 @@ unsigned int dm1_creature_native_sprite_for_view(int creatureType,
                                                  int creatureDir,
                                                  int partyDir,
                                                  int attacking) {
-    int relFacing = dm1_creature_m11_relative_facing(creatureDir, partyDir);
-    int pose = dm1_creature_m11_pose_for_view(relFacing, attacking);
-    return dm1_creature_native_bitmap_index(creatureType, pose);
+    return dm1_creature_sprite_for_view(creatureType, 0, creatureDir, partyDir,
+                                        attacking, NULL);
 }
 
 unsigned int dm1_creature_graphic_info(int creatureType) {
@@ -885,8 +858,9 @@ int dm1_creature_pose_from_delta(int directionDelta, int attacking,
     if ((graphicInfo & DM1_GI_MASK_BACK) && directionDelta == 0) {
         return DM1_CREATURE_POSE_BACK;
     }
-    /* Attack view: creature facing party and attacking */
-    if (attacking && (graphicInfo & DM1_GI_MASK_ATTACK) && directionDelta != 0) {
+    /* F0115:5330-5331 tests whether a back bitmap was selected.
+     * With no side or back record the attack applies at every angle. */
+    if (attacking && (graphicInfo & DM1_GI_MASK_ATTACK)) {
         return DM1_CREATURE_POSE_ATTACK;
     }
     /* Default: front view */
@@ -912,27 +886,26 @@ unsigned int dm1_creature_native_bitmap_index(int creatureType, int pose) {
     if (creatureType < 0 || creatureType >= DM1_CREATURE_TYPE_COUNT) return 0;
     a = &s_aspects[creatureType];
     gi = a->graphicInfo;
-    offset = 0; /* Start at front bitmap (DUNVIEW.C line 5354) */
+    offset = 0; /* Start at front bitmap (DUNVIEW.C line 5315) */
 
     switch (pose) {
     case DM1_CREATURE_POSE_FRONT:
         break;
     case DM1_CREATURE_POSE_SIDE:
         if (gi & DM1_GI_MASK_SIDE) {
-            offset = 1; /* Side follows front (line 5361) */
+            offset = 1; /* Side follows front (line 5323) */
         }
         break;
     case DM1_CREATURE_POSE_BACK:
-        /* DUNVIEW.C lines 5371-5379: only advance past the front bitmap
-         * if MASK_BACK is actually set.  When BACK is unset (e.g. the
-         * Mummy's GraphicInfo 0x1480) the front bitmap is reused. */
+        /* DUNVIEW.C F0115:5356-5368 skips the front and any side image
+         * only when a back image exists. */
         if (gi & DM1_GI_MASK_BACK) {
             offset = 1; /* Skip front */
             if (gi & DM1_GI_MASK_SIDE) offset++; /* Skip side if present */
         }
         break;
     case DM1_CREATURE_POSE_ATTACK:
-        /* DUNVIEW.C lines 5339-5360: only advance if MASK_ATTACK is
+        /* DUNVIEW.C F0115:5331-5349: only advance if MASK_ATTACK is
          * actually set.  When ATTACK is unset the front bitmap is
          * reused for the attack pose too. */
         if (gi & DM1_GI_MASK_ATTACK) {

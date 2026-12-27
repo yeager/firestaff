@@ -1,0 +1,3588 @@
+#include "dm1_modern_item_mesh.h"
+#include "dm1_modern_gl.h"
+#include "dm1_modern_door_bitmap.h"
+#include "csb_v22_mummy_mesh.h"
+#include "dm1_modern_mummy_mesh.h"
+#include "dm1_modern_creature_transform.h"
+#include "dm1_modern_longitude.h"
+#include "dm1_modern_sunlight.h"
+#include "dm1_modern_environment_sample.h"
+#include "dm1_modern_contact_footprint.h"
+#include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
+#include <SDL3/SDL_opengl_glext.h>
+#include <limits.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef void (APIENTRY GlGenTexturesProc)(GLsizei,GLuint *);
+typedef void (APIENTRY GlBindTextureProc)(GLenum,GLuint);
+typedef void (APIENTRY GlTexImage2DProc)(GLenum,GLint,GLint,GLsizei,GLsizei,GLint,GLenum,GLenum,const void *);
+typedef void (APIENTRY GlTexSubImage2DProc)(GLenum,GLint,GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,const void *);
+typedef void (APIENTRY GlCopyTexSubImage2DProc)(GLenum,GLint,GLint,GLint,GLint,GLint,GLsizei,GLsizei);
+typedef void (APIENTRY GlTexParameteriProc)(GLenum,GLenum,GLint);
+typedef void (APIENTRY GlTexParameterfProc)(GLenum,GLenum,GLfloat);
+typedef void (APIENTRY GlGetFloatvProc)(GLenum,GLfloat *);
+typedef void (APIENTRY GlDeleteTexturesProc)(GLsizei,const GLuint *);
+typedef void (APIENTRY GlReadPixelsProc)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void *);
+typedef void (APIENTRY GlReadBufferProc)(GLenum);
+typedef GLenum (APIENTRY GlGetErrorProc)(void);
+typedef void (APIENTRY GlPixelStoreiProc)(GLenum,GLint);
+typedef void (APIENTRY GlViewportProc)(GLint,GLint,GLsizei,GLsizei);
+typedef void (APIENTRY GlEnableProc)(GLenum);
+typedef void (APIENTRY GlDisableProc)(GLenum);
+typedef void (APIENTRY GlDepthFuncProc)(GLenum);
+typedef void (APIENTRY GlDrawArraysProc)(GLenum,GLint,GLsizei);
+
+typedef struct GlApi {
+ PFNGLCREATESHADERPROC CreateShader;
+ PFNGLSHADERSOURCEPROC ShaderSource;
+ PFNGLCOMPILESHADERPROC CompileShader;
+ PFNGLGETSHADERIVPROC GetShaderiv;
+ PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
+ PFNGLDELETESHADERPROC DeleteShader;
+ PFNGLCREATEPROGRAMPROC CreateProgram;
+ PFNGLATTACHSHADERPROC AttachShader;
+ PFNGLLINKPROGRAMPROC LinkProgram;
+ PFNGLGETPROGRAMIVPROC GetProgramiv;
+ PFNGLGETPROGRAMINFOLOGPROC GetProgramInfoLog;
+ PFNGLDELETEPROGRAMPROC DeleteProgram;
+ PFNGLUSEPROGRAMPROC UseProgram;
+ PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation;
+ PFNGLUNIFORM1FPROC Uniform1f;
+ PFNGLUNIFORM1IPROC Uniform1i;
+ PFNGLUNIFORM2FPROC Uniform2f;
+ PFNGLUNIFORM3FPROC Uniform3f;
+ PFNGLUNIFORM4FVPROC Uniform4fv;
+ PFNGLGENVERTEXARRAYSPROC GenVertexArrays;
+ PFNGLBINDVERTEXARRAYPROC BindVertexArray;
+ PFNGLDELETEVERTEXARRAYSPROC DeleteVertexArrays;
+ PFNGLGENBUFFERSPROC GenBuffers;
+ PFNGLBINDBUFFERPROC BindBuffer;
+ PFNGLBUFFERDATAPROC BufferData;
+ PFNGLDELETEBUFFERSPROC DeleteBuffers;
+ PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray;
+ PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
+ PFNGLGENFRAMEBUFFERSPROC GenFramebuffers;
+ PFNGLBINDFRAMEBUFFERPROC BindFramebuffer;
+ PFNGLFRAMEBUFFERTEXTURE2DPROC FramebufferTexture2D;
+ PFNGLDRAWBUFFERSPROC DrawBuffers;
+ PFNGLCHECKFRAMEBUFFERSTATUSPROC CheckFramebufferStatus;
+ PFNGLDELETEFRAMEBUFFERSPROC DeleteFramebuffers;
+ GlGenTexturesProc *GenTextures;
+ GlBindTextureProc *BindTexture;
+ GlTexImage2DProc *TexImage2D;
+ GlTexSubImage2DProc *TexSubImage2D;
+ GlCopyTexSubImage2DProc *CopyTexSubImage2D;
+ GlTexParameteriProc *TexParameteri;
+ GlDeleteTexturesProc *DeleteTextures;
+ PFNGLACTIVETEXTUREPROC ActiveTexture;
+ PFNGLTEXIMAGE3DPROC TexImage3D;
+ PFNGLTEXSUBIMAGE3DPROC TexSubImage3D;
+ PFNGLGENERATEMIPMAPPROC GenerateMipmap;
+ GlReadBufferProc *ReadBuffer;
+ GlGetErrorProc *GetError;
+ PFNGLCLEARBUFFERFVPROC ClearBufferfv;
+ PFNGLCLEARBUFFERUIVPROC ClearBufferuiv;
+ GlReadPixelsProc *ReadPixels;
+ GlPixelStoreiProc *PixelStorei;
+ GlViewportProc *Viewport;
+ GlEnableProc *Enable;
+ GlDisableProc *Disable;
+ GlDepthFuncProc *DepthFunc;
+ GlDrawArraysProc *DrawArrays;
+} GlApi;
+
+typedef struct GlVertex {
+ float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,u,v;
+ float tint,spriteLayer,previousX,previousY,previousZ;
+ float modelX,modelY,modelZ;
+ float emissiveR,emissiveG,emissiveB;
+} GlVertex;
+
+/* ReDMCSB CHAMPION.H C001_CREATURE_TYPE_SWAMP_SLIME. This static study is
+ * generated reproducibly from assets-v2/creatures/modern3d/.../swamp-slime.glb. */
+#define DM1_SOURCE_SWAMP_SLIME 1
+#include "dm1_modern_swamp_slime.inc"
+typedef struct GlState {
+ GlApi gl;
+ GlTexParameterfProc *textureParameterf;
+ GLfloat materialAnisotropy;
+ int anisotropySmooth;
+ GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
+ GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
+ GLuint contactFbo,contactTexture,contactGroundTexture;
+ GLuint reflectionProgram,reflectionCompositeProgram,reflectionTraceFbo,reflectionTrace;
+ GLuint reflectionFbo,reflectionTexture;
+ GLuint planarFbo,planarColor,planarDepth;
+ int reflectionApplied,geometryValid;
+ GLuint sampleFbo,sampleColor,sampleDepth;
+ GLuint flaskUnderlay;
+ GLuint shadowFbo,shadowCube,shadowProgram;
+ int meshShadows,shadowUnavailable;
+ int supersample;
+ int contactApplied;
+ int temporalIndex,temporalValid,temporalResolved;
+ int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
+ int panelPreviewReady;
+ uint64_t panelPreviewHash;
+ int panelPreviewWidth,panelPreviewHeight;
+ uint64_t spriteUploadHashes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ CSB_V22_MummyMesh *creatureVolumes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ uint64_t creatureVolumeHashes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ /* Built once from deterministic local geometry; no source media is retained. */
+ DM1ModernMummyMesh *mummyAnatomy;
+ int environmentLevels;
+ int width,height;
+ SDL_GLContext ownerContext;
+ int materialsReady,brdfReady,rendered;
+ int contactCount,contactFloorMaterial,contactStoneFloor;
+ float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
+ float contactGround[DM1_MODERN_PRIMITIVE_CAPACITY*8];
+ float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
+ float contactTanHalf,contactJitterX,contactJitterY;
+ float motionJitterX,motionJitterY;
+ int motionBlurQuality;
+} GlState;
+
+static int load_api(GlApi *g){
+#define LOAD(field, symbol) do { g->field=(void *)SDL_GL_GetProcAddress(symbol); if(!g->field)return 0; } while(0)
+ LOAD(CreateShader,"glCreateShader");LOAD(ShaderSource,"glShaderSource");
+ LOAD(CompileShader,"glCompileShader");LOAD(GetShaderiv,"glGetShaderiv");
+ LOAD(GetShaderInfoLog,"glGetShaderInfoLog");
+ LOAD(DeleteShader,"glDeleteShader");LOAD(CreateProgram,"glCreateProgram");
+ LOAD(AttachShader,"glAttachShader");LOAD(LinkProgram,"glLinkProgram");
+ LOAD(GetProgramiv,"glGetProgramiv");LOAD(GetProgramInfoLog,"glGetProgramInfoLog");
+ LOAD(DeleteProgram,"glDeleteProgram");
+ LOAD(UseProgram,"glUseProgram");LOAD(GetUniformLocation,"glGetUniformLocation");
+ LOAD(Uniform1f,"glUniform1f");LOAD(Uniform1i,"glUniform1i");
+ LOAD(Uniform2f,"glUniform2f");
+ LOAD(Uniform3f,"glUniform3f");LOAD(Uniform4fv,"glUniform4fv");LOAD(GenVertexArrays,"glGenVertexArrays");
+ LOAD(BindVertexArray,"glBindVertexArray");LOAD(DeleteVertexArrays,"glDeleteVertexArrays");
+ LOAD(GenBuffers,"glGenBuffers");LOAD(BindBuffer,"glBindBuffer");
+ LOAD(BufferData,"glBufferData");LOAD(DeleteBuffers,"glDeleteBuffers");
+ LOAD(EnableVertexAttribArray,"glEnableVertexAttribArray");
+ LOAD(VertexAttribPointer,"glVertexAttribPointer");
+ LOAD(GenFramebuffers,"glGenFramebuffers");LOAD(BindFramebuffer,"glBindFramebuffer");
+ LOAD(FramebufferTexture2D,"glFramebufferTexture2D");LOAD(DrawBuffers,"glDrawBuffers");
+ LOAD(CheckFramebufferStatus,"glCheckFramebufferStatus");
+ LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
+ LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
+ LOAD(TexImage2D,"glTexImage2D");LOAD(TexSubImage2D,"glTexSubImage2D");LOAD(TexParameteri,"glTexParameteri");
+ LOAD(CopyTexSubImage2D,"glCopyTexSubImage2D");
+ LOAD(DeleteTextures,"glDeleteTextures");LOAD(ReadBuffer,"glReadBuffer");
+ LOAD(ActiveTexture,"glActiveTexture");LOAD(TexImage3D,"glTexImage3D");
+ LOAD(TexSubImage3D,"glTexSubImage3D");LOAD(GenerateMipmap,"glGenerateMipmap");
+ LOAD(ClearBufferfv,"glClearBufferfv");LOAD(ClearBufferuiv,"glClearBufferuiv");
+ LOAD(ReadPixels,"glReadPixels");LOAD(Viewport,"glViewport");
+ LOAD(GetError,"glGetError");
+ LOAD(PixelStorei,"glPixelStorei");
+ LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
+ LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");
+#undef LOAD
+ return 1;
+}
+
+static float radical_inverse(unsigned bits){
+ float result=0.0f,scale=0.5f;
+ while(bits){result+=(bits&1u)*scale;bits>>=1;scale*=0.5f;}
+ return result;
+}
+
+static void ggx_half(float u,float v,float rough,float h[3]){
+ float a=rough*rough,a2=a*a,phi=6.2831853f*u;
+ float cosTheta=sqrtf((1.0f-v)/(1.0f+(a2-1.0f)*v));
+ float sinTheta=sqrtf(fmaxf(0.0f,1.0f-cosTheta*cosTheta));
+ h[0]=cosf(phi)*sinTheta;h[1]=sinf(phi)*sinTheta;h[2]=cosTheta;
+}
+
+static void prefilter_texel(const Dm1ModernEnvironment *env,const float fallback[3],
+                           float u,float v,float rough,float out[3]){
+ float normal[3],tangent[3],bitangent[3],weight=0.0f;
+ int i,c;
+ float phi=(u-0.5f)*6.2831853f,theta=v*3.14159265f;
+ normal[0]=cosf(phi)*sinf(theta);normal[1]=cosf(theta);normal[2]=sinf(phi)*sinf(theta);
+ tangent[0]=-sinf(phi);tangent[1]=0.0f;tangent[2]=cosf(phi);
+ bitangent[0]=normal[1]*tangent[2];bitangent[1]=-sinf(theta);bitangent[2]=-normal[1]*tangent[0];
+ out[0]=out[1]=out[2]=0.0f;
+ for(i=0;i<64;i++){
+  float h[3],worldH[3],direction[3],radiance[3],dotNH,dotNL;
+  ggx_half((i+0.5f)/64.0f,radical_inverse((unsigned)i),rough,h);
+  for(c=0;c<3;c++)worldH[c]=tangent[c]*h[0]+bitangent[c]*h[1]+normal[c]*h[2];
+  dotNH=normal[0]*worldH[0]+normal[1]*worldH[1]+normal[2]*worldH[2];
+  for(c=0;c<3;c++)direction[c]=2.0f*dotNH*worldH[c]-normal[c];
+  dotNL=direction[0]*normal[0]+direction[1]*normal[1]+direction[2]*normal[2];
+  if(dotNL<=0.0f)continue;
+  dm1_modern_environment_sample(env,fallback,direction,radiance);
+  for(c=0;c<3;c++)out[c]+=radiance[c]*dotNL;
+  weight+=dotNL;
+ }
+ if(weight>0.0f)for(c=0;c<3;c++)out[c]/=weight;
+}
+
+static void diffuse_irradiance_texel(const Dm1ModernEnvironment *env,
+                                    const float fallback[3],float u,float v,
+                                    float out[3]){
+ float normal[3],tangent[3],bitangent[3],theta=v*3.14159265f;
+ int i,c;
+ if(!env->linearRgb){memcpy(out,fallback,3*sizeof(float));return;}
+ normal[0]=cosf((u-0.5f)*6.2831853f)*sinf(theta);
+ normal[1]=cosf(theta);
+ normal[2]=sinf((u-0.5f)*6.2831853f)*sinf(theta);
+ tangent[0]=-normal[2];tangent[1]=0.0f;tangent[2]=normal[0];
+ {float length=sqrtf(tangent[0]*tangent[0]+tangent[2]*tangent[2]);
+  if(length<0.0001f){tangent[0]=1.0f;tangent[2]=0.0f;}
+  else{tangent[0]/=length;tangent[2]/=length;}}
+ bitangent[0]=normal[1]*tangent[2];
+ bitangent[1]=normal[2]*tangent[0]-normal[0]*tangent[2];
+ bitangent[2]=-normal[1]*tangent[0];
+ out[0]=out[1]=out[2]=0.0f;
+ for(i=0;i<32;i++){
+  float radius=sqrtf((i+0.5f)/32.0f);
+  float height=sqrtf(fmaxf(0.0f,1.0f-radius*radius));
+  float angle=6.2831853f*radical_inverse((unsigned)i);
+  float direction[3],radiance[3];
+  for(c=0;c<3;c++)direction[c]=normal[c]*height+
+      radius*(tangent[c]*cosf(angle)+bitangent[c]*sinf(angle));
+  dm1_modern_environment_sample(env,fallback,direction,radiance);
+  for(c=0;c<3;c++)out[c]+=radiance[c]/32.0f;
+ }
+}
+
+static void integrate_brdf(float nv,float rough,float out[2]){
+ float view[3]={sqrtf(fmaxf(0.0f,1.0f-nv*nv)),0.0f,nv};
+ int i;
+ out[0]=out[1]=0.0f;
+ for(i=0;i<128;i++){
+  float h[3],light[3],vl,nl,nh,g,visibility,fresnel;
+  ggx_half((i+0.5f)/128.0f,radical_inverse((unsigned)i),rough,h);
+  vl=fmaxf(view[0]*h[0]+view[2]*h[2],0.0f);
+  light[0]=2.0f*vl*h[0]-view[0];light[1]=2.0f*vl*h[1];light[2]=2.0f*vl*h[2]-view[2];
+  nl=light[2];nh=fmaxf(h[2],0.001f);if(nl<=0.0f)continue;
+  {float k=rough*rough*0.5f;
+   g=(nv/(nv*(1.0f-k)+k))*(nl/(nl*(1.0f-k)+k));}
+  visibility=g*vl/(nh*nv+0.0001f);
+  fresnel=powf(1.0f-vl,5.0f);
+  out[0]+=(1.0f-fresnel)*visibility/128.0f;
+  out[1]+=fresnel*visibility/128.0f;
+ }
+}
+
+static const char vertex_shader[]=
+ "#version 330 core\n"
+ "layout(location=0) in vec3 position; layout(location=1) in vec3 surfaceNormal;\n"
+ "layout(location=2) in vec3 baseColor; layout(location=3) in vec3 properties;\n"
+ "layout(location=4) in vec2 uv;\n"
+ "layout(location=5) in vec2 appearance; layout(location=6) in vec3 previousPosition;\n"
+ "layout(location=7) in vec3 modelPosition;\n"
+ "layout(location=8) in vec3 emission;\n"
+ "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
+ "uniform vec2 jitterClip;\n"
+ "uniform int planarPass;uniform float planarHeight;\n"
+ "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
+ "out vec3 vPreviousPosition; out vec3 vModelPosition; out vec3 vEmission; out float vTint; flat out float vSpriteLayer;\n"
+ "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
+ " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
+ " float projectedY=planarPass!=0?2.0*planarHeight-position.y:position.y;\n"
+ " gl_Position=vec4(right/tanHalf+jitterClip.x*f,projectedY*aspect/tanHalf+jitterClip.y*f,\n"
+ " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
+ " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
+ " vPreviousPosition=previousPosition;vModelPosition=modelPosition;vEmission=emission;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
+
+/* The six projections use the OpenGL cube lookup orientation. Store
+ * linear radial distance so filtered comparisons work across face seams. */
+static const char shadow_vertex_shader[]=
+ "#version 330 core\n"
+ "layout(location=0) in vec3 position; uniform vec3 light; uniform int face;\n"
+ "out vec3 relative;\n"
+ "void main(){vec3 p=position-light;relative=p;\n"
+ " vec3 q=face==0?vec3(-p.z,-p.y,p.x):face==1?vec3(p.z,-p.y,-p.x):\n"
+ "  face==2?vec3(p.x,p.z,p.y):face==3?vec3(p.x,-p.z,-p.y):\n"
+ "  face==4?vec3(p.x,-p.y,p.z):vec3(-p.x,-p.y,-p.z);\n"
+ " gl_Position=vec4(q.xy,1.001564*q.z-0.100078,q.z);}\n";
+static const char shadow_fragment_shader[]=
+ "#version 330 core\n"
+ "in vec3 relative;void main(){gl_FragDepth=length(relative)/64.0;}\n";
+
+static const char fragment_shader[]=
+ "#version 330 core\n"
+ "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
+ "in vec3 vPreviousPosition; in vec3 vModelPosition; in vec3 vEmission; in float vTint; flat in float vSpriteLayer;\n"
+ "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
+ "layout(location=2) out vec4 worldNormal; layout(location=3) out vec2 motionVelocity;\n"
+ "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
+ "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius; uniform int pointPhysical;\n"
+ "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
+ "uniform vec3 atmosphereColor; uniform float atmosphereDensity;\n"
+ "uniform float atmosphereHeightFalloff; uniform float atmosphereMaxOpacity;\n"
+ "uniform vec2 previousCameraXZ; uniform vec2 previousCameraForward; uniform vec2 viewportSize;\n"
+ "uniform vec2 previousJitter;\n"
+ "uniform float tanHalf; uniform float aspect;\n"
+ "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
+ "uniform sampler2D environmentMap; uniform sampler2D diffuseEnvironmentMap;\n"
+ "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
+ "uniform sampler2D pointShadowMap;\n"
+ "uniform samplerCubeShadow meshDepth; uniform int meshShadows;\n"
+ "uniform sampler2DArray spriteMaps;\n"
+ "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
+ "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
+ "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
+ "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
+ "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
+ "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
+ "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
+ "uniform int sourceFramePaint;\n"
+ "uniform float roomScale;\n"
+ "uniform float sourceStaticHdrScale;\n"
+ "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
+ "uniform float pointShadowSoftness;\n"
+ "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
+ "uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
+ "uniform int metallicMapMask;\n"
+ "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
+ " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
+ " return float(h&0x00ffffffu)*(1.0/16777215.0);}\n"
+ "float skinNoise(vec2 p,out vec2 slope){ivec2 i=ivec2(floor(p));vec2 u=fract(p);\n"
+ " vec2 f=u*u*(3.0-2.0*u);float a=skinHash(i),b=skinHash(i+ivec2(1,0));\n"
+ " float c=skinHash(i+ivec2(0,1)),d=skinHash(i+ivec2(1,1));\n"
+ " float lo=mix(a,b,f.x),hi=mix(c,d,f.x);\n"
+ " slope=12.0*u*(1.0-u)*vec2(mix(b-a,d-c,f.y),hi-lo);\n"
+ " return 2.0*mix(lo,hi,f.y)-1.0;}\n"
+ " vec4 cabanPixel(ivec2 p){return texelFetch(albedoMaps,\n"
+ "  ivec3((p&ivec2(127))+ivec2(128,0),textureSize(albedoMaps,0).z-1),0);}\n"
+ " vec4 cabanSample(vec2 uv){vec2 at=uv*vec2(1024,512)-0.5,f=fract(at);\n"
+ "  ivec2 p=ivec2(floor(at));vec4 a=cabanPixel(p),b=cabanPixel(p+ivec2(1,0));\n"
+ "  vec4 c=cabanPixel(p+ivec2(0,1)),d=cabanPixel(p+ivec2(1,1));\n"
+ "  vec4 value=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);\n"
+ "  return vec4(value.ba,1.0-2.0*value.rg);}\n"
+ " float woolFolds(vec2 uv,out vec2 slope){float a=6.28318530718*uv.x;\n"
+ "  slope=vec2(0);if(uv.y<1.15||uv.y>1.80)return 0.0;\n"
+ "  float side=sin(a);side*=side;side*=side;side=side*side*side;\n"
+ "  if(side<0.001)return 0.0;\n"
+ "  float s=(uv.y-(1.38+0.07*cos(3.0*a+0.6)+0.05*sin(a)))/0.045;\n"
+ "  float t=(uv.y-(1.56+0.05*sin(2.0*a-0.8)))/0.032;\n"
+ "  float h=exp(-s*s),j=exp(-t*t);\n"
+ "  float dy=side*(-0.12*2.0*s*h-0.075*2.0*t*j);\n"
+ "  slope=vec2(0.25*dy*sin(3.0*a+0.6),dy);return side*(h+0.6*j);}\n"
+ " float woolSheen(float nl,float nv,float nh){\n"
+ "  float d=(2.0+1.0/0.75)*pow(max(0.0001,1.0-nh*nh),0.5/0.75)/(2.0*3.14159265);\n"
+ "  return 0.12*d/(4.0*max(nl+nv-nl*nv,0.05));}\n"
+ /* Weighted comparison filtering around the light-to-receiver direction. */
+ "float meshVisibility(vec3 d,float distanceToLight){\n"
+ " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n"
+ " float center=texture(meshDepth,vec4(d,ref));\n"
+ " float radius=clamp(pointShadowSoftness*0.35,0.0,0.02);\n"
+ " if(radius==0.0)return center;\n"
+ " vec3 u=normalize(cross(d,abs(d.y)<0.95?vec3(0,1,0):vec3(1,0,0)))*radius;\n"
+ " vec3 w=cross(d,u);\n"
+ " return (center*2.0+texture(meshDepth,vec4(d+u,ref))+texture(meshDepth,vec4(d-u,ref))\n"
+ "  +texture(meshDepth,vec4(d+w,ref))+texture(meshDepth,vec4(d-w,ref)))/6.0;}\n"
+ /* Keep nearest ownership while reconstructing pigment within that owner. */
+ "int sourceOwner(vec4 t){return int(t.r*255.0+0.5)&3;}\n"
+ "vec4 smoothSource(sampler2D image,vec2 at,int owner,bool ornament,bool bevel){\n"
+ " ivec2 base=ivec2(floor(at));vec2 f=fract(at);vec4 sum=vec4(0);float wsum=0;\n"
+ " if(bevel)f=f*f*(3.0-2.0*f);\n"
+ " for(int j=0;j<2;j++)for(int i=0;i<2;i++){\n"
+ "  ivec2 p=clamp(base+ivec2(i,j),ivec2(0),ivec2(223,135));\n"
+ "  float w=(i==0?1.0-f.x:f.x)*(j==0?1.0-f.y:f.y);\n"
+ "  if(sourceOwner(texelFetch(sourceSurfaceMap,p,0))!=owner)continue;\n"
+ "  vec4 v=texelFetch(image,p,0);if(ornament&&v.a<0.5)continue;\n"
+ "  if(!ornament&&owner==2)v.r=float(int(v.r*255.0+0.5)>>2)/255.0;\n"
+ "  sum+=w*v;wsum+=w;}\n"
+ " return floor(clamp(sum/max(wsum,0.00001),0.0,1.0)*255.0+0.5)/255.0;}\n"
+ "uniform vec4 flaskRect; uniform sampler2D flaskUnderlay;\n"
+ "uniform int samplePass; uniform sampler2D sampleColor;\n"
+ "ivec2 sourcePixel(){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
+ " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
+ "vec2 stoneRelief(vec2 uv,vec3 n,vec3 view,float layer){\n"
+ " vec2 gx=dFdx(uv),gy=dFdy(uv);float facing=max(0.25,dot(n,view));\n"
+ " vec2 delta=vec2(abs(n.x)>0.5?view.z:view.x,abs(n.y)>0.5?view.z:view.y)*0.0175*(1.0-smoothstep(2.5,6.0,vDepth))/facing;\n"
+ " float previousGap=0.0;\n"
+ " for(int i=0;i<=8;i++){float d=float(i)/8.0;vec2 p=uv-delta*d;\n"
+ "  float h=textureGrad(albedoMaps,vec3(p,layer),gx,gy).a;\n"
+ "  float gap=d-(1.0-clamp((h-0.30)/0.40,0.0,1.0));\n"
+ "  if(gap>=0.0){float t=i>0?clamp(-previousGap/(gap-previousGap+0.00001),0.0,1.0):0.0;\n"
+ "   return uv-delta*(i>0?(float(i-1)+t)/8.0:0.0);}previousGap=gap;}\n"
+ " return uv;}\n"
+ /* GLSL atan(0,0) is undefined. Choose the central longitude for
+  * vertical directions, including flat facets of the G620 Skeleton. */
+ "float longitude(vec2 d){if(all(equal(d,vec2(0))))return 0.5;\n"
+ " return atan(d.y,d.x)/6.2831853+0.5;}\n"
+#include "dm1_modern_sunlight_gl.inc"
+ "void main(){ if(planarPass!=0&&vWorldPosition.y<=planarHeight+0.001)discard;\n"
+ " vec3 n=normalize(vNormal);\n"
+ " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
+ " bool sourceFloor=false; vec2 floorSlope=vec2(0);float joint=0.0;\n"
+ " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
+ " if(sourceSurfaceActive==1&&sourceMaterial<=1.0&&vSpriteLayer<0.0){\n"
+ " ivec2 pixel=sourcePixel();\n"
+ " vec4 surface=texelFetch(sourceSurfaceMap,pixel,0);\n"
+ " int owner=sourceOwner(surface);\n"
+ " vec2 sourceAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ " if(owner!=0&&sourceDetailActive==1){\n"
+ "  if(sourceSmoothSurfaces==1)surface.g=smoothSource(sourceSurfaceMap,sourceAt,owner,false,false).g;\n"
+ "  sourceDetail=surface.g*(255.0/128.0);}\n"
+ " if(owner!=0&&(sourceLuminanceActive==1||(owner==1&&sourceStoneLight==1)||(owner==2&&sourceFloorRoughness>0.0)||(owner==3&&sourceCeilingReference>0.0))){\n"
+ "  if(sourceSmoothSurfaces==1)surface=smoothSource(sourceSurfaceMap,sourceAt,owner,false,owner==1||owner==2);\n"
+ "  if(owner==2&&sourceFloorRoughness>0.0){sourceFloor=true;joint=surface.r*255.0;floorSlope=(surface.ga*255.0-128.0)/127.0;}\n"
+ "  sourceLuminance=surface.b;}\n"
+ " if(owner==1){sourceMaterial=0.0;sourceColor=sourceWallColor;\n"
+ " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
+ " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
+ " uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);\n"
+ /* F0104 can cover a horizontal face. The rows after the 136 source
+  * rows select a jittered wall plane per output column. Sample pass 2
+  * uses the left and right rays stored in the green and blue channels. */
+ " if(sourceSmoothSurfaces==1){int col=int(gl_FragCoord.x),tap=0;\n"
+ " if(samplePass==2){tap=1+(col&1);col/=2;}\n"
+ " vec3 planes=texelFetch(sourceSurfaceMap,ivec2(col%224,136+col/224),0).rgb;\n"
+ " int id=int(round(planes[tap]*255.0));bool axisX=id<64;float stepAxis=axisX?d.x:d.y;\n"
+ " if(id!=0&&abs(stepAxis)>0.00001){float plane=float((id&63)-1);\n"
+ " float t=((axisX?cameraXZ.x:cameraXZ.y)-plane)/stepAxis;\n"
+ " if(t>=1.0&&t*vDepth<=64.0){n=axisX?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
+ " uv=vec2(axisX?cameraXZ.y-t*d.y:cameraXZ.x-t*d.x,t*vWorldPosition.y+0.5);}}}}}\n"
+ " else if(owner==2||owner==3){sourceMaterial=owner==2?1.0:7.0;\n"
+ " sourceColor=owner==2?sourceFloorColor:sourceCeilingColor;\n"
+ /* Match render_columns when the source plane covers a vertical face. */
+ " uv=vWorldPosition.xz;float rise=owner==2?-vWorldPosition.y:vWorldPosition.y;\n"
+ " if(sourceSmoothSurfaces==1&&abs(n.y)<0.5&&rise>=vDepth*(0.5/64.0))\n"
+ "  uv=cameraXZ+(uv-cameraXZ)*(0.5/rise);\n"
+ " n=vec3(0,owner==2?1.0:-1.0,0);}}\n"
+ " vec4 ornamentSample=vec4(0);float bevel=255.0;\n"
+ " if(sourceOrnamentActive==1&&vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0)){\n"
+ " ivec2 pixel=sourcePixel();\n"
+ " ornamentSample=texelFetch(sourceOrnamentMap,pixel,0);\n"
+ " if(ornamentSample.a>0.5){\n"
+ " if(sourceSmoothSurfaces==1){int owner=sourceOwner(texelFetch(sourceSurfaceMap,pixel,0));\n"
+ "  vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ "  bevel=round(texelFetch(sourceSurfaceMap,pixel,0).a*255.0);\n"
+ "  ornamentSample=smoothSource(sourceOrnamentMap,at,owner,true,false); }\n"
+ " sourceMaterial=12.0;sourceColor=vec3(1);\n"
+ " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
+ " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}\n"
+ " if(sourceSmoothSurfaces==1)uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
+ " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
+ " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
+ " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
+ " sourceFloor=sourceFloor&&sourceMaterial==1.0;\n"
+ " if(!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
+ "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
+ " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
+ " if(ornamentSample.a>0.5)albedoSample=ornamentSample;\n"
+ " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
+ "   albedoSample=texture(panelPreviewMap,vUv);\n"
+ " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
+ " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
+ " bool rat=vTint> -5.4&&vTint< -4.8;\n"
+ " bool linen=vTint> -3.25&&vTint< -2.75;\n"
+ " vec4 sprite=vec4(1.0);\n"
+ " if(vSpriteLayer>=0.0){\n"
+ " if(vTint<0.0){ivec2 pixel=sourcePixel();\n"
+ " int rectCode=(linen||rat)?(224+256*136):int(vModelPosition.z+0.5);ivec2 size=ivec2(rectCode%256,rectCode/256);\n"
+ " ivec2 source=pixel-ivec2(vModelPosition.xy+vec2(0.5));\n"
+ " if(any(lessThan(source,ivec2(0)))||any(greaterThanEqual(source,size)))discard;\n"
+ " sprite=texelFetch(spriteMaps,ivec3(source,int(vSpriteLayer)),0);}\n"
+ " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
+ " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
+ " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
+ " vec4 roughMap=(vSpriteLayer< -1.5||vTint< -1.5)?vec4(vProperties.x):texture(roughnessMaps,vec3(uv,layer));\n"
+ " if(sourceFloor){vec3 grain=roughMap.gba-vec3(0.5);\n"
+ "  mapNormal=vec3(floorSlope+grain.xy*0.80,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.90-0.020*joint));}\n"
+ " bool masonry=sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&sourceMaterial==0.0&&abs(n.y)<0.5&&(stoneFinishMask&1)!=0;\n"
+ " float stoneFinish=0.0;\n"
+ " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
+ "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
+ "  float fade=1.0-smoothstep(2.0,6.0,vDepth);\n"
+ "  mapNormal.xy+=grain.xy*1.3*fade;albedo*=1.0+grain.z*1.5*fade;\n"
+ "  if((stoneFinishMask&(1<<int(sourceMaterial)))!=0){\n"
+ "   stoneFinish=(texture(normalMaps,vec3(uv*2.0,layer)).a-131.0/255.0)*0.45*fade;\n"
+ "   if(masonry){\n"
+ "    float relief=fade*smoothstep(0.415,0.520,albedoSample.a);\n"
+ "    vec3 broad=roughMap.gba-vec3(0.5);\n"
+ "    albedo*=1.0+relief*broad.z*3.2;mapNormal.xy+=broad.xy*5.5*relief;}}}\n"
+ " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
+ " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
+ " bool streaks=vTint< -13.5&&vTint> -21.5&&vSpriteLayer>=0.0;\n"
+ " bool tree=vTint< -8.5&&vTint> -10.5&&vSpriteLayer>=0.0;\n"
+ " if(tree||vTint< -11.5)mapNormal=vec3(0,0,1);\n"
+ " vec3 detail=vec3(0.5,0.5,0.5);\n"
+ " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
+ " vec3 w=abs(n);w/=max(w.x+w.y+w.z,0.0001);\n"
+ " detail=texture(meshDetailMap,vModelPosition.yz*12.0).rgb*w.x+\n"
+ " texture(meshDetailMap,vModelPosition.xz*12.0).rgb*w.y+\n"
+ " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
+ " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
+ /* Use posed UVs for skin, shells, bark and scales.
+  * Match the primary slopes and secondary colour in screamer_detail. */
+ " float surfaceVariation=0.0,fleck=0.0;\n"
+ " if((tree||streaks||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "  float dx,dy;\n"
+ "  if(streaks&&vTint< -20.5){\n"
+ "   float a=6.28318530718*vUv.x,w=vUv.y;\n"
+ "   float waist=clamp((1.36-w)*12.5,0.0,1.0),bevor=clamp((w-1.95)*16.0,0.0,1.0);\n"
+ "   float depth=(0.096+0.072*waist+0.136*bevor)*clamp((2.17-w)*16.0,0.0,1.0);\n"
+ "   float flute=8.0*a,grain=193.0*w+1.4*sin(3.0*a+12.0*w);\n"
+ "   float polish=0.55+0.45*cos(23.0*a+29.0*w);\n"
+ "   dx=-depth*sin(flute);dy=polish*(0.055*cos(grain)+0.035*cos(1.7*grain));\n"
+ "   surfaceVariation=0.62*depth*cos(flute)+0.033*polish*sin(grain);\n"
+ "  }else if(streaks&&vTint< -19.5){\n"
+ "   float a=6.28318530718*vUv.x,b=6.28318530718*vUv.y;\n"
+ "   float h=a+0.65*sin(b),k=b+0.45*sin(2.0*a-b);\n"
+ "   float ch=cos(h),ck=cos(k),bend=0.45*cos(2.0*a-b);\n"
+ "   dx=0.19*ch+0.26*bend*ck;dy=0.13*(1.0-bend)*ck+0.1235*cos(b)*ch;\n"
+ "   float wave=0.6*sin(h)+0.4*sin(k),crest=max(0.0,wave-0.60);\n"
+ "   surfaceVariation=0.30*wave+1.35*crest*crest;\n"
+ "  }else if(streaks&&vTint< -18.5){\n"
+ "   float a=59.0*vUv.x+1.6*sin(31.0*vUv.y),b=44.0*vUv.y+1.4*cos(27.0*vUv.x);\n"
+ "   float x=2.3*a+0.9*sin(4.0*b),y=2.8*b+1.2*sin(3.0*a);\n"
+ "   float sx=sin(x),sy=sin(y),pore=max(0.0,sx*sy-0.38);\n"
+ "   dx=0.25*pore*cos(x)*sy+0.145*cos(3.0*a+b);\n"
+ "   dy=0.25*pore*sx*cos(y)+0.10*cos(a-b);\n"
+ "   surfaceVariation=-0.07+0.17*sin(a)*cos(b)+0.07*sin(3.0*a+b)-0.58*pore*pore;\n"
+ "  }else if(streaks&&vTint< -17.5){\n"
+ "   vec2 q=vUv*vec2(20.0,10.0),pitch=vec2(1.0,1.7320508);\n"
+ "   vec2 a=(fract(q+0.5)-0.5)*pitch,b=(fract(q)-0.5)*pitch;\n"
+ "   if(dot(b,b)<dot(a,a))a=b;\n"
+ "   dx=-0.65*a.x;dy=-0.65*a.y;surfaceVariation=0.20-1.5*dot(a,a);\n"
+ "  }else if(streaks&&vTint< -16.5){\n"
+ "   float angle=6.28318530718*vUv.x,fold=6.28318530718*vUv.y;\n"
+ "   float gather=(0.62+0.38*cos(fold))*min(1.0,vUv.y*0.25);\n"
+ "   float pleat=27.0*angle+1.6*sin(9.0*angle+fold);\n"
+ "   float lip=3.0*fold+0.55*sin(13.0*angle+fold);\n"
+ "   dx=0.21*gather*cos(pleat);dy=0.20*gather*cos(lip);\n"
+ "   surfaceVariation=gather*(0.19*sin(pleat)+0.23*sin(lip));\n"
+ "  }else if(streaks&&vTint< -15.5){\n"
+ "   float a=6.28318530718*vUv.x,w=vUv.y,warp=2.0*a+11.0*w;\n"
+ "   float ridge=13.0*a+1.4*sin(warp)+0.7*sin(31.0*w-a);\n"
+ "   float fibre=2.0*ridge+0.8*sin(19.0*w+a);\n"
+ "   dx=0.16*cos(ridge)+0.08*cos(fibre);dy=0.035*cos(warp)*cos(ridge);\n"
+ "   surfaceVariation=0.13*sin(ridge)+0.07*sin(fibre);\n"
+ "  }else if(streaks&&vTint< -14.5){\n"
+ "   float a=vUv.x+17.0*vUv.y,b=0.85*vUv.x-20.0*vUv.y;\n"
+ "   float ridge=3.0*a+1.3*sin(b);\n"
+ "   float x=fract(0.54*b+0.19*sin(a)+0.5)-0.5,y=fract(0.70*a+0.29*cos(b)+0.5)-0.5;\n"
+ "   float pit=max(0.0,1.0-24.0*(x*x+y*y));\n"
+ "   float slope=0.14*cos(ridge),edge=2.3*pit;\n"
+ "   dx=slope+edge*(x+y);dy=slope+edge*(y-x);\n"
+ "   surfaceVariation=0.18*sin(ridge)+0.085*cos(2.0*ridge+b)-0.44*pit*pit;\n"
+ "  }else if(streaks){\n"
+ "   float u=vUv.x,w=vUv.y;\n"
+ "    float a=1.77*u+2.6*sin(6.0*w+0.36*u),b=47.0*w+1.4*sin(0.9*u-19.0*w);\n"
+ "    float sa=sin(a),cb=cos(b);dx=0.15*cos(a)*cb;dy=-0.15*sa*sin(b);\n"
+ "    surfaceVariation=0.23*sa*cb+0.10*sin(2.0*a+b);}\n"
+ "  else if(!tree){\n"
+ "   vec2 q=vUv*12.0,stepUv=vec2(1.0/64.0,0);\n"
+ "   dx=texture(meshDetailMap,q+stepUv).a-texture(meshDetailMap,q-stepUv).a;\n"
+ "   dy=texture(meshDetailMap,q+stepUv.yx).a-texture(meshDetailMap,q-stepUv.yx).a;\n"
+ "  }else if(vTint< -9.5){\n"
+ "   float a=vUv.x*6.28318530718;\n"
+ "   float warp=sin(a*9.0+vUv.y*13.0);\n"
+ "   float ridge=a*63.0+1.9*warp+0.6*sin(a*22.0-vUv.y*24.0);\n"
+ "   float x=vUv.x*34.0+0.22*warp,y=vUv.y*8.0+0.5*floor(x);\n"
+ "   float seed=(5.0*floor(x)+7.0*floor(y)+0.125)/17.0;\n"
+ "   x=fract(x)-0.5;y=fract(y)-0.5;\n"
+ "   if(fract(seed)<0.32)fleck=max(0.0,1.0-13.0*x*x-7.0*y*y)*clamp(5.0-10.0*abs(vUv.y-0.54),0.0,1.0);\n"
+ "   dx=0.32*cos(ridge);dy=0.0;\n"
+ "   surfaceVariation=0.26*sin(ridge)+0.14*sin(2.0*ridge+vUv.y*5.0);\n"
+ "  }else{\n"
+ "   float x=vUv.x*59.0+0.56*sin(vUv.y*61.0+vUv.x*14.0);\n"
+ "   float y=vUv.y*45.0+0.52*sin(vUv.x*37.0-vUv.y*18.0);\n"
+ "   x+=0.47*floor(y);float fold=fract(x)-0.5,tip=fract(y)+1.9*fold*fold;\n"
+ "   float seed=floor(x)*0.7548777+floor(y)*0.5698403,offset=fract(y)-0.34;\n"
+ "   if(fract(seed)<0.31)fleck=max(0.0,1.0-8.0*fold*fold-9.0*offset*offset);\n"
+ "   dy=-0.23*sin(5.3*tip-1.6);dx=3.8*fold*dy;\n"
+ "   float row=14.0*vUv.y+0.14*sin(31.0*vUv.x);\n"
+ "   float col=15.0*vUv.x+0.47*floor(row)+0.19*sin(29.0*vUv.y);\n"
+ "   vec2 q=fract(vec2(col,row))-0.5;\n"
+ "   float radius=0.095+0.092*clamp((vTint+9.0)*4.0,0.0,1.0);\n"
+ "   float spot=clamp(0.5+74.0*(radius*radius-dot(q,q)),0.0,1.0);\n"
+ "   fleck*=1.0-spot;\n"
+ "   surfaceVariation=mix(0.57*cos(5.3*tip-1.6)+0.19*sin(13.0*abs(fold)+tip),-0.99,spot);\n"
+ "  }\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.00000001){\n"
+ "   vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det);\n"
+ "   vec3 b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001){\n"
+ "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
+ "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
+ /* Mail rings and woven cloth match the CPU surface detail functions. */
+ " float mailHeight=0.0,mailGain=0.0,clothThread=0.0,woolRough=0.81;\n"
+ " if(!streaks&&vTint< -11.5&&vTint> -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "  vec2 slope=vec2(0);\n"
+ "  if(vTint< -13.125){vec4 wool=cabanSample(vUv);\n"
+ "   vec2 foldSlope;float fold=woolFolds(vUv,foldSlope);\n"
+ "   clothThread=2.0*wool.x-1.0-0.18*fold;woolRough=wool.y;slope=wool.zw+foldSlope;}\n"
+ "  else if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
+ "   clothThread=sa*sb;slope=0.16*vec2(cos(a)*sb,sa*cos(b));}\n"
+ "  else for(int j=0;j<2;j++){vec2 d=fract(vUv*vec2(28,10)+0.5*float(j)+0.5)-0.5;\n"
+ "   float r=sqrt(d.x*d.x+1.35*d.y*d.y),z=(r-0.32)/0.09,h=exp(-z*z);\n"
+ "   if(h>mailHeight){mailHeight=h;float s=r>0.00001?-2.0*z*h/0.09/r:0.0;\n"
+ "    slope=s*vec2(d.x,1.35*d.y)*0.055;}}\n"
+ "  mailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
+ "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*mailGain);}}\n"
+ " float skinVariation=0.0,skinGain=0.0,skinTone=1.0;\n"
+ " if(vTint< -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
+ "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
+ "  float c=skinNoise(vUv*23.0+vec2(9,4),dc);\n"
+ "  vec2 facePalm=textureLod(albedoMaps,vec3(clamp(vUv,0.004,0.996)*0.5,\n"
+ "    float(textureSize(albedoMaps,0).z-1)),0.0).rg;\n"
+ "  skinTone=(vTint< -22.25?facePalm.g:facePalm.r)*255.0/128.0;\n"
+ "  skinVariation=0.35*a+0.15*b+0.30*c;vec2 slope=0.018*da+0.008*db;\n"
+ "  skinGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
+ "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*skinGain);}}\n"
+ " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
+ " if(bevel==253.0)n=vec3(0,1,0);\n"
+ " else if(bevel<253.0){float code=bevel>=144.0?bevel-144.0:bevel,radix=bevel>=144.0?9.0:16.0;\n"
+ " vec2 slope=(vec2(mod(code,radix),floor(code/radix))-4.0)*0.06;\n"
+ " n=normalize(n+vec3(n.z*slope.x,slope.y,-n.x*slope.x));}\n"
+ " else if(bevel==255.0){vec3 bitangent=masonry?vec3(0,1,0):cross(n,tangent);\n"
+ "  n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);}\n"
+ " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
+ " float rough=clamp(sourceFloor?sourceFloorRoughness:roughMap.r,0.04,1.0);\n"
+ " rough=clamp(rough+stoneFinish,0.04,1.0);\n"
+ " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
+ " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
+ " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
+ " float normalVariance=max(0.0,1.0-dot(mapNormal,mapNormal));\n"
+ " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
+ " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
+ " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
+ " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
+ "  metal*=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
+ " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " base*=1.0+skinGain*((skinTone-1.0)+0.045*skinVariation);rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
+ " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
+ " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
+ "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
+ "  ivec2 cell=ivec2(floor(vWorldPosition.xz));\n"
+ "  waterSurface=all(greaterThanEqual(cell,ivec2(0)))&&all(lessThan(cell,ivec2(32)));\n"
+ "  if(waterSurface)waterSurface=(int(planarRows[cell.y][cell.x/8])&(1<<(cell.x%8)))!=0;\n"
+ "  if(waterSurface){vec2 p=vWorldPosition.xz;float t=waterTime;\n"
+ "   waterRipple=vec2(sin(17.0*p.x+11.0*p.y+1.3*t)+0.4*sin(31.0*p.y-2.0*t),\n"
+ "                    cos(13.0*p.y-7.0*p.x+1.1*t)+0.4*cos(27.0*p.x+1.7*t));\n"
+ "   n=normalize(vec3(0.055*waterRipple.x,1.0,0.055*waterRipple.y));\n"
+ "   base=vec3(0.018,0.055,0.052);rough=0.12;metal=0.0;}}\n"
+ " if(vTint< -12.5){base*=1.0+mailGain*(-0.046+0.046*clothThread);\n"
+ "  rough=clamp(rough+mailGain*(vTint< -13.125?0.20*(woolRough-0.81):0.045*clothThread),0.04,1.0); }\n"
+ " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
+ "  rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0); }\n"
+ /* Match screamer_detail in the CPU renderer. */
+ " if(streaks||(vTint< -7.5&&vTint> -11.5&&vSpriteLayer>=0.0)){\n"
+ "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "   float variation=(tree||streaks)?surfaceVariation:texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
+ "   float detailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "   float gain=detailGain*variation;base*=1.0+gain;\n"
+ "   if(fleck>0.0)base=mix(base,vTint< -9.5?vec3(0.11):vec3(0,0.70,0.70),detailGain*fleck);\n"
+ "   rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
+ " else if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
+ "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
+ "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
+ " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
+ "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-2)));\n"
+ "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
+ "  if(rat&&vTint< -5.1)contrast=1.0;\n"
+ "  if(linen){float f=fract(vModelPosition.z);\n"
+ "   float crease=max(0.0,1.0-abs(f-0.23)*4.35),lip=max(0.0,1.0-abs(f-0.54)*5.0);\n"
+ "   contrast*=1.0+clamp((3.5-vDepth)/1.5,0.0,1.0)*(0.08-0.99*crease+0.23*lip); }\n"
+ "  base=min(vec3(1),base*contrast);\n"
+ "  if(rat&&vModelPosition.z>0.0){float ring=max(0.0,1.0-abs(fract(vModelPosition.z)-0.50)*4.0);\n"
+ "   base*=1.0-0.88*ring*clamp((3.5-vDepth)/1.5,0.0,1.0);}}\n"
+ /* Match draw_creature_mesh. Never fetch a neighboring owner through glass. */
+ " vec3 transmitted=vec3(0);\n"
+ " if(sourceMaterial==13.0&&vTint< -2.125&&vTint> -2.375&&sourceLuminanceActive==1){\n"
+ "  vec4 floorSample=texelFetch(sourceSurfaceMap,sourcePixel(),0);\n"
+ "  vec2 local=gl_FragCoord.xy-flaskRect.xy;bool stack=flaskRect.z>0.0;\n"
+ "  if(sourceOwner(floorSample)==2&&(!stack||(all(greaterThanEqual(local,vec2(0)))&&all(lessThan(local,flaskRect.zw))))){\n"
+ "   vec3 incoming;if(stack)incoming=texelFetch(flaskUnderlay,ivec2(local),0).rgb;else{\n"
+ "   vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ "   float luma=sourceSmoothSurfaces==1?smoothSource(sourceSurfaceMap,at,2,false,true).b:floorSample.b;\n"
+ "   float y=pow(luma,2.2),a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*roomScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
+ "   incoming=mix(vec3(min(target,1.0)),floorDiffuse,0.4);}\n"
+ "   float pass=0.96*(1.0-pow(1.0-clamp(dot(normalize(vNormal),v),0.0,1.0),5.0));\n"
+ "   float transmission=0.69*pass*pass*pass*pass;\n"
+ "   base*=1.0-transmission;metal=0.0;transmitted=transmission*vec3(0.63,0.88,1.0)*incoming;}}\n"
+ " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
+ " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
+ " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
+ " vec3 f0=mix(vec3(waterSurface?0.02:0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
+ " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
+ " float directPower=lightIntensity;if(sunReady!=0)directPower*=sunSurface(vWorldPosition);\n"
+ " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*directPower*nl;\n"
+ " bool wool=abs(vTint+13.25)<0.01;\n"
+ " if(wool)linear+=base*woolSheen(nl,nv,nh)*lightColor*directPower*nl;\n"
+ " bool skin=vTint< -21.5;vec3 scatter=vec3(0.35,0.12,0.06);\n"
+ " if(skin){float wrap=max(0.0,(dot(n,l)+0.25)/1.25)-nl;\n"
+ "  linear+=base*scatter*wrap*lightColor*directPower/3.14159265;}\n"
+ " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
+ " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
+ " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
+ " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
+ " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
+ " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " if(wool)linear+=envDiffuse*base*0.035*pow(1.0-nv,3.0);\n"
+ " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
+ "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
+ " linear*=room;\n"
+ " if(sourceMaterial==7.0)linear+=base*max(sourceCeilingBounce,0.0);\n"
+ " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
+ " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
+ " float falloff=1.0-pointDistance/pointRadius;\n"
+ " float attenuation=falloff*falloff;\n"
+ " if(pointPhysical!=0){float ratio=pointDistance/pointRadius;\n"
+ " float window=1.0-ratio*ratio*ratio*ratio;\n"
+ " attenuation=window*window/max(pointDistance*pointDistance,0.0625);}\n"
+ " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
+ " float angle=longitude(radial);\n"
+ " float softness=clamp(pointShadowSoftness,0.0,0.12)/6.2831853;\n"
+ " float visibility=0.0; float radialDistance=length(radial);\n"
+ " if(softness>0.0){for(int tap=-1;tap<=1;tap++){\n"
+ " float blocker=texture(pointShadowMap,vec2(angle+float(tap)*softness,0.5)).r;\n"
+ " visibility+=radialDistance<=blocker+0.035?1.0:0.0;}visibility/=3.0;}\n"
+ " else{float blocker=texture(pointShadowMap,vec2(angle,0.5)).r;\n"
+ " visibility=radialDistance<=blocker+0.035?1.0:0.0;}\n"
+ " vec3 pointDir=pointVector/pointDistance;vec3 pointHalf=normalize(v+pointDir);\n"
+ " float pNl=max(dot(n,pointDir),0.0),pNh=max(dot(n,pointHalf),0.0);\n"
+ /* Only static receivers, including doors and wall ornaments. A mesh
+  * cannot darken its own face or an emissive sprite in the source layer. */
+ " if(meshShadows!=0&&visibility>0.0&&pNl>0.0&&pointDistance<64.0&&\n"
+ "    vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0||\n"
+ "    sourceMaterial==12.0||sourceMaterial==15.0))\n"
+ "  visibility*=meshVisibility(-pointDir,pointDistance);\n"
+ " float pVh=max(dot(v,pointHalf),0.0);\n"
+ " float pD=a2/(3.14159265*pow(pNh*pNh*(a2-1.0)+1.0,2.0));\n"
+ " float pG=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*\n"
+ " 2.0*pNl/(pNl+sqrt(a2+(1.0-a2)*pNl*pNl)+0.0001);\n"
+ " vec3 pF=f0+(1.0-f0)*pow(1.0-pVh,5.0);\n"
+ " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
+ " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
+ " pointIntensity*attenuation*pNl*visibility;\n"
+ " if(skin){float wrap=max(0.0,(dot(n,pointDir)+0.25)/1.25)-pNl;\n"
+ "  linear+=base*scatter*wrap*pointColor*pointIntensity*attenuation*visibility/3.14159265;}\n"
+ " if(wool)linear+=base*woolSheen(pNl,nv,pNh)*pointColor*pointIntensity*attenuation*pNl*visibility; }\n"
+ " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
+#include "dm1_modern_atmosphere_gl.inc"
+ " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
+ "  shaded*=sourceStaticHdrScale*sourceDetail;\n"
+ "  if(sourceLuminance>=0.0){float y=pow(sourceLuminance,2.2);\n"
+ "   float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "   if(sourceMaterial==7.0&&sourceCeilingReference>0.0)\n"
+ "    shaded*=target/max(0.5*(sourceCeilingReference+luma),0.00001);\n"
+ "   else shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);\n"
+ /* PC34 F0098 floor above the physical horizon has no plane
+  * intersection. Match the CPU transition from D4 to the far clip. */
+ "   if(sourceSmoothSurfaces==1&&sourceMaterial==1.0)\n"
+ "    shaded=mix(vec3(target),shaded,smoothstep(0.5/64.0,0.5/4.0,-vWorldPosition.y/vDepth));}}\n"
+ " if(sourceDoorLuminance!=0&&vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1){\n"
+ "  float displayY=floor(dot(albedoSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
+ "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
+ "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6); }\n"
+ " if(sourceWallLuminance!=0&&ornamentSample.a>0.5&&sourceMaterial==12.0){\n"
+ "  float displayY=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
+ "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
+ "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6); }\n"
+ " if(((sourceMummyLuminance!=0&&vTint<0.0&&vTint> -1.5)||vTint>1.5)&&vSpriteLayer>=0.0){\n"
+ "  float displayY=floor(dot(sprite.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
+ "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
+ "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
+ " if(waterSurface){\n"
+ "   vec2 uvp=gl_FragCoord.xy/viewportSize+waterRipple*0.003;\n"
+ "   if(all(greaterThanEqual(uvp,vec2(0)))&&all(lessThanEqual(uvp,vec2(1)))){\n"
+ "    vec3 reflected=texture(planarColorMap,uvp).rgb;\n"
+ "    reflected=mix(reflected,airIncoming,airOpacity);\n"
+ "    float fresnel=0.02+0.98*pow(1.0-max(dot(v,n),0.0),5.0);\n"
+ "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
+ " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
+ " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
+ " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
+ "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
+ " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
+ /* The HD pass stores the small, exact material ID in half-float alpha.
+  * The base raster remains authoritative even along thin geometry or a
+  * projected source mask. Empty HD samples carry -1, distinct from walls. */
+ " if(samplePass==2)hdrColor.a=float(materialId);\n"
+ " if(samplePass==1){vec3 sum=vec3(0);float count=0.0;\n"
+ "  ivec2 origin=2*ivec2(gl_FragCoord.xy);\n"
+ "  for(int y=0;y<2;y++)for(int x=0;x<2;x++){\n"
+ "   vec4 tap=texelFetch(sampleColor,origin+ivec2(x,y),0);\n"
+ "   if(tap.a==float(materialId)){sum+=tap.rgb;count+=1.0;}}\n"
+ "  if(count>0.0)hdrColor.rgb=sum/count;}\n"
+ " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
+ " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
+ /* Match previous_pixel's near-plane policy. Keep invalid history
+  * outside the viewport with a finite RG16F value, even on a half turn. */
+ " if(prevF<=0.01){motionVelocity=vec2(65504.0);return;}\n"
+ " vec2 prevPixel=vec2(0.5+prevR/(2.0*prevF*tanHalf),\n"
+ " 0.5+vPreviousPosition.y*aspect/(2.0*prevF*tanHalf))*viewportSize;\n"
+ " prevPixel+=previousJitter;\n"
+ " motionVelocity=clamp(gl_FragCoord.xy-prevPixel,-65504.0,65504.0); }\n";
+
+static const char *present_vertex_shader=
+ "#version 330 core\n"
+ "const vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));\n"
+ "void main(){gl_Position=vec4(p[gl_VertexID],0,1);}\n";
+/* Trace only the visible floor. The environment contribution is subtracted
+ * before adding the screen hit, so a failed trace retains the original IBL. */
+static const char reflection_fragment_shader[]=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap,normalMap,depthMap,environmentMap,brdfMap;\n"
+ "uniform usampler2D materialMap;uniform int floorMaterial;uniform float tanHalf,environmentMaxLod,strength;\n"
+ "uniform vec2 forward,jitter;uniform vec3 floorF0;out vec4 correction;\n"
+ "float depthAt(ivec2 p){float d=texelFetch(depthMap,p,0).r;return 3.2/(64.0-d*63.95);}\n"
+ "float longitude(vec2 d){return all(equal(d,vec2(0)))?0.5:atan(d.y,d.x)/6.2831853+0.5;}\n"
+ "vec2 project(vec3 p,vec2 size){return (vec2(0.5)+vec2(p.x/tanHalf,p.y*size.x/size.y/tanHalf)/(2.0*p.z))*size+vec2(jitter.x,-jitter.y)-0.5;}\n"
+ "void main(){ivec2 size=textureSize(depthMap,0);ivec2 p=min(2*ivec2(gl_FragCoord.xy)+ivec2(1),size-1);\n"
+ " correction=vec4(0);if(texelFetch(materialMap,p,0).r!=uint(floorMaterial))return;\n"
+ " vec3 nw=texelFetch(normalMap,p,0).xyz;if(nw.y<0.92)return;\n"
+ " float rough=texelFetch(hdrMap,p,0).a;if(rough>0.98)return;\n"
+ " float z=depthAt(p);if(z>20.0||z<0.06)return;vec2 sz=vec2(size);\n"
+ " vec2 ndc=2.0*(vec2(p)+0.5-vec2(jitter.x,-jitter.y))/sz-1.0;\n"
+ " vec3 pos=vec3(ndc.x*z*tanHalf,ndc.y*z*tanHalf*sz.y/sz.x,z);\n"
+ " vec2 right=vec2(-forward.y,forward.x);\n"
+ " vec3 n=normalize(vec3(dot(nw.xz,right),nw.y,dot(nw.xz,forward)));\n"
+ " vec3 incident=normalize(pos),ray=reflect(incident,n),start=pos+n*0.035;\n"
+ " float lastT=0.0,previousGap=-1.0,hitT=0.0;vec2 hit=vec2(-1);\n"
+ " int steps=rough>0.65?16:24;for(int i=1;i<=24;i++){if(i>steps)break;float f=float(i)/float(steps),t=0.04+6.0*f*f;vec3 q=start+ray*t;\n"
+ "  if(q.z<=0.06)break;vec2 pixel=project(q,sz);\n"
+ "  if(any(lessThan(pixel,vec2(0)))||any(greaterThanEqual(pixel,sz)))break;\n"
+ "  ivec2 ip=ivec2(pixel);float gap=q.z-depthAt(ip);\n"
+ "  if(gap>=0.0&&previousGap<0.0&&texelFetch(materialMap,ip,0).r!=uint(floorMaterial)){\n"
+ "   float lo=lastT,hi=t;vec2 candidate=pixel;float endGap=gap;\n"
+ "   for(int j=0;j<4;j++){float mid=(lo+hi)*0.5;vec3 r=start+ray*mid;vec2 uv=project(r,sz);\n"
+ "    ivec2 qi=clamp(ivec2(uv),ivec2(0),size-1);float g=r.z-depthAt(qi);\n"
+ "    if(g>=0.0){hi=mid;candidate=uv;endGap=g;}else lo=mid;}\n"
+ "   ivec2 qi=clamp(ivec2(candidate),ivec2(0),size-1);\n"
+ "   if(endGap<0.08+0.015*q.z&&texelFetch(materialMap,qi,0).r!=uint(floorMaterial)){hit=candidate;hitT=hi;break;}\n"
+ "  }previousGap=gap;lastT=t;\n"
+ " }if(hit.x<0.0)return;\n"
+ " float edge=min(min(hit.x,hit.y),min(sz.x-hit.x,sz.y-hit.y));\n"
+ " float confidence=smoothstep(0.0,24.0,edge)*(1.0-smoothstep(4.5,6.0,hitT))*\n"
+ "  (1.0-smoothstep(0.55,0.98,rough))*strength;\n"
+ " vec3 world=vec3(right.x*ray.x+forward.x*ray.z,ray.y,right.y*ray.x+forward.y*ray.z);\n"
+ " vec2 uv=vec2(longitude(world.xz),acos(clamp(world.y,-1.0,1.0))/3.14159265);\n"
+ " vec3 env=textureLod(environmentMap,uv,rough*environmentMaxLod).rgb;\n"
+ " float nv=max(dot(n,-incident),0.001);vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
+ " vec3 weight=floorF0*brdf.x+brdf.y;\n"
+ " ivec2 hp=clamp(ivec2(hit),ivec2(0),size-1);uint owner=texelFetch(materialMap,hp,0).r;\n"
+ " vec3 reflected=texelFetch(hdrMap,hp,0).rgb;float count=1.0;\n"
+ /* Rough surfaces integrate a small footprint. Do not mix across owners or
+  * depth discontinuities at silhouettes. */
+ " float radius=min(12.0,rough*rough*hitT*sz.x/(2.0*tanHalf*max(depthAt(hp),0.1))*0.35);\n"
+ " if(radius>1.0){for(int k=0;k<4;k++){vec2 axis=k==0?vec2(1,0):k==1?vec2(-1,0):k==2?vec2(0,1):vec2(0,-1);\n"
+ "  ivec2 q=clamp(hp+ivec2(round(axis*radius)),ivec2(0),size-1);\n"
+ "  if(texelFetch(materialMap,q,0).r==owner&&abs(depthAt(q)-depthAt(hp))<0.08+0.03*depthAt(hp)){\n"
+ "   reflected+=texelFetch(hdrMap,q,0).rgb;count+=1.0;}}}reflected/=count;\n"
+ " correction=vec4((reflected-env)*weight*confidence,1);}\n";
+
+static const char reflection_composite_shader[]=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap,normalMap,depthMap,traceMap;uniform usampler2D materialMap;\n"
+ "uniform int floorMaterial;out vec4 result;\n"
+ "float depthAt(ivec2 p){float d=texelFetch(depthMap,p,0).r;return 3.2/(64.0-d*63.95);}\n"
+ "void main(){ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);result=texelFetch(hdrMap,p,0);\n"
+ " if(texelFetch(materialMap,p,0).r!=uint(floorMaterial)||texelFetch(normalMap,p,0).y<0.92)return;\n"
+ " float d=depthAt(p),sum=0.0;vec3 delta=vec3(0);vec2 at=(vec2(p)-1.0)*0.5;\n"
+ " ivec2 base=ivec2(floor(at)),ts=textureSize(traceMap,0);vec2 f=fract(at);\n"
+ " for(int y=0;y<2;y++)for(int x=0;x<2;x++){ivec2 q=clamp(base+ivec2(x,y),ivec2(0),ts-1);\n"
+ "  ivec2 src=min(2*q+ivec2(1),size-1);float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y);\n"
+ "  if(texelFetch(materialMap,src,0).r!=uint(floorMaterial)||texelFetch(normalMap,src,0).y<0.92||\n"
+ "     abs(depthAt(src)-d)>0.08+0.025*d)continue;\n"
+ "  delta+=w*texelFetch(traceMap,q,0).rgb;sum+=w;}\n"
+ " if(sum>0.001)result.rgb=max(vec3(0),result.rgb+delta/sum);}\n";
+
+static const char *present_fragment_shader=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
+ "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
+ "uniform float dofFocusDistance,dofAperture;\n"
+ "uniform vec2 motionJitter;\n"
+ "uniform int motionBlurQuality;\n"
+ "uniform int contactCount; uniform int contactFloorMaterial; uniform int contactStoneFloor;\n"
+ "uniform vec4 contactPrimitives[128]; uniform sampler2D contactGround; uniform vec2 contactCameraXZ,contactForward;\n"
+ "uniform float contactTanHalf,contactJitterX,contactJitterY; uniform int linearOnly;\n"
+ "out vec4 outColor;\n"
+ "vec3 motionSample(vec2 pos,ivec2 center,ivec2 size,uint surface,float depth){\n"
+ " ivec2 base=ivec2(floor(pos));vec2 f=pos-vec2(base);vec3 color=vec3(0);\n"
+ " for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){\n"
+ "  ivec2 q=clamp(base+ivec2(dx,dy),ivec2(0),size-ivec2(1));\n"
+ "  float w=(dx==0?1.0-f.x:f.x)*(dy==0?1.0-f.y:f.y);\n"
+ "  float d=texelFetch(depthMap,q,0).r;d=3.2/(64.0-d*63.95);\n"
+ "  if(texelFetch(materialMap,q,0).r!=surface||abs(d-depth)>=0.1+depth*0.05)q=center;\n"
+ "  color+=w*texelFetch(hdrMap,q,0).rgb;\n"
+ " }return color;\n"
+ "}\n"
+ "void main(){\n"
+ " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
+ " vec3 hdr=texelFetch(hdrMap,p,0).rgb,bloom=vec3(0);\n"
+ " ivec2 d[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));\n"
+ " if(bloomStrength>0.0&&gaussianBloom!=0){\n"
+ "  for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){\n"
+ "   ivec2 q=p+ivec2(ox,oy);\n"
+ "   if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "    vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
+ "    if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)\n"
+ "     bloom+=v*(float((ox==0?2:1)*(oy==0?2:1))/16.0);\n"
+ "   }\n"
+ "  }\n"
+ " }\n"
+ " if(contactCount>0&&p.y<size.y/2&&\n"
+ "    texelFetch(materialMap,p,0).r==uint(contactFloorMaterial)){\n"
+ "  float ny=texelFetch(normalMap,p,0).g;\n"
+ "  float d=texelFetch(depthMap,p,0).r;d=3.2/(64.0-d*63.95);\n"
+ "  if(d<=20.0){\n"
+ "   float sx=(2.0*(float(p.x)+0.5-contactJitterX)/float(size.x)-1.0)*contactTanHalf;\n"
+ "   vec2 ray=vec2(contactForward.x-contactForward.y*sx,\n"
+ "                 contactForward.y+contactForward.x*sx);\n"
+ "   vec2 world=contactCameraXZ+ray*d;\n"
+ "   for(int i=0;i<contactCount;i++){\n"
+ "    vec4 object=contactPrimitives[i];\n"
+ "    if(object.z==0.0)continue;\n"
+ "    if(object.z<0.0){\n"
+ "     if(ny>0.0)for(int j=0;j<2;j++){\n"
+ "      vec4 foot=texelFetch(contactGround,ivec2(2*i+j,0),0);\n"
+ "      vec2 g=(vec2(p.x,size.y-1-p.y)+0.5-foot.xy)/foot.zw;float gd=dot(g,g);\n"
+ "      if(gd<1.0)hdr*=1.0-object.w*0.72*(1.0-gd)*(1.0-gd);}\n"
+ "     continue;}\n"
+ "    vec4 ground=texelFetch(contactGround,ivec2(2*i,0),0);\n"
+ "    float floorY=(float(p.y)+0.5-float(size.y)*0.5+contactJitterY)*\n"
+ "                 (2.0*contactTanHalf/float(size.x))*d;\n"
+ "    if(!(ny>=0.9||(ground.z>0.0&&contactStoneFloor!=0&&ny>0.0)))continue;\n"
+ "    if(ground.z>0.0&&abs(floorY+0.5)>=0.05)continue;\n"
+ "    vec2 delta=(world-object.xy)/object.z;float dist2=dot(delta,delta);\n"
+ "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
+ "     hdr*=factor;}\n"
+ "    if(ground.z>0.0&&abs(floorY+0.5)<0.05){vec2 g=(world-ground.xy)/ground.zw;float gd=dot(g,g);\n"
+ "     vec4 other=texelFetch(contactGround,ivec2(2*i+1,0),0);\n"
+ "     if(other.z>0.0){g=(world-other.xy)/other.zw;gd=min(gd,dot(g,g));}\n"
+ "     if(gd<1.0)hdr*=1.0-object.w*0.72*(1.0-gd)*(1.0-gd); }\n"
+ "   }\n"
+ "  }\n"
+ " }\n"
+ " if(linearOnly!=0){outColor=vec4(hdr,texelFetch(hdrMap,p,0).a);return;}\n"
+ " float occlusion=0.0;\n"
+ /* Cross bloom and contact AO sample the same four neighbors. Keep
+  * their tap order and edge checks together and fetch normals only
+  * when the depth gap can contribute occlusion. */
+ " bool crossBloom=gaussianBloom==0&&bloomStrength>0.0;\n"
+ " if(contactAoStrength>0.0||crossBloom){\n"
+ "  float d0=texelFetch(depthMap,p,0).r;d0=3.2/(64.0-d0*63.95);\n"
+ "  for(int k=0;k<4;k++){ivec2 q=p+d[k];\n"
+ "   if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "    if(crossBloom){vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
+ "     if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)bloom+=v*0.25;}\n"
+ "    if(contactAoStrength==0.0)continue;\n"
+ "    float d1=texelFetch(depthMap,q,0).r;d1=3.2/(64.0-d1*63.95);\n"
+ "    float gap=d0-d1;\n"
+ "    if(gap>0.02&&gap<0.7){\n"
+ "     vec3 n0=texelFetch(normalMap,p,0).rgb,n1=texelFetch(normalMap,q,0).rgb;\n"
+ "     occlusion+=clamp(gap*1.5,0.0,1.0)*\n"
+ "      (0.25+0.75*clamp(dot(n0,n1),0.0,1.0))*0.25;\n"
+ "    }\n"
+ "   }\n"
+ "  }\n"
+ " }\n"
+ " if(motionBlurStrength>0.0){\n"
+ /* As on the CPU, reject an invalid reprojection before clamping a
+  * legitimate shutter segment. Temporal resolve still sees the sentinel. */
+ "  vec2 raw=texelFetch(velocityMap,p,0).rg-motionJitter;\n"
+ "  vec2 velocity=all(lessThanEqual(abs(raw),vec2(size)))?\n"
+ "      clamp(raw*motionBlurStrength,-8.0,8.0):vec2(0);\n"
+ /* A stationary pixel needs no shutter samples. Avoid depth and material
+  * fetches until there is an actual blur segment to validate. */
+ "  if(motionBlurQuality!=0){\n"
+ "   if(max(abs(velocity.x),abs(velocity.y))>0.01){\n"
+ "    uint surface=texelFetch(materialMap,p,0).r;\n"
+ "    float centerDepth=texelFetch(depthMap,p,0).r;\n"
+ "    centerDepth=3.2/(64.0-centerDepth*63.95);\n"
+ "    hdr=vec3(0);\n"
+ "    for(int k=-2;k<=2;k++){float w=abs(k)==2?0.125:0.25;\n"
+ "     hdr+=w*motionSample(vec2(p)+velocity*float(k)*0.5,p,size,surface,centerDepth); }\n"
+ "   }\n"
+ "  }else{\n"
+ "  uint surface=texelFetch(materialMap,p,0).r;\n"
+ "  float centerDepth=texelFetch(depthMap,p,0).r;\n"
+ "  centerDepth=3.2/(64.0-centerDepth*63.95);\n"
+ "  hdr=vec3(0);\n"
+ "  for(int k=-1;k<=1;k++){\n"
+ "   ivec2 q=ivec2(floor(vec2(p)+velocity*float(k)+0.5));\n"
+ "   q=clamp(q,ivec2(0),size-ivec2(1));\n"
+ "   if(texelFetch(materialMap,q,0).r!=surface)q=p;\n"
+ "   float sampleDepth=texelFetch(depthMap,q,0).r;\n"
+ "   sampleDepth=3.2/(64.0-sampleDepth*63.95);\n"
+ "   if(abs(sampleDepth-centerDepth)>0.1+centerDepth*0.05)q=p;\n"
+ "   hdr+=texelFetch(hdrMap,q,0).rgb/3.0;\n"
+ "  }\n"
+ "  }\n"
+ " }\n"
+ " if(dofFocusDistance>0.0&&dofAperture>0.0){\n"
+ "  float depth=texelFetch(depthMap,p,0).r;depth=3.2/(64.0-depth*63.95);\n"
+ "  float radius=min(12.0,dofAperture*float(size.x)/448.0*max(0.0,1.0-dofFocusDistance/depth));\n"
+ "  if(radius>0.0){\n"
+ "   vec2 disk[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),\n"
+ "    vec2(.70710678,.70710678),vec2(-.70710678,.70710678),\n"
+ "    vec2(.70710678,-.70710678),vec2(-.70710678,-.70710678));\n"
+ "   float r=max(radius,1.0),weight=4.0;\n"
+ "   vec3 color=4.0*texelFetch(hdrMap,p,0).rgb;\n"
+ "   for(int k=0;k<8;k++){\n"
+ "    ivec2 q=clamp(ivec2(floor(vec2(p)+disk[k]*r+0.5)),ivec2(0),size-ivec2(1));\n"
+ "    float d=texelFetch(depthMap,q,0).r;d=3.2/(64.0-d*63.95);\n"
+ "    if(texelFetch(materialMap,q,0).r!=texelFetch(materialMap,p,0).r)continue;\n"
+ "    if(d+0.1+depth*0.05<depth)continue;\n"
+ "    color+=texelFetch(hdrMap,q,0).rgb;weight+=1.0;\n"
+ "   }\n"
+ "   hdr=mix(hdr,color/weight,min(radius,1.0));\n"
+ "  }\n"
+ " }\n"
+ " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
+ " vec3 m=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);\n"
+ " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),1);\n"
+ "}\n";
+
+static const char *temporal_fragment_shader=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap,velocityMap,normalMap,depthMap,historyColor,historyMeta;\n"
+ "uniform usampler2D materialMap,historyMaterial;\n"
+ "uniform float historyWeight,sourceDetailTolerance; uniform int historyValid,rejectSourceDetail;\n"
+ "layout(location=0) out vec4 resolvedColor;\n"
+ "layout(location=1) out vec4 resolvedMeta;\n"
+ "layout(location=2) out uint resolvedMaterial;\n"
+ "void main(){\n"
+ " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
+ " vec3 current=texelFetch(hdrMap,p,0).rgb;\n"
+ " uint material=texelFetch(materialMap,p,0).r;\n"
+ " vec4 normalDetail=texelFetch(normalMap,p,0);vec3 normal=normalDetail.rgb;\n"
+ " float depthSample=texelFetch(depthMap,p,0).r;\n"
+ " float depth=3.2/(64.0-depthSample*63.95);\n"
+ " vec2 velocity=texelFetch(velocityMap,p,0).rg;\n"
+ " vec2 old=vec2(p)-velocity;\n"
+ " float blend=0.0;vec3 prior=vec3(0);\n"
+ " if(historyValid!=0&&all(greaterThanEqual(old,vec2(0)))&&all(lessThanEqual(old,vec2(size-1)))){\n"
+ "  ivec2 base=ivec2(floor(old));vec2 fraction=old-vec2(base);float coverage=0.0;\n"
+ "  for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){\n"
+ /* The reprojected position is in bounds. Only a zero-weight
+  * neighbour can cross the top or right edge at an integer centre.
+  * Clamp its address to keep all four history taps defined. */
+ "   ivec2 q=min(base+ivec2(dx,dy),size-1);\n"
+ "   float w=(dx==0?1.0-fraction.x:fraction.x)*(dy==0?1.0-fraction.y:fraction.y);\n"
+ "   vec4 meta=texelFetch(historyMeta,q,0);\n"
+ "   vec4 oldColor=texelFetch(historyColor,q,0);\n"
+ "   uint oldMaterial=texelFetch(historyMaterial,q,0).r;\n"
+ "   if(oldMaterial==material&&w>0.0&&\n"
+ "      (rejectSourceDetail==0||abs(normalDetail.a-oldColor.a)<=sourceDetailTolerance)&&\n"
+ "      dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
+ "    coverage+=w;prior+=w*oldColor.rgb;\n"
+ "   }\n"
+ "  }\n"
+ "  if(coverage>0.0){prior/=coverage;blend=historyWeight*coverage;}\n"
+ " }\n"
+ " vec3 lo=current,hi=current;\n"
+ /* No history contributes after a cut or a rejected reprojection. */
+ " if(blend>0.0){\n"
+ /* Edge clamping only repeats values already in the neighbourhood.
+  * The centre is in both extrema before the loop. */
+ "  const ivec2 taps[8]=ivec2[8](ivec2(-1,-1),ivec2(0,-1),ivec2(1,-1),\n"
+ "      ivec2(-1,0),ivec2(1,0),ivec2(-1,1),ivec2(0,1),ivec2(1,1));\n"
+ "  for(int i=0;i<8;i++){\n"
+ "   ivec2 q=clamp(p+taps[i],ivec2(0),size-1);\n"
+ "   vec3 v=texelFetch(hdrMap,q,0).rgb;lo=min(lo,v);hi=max(hi,v);\n"
+ "  }\n"
+ " }\n"
+ " resolvedColor=vec4(mix(current,clamp(prior,lo,hi),blend),normalDetail.a);\n"
+ " resolvedMeta=vec4(normal,depth);\n"
+ " resolvedMaterial=material;\n"
+ "}\n";
+
+static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
+ GLint ok=0;
+ char message[1024];
+ GLuint shader=g->CreateShader(kind);
+ if(!shader)return 0;
+ g->ShaderSource(shader,1,&text,NULL);
+ g->CompileShader(shader);
+ g->GetShaderiv(shader,GL_COMPILE_STATUS,&ok);
+ if(!ok){
+  g->GetShaderInfoLog(shader,sizeof(message),NULL,message);
+  SDL_SetError("DM1 modern GLSL compile: %s",message);
+  g->DeleteShader(shader);return 0;
+ }
+ return shader;
+}
+
+static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
+                            GLenum format,GLenum type){
+ GLuint texture=0;
+ g->GenTextures(1,&texture);
+ if(!texture)return 0;
+ g->BindTexture(GL_TEXTURE_2D,texture);
+ g->TexImage2D(GL_TEXTURE_2D,0,internal,width,height,0,format,type,NULL);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ g->BindTexture(GL_TEXTURE_2D,0);
+ return texture;
+}
+
+/* Preserve stone detail at grazing angles where trilinear filtering alone
+ * selects an unnecessarily coarse mip. Extension support is optional. */
+static void material_anisotropy_init(GlState *state){
+ enum { MAX_ANISOTROPY=0x84ff };
+ GlGetFloatvProc *get_float;
+ GLfloat maximum=1.0f;
+ if(!SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") &&
+    !SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic"))return;
+ get_float=(GlGetFloatvProc *)SDL_GL_GetProcAddress("glGetFloatv");
+ state->textureParameterf=(GlTexParameterfProc *)SDL_GL_GetProcAddress("glTexParameterf");
+ if(!get_float||!state->textureParameterf)return;
+ get_float(MAX_ANISOTROPY,&maximum);
+ if(!isfinite(maximum)||maximum<1.0f)return;
+ state->materialAnisotropy=fminf(maximum,8.0f);
+}
+
+static GLuint make_texture_array(GlApi *g,int layers,int side){
+ GLuint texture=0;
+ g->GenTextures(1,&texture);
+ if(!texture)return 0;
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,texture);
+ g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,side,side,
+               layers,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,0);
+ return texture;
+}
+
+static unsigned detail_hash(int x,int y){
+ unsigned value=(unsigned)((x&63)*73856093u)^((unsigned)(y&63)*19349663u);
+ value^=value>>13;value*=1274126177u;return value^(value>>16);
+}
+
+static GLuint make_mesh_detail(GlApi *g){
+ enum { SIZE=64 };
+ _Static_assert(SIZE==DM1_MODERN_DRAGON_SCALE_SIZE,"Dragon detail texture mismatch");
+ float height[SIZE*SIZE];
+ uint8_t rgba[SIZE*SIZE*4];
+ GLuint texture=0;
+ int x,y;
+ for(y=0;y<SIZE;y++)for(x=0;x<SIZE;x++){
+  float center=(detail_hash(x,y)&255u)/255.0f;
+  float side=((detail_hash(x-1,y)&255u)+(detail_hash(x+1,y)&255u)+
+              (detail_hash(x,y-1)&255u)+(detail_hash(x,y+1)&255u))/1020.0f;
+  height[y*SIZE+x]=0.5f*center+0.5f*side;
+ }
+ for(y=0;y<SIZE;y++)for(x=0;x<SIZE;x++){
+  float dx=height[y*SIZE+((x+1)&63)]-height[y*SIZE+((x-1)&63)];
+  float dy=height[((y+1)&63)*SIZE+x]-height[((y-1)&63)*SIZE+x];
+  int index=(y*SIZE+x)*4;
+  rgba[index]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f-dx*100.0f));
+  rgba[index+1]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f-dy*100.0f));
+  rgba[index+2]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f+(height[y*SIZE+x]-0.5f)*180.0f));
+  rgba[index+3]=dm1_modern_dragon_scales[y*SIZE+x];
+ }
+ g->GenTextures(1,&texture);
+ if(!texture)return 0;
+ g->BindTexture(GL_TEXTURE_2D,texture);
+ g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SIZE,SIZE,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ return texture;
+}
+
+void dm1_modern_gl_destroy(Dm1ModernGl *backend){
+ GlState *state;
+ if(!backend||!backend->state)return;
+ state=(GlState *)backend->state;
+ for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
+  free(state->creatureVolumes[i]);
+ }
+ free(state->mummyAnatomy);
+ /* Context loss makes GL names invalid; release CPU ownership without issuing
+  * GL calls in an unrelated context. The adapter normally binds the owner. */
+ if(SDL_GL_GetCurrentContext()!=state->ownerContext){
+  free(state);backend->state=NULL;return;
+ }
+ if(state->gl.DeleteTextures){
+  if(state->shadowCube)state->gl.DeleteTextures(1,&state->shadowCube);
+  if(state->sampleColor)state->gl.DeleteTextures(1,&state->sampleColor);
+  if(state->flaskUnderlay)state->gl.DeleteTextures(1,&state->flaskUnderlay);
+  if(state->sampleDepth)state->gl.DeleteTextures(1,&state->sampleDepth);
+  if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
+  if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
+  if(state->contactTexture)state->gl.DeleteTextures(1,&state->contactTexture);
+  if(state->reflectionTrace)state->gl.DeleteTextures(1,&state->reflectionTrace);
+  if(state->reflectionTexture)state->gl.DeleteTextures(1,&state->reflectionTexture);
+  if(state->contactGroundTexture)state->gl.DeleteTextures(1,&state->contactGroundTexture);
+  if(state->temporalColor[0])state->gl.DeleteTextures(1,&state->temporalColor[0]);
+  if(state->temporalColor[1])state->gl.DeleteTextures(1,&state->temporalColor[1]);
+  if(state->temporalMeta[0])state->gl.DeleteTextures(1,&state->temporalMeta[0]);
+  if(state->temporalMeta[1])state->gl.DeleteTextures(1,&state->temporalMeta[1]);
+  if(state->temporalMaterial[0])state->gl.DeleteTextures(1,&state->temporalMaterial[0]);
+  if(state->temporalMaterial[1])state->gl.DeleteTextures(1,&state->temporalMaterial[1]);
+  if(state->material)state->gl.DeleteTextures(1,&state->material);
+  if(state->normal)state->gl.DeleteTextures(1,&state->normal);
+  if(state->velocity)state->gl.DeleteTextures(1,&state->velocity);
+  if(state->depth)state->gl.DeleteTextures(1,&state->depth);
+  if(state->albedoArray)state->gl.DeleteTextures(1,&state->albedoArray);
+  if(state->normalArray)state->gl.DeleteTextures(1,&state->normalArray);
+  if(state->roughnessArray)state->gl.DeleteTextures(1,&state->roughnessArray);
+  if(state->environment)state->gl.DeleteTextures(1,&state->environment);
+  if(state->diffuseEnvironment)state->gl.DeleteTextures(1,&state->diffuseEnvironment);
+  if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
+  if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
+  if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
+  if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
+  if(state->panelPreview)state->gl.DeleteTextures(1,&state->panelPreview);
+ if(state->sourceSurface)state->gl.DeleteTextures(1,&state->sourceSurface);
+ if(state->sourceOrnaments)state->gl.DeleteTextures(1,&state->sourceOrnaments);
+ }
+ if(state->shadowFbo)state->gl.DeleteFramebuffers(1,&state->shadowFbo);
+ if(state->shadowProgram)state->gl.DeleteProgram(state->shadowProgram);
+ if(state->sampleFbo)state->gl.DeleteFramebuffers(1,&state->sampleFbo);
+ if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
+ if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
+ if(state->contactFbo)state->gl.DeleteFramebuffers(1,&state->contactFbo);
+ if(state->reflectionTraceFbo)state->gl.DeleteFramebuffers(1,&state->reflectionTraceFbo);
+ if(state->reflectionFbo)state->gl.DeleteFramebuffers(1,&state->reflectionFbo);
+ if(state->temporalFbo[0])state->gl.DeleteFramebuffers(1,&state->temporalFbo[0]);
+ if(state->temporalFbo[1])state->gl.DeleteFramebuffers(1,&state->temporalFbo[1]);
+ if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
+ if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
+ if(state->program)state->gl.DeleteProgram(state->program);
+ if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
+ if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
+ if(state->reflectionProgram)state->gl.DeleteProgram(state->reflectionProgram);
+ if(state->reflectionCompositeProgram)state->gl.DeleteProgram(state->reflectionCompositeProgram);
+ free(state);backend->state=NULL;
+}
+
+static int allocate_viewport_targets(GlState *s,int width,int height);
+
+int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
+ GlState *s;
+ GLuint vertex,fragment;
+ GLint linked=0;
+ if(!backend||backend->state||width<1||height<1||
+    !SDL_GL_GetCurrentContext())return 0;
+ s=(GlState *)calloc(1,sizeof(*s));
+ if(!s)return 0;
+ backend->state=s;s->width=width;s->height=height;
+ s->ownerContext=SDL_GL_GetCurrentContext();
+ if(!load_api(&s->gl))goto fail;
+ vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,vertex_shader);
+ fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,fragment_shader);
+ if(!vertex||!fragment){
+  if(vertex)s->gl.DeleteShader(vertex);
+  if(fragment)s->gl.DeleteShader(fragment);
+  goto fail;
+ }
+ s->program=s->gl.CreateProgram();
+ s->gl.AttachShader(s->program,vertex);
+ s->gl.AttachShader(s->program,fragment);
+ s->gl.LinkProgram(s->program);
+ s->gl.GetProgramiv(s->program,GL_LINK_STATUS,&linked);
+ s->gl.DeleteShader(vertex);s->gl.DeleteShader(fragment);
+ if(!linked){
+  char message[1024];
+  s->gl.GetProgramInfoLog(s->program,sizeof(message),NULL,message);
+  SDL_SetError("DM1 modern GLSL link: %s",message);
+  goto fail;
+ }
+ vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,present_vertex_shader);
+ fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,present_fragment_shader);
+ if(!vertex||!fragment){
+  if(vertex)s->gl.DeleteShader(vertex);
+  if(fragment)s->gl.DeleteShader(fragment);
+  goto fail;
+ }
+ s->presentProgram=s->gl.CreateProgram();
+ s->gl.AttachShader(s->presentProgram,vertex);
+ s->gl.AttachShader(s->presentProgram,fragment);
+ s->gl.LinkProgram(s->presentProgram);
+ s->gl.GetProgramiv(s->presentProgram,GL_LINK_STATUS,&linked);
+ s->gl.DeleteShader(vertex);s->gl.DeleteShader(fragment);
+ if(!linked)goto fail;
+ s->gl.GenVertexArrays(1,&s->vao);
+ s->gl.GenBuffers(1,&s->vbo);
+ s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY*2,1,
+                                     GL_RGBA32F,GL_RGBA,GL_FLOAT);
+ if(!allocate_viewport_targets(s,width,height))goto fail;
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+2,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
+ material_anisotropy_init(s);
+ s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,256);
+ s->meshDetail=make_mesh_detail(&s->gl);
+ s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
+ s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ s->gl.GenTextures(1,&s->environment);
+ s->gl.GenTextures(1,&s->diffuseEnvironment);
+ s->gl.GenTextures(1,&s->brdfLut);
+ s->gl.GenTextures(1,&s->pointShadow);
+ s->gl.GenTextures(1,&s->panelPreview);
+ s->gl.GenTextures(1,&s->sourceSurface);
+ s->gl.GenTextures(1,&s->sourceOrnaments);
+ if(!s->contactGroundTexture||!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
+    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
+    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
+    !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
+ s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+ return 1;
+fail:
+ if(s->gl.BindFramebuffer)s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+ dm1_modern_gl_destroy(backend);
+ return 0;
+}
+
+/* The render targets are the only resources tied to the viewport size.
+ * Keep the shader programs, material arrays, HDR environment and geometry
+ * cache in the owner context when dynamic resolution changes. */
+static void release_viewport_targets(GlState *s){
+ GlApi *g=&s->gl;
+ GLuint textures[]={s->hdr,s->presentTexture,s->material,s->normal,s->velocity,s->depth,
+                    s->sampleColor,s->sampleDepth,s->contactTexture,s->reflectionTrace,s->reflectionTexture,
+                    s->planarColor,s->planarDepth,
+                    s->temporalColor[0],s->temporalColor[1],
+                    s->temporalMeta[0],s->temporalMeta[1],
+                    s->temporalMaterial[0],s->temporalMaterial[1]};
+ GLuint fbos[]={s->fbo,s->presentFbo,s->sampleFbo,s->contactFbo,
+                s->temporalFbo[0],s->temporalFbo[1],s->reflectionTraceFbo,s->reflectionFbo,s->planarFbo};
+ for(size_t i=0;i<sizeof(textures)/sizeof(textures[0]);i++)
+  if(textures[i])g->DeleteTextures(1,&textures[i]);
+ for(size_t i=0;i<sizeof(fbos)/sizeof(fbos[0]);i++)
+  if(fbos[i])g->DeleteFramebuffers(1,&fbos[i]);
+ s->hdr=s->presentTexture=s->material=s->normal=s->velocity=s->depth=0;
+ s->sampleColor=s->sampleDepth=s->sampleFbo=s->contactTexture=s->contactFbo=0;
+ s->fbo=s->presentFbo=0;
+ s->reflectionTrace=s->reflectionTexture=s->reflectionTraceFbo=s->reflectionFbo=0;
+ s->planarColor=s->planarDepth=s->planarFbo=0;
+ s->reflectionApplied=s->geometryValid=0;
+ memset(s->temporalColor,0,sizeof(s->temporalColor));
+ memset(s->temporalMeta,0,sizeof(s->temporalMeta));
+ memset(s->temporalMaterial,0,sizeof(s->temporalMaterial));
+ memset(s->temporalFbo,0,sizeof(s->temporalFbo));
+}
+
+static int allocate_viewport_targets(GlState *s,int width,int height){
+ GlApi *g=&s->gl;
+ GLenum attachments[4]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
+                        GL_COLOR_ATTACHMENT2,GL_COLOR_ATTACHMENT3};
+ s->hdr=make_texture(g,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->presentTexture=make_texture(g,width,height,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE);
+ s->material=make_texture(g,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
+ s->normal=make_texture(g,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->velocity=make_texture(g,width,height,GL_RG16F,GL_RG,GL_FLOAT);
+ s->depth=make_texture(g,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+ if(!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth)
+  return 0;
+ g->GenFramebuffers(1,&s->fbo);
+ if(!s->fbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,s->material,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT2,GL_TEXTURE_2D,s->normal,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT3,GL_TEXTURE_2D,s->velocity,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
+ g->DrawBuffers(4,attachments);
+ if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return 0;
+ g->GenFramebuffers(1,&s->presentFbo);
+ if(!s->presentFbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->presentTexture,0);
+ g->DrawBuffers(1,attachments);
+ return g->CheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+}
+
+int dm1_modern_gl_resize(Dm1ModernGl *backend,int width,int height){
+ GlState *s;
+ GlState next={0};
+ if(!backend||!backend->state||width<1||height<1||
+    width>INT_MAX/2||height>INT_MAX/2)return 0;
+ s=(GlState *)backend->state;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(width==s->width&&height==s->height)return 1;
+ next.gl=s->gl;
+ if(!allocate_viewport_targets(&next,width,height)){
+  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+  release_viewport_targets(&next);
+  return 0;
+ }
+ s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+ release_viewport_targets(s);
+ s->hdr=next.hdr;s->presentTexture=next.presentTexture;s->material=next.material;
+ s->normal=next.normal;s->velocity=next.velocity;s->depth=next.depth;
+ s->fbo=next.fbo;s->presentFbo=next.presentFbo;
+ s->width=width;s->height=height;
+ s->supersample=0;s->rendered=0;s->contactApplied=0;s->contactCount=0;
+ s->temporalValid=0;s->temporalResolved=0;s->temporalIndex=0;
+ s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ return 1;
+}
+
+int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor){
+ GlState *s;
+ GlApi *g;
+ if(!backend||!backend->state||(factor!=1&&factor!=2))return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(factor==2&&!s->sampleFbo){
+  GLuint fbo=0,color,depth;
+  GLenum attachment=GL_COLOR_ATTACHMENT0;
+  if(s->width>INT_MAX/2||s->height>INT_MAX/2)return 0;
+  color=make_texture(g,2*s->width,2*s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  depth=make_texture(g,2*s->width,2*s->height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+  g->GenFramebuffers(1,&fbo);
+  if(fbo&&color&&depth){
+   g->BindFramebuffer(GL_FRAMEBUFFER,fbo);
+   g->FramebufferTexture2D(GL_FRAMEBUFFER,attachment,GL_TEXTURE_2D,color,0);
+   g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,depth,0);
+   g->DrawBuffers(1,&attachment);
+   if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE){
+    s->sampleFbo=fbo;s->sampleColor=color;s->sampleDepth=depth;
+   }
+   g->BindFramebuffer(GL_FRAMEBUFFER,0);
+  }
+  if(!s->sampleFbo){
+   g->DeleteFramebuffers(1,&fbo);
+   g->DeleteTextures(1,&color);g->DeleteTextures(1,&depth);
+   return 0;
+  }
+ }
+ if(s->supersample!=(factor==2))dm1_modern_gl_temporal_reset(backend);
+ s->supersample=factor==2;
+ return 1;
+}
+
+/* Check the base viewport. The optional HDR pass doubles its scale. */
+static int source_viewport(const GlState *s){
+ return dm1_modern_source_pixel_scale(s->width,s->height)!=0;
+}
+
+int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
+                                    const Dm1ModernScene *scene){
+ GlState *state;
+ GlApi *g;
+ GLuint arrays[3];
+ enum { SIDE=DM1_MODERN_SURFACE_TILE_SIZE };
+ uint8_t *surface;
+ int kind,id,x,y,c;
+ if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
+ state=(GlState *)backend->state;g=&state->gl;
+ if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
+ if(scene->primitiveCount<0||
+    scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ for(int i=0;i<scene->primitiveCount;i++)
+  if((scene->primitives[i].sourceMummyExtrusion||
+      scene->primitives[i].sourceCreatureVolume||
+      scene->primitives[i].sourceCreatureMesh||
+      scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
+     !dm1_modern_lateral_mesh(scene,&scene->primitives[i],state->width,state->height))return 0;
+ /* Keep the upload scratch tile off small application stacks. */
+ surface=(uint8_t *)malloc(SIDE*SIDE*4);
+ if(!surface)return 0;
+ arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
+ arrays[2]=state->roughnessArray;
+ g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ for(kind=0;kind<3;kind++){
+  g->ActiveTexture(GL_TEXTURE0+kind);
+  g->BindTexture(GL_TEXTURE_2D_ARRAY,arrays[kind]);
+  for(id=0;id<DM1_MODERN_MATERIAL_CAPACITY;id++){
+   const Dm1ModernMaterial *m=&scene->materials[id];
+   const Dm1ModernTexture *source=kind==0?&m->albedo:
+       (kind==1?&m->normal:&m->roughnessMap);
+   int valid=source->rgba8&&source->width>0&&source->height>0&&
+       source->strideBytes>=source->width*4;
+   const Dm1ModernTexture *metal=&m->metallicMap;
+   int mappedMetal=kind==2&&metal->rgba8&&metal->width>0&&metal->height>0&&
+       metal->strideBytes>=metal->width*4;
+   if(valid&&!mappedMetal&&source->width==SIDE&&source->height==SIDE&&source->strideBytes==SIDE*4){
+    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
+                     GL_RGBA,GL_UNSIGNED_BYTE,source->rgba8);
+    continue;
+   }
+   int rough=(int)(m->roughness*255.0f+0.5f);
+   if(rough<0)rough=0;
+   if(rough>255)rough=255;
+   for(y=0;y<SIDE;y++)for(x=0;x<SIDE;x++){
+    uint8_t *pixel=surface+(y*SIDE+x)*4;
+    if(valid){
+     int sx=x*source->width/SIDE,sy=y*source->height/SIDE;
+     const uint8_t *sample=source->rgba8+(size_t)sy*source->strideBytes+sx*4;
+     for(c=0;c<4;c++)pixel[c]=sample[c];
+    }else{
+     pixel[0]=kind==0?255:(kind==1?128:(uint8_t)rough);
+     pixel[1]=kind==0?255:(kind==1?128:(uint8_t)rough);
+     pixel[2]=kind==0?255:(kind==1?255:(uint8_t)rough);
+     pixel[3]=255;
+    }
+    if(mappedMetal){
+     int mx=x*metal->width/SIDE,my=y*metal->height/SIDE;
+     pixel[1]=metal->rgba8[(size_t)my*metal->strideBytes+mx*4];
+    }
+   }
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
+                    GL_RGBA,GL_UNSIGNED_BYTE,surface);
+  }
+  /* The first extra albedo layer packs scalar atlas contrast into separate
+   * channels, independent of the source material and sprite ID ranges. */
+  _Static_assert(SIDE==DM1_MODERN_CREATURE_ATLAS_SIZE,"Creature atlas size mismatch");
+  if(kind==0){
+   for(int i=0;i<SIDE*SIDE;i++){
+    surface[4*i]=dm1_modern_mummy_cloth[i];
+    surface[4*i+1]=dm1_modern_giggler_detail[i];
+    surface[4*i+2]=dm1_modern_pain_rat_detail[i];
+    surface[4*i+3]=dm1_modern_wizard_iris[i];
+   }
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY,
+                    SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
+   /* The first R/G quadrant holds skin contrast. The remaining quadrants
+    * hold Caban normals. B/A carry Caban pigment and roughness throughout. */
+   _Static_assert(SIDE==256,"Vexirk skin atlas dimensions");
+   for(y=0;y<SIDE;y++)for(x=0;x<SIDE;x++){
+    int i=(y&127)*128+(x&127);
+    uint8_t *pixel=surface+4*(y*SIDE+x);
+    uint32_t caban=dm1_caban_tile[i];
+    pixel[0]=(x<128&&y<128)?dm1_vexirk_face[i]:(uint8_t)caban;
+    pixel[1]=(x<128&&y<128)?dm1_vexirk_palm[i]:(uint8_t)(caban>>8);
+    pixel[2]=(uint8_t)(caban>>16);
+    pixel[3]=(uint8_t)(caban>>24);
+   }
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY+1,
+                    SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
+  }
+  /* Filter material detail over its screen footprint to prevent distant
+   * stone and normal maps from shimmering as the camera moves. Sprite
+   * ownership textures remain discrete and are uploaded separately. */
+  g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ }
+ free(surface);
+ {
+  const Dm1ModernEnvironment *environment=&scene->environment;
+  int width=128,height=64,level,levels=7,x,c;
+  float fallback[3]={scene->environmentColor[0],scene->environmentColor[1],
+                     scene->environmentColor[2]};
+  float *packed=(float *)malloc((size_t)width*height*3*sizeof(float));
+  if(!packed)return 0;
+  g->ActiveTexture(GL_TEXTURE3);
+  g->BindTexture(GL_TEXTURE_2D,state->environment);
+  for(level=0;level<levels;level++){
+   int w=width>>level,h=height>>level;
+   float rough=(float)level/(levels-1);
+   for(y=0;y<h;y++)for(x=0;x<w;x++){
+    float color[3];
+    prefilter_texel(environment,fallback,(x+0.5f)/w,(y+0.5f)/h,
+                   fmaxf(0.04f,rough),color);
+    for(c=0;c<3;c++)packed[((size_t)y*w+x)*3+c]=color[c];
+   }
+   g->TexImage2D(GL_TEXTURE_2D,level,GL_RGB16F,w,h,0,GL_RGB,GL_FLOAT,packed);
+  }
+  state->environmentLevels=levels;
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_BASE_LEVEL,0);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,levels-1);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  {
+   enum { DIFFUSE_W=16, DIFFUSE_H=8 };
+   int iy,ix;
+   g->ActiveTexture(GL_TEXTURE8);
+   g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
+   for(iy=0;iy<DIFFUSE_H;iy++)for(ix=0;ix<DIFFUSE_W;ix++){
+    float color[3];
+    diffuse_irradiance_texel(environment,fallback,
+        (ix+0.5f)/DIFFUSE_W,(iy+0.5f)/DIFFUSE_H,color);
+    for(c=0;c<3;c++)packed[((size_t)iy*DIFFUSE_W+ix)*3+c]=color[c];
+   }
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGB16F,DIFFUSE_W,DIFFUSE_H,0,
+                 GL_RGB,GL_FLOAT,packed);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  }
+  free(packed);
+  if(!state->brdfReady){
+   enum { LUT=64 };
+   float lut[LUT*LUT*2];
+   for(y=0;y<LUT;y++)for(x=0;x<LUT;x++)
+    integrate_brdf((x+0.5f)/LUT,fmaxf(0.04f,(y+0.5f)/LUT),
+                   &lut[((size_t)y*LUT+x)*2]);
+   g->ActiveTexture(GL_TEXTURE4);
+   g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RG16F,LUT,LUT,0,GL_RG,GL_FLOAT,lut);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   state->brdfReady=1;
+  }
+ }
+ state->materialsReady=1;
+ return 1;
+}
+
+typedef struct MeshCaster {
+ int start,count;
+ unsigned faces;
+} MeshCaster;
+
+typedef struct VertexList {
+ GlVertex *data;
+ int count;
+ int capacity;
+ int panelOverlayStart,panelOverlayCount;
+ int flaskStart;
+ Dm1ModernFlaskRect flask;
+ MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
+ int casterCount;
+} VertexList;
+
+static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
+                        float x,float y,float z,float nx,float ny,float nz){
+ GlVertex v={0};
+ const Dm1ModernMaterial *m=&scene->materials[id];
+ v.x=x;v.y=y;v.z=z;v.nx=nx;v.ny=ny;v.nz=nz;
+ v.r=m->baseColor[0];v.g=m->baseColor[1];v.b=m->baseColor[2];
+ v.roughness=m->roughness;v.metallic=m->metallic;v.material=(float)id;
+ v.u=ny!=0.0f?x:(nx!=0.0f?z:x);
+ v.v=ny!=0.0f?z:y+0.5f;
+ v.tint=1.0f;v.spriteLayer=-1.0f;
+ v.previousX=x;v.previousY=y;v.previousZ=z;
+ v.modelX=x;v.modelY=y;v.modelZ=z;
+ return v;
+}
+
+static int quad(VertexList *list,GlVertex a,GlVertex b,GlVertex c,GlVertex d){
+ if(list->count+6>list->capacity)return 0;
+ list->data[list->count++]=a;list->data[list->count++]=b;
+ list->data[list->count++]=c;list->data[list->count++]=a;
+ list->data[list->count++]=c;list->data[list->count++]=d;
+ return 1;
+}
+
+static int door_quad(VertexList *list,const Dm1ModernScene *scene,
+                     int cellX,int cellZ,int axis,float sign,unsigned material,
+                     float u0,float u1,float y0,float y1,float tint,float advance){
+ GlVertex a,b,c,d;
+ float nx=axis==0?sign:0.0f,nz=axis==1?sign:0.0f;
+ float plane=(axis==0?cellX:cellZ)+0.5f+sign*advance;
+ float x0=axis==0?plane:cellX+u0;
+ float x1=axis==0?plane:cellX+u1;
+ float z0=axis==1?plane:cellZ+u0;
+ float z1=axis==1?plane:cellZ+u1;
+ a=vertex(scene,material,x0,y0,z0,nx,0.0f,nz);
+ b=vertex(scene,material,x1,y0,z1,nx,0.0f,nz);
+ c=vertex(scene,material,x1,y1,z1,nx,0.0f,nz);
+ d=vertex(scene,material,x0,y1,z0,nx,0.0f,nz);
+ if(scene->sourceDoor[cellZ][cellX].panelPreviewMaterialId==material&&material){
+  /* The decoded IMG3 bitmap starts at its top-left. OpenGL row zero is
+   * texture v=0, so top geometry samples v=0 and bottom samples v=1. */
+  a.u=d.u=0.0f;b.u=c.u=1.0f;
+  a.v=b.v=1.0f;c.v=d.v=0.0f;
+  a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=-1.25f;
+ }
+ a.tint=b.tint=c.tint=d.tint=tint;
+ return quad(list,a,b,c,d);
+}
+
+/* Authenticated PC34 C696/F0635 panel slices. The live host binds this only
+ * for the verified map0 D1 vertical partial pose under a separate opt-in. */
+static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
+    int x,int z,int axis,float sign,unsigned material){
+ const Dm1ModernSourceDoor *source=&scene->sourceDoor[z][x];
+ Dm1ModernDoorZoneBlit blits[2],closed[2];
+ int count,i;
+ int panelW=scene->materials[material].albedo.width;
+ int panelH=scene->materials[material].albedo.height;
+ if(dm1_modern_door_pc34_zone_blits(source->panelPreviewDepthIndex,
+        4,source->vertical,panelW,panelH,closed)!=1)return 0;
+ count=dm1_modern_door_pc34_zone_blits(
+        source->panelPreviewDepthIndex,source->panelPreviewDoorState,
+        source->vertical,panelW,panelH,blits);
+ if(count<0)return 0;
+ for(i=0;i<count;i++){
+  const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
+  /* 2x projection of authenticated C696 D1/D2/D3 closed parents at
+   * one/two/three cells, 448x272 and FOV 1.1. F0635 slices use the same
+   * parent coordinates. Only D1 has a live opt-in gate. */
+  static const float panelLeft[3]={0.2375f,0.1500f,0.1387f};
+  static const float panelWidth[3]={0.5250f,0.7006f,0.7225f};
+  static const float panelTop[3]={0.2845f,0.4822f,0.6246f};
+  static const float panelHeight[3]={0.4705f,0.6464f,0.6246f};
+  int depth=source->panelPreviewDepthIndex;
+  int flipU=(axis==0&&sign>0.0f)||(axis==1&&sign<0.0f);
+  if(depth<0||depth>2)return 0;
+  const float x0=(float)(b->dstX-c->dstX)/c->width;
+  const float x1=(float)(b->dstX+b->width-c->dstX)/c->width;
+  const float left=panelLeft[depth]+panelWidth[depth]*(flipU?1.0f-x1:x0);
+  const float right=panelLeft[depth]+panelWidth[depth]*(flipU?1.0f-x0:x1);
+  const float top=panelTop[depth]-panelHeight[depth]*(b->dstY-c->dstY)/(float)c->height;
+  const float bottom=panelTop[depth]-panelHeight[depth]*(b->dstY+b->height-c->dstY)/(float)c->height;
+  const float u0=(float)b->srcX/panelW;
+  const float u1=(float)(b->srcX+b->width)/panelW;
+  /* Match source left-to-right when the geometric u axis reverses in
+   * screen space: west-facing X slabs and south-facing Z slabs. */
+  const float screenU0=flipU?u1:u0;
+  const float screenU1=flipU?u0:u1;
+  const float v0=(float)b->srcY/panelH;
+  const float v1=(float)(b->srcY+b->height)/panelH;
+  GlVertex *v;
+  if(b->width<=0||b->height<=0||b->srcX<0||b->srcY<0||
+     b->srcX+b->width>panelW||
+     b->srcY+b->height>panelH)return 0;
+  if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
+                1.0f,0.001f))return 0;
+  v=&list->data[list->count-6];
+  v[0].u=v[3].u=v[5].u=screenU0;
+  v[1].u=v[2].u=v[4].u=screenU1;
+  v[0].v=v[1].v=v[3].v=v1;
+  v[2].v=v[4].v=v[5].v=v0;
+ }
+ return 1;
+}
+
+static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
+                         const Dm1ModernCamera *camera,int x,int z){
+ float dx=camera->x-(x+0.5f),dz=camera->z-(z+0.5f);
+ int axis=fabsf(dx)>=fabsf(dz)?0:1;
+ float sign=(axis==0?dx:dz)>=0.0f?1.0f:-1.0f;
+ float entryDistance=fmaxf(0.5f,fabsf(axis==0?dx:dz)-0.5f);
+ float side=axis==0?camera->z-z:camera->x-x;
+ float leftWing=fmaxf(0.0f,fminf(1.0f,side))*0.5f/entryDistance;
+ float rightWing=fmaxf(0.0f,fminf(1.0f,1.0f-side))*0.5f/entryDistance;
+ unsigned panelMaterial=scene->sourceDoor[z][x].panelPreviewMaterialId;
+#define DQ(id,u0,u1,y0,y1,tint,advance) \
+ if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
+ /* Keep the stone frame on the slab plane. Moving it toward the camera
+  * widens its projected edge across an adjacent near side wall. */
+ DQ(0,0.0f,0.13f,-0.5f,0.5f,1.0f,0.0f);
+ DQ(0,0.87f,1.0f,-0.5f,0.5f,1.0f,0.0f);
+ /* The CPU marcher advances an oblique door hit to the cell center. Its
+  * stone jamb therefore extends beyond the source cell in screen space. */
+ DQ(0,-leftWing,0.0f,-0.5f,0.5f,1.0f,0.0f);
+ DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
+ DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
+ DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
+ if(scene->sourceDoor[z][x].present && !panelMaterial &&
+    dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z)){
+  DQ(0,0.13f,0.87f,-0.43f,0.34f,1.0f,0.0f);
+  return 1;
+ }
+ if(panelMaterial){
+  int start=list->count;
+  if(!door_preview_slices(list,scene,x,z,axis,sign,panelMaterial))return 0;
+  /* F0118/F0111 blits D3C panel pixels after its indexed door frame.
+   * Re-submit only the authenticated fixture slice after the geometric
+   * ceiling, writing its depth and material. Live host never binds D3. */
+  if(scene->sourceDoor[z][x].panelPreviewDepthIndex==2){
+   list->panelOverlayStart=start;
+   list->panelOverlayCount=list->count-start;
+  }
+  return 1;
+ }
+ DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
+ DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
+ DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
+ DQ(2,0.858f,0.87f,-0.43f,0.34f,0.07f,0.006f);
+ DQ(2,0.13f,0.87f,0.206f,0.234f,0.20f,0.008f);
+ DQ(2,0.13f,0.87f,-0.214f,-0.186f,0.20f,0.008f);
+ DQ(2,0.412f,0.448f,-0.026f,0.026f,0.72f,0.010f);
+ DQ(2,0.552f,0.588f,-0.026f,0.026f,0.72f,0.010f);
+#undef DQ
+ return 1;
+}
+
+static int append_swamp_slime(const Dm1ModernScene *scene,
+                              const Dm1ModernCamera *camera,
+                              const Dm1ModernPrimitive *p,VertexList *list){
+ const size_t count=sizeof(swampSlimeIndices)/sizeof(swampSlimeIndices[0]);
+ float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
+ float rightX=-forwardZ,rightZ=forwardX;
+ float previousForwardX=cosf(camera->previousYawRadians);
+ float previousForwardZ=sinf(camera->previousYawRadians);
+ float previousRightX=-previousForwardZ,previousRightZ=previousForwardX;
+ size_t i;
+ if(list->count+(int)count>list->capacity)return 0;
+ for(i=0;i<count;i++){
+  const Dm1StudyVertex *source=&swampSlimeVertices[swampSlimeIndices[i]];
+  float localX=source->x/32767.0f*p->width*0.5f;
+  float localY=source->y/32767.0f*p->height*0.5f;
+  float localZ=source->z/32767.0f*p->width*0.5f;
+  float normalX=source->nx/32767.0f,normalZ=source->nz/32767.0f;
+  GlVertex v=vertex(scene,p->materialId,
+      p->x+rightX*localX+forwardX*localZ,p->y+localY,
+      p->z+rightZ*localX+forwardZ*localZ,
+      rightX*normalX+forwardX*normalZ,source->ny/32767.0f,
+      rightZ*normalX+forwardZ*normalZ);
+  v.r=source->r/255.0f;v.g=source->g/255.0f;v.b=source->b/255.0f;
+  v.roughness=source->roughness/255.0f;v.metallic=0.0f;
+  v.spriteLayer=-2.0f;
+  v.modelX=source->x/32767.0f;
+  v.modelY=source->y/32767.0f;
+  v.modelZ=source->z/32767.0f;
+  v.previousX=p->previousX+previousRightX*localX+previousForwardX*localZ;
+  v.previousY=p->previousY+localY;
+  v.previousZ=p->previousZ+previousRightZ*localX+previousForwardZ*localZ;
+  list->data[list->count++]=v;
+ }
+ return 1;
+}
+
+/* F0115 G613 supplies the exact source front mask. CSB's reviewed silhouette
+ * extrusion adds shallow sides behind that plane; screen-space alpha keeps
+ * the authenticated front ownership even where side quads overlap gaps. */
+static int append_source_mummy_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, const Dm1ModernPrimitive *p,
+    float layer, VertexList *list,GlState *state){
+ CSB_V22_MummyMesh legacyMesh;
+ const CSB_V22_MummyMesh *mesh=&legacyMesh;
+ static const float faceX[4]={0.0f,1.0f,0.0f,-1.0f};
+ static const float faceZ[4]={-1.0f,0.0f,1.0f,0.0f};
+ float forwardX,forwardZ,rightX,rightZ;
+ float oldForwardX,oldForwardZ,oldRightX,oldRightZ;
+ float sourceWidth,widthScale,heightScale,uScale,vScale;
+ if(!p->sprite.rgba8||p->sprite.width<1||p->sprite.height<1||
+    p->sprite.width>224||p->sprite.height>136||
+    p->sourceMummyFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
+    p->sourceMaskX+p->sprite.width>224||
+    p->sourceMaskY+p->sprite.height>169||
+    p->materialId!=6u||
+    p->sprite.strideBytes!=p->sprite.width*4||layer<0.0f||
+    layer>=DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ if(p->sourceCreatureVolume){
+  int slot=(int)layer;
+  uint64_t hash=UINT64_C(1469598103934665603);
+  hash=(hash^(unsigned)p->sprite.width)*UINT64_C(1099511628211);
+  hash=(hash^(unsigned)p->sprite.height)*UINT64_C(1099511628211);
+  for(size_t k=3;k<(size_t)p->sprite.width*p->sprite.height*4u;k+=4)
+   hash=(hash^p->sprite.rgba8[k])*UINT64_C(1099511628211);
+  if(!state->creatureVolumes[slot]){
+   state->creatureVolumes[slot]=malloc(sizeof(*mesh));
+   if(!state->creatureVolumes[slot])return 0;
+  }
+  if(state->creatureVolumeHashes[slot]!=hash){
+   if(!csb_v22_creature_volume_mesh_build(p->sprite.rgba8,
+       (size_t)p->sprite.width*p->sprite.height*4u,p->sprite.width,
+       p->sprite.height,state->creatureVolumes[slot]))return 0;
+   state->creatureVolumeHashes[slot]=hash;
+  }
+  mesh=state->creatureVolumes[slot];
+ }else if(!csb_v22_mummy_mesh_build(p->sprite.rgba8,
+       (size_t)p->sprite.width*p->sprite.height*4u,p->sprite.width,
+       p->sprite.height,&legacyMesh))return 0;
+ sourceWidth=0.9f*p->sprite.width/p->sprite.height;
+ widthScale=p->width/sourceWidth;heightScale=p->height/0.9f;
+ uScale=p->sprite.width/256.0f;vScale=p->sprite.height/256.0f;
+ forwardX=-faceX[p->sourceMummyFacing];
+ forwardZ=-faceZ[p->sourceMummyFacing];
+ rightX=-forwardZ;rightZ=forwardX;
+ oldForwardX=forwardX;oldForwardZ=forwardZ;
+ oldRightX=rightX;oldRightZ=rightZ;
+ for(int i=0;i<mesh->quad_count;i++){
+  const CSB_V22_MummyMeshQuad *source=&mesh->quads[i];
+  GlVertex v[4];
+  for(int j=0;j<4;j++){
+   const CSB_V22_MummyMeshVertex *point=&source->vertices[j];
+   float side=point->x*widthScale;
+   float depth=(0.06f-point->z)*widthScale;
+   float height=(point->y-0.45f)*heightScale;
+   float nx=rightX*source->normal[0]-forwardX*source->normal[2];
+   float nz=rightZ*source->normal[0]-forwardZ*source->normal[2];
+   v[j]=vertex(scene,p->materialId,
+       p->x+rightX*side+forwardX*depth,p->y+height,
+       p->z+rightZ*side+forwardZ*depth,
+       nx,source->normal[1],nz);
+   v[j].u=point->u*uScale;v[j].v=point->v*vScale;
+   v[j].spriteLayer=layer;
+   v[j].tint=-1.0f;
+   v[j].modelX=(float)p->sourceMaskX;
+   v[j].modelY=(float)(p->sourceMaskY-33);
+   v[j].modelZ=(float)(p->sprite.width+256*p->sprite.height);
+   v[j].previousX=p->previousX+oldRightX*side+oldForwardX*depth;
+   v[j].previousY=p->previousY+height;
+   v[j].previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
+  }
+  if(!quad(list,v[0],v[1],v[2],v[3]))return 0;
+ }
+ /* The anatomical surface sits in front of the authenticated silhouette.
+  * Its fragments still use the same screen-space G613 alpha test, so the
+  * source cutout remains the final ownership boundary. */
+ {
+  const char *anatomy=getenv("FIRESTAFF_DM1_MODERN_T447_ANATOMY_MESH");
+  if(p->sourceMummyExtrusion&&anatomy&&strcmp(anatomy,"1")==0){
+   const DM1ModernMummyMesh *body=state->mummyAnatomy;
+   if(!body){
+    DM1ModernMummyMesh *created=malloc(sizeof(*created));
+    if(!created)return 0;
+    if(!dm1_modern_mummy_mesh_build(created)){free(created);return 0;}
+    state->mummyAnatomy=created;
+    body=created;
+   }
+   if(body->indexCount>list->capacity-list->count)return 0;
+   for(unsigned k=0;k<body->indexCount;k++){
+    const DM1ModernMummyVertex *point=&body->vertices[body->indices[k]];
+    float side=point->x*widthScale;
+    float depth=(0.08f-point->z)*widthScale;
+    float height=(point->y-0.9f)*heightScale;
+    float nx=rightX*point->nx-forwardX*point->nz;
+    float nz=rightZ*point->nx-forwardZ*point->nz;
+    GlVertex v=vertex(scene,p->materialId,
+        p->x+rightX*side+forwardX*depth,p->y+height,
+        p->z+rightZ*side+forwardZ*depth,nx,point->ny,nz);
+    float shade=point->material==DM1_MODERN_MUMMY_SHADOW?0.35f:
+        point->material==DM1_MODERN_MUMMY_BODY?0.78f:1.0f;
+    v.r*=shade;v.g*=shade;v.b*=shade;
+    v.roughness=point->roughness;v.metallic=0.0f;
+    v.u=point->u;v.v=point->v;
+    v.spriteLayer=layer;v.tint=-1.0f;
+    v.previousX=p->previousX+oldRightX*side+oldForwardX*depth;
+    v.previousY=p->previousY+height;
+    v.previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
+    list->data[list->count++]=v;
+   }
+  }
+ }
+ return 1;
+}
+
+/* Authored geometry owns the silhouette. The independent full-screen
+ * visibility mask only excludes later source writers. */
+static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+    const Dm1ModernPrimitive *p, float layer, VertexList *list,const GlState *state)
+{
+ const DM1ModernCreatureMesh *mesh,*prior=NULL;
+ Dm1ModernPrimitive previous;
+ float previousScale=0.0f;
+ int articulated=0;
+ GlVertex *vertices=NULL;
+ DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
+ float scale;
+ int ok=0;
+ if(!dm1_modern_lateral_mesh(scene,p,state->width,state->height) &&
+    (!p->sprite.rgba8||
+    (p->sourceVisibility.rgba8&&
+     (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
+      p->sourceVisibility.strideBytes<224*4))||p->sourceCreatureFacing>3u||
+    p->sourceMaskX<0||p->sourceMaskY<33||
+    p->sourceMaskX+p->sprite.width>224||
+    p->sourceMaskY+p->sprite.height>169||
+    p->sprite.width>224||p->sprite.height>136))return 0;
+ int stack=dm1_modern_flask_rect(scene,p,state->width/224,&list->flask);
+ if(stack)list->flaskStart=list->count;
+ Dm1ModernPrimitive itemPose;
+ const DM1ModernCreatureImport *asset;
+ if(p->sourceItemMesh){
+  if(p->kind!=DM1_MODERN_ITEM||p->sourceCreatureMesh||p->sourceItemFacing>3u)return 0;
+  asset=dm1_modern_item_pose(p);
+  if(!asset)return 0;
+  itemPose=*p;itemPose.sourceCreatureFacing=p->sourceItemFacing;
+  itemPose.hasPreviousCreaturePose=0;p=&itemPose;
+  mesh=asset->rest;
+ }else{
+  asset=dm1_modern_creature_import(p->sourceCreatureType);
+  mesh=dm1_creature_draw_mesh(p,p->creaturePhase,p->creatureAttack);
+ }
+ if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
+ /* Reused item primitives can carry an unrelated creature ID. */
+ scale=p->sourceItemMesh?dm1_creature_horizontal_scale(mesh,p->width):
+       dm1_creature_pose_horizontal_scale(mesh,p->width,p->height,p->sourceCreatureType);
+ if(scale<=0.0f)goto done;
+ articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
+ if(p->sourceItemMesh){
+  memset(materials,0,sizeof(materials));
+  memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
+ }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
+  if(!dm1_creature_pose_material(p,(int)i,&materials[i]))goto done;
+ const DM1ModernCreatureFinish *finish=asset?NULL:
+    dm1_modern_creature_finish(p->sourceCreatureType,mesh->vertexCount);
+ vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
+ if(!vertices)goto done;
+ /* Transform each indexed vertex once before expanding the triangle stream. */
+ for(unsigned i=0;i<mesh->vertexCount;i++){
+  const DM1ModernCreatureVertex *point=&mesh->vertices[i];
+  DM1ModernCreatureMaterial material;
+  float position[3],normal[3];
+  GlVertex v;
+  if(point->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
+  material=dm1_creature_vertex_material(p,materials,point,finish,i);
+  dm1_creature_transform(p,point,scale,position,normal);
+  v=vertex(scene,p->materialId,position[0],position[1],position[2],
+           normal[0],normal[1],normal[2]);
+  v.r=material.baseColor[0];v.g=material.baseColor[1];v.b=material.baseColor[2];
+  v.emissiveR=material.emissive[0];v.emissiveG=material.emissive[1];
+  v.emissiveB=material.emissive[2];
+  v.roughness=material.roughness;v.metallic=material.metallic;
+  v.u=point->u;v.v=point->v;v.spriteLayer=layer;
+  /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
+   * -7 uses stone grain in the built-in wall roughness map, and
+   * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
+   * -11 reads Couatl scales, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
+   * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
+   * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
+  v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
+         /* Encode the sweep within the leaf tint range [-9,-8.75]. */
+         p->sourceCreatureType==6&&point->material!=3?
+          (point->material==0?-10.0f:-9.0f+0.25f*fminf(1.0f,fmaxf(0.0f,p->creatureAttack))):
+         p->sourceCreatureType==12&&point->material==0?-19.0f:
+         p->sourceCreatureType==14&&point->material==0?-13.25f:
+         p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
+         dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
+         p->sourceCreatureType==16&&point->material==0?-14.0f:
+         (p->sourceCreatureType==21&&point->material==0)||
+         (p->kind==DM1_MODERN_CREATURE&&dm1_modern_scorpion_shell(p->sourceCreatureType,i))?-15.0f:
+         dm1_modern_fluted_plate(p->sourceCreatureType,i)?-21.0f:
+         p->sourceCreatureType==20&&point->material<3?-20.0f:
+         p->sourceCreatureType==22&&point->material==0?-16.0f:
+         p->sourceCreatureType==24&&point->material==0?-8.0f:
+         p->sourceCreatureType==13&&point->material==0?-11.0f:
+         dm1_creature_stone_surface(p,point->material)?-7.0f:
+         p->sourceCreatureType==2?-4.0f:
+         p->sourceCreatureType==3&&point->material==0?-6.0f:
+         p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
+  if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
+     dm1_modern_woven_surface(p->sourceItemSubtype,point->material))v.tint=-13.0f;
+  if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
+     dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
+  if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
+      mesh->vertexCount,i,point->material))v.tint=point->material==1?-22.5f:-22.0f;
+  /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
+  if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
+     (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&
+     dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,point->material))
+   v.tint=-2.25f;
+  /* Meshes sample the full-screen writer mask, independently of the
+   * original sprite rectangle and alpha. */
+  v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
+  /* Mummy and Pain Rat use a fixed full-screen writer mask. Its
+   * spare rectangle code carries the turn on the undeformed mesh. */
+  if(v.tint==-5.0f && asset)
+   v.modelZ=dm1_rat_tail_turn(&asset->rest->vertices[i]);
+  if(v.tint==-3.0f && asset)
+   v.modelZ=dm1_mummy_linen_turn(&asset->rest->vertices[i]);
+  if(articulated){
+   float oldPosition[3],ignored[3];
+   dm1_creature_transform(&previous,&prior->vertices[i],previousScale,
+                          oldPosition,ignored);
+   v.previousX=oldPosition[0];v.previousY=oldPosition[1];v.previousZ=oldPosition[2];
+  }else{
+   v.previousX=position[0]+p->previousX-p->x;
+   v.previousY=position[1]+p->previousY-p->y;
+   v.previousZ=position[2]+p->previousZ-p->z;
+  }
+  vertices[i]=v;
+ }
+ if(mesh->indexCount%3u)goto done;
+ for(unsigned i=0;i<mesh->indexCount;i+=3){
+  GlVertex triangle[3];float lo=1.0f,hi=0.0f;
+  for(unsigned k=0;k<3;k++){
+   unsigned index=mesh->indices[i+k];
+   if(index>=mesh->vertexCount)goto done;
+   triangle[k]=vertices[index];
+   if(asset){
+    unsigned sample=asset->corners[i+k];
+    if(sample>=asset->surfaceCount)goto done;
+    const DM1ModernCreatureSurface *surface=asset->surfaces+sample;
+    float normal[3]={triangle[k].nx,triangle[k].ny,triangle[k].nz};
+    /* Only independent corner samples can replace the posed normal. */
+    if(asset->corners!=asset->rest->indices)
+     dm1_creature_surface_normal(p,mesh,surface,scale,normal);
+    triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
+    float color[3];
+    dm1_creature_surface_color(p,asset->rest->vertices+index,surface,color);
+    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==2)
+     dm1_giggler_arm(asset->rest->vertices+index,camera,triangle[k].x,triangle[k].y,
+                     triangle[k].z,normal,color);
+    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
+     dm1_ruster_rim(index,camera,triangle[k].x,triangle[k].y,triangle[k].z,normal,color);
+    triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];
+    triangle[k].u=surface->u;triangle[k].v=surface->v;
+    triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
+   }
+   lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
+  }
+  float face[3];
+  if(asset && dm1_rockpile_facet(p,mesh,i,scale,face)){
+   for(int k=0;k<3;k++){
+    float normal[3]={triangle[k].nx,triangle[k].ny,triangle[k].nz};
+    dm1_rockpile_normal(face,normal);
+    triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
+   }
+  }
+  if(triangle[0].tint==-11.0f&&!asset&&hi-lo>0.5f)
+   for(unsigned k=0;k<3;k++)if(triangle[k].u<0.5f)triangle[k].u+=1.0f;
+  if(((triangle[0].tint<=-4.0f&&triangle[0].tint>=-6.0f)||
+      triangle[0].tint==-11.0f)&&
+     !dm1_creature_uv_continuous(p->sourceCreatureType,
+      triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
+   /* Keep tail rings across UV seams without sampling unrelated fur. */
+   for(unsigned k=0;k<3;k++)triangle[k].tint=triangle[k].tint==-5.0f?-5.25f:-2.0f;
+  for(unsigned k=0;k<3;k++){
+   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
+      triangle[k].tint!=-19.0f&&triangle[k].tint!=-20.0f&&
+      hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   list->data[list->count++]=triangle[k];
+  }
+ }
+ ok=1;
+done:
+ free(vertices);
+ return ok;
+}
+
+/* A face may only contain a point if its signed major axis reaches at
+ * least the nearest absolute coordinate on both other axes. Bound the
+ * actual posed triangles so wings, weapons and strike poses remain valid. */
+static void add_caster(const GlState *s,const Dm1ModernScene *scene,
+                       VertexList *list,int start){
+ float lo[3]={64,64,64},hi[3]={-64,-64,-64};
+ float nearAxis=0.05f,distance2=0;
+ unsigned faces=0;
+ if(!s->meshShadows||s->shadowUnavailable||start>=list->count||
+    !(scene->pointLightIntensity>0)||!(scene->pointLightRadius>0))return;
+ for(int i=start;i<list->count;i++){
+  const GlVertex *v=&list->data[i];
+  const float p[3]={v->x,v->y,v->z};
+  for(int axis=0;axis<3;axis++){
+   float d=p[axis]-scene->pointLightPosition[axis];
+   if(d<lo[axis])lo[axis]=d;
+   if(d>hi[axis])hi[axis]=d;
+  }
+ }
+ for(int axis=0;axis<3;axis++){
+  float nearest=fmaxf(0,fmaxf(lo[axis],-hi[axis]));
+  distance2+=nearest*nearest;
+  nearAxis=fmaxf(nearAxis,nearest);
+ }
+ if(distance2>=scene->pointLightRadius*scene->pointLightRadius)return;
+ for(int axis=0;axis<3;axis++){
+  if(hi[axis]>=nearAxis)faces|=1u<<(2*axis);
+  if(-lo[axis]>=nearAxis)faces|=2u<<(2*axis);
+ }
+ if(faces)list->casters[list->casterCount++]=(MeshCaster){start,list->count-start,faces};
+}
+
+static int build_primitives(const Dm1ModernScene *scene,
+                            const Dm1ModernCamera *camera,VertexList *list,
+                            GlState *state){
+ float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
+ float rightX=-forwardZ,rightZ=forwardX;
+ float previousRightX=-sinf(camera->previousYawRadians);
+ float previousRightZ=cosf(camera->previousYawRadians);
+ int i;
+ if(scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ for(i=0;i<scene->primitiveCount;i++){
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  int start=list->count;
+  float halfWidth=p->width*0.5f,halfHeight=p->height*0.5f;
+  float nx=-forwardX,nz=-forwardZ;
+  GlVertex a,b,c,d;
+  float layer=p->sprite.rgba8&&p->sprite.width>0&&p->sprite.height>0&&
+              p->sprite.strideBytes>=p->sprite.width*4?(float)i:-1.0f;
+  if(p->materialId>=DM1_MODERN_MATERIAL_CAPACITY||p->width<=0.0f||p->height<=0.0f)
+   return 0;
+  if(p->sourceCreatureMesh||p->sourceItemMesh){
+   layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
+   if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
+      !append_creature_mesh(scene,camera,p,layer,list,state))return 0;
+   add_caster(state,scene,list,start);
+   continue;
+  }
+  if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
+   if(!append_swamp_slime(scene,camera,p,list))return 0;
+   add_caster(state,scene,list,start);
+   continue;
+  }
+  if(p->sourceMummyExtrusion||p->sourceCreatureVolume){
+   if(p->kind!=DM1_MODERN_CREATURE||
+      (!p->sourceCreatureVolume&&p->sourceCreatureType!=10u)||
+      !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
+   add_caster(state,scene,list,start);
+   continue;
+  }
+#define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
+ p->y+(height)*halfHeight,p->z+rightZ*(side)*halfWidth,nx,0.0f,nz)
+  a=PV(-1,-1);b=PV(1,-1);c=PV(1,1);d=PV(-1,1);
+#undef PV
+  a.u=0.0f;a.v=1.0f;b.u=1.0f;b.v=1.0f;
+  c.u=1.0f;c.v=0.0f;d.u=0.0f;d.v=0.0f;
+  if(layer>=0.0f){
+   int native=p->sprite.width<=256&&p->sprite.height<=256;
+   float u=native?p->sprite.width/256.0f:0.25f;
+   float v=native?p->sprite.height/256.0f:0.25f;
+   b.u=c.u=u;a.v=b.v=v;
+  }
+  a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=layer;
+  /* A sprite tint above one marks source luminance calibration. The shader
+   * decodes it as unit tint after applying the bounded correction. */
+  if(p->sourceSpriteLuminance==1u)
+   a.tint=b.tint=c.tint=d.tint=2.0f;
+  a.previousX=p->previousX-previousRightX*halfWidth;
+  b.previousX=c.previousX=p->previousX+previousRightX*halfWidth;
+  d.previousX=a.previousX;
+  a.previousY=b.previousY=p->previousY-halfHeight;
+  c.previousY=d.previousY=p->previousY+halfHeight;
+  a.previousZ=p->previousZ-previousRightZ*halfWidth;
+  b.previousZ=c.previousZ=p->previousZ+previousRightZ*halfWidth;
+  d.previousZ=a.previousZ;
+  if(!quad(list,a,b,c,d))return 0;
+ }
+ return 1;
+}
+
+static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
+ uint8_t surface[256*256*4];
+ int i,x,y,c;
+ GlApi *g=&state->gl;
+ g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
+ g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ for(i=0;i<scene->primitiveCount;i++){
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  const Dm1ModernTexture *sprite=
+      (p->sourceCreatureMesh||p->sourceItemMesh)?&p->sourceVisibility:&p->sprite;
+  if(!sprite->rgba8||sprite->width<1||sprite->height<1||
+     sprite->strideBytes<sprite->width*4)continue;
+  uint64_t hash=UINT64_C(1469598103934665603);
+  hash=(hash^(unsigned)sprite->width)*UINT64_C(1099511628211);
+  hash=(hash^(unsigned)sprite->height)*UINT64_C(1099511628211);
+  for(y=0;y<sprite->height;y++)
+   for(x=0;x<sprite->width*4;x++)
+    hash=(hash^sprite->rgba8[(size_t)y*sprite->strideBytes+x])*UINT64_C(1099511628211);
+  if(hash && state->spriteUploadHashes[i]==hash)continue;
+  memset(surface,0,sizeof(surface));
+  if(sprite->width<=256&&sprite->height<=256){
+   for(y=0;y<sprite->height;y++)
+    memcpy(surface+(size_t)y*256u*4u,
+           sprite->rgba8+(size_t)y*sprite->strideBytes,
+           (size_t)sprite->width*4u);
+  }else{
+   for(y=0;y<64;y++)for(x=0;x<64;x++){
+    const uint8_t *source=sprite->rgba8+
+        (size_t)(y*sprite->height/64)*sprite->strideBytes+
+        (x*sprite->width/64)*4;
+    for(c=0;c<4;c++)surface[(y*256+x)*4+c]=source[c];
+   }
+  }
+  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,256,256,1,
+                   GL_RGBA,GL_UNSIGNED_BYTE,surface);
+  state->spriteUploadHashes[i]=hash;
+ }
+}
+
+/* A radial depth map is sufficient for the full-height static wall/door cells. */
+static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
+                             float dx,float dz,float radius){
+ int x=(int)floorf(px),z=(int)floorf(pz),stepX=dx>=0.0f?1:-1,stepZ=dz>=0.0f?1:-1;
+ float nextX=fabsf(dx)>0.00001f?((stepX>0?x+1.0f:(float)x)-px)/dx:1.0e30f;
+ float nextZ=fabsf(dz)>0.00001f?((stepZ>0?z+1.0f:(float)z)-pz)/dz:1.0e30f;
+ float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+ float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+ float distance=0.0f;
+ int step;
+ for(step=0;step<DM1_MODERN_GRID_SIZE*2+2;step++){
+  if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)return radius;
+  if(scene->solid[z][x])return distance;
+  if(nextX<nextZ){distance=nextX;x+=stepX;nextX+=deltaX;}
+  else{distance=nextZ;z+=stepZ;nextZ+=deltaZ;}
+  if(distance>=radius)return radius;
+ }
+ return radius;
+}
+
+static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
+ enum { BINS=DM1_MODERN_POINT_SHADOW_BINS };
+ float depth[BINS],radius=fmaxf(0.1f,scene->pointLightRadius);
+ int i;
+ GlApi *g=&state->gl;
+ for(i=0;i<BINS;i++){
+  float angle=((i+0.5f)/BINS-0.5f)*6.2831853f;
+  depth[i]=radial_occluder(scene,scene->pointLightPosition[0],
+                           scene->pointLightPosition[2],cosf(angle),sinf(angle),radius);
+ }
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
+ g->TexImage2D(GL_TEXTURE_2D,0,GL_R32F,BINS,1,0,GL_RED,GL_FLOAT,depth);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+}
+
+static int build_vertices(const Dm1ModernScene *scene,
+                          const Dm1ModernCamera *camera,VertexList *list,
+                          GlState *state){
+ /* On a centered, cardinal PC34 view, traverse the grid near to far
+  * so the depth test can reject hidden stone before material shading.
+  * Keep the existing order for free cameras and all primitive draws. */
+ const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+ const int axial=scene->sourceSurfaceOwner && camera->fieldOfViewRadians<=1.6f &&
+     fabsf(camera->jitterX)<=1.0f && fabsf(camera->jitterY)<=1.0f &&
+     camera->x==floorf(camera->x)+0.5f && camera->z==floorf(camera->z)+0.5f &&
+     (fabsf(fx)<0.00001f || fabsf(fz)<0.00001f);
+ const int westEast=fabsf(fx)>=fabsf(fz);
+ const int alongX=axial && fabsf(fx)>0.5f;
+ const int reverse=axial && (alongX?fx:fz)<0.0f;
+#define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
+ for(int row=0;row<DM1_MODERN_GRID_SIZE;row++)for(int col=0;col<DM1_MODERN_GRID_SIZE;col++){
+  int depth=reverse?DM1_MODERN_GRID_SIZE-1-row:row;
+  int x=alongX?depth:col,z=alongX?col:depth;
+  unsigned id=scene->materialId[z][x];
+  float left=(float)x,right=x+1.0f,front=(float)z,back=z+1.0f;
+  float bottom=-0.5f,top=0.5f;
+  if(id>=DM1_MODERN_MATERIAL_CAPACITY)id=0;
+  if(scene->solid[z][x]){
+   /* The CPU marcher starts at the next cell boundary even when the party
+    * stands in a solid source cell. Do not shade that cell's exit face. */
+   if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
+   if(scene->sourceClass[z][x]==4){
+    unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
+    int side=dm1_modern_source_door_side(scene,x,z,westEast);
+    /* ReDMCSB DUNGEON.C F0172 maps the matching orientation to DOOR_SIDE;
+     * DUNVIEW.C draws its corridor aspect without a front slab. */
+    if(!side&&!door_geometry(list,scene,camera,x,z))return 0;
+    /* A recessed door leaves half a cell of visible floor and ceiling in
+     * front of its slab. The CPU DDA floor hit can land inside that cell. */
+    if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
+    if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
+    if(!quad(list,V(floorId,left,bottom,front,0,1,0),
+       V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
+       V(floorId,right,bottom,front,0,1,0)))return 0;
+    if(!quad(list,V(ceilingId,right,top,front,0,-1,0),
+       V(ceilingId,right,top,back,0,-1,0),V(ceilingId,left,top,back,0,-1,0),
+       V(ceilingId,left,top,front,0,-1,0)))return 0;
+    continue;
+   }
+   /* From a cell center the first wall face is beyond the near
+    * plane. A full-height solid hides its own far faces. Doors above
+    * have openings and retain their complete geometry. */
+   if((!axial || camera->x<left) && !quad(list,V(id,left,bottom,front,-1,0,0),
+      V(id,left,bottom,back,-1,0,0),V(id,left,top,back,-1,0,0),
+      V(id,left,top,front,-1,0,0)))return 0;
+   if((!axial || camera->x>right) && !quad(list,V(id,right,bottom,back,1,0,0),
+      V(id,right,bottom,front,1,0,0),V(id,right,top,front,1,0,0),
+      V(id,right,top,back,1,0,0)))return 0;
+   if((!axial || camera->z<front) && !quad(list,V(id,right,bottom,front,0,0,-1),
+      V(id,left,bottom,front,0,0,-1),V(id,left,top,front,0,0,-1),
+      V(id,right,top,front,0,0,-1)))return 0;
+   if((!axial || camera->z>back) && !quad(list,V(id,left,bottom,back,0,0,1),
+      V(id,right,bottom,back,0,0,1),V(id,right,top,back,0,0,1),
+      V(id,left,top,back,0,0,1)))return 0;
+  }else{
+   unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
+   if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
+   if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
+   if(scene->sourceClass[z][x]==2)bottom=-1.25f;
+   if(scene->sourceClass[z][x]==3 &&
+      !dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z))bottom=-0.36f;
+   if(!quad(list,V(floorId,left,bottom,front,0,1,0),
+      V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
+      V(floorId,right,bottom,front,0,1,0)))return 0;
+   if(!quad(list,V(ceilingId,right,top,front,0,-1,0),
+      V(ceilingId,right,top,back,0,-1,0),V(ceilingId,left,top,back,0,-1,0),
+      V(ceilingId,left,top,front,0,-1,0)))return 0;
+  }
+ }
+ /* F0151 returns a virtual wall outside the source dungeon when an
+  * adjacent boundary square is a corridor. The CPU source-page compositor
+  * can shade that wall even when the ray leaves the grid. Supply the same
+  * boundary to the GL depth pass for source-backed views. */
+ if(scene->sourceSurfaceOwner||scene->worldBoundaryWalls)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){
+  float end=edge+1.0f, begin=(float)edge, limit=(float)DM1_MODERN_GRID_SIZE;
+  if(dm1_modern_open_boundary_cell(scene,0,edge,westEast)&&
+     !quad(list,V(0,0,-0.5f,begin,1,0,0),V(0,0,-0.5f,end,1,0,0),
+       V(0,0,0.5f,end,1,0,0),V(0,0,0.5f,begin,1,0,0)))return 0;
+  if(dm1_modern_open_boundary_cell(scene,DM1_MODERN_GRID_SIZE-1,edge,westEast)&&
+     !quad(list,V(0,limit,-0.5f,end,-1,0,0),V(0,limit,-0.5f,begin,-1,0,0),
+       V(0,limit,0.5f,begin,-1,0,0),V(0,limit,0.5f,end,-1,0,0)))return 0;
+  if(dm1_modern_open_boundary_cell(scene,edge,0,westEast)&&
+     !quad(list,V(0,end,-0.5f,0,0,0,1),V(0,begin,-0.5f,0,0,0,1),
+       V(0,begin,0.5f,0,0,0,1),V(0,end,0.5f,0,0,0,1)))return 0;
+  if(dm1_modern_open_boundary_cell(scene,edge,DM1_MODERN_GRID_SIZE-1,westEast)&&
+     !quad(list,V(0,begin,-0.5f,limit,0,0,-1),V(0,end,-0.5f,limit,0,0,-1),
+       V(0,end,0.5f,limit,0,0,-1),V(0,begin,0.5f,limit,0,0,-1)))return 0;
+ }
+#undef V
+ return build_primitives(scene,camera,list,state);
+}
+
+static void uniform1(GlApi *g,GLuint program,const char *name,float value){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform1f(location,value);
+}
+static void uniform_integer(GlApi *g,GLuint program,const char *name,int value){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform1i(location,value);
+}
+static void uniform2(GlApi *g,GLuint program,const char *name,float a,float b){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform2f(location,a,b);
+}
+static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform3f(location,v[0],v[1],v[2]);
+}
+
+static void sunlight_uniforms(GlApi *g,GLuint program,const Dm1ModernScene *s)
+{
+ float slope[2];
+ /* Zero preserves global lighting. Negative means an authored
+  * aperture with the light below the horizon or outside the slope bound. */
+ int active=!dm1_modern_sun_authored(s)?0:dm1_modern_sun_direction(s,slope)?1:-1;
+ uniform_integer(g,program,"sunReady",active);
+ if(active<=0)return;
+ const Dm1ModernSkyAperture *a=&s->skyAperture;
+ GLfloat bounds[]={a->minX,a->minZ,a->maxX,a->maxZ};
+ GLfloat canopy[64],grid[32*4]={0};
+ for(int z=0;z<8;z++)for(int x=0;x<8;x++)
+  canopy[z*8+x]=a->transmission[z][x]/255.0f;
+ for(int z=0;z<32;z++)for(int x=0;x<32;x++)
+  if(s->solid[z][x])grid[z*4+x/8]+=(float)(1<<(x%8));
+ uniform2(g,program,"sunSlope",slope[0],slope[1]);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunBounds"),1,bounds);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunCanopy[0]"),16,canopy);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunGrid[0]"),32,grid);
+}
+
+int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialRegion *region){
+ GlState *s=backend?(GlState *)backend->state:NULL;
+ if(!region)return 0;
+ region->valid=0;
+ int w=region->width,h=region->height;
+ if(!s||!s->geometryValid||SDL_GL_GetCurrentContext()!=s->ownerContext||
+    !region->ids||w<=0||h<=0||region->x<0||region->y<0||
+    region->x>s->width-w||region->y>s->height-h||
+    (size_t)h>region->capacity/(size_t)w)return 0;
+ GlApi *g=&s->gl;
+ g->BindFramebuffer(GL_READ_FRAMEBUFFER,s->fbo);
+ g->PixelStorei(GL_PACK_ALIGNMENT,1);
+ g->PixelStorei(GL_PACK_ROW_LENGTH,0);
+ g->PixelStorei(GL_PACK_SKIP_ROWS,0);
+ g->PixelStorei(GL_PACK_SKIP_PIXELS,0);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+ g->ReadPixels(region->x,s->height-region->y-h,w,h,GL_RED_INTEGER,GL_UNSIGNED_SHORT,region->ids);
+ g->BindFramebuffer(GL_READ_FRAMEBUFFER,0);
+ if(g->GetError()!=GL_NO_ERROR)return 0;
+ for(int y=0;y<h/2;y++){
+  uint16_t *a=region->ids+(size_t)y*w,*b=region->ids+(size_t)(h-1-y)*w;
+  for(int x=0;x<w;x++){
+   uint16_t tmp=a[x];a[x]=b[x];b[x]=tmp;
+  }
+ }
+ region->valid=1;
+ return 1;
+}
+
+static int readback_frame(GlState *state,Dm1ModernFrame *frame){
+ GlApi *g=&state->gl;
+ size_t pixels=(size_t)state->width*state->height;
+ if(!frame->hdrRgb&&!frame->depth){
+  uint16_t *material=(uint16_t *)malloc(pixels*sizeof(uint16_t));
+  int x,y;
+  if(!material)return 0;
+  g->PixelStorei(GL_PACK_ALIGNMENT,1);
+  g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+  g->ReadPixels(0,0,state->width,state->height,GL_RED_INTEGER,GL_UNSIGNED_SHORT,material);
+  for(y=0;y<state->height;y++)for(x=0;x<state->width;x++)
+   frame->materialId[(size_t)y*state->width+x]=
+       material[(size_t)(state->height-1-y)*state->width+x];
+  free(material);
+  return 1;
+ }
+ float *hdr=(float *)malloc(pixels*4*sizeof(float));
+ float *depth=(float *)malloc(pixels*sizeof(float));
+ float *normal=frame->normalXyz?(float *)malloc(pixels*4*sizeof(float)):NULL;
+ float *velocity=frame->velocityXy?(float *)malloc(pixels*2*sizeof(float)):NULL;
+ uint16_t *material=(uint16_t *)malloc(pixels*sizeof(uint16_t));
+ int x,y;
+ if(!hdr||!depth||!material||(frame->normalXyz&&!normal)||
+    (frame->velocityXy&&!velocity)){
+  free(hdr);free(depth);free(normal);free(velocity);free(material);return 0;
+ }
+ g->PixelStorei(GL_PACK_ALIGNMENT,1);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+ g->ReadPixels(0,0,state->width,state->height,GL_RGBA,GL_FLOAT,hdr);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+ g->ReadPixels(0,0,state->width,state->height,GL_RED_INTEGER,GL_UNSIGNED_SHORT,material);
+ if(normal){
+  g->ReadBuffer(GL_COLOR_ATTACHMENT2);
+  g->ReadPixels(0,0,state->width,state->height,GL_RGBA,GL_FLOAT,normal);
+ }
+ if(velocity){
+  g->ReadBuffer(GL_COLOR_ATTACHMENT3);
+  g->ReadPixels(0,0,state->width,state->height,GL_RG,GL_FLOAT,velocity);
+ }
+ g->ReadPixels(0,0,state->width,state->height,GL_DEPTH_COMPONENT,GL_FLOAT,depth);
+ for(y=0;y<state->height;y++)for(x=0;x<state->width;x++){
+  size_t source=(size_t)(state->height-1-y)*state->width+x;
+  size_t target=(size_t)y*state->width+x;
+  int c;
+  for(c=0;c<3;c++)frame->hdrRgb[target*3+c]=hdr[source*4+c];
+  frame->depth[target]=3.2f/(64.0f-depth[source]*63.95f);
+  frame->materialId[target]=material[source];
+  if(normal)for(c=0;c<3;c++)frame->normalXyz[target*3+c]=normal[source*4+c];
+  if(velocity){
+   frame->velocityXy[target*2]=velocity[source*2];
+   frame->velocityXy[target*2+1]=-velocity[source*2+1];
+  }
+ }
+ free(hdr);free(depth);free(normal);free(velocity);free(material);
+ return 1;
+}
+
+void dm1_modern_gl_set_mesh_shadows(Dm1ModernGl *backend,int enabled){
+ if(backend&&backend->state){
+  GlState *s=(GlState *)backend->state;
+  if(s->meshShadows!=(enabled!=0))dm1_modern_gl_temporal_reset(backend);
+  s->meshShadows=enabled!=0;
+ }
+}
+
+enum { MESH_SHADOW_SIDE=256 };
+static int ensure_shadow_cube(GlState *s){
+ GlApi *g=&s->gl;
+ GLint linked=0;
+ GLuint vs,fs;
+ if(s->shadowUnavailable)return 0;
+ if(s->shadowFbo)return 1;
+ vs=compile_shader(g,GL_VERTEX_SHADER,shadow_vertex_shader);
+ fs=compile_shader(g,GL_FRAGMENT_SHADER,shadow_fragment_shader);
+ if(vs&&fs){
+  s->shadowProgram=g->CreateProgram();
+  g->AttachShader(s->shadowProgram,vs);g->AttachShader(s->shadowProgram,fs);
+  g->LinkProgram(s->shadowProgram);
+  g->GetProgramiv(s->shadowProgram,GL_LINK_STATUS,&linked);
+ }
+ if(vs)g->DeleteShader(vs);
+ if(fs)g->DeleteShader(fs);
+ if(!linked)return 0;
+ g->GenTextures(1,&s->shadowCube);
+ g->GenFramebuffers(1,&s->shadowFbo);
+ if(!s->shadowCube||!s->shadowFbo)return 0;
+ g->BindTexture(GL_TEXTURE_CUBE_MAP,s->shadowCube);
+ for(int face=0;face<6;face++)
+  g->TexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,0,GL_DEPTH_COMPONENT24,
+                MESH_SHADOW_SIDE,MESH_SHADOW_SIDE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,NULL);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_COMPARE_MODE,GL_COMPARE_REF_TO_TEXTURE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_COMPARE_FUNC,GL_LEQUAL);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->shadowFbo);
+ g->DrawBuffers(0,NULL);g->ReadBuffer(GL_NONE);
+ for(int face=0;face<6;face++){
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,
+                           GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,s->shadowCube,0);
+  if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return 0;
+ }
+ return 1;
+}
+
+/* The caster pass reuses the already uploaded, posed vertex buffer. Grid
+ * blockers remain in the radial shadow map. Exclude billboard rectangles. */
+static void render_mesh_shadows(GlState *s,const VertexList *list,
+                                const Dm1ModernScene *scene){
+ GlApi *g=&s->gl;
+ int active=0;
+ g->ActiveTexture(GL_TEXTURE0+13);
+ if(list->casterCount){
+  if(ensure_shadow_cube(s)){
+   float clear=1;
+   g->BindFramebuffer(GL_FRAMEBUFFER,s->shadowFbo);
+   g->Viewport(0,0,MESH_SHADOW_SIDE,MESH_SHADOW_SIDE);
+   g->UseProgram(s->shadowProgram);
+   uniform3(g,s->shadowProgram,"light",scene->pointLightPosition);
+   for(int face=0;face<6;face++){
+    g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,
+                             GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,s->shadowCube,0);
+    g->ClearBufferfv(GL_DEPTH,0,&clear);
+    uniform_integer(g,s->shadowProgram,"face",face);
+    for(int i=0;i<list->casterCount;i++){
+     const MeshCaster *caster=&list->casters[i];
+     if(caster->faces&(1u<<face))g->DrawArrays(GL_TRIANGLES,caster->start,caster->count);
+    }
+   }
+   active=1;
+  }else s->shadowUnavailable=1;
+  g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+  g->Viewport(0,0,s->width,s->height);
+  g->UseProgram(s->program);
+ }
+ g->BindTexture(GL_TEXTURE_CUBE_MAP,active?s->shadowCube:0);
+ uniform_integer(g,s->program,"meshDepth",13);
+ uniform_integer(g,s->program,"meshShadows",active);
+}
+
+static void draw_geometry(GlState *state,const VertexList *list,int factor){
+ GlApi *g=&state->gl;
+ if(list->flask.w){
+  /* The split preserves depth and all MRTs. Freeze only the small
+   * same-pixel HDR underlay before the last item, including at 2x. */
+  const Dm1ModernFlaskRect *r=&list->flask;
+  int x=r->x*factor,y=(state->height-r->y-r->h)*factor;
+  int w=r->w*factor,h=r->h*factor;
+  const GLfloat box[4]={x,y,w,h};
+  g->DrawArrays(GL_TRIANGLES,0,list->flaskStart);
+  g->ActiveTexture(GL_TEXTURE0+14);
+  g->BindTexture(GL_TEXTURE_2D,state->flaskUnderlay);
+  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+  g->CopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,x,y,w,h);
+  GLint location=g->GetUniformLocation(state->program,"flaskRect");
+  g->Uniform4fv(location,1,box);
+  g->DrawArrays(GL_TRIANGLES,list->flaskStart,list->count-list->flaskStart);
+  const GLfloat empty[4]={0};
+  g->Uniform4fv(location,1,empty);
+  g->ActiveTexture(GL_TEXTURE0+12);
+ }else g->DrawArrays(GL_TRIANGLES,0,list->count);
+ if(list->panelOverlayCount>0){
+  g->DepthFunc(GL_ALWAYS);
+  g->DrawArrays(GL_TRIANGLES,list->panelOverlayStart,list->panelOverlayCount);
+  g->DepthFunc(GL_LESS);
+ }
+}
+
+/* Render the scene reflected across the authored floor plane. The mirrored
+ * projection retains off-screen geometry, unlike the screen-space trace.
+ * The ordinary dungeon has no horizontal water cells unless explicitly
+ * authored. Source-page projection cannot be reused in the reflected view. */
+static int render_planar_water(GlState *s,const Dm1ModernScene *scene,
+                               const VertexList *list){
+ GlApi *g=&s->gl;
+ GLfloat rows[32*4]={0};
+ int enabled=0;
+ if(scene->sourceSurfaceOwner||scene->floorMaterialId!=1)return 0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  int wet=scene->planarWater[z][x]&&!scene->solid[z][x]&&
+          scene->sourceClass[z][x]!=2&&scene->sourceClass[z][x]!=3;
+  if(wet)rows[z*4+x/8]+=(float)(1<<(x%8));
+  enabled|=wet;
+ }
+ if(!enabled)return 0;
+ {GLint location=g->GetUniformLocation(s->program,"planarRows[0]");
+  if(location>=0)g->Uniform4fv(location,32,rows);}
+ if(!s->planarFbo){
+  g->ActiveTexture(GL_TEXTURE0+15);
+  s->planarColor=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  s->planarDepth=make_texture(g,s->width,s->height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+  if(!s->planarColor||!s->planarDepth)goto fail;
+  g->BindTexture(GL_TEXTURE_2D,s->planarColor);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  g->GenFramebuffers(1,&s->planarFbo);
+  if(!s->planarFbo)goto fail;
+  g->BindFramebuffer(GL_FRAMEBUFFER,s->planarFbo);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->planarColor,0);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->planarDepth,0);
+  {GLenum attachment=GL_COLOR_ATTACHMENT0;g->DrawBuffers(1,&attachment);}
+  if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
+ }
+ g->ActiveTexture(GL_TEXTURE0+15);g->BindTexture(GL_TEXTURE_2D,0);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->planarFbo);
+ g->Viewport(0,0,s->width,s->height);
+ {const GLfloat black[4]={0,0,0,1},depth=1.0f;
+  g->ClearBufferfv(GL_COLOR,0,black);g->ClearBufferfv(GL_DEPTH,0,&depth);}
+ uniform_integer(g,s->program,"planarPass",1);
+ uniform1(g,s->program,"viewHeight",-1.0f);
+ uniform_integer(g,s->program,"sourceSurfaceActive",0);
+ uniform_integer(g,s->program,"sourceOrnamentActive",0);
+ uniform_integer(g,s->program,"sourceLuminanceActive",0);
+ uniform_integer(g,s->program,"samplePass",0);
+ g->DrawArrays(GL_TRIANGLES,0,list->count);
+ uniform_integer(g,s->program,"planarPass",0);
+ uniform1(g,s->program,"viewHeight",0.0f);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ g->ActiveTexture(GL_TEXTURE0+15);g->BindTexture(GL_TEXTURE_2D,s->planarColor);
+ return 1;
+fail:
+ if(s->planarFbo)g->DeleteFramebuffers(1,&s->planarFbo);
+ if(s->planarColor)g->DeleteTextures(1,&s->planarColor);
+ if(s->planarDepth)g->DeleteTextures(1,&s->planarDepth);
+ s->planarFbo=s->planarColor=s->planarDepth=0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ return 0;
+}
+
+int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
+                          const Dm1ModernCamera *camera,Dm1ModernFrame *readback){
+ GlState *state;
+ GlApi *g;
+ VertexList list={0};
+ float clearColor[4],clearDepth=1.0f;
+ float clearGeometry[4]={0.0f,0.0f,0.0f,0.0f};
+ GLuint clearMaterial[4]={0,0,0,0};
+ int result=0;
+ if(!backend||!backend->state||!scene||!camera||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
+    !SDL_GL_GetCurrentContext())return 0;
+ state=(GlState *)backend->state;
+ for(int i=0;i<scene->primitiveCount&&i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
+  if((scene->primitives[i].sourceMummyExtrusion||
+      scene->primitives[i].sourceCreatureVolume||
+      scene->primitives[i].sourceCreatureMesh||
+      scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
+     !dm1_modern_lateral_mesh(scene,&scene->primitives[i],state->width,state->height))return 0;
+ if(scene->sourceSurfaceOwner&&
+    (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
+ if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance||
+     scene->sourcePlaneLuminance)&&
+    !scene->sourceSurfaceOwner)return 0;
+ if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
+  for(int col=0;col<224;col++)
+   if(scene->sourceSurfaceOwner[(size_t)row*
+       scene->sourceSurfaceOwnerStride+col]>3u)return 0;
+ state=(GlState *)backend->state;g=&state->gl;
+ if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
+ int floorRelief=dm1_modern_source_floor_active(scene);
+ state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
+ state->reflectionApplied=0;state->geometryValid=0;
+ state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
+     scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
+ if(readback&&(readback->width!=state->width||readback->height!=state->height||
+    (!readback->materialId&&(readback->hdrRgb||readback->depth||
+                            readback->normalXyz||readback->velocityXy))||
+    ((!readback->hdrRgb||!readback->depth)&&
+     (readback->hdrRgb||readback->depth||readback->normalXyz||readback->velocityXy))))
+  return 0;
+ if(!state->materialsReady&&!dm1_modern_gl_upload_materials(backend,scene))return 0;
+ /* A live door may change state or palette between two scene revisions.
+  * Upload the caller-owned native panel while this context is current. */
+ state->panelPreviewReady=0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  unsigned id=scene->sourceDoor[z][x].panelPreviewMaterialId;
+  const Dm1ModernTexture *panel;
+  if(!id)continue;
+  if(id>=DM1_MODERN_MATERIAL_CAPACITY||state->panelPreviewReady)return 0;
+  panel=&scene->materials[id].albedo;
+  if(!panel->rgba8||panel->width<1||panel->height<1||
+     panel->width>512||panel->height>512||
+     panel->strideBytes!=panel->width*4)return 0;
+  uint64_t hash=UINT64_C(1469598103934665603);
+  size_t bytes=(size_t)panel->width*panel->height*4;
+  for(size_t i=0;i<bytes;i++)
+   hash=(hash^panel->rgba8[i])*UINT64_C(1099511628211);
+  if(state->panelPreviewWidth!=panel->width||
+     state->panelPreviewHeight!=panel->height||
+     state->panelPreviewHash!=hash){
+   g->ActiveTexture(GL_TEXTURE9);
+   g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
+   if(state->panelPreviewWidth!=panel->width||
+      state->panelPreviewHeight!=panel->height){
+    g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,panel->width,panel->height,0,
+                  GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   }else g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,panel->width,panel->height,
+                         GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
+   state->panelPreviewWidth=panel->width;
+   state->panelPreviewHeight=panel->height;
+   state->panelPreviewHash=hash;
+  }
+  state->panelPreviewReady=1;
+ }
+ list.capacity=65536;
+ for(int i=0;i<scene->primitiveCount;i++){
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  const DM1ModernCreatureMesh *mesh=NULL;
+  if(p->sourceCreatureMesh){
+   mesh=dm1_creature_draw_mesh(p,p->creaturePhase,p->creatureAttack);
+  }else if(p->sourceItemMesh){
+   const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
+   if(asset)mesh=asset->rest;
+  }else continue;
+  unsigned limit=dm1_modern_creature_index_limit(p->sourceCreatureMesh?p->sourceCreatureType:-1);
+  if(!mesh||mesh->indexCount>limit)return 0;
+  /* Imported floor items also expand to triangle streams. Reserve their
+   * indices before building the frame, including repeated food items. */
+  list.capacity+=(int)mesh->indexCount;
+ }
+ list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
+ if(!list.data)return 0;
+ if(!build_vertices(scene,camera,&list,state))goto finish;
+ if(list.flask.w && !state->flaskUnderlay){
+  int side=20*DM1_MODERN_SOURCE_MAX_SCALE*2;
+  g->ActiveTexture(GL_TEXTURE0+14);
+  state->flaskUnderlay=make_texture(g,side,side,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  if(!state->flaskUnderlay)goto finish;
+ }
+ if(scene->primitiveCount>0)upload_sprites(state,scene);
+ if(scene->sourceSurfaceOwner){
+  g->ActiveTexture(GL_TEXTURE0+10);
+  g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
+  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+  if(scene->sourceSurfaceLuminance||scene->sourceWallBevel||scene->sourceSmoothSurfaces){
+   uint8_t packed[224u*(136u+DM1_MODERN_SOURCE_MAX_SCALE)*4u];
+   for(int row=0;row<136;row++)for(int col=0;col<224;col++){
+    size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
+    size_t dst=((size_t)row*224u+col)*4u;
+    packed[dst]=scene->sourceSurfaceOwner[at];
+    packed[dst+1u]=scene->sourceSurfaceDetail?scene->sourceSurfaceDetail[at]:128u;
+    packed[dst+2u]=scene->sourceSurfaceLuminance?scene->sourceSurfaceLuminance[at]:0u;
+    packed[dst+3u]=scene->sourceWallBevel?scene->sourceWallBevel[dst/4u]:255u;
+    /* Owner uses only the low two bits. Floor can store joint depth
+     * above them and slopes in the unused detail and bevel channels. */
+    if(floorRelief&&packed[dst]==2u){
+     const uint8_t *relief=scene->sourceFloorRelief+(dst/4u)*3u;
+     packed[dst]|=(uint8_t)(relief[2]<<2);
+     packed[dst+1u]=relief[0];
+     packed[dst+3u]=relief[1];
+    }
+    if(!scene->sourceSurfaceLuminance&&scene->sourcePlaneLuminance&&
+       (scene->sourceStoneLight||(packed[dst]&3u)>=2u))packed[dst+2u]=scene->sourcePlaneLuminance[at];
+   }
+   int rows=136;
+   if(scene->sourceSmoothSurfaces){
+    const size_t offset=224u*136u*4u;
+    if(!dm1_modern_source_wall_columns(scene,camera,state->width,state->supersample,
+        packed+offset,sizeof(packed)-offset))goto finish;
+    rows+=state->width/224;
+   }
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,rows,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+  }else if(scene->sourceSurfaceDetail){
+   uint8_t packed[224u*136u*2u];
+   for(int row=0;row<136;row++)for(int col=0;col<224;col++){
+    size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
+    size_t dst=((size_t)row*224u+col)*2u;
+    packed[dst]=scene->sourceSurfaceOwner[at];
+    packed[dst+1u]=scene->sourceSurfaceDetail[at];
+   }
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RG8,224,136,0,GL_RG,GL_UNSIGNED_BYTE,packed);
+  }else{
+   uint8_t packed[224u*136u];
+   for(int row=0;row<136;row++)
+    memcpy(packed+(size_t)row*224u,
+           scene->sourceSurfaceOwner+(size_t)row*scene->sourceSurfaceOwnerStride,224u);
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_R8,224,136,0,GL_RED,GL_UNSIGNED_BYTE,packed);
+  }
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ }
+ if(scene->sourceWallOrnamentsRgba){
+  g->ActiveTexture(GL_TEXTURE0+11);
+  g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
+  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,
+                GL_UNSIGNED_BYTE,scene->sourceWallOrnamentsRgba);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ }
+ if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
+  upload_point_shadow(state,scene);
+ float roomScale=scene->srgbToLinear[scene->sourceRoomWhite];
+ for(int c=0;c<3;c++)
+  clearColor[c]=scene->environmentColor[c]*scene->sourceStaticHdrScale*roomScale;
+ clearColor[3]=1.0f;
+ g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
+ g->Viewport(0,0,state->width,state->height);
+ g->ClearBufferfv(GL_COLOR,0,clearColor);
+ g->ClearBufferuiv(GL_COLOR,1,clearMaterial);
+ clearGeometry[3]=1.0f;
+ g->ClearBufferfv(GL_COLOR,2,clearGeometry);
+ clearGeometry[3]=0.0f;
+ g->ClearBufferfv(GL_COLOR,3,clearGeometry);
+ g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
+ g->Enable(GL_DEPTH_TEST);g->DepthFunc(GL_LESS);g->Disable(GL_CULL_FACE);
+ g->UseProgram(state->program);
+ uniform2(g,state->program,"cameraXZ",camera->x,camera->z);
+ uniform2(g,state->program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform2(g,state->program,"previousCameraXZ",camera->previousX,camera->previousZ);
+ uniform2(g,state->program,"previousCameraForward",cosf(camera->previousYawRadians),sinf(camera->previousYawRadians));
+ uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
+ uniform2(g,state->program,"jitterClip",2.0f*camera->jitterX/state->width,
+          -2.0f*camera->jitterY/state->height);
+ uniform2(g,state->program,"previousJitter",camera->previousJitterX,
+          -camera->previousJitterY);
+ uniform1(g,state->program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
+ uniform1(g,state->program,"aspect",(float)state->width/state->height);
+ uniform3(g,state->program,"lightDirection",scene->lightDirection);
+ uniform3(g,state->program,"lightColor",scene->lightColor);
+ uniform1(g,state->program,"lightIntensity",scene->lightIntensity);
+ uniform3(g,state->program,"pointPosition",scene->pointLightPosition);
+ uniform3(g,state->program,"pointColor",scene->pointLightColor);
+ uniform1(g,state->program,"pointIntensity",scene->pointLightIntensity);
+ uniform_integer(g,state->program,"pointPhysical",scene->pointLightPhysical!=0);
+ uniform1(g,state->program,"pointRadius",scene->pointLightRadius);
+ uniform1(g,state->program,"pointShadowSoftness",scene->pointShadowSoftnessRadians);
+ uniform3(g,state->program,"environmentColor",scene->environmentColor);
+ uniform3(g,state->program,"atmosphereColor",scene->atmosphere.color);
+ uniform1(g,state->program,"atmosphereDensity",scene->atmosphere.density);
+ uniform1(g,state->program,"atmosphereHeightFalloff",scene->atmosphere.heightFalloff);
+ uniform1(g,state->program,"atmosphereMaxOpacity",scene->atmosphere.maxOpacity);
+ sunlight_uniforms(g,state->program,scene);
+ uniform_integer(g,state->program,"albedoMaps",0);
+ uniform_integer(g,state->program,"normalMaps",1);
+ uniform_integer(g,state->program,"roughnessMaps",2);
+ {
+  int mask=0;
+  for(int id=0;id<DM1_MODERN_MATERIAL_CAPACITY;id++){
+   const Dm1ModernTexture *m=&scene->materials[id].metallicMap;
+   if(m->rgba8&&m->width>0&&m->height>0&&m->strideBytes>=m->width*4)mask|=1<<id;
+  }
+  uniform_integer(g,state->program,"metallicMapMask",mask);
+ }
+ uniform_integer(g,state->program,"environmentMap",3);
+ uniform_integer(g,state->program,"diffuseEnvironmentMap",8);
+ uniform_integer(g,state->program,"brdfMap",4);
+ uniform_integer(g,state->program,"pointShadowMap",5);
+ uniform_integer(g,state->program,"spriteMaps",6);
+ uniform_integer(g,state->program,"panelPreviewMap",9);
+ uniform_integer(g,state->program,"panelPreviewReady",state->panelPreviewReady);
+ uniform_integer(g,state->program,"sourceSurfaceMap",10);
+ uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
+ uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
+ uniform1(g,state->program,"sourceFloorRoughness",floorRelief?
+          fmaxf(0.04f,scene->materials[1].roughness):0.0f);
+ uniform_integer(g,state->program,"sourceSmoothSurfaces",scene->sourceSmoothSurfaces!=0);
+ {
+  const int surfaces[]={0,1,7};
+  int relief=0,grain=0,finish=0;
+  for(int i=0;i<3;i++){
+   int id=surfaces[i],tile=id==1?1:0;
+   const Dm1ModernMaterial *m=&scene->materials[id];
+   if(!m->albedo.rgba8||m->albedo.rgba8!=scene->proceduralAlbedo[tile])continue;
+   relief|=1<<id;
+   if(m->roughnessMap.rgba8==scene->proceduralSurfaceRoughness[tile]){
+    grain|=1<<id;
+    if(m->normal.rgba8==scene->proceduralNormal[tile])finish|=1<<id;
+   }
+  }
+  uniform_integer(g,state->program,"stoneReliefMask",relief);
+  uniform_integer(g,state->program,"stoneGrainMask",grain);
+  uniform_integer(g,state->program,"stoneFinishMask",finish);
+ }
+ uniform_integer(g,state->program,"sourceStoneLight",scene->sourceStoneLight);
+ uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
+ uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
+ uniform_integer(g,state->program,"sourceWallLuminance",scene->sourceWallLuminance);
+ uniform_integer(g,state->program,"sourceWallTemporal",scene->sourceWallTemporal&&
+                 scene->sourceSurfaceLuminance!=NULL);
+ uniform_integer(g,state->program,"sourceDoorLuminance",scene->sourceDoorLuminance);
+ uniform_integer(g,state->program,"sourceOrnamentMap",11);
+ uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
+ uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
+ uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
+ uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
+ uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingLight?1.0f:scene->sourceCeilingBounce);
+ uniform1(g,state->program,"sourceCeilingReference",dm1_modern_ceiling_reference(scene));
+ uniform_integer(g,state->program,"sourceFramePaint",scene->sourceFramePaint);
+ uniform1(g,state->program,"roomScale",roomScale);
+ uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);
+ uniform_integer(g,state->program,"meshDetailMap",7);
+ uniform1(g,state->program,"meshDetailStrength",
+          fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
+ uniform1(g,state->program,"environmentMaxLod",(float)(state->environmentLevels-1));
+ GLenum materialFilter=scene->sourceSmoothSurfaces?GL_LINEAR_MIPMAP_LINEAR:GL_LINEAR;
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->albedoArray);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
+ g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->normalArray);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->roughnessArray);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
+ if(state->materialAnisotropy>1.0f &&
+    state->anisotropySmooth!=!!scene->sourceSmoothSurfaces){
+  enum { TEXTURE_ANISOTROPY=0x84fe };
+  GLfloat value=scene->sourceSmoothSurfaces?state->materialAnisotropy:1.0f;
+  const GLuint arrays[3]={state->albedoArray,state->normalArray,state->roughnessArray};
+  for(int i=0;i<3;i++){
+   g->ActiveTexture(GL_TEXTURE0+i);
+   g->BindTexture(GL_TEXTURE_2D_ARRAY,arrays[i]);
+   state->textureParameterf(GL_TEXTURE_2D_ARRAY,TEXTURE_ANISOTROPY,value);
+  }
+  state->anisotropySmooth=!!scene->sourceSmoothSurfaces;
+ }
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,state->environment);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
+ g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
+ g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,state->meshDetail);
+ g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
+ g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
+ g->ActiveTexture(GL_TEXTURE0+10);g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
+ g->ActiveTexture(GL_TEXTURE0+11);g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
+ g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
+ g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
+ g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
+ g->EnableVertexAttribArray(1);g->VertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(3*sizeof(float)));
+ g->EnableVertexAttribArray(2);g->VertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(6*sizeof(float)));
+ g->EnableVertexAttribArray(3);g->VertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(9*sizeof(float)));
+ g->EnableVertexAttribArray(4);g->VertexAttribPointer(4,2,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(12*sizeof(float)));
+ g->EnableVertexAttribArray(5);g->VertexAttribPointer(5,2,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(14*sizeof(float)));
+ g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
+ g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
+ g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
+ render_mesh_shadows(state,&list,scene);
+ uniform_integer(g,state->program,"planarColorMap",15);
+ uniform_integer(g,state->program,"planarPass",0);
+ uniform_integer(g,state->program,"planarReady",0);
+ uniform1(g,state->program,"planarHeight",-0.5f);
+ uniform1(g,state->program,"viewHeight",0.0f);
+ uniform1(g,state->program,"waterTime",isfinite(scene->waterTimeSeconds)?scene->waterTimeSeconds:0.0f);
+ if(render_planar_water(state,scene,&list)){
+  uniform_integer(g,state->program,"planarReady",1);
+  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
+  uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
+  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
+ }
+ /* Reuse the camera (including jitter in clip space), VBO and overlay order.
+  * Only linear color is supersampled. The base draw produces all readback
+  * IDs, normals, depth and motion for contacts, temporal resolve and the HUD. */
+ uniform_integer(g,state->program,"flaskUnderlay",14);
+ uniform_integer(g,state->program,"sampleColor",12);
+ g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,0);
+ if(state->supersample){
+  g->BindFramebuffer(GL_FRAMEBUFFER,state->sampleFbo);
+  g->Viewport(0,0,2*state->width,2*state->height);
+  clearColor[3]=-1.0f;
+  g->ClearBufferfv(GL_COLOR,0,clearColor);
+  g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
+  uniform2(g,state->program,"viewportSize",2.0f*state->width,2.0f*state->height);
+  uniform_integer(g,state->program,"samplePass",2);
+  draw_geometry(state,&list,2);
+  g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
+  g->Viewport(0,0,state->width,state->height);
+  uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
+  g->BindTexture(GL_TEXTURE_2D,state->sampleColor);
+ }
+ uniform_integer(g,state->program,"samplePass",state->supersample);
+ draw_geometry(state,&list,1);
+ result=!readback||!readback->materialId||readback_frame(state,readback);
+ if(result&&readback&&readback->hdrRgb)
+  result=dm1_modern_contact_shadows(scene,camera,readback);
+ if(result){
+  state->motionJitterX=camera->jitterX-camera->previousJitterX;
+  state->motionJitterY=-(camera->jitterY-camera->previousJitterY);
+  state->rendered=1;state->geometryValid=1;
+ }
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+finish:
+ free(list.data);
+ return result;
+}
+
+void dm1_modern_gl_set_motion_blur_quality(Dm1ModernGl *backend,int quality){
+ if(backend&&backend->state)((GlState *)backend->state)->motionBlurQuality=quality!=0;
+}
+
+int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
+                                       const Dm1ModernFrame *frame){
+ GlState *s;GlApi *g;float *rgba;size_t count;int x,y;
+ if(!backend||!backend->state||!frame||!frame->hdrRgb||
+    !SDL_GL_GetCurrentContext())return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext||
+    frame->width!=s->width||frame->height!=s->height||
+    s->width<=0||s->height<=0)return 0;
+ count=(size_t)s->width*s->height;
+ if(count>SIZE_MAX/(4*sizeof(float)))return 0;
+ rgba=(float *)malloc(count*4*sizeof(float));if(!rgba)return 0;
+ for(y=0;y<s->height;y++)for(x=0;x<s->width;x++){
+  size_t dst=((size_t)y*s->width+x)*4;
+  size_t src=((size_t)(s->height-1-y)*s->width+x)*3;
+  rgba[dst]=frame->hdrRgb[src];rgba[dst+1]=frame->hdrRgb[src+1];
+  rgba[dst+2]=frame->hdrRgb[src+2];rgba[dst+3]=1.0f;
+ }
+ g->BindTexture(GL_TEXTURE_2D,s->hdr);
+ g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,s->width,s->height,0,
+               GL_RGBA,GL_FLOAT,rgba);
+ free(rgba);
+ s->rendered=1;s->contactApplied=0;s->temporalValid=0;
+ s->reflectionApplied=0;s->geometryValid=0;
+ s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ s->motionJitterX=s->motionJitterY=0.0f;
+ s->temporalResolved=0;s->contactCount=0;
+ return 1;
+}
+
+int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom,float focusDistance,float aperture){
+ GlState *s;GlApi *g;uint8_t *raw;int y;
+ if(!backend||!backend->state||!rgba8||!SDL_GL_GetCurrentContext()||
+    !isfinite(exposure)||exposure<=0.0f||!isfinite(bloomStrength)||
+    !isfinite(bloomThreshold)||!isfinite(motionBlurStrength)||
+    !isfinite(contactAoStrength)||!isfinite(focusDistance)||!isfinite(aperture))return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(!s->rendered||strideBytes<s->width*4)return 0;
+ raw=(uint8_t *)malloc((size_t)s->width*s->height*4);
+ if(!raw)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
+ g->Viewport(0,0,s->width,s->height);
+ g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->presentProgram);
+ uniform_integer(g,s->presentProgram,"hdrMap",0);
+ uniform_integer(g,s->presentProgram,"velocityMap",1);
+ uniform_integer(g,s->presentProgram,"normalMap",2);
+ uniform_integer(g,s->presentProgram,"depthMap",3);
+ uniform_integer(g,s->presentProgram,"materialMap",4);
+ uniform_integer(g,s->presentProgram,"contactGround",5);
+ uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
+ uniform_integer(g,s->presentProgram,"linearOnly",0);
+ uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
+ uniform_integer(g,s->presentProgram,"contactStoneFloor",s->contactStoneFloor);
+ uniform2(g,s->presentProgram,"contactCameraXZ",s->contactCameraX,s->contactCameraZ);
+ uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);
+ uniform1(g,s->presentProgram,"contactTanHalf",s->contactTanHalf);
+ uniform1(g,s->presentProgram,"contactJitterX",s->contactJitterX);
+ uniform1(g,s->presentProgram,"contactJitterY",s->contactJitterY);
+ if(s->contactCount>0){
+  GLint location=g->GetUniformLocation(s->presentProgram,"contactPrimitives[0]");
+  if(location>=0)g->Uniform4fv(location,s->contactCount,s->contactData);
+
+ }
+ uniform1(g,s->presentProgram,"exposure",exposure);
+ uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
+ uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
+ uniform_integer(g,s->presentProgram,"gaussianBloom",gaussianBloom!=0);
+ uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
+ uniform2(g,s->presentProgram,"motionJitter",s->motionJitterX,s->motionJitterY);
+ uniform_integer(g,s->presentProgram,"motionBlurQuality",s->motionBlurQuality);
+ uniform1(g,s->presentProgram,"dofFocusDistance",fmaxf(0.0f,focusDistance));
+ uniform1(g,s->presentProgram,"dofAperture",fmaxf(0.0f,aperture));
+ uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
+    s->temporalResolved?s->temporalColor[s->temporalIndex]:
+    s->reflectionApplied?s->reflectionTexture:s->contactApplied?s->contactTexture:s->hdr);
+ g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
+ g->BindVertexArray(s->vao);
+ g->DrawArrays(GL_TRIANGLES,0,3);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+ g->PixelStorei(GL_PACK_ALIGNMENT,1);
+ g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_UNSIGNED_BYTE,raw);
+ for(y=0;y<s->height;y++)
+  memcpy(rgba8+(size_t)y*strideBytes,
+         raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ free(raw);return 1;
+}
+
+int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom){
+ return dm1_modern_gl_present_dof_rgba8(backend,rgba8,strideBytes,exposure,
+          bloomStrength,bloomThreshold,motionBlurStrength,contactAoStrength,
+          gaussianBloom,0.0f,0.0f);
+}
+
+int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength){
+ return dm1_modern_gl_present_bloom_rgba8(backend,rgba8,strideBytes,exposure,
+     bloomStrength,bloomThreshold,motionBlurStrength,contactAoStrength,0);
+}
+
+int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold){
+ return dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
+                                           bloomStrength,bloomThreshold,0.0f,0.0f);
+}
+
+static int ensure_temporal_targets(GlState *s){
+ GlApi *g=&s->gl;int pass;
+ if(!s->temporalProgram){
+  GLuint vertex=compile_shader(g,GL_VERTEX_SHADER,present_vertex_shader);
+  GLuint fragment=compile_shader(g,GL_FRAGMENT_SHADER,temporal_fragment_shader);
+  GLint linked=0;
+  if(!vertex||!fragment){
+   if(vertex)g->DeleteShader(vertex);
+   if(fragment)g->DeleteShader(fragment);
+   return 0;
+  }
+  s->temporalProgram=g->CreateProgram();
+  if(!s->temporalProgram){g->DeleteShader(vertex);g->DeleteShader(fragment);return 0;}
+  g->AttachShader(s->temporalProgram,vertex);
+  g->AttachShader(s->temporalProgram,fragment);
+  g->LinkProgram(s->temporalProgram);
+  g->GetProgramiv(s->temporalProgram,GL_LINK_STATUS,&linked);
+  g->DeleteShader(vertex);g->DeleteShader(fragment);
+  if(!linked){g->DeleteProgram(s->temporalProgram);s->temporalProgram=0;return 0;}
+ }
+ if(s->temporalFbo[0]&&s->temporalFbo[1])return 1;
+ for(pass=0;pass<2;pass++){
+  GLenum attachments[3]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
+                         GL_COLOR_ATTACHMENT2};
+  if(s->temporalFbo[pass])continue;
+  if(!s->temporalColor[pass])
+   s->temporalColor[pass]=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  if(!s->temporalMeta[pass])
+   s->temporalMeta[pass]=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  /* Normal XYZ and depth fill the float metadata target; keep exact material
+   * identity in a small integer target so same-depth swaps reject history. */
+  if(!s->temporalMaterial[pass])
+   s->temporalMaterial[pass]=make_texture(g,s->width,s->height,
+                                       GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
+  if(!s->temporalColor[pass]||!s->temporalMeta[pass]||
+     !s->temporalMaterial[pass])goto fail;
+  g->GenFramebuffers(1,&s->temporalFbo[pass]);
+  if(!s->temporalFbo[pass])goto fail;
+  g->BindFramebuffer(GL_FRAMEBUFFER,s->temporalFbo[pass]);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,
+                           s->temporalColor[pass],0);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,
+                           s->temporalMeta[pass],0);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT2,GL_TEXTURE_2D,
+                           s->temporalMaterial[pass],0);
+  g->DrawBuffers(3,attachments);
+  if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+   g->DeleteFramebuffers(1,&s->temporalFbo[pass]);
+   s->temporalFbo[pass]=0;
+   goto fail;
+  }
+ }
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ return 1;
+fail:
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ return 0;
+}
+
+void dm1_modern_gl_temporal_reset(Dm1ModernGl *backend){
+ GlState *s;
+ if(!backend||!backend->state)return;
+ s=(GlState *)backend->state;
+ s->temporalValid=0;s->temporalResolved=0;s->temporalDetailEnabled=0;
+}
+
+int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
+                                    int cameraCut){
+ GlState *s;GlApi *g;int next;
+ if(!backend||!backend->state||!SDL_GL_GetCurrentContext()||
+    !isfinite(historyWeight))return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(!s->rendered||s->temporalResolved||!ensure_temporal_targets(s))return 0;
+ if(cameraCut)s->temporalValid=0;
+ next=1-s->temporalIndex;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->temporalFbo[next]);
+ g->Viewport(0,0,s->width,s->height);
+ g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->temporalProgram);
+ uniform_integer(g,s->temporalProgram,"hdrMap",0);
+ uniform_integer(g,s->temporalProgram,"velocityMap",1);
+ uniform_integer(g,s->temporalProgram,"normalMap",2);
+ uniform_integer(g,s->temporalProgram,"depthMap",3);
+ uniform_integer(g,s->temporalProgram,"historyColor",4);
+ uniform_integer(g,s->temporalProgram,"historyMeta",5);
+ uniform_integer(g,s->temporalProgram,"materialMap",6);
+ uniform_integer(g,s->temporalProgram,"historyMaterial",7);
+ uniform1(g,s->temporalProgram,"historyWeight",fmaxf(0.0f,fminf(0.98f,historyWeight)));
+ uniform_integer(g,s->temporalProgram,"historyValid",
+                 s->temporalValid&&s->sourceDetailEnabled==s->temporalDetailEnabled&&
+                 s->reflectionApplied==s->temporalReflectionEnabled);
+ uniform1(g,s->temporalProgram,"sourceDetailTolerance",
+          s->sourceDetailEnabled>=2?12.0f/255.0f:12.0f/128.0f);
+ uniform_integer(g,s->temporalProgram,"rejectSourceDetail",
+                 s->sourceDetailEnabled||s->temporalDetailEnabled);
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
+    s->reflectionApplied?s->reflectionTexture:s->contactApplied?s->contactTexture:s->hdr);
+ g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->temporalColor[s->temporalIndex]);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->temporalMeta[s->temporalIndex]);
+ g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,s->temporalMaterial[s->temporalIndex]);
+ g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ s->temporalIndex=next;s->temporalValid=1;s->temporalResolved=1;
+ s->temporalDetailEnabled=s->sourceDetailEnabled;
+ s->temporalReflectionEnabled=s->reflectionApplied;
+ return 1;
+}
+
+int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength){
+ return dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
+                 bloomStrength,bloomThreshold,motionBlurStrength,0.0f);
+}
+
+static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
+                                      const Dm1ModernCamera *camera,float strength){
+ int i;
+ s->contactCount=strength>0.0f?scene->primitiveCount:0;
+ s->contactFloorMaterial=scene->floorMaterialId;
+ s->contactStoneFloor=dm1_contact_stone_floor(scene);
+ s->contactCameraX=camera->x;s->contactCameraZ=camera->z;
+ s->contactForwardX=cosf(camera->yawRadians);
+ s->contactForwardZ=sinf(camera->yawRadians);
+ s->contactTanHalf=tanf(camera->fieldOfViewRadians*0.5f);
+ s->contactJitterX=camera->jitterX;
+ s->contactJitterY=camera->jitterY;
+ for(i=0;i<s->contactCount;i++){
+  const Dm1ModernPrimitive *object=&scene->primitives[i];
+  float ground[4];
+  if(dm1_contact_mummy_floor(scene,camera,s->width,s->height,s->contactGround+i*8)){
+   /* Negative radius marks two raster-space soles. Zero still disables
+    * a caster, positive radii retain the world-space floor test. */
+   s->contactData[i*4]=s->contactData[i*4+1]=0.0f;
+   s->contactData[i*4+2]=-1.0f;s->contactData[i*4+3]=strength;
+   continue;
+  }
+  int hasGround=dm1_contact_ground_footprints(object,camera,ground,s->contactGround+i*8);
+  if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround){
+   memset(s->contactData+i*4,0,4u*sizeof(float));continue;
+  }
+  float cx=object->x,cz=object->z;
+  float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
+  float height=fmaxf(0.0f,fminf(1.5f,object->height));
+  float lx=scene->lightDirection[0],lz=scene->lightDirection[2];
+  float ly=scene->lightDirection[1];
+  if(scene->pointLightIntensity>0.0f&&scene->pointLightRadius>0.0f){
+   lx=scene->pointLightPosition[0]-cx;
+   lz=scene->pointLightPosition[2]-cz;
+   ly=scene->pointLightPosition[1]-object->y;
+  }
+  if(hasGround){
+   cx=ground[0];cz=ground[1];
+   radius=fmaxf(radius,1.4f*fmaxf(ground[2],ground[3]));
+  }else if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
+   cx-=lx*shift;cz-=lz*shift;}
+  if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
+     cz>=DM1_MODERN_GRID_SIZE||
+     scene->solid[(int)floorf(cz)][(int)floorf(cx)]){
+   s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
+   s->contactData[i*4+2]=0.0f;s->contactData[i*4+3]=0.0f;
+   continue;
+  }
+  s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
+  s->contactData[i*4+2]=radius;s->contactData[i*4+3]=strength;
+ }
+ if(s->contactCount>0){
+  GlApi *g=&s->gl;
+  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
+  g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,s->contactCount*2,1,GL_RGBA,GL_FLOAT,
+                   s->contactGround);
+ }
+}
+
+static int ensure_contact_target(GlState *s){
+ GlApi *g=&s->gl;
+ if(s->contactFbo)return 1;
+ s->contactTexture=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ if(!s->contactTexture)return 0;
+ g->GenFramebuffers(1,&s->contactFbo);
+ if(!s->contactFbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->contactFbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,
+                         s->contactTexture,0);
+ if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+  g->BindFramebuffer(GL_FRAMEBUFFER,0);
+  g->DeleteFramebuffers(1,&s->contactFbo);s->contactFbo=0;return 0;
+ }
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);return 1;
+}
+
+static GLuint reflection_program(GlApi *g,const char *fragmentSource){
+ GLuint vertex=compile_shader(g,GL_VERTEX_SHADER,present_vertex_shader);
+ GLuint fragment=compile_shader(g,GL_FRAGMENT_SHADER,fragmentSource),program=0;
+ GLint linked=0;
+ if(vertex&&fragment){
+  program=g->CreateProgram();
+  if(program){
+   g->AttachShader(program,vertex);g->AttachShader(program,fragment);g->LinkProgram(program);
+   g->GetProgramiv(program,GL_LINK_STATUS,&linked);
+   if(!linked){g->DeleteProgram(program);program=0;}
+  }
+ }
+ if(vertex)g->DeleteShader(vertex);
+ if(fragment)g->DeleteShader(fragment);
+ return program;
+}
+
+static int reflection_target(GlState *s,int width,int height,GLuint *texture,GLuint *fbo){
+ GlApi *g=&s->gl;
+ if(*fbo)return 1;
+ if(!*texture)*texture=make_texture(g,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ if(!*texture)return 0;
+ g->GenFramebuffers(1,fbo);if(!*fbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,*fbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,*texture,0);
+ if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+  g->DeleteFramebuffers(1,fbo);*fbo=0;g->BindFramebuffer(GL_FRAMEBUFFER,0);return 0;
+ }
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);return 1;
+}
+
+/* Screen-space hits are optional. Missing geometry, unsupported targets and
+ * off-screen rays leave the original environment-lit HDR target intact. */
+int dm1_modern_gl_apply_reflections_hdr(Dm1ModernGl *backend,
+                                        const Dm1ModernScene *scene,
+                                        const Dm1ModernCamera *camera,float strength){
+ GlState *s;GlApi *g;int halfW,halfH;GLuint input;
+ if(!backend||!backend->state||!scene||!camera||!isfinite(strength)||
+    scene->floorMaterialId>=DM1_MODERN_MATERIAL_CAPACITY||
+    !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
+    camera->fieldOfViewRadians>=3.0f)return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext||!s->rendered||!s->geometryValid||
+    s->reflectionApplied||s->temporalResolved)return 0;
+ if(strength<=0.0f)return 1;
+ halfW=(s->width+1)/2;halfH=(s->height+1)/2;
+ if(!s->reflectionProgram)s->reflectionProgram=reflection_program(g,reflection_fragment_shader);
+ if(!s->reflectionCompositeProgram)
+  s->reflectionCompositeProgram=reflection_program(g,reflection_composite_shader);
+ if(!s->reflectionProgram||!s->reflectionCompositeProgram||
+    !reflection_target(s,halfW,halfH,&s->reflectionTrace,&s->reflectionTraceFbo)||
+    !reflection_target(s,s->width,s->height,&s->reflectionTexture,&s->reflectionFbo))return 0;
+ input=s->contactApplied?s->contactTexture:s->hdr;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->reflectionTraceFbo);
+ g->Viewport(0,0,halfW,halfH);g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->reflectionProgram);
+ uniform_integer(g,s->reflectionProgram,"hdrMap",0);
+ uniform_integer(g,s->reflectionProgram,"normalMap",1);
+ uniform_integer(g,s->reflectionProgram,"depthMap",2);
+ uniform_integer(g,s->reflectionProgram,"materialMap",3);
+ uniform_integer(g,s->reflectionProgram,"environmentMap",4);
+ uniform_integer(g,s->reflectionProgram,"brdfMap",5);
+ uniform_integer(g,s->reflectionProgram,"floorMaterial",scene->floorMaterialId);
+ uniform1(g,s->reflectionProgram,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
+ uniform1(g,s->reflectionProgram,"environmentMaxLod",(float)(s->environmentLevels-1));
+ uniform1(g,s->reflectionProgram,"strength",fminf(strength,1.0f));
+ {
+  const Dm1ModernMaterial *floor=&scene->materials[scene->floorMaterialId];
+  float metal=fmaxf(0.0f,fminf(1.0f,floor->metallic)),f0[3];
+  for(int c=0;c<3;c++)f0[c]=0.04f*(1.0f-metal)+floor->baseColor[c]*metal;
+  uniform3(g,s->reflectionProgram,"floorF0",f0);
+ }
+ uniform2(g,s->reflectionProgram,"forward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform2(g,s->reflectionProgram,"jitter",camera->jitterX,camera->jitterY);
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,input);
+ g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->environment);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->brdfLut);
+ g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->reflectionFbo);
+ g->Viewport(0,0,s->width,s->height);g->UseProgram(s->reflectionCompositeProgram);
+ uniform_integer(g,s->reflectionCompositeProgram,"hdrMap",0);
+ uniform_integer(g,s->reflectionCompositeProgram,"normalMap",1);
+ uniform_integer(g,s->reflectionCompositeProgram,"depthMap",2);
+ uniform_integer(g,s->reflectionCompositeProgram,"materialMap",3);
+ uniform_integer(g,s->reflectionCompositeProgram,"traceMap",4);
+ uniform_integer(g,s->reflectionCompositeProgram,"floorMaterial",scene->floorMaterialId);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->reflectionTrace);
+ g->DrawArrays(GL_TRIANGLES,0,3);g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ s->reflectionApplied=1;return 1;
+}
+
+int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
+                                      const Dm1ModernScene *scene,
+                                      const Dm1ModernCamera *camera){
+ GlState *s;GlApi *g;float strength;GLint location;
+ if(!backend||!backend->state||!scene||!camera||
+    !isfinite(scene->primitiveContactShadowStrength)||
+    scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext||!s->rendered||
+    s->contactApplied||s->reflectionApplied||s->temporalResolved)return 0;
+ strength=fmaxf(0.0f,fminf(1.0f,scene->primitiveContactShadowStrength));
+ if(strength<=0.0f||scene->primitiveCount==0)return 1;
+ if(!ensure_contact_target(s))return 0;
+ prepare_contact_uniforms(s,scene,camera,strength);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->contactFbo);
+ g->Viewport(0,0,s->width,s->height);g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->presentProgram);
+ uniform_integer(g,s->presentProgram,"hdrMap",0);
+ uniform_integer(g,s->presentProgram,"normalMap",2);
+ uniform_integer(g,s->presentProgram,"depthMap",3);
+ uniform_integer(g,s->presentProgram,"materialMap",4);
+ uniform_integer(g,s->presentProgram,"contactGround",5);
+ uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
+ uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
+ uniform_integer(g,s->presentProgram,"contactStoneFloor",s->contactStoneFloor);
+ uniform_integer(g,s->presentProgram,"linearOnly",1);
+ uniform2(g,s->presentProgram,"contactCameraXZ",s->contactCameraX,s->contactCameraZ);
+ uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);
+ uniform1(g,s->presentProgram,"contactTanHalf",s->contactTanHalf);
+ uniform1(g,s->presentProgram,"contactJitterX",s->contactJitterX);
+ uniform1(g,s->presentProgram,"contactJitterY",s->contactJitterY);
+ location=g->GetUniformLocation(s->presentProgram,"contactPrimitives[0]");
+ if(location>=0)g->Uniform4fv(location,s->contactCount,s->contactData);
+
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,s->hdr);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
+ g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ s->contactCount=0;s->contactApplied=1;return 1;
+}
+
+int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,
+                                       const Dm1ModernScene *scene,
+                                       const Dm1ModernCamera *camera,
+                                       uint8_t *rgba8,int strideBytes,
+                                       float exposure,float contactAoStrength){
+ GlState *s;int ok;float strength;
+ if(!backend||!backend->state||!scene||!camera||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
+    scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ s=(GlState *)backend->state;
+ if(!isfinite(scene->primitiveContactShadowStrength))return 0;
+ strength=fmaxf(0.0f,fminf(1.0f,scene->primitiveContactShadowStrength));
+ /* This bounded path matches CPU contact-before-post only with bloom, blur,
+  * and temporal history disabled. Call the ordinary API for other effects. */
+ if((s->temporalResolved||s->contactApplied)&&strength>0.0f&&scene->primitiveCount>0)return 0;
+ prepare_contact_uniforms(s,scene,camera,strength);
+ ok=dm1_modern_gl_present_full_rgba8(backend,rgba8,strideBytes,exposure,
+                                       0.0f,0.0f,0.0f,contactAoStrength);
+ s->contactCount=0;
+ return ok;
+}

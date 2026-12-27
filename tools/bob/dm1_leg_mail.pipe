@@ -1,0 +1,19 @@
+# G518 leg slot. The broad waistband is folded over the left end.
+# One leg lies along the far edge. The other turns toward the viewer.
+_legs = extrude2d([(-27,-5),(-25,7),(-21,10),(-13,10),(-4,8),(10,7),
+    (24,12),(28,6),(15,0),(4,-1),(16,-4),(18,-8),(9,-14),
+    (2,-15),(-4,-10),(-18,-10),(-24,-8)],0,3.8) | bevel(all,1.35,segs=3)
+def fold(x,y,z,a,b,h,r) = icosphere(1,2) | scale(a,b,h)
+    | rotate(0,0,r) | move(x,y,z)
+mail = join(_legs,
+    fold(-14,0,3.4,13,9,3.3,-4),
+    fold(-4,4,3.5,15,4.7,2.4,-5),
+    fold(-6,-4,4.2,17,5.5,3.6,-21),
+    fold(14,5,3.4,13,3.5,1.9,17),
+    fold(9,-7,3.5,8,4,2.6,15))
+    | mat("mail",color="#bec5cb",roughness=0.46,metallic=0.84)
+binding = join(
+    tube([(-22,8,3.1),(-23,4,4.9),(-23,-2,5.9),(-22,-7,4.2),(-21,-9,2.8)],0.82,segs=8),
+    tube([(23,11,3.1),(24,9,4.3),(25,6,4.1),(26,5,2.8)],0.62,segs=8),
+    tube([(1,-13,3.5),(7,-12,4.0),(12,-11,4.6),(16,-8,3.7)],0.62,segs=8))
+    | mat("binding",color="#626673",roughness=0.55,metallic=0.78)

@@ -3,6 +3,7 @@
 #define FIRESTAFF_DM1_V22_REAL_ART_RUNTIME_GATE_PC34_H
 
 #include "fs_portable_compat.h"
+#include "dm1_modern_source_admission.h"
 
 #ifdef __cplusplus
 extern "C" {

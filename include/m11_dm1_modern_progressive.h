@@ -1,0 +1,73 @@
+#ifndef M11_DM1_MODERN_PROGRESSIVE_H
+#define M11_DM1_MODERN_PROGRESSIVE_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include "m11_game_view.h"
+#include "dm1_modern_scene.h"
+
+enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
+
+typedef struct M11_Dm1ModernMummyTrio {
+    const uint8_t *floorMarks; /* Borrowed until the next formation check. */
+    int facing;
+} M11_Dm1ModernMummyTrio;
+
+int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *indexed,
+    M11_Dm1ModernMummyTrio *trio);
+
+/* Choose a bounded integer source scale for the fitted drawable canvas. */
+int M11_Dm1ModernProgressiveScaleForSize(int width,int height);
+/* Bound lateral shading to four samples per source axis. */
+int M11_Dm1ModernLateralScaleForHeight(int height);
+/* Queue optional 32:9 world-surface bands behind the central DM1 canvas.
+ * Returns zero when source visibility cannot be established. */
+int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera);
+int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure);
+
+
+/* Compose at an integer source scale of 4, 6, 8, 10 or 12. The output
+ * dimensions are 320 * scale by 200 * scale. The caller owns the output
+ * buffer. Failure leaves the caller free to retry at a lower scale. */
+int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,
+    uint64_t *creatureMask,uint64_t *itemMask,int *panelBound);
+
+/* Discard display history when another presenter takes over. */
+void M11_Dm1ModernProgressiveResetTemporal(void);
+/* Prefer progressive composition when a supported leader-hand cursor is intact. */
+int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const uint8_t *indexed);
+/* Invalidate full-scene history when the progressive presenter takes over. */
+void M11_Dm1ModernInvalidateFullTemporal(void);
+
+/* The host may lower only the present-only GPU scene. The canvas and
+ * its HUD, source pixels and panel overlay always use canvasScale. */
+int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale);
+
+/* Compose a partial Modern frame after full scene admission fails. The
+ * caller supplies the same indexed frame drawn by the game. The output is
+ * 1280 x 800 RGBA. Unsupported pixels use ownership-constrained EPX.
+ * The HUD retains its standard EPX presentation.
+ * Returns zero without publishing when the source frame cannot be bound. */
+int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
+    const uint8_t *indexed, uint8_t *rgba, size_t capacity);
+
+/* Optional receipt mask for diagnostics. Bit N identifies the source draw
+ * whose verified volumetric mesh was included in this partial frame. */
+int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask);
+
+/* Diagnostic masks identify admitted source creature and floor-item draws. */
+int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
+    uint64_t *itemMask);
+
+/* Diagnostic receipt for an admitted source panel. */
+int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
+    uint64_t *itemMask,int *panelBound);
+
+#endif

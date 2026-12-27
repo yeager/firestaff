@@ -1,3 +1,35 @@
+## CSB Modern large displays
+
+Measure sustained frame times on a physical 4K and 32:9 display.
+Investigate GPU-to-GPU presentation to remove the remaining readback
+and upload. Evaluate a wider 3D aperture while preserving the original
+HUD and gameplay coordinates. The current path retains source framing.
+
+## CSB PC-9801 runtime verification
+
+The pcrecomp comparison now covers additional load-module windows.
+Determine reachable code and capture a matched PC-9801 video frame.
+The temporary harness adjustments remain necessary for this host.
+
+## CSB Stone Golem PBR
+
+Review projected Tripo normals on the simplified mesh in matched
+interactive scenes on hardware and Mesa. Check seams and attack poses.
+
+## CSB overlapping 3D fields
+
+Extend the guarded F31 field compositor to mixed inner and outer fields
+and nearer objects using the source draw order. Combined inner and paired
+outer D3 masks and paired D2 side fields have clear-foreground checks.
+Exact source RNG cadence remains open.
+
+## CSB F31 live 3D presentation
+
+Verify the V2.2 launch and fallback through the full application on a
+matching F31 edition. Compare interactive frames against Tsugaru at matched
+source poses and verify complex overlapping scene elements. Other CSB
+platforms currently retain V2.1 when V2.2 is requested.
+
 The F31 startup resume dialog now uses the native screen-space hit boxes.
 A focused trv2 test passed and failed against the previous coordinates.
 Full interactive original-dialog comparison remains open.
@@ -39,6 +71,22 @@ Entrance captures and start-menu routes.
 
 ## CSB Atari and F31J presentation verification
 
+The normal SDL Atari STX route keeps the entrance DB2 instruction visible
+through the first Mirror Resurrect, while Hatari fast-forward expires it
+before the corresponding capture. A settled 900-frame SDL wait makes the
+Escape frame match Hatari at all 64,000 RGB pixels. The first complete
+instruction frame at party (9,2), runtime tick 1 also matches Hatari at
+all 64,000 pixels. A settled expired-text frame at the same pose also matches
+Hatari at all 64,000 pixels. One intermediate C015 scroll surface matches
+Hatari at all 8,960 pixels. The boot-probe `wait69`/`wait70` transition
+matches the intermediate and cleared Hatari surfaces respectively; the
+ordinary SDL loop's complete visible cadence remains open.
+Normal-speed Hatari C015 captures at six stable intermediate frames match
+the original-font source model exactly at VBlank steps 14, 15, 17, 18, 20,
+and 21. The remaining work is to present source wait states at host VBlank
+edges without changing source text order, receipt rollback, or expiry; see
+the parity evidence for the current logical-raster ownership boundary.
+
 Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original
 font ROM and complete Japanese input and file-dialog parity. The editor
@@ -62,10 +110,12 @@ dungeon has no native scroll. Full interactive visual parity remains open.
 
 ## CSB Atari rest-view verification
 
-Compare the complete Atari rest screen and native HUD against a matching
-original capture. The focused original-media check verifies the source cache
-and wake glyphs. The consistent trv2 M11 handoff run passed 21,570 checks
-with one skip.
+The first stable Atari rest screen, HUD and pointer now match a Hatari
+capture at all 64,000 RGB pixels after a C145 inventory click. The focused
+original-media check verifies the source cache and wake glyphs. The first
+C146 wake frame also matches Hatari at all 64,000 RGB pixels. Compare later
+rest timing and other pointer positions with Hatari. The
+consistent trv2 M11 handoff run passed 21,570 checks with one skip.
 
 ## CSB Amiga interactive presentation verification
 
@@ -152,6 +202,12 @@ remains open.
 
 ## Atari ST title and `PRISON / RESUME` menu parity (2026-12-14)
 
+The C425 CHAOS zoom, an early C426 overlay, the `Presents` raster, two title
+fade levels, and two
+Entrance fade levels now match normal-speed Hatari raster checkpoints pixel
+for pixel. Compare the remaining zoom/fade steps and the title-to-Entrance
+cadence at matched VBlanks.
+
 A private Hatari run with TOS 1.62 and the authenticated Atari ST 2.1 English
 campaign STX now captures the native startup sequence: FTL logo at 18 seconds,
 `Presents` at 36, the CSB title at 54, and the stable `PRISON / RESUME`
@@ -207,7 +263,15 @@ any waits inside called routines, so they cannot be treated as exclusive
 CPU costs. The PCs are specific to the tested executable. ReDMCSB
 `ENTRANCE.C` F0438 copies and blits before waiting for VBlank. A fixed
 delay inferred from this run would not establish timing parity on other
-hardware or editions. Full opening cadence parity remains open.
+hardware or editions. The host now schedules Atari ST door-opening composites
+at a rounded 160 ms after the first step, preserving the 20 ms PAL cadence
+for the rest of startup. An instrumented normal SDL run with the original
+STX measured 4.641 s from step 1 to 30 across 29 intervals, versus the
+earlier Hatari recording's approximately 4.56 s between the corresponding
+visible apertures. The host trace's 30 consecutive intervals from step 1
+to 31 were 160–161 ms. A new paired video capture and measurements on other
+Atari configurations remain open. The fixed host interval cannot reproduce
+the original run's 120–219 ms step variation.
 
 ## Atari F0349 held-food route
 
@@ -2709,7 +2773,15 @@ remain open.
   F0172 sensor with ordinal zero suppresses F0171's random result. The
   inscription unit test, phase-3 viewport test, and A31M/A35M original-ADF
   boot tests pass.
-  Paired stock-game wall screenshots and full CSB ornament parity remain open.
+  Paired stock-game D3/D2/D1 Champion Mirror side-view screenshots, the
+  next left sidestep, a left-side near mirror after turning and the next
+  forward step and the next front-wall mirror pose now match Hatari after
+  selecting ST20/ST21's M615 base at C121 and using F0107's native D1
+  bitmaps without a derived palette. Other wall ornaments,
+  wall sets, interactions and complete CSB ornament parity remain open. The
+  Atari G0205, G0194, G0198, G0199, G0206 and G0207 match original C558
+  after palette index normalization; visible placement at other ornaments
+  and depths still needs emulator comparison.
 
 ## CSB Amiga D1C Champion Mirror (2026-12-09)
 
@@ -2893,10 +2965,12 @@ save loader.
 composition and wait two 50 Hz VBlanks before publishing each composite.
 `ENTRANCE.C:F0442` emits the switch cue and delays 20 source ticks before the
 first door composite; M11 now preserves the closed page through those ticks.
-The current M11 scheduler uses 40 ms per visible door step and the real-media
-regression passes through the opening-to-runtime state handoff. This verifies
-state progression, not each Atari planar source slice or rendered animation
-frame. The decoded
+The current ST20/ST21 scheduler uses a calibrated 160 ms after the first
+visible door step, based on the original-STX Hatari step-start interval;
+its other startup phases retain 20 ms VBlank steps. The real-media regression
+passes through the opening-to-runtime state handoff. This verifies state
+progression, not each Atari planar source slice or rendered animation frame.
+The decoded
 C004/C002/C003 assets now enter the M11 cache once and are reused on later
 draws; the repeated-draw real-media regression also passes under Valgrind with
 no memory errors. Closed-door pixels and the C200 click route are covered by
@@ -3144,7 +3218,24 @@ See `parity-evidence/csb-amiga-c015-scroll-20261219.md`.
 
 Compare the native message raster against matched Atari captures. During
 synchronous source waits the stored raster can advance before intermediate
-host frames are presented. Verify timing against other interrupt owners.
+host frames are presented. One original Hatari C02 message area matches
+the source model at VBlank 18, while the current native capture matches
+the initial bitmap three scanlines lower; both are exact 8,960-pixel RGB
+matches to those modeled stages. Verify synchronized presentation timing,
+later expiration and other interrupt owners.
+An isolated 48-frame presentation-queue prototype passed a source-model
+unit check but showed a cleared C015 region through `wait12` in the
+original-STX entrance probe, where the existing `wait1` intermediate
+stage had passed. It was removed pending a measurement of prepaid waits
+and host VBlank ownership at the message boundary.
+The later trace found that fast boot probes do not drive C015's host VBlank;
+the normal SDL loop consumed all 14 prepaid waits. Normal SDL now presents
+a cached intermediate C015 stage that matches original-STX Hatari at all
+8,960 pixels. Boot probes retain their exact logical raster checks. Compare
+other text events and the complete 50 Hz wall-clock cadence; the bounded
+48-frame cache can skip late presentation stages in unusually long bursts.
+Check the roughly 219 KiB inline receipt increase on other targets and verify long
+live message bursts retain acceptable memory and presentation behavior.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 
 ## Atari intro presentation cadence
@@ -3200,3 +3291,1033 @@ The focused synthetic tests cover scroll ordering and expiry.
 
 Compare native menu hover and click behavior with matching original
 captures. C696 source-zone boundary checks pass for both languages.
+
+## CSB Amiga message boundary capture
+
+Compare a bottom-row boundary space followed by LF with a matched Amiga
+capture to verify visible scroll timing. The A33 original-font regression
+covers direct drawing from row zero and bottom-row staging. A matched
+emulator raster and VBlank cadence remain open.
+
+## Historical Atari Entrance investigation
+
+The following captures and older-binary diagnostics led to the current
+Atari Entrance renderer. The original-STX regression now matches the
+closed frame, opening steps 1/13/31, first live dungeon frame, first
+forward move, Champion Mirror D3/D2/D1 views and the nearby turn and
+movement frames at all 64,000 RGB pixels. The older black-frame findings
+below are historical and are not current failures. Intermediate scanline
+transitions, fade cadence, later dungeon areas and interactions remain open.
+
+A local Hatari 2.6.1 STE run on 2026-12-22 booted the original CSB v2.1
+English STX with the local TOS 2.06 image and captured the Entrance menu.
+The transient PNG had SHA-256
+`05f3d4328f4c87f79a915660cca5c5da87b592100d3c3b72dea96c237ad346e6`
+and 832x588 pixels including Hatari's border and status line. It was not
+committed. A matched Firestaff frame and synchronized input are still needed
+for pixel-level parity. The local pcrecomp `difftest16.py` compares lifted
+16-bit PC instructions and cannot produce Atari screenshots.
+
+A second Hatari STE session made two Entrance screenshots two host seconds
+apart. Both have the same SHA-256 as the first capture above, so the
+reference scene is stable over that interval. This does not synchronize
+Firestaff's animation phase or establish pixel parity.
+
+A 2026-12-20 Firestaff binary from the separate `build-check` directory
+accepted the same original STX and reached `csb-entrance-4` in the boot
+probe, but its raw and presented BMP captures were entirely black. This
+binary predates the current source, so it is unsuitable as a parity result.
+A current build on the dedicated host and a matched menu frame are still
+needed. The local PC-9801 archives contain raw tracks or HDM disk images,
+not a directly supplied executable for pcrecomp's 16-bit differential test.
+
+The pcrecomp PC-9801 spot check now covers 170 isolated instructions and
+2,720 Unicorn/C vector pairs from the first 0x400 load-module bytes of
+the original HDM's `CSB.EXE`. Full executable reconstruction, PC-9801
+video output and a matched Firestaff frame remain open. The temporary
+checksum correction and code-segment harness exclusion belong in pcrecomp
+itself before relying on unmodified runs.
+
+The stable Hatari PNG contains an exact 2x enlargement of a 320x200 game
+surface at rectangle `(96,58)-(736,458)`. All 64,000 two-by-two blocks
+have identical RGB pixels. Nearest-neighbor reduction gives 14 distinct
+colors and SHA-256 `efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d4099262599b81ab`
+for the raw 320x200 RGB bytes. This is the reference surface for a later
+same-phase Firestaff pixel comparison. The derived image remains only in
+transient memory, outside Git.
+
+In the current source, `M11_GameView_Draw` clears the full Atari Entrance
+frame when `m11_csb_present_atari_st_entrance` fails. That helper can fail
+while decoding C002/C003/C004, installing the decoded assets, or drawing
+the F0797 micro viewport. The older binary's black capture alone does not
+identify which gate failed. A current original-STX draw probe should record
+the exact failure before changing the fallback or asserting parity.
+
+A GDB spot check of the older 2026-12-20 binary narrowed its black
+Entrance capture: `m11_csb_present_atari_st_entrance` returned zero after
+`m11_csb_present_atari_st_entrance_micro_viewport` called
+`m11_csb_present_atari_st_runtime_viewport`, which returned zero. C002–C004
+were decoded far enough to reach that call. The exact runtime viewport
+rejection in the current source still needs a current-build probe.
+
+Further GDB checks on the older binary found that the micro viewport's
+`csb_v1_csbwin_viewport_layout_022e_read_graphics_dat` and
+`csb_v1_csbwin_viewport_build_f0128_material_plan` both returned success.
+Its first two `m11_csb_install_runtime_source_graphic` calls also succeeded,
+and the ceiling asset slot had the expected 224x29 dimensions. The failure
+is later in that viewport draw. These observations are diagnostic for the
+older binary only and need reproduction with the current source.
+
+The C004 background is now pixel-matched to Hatari on 12,480 uncovered
+Entrance pixels. C002/C003 door composites, the F0797 viewport, text,
+credits and fade phases still need same-phase comparisons. A current
+Firestaff presented frame is required to close full visual parity.
+
+The closed-door source composite now matches Hatari on 63,840 of 64,000
+pixels outside the original mouse pointer's 10x16 box. Verify the live
+Firestaff presenter against the same source frame, then compare door
+opening, F0797 viewport reveal and pointer behavior at matched phases.
+
+The original Atari Prison click is now confirmed in Hatari. Door-covered
+pixels match source geometry in 45 opening captures. Five intermediate
+captures show the new door step above a scanline seam and the prior step
+below it, with a few transition-row pixels still unmatched. Compare the
+exposed F0797 viewport and source timing with a current native frame.
+
+Once the Atari doors reached step 31, the exposed F0797 viewport at
+x=0..223, y=33..168 was stable across captures 34–50 of the normal-speed
+Hatari run. Its 224x136 raw RGB SHA-256 is
+`91dd8785e70fc61b1159fd2df5403daf867173ef5852928bddfe456c8410290f`
+and it contains six RGB colors. This is a matched original target for a
+current native F0797 viewport draw, not proof of that draw.
+
+A process-local GDB check of the older native binary identified two failing
+content passes in the F0797 micro dungeon: the first F0115 explosion pass and
+the following F0115 object pass both returned failure before the live dungeon
+handoff was ready. ReDMCSB `ENTRANCE.C` F0797 builds an empty five-by-five
+micro dungeon, so those Thing passes have no content to draw. Temporarily
+returning success from the two passes in that process produced a native frame
+matching Hatari on 63,840 closed-door pixels outside the pointer rectangle.
+At opening step 13, all 64,000 RGB pixels matched the corresponding Hatari
+frame; the raw RGB SHA-256 was
+`f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302`.
+The current source change bypasses scheduled Thing passes only for the F0797
+micro dungeon. Its focused Entrance viewport test and original STX C002-C004
+decode check pass locally. A transient native executable linked the current
+`m11_game_view.c` and `main_loop_m11.c` objects against copies of the existing
+build archives. Its original-STX boot probe produced a closed Entrance frame
+matching Hatari at all 63,840 pixels outside the pointer box. The new
+original-media regression passes on that executable and fails on the older
+unfixed executable. Boot probes for opening steps 1, 13 and 31 from the
+changed native renderer match all 64,000 Hatari RGB pixels at each step,
+including the revealed F0797 viewport. In a read-only comparison across the
+normal-speed Hatari sequence, 42 of 50 frames matched a native opening step
+at all 64,000 pixels. Four intermediate screenshots had 39–289 mismatched
+pixels and scanline seams; four early screenshots preceded a stable moving
+step. The closed native frame now also matches the original pointer raster
+at (251,51), giving a full 64,000-pixel match. A complete current-source
+build, scanline transition behavior, pointer motion across input and fades,
+fade cadence and complete live dungeon parity remain open. The first stable
+live frame and the first forward move now match Hatari at all 64,000 RGB
+pixels after correcting the D3 and D2 flipped source crops. Compare later
+dungeon poses, wall sets, interactions and pointer locations against matching
+emulator captures before claiming complete live dungeon parity. After the
+second forward move, both paths display the authentic C02 utility message,
+but their captured text scroll stages differ. The source C015 model using
+the original font exactly matches the stable Hatari message area after 21
+VBlanks; the fast native boot probe captures the earlier 7–14 VBlank stage.
+Compare later dungeon poses and message expiration with matched clocks before
+claiming complete live message-area parity.
+
+ReDMCSB `DUNVIEW.C` F0128:8487-8496 calls D3L and D3R in the same order as
+the native plan, and `DUNGEON.C` F0150:1371-1400 plus F0152:1481-1493
+confirm the relative coordinate mapping. A transient original-STX trial
+forcing the nonflipped Atari wall variant reduced the first-frame match from
+62,103 to 59,486 pixels, so that variant alone does not explain the two wall
+regions. No source or media was changed by the trial. The actual mismatch
+was the Atari F0128 D3/D2 flipped source crop, now covered by the first
+live frame original-media regression.
+## Atari Champion Mirror candidate details
+
+Compare the first candidate frame after clicking the front mirror with
+Hatari at the same pointer position. The C040 center and disabled spell and
+movement and action icon areas match exactly. Source-coordinate, load-text,
+status-box and pointer fixes now give a 64,000/64,000 RGB match for the
+first stable candidate frame. Compare later Resurrect/Reincarnate/Cancel
+frames and pointer motion before claiming complete interaction parity.
+## Atari Champion Mirror later choices
+
+The first Resurrect result, blocked forward command, right turn and five
+corridor steps now match stable Hatari frames at all 64,000 RGB pixels.
+The first Cancel result, reopened mirror candidate, blocked forward command,
+right turn, five corridor steps and the corridor-end right turn match stable
+Hatari frames at all 64,000 RGB pixels. The east side passage after the
+third corridor step matches at (10,6), and the route through (13,7)
+matches in the full original STX frame. The next step at (14,7) also matches
+after restoring the Atari G0198 D3 ornament color table. The focused
+original-media route checks both full frames and the south and west passage
+through the blocked south end at (13,14), west end at (11,14), and north
+return to (11,12). Compare
+later dungeon routes,
+other ornaments and mouse hotspots after other actions before claiming
+complete parity.
+The focused original-STX C558 test now also locks the complete G0195/G0196
+floor/door selector arrays used by the production planners to source bytes.
+It also verifies the G0208 button rectangles and G0200/G0201 door-ornament
+palette tables. The latter match the original after accounting for C558's
+G0201-before-G0200 order and its tenfold palette representation.
+The G0191 bitmap increments at the production decoder's C558 offset also
+match all nine Atari source bytes; ordinary-floor visual parity still needs
+a source game with such an ornament.
+The original ST 2.1 STX dungeon has zero ordinary floor-ornament entries on
+both maps, so an ordinary floor capture cannot come from that campaign.
+The map-0 button door at (18,6) has ornament ordinal zero; its full-frame
+Hatari match checks the panel and switch only. Its empty-party button click
+is rejected by `CLIKVIEW.C:F0377` and now matches Hatari after a blocked
+forward input. After Mirror Resurrect, the same button opens and the first
+forward step matches Hatari in the full original-STX frame.
+The original dungeon's ornament-ordinal-one doors are at map-0 (19,2)
+and (1,14). The focused original-media test confirms that both start open
+(door state zero), so F0109 has no panel on which to display G0196.
+The original-media test finds a once-only remote CLEAR wall-click sensor at
+map-0 `(1,12)` targeting the G0196 door at `(19,2)`. ReDMCSB
+`MOVESENS.C:F0275/F0272` queues that effect and `TIMELINE.C:F0241` closes
+the door. A native original-STX runtime click on the sensor's southeast
+face now verifies the one-tick delay, target, effect and full four-step
+closure. Reach this wall in a natural Hatari route with a recruited leader,
+click it, then capture the closed door's same-pose raster. The focused
+runtime test does not establish emulator activation or ornament pixels.
+The original-STX Hatari/native route now has RAM-checked same-pose full-frame
+matches through the imaginary wall at `(8,14)` to `(8,15)` facing south.
+ReDMCSB `CLIKMENU.C:F0366` allows movement through an imaginary fake wall
+even when its open bit is clear. The recruited route now matches Hatari at
+`(8,15)` south and west facing the button door at `(7,15)`. The switch
+hover, fully open panel and first forward step to `(7,15)` now match the
+RAM-checked Hatari route at all 64,000 RGB pixels. Follow the western
+stairs to the wall-click sensor at `(1,12)` and compare the resulting
+G0196 ornament door after its CLEAR event. The recruited party has now
+crossed the west stair into map 1 at `(5,12)` facing west in both Hatari
+and the native original-STX boot probe. Nearby moving groups change the
+arrival raster across independent runs; align their state and simulation
+tick before asserting full-frame stair-arrival parity.
+The original Hatari route with one recruited champion ended at the Chaos
+Creators credits after the first west command on map 1, so the subsequent
+RAM bytes were no longer party coordinates. ReDMCSB F0366 blocks movement
+into a group and triggers its adjacent reaction. Resolve the map-1 encounter
+with a viable party before continuing to the map-0 G0196 sensor; compare
+monster state and elapsed ticks before treating native and Hatari combat
+outcomes as parity evidence.
+Check RAM pose at each stage because keyboard injection has dropped inputs.
+The original-STX RAM pose and visual evidence are in
+`parity-evidence/csb-atari-west-route-pose-20261222.md`.
+Keep the exceptional F0108 front-wall path separate.
+
+## Atari Reincarnate form follow-up
+
+The first C027 Reincarnate form, `A` and name-to-title Return frames now match
+Hatari at all 64,000 RGB pixels with the pointer at the captured hotspot.
+The seven-character name boundary, first title character, 19-character
+title limit and rejected 20th title character now match Hatari at every
+RGB pixel. Compare other name lengths and title edits against original
+Hatari behavior. Cancel's first result now has a full-frame regression
+with a matched pointer pose. Mirror reuse and five post-Cancel corridor
+steps plus the end turn now match; other dungeon routes remain open.
+The boot-probe `key:return` token now moves this form to the title field
+and matches the C027 on-screen control and Hatari outside pointer positions.
+The live SDL rename route is source-backed; compare it with a physical
+keyboard event in a visible session before claiming full keyboard parity.
+The boot-probe `key:a,text:A` sequence now reproduces Hatari's first typed
+`A` frame exactly. A visible physical-keyboard run remains necessary to
+verify the platform's hardware delivery and focus behavior. A separate
+normal SDL-loop original-STX regression now reaches C027 through the
+Entrance wait states and reproduces the same full Hatari typed-A frame.
+The title-field Return no-op now has a matching original Hatari capture.
+Title Backspace and the return to the name now match Hatari at every RGB
+pixel with a matched pointer position. Continue with longer edits and
+physical keyboard input.
+
+## Atari mirror recruit RNG alignment
+
+The second Mirror approach at (10,8) north now matches original-STX Hatari
+on the full frame. Its Dema candidate matches outside the independent
+pointer pose. The immediate Dema Resurrect result also matches outside
+the independent pointer pose. Hatari and native both take the two-champion
+route to map 1 (5,12) west. The first west command is blocked by a creature
+group in both. Compare the subsequent moving group, damage, and survival
+in a time-aligned run. The
+single-champion Hatari party died shortly after arrival at (5,12).
+The two-champion Hatari party also dies after the blocked map 1 step and
+shows `Chaos Creators` credits. Native boot probes at `wait400`, `wait800`
+and `wait1200` show a black game image after their runtime tick stops at
+1566. Capture the normal SDL death sequence with original STX media and
+check source VBlank timing before implementing `ENDGAME.C:F0444` C006/C005
+presentation. The existing startup C005 credits renderer may be reusable;
+do not infer full endgame parity from that startup path alone.
+The first normal SDL route attempt stopped at map 0 (9,13) west in both
+50-second and 75-second captures because later forward inputs were queued
+during movement cooldown. Build a live pose-feedback driver or another
+reliable traversal before judging the normal SDL death presentation.
+A 105-second retry with an extra 20-frame delay before that step instead
+stopped at (10,13), so further fixed-delay tuning is not a sound parity
+check.
+
+The first original-STX Hatari inventory frame after Mirror Resurrect and the
+native boot-probe frame differ in their Food and Water bar lengths. The
+source-backed two-draw initialization is implemented and tested, but the
+independent Hatari and native sessions do not yet have a proven common RNG
+seed and call history. Compare the seed and intervening draws before
+claiming exact inventory bar parity. The 69 remaining RGB pixel differences
+are confined to x192-201 at the two bar tips; the top HUD edge now matches.
+ReDMCSB `BASE.C`:180 initializes Atari S20/S21 `G0349` from the host
+`Random()` call, while `BASE.C`:197 sets the PC/I34 seed to zero. The native
+Atari boot now supplies a changing host clock seed. `DEFS.H` M003 and `BASE.C`
+F0027:1688-1695 confirm the subsequent LCG and 256-value mask. A fixed
+Hatari screenshot therefore cannot prove the native session used the same
+seed. Verify the exact TOS `Random()` startup value and intervening draw
+history before claiming numeric bar parity; preserve deterministic regression
+checks outside the bar tips without hardcoding a captured emulator bar length.
+
+## V2.2 Modern 3D renderer
+
+V2.2 Modern is the requested CSB 3D mode. The bounded indexed-palette to
+linear-albedo material conversion and PC/I34 view-square coordinate mapping
+are implemented, including direction-relative map addresses. A read-only
+19-cell source snapshot now records square type and door state. A read-only
+adapter builds the snapshot and mesh from the active runtime dungeon and
+party pose; M11 does not yet present that scene. A wall/corridor quad mesh is
+available for source-only views; fully closed source doors have two-sided
+panels and open state-0 doors have no panel. Moving states 1-3 have clipped
+geometry for source-vertical doors. Split moving doors have two sliding panels in
+the mesh, but the available F31 startup maps contain no split door for
+original-media parity. Destroyed state 5 has a source-masked material in the
+offscreen GPU diagnostic; a live destruction event remains unverified.
+Visible pit shaft and invisible-pit floor geometry are in the source-scene
+mesh, but neither F31 startup dungeon nor the authenticated Japanese F31
+save corpus contains a pit square. The source-selected D1C visible and
+invisible pit bitmaps now decode and reach synthetic GPU probe poses. Obtain
+an authentic pit scene to compare their projection and interactions. Build
+stair landing continuity, live destroyed-door timing,
+teleporter animation and interaction, fake-wall ornaments,
+wall-alcove objects, projectiles and explosions. The isolated GL
+viewport already uses original-media surface textures and bounded
+silhouette meshes for most source creature and floor-object aspects.
+Three creature species remain guarded because their F31 images are
+3x3 placeholders in at least one required aspect. The normal and
+roughness maps are estimates derived from source pixels, not verified
+physical measurements or fully modeled volumes. The isolated shader
+has GGX materials, source-derived image lighting, atmospheric depth,
+filmic tone mapping, low-gain two-radius bloom and bounded grounded-actor
+contact shadows. Its source-derived environment is not a measured HDRI;
+reflection and shadow calibration still need matched original gameplay.
+Temporal AA and velocity-based motion blur are available through the
+isolated bridge but remain off by default until M11 supplies live
+history reset and motion policy. Measure frame time and memory in M11
+on supported hardware. Preserve Original mode and keep V2.2 unavailable
+until a complete playable 3D path can be verified with original media.
+An offscreen GPU geometry diagnostic passes for the entrance, west door and
+synthetic visible/invisible pit poses
+with source-image textures from a bounded sRGB atlas;
+connect a production GPU viewport to M11 only after source materials and
+the remaining object classes are admitted.
+The eleven admitted mesh surface classes now translate through a reusable
+source-atlas draw packet; the actual M11 GPU context, scene lifetime and
+playable presentation connection remain open.
+Original FM Towns floor, ceiling, D1C wall, door-set-0 panel, D1C pit,
+teleporter-field and destroyed-door mask pixels now
+decode to linear albedo and are bound in the probe. Review UVs and the live
+F0093 palette changes in the M11 viewport; a read-only material builder now
+accepts the active RGB6 registers and boot-profile graphics bytes, but no
+live frame consumes it. Add other active sets. A bounded source-image detail
+estimate is lit with a direct-light dielectric GGX model in the separate GPU
+probe; its UV orientation and physical interpretation still need review.
+The offscreen probe also has a linear RGBA16F scene target, source-image
+environment lighting and a separate filmic display pass. Integrate and
+verify the corresponding live V2.2 path, including physically reviewed IBL,
+remaining effects and frame-time budgets.
+The isolated renderer now cosine-convolves the original source environment
+for diffuse IBL and filters it for roughness-dependent reflections. Calibrate
+energy, exposure and source-image orientation across original scenes, then
+verify palette updates and moving-scene frame costs in live V2.2.
+Its GGX BRDF table and weighted environment prefilter now provide a
+split-sum specular approximation. Review exposure and reflection energy
+against authenticated scenes. Measure full palette-cycle rebuild latency,
+including both CPU convolution and GPU texture uploads, in live M11.
+An optional TAA resolve is now verified in the isolated GPU viewport for
+static original actors and a shifted projection. Connect its enable/reset
+policy to V2.2 mode and live camera lifetime; measure moving actors,
+disocclusion, palette cycles and frame pacing. Actor geometry and aspect
+changes reset history; bounded translation now supplies actor motion in the
+isolated renderer. The owned frame bridge exposes enable/reset and motion
+blur strength to a future M11 caller; no live policy has been selected.
+Live actor identity, actual source movement and M11
+motion-blur policy remain open.
+The isolated V2.2 renderer now adds subtle near-depth contact occlusion
+to the shared scene/actor display. A real light-space shadow pass, light
+placement from source state, wall/door shadow behavior and authenticated
+scene review are still needed before claiming realistic contact shadows.
+The reusable GL renderer is currently an isolated offscreen module. Connect
+its context and output to M11 only after lifecycle, palette update and
+render-thread ownership are defined; then verify live movement and memory/
+frame-time costs with original media.
+The reusable GL material refresh passes a synthetic palette cycle, but must
+be driven by actual F31 palette changes in M11 and measured during live play.
+The offscreen atmosphere path uses a source-image environment color and
+synthetic density. Calibrate distance and scattering with reviewed scenes,
+then verify live camera motion and frame-time cost before admission.
+The isolated filmic exposure default was reviewed only on the F31 D1C door
+scene. Review it across authentic maps and light levels when live V2.2 runs.
+The CSB-only GL viewport session consumes current runtime pose and retained
+graphics. Its owned-context adapter still needs an M11 palette trigger and
+composition path. Verify movement, clicks and mode switches in actual
+gameplay before admitting it as the V2.2 renderer.
+An owned hidden-context CSB adapter now returns an atomic RGBA frame and
+restores the caller's GL context. M11 still needs to call it only for V2.2,
+upload its frame into the appropriate viewport texture, preserve source
+input routing, and fall back safely for unsupported Things. Validate the
+extra context, readback and composition cost in real gameplay.
+The optional offscreen benchmark covers one static original F31 door view
+with synchronous readback. Measure moving scenes, palette updates, complete
+geometry/effects and M11 composition before assigning a real-time budget.
+The source Thing collector finds two C04 mummy groups in the map-1 diagnostic
+view. Compare their 3D presentation against authenticated game frames;
+extend to all group, object, projectile and explosion classes before
+enabling V2.2 gameplay.
+The viewport admits the source creature groups listed in the later V2.2
+entries but still rejects unimplemented Things and unresolved owners.
+Add each remaining source actor class with verified geometry, material and
+interaction coverage. Rockpile front/attack source
+pixels are verified, but a live attack transition and emulator same-state
+capture are still needed.
+Wall squares, including closed fake walls, with non-group Things still reject
+the whole offscreen frame. Decode the source front ornament and `F0107`
+alcove decision before drawing or excluding those Things, then test
+authentic alcove scenes in English and Japanese media.
+Remote closed fake-wall Things are now suppressed using `F0172`'s source
+rule; aligned closed fake walls still need that alcove decision.
+Creature groups on wall squares now follow `F0115`'s alcove object-only
+pass and are filtered; wall objects still need their ornament and source
+bitmap treatment.
+Map-1 F0195 activation provides five mummy candidates from two groups, but
+the verified D1L F0115 cell order culls two in the current pose. D0's
+back-cell selection is also checked with original packed mummy cells.
+The D4 single back-left order is now checked against an original map-1
+group. Extend source cell orders and occlusion to D2-D3 and doors.
+The D0/D4 ordinal interpretation was corrected against `M001` and both
+original map-1 editions; compare the changed member selection with a
+same-state emulator capture when available, and review D2-D3 door passes.
+The corrected D4C pose now has an inspected original-media GPU capture
+in both editions. Acquire an emulator frame at the same map, coordinates,
+direction, active-group state and palette to assess visual parity.
+Bounded CPU and GPU aspect caches avoid repeated mesh building and uploads
+in a static F31 probe.
+Measure moving-scene performance. The source-tick C37 turn now changes the
+GPU viewport; verify square-to-square movement and attacks after runtime
+ticks. Resolve F0115 occlusion and
+other Things before enabling V2.2 gameplay. The isolated viewport now draws
+the three admitted mummies in the diagnostic pose, but broader source draw
+ordering and actor visibility through doors and walls remain unverified.
+The owned GL session and source-coordinate RGBA viewport compositor are
+verified with both original F31 media editions, but V2.2 remains outside
+the M11 gameplay loop. Connect its frame to the Modern mode texture and
+retain the original UI/input layout, then verify mode switching, pacing,
+resource lifetime and same-state emulator comparison in live gameplay.
+The CSB-owned frame bridge now combines the GL session and compositor
+atomically for a scaled RGBA source page. Wire that bridge into M11's
+Modern presentation path when its shared files are free, and add its GPU
+sources to the relevant build target. The original-media probe covers its
+output and rejection contract, not on-screen frame timing.
+Its 120-frame original map-1 bridge sample is below 0.8 ms p95 on the
+local GPU, including readback and composition. Profile moving scenes,
+palette changes, unsupported Things and M11 texture upload before setting
+a gameplay budget.
+Four-slot exact palette/material and environment caches cover all four
+original F31 executable light rows. When the initial palette matches
+source row zero, the isolated 3D session prewarms rows 1-3 before the
+first frame. Measure the 69-72 ms local bridge-open cost and later row
+changes in a live M11 session, along with source F0093 replacement
+colors, moving actors and texture upload. A dynamic palette outside the
+four base rows still requires source decoding and GGX convolution.
+The V2.2 resolver now accepts a separate, default-off source-3D admission
+signal. Bind it only after the F31 GL renderer is built and its M11 frame
+path is available; gate other CSB editions and preserve V2.1 fallback.
+F31 light-row 3 now follows the executable's ordered register writes in
+the standalone palette helper. Check live F0097 register retention through
+an authenticated palette cycle and emulator capture when V2.2 is presented.
+Source creature aspects now receive estimated normal and roughness textures
+through the isolated GL renderer. Calibrate these estimates against original
+gameplay and authored material references after V2.2 reaches M11; other
+Thing classes and live palette/animation changes remain unsupported.
+The Linux CMake build now compiles the separate V2.2 GPU bridge; link it into
+M11 only with a tested V2.2 admission and frame lifetime route. Verify the
+final executable link and original-media gameplay on both F31 editions.
+The M11 launch menu currently resolves an unavailable CSB V2.2 request to
+V2.1 and rewrites the selected graphics setting before the F31 boot profile
+is loaded (`main_loop_m11.c`:11634-11663).
+An M11 frame hook alone therefore cannot make V2.2 selectable: integrate
+the source-3D admission signal with the F31-only launch decision and verify
+the requested mode survives through boot, runtime presentation and return
+to the launcher. Keep other CSB editions on their existing fallback.
+The offscreen motion buffer now tracks bounded actor translations by source
+group/member identity, even when draw order changes. Verify an authentic
+moving-creature sequence against an emulator gameplay capture and test
+temporal history over real group membership changes.
+
+The isolated V2.2 viewport now draws F31 scroll Things from original art.
+Its source-cell placement was tested by inserting a synthetic scroll into
+an original Thing chain because neither shipped F31 startup dungeon contains
+a scroll. Verify a real scroll in live gameplay or an original save, and
+compare its same-state framing with an emulator capture. Projectiles,
+explosions and unsupported creature aspects still reject the 3D frame.
+
+F31 potion floor Things now render in the isolated V2.2 viewport. The F31
+`G2028` source zone and D0/D3 cell gates are applied, but exact source
+coordinate projection is not yet reproduced in 3D.
+Verify an original save or live dungeon containing
+a potion against a same-state emulator capture, including item pickup and
+multiple objects in one source cell. Wall alcove objects remain unsupported.
+
+The F31 floor chest now draws in the isolated 3D viewport with its source
+right-side flip. Add the separate native alcove bitmap and source wall
+ornament admission before displaying chests embedded in walls. Verify
+pickup, container contents, pile shifts and source frame placement against
+an emulator capture once the V2.2 path is connected to live M11 gameplay.
+
+All six F31 C05-C10 floor-object families now have bounded original-art
+materials and isolated 3D viewport paths. Verify live pickup/drop and
+multiple objects per cell with source F0115 pile shifts. The viewport now
+admits 16 actor draws, with longer chains still unsupported. Wall alcove
+objects, projectiles, explosions and three creature species remain
+unsupported. Measure cold first-use and moving
+object frames in the eventual M11 presentation, beyond the static local
+1.224 ms p95 sample.
+## V2.2 crowded scene parity and integration
+
+The GPU path now bounds at 16 actors; a source Thing chain can be longer.
+The F31 floor-pile shift indices are exact, but the 3D spacing is estimated
+and distant objects still visually overlap. Obtain a matched original
+gameplay emulator capture for pile spacing and crowded actors, then check
+live V2.2 M11 integration and full-frame performance. The original-media
+GPU probes establish decoding and isolated rendering, not emulator parity.
+## V2.2 wide source items in live gameplay
+
+The isolated GPU path now accepts 80-pixel F31 floor images. Verify
+C05 subtype 16 and other large items in live pickup/drop scenes after
+M11 V2.2 integration. The English/Japanese original-media probes confirm
+decoding and isolated rendering but do not cover gameplay interaction or
+same-state emulator framing.
+The optional all-floor GPU probe now draws every mapped subtype in one
+synthetic original-dungeon pose. Verify other source cells and occlusion
+states in live gameplay.
+## V2.2 live Screamer verification
+
+The isolated V2.2 viewport now draws original F31 Screamer C06
+front/attack aspects. Verify an authentic moving/attacking Screamer
+encounter in live M11 and compare a matched original emulator capture.
+Side and back are intentionally absent in the source aspect table;
+other unsupported species remain gated.
+## V2.2 live Ghost verification
+
+The isolated V2.2 viewport now draws original F31 Ghost C08
+front/attack and mirror states. Check the source's unusually short
+decoded front image against a matched original gameplay emulator frame,
+then verify live movement and attack after M11 integration. The probe
+uses a synthetic C08 record in an original C07 group pose; the shipped
+F31 startup dungeons contain only C07 and C10 groups.
+## V2.2 live Skeleton verification
+
+The isolated V2.2 viewport now draws original F31 Skeleton type 12
+front, side, back and attack aspects. Verify the four states in an
+authentic moving/attacking encounter after M11 integration and compare
+matched original emulator frames. The original F31 startup dungeons
+contain only Rockpile and Mummy groups, so the current GPU probe uses
+a constructed type-12 group in an original dungeon pose.
+## V2.2 bridge lifetime in M11
+
+The isolated bridge now rejects invalid frame buffers before a GPU draw.
+Once M11 can call it, verify SDL context ownership, presentation mode
+switches, temporal history reset, valid live palette changes and full
+frame pacing with English and Japanese original media.
+## V2.2 live Stone Golem verification
+
+The isolated 3D viewport draws original F31 Stone Golem type 9 in all
+four source aspects. Verify a live moving and attacking encounter after
+M11 integration and compare matched original emulator frames. The
+current probe constructs a type-9 group in an original dungeon pose;
+F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Black Flame verification
+
+The isolated 3D viewport draws original F31 Black Flame front/attack
+and source mirror states. Verify a live moving and attacking encounter
+after M11 integration and compare matched original emulator frames.
+The current GPU probe constructs type 11 in an original dungeon pose;
+F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Couatl verification
+
+The isolated 3D viewport draws original F31 Couatl front/side/back/
+attack aspects, including its 111-pixel side image. Verify authentic
+moving and attacking encounters after M11 integration, inspect framing
+and occlusion in other source cells, and compare matched emulator frames.
+The current GPU probe constructs type 13 in an original Rockpile pose;
+F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Vexirk verification
+
+The isolated 3D viewport draws original F31 Vexirk front/side/back/
+attack aspects. Verify a live moving and attacking encounter after M11
+integration, then compare matched original emulator frames. The probe
+constructs type 14 in an original Rockpile pose; F31 startup maps
+contain only Rockpile and Mummy groups.
+## V2.2 live Magenta Worm and corridor occlusion
+
+The isolated 3D viewport draws original F31 Magenta Worm front/side/
+back/attack art, including its 112-pixel side image. In the constructed
+original Rockpile pose, the front silhouette extends into the left wall
+area of the GPU capture. Verify a real Worm encounter, source cell
+placement and occlusion, then compare matched emulator frames after M11
+integration. The F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Trolin verification
+
+The isolated 3D viewport draws original F31 Trolin front/side/back/
+attack aspects. Verify live movement and attacks after M11 integration,
+then compare matched original emulator frames. The current GPU probe
+constructs type 16 in an original Rockpile pose; F31 startup maps
+contain only Rockpile and Mummy groups.
+## V2.2 live Giant Wasp height and aspect verification
+
+The isolated 3D viewport draws original F31 Giant Wasp front/side/back/
+attack art and lifts it using the source's higher coordinate set 2.
+Calibrate the estimated 0.26 world-unit lift at D1-D3 and across source
+cells against matched original emulator frames. Verify live movement
+and attack after M11 integration. The current GPU probe constructs
+type 17 in an original Rockpile pose; F31 startup maps contain only
+Rockpile and Mummy groups.
+## V2.2 live Animated Armour verification
+
+The isolated 3D viewport draws original F31 Animated Armour front/
+side/back/attack aspects. Verify live movement and attacks after M11
+integration, then compare matching original emulator frames for scale
+and wall occlusion. The current GPU probe constructs type 18 in an
+original Rockpile pose; F31 startup maps contain only Rockpile and
+Mummy groups.
+## V2.2 Materializer back-image discrepancy
+
+ReDMCSB `DUNVIEW.C` G0219:1646 lists type 19 front/side/back/attack,
+and `DUNGEON.C` G0243 MEDIA720:718 sets GraphicInfo `0xE23D`.
+The original F31 GRAPHICS.DAT item 649, the nominal back image, decodes
+to only 3x3 pixels while items 647/648/650 have normal dimensions.
+Resolve how F31 F0115 handles this source image before admitting type 19;
+do not treat the 3x3 image as a verified full back silhouette.
+
+## V2.2 Ruster source-image discrepancy
+
+ReDMCSB `DUNVIEW.C` G0219:1632 lists creature type 5 front, side
+and attack aspects at native items 600-602. All three decode as only
+3x3 pixels from both original F31 English and Japanese GRAPHICS.DAT.
+Resolve the F31 presentation path or locate authenticated full-size
+art before admitting Ruster into the 3D viewport. The isolated decoder
+check proves the shipped dimensions, not how the original game presents
+or omits this creature.
+
+The original English and Japanese F31 startup `DUNGEON.DAT` files each
+contain only 12 group records: five Rockpiles and seven Mummies. Their
+absence of Ruster, Materializer and Lord Order does not establish
+absence from saves or later dungeon data; obtain a matched emulator
+encounter before changing the three guarded 3D aspect paths.
+## V2.2 live Water Elemental verification
+
+The isolated 3D viewport draws original F31 Water Elemental front/
+attack and mirror states. Verify a live moving and attacking encounter
+after M11 integration, then compare matching original emulator frames
+for its unusual short front aspect. The current GPU probe constructs
+type 20 in an original Rockpile pose; F31 startup maps contain only
+Rockpile and Mummy groups.
+
+## V2.2 live Oitu and wall occlusion verification
+
+The isolated 3D viewport draws original F31 Oitu front/side/back/attack
+images. Verify a live encounter after M11 integration and compare the
+same pose with an original emulator frame. The constructed Rockpile
+pose shows the wide Oitu near the left wall; wall occlusion and exact
+scale need a matched reference before claiming visual parity.
+
+## V2.2 live Demon verification
+
+The isolated 3D viewport draws original F31 Demon front/side/back/
+attack images. Verify a live moving and attacking encounter after M11
+integration, then compare matching original emulator frames. The GPU
+probe uses a constructed type-22 group on a Rockpile pose.
+
+## V2.2 live Lord Chaos verification
+
+The isolated 3D viewport draws original F31 Lord Chaos front/side/
+back/attack images. Verify a live encounter after M11 integration and
+compare a matching original emulator frame. The GPU probe constructs
+type 23 on an original Rockpile pose.
+
+## V2.2 live Red Dragon size and occlusion verification
+
+The isolated 3D viewport draws original F31 Red Dragon front/side/
+back/attack images at native widths up to 144 pixels. Verify a live
+encounter after M11 integration and compare the same state in the
+original emulator. The constructed Rockpile pose places a large
+dragon against the left wall, so scale and occlusion remain unverified.
+
+## V2.2 Lord Order source-image discrepancy
+
+ReDMCSB `DUNVIEW.C` G0219:1652 gives creature type 25 a 32-byte-wide,
+93-pixel front aspect, and `DUNGEON.C` G0243 MEDIA720:732 gives
+GraphicInfo `0`. Original F31 GRAPHICS.DAT item 669 instead decodes
+to 3x3 pixels in both languages. Resolve this source image before
+admitting Lord Order into the 3D viewport; a 3x3 sprite would not
+prove the source presentation.
+
+## V2.2 live Grey Lord verification
+
+The isolated 3D viewport draws the original F31 Grey Lord front image.
+Verify a live encounter after M11 integration and compare the same
+state with a matching original emulator frame. The GPU probe constructs
+type 26 on an original Rockpile pose.
+
+## V2.2 live Giant Scorpion verification
+
+The isolated 3D viewport draws original F31 Giant Scorpion front/
+side/back/attack images. Verify a live encounter after M11 integration
+and compare matching original emulator frames. Source G0219 uses
+coordinate set 1, whose exact 3D vertical position still needs a
+matched reference; the GPU probe constructs type 0 on a Rockpile pose.
+
+## V2.2 live Swamp Slime verification
+
+The isolated 3D viewport draws original F31 Swamp Slime front/attack
+and mirror states. Verify a live encounter after M11 integration and
+compare a matching original emulator frame. The GPU probe constructs
+type 1 on an original Rockpile pose.
+
+## V2.2 live Giggler verification
+
+The isolated 3D viewport draws original F31 Giggler front/side/back
+images; source GraphicInfo `0x6198` does not select an attack bitmap.
+Verify a live encounter after M11 integration and compare a matching
+original emulator frame. The GPU probe constructs type 2 on a
+Rockpile pose.
+
+## V2.2 live Wizard Eye height verification
+
+The isolated 3D viewport draws original F31 Wizard Eye front/attack
+images with source coordinate set 2. Verify a live encounter after M11
+integration and compare a matching original emulator frame to
+calibrate flying height. The GPU probe constructs type 3 on a
+Rockpile pose.
+
+## V2.2 live Pain Rat verification
+
+The isolated 3D viewport draws original F31 Pain Rat front/side/
+back/attack images. Verify a live encounter after M11 integration and
+compare a matching original emulator frame; the constructed Rockpile
+pose places its wide silhouette near a left wall.
+
+## V2.2 live cache performance
+
+Measure resident memory and whole-frame time in a live M11 V2.2
+session after integration. The isolated GPU probes pass with on-demand
+source-aspect entries, but do not measure natural gameplay allocation
+patterns or host frame pacing.
+
+## V2.2 live contact-shadow calibration
+
+Check the isolated renderer's source-mesh floor shadows during live
+F31 gameplay after M11 integration. Compare a matched original emulator
+frame for actor placement and floor occlusion, including lifted Wizard
+Eye and Giant Wasp poses. The current GPU probe verifies a bounded
+English Mummy floor difference and English/Japanese render completion;
+it does not establish emulator parity or final 16-actor frame pacing.
+
+## V2.2 live display color validation
+
+Verify the piecewise sRGB display transfer in M11's actual SDL/GL
+framebuffer after 3D integration, including caller state restoration,
+monitor output and a matched original emulator capture. The isolated
+English/Japanese probes validate equal RGBA8 output with framebuffer
+sRGB enabled or disabled, not a calibrated display or Original-mode parity.
+
+Check M11's complete GL state contract when connecting V2.2. The
+isolated renderer now preserves framebuffer sRGB, scissor, blend,
+depth-test and face-culling enable flags and gives an exact image
+under deliberately restrictive host settings, but other host bindings
+and render state have not been audited in a live M11 frame.
+Viewport, draw/read framebuffer bindings and clear color are now also
+restored in the isolated probe. Check those values across actual M11
+mode transitions and UI composition.
+Program, vertex-array, array-buffer and the five used texture-unit
+bindings are now restored too. Verify their lifetime with M11's actual
+SDL renderer and any host GL state outside this isolated probe.
+Palette-dependent material uploads now restore the same bindings;
+verify that contract during real F0093 register changes after M11
+integration.
+The isolated odd-width viewport probe validates dense readback with
+host pack/unpack alignment eight. Verify nondefault alignment during
+actual M11 resizing, actor texture first use and palette transitions.
+The isolated probe now covers nonzero pack/unpack row lengths and skip
+offsets, plus a fresh upload of the original odd-width Couatl side
+image under alignment eight. Validate odd-size live M11 readback and
+first-use actor uploads under the actual host renderer's pixel-store
+state.
+The isolated probe now covers nonzero host pixel pack/unpack buffer
+bindings too. Recheck this contract during actual M11 texture upload,
+readback and mode switching.
+The isolated renderer now forces its own color and depth write masks
+and restores the host masks. Check that behavior during live M11 mode
+switching and UI composition.
+It also isolates depth-test function, cull-face mode and front-face
+winding; verify these settings in the same live transition.
+The offscreen draw now isolates the depth range as well; confirm the
+range on the actual M11 display target.
+It also disables and restores host polygon offset while drawing; check
+the live GL state contract when connecting V2.2 to M11.
+The renderer constructor now isolates its texture uploads from host
+unpack state and restores bindings. Validate a real M11 3D session open,
+close and context reset, including a failed constructor.
+The source-derived normal and roughness estimates now ignore hidden
+transparent neighbor colors. Compare those material edges in a live
+F31 3D run and tune them against matched source captures; the isolated
+probe does not establish a physically measured material response.
+The sRGB lookup reduces isolated detail-generation cost with identical
+source-media frames. Profile whole-frame F0093 palette changes and
+first-use actor aspects in live M11 before setting a performance budget.
+The offscreen draw now isolates host rasterizer discard. Recheck that
+state across live M11 renderer/context changes.
+The GGX prefilter now reuses invariant per-level samples without changing
+the isolated original-media image. Measure live F0093 palette-change
+latency and GPU upload before closing the performance work.
+The source-light sRGB lookup likewise preserves the isolated image while
+reducing CPU material setup. Measure its effect in M11's actual palette
+changes after the V2.2 frame path is connected.
+
+For CSB, make `V2.2 Modern` admit only the authenticated F31 3D frame
+route. The current resolver and M12 menu still admit the old finished
+bitmap pack; update both gates together with the live M11 hook, and
+retain Original source graphics and V2.1 fallback. See the M11 handoff
+in `docs/design/CSB_V22_3D_PIPELINE.md`.
+The BRDF lookup now reuses invariant GGX samples with identical isolated
+source-media images. Measure end-to-end live V2.2 session setup after
+M11 integration before choosing a loading or warmup policy.
+The BRDF lookup also reuses its view geometry factor; verify the total
+session-open cost in a live F31 launch after the frame bridge is wired.
+Calibrate the isolated CSB V2.2 scene against a matched emulator state before
+claiming visual parity. After the Fresnel clamp, forced Mesa software GL and
+AMD hardware GL both pass the original-media GPU probe and produce similar
+captures, but a playable M11 3D presentation and supported-device policy
+remain open.
+The F31 C14/C15 Thing collector now retains the source record fields and
+the isolated viewport draws controlled fire/spell/poison/smoke C15 effects.
+Verify natural effect and projectile timing and placement before admitting
+their frames in live V2.2. The `0xff80` fireball
+has a verified original F31 material, source-visible cell admission and
+isolated GPU silhouette. Slime, default and poison pseudo-Thing materials
+and isolated silhouettes are also verified. A bounded C48/C49 direction
+receipt now selects the two source lightning images and their horizontal
+mirrors in controlled GPU scenes. Carried objects and directional M613 weapon images now resolve their
+source records and event directions in the isolated 3D viewport. Natural
+event timing, matched emulator placement and live M11 presentation remain
+open. Replace the shallow weapon silhouettes with volumetric weapon models.
+D0C's M636 pattern,
+rebirth and fluxcage still need their own source routes. The
+original startup dungeons contain no stored C14/C15 records; exercise a
+natural runtime event and a matched emulator capture before claiming parity.
+
+- Compare the corrected F31 M613 projectile images and orientations with a
+  matched original emulator frame; the EN/JP GPU original-media probes verify
+  source assets and controlled rendering, not emulator visual parity.
+
+- Compare the isolated F31 D0C pattern overlay with a matched FM Towns
+  emulator frame, including F0133 random phase and Thing ordering. The
+  deterministic tick-based visual phase preserves gameplay state but is not
+  the original render RNG. Verify natural C15 events and live M11 admission.
+  The original CD now boots in Tsugaru and yields distinct private startup,
+  title, and menu framebuffer captures. Resolve menu input in the emulator
+  before using any gameplay frame for a same-state comparison. Pointer
+  diagnostics changed during the attempted clicks. One sample showed the
+  English menu, but subsequent attempts did not reproduce that transition.
+
+- Exercise C003 harm-non-material and C004 open-door explosions in natural
+  F31 gameplay and a matched emulator pose. Their isolated original-media
+  GPU frames now match the C001 spell aspect in world and D0C views;
+  event timing, ordering, and live M11 presentation remain open.
+
+- Compare natural overlapping D0C events with an original emulator frame.
+  The isolated 3D path now composites multiple source patterns in Thing
+  list order, with full-frame EN/JP original-media and Mesa checks. Original
+  render RNG phase and live M11 presentation remain open.
+
+- Connect the indexed F31 page handoff to the M11 present path. The isolated
+  bridge verifies both DAC banks and preserves the source HUD. Verify live
+  palette selection, session lifetime and presentation switching with EN/JP.
+
+- Compare additional FM Towns animation frames and timing with Tsugaru.
+  The final TITLE frame matches one capture after RGB8 palette expansion.
+  Dungeon and interactive menu parity remain open.
+
+- Calibrate the V2.2 camera field of view against a matched original frame.
+  The indexed bridge now uses the dungeon aperture aspect ratio.
+
+- Verify the CSB M11 render-thread presenter in a complete application
+  and interactive EN/JP sessions. The focused hook probe covers resize and
+  source fallback. Replace the finished-art launch gate with F31-only 3D
+  admission after verifying the live mode switches and gameplay.
+
+- Investigate the single logical bottom-right pixel differing in the
+  Japanese F31 switch capture and verify interactive language transitions.
+
+- Compare natural C15 attack-dependent world effect sizes with a matched
+  emulator frame. The isolated 3D path now applies the F31 source scale ratio.
+
+- Extend F31 fields to remaining distance zones and complex occlusion.
+  D0/D1 and isolated D2/D3 fields, including outer zones, now pass
+  original-media GPU checks.
+  The isolated GPU path now accepts the source endgame suppression flag.
+  Wire it to the live M11 owner and verify original render RNG phase
+  against matched emulator frames.
+
+## Shared CSB dungeon PBR preview
+
+Review the opt-in shared material study during interactive F31 gameplay.
+Calibrate UV scale, seams and lighting across wall, ceiling, floor and door
+surfaces before considering a default Modern rollout. Actors and fields
+still use source-derived materials.
+
+For the Tsugaru prison viewport, bind a matching Firestaff runtime capture
+and source-state receipts to the paired capture workflow. The viewport
+preparation step alone does not establish parity.
+
+## Modern creature coverage
+
+Verify every creature type and animation in live Modern gameplay, including
+overlap and occlusion.
+
+- Review the Bob-authored Ruster, Zytaz and Lord Order in interactive
+  Modern gameplay. Compare their silhouettes and colors against the
+  available original editions. Replace interpreted details where better
+  source evidence exists. The remaining types use shared volumetric models
+  or Tripo geometry. Review their source-specific poses and materials in
+  matched encounters.
+
+- Review the shared Tripo floor chest during a natural encounter and
+  compare its placement and palette with F31. Review the three shared
+  faceted gems at close range. Remaining floor objects still use the
+  source silhouette path.
+
+## CSB Modern Stone Golem encounter review
+
+Review the volumetric Golem during a natural encounter and compare its
+front, side, rear and attack poses with matched original frames. The
+original-media GL probe uses a synthetic group substitution. Refine the
+club swing and material detail if the encounter review exposes differences.
+
+Review the Bob-authored Animated Armour during a natural Modern encounter.
+Compare its helmet, paired swords and attack pose with matched original
+frames. The controlled original-media probe uses a substituted group.
+
+Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
+F31 silhouette, scale markings and attack with a matched emulator frame.
+Review the shared Giant Scorpion's claws, tail and attack in a natural
+encounter against the F31 source views.
+Review the shared Pain Rat, Trolin, Giant Wasp, Oitu, Demon and Lord
+Chaos in natural encounters. Check their active-map colors, scale and
+attack poses against matched source frames.
+Review the shared Giggler, Screamer, Rockpile, Couatl, Vexirk, Magenta
+Worm and Grey Lord against matched F31 frames, including close-up
+materials and source-specific placement.
+
+Review the Modern C10 sword in a natural CSB encounter. Compare its
+floor placement, blade proportions and palette against matched F31
+frames. Other weapons and airborne weapon models remain open.
+
+## F31 wall parity follow-up
+
+Verify native palette and wall ornament routing against matched Tsugaru
+frames beyond the five controlled poses. Extra lateral non-wall squares
+still use the existing handoff and need a source-order review. The
+controlled comparison is not a full live gameplay parity test. The packed
+startup test now waits for SWITCHTW and passes on both F31 editions.
+
+Review the Modern double-bit axe and Hardcleave during natural CSB
+encounters. Compare the head silhouette and haft with F31 bitmap 512.
+
+Review the Modern stone club in a natural encounter against F31 bitmap
+543, especially the head width and placement of the sloping handle.
+
+Review the Modern wooden club against F31 bitmap 542 in a natural
+encounter, including the grip and head proportions.
+
+Review the Modern bow in a natural encounter against F31 bitmap 513,
+including the string attachment and stave curvature.
+
+Review the Modern crossbow in a natural encounter against F31 bitmap 544,
+including the prod, bolt rail and stock proportions.
+
+Review floor Slayers in natural encounters against F31 bitmap 545.
+Review ordinary arrows against F31 bitmap 515 in a natural encounter.
+Verify airborne interpolation and extend modeled flight to other weapons.
+
+Compare flying Slayers in a natural encounter against matched F31 frames.
+Verify flight interpolation and extend modeled flight to other weapons.
+
+Review the shared F31 bitmap 510 staff in natural encounters and verify
+whether individual identities need distinct Modern geometry.
+
+Review weapon normal and roughness variation in a natural close-up
+encounter, especially material transitions and dominant-plane seams.
+
+Review the Modern Morningstar chain and spikes against F31 bitmap 532
+in a natural encounter.
+
+Review per-band weapon metalness under changing dungeon lighting in
+natural encounters.
+
+Review the quarter-resolution bloom on small emissive objects in live
+Modern scenes. Measure sustained 4K and 32:9 frame times on physical displays.
+
+Review flying swords, daggers and axes against matched original encounters,
+especially their apparent thickness in end-on views.
+
+Review flying wood and stone clubs in natural encounters against F31
+graphics 468–473, including their diagonal pose and reflected views.
+
+## CSB standalone FM Towns route coverage
+
+Compare additional source-confirmed Tsugaru poses on later maps and
+under different lighting. F31E and F31J matched the 30-pose map 0 route.
+The focused wall-geometry test passes independently of the packed
+M11 startup route.
+
+The Japanese saved-game corridor and front-wall portrait matched
+11 captured frames using the live page 1 palette. Extend the save
+probe to front inscriptions, alcoves and source-owned ornament
+geometry before comparing those scenes. Camera overrides do not
+replay simulation changes.
+
+## CSB Modern door shadow review
+
+Review masked torch shadows in a natural encounter with split, sliding
+and destroyed doors. The controlled source-mask test uses constant UVs.
+Evaluate soft penumbrae and shadows from actors and other cutout geometry.
+
+## CSB Modern door edge review
+
+Inspect sliding, vertical and destroyed doors at oblique angles in
+live scenes. The shallow section uses boundary UVs on its edges.
+Interior holes retain the source alpha mask and have no extruded rims.
+
+## CSB adaptive resolution measurements
+
+Measure sustained frame pacing and quality transitions in live Modern
+gameplay on physical 4K and 32:9 displays. The controller measures
+scene work and readback only. Page composition and desktop presentation
+remain outside its timing budget.
+
+## CSB Modern torch shadow review
+
+Review wall joins and grazing-angle penumbrae in natural torch
+encounters. Door cutouts still use hard source coverage. Actor
+floor shadows use bounded ellipsoids, including elevated bodies. Review
+their silhouettes and flight in natural encounters. Actor shadows on
+walls and physically sampled area-light visibility remain open.

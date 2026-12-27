@@ -1,4 +1,5 @@
 #include "csb_v1_csbwin_viewport_graphics_map.h"
+#include "csb_v1_atari_st_ornament_selectors.h"
 
 int csb_v1_csbwin_atari_floor_pit_material(
     CSB_V1_CSBWinViewportWall wall, int pit_invisible,
@@ -180,8 +181,8 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
     size_t destination_size)
 {
     size_t required_size;
-    int copy_x = 0;
     int copy_width;
+    int source_x = 0;
     int y;
 
     if (!source || !destination ||
@@ -199,11 +200,18 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
     if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F3L1 &&
         wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F3R1) {
         if (width != 128 || height != 51) return 0;
+        /* ReDMCSB DUNVIEW.C F0128:2389-2395 copies the flipped
+         * 128-pixel D3 bitmap from x=11 into destination x=0..115.
+         * The remaining 12 pixels retain the flesh fill. */
+        source_x = 11;
+        copy_width = 116;
     } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 &&
                wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1) {
         if (width != 144 || height != 71) return 0;
-        copy_x = 16;
-        copy_width = width - copy_x;
+        /* F0128:2397-2403 copies flipped D2 source x=8..143 into
+         * destination x=0..135, retaining flesh at x=136..143. */
+        source_x = 8;
+        copy_width = 136;
     } else if (wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 &&
                wall <= CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1) {
         if (width != 256 || height != 111) return 0;
@@ -219,7 +227,7 @@ int csb_v1_csbwin_viewport_flip_atari_wall_surface_pc34(
         int x;
         memset(destination_row, 10, (size_t)width);
         for (x = 0; x < copy_width; ++x)
-            destination_row[copy_x + x] = source_row[width - 1 - x];
+            destination_row[x] = source_row[width - 1 - source_x - x];
     }
     return 1;
 }
@@ -560,7 +568,6 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw)
 {
     /* DUNVIEW.C G0195, MEDIA009. C15 footprints use a separate path. */
-    static const uint8_t coordinate_sets[9] = {0,0,0,0,2,0,0,2,0};
     uint8_t toc_index;
     const CSB_V1_CSBWinFloorDecorationDescriptor *descriptor;
 
@@ -576,11 +583,11 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     if (toc_index >= CSB_V1_CSBWIN_LAYOUT_022E_FLOOR_DECORATION_TYPE_COUNT)
         return 0;
 
-    if (toc_index >= sizeof(coordinate_sets)) return 0;
+    if (toc_index >= sizeof(csb_atari_st_g0195_floor_sets)) return 0;
     /* G0195 selects set 2 for the round pressure plate and tiny pressure pad.
      * The CSBWin TOC family table is independent of this Atari mapping. */
     descriptor = &layout->floor_decoration_descriptors[
-        coordinate_sets[toc_index]][relative_cell];
+        csb_atari_st_g0195_floor_sets[toc_index]][relative_cell];
     if (descriptor->x1 > descriptor->x2 || descriptor->y1 > descriptor->y2 ||
         descriptor->y2 >= 200u || descriptor->source_stride == 0u ||
         descriptor->source_height == 0u ||
@@ -1065,10 +1072,6 @@ int csb_v1_csbwin_atari_door_ornament_plan(
     uint8_t door_state, uint8_t depth, unsigned layer,
     CSB_V1_AtariDoorOrnamentPlan *out_plan)
 {
-    static const uint8_t coordinate_sets[12] = {
-        /* ReDMCSB DUNVIEW.C:917-929, MEDIA009 G0196 (Atari ST). */
-        0, 1, 1, 1, 0, 2, 3, 1, 2, 2, 1, 1
-    };
     unsigned ordinal = (door_word >> 1u) & 15u;
     size_t descriptor, offset, count;
     unsigned global;
@@ -1104,9 +1107,9 @@ int csb_v1_csbwin_atari_door_ornament_plan(
     if (offset > (size_t)dungeon->raw_size ||
         count > (size_t)dungeon->raw_size - offset) return 0;
     global = dungeon->raw_data[offset + ordinal - 1u];
-    if (global >= 12u) return 0;
+    if (global >= sizeof(csb_atari_st_g0196_door_sets)) return 0;
     out_plan->graphic_index = (uint16_t)(303u + global);
-    out_plan->coordinate_set = coordinate_sets[global];
+    out_plan->coordinate_set = csb_atari_st_g0196_door_sets[global];
     out_plan->depth = depth;
     return 1;
 }

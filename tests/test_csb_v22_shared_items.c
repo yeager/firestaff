@@ -1,0 +1,833 @@
+#include "csb_v22_shared_chest.h"
+#include "csb_v22_shared_gem.h"
+#include "csb_v22_shared_food.h"
+#include "csb_v22_shared_potion.h"
+#include "csb_v22_shared_scroll.h"
+#include "csb_v22_coin.h"
+#include "csb_v22_key.h"
+#include "csb_v22_sword.h"
+#include "csb_v22_waterskin.h"
+#include "csb_v22_amulet.h"
+#include "csb_v22_wooden_shield.h"
+#include "csb_v22_iron_helmet.h"
+#include "csb_v22_closed_helmet.h"
+#include "csb_v22_jeweled_crown.h"
+#include "csb_v22_golden_halter.h"
+#include "csb_v22_boulder.h"
+#include "csb_v22_compass.h"
+#include "csb_v22_firestaff.h"
+#include "csb_v22_torch.h"
+#include "csb_v22_leather_sandals.h"
+#include "csb_v22_upright_boots.h"
+#include "csb_v22_boots.h"
+#include "csb_v22_mail_aketon.h"
+#include "csb_v22_plate_cuirass.h"
+#include "csb_v22_plate_gauntlets.h"
+#include "csb_v22_plate_greaves.h"
+#include "csb_v22_leather_jerkin.h"
+#include "csb_v22_woven_robe.h"
+#include "csb_v22_actor_packet.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *front = malloc(capacity * sizeof(float));
+    float *mirror = malloc(capacity * sizeof(float));
+    uint8_t *color = malloc(CSB_V22_CHEST_TEXTURE_BYTES);
+    uint8_t *detail = malloc(CSB_V22_CHEST_TEXTURE_BYTES);
+    uint8_t palette[16][3] = {{0}};
+    int n = 0, m = 0;
+    assert(front && mirror && color && detail);
+    assert(!csb_v22_shared_chest_build(0, front, 1, &n));
+    assert(!csb_v22_shared_chest_build(2, front, capacity, &n));
+    assert(csb_v22_shared_chest_build(0, front, capacity, &n));
+    assert(csb_v22_shared_chest_build(1, mirror, capacity, &m));
+    assert(n == 9000 && m == n);
+    float top = 0;
+    for (int i = 0; i < n; ++i) {
+        int j = i % 3 == 0 ? i : i % 3 == 1 ? i+1 : i-1;
+        const float *a = front + j*8, *b = mirror + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(b[c]));
+        assert(fabsf(a[0]+b[0]) < 0.00001f);
+        assert(fabsf(a[5]+b[5]) < 0.00001f);
+        for (int c = 1; c < 8; ++c)
+            if (c != 5) assert(fabsf(a[c]-b[c]) < 0.00001f);
+        assert(b[3] > 0 && b[3] < 1 && b[4] > 0 && b[4] < 1);
+        top = fmaxf(top, b[1]);
+    }
+    assert(fabsf(top - 0.9f*27.0f/82.0f) < 0.001f);
+    palette[11][0] = palette[11][1] = 63;
+    palette[15][0] = palette[15][1] = palette[15][2] = 63;
+    assert(!csb_v22_shared_chest_textures(palette, color, detail, 1));
+    assert(csb_v22_shared_chest_textures(palette, color, detail,
+                                         CSB_V22_CHEST_TEXTURE_BYTES));
+    for (size_t i = 3; i < CSB_V22_CHEST_TEXTURE_BYTES; i += 4)
+        assert(color[i] == 255);
+    assert(detail[3] == 0 && detail[CSB_V22_CHEST_TEXTURE_BYTES-1] == 255);
+    palette[0][0] = 64;
+    assert(!csb_v22_shared_chest_textures(palette, color, detail,
+                                          CSB_V22_CHEST_TEXTURE_BYTES));
+    palette[0][0] = 0;
+    palette[14][2] = 63;
+    palette[9][0] = 63; palette[9][1] = 45;
+    palette[7][1] = 54;
+    for (int subtype = 26; subtype <= 28; ++subtype) {
+        assert(!csb_v22_shared_gem_build(subtype, front, 1, &n));
+        assert(csb_v22_shared_gem_build(subtype, front, capacity, &n));
+        assert(n == 912);
+        float height = 0;
+        for (int i = 0; i < n; ++i) {
+            height = fmaxf(height, front[i*8+1]);
+            assert(front[i*8+3] == 0.5f);
+        }
+        float expected = 0.9f*8/82.0f;
+        assert(fabsf(height-expected) < 0.00001f);
+        assert(csb_v22_shared_gem_textures(subtype, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+        assert(color[3] == 255 && detail[2] == 255);
+        int expected_index = subtype == 26 ? 14 : subtype == 27 ? 9 : 7;
+        for (int c = 0; c < 3; ++c)
+            assert(color[c] == (uint8_t)(palette[expected_index][c]*255.0f/63.0f + 0.5f));
+    }
+    assert(!csb_v22_shared_gem_build(25, front, capacity, &n));
+    const int food_heights[] = {13,10,16,15,24,23,11,10};
+    for (int subtype = 29; subtype <= 36; ++subtype) {
+        assert(!csb_v22_shared_food_build(subtype, front, 1, &n));
+        assert(csb_v22_shared_food_build(subtype, front, capacity, &n));
+        assert(n > CSB_V22_ACTOR_PACKET_MAX_VERTICES && n % 3 == 0);
+        float height = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front + i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+            height = fmaxf(height, v[1]);
+        }
+        assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
+        assert(csb_v22_shared_food_textures(subtype, palette, color, detail,
+                                             CSB_V22_CHEST_TEXTURE_BYTES));
+    }
+    assert(!csb_v22_shared_food_build(37, front, capacity, &n));
+    assert(!csb_v22_shared_potion_build(front, 1, &n));
+    assert(csb_v22_shared_potion_build(front, capacity, &n) && n == 4224);
+    float potion_height = 0;
+    for (int i = 0; i < n; ++i) {
+        for (int c = 0; c < 8; ++c) assert(isfinite(front[i*8+c]));
+        potion_height = fmaxf(potion_height, front[i*8+1]);
+    }
+    assert(fabsf(potion_height - 0.9f*18.0f/82.0f) < 0.002f);
+    assert(csb_v22_shared_potion_textures(0, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 0 && color[2] == 255);
+    palette[8][0] = 63;
+    assert(csb_v22_shared_potion_textures(1, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 255 && color[2] == 0);
+    palette[13][1] = 63;
+    assert(csb_v22_shared_potion_textures(2, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 0 && color[1] == 255);
+    palette[6][1] = 63;
+    assert(csb_v22_shared_potion_textures(3, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 0 && color[1] == 255);
+    assert(!csb_v22_shared_potion_textures(4, palette, color, detail,
+                                            CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_shared_round_potion_build(front, 1, &n));
+    assert(csb_v22_shared_round_potion_build(front, capacity, &n) && n == 2448);
+    float round_top = 0, round_radius = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        round_top = fmaxf(round_top, v[1]);
+        round_radius = fmaxf(round_radius, hypotf(v[0], v[2]));
+    }
+    assert(fabsf(round_top - 0.9f*18.0f/82.0f) < 0.00001f);
+    assert(fabsf(round_radius - 0.9f*6.0f/82.0f) < 0.00001f);
+    assert(!csb_v22_shared_scroll_build(front, 1, &n));
+    assert(csb_v22_shared_scroll_build(front, capacity, &n) && n == 2592);
+    float scroll_width = 0, scroll_top = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        scroll_width = fmaxf(scroll_width, fabsf(v[0]));
+        scroll_top = fmaxf(scroll_top, v[1]);
+    }
+    assert(fabsf(scroll_width - 0.9f*19.5f/82.0f) < 0.00001f);
+    assert(fabsf(scroll_top - 0.9f*6.4f/82.0f) < 0.00001f);
+    assert(!csb_v22_shared_scroll_textures(palette, color, detail, 1));
+    assert(csb_v22_shared_scroll_textures(palette, color, detail,
+                                          CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_coin_build(front, 1, &n));
+    assert(csb_v22_coin_build(front, capacity, &n) && n == 1344);
+    float coin_radius = 0, coin_height = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        coin_radius = fmaxf(coin_radius, hypotf(v[0], v[2]));
+        coin_height = fmaxf(coin_height, v[1]);
+    }
+    assert(fabsf(coin_radius - 0.9f*5.0f/82.0f) < 0.00001f);
+    assert(fabsf(coin_height - 0.9f*0.95f/82.0f) < 0.00001f);
+    for (int silver = 0; silver <= 1; ++silver)
+        assert(csb_v22_coin_textures(silver, palette, color, detail,
+                                     CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_coin_textures(2, palette, color, detail,
+                                    CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_sword_build(front, 1, &n));
+    assert(csb_v22_sword_build(front, capacity, &n) && n == 684);
+    float sword_left = 0, sword_right = 0, sword_height = 0, sword_width = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        sword_left = fminf(sword_left, v[0]);
+        sword_right = fmaxf(sword_right, v[0]);
+        sword_height = fmaxf(sword_height, v[1]);
+        sword_width = fmaxf(sword_width, fabsf(v[2]));
+        assert(v[1] >= 0);
+    }
+    assert(fabsf(sword_left + 0.9f*35/82) < 0.00001f);
+    assert(fabsf(sword_right - 0.9f*36/82) < 0.00001f);
+    assert(fabsf(sword_width - 0.9f*4/82) < 0.00001f);
+    assert(sword_height > 0.9f*1.9f/82);
+    int mapped_triangles = 0;
+    for (int i = 0; i < n; i += 3) {
+        const float *a = front+i*8, *b = a+8, *c = b+8;
+        assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
+        assert((int)(a[3]*4) == (int)(b[3]*4) &&
+               (int)(a[3]*4) == (int)(c[3]*4));
+        float determinant = (b[3]-a[3])*(c[4]-a[4]) -
+                            (b[4]-a[4])*(c[3]-a[3]);
+        mapped_triangles += fabsf(determinant) > 1e-9f;
+    }
+    assert(mapped_triangles > n/3*95/100);
+
+    assert(front[6] < 0); /* The first blade facet faces down. */
+    assert(!csb_v22_dagger_build(front, 1, &n));
+    assert(csb_v22_dagger_build(front, capacity, &n) && n == 684);
+    float dagger_left = 0, dagger_right = 0, dagger_min_z = 0, dagger_max_z = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        dagger_left = fminf(dagger_left, v[0]); dagger_right = fmaxf(dagger_right, v[0]);
+        dagger_min_z = fminf(dagger_min_z, v[2]); dagger_max_z = fmaxf(dagger_max_z, v[2]);
+    }
+    assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
+    assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
+    assert(!csb_v22_axe_build(front, 1, &n));
+    assert(csb_v22_axe_build(front, capacity, &n) && n == 780);
+    float axe_left = 0, axe_right = 0, axe_width = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        axe_left = fminf(axe_left, v[0]);
+        axe_right = fmaxf(axe_right, v[0]);
+        axe_width = fmaxf(axe_width, fabsf(v[2]));
+    }
+    assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
+    assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
+    assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
+    assert(!csb_v22_stone_club_build(front, 1, &n));
+    assert(csb_v22_stone_club_build(front, capacity, &n) && n == 720);
+    float club_left = 0, club_right = 0, club_width = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        club_left = fminf(club_left, v[0]);
+        club_right = fmaxf(club_right, v[0]);
+        club_width = fmaxf(club_width, fabsf(v[2]));
+    }
+    assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
+    assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
+    assert(club_width > 0.07f && club_width < 0.12f);
+    assert(!csb_v22_stone_club_textures(palette, color, detail, 1));
+    assert(csb_v22_stone_club_textures(palette, color, detail,
+                                        CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] >= 192);
+    assert(!csb_v22_wood_club_build(front, 1, &n));
+    assert(csb_v22_wood_club_build(front, capacity, &n) && n == 792);
+    float wood_width = 0, wood_height = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        wood_width = fmaxf(wood_width, fabsf(v[2]+0.9f/82.0f));
+        wood_height = fmaxf(wood_height, v[1]);
+    }
+    assert(wood_width > 0.045f && wood_width < 0.055f);
+    assert(wood_height > 0.10f && wood_height < 0.12f);
+    assert(!csb_v22_wood_club_textures(palette, color, detail, 1));
+    assert(csb_v22_wood_club_textures(palette, color, detail,
+                                       CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] > 140 && detail[3] < 170);
+    assert(!csb_v22_bow_build(front, 1, &n));
+    assert(csb_v22_bow_build(front, capacity, &n) && n == 804);
+    float bow_left = 0, bow_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        bow_left = fminf(bow_left, v[0]); bow_right = fmaxf(bow_right, v[0]);
+    }
+    assert(bow_left <= -0.9f*39/82 && bow_left > -0.9f*40/82);
+    assert(bow_right >= 0.9f*39/82 && bow_right < 0.9f*40/82);
+    assert(!csb_v22_bow_textures(palette, color, detail, 1));
+    assert(csb_v22_bow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == (uint8_t)(palette[13][0]*255.0f/63.0f+0.5f));
+    assert(!csb_v22_crossbow_build(front, 1, &n));
+    assert(csb_v22_crossbow_build(front, capacity, &n) && n == 1224);
+    float crossbow_left = 0, crossbow_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        crossbow_left = fminf(crossbow_left, v[0]);
+        crossbow_right = fmaxf(crossbow_right, v[0]);
+    }
+    assert(crossbow_left < -0.35f && crossbow_left > -0.45f);
+    assert(fabsf(crossbow_right - 0.9f*35/82) < 0.0001f);
+    assert(!csb_v22_crossbow_textures(palette, color, detail, 1));
+    assert(csb_v22_crossbow_textures(palette, color, detail,
+                                      CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] == 85);
+    assert(!csb_v22_slayer_build(front, 1, &n));
+    assert(csb_v22_slayer_build(front, capacity, &n) && n == 144);
+    float slayer_left = 0, slayer_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        slayer_left = fminf(slayer_left, v[0]); slayer_right = fmaxf(slayer_right, v[0]);
+    }
+    assert(fabsf(slayer_left + 0.9f*23/82) < 0.00001f);
+    assert(fabsf(slayer_right - 0.9f*22/82) < 0.00001f);
+    assert(!csb_v22_slayer_textures(palette, color, detail, 1));
+    assert(csb_v22_slayer_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] == 85 && detail[64*4+3] == 215);
+    for (int direction = 0; direction < 4; ++direction) {
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_slayer_flight_transform(mirror, n, direction, 0.3f, -0.7f));
+        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+        for (int i = 0; i < n; ++i) {
+            const float *a = front+i*8, *b = mirror+i*8;
+            float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
+            assert(fabsf(forward+a[0]) < 0.00001f);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
+    assert(!csb_v22_flamitt_build(front, 1, &n));
+    assert(csb_v22_flamitt_build(front, capacity, &n) && n == 360);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+    }
+    assert(!csb_v22_flamitt_textures(palette, color, detail, 1));
+    assert(csb_v22_flamitt_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] < 110);
+    assert(!csb_v22_stick_build(front, 1, &n));
+    assert(csb_v22_stick_build(front, capacity, &n) && n == 672);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+    }
+    assert(!csb_v22_sling_build(front, 1, &n));
+    assert(csb_v22_sling_build(front, capacity, &n) && n == 456);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[0] >= -6.31f*0.9f/82 && v[0] <= 6.31f*0.9f/82);
+    }
+    assert(!csb_v22_sling_textures(palette, color, detail, 1));
+    assert(csb_v22_sling_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] > 180);
+    assert(!csb_v22_throwing_star_build(front, 1, &n));
+    assert(csb_v22_throwing_star_build(front, capacity, &n) && n == 144);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[0]*v[0]+v[2]*v[2] <= powf(7.5f*0.9f/82, 2)+0.00001f);
+    }
+    for (int dir = 0; dir < 4; ++dir) {
+        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_throwing_star_flight_transform(mirror, n, dir, 0.3f, -0.7f));
+        for (int i = 0; i < n; ++i) {
+            const float *a = front+i*8, *b = mirror+i*8;
+            assert(fabsf((b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir]-a[0]) < 0.00001f);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+    assert(!csb_v22_throwing_star_flight_transform(mirror, n, 4, 0, 0));
+    assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
+    assert(!csb_v22_dart_build(front, 1, &n));
+    assert(csb_v22_dart_build(front, capacity, &n) && n == 144);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[0] >= -0.9f*23/82*(27.0f/47.0f)-0.00001f);
+        assert(v[0] <= 0.9f*22/82*(27.0f/47.0f)+0.00001f);
+    }
+    assert(!csb_v22_dart_textures(palette, color, detail, 1));
+    assert(csb_v22_dart_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] == 85);
+    {
+        for (int club = 0; club < 2; ++club) {
+            int object = club ? 543 : 542, first = club ? 468 : 471;
+            assert(club ? csb_v22_stone_club_build(front, capacity, &n)
+                        : csb_v22_wood_club_build(front, capacity, &n));
+            for (int graphic = first; graphic < first+3; ++graphic)
+                for (int flags = 0; flags < 4; ++flags) {
+                    memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+                    assert(csb_v22_club_flight_transform(
+                        mirror, n, object, graphic, flags, 0.3f, -0.7f));
+                    for (int i = 0; i < n; ++i) {
+                        const float *v = mirror+i*8;
+                        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+                        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+                    }
+                }
+            memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+            assert(!csb_v22_club_flight_transform(
+                mirror, n, object, club ? 471 : 468, 0, 0, 0));
+            assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
+        }
+    }
+    {
+        const int graphics[] = {511, 516, 512};
+        const float dx[] = {0, 1, 0, -1}, dz[] = {-1, 0, 1, 0};
+        for (int model = 0; model < 3; ++model) {
+            assert((model == 0 ? csb_v22_sword_build(front, capacity, &n) :
+                    model == 1 ? csb_v22_dagger_build(front, capacity, &n) :
+                                 csb_v22_axe_build(front, capacity, &n)));
+            for (int dir = 0; dir < 4; ++dir) {
+                memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+                assert(csb_v22_blade_flight_transform(
+                    mirror, n, graphics[model], dir, 0.3f, -0.7f));
+                for (int i = 0; i < n; ++i) {
+                    const float *a = front+i*8, *b = mirror+i*8;
+                    float forward = (b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir];
+                    assert(fabsf(forward-a[0]) < 0.00001f);
+                    assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+                }
+            }
+        }
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(!csb_v22_blade_flight_transform(mirror, n, 511, 4, 0, 0));
+        assert(!csb_v22_blade_flight_transform(mirror, n, 510, 0, 0, 0));
+        assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
+    }
+    assert(!csb_v22_arrow_build(front, 1, &n));
+    assert(csb_v22_arrow_build(front, capacity, &n) && n == 144);
+    float arrow_left = 0, arrow_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        arrow_left = fminf(arrow_left, v[0]); arrow_right = fmaxf(arrow_right, v[0]);
+    }
+    assert(fabsf(arrow_left + 0.9f*22.5f/82) < 0.00001f);
+    assert(fabsf(arrow_right - 0.9f*22.5f/82) < 0.00001f);
+    for (int direction = 0; direction < 4; ++direction) {
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_arrow_flight_transform(mirror, n, direction, 0.3f, -0.7f));
+        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+        for (int i = 0; i < n; ++i) {
+            const float *a = front+i*8, *b = mirror+i*8;
+            float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
+            assert(fabsf(forward-a[0]) < 0.00001f);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    assert(!csb_v22_staff_build(front, 1, &n));
+    assert(csb_v22_staff_build(front, capacity, &n) && n == 600);
+    float staff_left = 0, staff_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        staff_left = fminf(staff_left, v[0]); staff_right = fmaxf(staff_right, v[0]);
+    }
+    assert(fabsf(staff_left + 0.9f*31.5f/82) < 0.00001f);
+    assert(fabsf(staff_right - 0.9f*31.5f/82) < 0.00001f);
+    assert(!csb_v22_morningstar_build(front, 1, &n));
+    assert(csb_v22_morningstar_build(front, capacity, &n) && n == 2820);
+    float morning_left = 0, morning_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        morning_left = fminf(morning_left, v[0]);
+        morning_right = fmaxf(morning_right, v[0]);
+        assert(v[1] >= 0);
+    }
+    assert(morning_left < -0.41f && morning_left > -0.43f);
+    assert(morning_right > 0.39f && morning_right < 0.41f);
+    assert(!csb_v22_morningstar_textures(palette, color, detail, 1));
+    assert(csb_v22_morningstar_textures(palette, color, detail,
+                                        CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] >= 91 && detail[32*4+3] <= 119);
+    assert(!csb_v22_sword_textures(palette, color, detail, 1));
+    assert(csb_v22_sword_textures(palette, color, detail,
+                                   CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == (uint8_t)(palette[15][0]*255.0f/63.0f+0.5f));
+    assert(!csb_v22_key_build(front, 1, &n));
+    assert(csb_v22_key_build(front, capacity, &n) && n == 1260);
+    float key_left = 0, key_right = 0, key_height = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        key_left = fminf(key_left, v[0]); key_right = fmaxf(key_right, v[0]);
+        key_height = fmaxf(key_height, v[1]);
+    }
+    assert(fabsf(key_left + 0.9f*7.9f/82.0f) < 0.00001f);
+    assert(fabsf(key_right - 0.9f*6.7f/82.0f) < 0.00001f);
+    assert(fabsf(key_height - 0.9f/82.0f) < 0.00001f);
+    for (int gold = 0; gold <= 1; ++gold)
+        assert(csb_v22_key_textures(gold, palette, color, detail,
+                                    CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_key_textures(2, palette, color, detail,
+                                 CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_waterskin_build(front, 1, &n));
+    assert(csb_v22_waterskin_build(front, capacity, &n) && n == 3576);
+    float skin_left = 0, skin_right = 0, skin_top = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        skin_left = fminf(skin_left, v[0]); skin_right = fmaxf(skin_right, v[0]);
+        skin_top = fmaxf(skin_top, v[1]);
+    }
+    assert(fabsf(skin_left + 0.9f*19.45f/82.0f) < 0.0001f);
+    assert(fabsf(skin_right - 0.9f*19.45f/82.0f) < 0.0001f);
+    assert(fabsf(skin_top - 0.9f*8.0f/82.0f) < 0.0001f);
+    assert(csb_v22_waterskin_textures(palette, color, detail,
+                                      CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_amulet_build(front, 1, &n));
+    assert(csb_v22_amulet_build(front, capacity, &n) && n == 5520);
+    int gold_vertices = 0, gem_vertices = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        gold_vertices += v[3] == 0.25f;
+        gem_vertices += v[3] == 0.75f;
+        assert(v[1] >= 0);
+    }
+    assert(gold_vertices == 4608 && gem_vertices == 912);
+    assert(csb_v22_amulet_textures(palette, color, detail,
+                                    CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_wooden_shield_build(front, 1, &n));
+    assert(csb_v22_wooden_shield_build(front, capacity, &n) && n == 3132);
+    float shield_x = 0, shield_z = 0;
+    unsigned shield_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        shield_bands |= 1u << (unsigned)(v[3]*4);
+        shield_x = fmaxf(shield_x, fabsf(v[0]));
+        shield_z = fmaxf(shield_z, fabsf(v[2]));
+    }
+    assert(shield_bands == 7u);
+    assert(shield_x > 0.35f && shield_z > 0.28f);
+    assert(!csb_v22_wooden_shield_textures(palette, color, detail, 1));
+    assert(csb_v22_wooden_shield_textures(palette, color, detail,
+                                         CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_iron_helmet_build(front, 1, &n));
+    assert(csb_v22_iron_helmet_build(front, capacity, &n) && n == 2844);
+    unsigned helmet_bands = 0;
+    float helmet_height = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        helmet_bands |= 1u << (unsigned)(v[3]*4);
+        helmet_height = fmaxf(helmet_height, v[1]);
+    }
+    assert(helmet_bands == 7u && helmet_height > 0.21f && helmet_height < 0.25f);
+    assert(!csb_v22_iron_helmet_textures(palette, color, detail, 1));
+    assert(csb_v22_iron_helmet_textures(palette, color, detail,
+                                        CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_boots_build(front, 1, &n));
+    assert(csb_v22_boots_build(front, capacity, &n) && n == 2592);
+    unsigned boots_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] >= 0);
+        boots_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(boots_bands == 7u);
+    palette[12][0] = palette[12][1] = palette[12][2] = 18;
+    palette[5][0] = 36; palette[5][1] = 18;
+    palette[10][0] = 54; palette[10][1] = 36; palette[10][2] = 27;
+    assert(!csb_v22_boots_textures(palette, -1, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(csb_v22_boots_textures(palette, 0, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    assert(csb_v22_boots_textures(palette, 1, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    assert(!csb_v22_mail_aketon_build(front, 1, &n));
+    assert(csb_v22_mail_aketon_build(front, capacity, &n) && n == 1500);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+    }
+    assert(!csb_v22_mail_aketon_textures(palette, color, detail, 1));
+    assert(csb_v22_mail_aketon_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    unsigned varied_normals = 0;
+    for (int i = 0; i < CSB_V22_CHEST_TEXTURE_BYTES; i += 4)
+        varied_normals += detail[i] != 128 || detail[i+1] != 128;
+    assert(varied_normals > 1000);
+    assert(!csb_v22_plate_cuirass_build(front, 1, &n));
+    assert(csb_v22_plate_cuirass_build(front, capacity, &n) && n > 3000 && n <= 6144);
+    unsigned plate_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        plate_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(plate_bands == 3u);
+    assert(!csb_v22_plate_cuirass_textures(palette, color, detail, 1));
+    assert(csb_v22_plate_cuirass_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_plate_gauntlets_build(front, 1, &n));
+    assert(csb_v22_plate_gauntlets_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned gauntlet_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        gauntlet_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(gauntlet_bands == 3u);
+    assert(!csb_v22_plate_gauntlets_textures(palette, color, detail, 1));
+    assert(csb_v22_plate_gauntlets_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_plate_greaves_build(front, 1, &n));
+    assert(csb_v22_plate_greaves_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned greave_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        greave_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(greave_bands == 3u);
+    assert(!csb_v22_plate_greaves_textures(palette, color, detail, 1));
+    assert(csb_v22_plate_greaves_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_leather_jerkin_build(front, 1, &n));
+    assert(csb_v22_leather_jerkin_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned jerkin_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        jerkin_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(jerkin_bands == 3u);
+    assert(!csb_v22_leather_jerkin_textures(palette, color, detail, 1));
+    assert(csb_v22_leather_jerkin_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    palette[6][0] = 0; palette[6][1] = 36; palette[6][2] = 0;
+    palette[7][0] = 0; palette[7][1] = 54; palette[7][2] = 0;
+    assert(!csb_v22_elven_doublet_textures(palette, color, detail, 1));
+    assert(csb_v22_elven_doublet_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    assert(color[1] > color[0] && color[1] > color[2]);
+    assert(!csb_v22_woven_robe_build(front, 1, &n));
+    assert(csb_v22_woven_robe_build(front, capacity, &n) && n > 1000 && n <= 6144);
+    unsigned robe_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        robe_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(robe_bands == 3u);
+    assert(!csb_v22_woven_robe_textures(palette, color, detail, 1));
+    assert(csb_v22_woven_robe_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    palette[14][0] = 0; palette[14][1] = 0; palette[14][2] = 63;
+    palette[4][0] = 0; palette[4][1] = 54; palette[4][2] = 54;
+    assert(!csb_v22_blue_robe_textures(palette, color, detail, 1));
+    assert(csb_v22_blue_robe_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    assert(color[2] > color[0] && color[2] > color[1]);
+    assert(!csb_v22_closed_helmet_build(front, 1, &n));
+    assert(csb_v22_closed_helmet_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned closed_helmet_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        closed_helmet_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(closed_helmet_bands == 7u);
+    assert(!csb_v22_closed_helmet_textures(palette, color, detail, 1));
+    assert(csb_v22_closed_helmet_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_jeweled_crown_build(front, 1, &n));
+    assert(csb_v22_jeweled_crown_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned jeweled_crown_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        jeweled_crown_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(jeweled_crown_bands == 7u);
+    assert(!csb_v22_jeweled_crown_textures(palette, color, detail, 1));
+    assert(csb_v22_jeweled_crown_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    {
+        float prior = csb_v22_torch_flicker(0, 0x1400u);
+        int variations = 0, independent = 0;
+        for (uint32_t tick = 1; tick < 1000; ++tick) {
+            float value = csb_v22_torch_flicker(tick, 0x1400u);
+            assert(value >= 0.86f && value <= 1.12f);
+            assert(fabsf(value-prior) < 0.13f);
+            assert(value == csb_v22_torch_flicker(tick, 0x1400u));
+            variations += fabsf(value-prior) > 0.001f;
+            independent += value != csb_v22_torch_flicker(tick, 0x1401u);
+            prior = value;
+        }
+        assert(variations > 100 && independent > 900);
+        assert(isfinite(csb_v22_torch_flicker(UINT32_MAX, UINT16_MAX)));
+    }
+    assert(!csb_v22_torch_build(front, 1, &n));
+    assert(csb_v22_torch_build(front, capacity, &n) && n > 0);
+    int unlit_count = n;
+    for (int i = 0; i < n; ++i) assert(front[i*8+3] < 0.5f);
+    assert(csb_v22_torch_lit_build(front, capacity, &n) && n > unlit_count);
+    unsigned torch_bands = 0;
+    for (int i = 0; i < n; ++i) torch_bands |= 1u << (unsigned)(front[i*8+3]*4);
+    assert(torch_bands == 7u);
+    memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+    assert(csb_v22_torch_animate(mirror, n, 37, 0x1400u));
+    int flame_vertices_changed = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *a = front+i*8, *b = mirror+i*8;
+        if (a[3] < 0.5f) assert(memcmp(a, b, 8u*sizeof(float)) == 0);
+        else {
+            flame_vertices_changed += memcmp(a, b, 3u*sizeof(float)) != 0;
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    assert(flame_vertices_changed > 0);
+    assert(!csb_v22_torch_animate(front, unlit_count, 0, 0));
+    float flame_center[3];
+    csb_v22_torch_flame_center(flame_center);
+    assert(flame_center[0] > 22.0f*0.9f/82.0f &&
+           flame_center[0] < 32.1f*0.9f/82.0f);
+    assert(fabsf(flame_center[1] - 2.4f*0.9f/82.0f) < 0.0001f);
+    assert(fabsf(flame_center[2]) < 0.0001f);
+    assert(!csb_v22_torch_textures(palette, color, detail, 1));
+    assert(csb_v22_torch_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_firestaff_build(front, 1, &n));
+    assert(csb_v22_firestaff_build(front, capacity, &n) && n == 3000);
+    unsigned firestaff_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        assert(isfinite(v[0]) && isfinite(v[1]) && isfinite(v[2]));
+        firestaff_bands |= 1u << (unsigned)(v[3]*4);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.001f);
+    }
+    assert(firestaff_bands == 7u);
+    assert(!csb_v22_firestaff_textures(palette, color, detail, 1));
+    assert(csb_v22_firestaff_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_compass_build(front, 1, &n));
+    assert(csb_v22_compass_build(front, capacity, &n) && n == 3072);
+    unsigned compass_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        assert(isfinite(v[0]) && isfinite(v[1]) && isfinite(v[2]));
+        compass_bands |= 1u << (unsigned)(v[3]*4);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.001f);
+    }
+    assert(compass_bands == 7u);
+    assert(!csb_v22_compass_textures(palette, color, detail, 1));
+    assert(csb_v22_compass_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_boulder_build(front, 1, &n));
+    assert(csb_v22_boulder_build(front, capacity, &n) && n == 480);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        assert(isfinite(v[0]) && isfinite(v[1]) && isfinite(v[2]));
+        assert(v[1] >= 0 && v[3] >= 0 && v[3] < 0.25f);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.001f);
+    }
+    assert(!csb_v22_boulder_textures(palette, color, detail, 1));
+    assert(csb_v22_boulder_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] > 180 && detail[3] < 240);
+    assert(!csb_v22_golden_halter_build(front, 1, &n));
+    assert(csb_v22_golden_halter_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned golden_halter_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        golden_halter_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(golden_halter_bands == 7u);
+    assert(!csb_v22_golden_halter_textures(palette, color, detail, 1));
+    assert(csb_v22_golden_halter_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_leather_sandals_build(front, 1, &n));
+    assert(csb_v22_leather_sandals_build(front, capacity, &n) && n > 1000 && n <= 6144);
+    unsigned leather_sandals_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        leather_sandals_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(leather_sandals_bands == 7u);
+    assert(!csb_v22_leather_sandals_textures(palette, color, detail, 1));
+    assert(csb_v22_leather_sandals_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_upright_boots_build(front, 1, &n));
+    assert(csb_v22_upright_boots_build(front, capacity, &n) && n > 1000 && n <= 6144);
+    unsigned upright_boots_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        upright_boots_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(upright_boots_bands == 7u);
+    assert(!csb_v22_upright_boots_textures(2, palette, color, detail, 1));
+    assert(csb_v22_upright_boots_textures(0, palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    assert(csb_v22_upright_boots_textures(1, palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    free(front); free(mirror); free(color); free(detail);
+    puts("CSB shared item geometry, mirror and palette passed");
+    return 0;
+}

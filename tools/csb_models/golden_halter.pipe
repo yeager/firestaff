@@ -1,0 +1,15 @@
+# F31 G0209 G583, jeweled halter, 55 by 17 native pixels.
+# Two raised settings hang from a fine linked chain.
+def setting(s) = torus(3.7,0.65,segs=16,rings=6) | scale(1,0.8,1)
+    | move(s*6+4,s*1.1,1.3)
+def chain(s) = tube([(-27,s*1,0.5),(-22,s*4.8,0.7),(-14,s*6.7,0.9),
+                     (-5,s*5.2,1.0),(s*6+4,s*1.1,1.2)],0.55,segs=5)
+def link(i) = torus(0.95,0.28,segs=8,rings=4) | scale(1,0.65,1)
+    | move(-25+i*1.8,3.8+1.6*sin(i*pi/7),0.9)
+gold = join([setting(s) for s in (-1,1)], [chain(s) for s in (-1,1)],
+            [link(i) for i in range(8)]) | mat("gold",color="#c5a14a",metallic=0.8)
+def bezel(s) = torus(3.1,0.4,segs=16,rings=5) | scale(1,0.8,1)
+    | move(s*6+4,s*1.1,2.0)
+trim = join([bezel(s) for s in (-1,1)]) | mat("trim",color="#e2be69",metallic=0.85)
+def gem(s) = icosphere(1,0) | scale(3.0,2.3,1.8) | move(s*6+4,s*1.1,2.0)
+ruby = join([gem(s) for s in (-1,1)]) | mat("ruby",color="#c92718")

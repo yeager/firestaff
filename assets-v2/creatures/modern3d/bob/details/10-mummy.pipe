@@ -1,0 +1,13 @@
+# G613 to G616, sagittal joint guides in Bob Z-up space.
+# Positive reach runs along -Y. Reflect the same rig across the chest.
+s = 0
+hit = 0
+def joint(reach,h) = icosphere(0.007,0) | move(0,-reach,h)
+shoulder = joint(-0.035,1.345)
+bind_elbow = joint(-0.043,1.102)
+bind_wrist = joint(0.120,0.858)
+elbow = joint(0.068+0.127*hit,1.125+0.300*hit)
+wrist = joint(0.357+0.003*hit,1.073+0.594*hit)
+# Hold a split stance and lean forward above the shoulder.
+ankle = joint(0.091,0.083)
+crown = joint(0.073,1.784)

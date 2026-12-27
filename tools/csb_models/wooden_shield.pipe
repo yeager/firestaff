@@ -1,0 +1,18 @@
+# F31 G0209 graphic 509, C06 Wooden Shield. Native-pixel coordinates.
+# The shallow oval is interpreted as a round wooden shield seen on the floor.
+_base = cone(1,1,1,segs=32) | scale(33,26,2) | move(0,0,1)
+def edge_y(x) = 25*sqrt(max(0,1-(x/32.5)**2))
+def plank_x(i,j) = -32.3 + i*(64.6/7) + 0.15 + j*(64.6/7-0.3)/4
+def plank(i) = extrude2d(
+    [(plank_x(i,j),edge_y(plank_x(i,j))) for j in range(5)] +
+    [(plank_x(i,j),-edge_y(plank_x(i,j))) for j in range(4,-1,-1)],
+    1.8,2.4)
+wood = join(_base, [plank(i) for i in range(7)])
+    | mat("wood", color="#76533a")
+rim = torus(1,0.045,segs=32,rings=6) | scale(33.5,26.5,33.5)
+    | move(0,0,2.0) | mat("rim",color="#77777b",metallic=0.85)
+def stud(i) = icosphere(1,0) | scale(1.0,1.0,0.65)
+    | move(31*cos(2*pi*i/12),24*sin(2*pi*i/12),3.1)
+handle = join(tube([(-9,0,2.5),(-7,0,5),(7,0,5),(9,0,2.5)],1,segs=6),
+              [stud(i) for i in range(12)])
+    | mat("iron",color="#55555a",metallic=0.8)

@@ -37,6 +37,10 @@ int dm1_v2_boot_startup_prepare_pc34(
     int m12_presentation_mode,
     DM1_V2_BootStartupReceipt_PC34 *out_receipt);
 
+int dm1_v2_boot_startup_prepare_source_pc34(
+    const char *game_id, const char *data_dir, int m12_presentation_mode,
+    const char *verified_graphics_md5, DM1_V2_BootStartupReceipt_PC34 *out_receipt);
+
 const char *dm1_v2_boot_source_evidence_pc34(void);
 
 #ifdef __cplusplus

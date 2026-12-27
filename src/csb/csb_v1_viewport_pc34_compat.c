@@ -111,6 +111,49 @@ int csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
     return 1;
 }
 
+/* F31 C696 C702..C717 position native wall bitmaps in the viewport.
+ * Unlike the PC34 frames these bitmaps have their own projected widths. */
+const DM1_WallFrame *csb_v1_fmtowns_wall_frame_pc34(DM1_ViewSquareIndex square)
+{
+    static const DM1_WallFrame frames[] = {
+        {77,146,25,73,70,49,0,0}, /* D3C, C704, M107 */
+        {7,89,25,73,83,49,0,0},   /* D3L, C705, M106 */
+        {134,216,25,73,83,49,0,0},/* D3R, C706, M105 */
+        {59,164,19,92,106,74,0,0}, /* D2C, C709, M102 */
+        {0,77,19,92,78,74,0,0},    /* D2L, C710, M101 */
+        {146,223,19,92,78,74,0,0}, /* D2R, C711, M100 */
+        {32,191,9,119,160,111,0,0},/* D1C, C712, M97 */
+        {0,59,9,119,60,111,0,0},   /* D1L, C713, M96 */
+        {164,223,9,119,60,111,0,0},/* D1R, C714, M95 */
+        {0,223,0,135,0,0,0,0},     /* D0C has no wall bitmap */
+        {0,32,0,135,33,136,0,0},   /* D0L, C716, M94 */
+        {191,223,0,135,33,136,0,0},/* D0R, C717, M93 */
+        {0,43,25,73,44,49,0,0},    /* D3L2, C702, M104 */
+        {180,223,25,73,44,49,0,0}, /* D3R2, C703, M103 */
+        {0,7,24,75,8,52,0,0},      /* D2L2, C707, M99 */
+        {216,223,24,75,8,52,0,0}   /* D2R2, C708, M98 */
+    };
+    switch ((int)square) {
+    case DM1_VIEW_SQUARE_D3C: return &frames[0];
+    case DM1_VIEW_SQUARE_D3L: return &frames[1];
+    case DM1_VIEW_SQUARE_D3R: return &frames[2];
+    case DM1_VIEW_SQUARE_D2C: return &frames[3];
+    case DM1_VIEW_SQUARE_D2L: return &frames[4];
+    case DM1_VIEW_SQUARE_D2R: return &frames[5];
+    case DM1_VIEW_SQUARE_D1C: return &frames[6];
+    case DM1_VIEW_SQUARE_D1L: return &frames[7];
+    case DM1_VIEW_SQUARE_D1R: return &frames[8];
+    case DM1_VIEW_SQUARE_D0C: return &frames[9];
+    case DM1_VIEW_SQUARE_D0L: return &frames[10];
+    case DM1_VIEW_SQUARE_D0R: return &frames[11];
+    case DM1_VIEW_SQUARE_D3L2: return &frames[12];
+    case DM1_VIEW_SQUARE_D3R2: return &frames[13];
+    case DM1_VIEW_SQUARE_D2L2: return &frames[14];
+    case DM1_VIEW_SQUARE_D2R2: return &frames[15];
+    default: return NULL;
+    }
+}
+
 /* F31 C696 C2000..C2008 anchors in the temporary door bitmap.
  * CDATA and CJDATA share these records. F0109 uses C09 as transparent;
  * F0675 scales native IMG2 pixels before F0791 places them. */
@@ -7592,7 +7635,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     if (cfg->runtime_profile &&
         (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
          cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA))
+    {
         vp.fmtowns_background_parity = true;
+        vp.wall_frame_callback = csb_v1_fmtowns_wall_frame_pc34;
+    }
     vp.csb_native_door_floor_ornaments = true;
     vp.csb_native_wall_front_ornaments = true;
     vp.graphic_provider_callback = cfg->graphic_provider_callback;

@@ -1,0 +1,12 @@
+# G571 coiled rope. Three twisted strands follow a shallow oval spiral.
+# Bob uses Z-up coordinates. The native source is 32 by 15 pixels.
+def radius(t) = 2.4+4.8*t
+def angle(t) = 4.5*pi*t
+def twist(t,k) = 36*pi*t+2*pi*k/3
+def cx(t,k) = (radius(t)+0.29*cos(twist(t,k)))*cos(angle(t))
+def cy(t,k) = (0.72*radius(t)+0.29*cos(twist(t,k)))*sin(angle(t))
+def cz(t,k) = 0.53+0.29*sin(twist(t,k))
+def strand(k) = tube([(cx(i/144,k),cy(i/144,k),cz(i/144,k)) for i in range(145)],0.235,segs=6)
+strand_a = strand(0) | mat("strand_a",color="#a97838",roughness=0.82)
+strand_b = strand(1) | mat("strand_b",color="#95612c",roughness=0.87)
+strand_c = strand(2) | mat("strand_c",color="#b88b4d",roughness=0.80)

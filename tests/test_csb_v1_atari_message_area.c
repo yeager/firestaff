@@ -94,8 +94,21 @@ int main(void)
     assert(a.scrolling_lines == 3 && a.screen[26][0] == 9);
     csb_atari_message_init(&a);
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
+    before = a;
     assert(csb_atari_message_print(&a, font, sizeof(font), "\nB", 7, 20));
     assert(a.prepaid_vblanks == 7 && a.scrolling_lines == 0 && !a.scroll_pending);
+    /* F0045's synchronous wait keeps the source screen moving while F0047
+     * prepares the next row. Host VBlanks display those seven rasters in
+     * order without changing the already-computed logical end state. */
+    assert(!memcmp(csb_atari_message_presented(&a), before.screen,
+                   sizeof(before.screen)));
+    for (int i = 0; i < 7; ++i) {
+        csb_atari_message_vblank(&before);
+        csb_atari_message_vblank(&a);
+        assert(!memcmp(csb_atari_message_presented(&a), before.screen,
+                       sizeof(before.screen)));
+    }
+    assert(a.prepaid_vblanks == 0);
     /* F0304's separate F0047 calls matter because F0046 waits at
      * fragment boundaries. Compare the helper with the source sequence. */
     csb_atari_message_init(&a);
@@ -107,6 +120,17 @@ int main(void)
     assert(csb_atari_message_print(&before, font, sizeof(font), "PRIEST", 11, 42));
     assert(csb_atari_message_print(&before, font, sizeof(font), " LEVEL!", 11, 42));
     assert(!memcmp(&a, &before, sizeof(a)));
+    /* A burst longer than the bounded presentation cache still reaches
+     * the source-logical result after every prepaid VBlank is consumed. */
+    csb_atari_message_init(&a);
+    for (int i = 0; i < 9; ++i)
+        assert(csb_atari_message_print(&a, font, sizeof(font), "\nA", 9, 20));
+    assert(a.prepaid_vblanks == 56u);
+    assert(a.pending_count == CSB_ATARI_MESSAGE_PRESENTATION_FRAMES);
+    for (int i = 0; i < 56; ++i) csb_atari_message_vblank(&a);
+    assert(a.prepaid_vblanks == 0u);
+    assert(!memcmp(csb_atari_message_presented(&a), a.screen,
+                   sizeof(a.screen)));
     puts("CSB Atari C015 source-order tests passed");
     return 0;
 }

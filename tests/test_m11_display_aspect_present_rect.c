@@ -2,6 +2,7 @@
 #include "touch_click_zone_matrix_pc34_compat.h"
 
 #include <SDL3/SDL.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,6 +69,161 @@ static void check_fill_window_mapping(void) {
     CHECK(M11_Render_MapPointToFillWindowFramebuffer(-1, 0, 1512, 982,
                                                       1920, 1080,
                                                       &fbX, &fbY) == 0);
+}
+
+static void check_modern_ultrawide_policy(void)
+{
+    int aspect, scale, integer, x, y, w, h, fx, fy;
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_32_9,
+        M11_SCALE_2X, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_CONTENT);
+    CHECK(scale == M11_SCALE_FIT && integer == 0);
+    /* 4K and 32:9 desktop sizes, including a 2x logical window. */
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 2160, 3840, 2160, 1280, 800, scale, integer, aspect,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 192 && y == 0 && w == 3456 && h == 2160);
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 1080, 7680, 2160, 1280, 800, scale, integer, aspect,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 2112 && y == 0 && w == 3456 && h == 2160);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        1056, 0, 3840, 1080, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 1);
+    CHECK(fx == 0 && fy == 0);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        2783, 1079, 3840, 1080, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 1);
+    CHECK(fx == 1279 && fy == 799);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        1055, 0, 3840, 1080, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 0);
+    /* Original mode and other user selections retain their existing policy. */
+    M11_Render_ResolvePresentationPolicy(0, M11_DISPLAY_ASPECT_32_9,
+        M11_SCALE_2X, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_32_9 && scale == M11_SCALE_2X && integer == 1);
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_16_9,
+        M11_SCALE_FIT, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_16_9 && scale == M11_SCALE_FIT && integer == 1);
+}
+
+static void check_rgba_canvas_ownership(void)
+{
+    static unsigned char large[800 * 500 * 4];
+    unsigned char external[] = {200, 80, 31, 99};
+    const unsigned char bright[] = {255, 120, 46, 99};
+    const unsigned char dim[] = {100, 40, 15, 99};
+    const unsigned char* last;
+    unsigned char* canvas;
+    int w, h;
+
+    CHECK(!M11_Render_AcquireRGBA(1, 1));
+    CHECK(M11_Render_Init(800, 500, M11_SCALE_FIT) == M11_RENDER_OK);
+    if (!M11_Render_GetWindow()) return;
+    CHECK(!M11_Render_AcquireRGBA(0, 1));
+    CHECK(!M11_Render_AcquireRGBA(INT_MAX, 1));
+
+    /* A smaller acquired buffer can replace the large canvas while SDL
+     * reuses the same texture. Grow the CPU buffer for the next upload. */
+    CHECK(M11_Render_PresentRGBA(large, 800, 500) == M11_RENDER_OK);
+    canvas = M11_Render_AcquireRGBA(1, 1);
+    CHECK(canvas != NULL);
+    if (!canvas) goto done;
+    memcpy(canvas, external, 4);
+    CHECK(M11_Render_PresentRGBA(canvas, 1, 1) == M11_RENDER_OK);
+    large[sizeof(large) - 1] = 123;
+    CHECK(M11_Render_PresentRGBA(large, 800, 500) == M11_RENDER_OK);
+    last = M11_Render_GetPresentedRGBA(&w, &h);
+    CHECK(last && w == 800 && h == 500 && !memcmp(last, large, sizeof(large)));
+
+    /* A caller-owned frame stays intact. A partially written frame never
+     * becomes visible to screenshot readers, even on a failed resize. */
+    CHECK(M11_Render_SetGlobalBrightness(150) == M11_RENDER_OK);
+    CHECK(M11_Render_PresentRGBA(external, 1, 1) == M11_RENDER_OK);
+    last = M11_Render_GetPresentedRGBA(&w, &h);
+    CHECK(last && last != external && w == 1 && h == 1);
+    CHECK(last && !memcmp(last, bright, 4) && external[0] == 200);
+    canvas = M11_Render_AcquireRGBA(800, 500);
+    CHECK(canvas && canvas != last);
+    if (!canvas) goto done;
+    memset(canvas, 34, sizeof(large));
+    CHECK(M11_Render_PresentRGBA(canvas, 801, 500) == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(last && last == M11_Render_GetPresentedRGBA(&w, &h) && !memcmp(last, bright, 4));
+    CHECK(w == 1 && h == 1);
+    CHECK(M11_Render_SetGlobalBrightness(100) == M11_RENDER_OK);
+    CHECK(M11_Render_PresentRGBA(large, 800, 500) == M11_RENDER_OK);
+    CHECK(M11_Render_PresentRGBA(canvas, 800, 500) == M11_RENDER_ERR_INVALID_ARG);
+
+    /* A successful acquisition becomes the screenshot itself. Brightness
+     * applies once to RGB, including on an immediate screenshot replay. */
+    CHECK(M11_Render_SetGlobalBrightness(50) == M11_RENDER_OK);
+    canvas = M11_Render_AcquireRGBA(1, 1);
+    CHECK(canvas != NULL);
+    if (!canvas) goto done;
+    memcpy(canvas, external, 4);
+    CHECK(M11_Render_PresentRGBA(canvas, 1, 1) == M11_RENDER_OK);
+    last = M11_Render_GetPresentedRGBA(&w, &h);
+    CHECK(last && last == canvas && w == 1 && h == 1 && !memcmp(last, dim, 4));
+    CHECK(M11_Render_PresentRGBA(last, 2, 1) == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_PresentRGBA(last, 1, 1) == M11_RENDER_OK);
+    CHECK(last && !memcmp(last, dim, 4));
+
+    CHECK(M11_Render_SetGlobalBrightness(100) == M11_RENDER_OK);
+    M11_Render_DiscardPresentationTexture();
+    canvas = M11_Render_AcquireRGBA(800, 500);
+    CHECK(canvas && canvas != last);
+    if (!canvas) goto done;
+    memset(canvas, 75, sizeof(large));
+    CHECK(M11_Render_PresentRGBA(canvas, 800, 500) == M11_RENDER_OK);
+    CHECK(M11_Render_GetPresentedRGBA(&w, &h) == canvas && w == 800 && h == 500);
+    CHECK(canvas[sizeof(large) - 1] == 75);
+    CHECK(M11_Render_AcquireRGBA(800, 500) == last);
+    M11_Render_SetModernPresentationActive(1);
+    CHECK(M11_Render_PresentIndexed(M11_Render_GetFramebuffer(), 320, 200) == M11_RENDER_OK);
+    CHECK(M11_Render_GetPresentedRGBA(&w, &h) && w == 320 && h == 200);
+done:
+    M11_Render_Shutdown();
+    CHECK(!M11_Render_AcquireRGBA(1, 1));
+}
+
+static void check_modern_active_mapping(void)
+{
+    static unsigned char canvas[1280 * 800 * 4];
+    int ww, wh, dw, dh, x, y, w, h, ax, ay, aw, ah, fx, fy;
+    CHECK(M11_Render_Init(900, 650, M11_SCALE_FIT) == M11_RENDER_OK);
+    if (!M11_Render_HasHostPresentationWindow() && !M11_Render_GetWindow()) return;
+    CHECK(M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9) == M11_RENDER_OK);
+    M11_Render_SetModernPresentationActive(1);
+    M11_Render_SetDm1ModernCanvasFit(1);
+    CHECK(M11_Render_PresentRGBA(canvas, 1280, 800) == M11_RENDER_OK);
+    CHECK(M11_Render_GetWindowAndDrawableSize(&ww, &wh, &dw, &dh));
+    CHECK(M11_Render_GetPresentRect(&x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(M11_Render_ComputeActivePresentationRect(
+        ww, wh, dw, dh, 1280, 800, &ax, &ay, &aw, &ah) == M11_RENDER_OK);
+    CHECK(x == ax && y == ay && w == aw && h == ah);
+    CHECK(M11_Render_GetDisplayAspectMode() == M11_DISPLAY_ASPECT_32_9);
+    CHECK(M11_Render_MapWindowToFramebuffer(ww / 2, wh / 2, &fx, &fy));
+    CHECK(fx >= 639 && fx <= 640 && fy >= 399 && fy <= 400);
+    M11_Render_SetModernPresentationActive(0);
+    M11_Render_SetDm1ModernCanvasFit(0);
+    CHECK(M11_Render_GetDisplayAspectMode() == M11_DISPLAY_ASPECT_32_9);
+    M11_Render_Shutdown();
+}
+
+static void check_ultrawide_startup_progress_fit(void) {
+    int x = -1, y = -1, w = -1, h = -1;
+    /* The intro (480x270) and modern scan (1920x1080) both have a 16:9
+     * source aspect. Their progress bars must not double in width at 32:9. */
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 1080, 3840, 1080, 480, 270,
+        M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 960 && y == 0 && w == 1920 && h == 1080);
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 1080, 3840, 1080, 1920, 1080,
+        M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 960 && y == 0 && w == 1920 && h == 1080);
 }
 
 static void check_map_edges(int windowW,
@@ -1836,6 +1992,10 @@ int main(void) {
     check_scaled_dm1_command(264, 126, 3, 70);
     check_scaled_letterbox_rejection();
     check_fill_window_mapping();
+    check_ultrawide_startup_progress_fit();
+    check_modern_ultrawide_policy();
+    check_rgba_canvas_ownership();
+    check_modern_active_mapping();
     /* Per-game 16:10 and ultrawide preferences fit inside the output rather
      * than deforming the 320x200 source frame. */
     check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_16_10,

@@ -15,8 +15,8 @@ when its architecture or reference material is relevant to the task.
 - Read game archives into bounded memory, without extracting or caching
   game data to disk at runtime. Discover editions by hashes and block launch
   when required data is missing.
-- Keep secrets, credentials, user game media and BIOS images out of Git and
-  external uploads. Run Gitleaks with redacted output before commit/push.
+- Keep secrets, credentials, user game media and BIOS images out of Git.
+  External uploads of individual game reference images to Tripo are authorized. Run Gitleaks with redacted output before commit/push.
 - Never use /tmp. Use a task-specific build directory or /dev/shm. Limit local
   builds to -j1 and tests to -j2. Preserve unrelated work and processes.
 - Use the dedicated `trv2` build host for full builds, sanitizer builds,
@@ -35,6 +35,27 @@ RAR archives, including RAR-based self-extracting installers, are outside the
 current task scope. Do not add RAR decoding, dependencies or RAR validation
 work. RAR support is not a DM1 completion or release prerequisite. Continue
 original-media verification through supported containers or loose files.
+
+## 3D authoring
+
+Use Tripo Studio for 3D monster and object modeling. Use GPT-6.3 Astra
+for modeling review and Bob (https://github.com/Bndrwe/bob) for local
+geometry editing and validation. Keep editable sources and verify exports
+before integrating them. Report unavailable tools or unfinished exports.
+Spend at most 90 Tripo credits per asset, including paid edits. Check the
+displayed price before submitting a paid operation.
+Use the detailed sculpted models near the bottom of the user's Tripo Assets
+library, including the Giggler goblin and Wizard Eye, as the visual quality
+reference. Preserve the original game's silhouette and palette while adding
+modeled surface detail and physically based materials. Pixel relief and
+low-poly studies alone do not meet that visual target.
+Before generating an asset, check the other games' existing models for a
+matching creature or object. Reuse a suitable existing model when its source
+identity and appearance agree. Author and modify assets only for the game
+assigned to the current agent.
+Individual reference images may be uploaded to Tripo with the user’s
+authorization. Keep archives, BIOS files and credentials local. Runtime projection and rendering
+code may consume the authored geometry.
 
 ## Source fidelity
 

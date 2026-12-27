@@ -1,0 +1,11 @@
+# G577 Magnifier. A round blue lens and silver frame rest on the floor,
+# with the handle reaching down and left in the original 17 by 9 view.
+_rim = torus(4.05,0.64,segs=32,rings=12) | scale(1,1,1.4) | move(0,0,0.896)
+_grip = tube([(-3.85,0,0.91),(-5.4,0,0.91),(-14.65,0,0.91),(-15.35,0,0.91)],
+              [0.87,0.66,0.91,0.78],segs=12)
+_ferrule = torus(0.82,0.15,segs=12,rings=6) | scale(1,0.94,1)
+    | rotate(0,90,0) | move(-4.9,0,0.97)
+metal = join(_rim,_grip,_ferrule) | rotate(0,0,46) | move(3.35,3.2,0)
+    | mat("silver",color="#9299a8",metallic=0.82,roughness=0.23)
+lens = icosphere(1,2) | scale(3.88,3.88,1.54) | move(3.35,3.2,1.61)
+    | mat("lens",color="#123297",roughness=0.14)

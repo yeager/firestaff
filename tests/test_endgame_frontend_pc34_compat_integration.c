@@ -58,7 +58,7 @@ static int test_endgame_source_animation_schedule(void) {
         if (step.kind == ENDGAME_COMPAT_SOURCE_EVENT_RESTART_DELAY) restartDelay = step;
         if (step.kind == ENDGAME_COMPAT_SOURCE_EVENT_RESTART_WAIT) restartWait = step;
     }
-    if (theEnd.x != 120u || theEnd.y != 95u || theEnd.width != 80u || theEnd.height != 14u) ok = 0;
+    if (theEnd.x != 120u || theEnd.y != 93u || theEnd.width != 80u || theEnd.height != 14u) ok = 0;
     if (restartDelay.delayTicks != 300u) ok = 0;
     if (restartWait.vblankLoopCount != 900u) ok = 0;
     printf("endgameSourceAnimationScheduleInvariantOk=%d\n", ok);

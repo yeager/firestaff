@@ -1,21 +1,252 @@
-DM1 PC34 entrance now renders the isolated F0797 C255 map. A local
-original-media check verified repeatability and live cache and stream
-isolation. A matched original-frame comparison remains open.
+## Light shafts in Modern DM1
+
+Identify any source-supported daylight opening before binding directional
+shafts to a native map. Verify partial shadows from actual grates and
+mesh silhouettes. The sky aperture currently uses solid cells for both
+surface and volume shadows.
+
+## PC34 Vexirk groups
+
+Verify partial occlusion in D3R, nonzero positional aspect offsets and
+other groups sharing the frame. The map 8 tests cover a fully hidden
+right lane at (4,10,N) and an unobstructed pair at (7,16,N).
+Verify left-lane spells, a creature-cast D1R fireball, D2R combat,
+high-energy shots and an incoming D0C exclusion. Check other G0210
+aspects, interleaved or overlapping shots and native save timelines. Reproduce the map 8 fight in DOSBox-X.
+The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
+covers player casts at D0C through D3C and D1R through D3R.
+Check the movement lock after firing a bow or using a magic item.
+Check G523 throws in the left corridor and other thrown object aspects.
+Verify progressive ownership of the flying shirt. Verify odd-cell pile
+shifts for the near pickup targets and side lanes. Check the Hall
+corridor text and nearby mirror payload before admitting the 3D shirt.
+Review kinetic scaling for other materials and CSB.
+
+## Modern 32:9 side creatures
+
+Verify a left-side Mummy approach and attacks for both Mummies and
+Vexirks. Find a side view with overlapping robes. Map 8 covers wall
+occlusion of the pair and independent motion in separate silhouettes.
+Check other species and multiple Things against native movement.
+
+## Normal-resource campaign continuation
+
+The direct native stair route reaches map9 without collecting the Green Gem.
+Continue from that separate checkpoint and verify a complete campaign using
+ordinary inputs and finite resources. The gem-bearing route remains a
+distinct profile.
+
+## PC34 floor-object pixel alignment
+
+Check the C2500 object origin against COORD.C and F0791. The English
+[Hall sandals comparison](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
+still has a one-pixel placement offset and six D2C mask differences
+after registration. Verify the unclipped and clipped lanes independently.
+
+Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
+in left lanes and mixed groups. Check the squared toe on the D1R
+mask and the D1C contact 0.37 pixels past the bottom run without
+shifting the verified C2500 rectangle.
+
+## Modern 3D presentation
+
+The base dungeon viewport uses 896 × 544 rendering on GPU and CPU. Large
+drawables can use higher GPU scene targets with adaptive scaling. Source
+ownership still limits ornament outlines and unregistered objects retain
+source artwork. Verify full live visual parity and frame time on target
+GPUs, and continue authoring individual non-weapon item and ornament geometry.
+Check the G271 side projection and distant views of the wood-mounted
+ring against native movement before extending the full-size G272 model.
+The source-owned interface remains reconstructed from the original grid.
+
+Review ray bending and multiple glass layers. The current
+[flask path](docs/dm1/tripo-item-import.md#long-neck-flasks) handles
+one layer of same-pixel transmission for verified floor stacks.
+Check residual sprite shadows where a floor item is fully obscured,
+lacks a model or overlaps other items in a creature view.
+
+Extend the [live Couatl G626 bite](docs/dm1/modern_couatl_bite.md)
+checks to other formations and compare attack timing with retail.
+Both G624 mirror profiles admit the mesh in the verified map 4 poses.
+
+Check other creature types against the member-specific F0115
+direction, attack and flip rules. The [Oitu checks](docs/dm1/tripo-item-import.md#oitu-reflection)
+cover authenticated single Oitus on the party map.
+
+Review distant floor transitions during live walking and turns at
+high light levels. The map 11 still-frame and jitter checks cover
+the original G78 pattern beside the Boots of Speed.
+
+Extend the [G78/G79 walk](docs/dm1/modern_general_static_ownership.md#live-ceiling-transitions)
+to a torch-lit map with moving creatures and floor sensors. The current
+route covers the entrance and two turns in the Hall of Champions.
+Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
+at moving ornament edges and in encounters beyond the first Mummy.
+Check overlapping fields and a multi-member group inside a field.
+[Four Screamers](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
+cover a full group in the centre lane without a teleporter.
+[Side views](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
+cover three recorded draws in both lanes. Verify a D1R view with actual
+indexed creature draws.
+[Three Mummies](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
+cover a partially occupied centre formation and F0108 floor markings.
+[Two Screamers](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)
+cover a centre pair beside G268. Check lateral pairs, other creature
+types and attack poses separately.
+[Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
+cover one moving Ghost with a fully visible silhouette. Verify views
+where the fields or a foreground wall obstruct the actor.
+[Two map 7 Ghosts](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+cover lateral approaches and two single-member groups at one field.
+[The third Ghost](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
+covers clipping behind a nearer wall. Verify other occluders, including
+doors, before extending this path.
+The [portal 4 return](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
+covers two nested right-side fields. Verify a mirrored encounter with
+the same wall inscription checks.
+Review distant creature contacts in other corridors. The
+[first Mummy](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
+is the only verified case for projecting soles directly onto G78.
+At the [first grate](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting)
+the foreground averages 18 after burnout against 13 in PC34. Review
+the remaining brightness difference across more maps and moving lights.
+[Sidestepping the first Mummy](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
+covers both turns and a melee hit beside G542. Check other approach
+directions and near stair edges. G542 still uses the original weapon pixels.
+[Closing the grate](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
+covers one centred Mummy in D1C. Check multi-member groups, side doors,
+other door states and more C15 effects. The separate D0C pattern pass
+still needs its own ownership check.
+[Stepping into the doorway](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)
+covers four C2500 items and the G358 ornament behind the Mummy.
+Check the same view after picking up an item. The guard currently
+requires all four item draws. Verify other wall fixtures separately.
+
+Verify the Trolin’s G638 strike in live combat and compare its G864
+far profile with the original. The motion between source frames and
+the blue and violet skin pattern are artistic interpretations.
+
+Compare the Vexirk’s hood, hand motion and sparks at distance and
+check the G630 robe under other light levels. Map 8 LIGHT0 single
+casts are covered. Several map 8 views still use the original sprite
+fallback.
+
+Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
+animated rim at distance and compare the opaque spray with the original
+under several light levels.
+
+DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
+`ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.
+A local captured corridor raster equals Firestaff's isolated C255
+helper, but that does not verify the PC34 source path. The earlier direct
+loaded-map probe differed from newer emulator screenshots, but the actual
+startup route now matches the DOSBox-X viewport exactly at the first Hall
+frame and first right turn (0/30,464 differing pixels each). Remaining
+full-frame differences are confined to the original host cursor. The
+original binary party tuple, tick and command dispatch remain uninstrumented;
+see the first-turn audit.
 
 DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
-original-media presentation remains unverified.
+original-media presentation remains unverified. The available DOSBox-X
+entrance/first-turn/mirror captures contain no held bones; the existing
+FMTOWNS pixel test explicitly converts a native junk record into a
+temporary bones fixture because the startup dungeon has none. A PC34
+visual oracle needs a real champion death, generated bones, ordinary
+pickup and a matched original/Firestaff frame. No such bounded local
+capture route has been verified.
+The authenticated-media Vi altar test does pick up generated bones through
+ordinary pointer input, but its death is invoked by a controlled test probe;
+it is not a source-paid DOSBox-X death/pickup oracle. The first-monster test
+uses a large party shield to avoid death, so it also provides no held-bones
+capture.
 
-## Normal-resource PC34 Arena chest key and survival (2026-12-21)
+## Normal-resource PC34 map 3 after first Gold (2026-12-21)
 
-The source-paid map 6 food and REST route now carries the original map 7
-Solid Key and destroys Arena Door152, with all three alive at T33759
-(HP19/34/11). Continue from that verified endpoint to recover the Arena
-chest key and open the Solid lock. The current exploratory continuation dies
-near `(4,2)` at T33788 while seeking the chest key. Check nearby safe rest,
-finite original food and water, and public-input combat timing before
-claiming the later map 7 or map 8 route. The earlier paid Ghost118 death
-remains a separate verified checkpoint on the no-rest timing.
+Current main replay check (2026-12-22): a one-tick ordinary wait at the cleared
+map1 Screamer food stop passes the map2 Creature Cavern guard and second Gold
+checkpoint. A bounded native REST behind the Time Is Of The Essence switch
+then clears the live guard, crosses SET7, passes fourth Gold and its exit, and
+reaches map3 in two original-media replays. A public detour collects an
+original map1 Screamer Slice for the Time route meal and preserves the unique
+Apple through the map3 first-play check in two original-media replays. The
+original Apple meal now pays for a longer native rest; two full original-media
+replays pass Rockpile29, first Gold, Wasp25, and Teowand with Worm30/31 alive
+and Ghost32 retired. Waking from the Door59 rest at two-thirds IAIDO stamina
+passes the Axe input and map3 west-food checkpoint in two full original-media
+replays, with the original ration consumed and all three champions alive. The
+focused northwest profile now stops in the map3 prisoner east corridor at
+tick27420, `(3,3)`, HP32/40/32 after the source star-impact prisoner death.
+The longer normal-resource profile feeds the original prisoner ration to WUUF,
+passes its prior death point, and currently stops at tick30348, map3 `(0,4,N)`,
+HP30/37/48 when group36 closes the recovery exit. Shortening the native
+stamina wait or extending it by another pulse did not open a safe route.
+The older map8 six-plate receipts below remain historical route evidence, not
+a passing end-to-end regression on current main. Earlier map3 Teowand failures
+below were superseded by this current-main replay. See the
+focused profile and `docs/dm1/dm1_pc34_map2_guard_current_main_trace.md`.
+
+An earlier authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retained all
+three original champions and the unique Gold key. That earlier original-media
+Worm/Teowand continuation was blocked. A local per-edge diagnostic of
+the unchanged route recorded WUUF at 464/500 stamina before Worm preparation;
+the living-Worm lure repeatedly circles its four-square corridor, and WUUF
+reaches 0 stamina at T19878 near `(28,22)`. His HP falls from 33 to 0 by
+T19898 at `(30,23,E)` while the public movement gate waits. Food is -520,
+water 1778 and poison dose 0 at that endpoint. This proves an exhausted
+route and a failed normal-resource continuation, not the exact final damage
+source. Shorten the actual-input Worm lure or find original food/recovery
+before claiming Teowand or later-map parity. Rest attempts at `(16,24)` and
+`(16,20)` were interrupted by live groups; reallocating the original Cheese
+to WUUF made IAIDO unable to recover for the first-Gold approach. Those
+experiments were reverted.
+Another original-media trial used ordinary REST at `(23,21)` after the
+southern passage. A live group interrupted it after 16 ticks; WUUF's stamina
+rose only from 33 to 53, and the continuation still lost him before Teowand.
+Directly targeting `(17,27)` from the west entry or from `(12,30)` was also
+source-blocked by the current live group positions. These trial route edits
+were reverted.
+An opt-in original-media idle-lure trial for Worm30 reached the corridor at
+tick19657 instead of 19693, but spent 122 decisions waiting for the live
+group. CHANI had only 16 HP at `(9,24,E)` on tick19682, where the prepared
+antivenin step failed. The trial code was reverted; fewer movement inputs
+alone did not yield a safe continuation.
+An opt-in trial of the existing Worm combat controller also stopped at
+`(9,25,N)`, tick19519, HP40/59/31: no unoccupied source-passable path
+reached an adjacent attack square for Worm30. It made no Worm kill or food
+receipt. The trial code was reverted; combat needs a different real approach
+before it can replace the living lure.
+An opt-in shorter source-paid REST after first Gold woke at tick19249 with
+HP41/66/40 and food -485/84/-341 instead of the full-rest tick19361.
+It changed live Worm positions: the lure stopped on an all-vertex blocked
+frontier at `(9,26,N)`, tick19428, HP34/58/33. The shorter-rest trial was
+reverted; it needs a route that handles that actual occupancy.
+An opt-in source-paid attack trial against Worm31 reduced its first creature's
+HP from 155 to 98 over eleven attacks without a kill or food drop. The party
+reached the Ghost frontier at `(25,18,W)`, tick19825, HP42/11/33, but could
+not pay the required Des Ew cast. A one-attack variant reduced Worm31 to
+128 HP, then stopped at `(10,28,N)`, tick19441 because the current planner
+found neither a nearby Worm nor a valid Wasp frontier. Both trial edits were
+reverted. A useful combat route must preserve the later Ghost spell and
+handle the changed live occupancy; no food recovery was proved.
+
+## Normal-resource PC34 map 9 north side branch (2026-12-21)
+
+The source-paid original-media route opens Door97, carries the Lightning Bolt
+scroll, opens Doors122 and 132, triggers sensor252, and picks up the unique
+original chest after the native upper pit fall at `(9,7,N)`, T34558,
+HP9/18/13. Public chest input extracts its uniquely owned Green Gem; a
+public drop activates sensor253 and opens Door98. Twenty-four ordinary
+movement inputs reach the native stair and map9 `(12,0,S)`, T34615,
+HP9/19/13, with all three champions alive and the chest and Gem uniquely
+owned. This north landing is a side branch: the original corridor ends at
+`(12,3)` with a wall at `(12,4)`, and no live or terrain route reaches a
+map10 stair or floor food from the landing. Public reciprocal stair input
+returns to map8 `(10,4,N)`, T34617, HP9/19/13, with chest and Gem uniquely
+owned. Find a source-paid alternate stair or puzzle route toward map10.
+The focused replay uses 160 native REST ticks and finite original-flask Vi;
+no state refill or pose write is involved. Assisted route topology does not
+establish this normal-resource continuation beyond the north branch.
 
 ## Earlier normal-resource PC34 map 7 Ghost corridor (2026-12-21)
 
@@ -126,6 +357,10 @@ zero. Preserve the map 4 arrival as a verified milestone and find a
 source-paid route that keeps the party alive through the riddle and map 5.
 
 ## DM1 wall sensor visual verification
+
+The opt-in PC34 static owner page now excludes opaque F0107 wall-ornament
+pixels. Add the separate readable-inscription glyph mask before admitting
+those views; full multi-sensor viewport parity remains open.
 
 Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
@@ -641,13 +876,38 @@ require runtime verification before they can support campaign transitions.
 
 ## Approved Modern presentation target (2026-12-11)
 
+Validate the opt-in source luminance detail across additional maps, palettes,
+and overlapping objects before considering default admission. The current
+PC34 entrance, HoC and T447/T448 measurements cover a small set of poses.
+
 Implement the approved [DM1 Modern design](docs/design/DM1_MODERN_APPROACH.md)
 after the gameplay foundation: exploration/combat, inventory/containers and
 optional map/journal. The plan distinguishes the final detailed viewport from
 an initial UI prototype, source-owned rules from Custom variants, and actual
 rendering from inert V2 interfaces. The user approved the mockups as the visual
-target; no Modern implementation or full visual coverage is claimed.
-DM1 playability and parity remain first, then CSB and DM2.
+target. An opt-in geometric viewport now runs in V2.1/V2.2 with a classic
+fallback for unsupported source visuals. PBR/HDRI preview assets, CPU and
+GPU shading, temporal resolve, bloom, blur, contact approximations and
+exposure have focused component coverage; several GPU presentation effects
+are prototypes outside the live host. The preview has no complete source
+object artwork or full visual-state coverage, and the original-media Modern
+campaign has not been verified. DM1 playability and parity remain first,
+then CSB and DM2.
+
+The opt-in map1 floor color calibration reduces source RGB error in three
+authenticated poses. The authenticated Arrow Screamer cutout also restores
+the obscured floor; verify broader live gameplay and visual parity before
+default admission.
+
+The source creature draw-list presenter now admits authenticated T447 and
+Arrow frames with exact cutout masks. Extend Modern geometry and source
+object coverage to the five-creature map1 `(0,19,E)` view; its current host
+fallback is an existing visual-state guard.
+
+The source projectile draw-list presenter reuses authenticated C14 slots
+across Arrow and public fireball frames. Verify a live multi-projectile
+source frame and broaden visual-state admission only with matching object
+and static ownership checks.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
@@ -1238,6 +1498,15 @@ ordinary rendered wall click opened fakewall `(20,28)`. This verifies sensor424
 as B, with only the Ruster fight resources supplied by the test. The route
 census before combat correctly stopped at Ruster and closed Door133; it was not
 evidence that B was unreachable after the required corridor encounter.
+
+The current replay exposed a stale controller click at `(112,82)`: the source
+front ornament at sensor424 renders at viewport `(97,92)` with size `30x28`,
+so that pointer misses its material even though generic input is accepted.
+The controller now clicks `(112,139)`, including the 33-pixel top panel, and
+the original fakewall opens. The same source-material click reaches D button
+S351. Focused assisted original-media Level 9 D chamber, Level 10 east plate
+and Zoooom Door125 tests pass. This corrects controller input; the Ruster
+fight still uses test-only refills and does not prove a normal-resource route.
 
 The post-B probe then crossed the original hidden teleporter at `(2,30)` with
 ordinary movement and observed the party rotate 180 degrees after native tick
@@ -7360,12 +7629,13 @@ A later continuous normal-resource replay now passes the existing
 the required Creature Cavern and Time corridor blockers with ordinary input,
 paid magic, carried Vi and live group ownership checks, then reaches map3
 `(30,31,N)` at tick17913 with HP47/59/28 and the original Ra uniquely owned.
-The longer `m11_dm1_pc34_normal_prisoner_release_real` replay stops at the
-first map3 supply precondition: food is -11/-68/-88 and WUUF stamina is zero
-despite water 1930/1898/1814. The second map1 resource trip recovered zero
-new original Slices. Plan a source-owned food route and finite recovery before
-the map3 Rockpile corridor; this current replay has not verified map3 first
-resupply, prisoner release, later maps or the ending.
+At map3 arrival food is -11/-68/-88 and WUUF stamina is zero despite water
+1930/1898/1814. The second map1 resource trip recovered zero new original
+Slices. The longer `m11_dm1_pc34_normal_prisoner_release_real` replay now
+consumes the carried original Apple and rests through actual game ticks, then
+reaches live Rockpile29 combat. It stops at tick18808 with IAIDO dead and
+Rockpile29 alive. That earlier replay did not verify the first map3
+resupply, prisoner release, later maps or ending.
 
 A separate local tactical replay consumed the carried original Apple through
 the native inventory and mouth UI at map3 arrival. WUUF's food rose from
@@ -7375,6 +7645,52 @@ strike/retreat policy stopped with it alive at HP111; the fallback adjacent
 melee then let IAIDO die at tick18839. That experiment was reverted. It proves
 the Apple is usable and recovery can reach the Rockpile, but neither a safe
 first resupply nor a prisoner release on this replay.
+
+The separate normal-resource map3 Apple checkpoint now passes as a permanent
+original-media test: the carried Apple gives WUUF +500 food, retires its native
+owner, and a live REST recovers stamina to at least 100 at the arrival square.
+The continuous prisoner-release controller now reuses the same verified Apple
+and REST transaction, removing its unsupported all-champions-positive-food
+precondition. An earlier first-supply route stopped at Rockpile29:
+the bounded Katana kite left it at HP113, fallback spells/melee reduced it to
+HP67, and IAIDO died at tick18808. The temporary movement diagnostics were
+reverted; the continuous source-input path remains in the long replay.
+This establishes a combat tactic gap, not an engine parity defect or a safe
+food route.
+
+The current normal-resource controller uses a stronger approach bias for
+Rockpile29. The local original-media first-supply checkpoint passes at
+`(24,31,W)` on tick18624 with all three champions alive, Rockpile29 alive
+at HP76 with one physical owner, and the original Axe, empty waterskin and
+consumed Cheese. The independent F0331 nutrition calculation now covers
+negative food as well as healthy nutrition. The older prisoner replay then
+stopped at TP33 at `(17,30,S)` on tick18905: its generic D1C center click
+missed the original PC34 ornament material. A local C696/bitmap diagnostic
+placed the actual TP33 hit zone at viewport `(105,63)` with size 12×28.
+Using that rendered zone, the current replay passes the genuine TP33/HOLD104
+transport, Gold287c storage pickup and gate return. The focused normal-resource
+first-Gold checkpoint passes at `(23,30,E)` on tick18985 with all three
+champions alive. The longer replay next loses WUUF during the live Worm and
+Teowand route at `(30,23,E)` on tick19898; its native source movement gate
+cannot finish with him dead. Investigate his food, stamina, damage and Worm
+contact receipts before changing that controller. Prisoner release, later
+maps and the ending remain open on this replay.
+
+A read-only Rockpile tactic review and temporary live C04 occupancy trace
+show why the earlier kite did not bypass it: the group stays at `(26,28)`
+through early Katana hits, then vacates that square but occupies `(26,30)` or
+`(27,30)` while the party circles `(27..30,29..30)`. That greedy score
+never establishes a source-passable path to `(26,28)`; the trace was reverted.
+Another isolated experiment rested WUUF to stamina400 before the route and
+lost IAIDO even earlier, at tick18711. Longer initial REST is not a proven
+solution. That attempt did not establish a safe first-supply route.
+An earlier assisted original-media route reached the same first supply with
+Rockpile29 alive at `(26,27)` HP132, so a northward vacancy is a genuine
+observed route state. A temporary normal-resource probe instead waited at
+`(26,29)` facing its original `(26,28)` position. Through tick18162 the
+Rockpile never vacated; it struck IAIDO twice, killing him at tick18163.
+Waiting adjacent for that northward move is not safe on this replay. The
+diagnostic controller was reverted.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
@@ -7474,15 +7790,13 @@ It does not represent the historical GameWon-false dangling-link corruption.
 
 ### Deferred C60/C61 insertion and source representation evidence
 
-The compact F0252 blocker-before-teleporter regression reproduces both C60
-and C61 failures before the fix; the corrected entry gate passes the original
-constructed case. Complete native C60/C61 producers and consumers still need
-physical source/payload authentication, the packed C04 THING and a legitimate
-detached owner with no ACTIVE entry. Handle failed retry publication explicitly
-instead of silently discarding the popped event. A clear F0252 destination must
-continue through actual F0267 insertion/sensors/sound, not merely list linking.
-A destination blocked only after F0267 transforms it needs F0265's new event
-at current GameTime+5; distinguish that from F0252's copied EVENT time+5.
+The native physical audible-teleporter regression now checks C61 creation,
+the exact detached C04 and EVENT fields, blocked retry and landing. Compact
+and native paths pass. A full-pool C61 test also checks the terminal failure
+after detachment without disturbing the unrelated EVENT. This is constructed
+evidence, not original-binary parity. Continue edition-matched verification of
+detached teleporter alias behavior and off-map arrival. Keep F0265's new event at
+current GameTime+5 distinct from F0252's copied EVENT time+5.
 
 The ReDMCSB detached-teleporter ACTIVE alias is statically documented in the
 [source-gap report](docs/reference/REDMCSB_MISSING_SOURCE_PATCH_REPORT.md).
@@ -7505,14 +7819,31 @@ open in the integration plan.
 
 ## Exact-pose original viewport parity still open (2026-12-14)
 
+A local PC 3.4 DOSBox-X capture now has distinct first-view and right-turn
+viewport crops. The 224×136 original and same-archive Firestaff crops have
+identical color-class geometry at every pixel under one fixed palette
+mapping, while their RGB values differ. The original source command queue,
+party tuple and post-vblank presentation seam remain untraced, so neither
+exact-pose parity nor a production palette defect is claimed. See the
+[first-turn capture audit](docs/dm1/DM1_PC34_FIRST_TURN_CAPTURE_AUDIT.md).
+Authenticate the source tuple and palette state before changing renderer
+colors or promoting the screenshot comparison.
+
 The DOSBox-X capture harness now generates the DM1 PC34 runbook profile and
-uses a read-only mount. A local dry-run confirms those settings, but the live
-comparison now confirms the initial closed-door Entrance screen against the
-freshly built current branch: 63,904/64,000 normalized pixels match, with all
-remaining 96 pixels confined to the original host cursor. The live attempt
-still has not produced an authenticated later HoC pose. Continue by reaching
-and recording the exact original map/coordinate/facing and capture the complete
-224x136 viewport, then render the same pose in Firestaff. Do not infer the
+uses a read-only mount by default. A local dry-run confirms those settings,
+and the live comparison confirms the initial closed-door Entrance screen
+against the freshly built current branch: 63,904/64,000 normalized pixels
+match, with the remaining 96 pixels confined to the original host cursor.
+The actual PC34 startup path now has a paired first Hall screenshot: its
+224x136 viewport matches the original DOSBox-X post-Enter screenshot at
+every RGB pixel. See the first-turn capture audit. The original internal
+party tuple and subsequent command/presentation phase remain unauthenticated.
+The first right-turn viewport also matches all 30,464 RGB pixels against an
+original DOSBox-X right-turn click capture. A fresh first-forward capture
+also matches all 30,464 viewport RGB pixels after the original forward-arrow
+click. The original runtime tuple and
+command dispatch are still untraced; authenticate them before claiming
+exact-pose parity beyond these visually matched frames. Do not infer the
 reported wall, door, inscription, alcove or item differences from initial-frame
 parity or source-material receipts alone.
 
@@ -7527,7 +7858,74 @@ The complete campaign and exact-pose viewport checks remain open above.
 focused graphic, mirror-equipment, door/button and pit-plate tests pass.
 That does not establish exact rendered pixels for all 24 PC34 mirrors,
 host-window scaling, every graphic asset in context, or all door and plate
-interactions. Two PC34 campaign plate continuations still fail at tick 1667,
+interactions. One preinteraction champion mirror viewport now matches the
+original DOS frame at all 30,464 RGB pixels; the other mirrors and mirror
+interaction frames remain open.
+The first mirror click now presents its candidate status row. The initial
+held-button DOS capture lacked C040, so its viewport comparison was phase
+mismatched. A later writable-stage capture has a distinct, visible original
+C040 frame followed by resurrection and ordinary inventory frames; its raw
+frame health gate passes. This permits same-phase C040 comparison.
+Firestaff now draws candidate inventory slots beneath C040, clears the three
+unavailable C017 controls, and places the saved portrait in the top status
+box as `PANEL.C F0354` does. The original status portrait box matches all
+928 RGB pixels. The candidate name was four rows too low in the prior
+Firestaff frame and has been moved to the original C553 glyph row. A fresh
+same-phase Firestaff C040 capture matches this original DOS frame at all
+64,000 RGB pixels. This proves one candidate, pose and frame, not all C040
+states or complete DM1 parity. A local
+original-media diagnostic confirms
+all four mirror-square objects are staged in the candidate inventory: source
+things `a802`, `9827`, `9826` and `9828` occupy slots 1–4. The source
+`CHAMDRAW.C F0291` empty-slot silhouettes, indexed by source slot order,
+closed 209 of the final 210 pixel differences. Preserving C017's embedded
+eye before the source eye-release event closed the last pixel. The C009 movement-arrow hatch
+matches the tested original inventory frame at all 3,915 pixels. The first candidate now becomes leader
+and magic caster as in `REVIVE.C F0280`; after `F0456` hatching, the remaining
+right-side differences were closed by placing PC34 C093's C201 icon at
+y=96 and trimming the space-padded spell-tab name before painting glyph
+backgrounds. ReDMCSB `PANEL.C F0355` clears C568 because the DOS `-M`
+show-music-state option is off; Firestaff now clears it independently of
+audio playback. Compare other mirror candidates, phases, inventory contents
+and animation cadence before extending the parity claim.
+The confirmed DOS capture is retained locally under
+`.codex-scratch/dm1-c040-recapture-followup-20261222/`; the matching
+Firestaff frame is in `.codex-scratch/dm1-c040-exact-20261222/`.
+Original media and screenshots remain outside the repository. Compare the
+additional states against `image0004-raw.png` before claiming broader parity.
+The immediately following source resurrection frame `image0005-raw.png`
+also matches a fresh Firestaff capture at all 64,000 RGB pixels after
+connecting `REVIVE.C F0282` to the source message area and correcting the
+C211/C212 hand frame and icon origins. The matching local capture is in
+`.codex-scratch/dm1-c040-panel-click-exact-20261222/`. This proves only
+CHANI's one post-click pose and frame. Compare the next portrait-click frame,
+other candidates and subsequent gameplay states separately.
+The next original `image0006-raw.png` portrait-click frame exposes the
+C103/C104 food/water bars. Correcting their PC34 viewport zones from the
+host's `(112,67)/(112,90)` 67x5 rectangles to the observed
+`(113,69)/(113,92)` anchors and six-row fills initially reduced the frame difference
+from 1,284 to 114/64,000 RGB pixels. The corrected Firestaff capture is in
+`.codex-scratch/dm1-c040-food-geometry-20261222/`. A temporary trace
+confirmed Firestaff food 1684 and water 1534 at tick 29; both satisfy the
+`REVIVE.C F0280` source range. The original captured bars have different
+lengths, so this is not exact same-state parity. Match the original RNG and
+source state before changing the bar value formula. Eight top-row pixels,
+25 statistic pixels remain to be checked. `PANEL.C F0355` retains C017's
+embedded eye before any eye press; preserving it in the normal inventory
+closes the one other viewport pixel. The latest local frame is in
+`.codex-scratch/dm1-c040-food-eye-20261222/` and differs at 113/64,000
+pixels. Verify an actual F0352/F0353 eye press and release against original
+DOS frames before extending that interaction claim.
+The authenticated layout-696 records C103/C104 both inherit C102's 95x6
+dimensions. Correcting the earlier inferred 100-pixel width to 95 reduces
+the latest CHANI portrait-click difference to 101/64,000 pixels. The
+local capture is in `.codex-scratch/dm1-c040-food-layout95-20261222/`.
+The original food bar spans 82 pixels and Firestaff 83; the water bars span
+85 and 79 respectively. The F0344/F0637 two-step integer truncation is
+now implemented and checked at a boundary value; the traced CHANI values
+are unaffected. Match RNG/state before tuning bar output to the captured
+lengths or claiming full panel parity.
+Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows
 hero 0 has the chest before idle tick 1656->1657, then reaches zero HP while
@@ -7559,6 +7957,118 @@ their full composition against a matched original frame.
 
 ## PC34 map 9 continuation after the assisted native stair (2026-12-21)
 
+The continuous normal-resource original-media route now reaches the
+six-plate entry at map8 `(16,3,N)`, tick34593, HP20/19/13, by using one
+source-paid WUUF Lo Vi after Door98 and walking directly from `(9,9,N)`.
+The first plate is now verified: public drop of original item `0x2802`
+onto `(18,3)` activates sensor261, launches a native fireball, and leaves
+the party at `(17,4,E)`, tick34599, HP20/19/13, with unique item, chest
+and Gem owners. A later focused normal-resource replay activates the
+second plate `(18,4)` with distinct item `0x1827`, avoids its native
+fireball by strafing north, and reaches `(17,3,E)` at tick34613,
+HP20/19/13, with both plate items, chest and Gem uniquely owned.
+The third plate `(19,3)` is also verified with distinct original item
+`0x1810`; an immediate south strafe avoids its native fireball and leaves
+the party at `(18,4,E)`, tick34628, HP20/19/13, with all five source
+objects uniquely owned. The fourth plate `(19,4)` activates through
+public pickup and reuse of the
+source-owned second weight `0x1827`. The native fireball is avoided at
+`(18,3,E)`, tick34646, HP20/19/13, with all five source objects uniquely
+owned. Public pickup then reuses the third weight `0x1810` on the fifth
+plate `(20,3)`, with native fireball avoidance at `(19,4,E)`, tick34662,
+HP20/19/13; all five source objects remain uniquely owned. The sixth
+plate then activates through public pickup and reuse of `0x1827` on
+sensor260 `(20,4)`. West and north movement avoid its native fireball;
+the party reaches `(18,3,E)`, tick34682, HP20/19/13, with all five source
+objects uniquely owned. A later focused normal-resource replay uses
+original carried item `0x282a` to cover the vacated third plate, waits
+for native fireballs to retire, and crosses to `(21,3,E)` at tick34720,
+HP20/19/13, with all six source objects uniquely owned. Continue toward
+the northwest sensor and Skeleton Key from this verified field exit. The earlier
+map9 reciprocal-return branch below remains a separate verified route.
+
+A later focused normal-resource replay uses IAIDO's already prepared
+unique Vi potion on CHANI and reaches `(9,0,W)` at tick34787, HP20/19/13.
+One source-paid CHANI Lo Ful Ir reduces original group75 HP195 to 173,
+with mana27 to 14 and all unique owners intact. Group75 remains at
+`(7,0)`, adjacent to the next `(8,0)` step. A read-only survey at this
+checkpoint finds live paths back to `(10,0)` and `(10,1)`, but the nearest
+group is only two tiles away. CHANI has HP20, mana14, stamina0 and negative
+food/water; IAIDO has HP19, mana1, stamina161 and carries the original Axe
+`0x141e` and Bow `0x1424`; WUUF has HP13, mana3, stamina40. No food is
+carried. An authenticated F0158 weapon audit finds no Bow ammunition
+(class10), although IAIDO carries two Throwing Stars `0x144b` and `0x145d`
+and one Rock `0x1475`. A focused public throw of source-owned `0x145d`
+from `(9,0,W)` hits group75 for one native HP at T34792, leaving it at
+172 HP and the party at HP20/19/13 with star, chest and Gem uniquely owned.
+Safe REST remains unverified at nearest group distance2. A later focused
+normal-resource replay instead retreats to `(10,1,W)` and waits five native
+ticks for group75 to move `(7,0)` to `(7,1)` at T34800. Three guarded
+public steps cross to `(8,0,W)` at T34807 with HP15/19/13, group75 HP172
+and unique star/chest/Gem owners. At the verified `(8,0,W)` waypoint, group75 is at `(7,1)`: both
+forward `(7,0)` and south `(8,1)` would be adjacent to it, while east
+`(9,0)` retreats. The immediate public step toward the northwest sensor
+therefore fails the distance-two safety gate. Wait for a further native
+wander only with an HP-safe position, or use a source-paid tactic; no
+normal-resource chamber entry is claimed from this checkpoint.
+A separate bounded original-media wait from that same waypoint sampled eight
+native ticks through T34814. Group75 stayed at `(7,1)`, party HP stayed
+15/19/13, and the projected `(7,0)` step at T34815 remained distance one.
+The guard made no unsafe input; star, chest and Gem kept unique owners.
+This wait did not open the sensor route.
+A separate bounded original-media public retreat trial from T34807 queued
+movement during cooldown and reached `(9,0)` at T34810 with CHANI HP14,
+then `(10,0)` at T34813 with HP13. Group75 remained `(7,1)` throughout.
+A native hit at T34816 dropped CHANI to HP5, and the HP guard stopped
+the trial; no further sensor approach was attempted.
+A separate bounded direct route crosses west from `(8,0,W)` using two public forward inputs and reaches `(6,0,W)` at T34813 with HP13/19/13. The northwest sensor continuation beyond `(6,0)` remains unverified.
+A bounded original-media planner probe at this waypoint finds a live route toward original sensor282 face `(3,2)`, but its first left/south step is adjacent to group75 `(7,1)`, so the guard issues no input. A west detour to `(5,0)` has no live planner path. A bounded original-media public LEFT input from `(6,0,W)` at T34813 did not move the party by T34819 while group75 stayed `(7,1)`; CHANI fell from HP13 to HP6. Do not treat an adjacent step as a resource-safe sensor continuation. Neither route proves a sensor approach; the guard position or resource balance must change.
+
+A bounded full original-media resource trial extended the safe map7 upper-stair
+REST before the pit from 160 ticks to 164, 168, 176, 184, or 192 ticks.
+At 164–176 ticks, WUUF had 12 mana after REST instead of 11, and IAIDO
+had 13 instead of 12. At 184–192 ticks, both had 13 and 14 respectively.
+All five original pre-fall Vi doses remained paid, and the pit chest and
+Door98 route remained reachable. The extra ticks changed movement cooldown
+and fireball timing: 164 and 168 stopped at the fifth plate, 176 at the
+fourth, and 184/192 required public gate waits to pass those plates but
+then could not leave the sixth firing row safely. An idle before or after
+the sixth drop killed CHANI in the 184-tick profile. These are resource
+receipts, not a verified extra-mana northwest route. A future trial should
+find a safe sixth-plate timing before spending the added mana at group75.
+
+A read-only original-media survey at that field exit finds the corridor
+waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
+and the northwest waypoint `(8,0)` are terrain-reachable but blocked in
+the live graph. Original group75 stands at `(9,0)`, type5, HP195 at
+tick34720. Test a bounded public approach or source-paid tactic from the
+reachable corridor before claiming the northwest sensor route.
+
+A separate continuous normal-resource original-media replay reaches map9
+`(12,0,S)` with the unique original chest `0x2405` and Green Gem `0x2848`,
+then returns through the reciprocal stair to map8 `(10,4,N)`. An isolated
+one-dose Vi continuation reaches `(4,9,N)` alive at tick34649 with HP
+`22/19/13`, but its live path to the six-plate entry `(16,3)` closes while
+the terrain path remains open. After 32 native idle ticks, map8 groups 73
+and 72 stand at `(9,12)` and `(14,9)` respectively; the entry remains
+live-unreachable at tick34681, with HP and both unique object owners
+unchanged. This identifies moving group occupancy on the approach as the
+current normal-route blocker. A read-only planner calculation at that
+same original-media tick finds the plate entry reachable when group 73
+at `(9,12)` alone is treated as passable; treating any one of groups
+70–72 or 74–77 as passable does not reopen it. Group 73 is therefore
+the specific live route blocker at this instant. Test a bounded public
+lure or source-paid combat against group 73 from a safely reachable
+tile before attempting the six plates. Continue from the verified
+reciprocal-return checkpoint without treating the Vi trial or graph
+calculation as a plate entry proof.
+An isolated bounded lure setup from `(4,9,N)` at tick34681 found no
+live route to any of the nearby candidate approach squares `(8,11)`,
+`(8,10)`, `(7,11)`, `(7,10)`, `(7,9)` or `(6,9)`. It therefore issued no
+movement toward group 73 and did not verify a lure. A different reachable
+staging square or source-paid ranged tactic still needs a public-input
+trial.
+
 The assisted original-media replay reaches map9 `(12,0,S)` through ordinary
 map8 Door122/Door132 input and the original stair at tick32455. A later
 isolated replay also obtains chest `0x2405` through the map7 upper pit,
@@ -7582,3 +8092,257 @@ toward Door74 and the RA Key from this live checkpoint without
 controlled poses or new resource refills. Keep this assisted checkpoint
 separate from the continuous normal-resource route, which has crossed
 TP54 and still needs the map 5 handoff.
+
+DM1 recently upgraded skill highlighting is checked with original DOS PC 3.4
+media. Its UI capability is now bound independently of XP accumulation for
+the admitted PC 3.4, Amiga 3.6, X68000 and PC-98 graphics identities.
+ReDMCSB `CHAMPION.C F0304:981` also enables it for Amiga 3.1/3.3/3.5;
+bind those editions after their package identities are admitted, and verify
+level-up and eye-release presentation with original media beyond PC 3.4.
+
+A separate direct-chamber continuation trial used the original PC34 archive,
+native boot, the declared early combat assist, and the complete chest,
+return, six-plate, field-exit, and northwest flag chain. Its live Door98
+route closed at map8 `(10,4,N)`, tick44649, HP128/140/27, while the terrain
+route remained open. The trial stopped before the chamber; it did not test
+key combat or pickup. The earlier tick32806 chamber witness has no preserved
+reproduction command in the checked-in documentation or available local logs,
+so its exact profile must be recovered before extending that witness.
+
+### Assisted PC34 northwest approach after Vexirk73 refuge (2026-12-22)
+
+The bounded continuous original-media continuation described in DONE-dm1.md
+reached the spent fireball field exit `(21,3,E)` at tick 44901 with explicit
+early combat HP and later test-assisted combat resources. The northwest planner
+initially found a live route, but ordinary movement stopped at map8 `(19,1,E)`
+at tick 44910, HP102/122/5. Its live path then closed while terrain remained
+passable. Group74, the original Skeleton Key carrier, stayed alive at `(0,0)`
+with 50 HP; group75 stood at `(12,2)` with 195 HP. The unique original chest
+and Green Gem remained owned once each. Find a bounded public-input way around
+the moving group before claiming continuous chamber entry or key acquisition
+from this refuge route. WUUF's 5 HP makes any lure or wait unsafe without an
+explicitly verified resource tactic.
+
+The exact command for the earlier tick32806 chamber witness is not preserved.
+Two current original-PC34 replay attempts omitted `FIRESTAFF_TEST_DM1_NATIVE_BOOT`
+and set `FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST=1`,
+`FIRESTAFF_TEST_DM1_MANA_ASSIST=1`, and the `LEVEL9_CHEST_ROUTE`, `RETURN`,
+six plate, field-exit, and northwest chamber endpoint flags. One also set
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1`. Both stopped at the map2 Creature
+Cavern generator, at ticks 9249 and 10972 respectively, before reaching
+map8. These failures do not invalidate the earlier chamber capture, but they
+do not reproduce it or establish a continuous chamber-to-key route.
+
+### Normal PC34 northwest food census (2026-12-22)
+
+A temporary read-only census during the continuous original-media replay at
+map8 `(6,0,W)`, tick34813, found original floor food junk types 29–36 at
+`(1,7)` (four items), `(1,11)` (one item), and `(23,23)` (one item). The live
+and terrain-only F0702 planners both found no route from this checkpoint to
+any of those three tiles. The replay still passed its existing northwest
+checkpoint, and the census code was removed. These floor items therefore do
+not provide a demonstrated food refill for the current northwest approach;
+earlier stair access or a different route would need separate verification.
+
+A further read-only survey in two passing continuous normal-resource PC34
+replays checked earlier authenticated poses. At the six-plate entry map8
+`(16,3,N)`, tick34593, and after the native map9 stair and public reciprocal
+return to map8 `(10,4,N)`, tick34617, live and group-ignored F0702 planning
+found no route to any of `(23,23)`, `(1,7)`, or `(1,11)`. Both replays kept
+exactly one owner each for the original chest and Green Gem. The six-plate
+entry replay completed the northwest guarded crossing; the reciprocal return
+replay completed its focused endpoint. The temporary survey code was removed.
+Thus none of these three documented poses supplies a demonstrated floor-food
+detour. Access from a different map9 stair or earlier map8 switch state remains
+unverified; do not infer a pickup or nutrition gain from the floor census.
+
+A read-only survey of the same authenticated map9 arrival shows that its `(12,0)` landing is enclosed in a seven-tile terrain component with no teleporter or switch. The other map9 up-stairs at `(16,12)`, `(18,22)`, and `(21,24)` lie outside it and cannot be reached by ordinary movement from that native landing, even with groups ignored. See `docs/dm1/dm1_pc34_map9_alternate_stair_food_survey.md`. A different map8 entry or topology change would need its own original-media route proof.
+
+## Current-main normal-resource northwest replay gate (2026-12-22)
+
+The focused flag chain is preserved in
+`tests/profiles/dm1_pc34_normal_map8_nw_west.json`. Run it against a freshly
+built `test_m11_dm1_pc34_campaign_first_key_real` with the original PC34 ZIP:
+
+```sh
+python3 tools/run_assisted_campaign.py \
+  --binary /path/to/test_m11_dm1_pc34_campaign_first_key_real \
+  --profile tests/profiles/dm1_pc34_normal_map8_nw_west.json \
+  --archive "$HOME/.firestaff/data/dm1/Dungeon-Master_DOS_EN_Version-34.zip" \
+  --workdir .codex-scratch/normal-map8-nw-west-runs
+```
+
+The 2026-12-22 upstream main checkout at `29666254b6` rebuilt this M11 target
+incrementally in nine Ninja steps and ran the exact profile against the
+original archive. It exited 1 at the map2 Creature Cavern generator/guard
+frontier, tick10358, pose `(23,25,N)`, HP19/0/40. The generated group0
+remained two creatures with first HP25; IAIDO died before the original Gold
+and second exit lock. The test had passed the first actual map2 descent,
+central chest, Matrix Gold and first exit lock. It never reached the map3
+Teowand or map8 northwest assertions. A prior worktree replay recorded the
+map8 `(6,0,W)` tick34813 checkpoint with the same flag chain, but that is
+not a passing current-main result. Stabilize the actual map2 continuation
+before using the later route receipt as an end-to-end regression.
+## Broader Modern multi-creature admission
+
+The source draw list and one-to-one C04 binding admit the original map1
+`(2,19,W)` two-creature view. Extend authenticated static and ornament
+coverage before admitting sensor-bearing views such as `(0,19,E)`; keep the
+complete final creature mask check.
+
+## Broader Modern multi-projectile coverage
+
+The original PC34 Arrow/Dagger two-projectile view now passes CPU and GPU
+ownership checks. Verify other simultaneous projectile types and poses before
+claiming broad parity.
+
+PC34 five-creature Modern ownership remains blocked. The source final-index
+diagnostic distinguishes changed cutout pixels and later creature coverage,
+but a matching palette index cannot prove that a later wall or object did not
+write the same value. Capture write-level source provenance before using those
+pixels as a rendering mask; then verify CPU and hidden OpenGL admission against
+the original completed viewport. The current presenter stays fail closed.
+The recorded 97-token public-input DOSBox-X Hall route produced four healthy
+raw screenshots, but its final `d3_fast` label shows an open corridor and blue
+side mirror, not an independently identified first-door view. A bounded map0
+Firestaff pose scan, including the publicly recruited champion state, found
+no exact 224×136 RGB match; the nearest static pose differed at 1,565 of
+30,464 pixels. Capture the original guest pose and replay the intervening
+live source commands before claiming door or side-ornament visual parity.
+Only ignored local scratch contains the screenshots.
+
+## Final source pixel writer identity
+
+The F0107 opaque-store count confirms source ornament writes but cannot prove
+which pixels survive later same-index F0128 writes. Add complete last-writer
+instrumentation across wall, object, creature, projectile, floor item, and
+post-pass blits before relaxing the sensor guard at `(0,19,E)`.
+
+A public-input Firestaff replay of the same route reaches the matched Hall
+start, mirror and recruited checkpoints, with one champion. Fresh DOSBox-X
+bracket captures after route steps 77, 81 and 83 match the corresponding
+Firestaff viewport outside the original 16×16 mouse cursor box. After the
+step-85 `kp2` backward input, 1,694 pixels outside that box differ; a later
+700 ms original wait produces the same frame. Firestaff records a move from
+map0 `(9,7,N)` to `(9,8,N)` at that input. The original guest party tuple is
+not captured, so this bracket does not establish whether the original input
+was blocked/ignored or the original viewport differs at a shared pose. Obtain
+the original tuple and command result before changing movement or rendering.
+An isolated DOSBox debugger can pause retail PC34 DM.EXE. The previously
+recorded party addresses belong to a separately built ReDMCSB FIRES binary,
+so they cannot identify the retail state without an independently verified
+address mapping.
+
+Find a public PC34 source frame with a later-cell floor draw covering an
+earlier creature or a cross-lane projectile overlap. The F0115 per-draw
+sequence now handles these cases by final opaque writer, but T447 only proves
+the floor-before-creature overlap and no projectile at that pose.
+
+Bind the standalone procedural Modern Mummy anatomy mesh through a guarded
+runtime host path, then compare actual original-PC34 Mummy poses and
+animation. The current module has no presenter integration or parity claim.
+
+## PC34 campaign replay build coherence
+
+The checkpoint observations below came from retained libraries mixed with
+individually rebuilt objects. Subsequent inspection found incompatible M11
+and M10 layouts across those revisions. Treat the southern-grave, three-Iron,
+timed Solid/Corn and map6 handoff results as provisional. Repeat the route
+with all linked components built from one revision on the dedicated build host
+before claiming current-source campaign parity. The route controllers remain
+available for that verification.
+
+## PC34 southern grave resource checkpoint
+
+The normal-resource controller reserves 11 native mana for Des Ven before
+spending 4 on Lo Vi. In a targeted original-media replay, the baseline stopped
+at the southern grave recovery check at T31677. The reserve reached the actual
+AND166 and third Iron282E at T31718. The subsequent three-Iron route stopped
+at T31719 because its static corridor planner could not reach the first lock
+from the live group configuration. No three-lock or campaign completion is
+claimed. The comparison used the same retained libraries and individually
+rebuilt current game-view and receipt-gate objects, with only the test
+controller changed between runs. A full clean build remains necessary for
+independent ABI validation.
+
+## PC34 three-Iron passage
+
+Prepare a paid Vi in the original flask before opening Door72, then drink
+it through the inventory when the companion is critically wounded. The
+normal-resource PC34 replay reached the southern grave at T31707, consumed
+the three individually owned Iron keys at locks 202, 172 and 264, and crossed
+their actual doors to map5 (25,12,N) at T31806. The next timed clock and
+teleporter Solid-key route failed. Campaign completion remains unverified.
+This targeted comparison used the retained libraries and individually rebuilt
+current game-view and receipt-gate objects.
+
+## PC34 timed Solid and Corn
+
+The normal-resource original-media replay shares actual carried weight to
+reach a two-tick step cadence, crosses both live pad windows and collects the
+original Solid178 at T31854. The genuine Solid stops the clock and the
+original Corn2890 feeds the exhausted fighter at T31887. The subsequent
+western stair route encounters a fatal native attack at T31934. Map6
+arrival and campaign completion remain unverified. This check uses retained
+libraries with individually rebuilt current game-view and receipt-gate objects.
+
+## PC34 map5 stair handoff
+
+The normal-resource route heals through actual paid Vi, closes Door123,
+uses bounded native REST, and reopens the door. The replay cast a genuine
+Fireball on the western route and reached the original map6 down stair at
+T32094, with five live map6 groups. The subsequent map6 Boulder storage
+check failed against the changed carried inventory. Map7 arrival remains
+unverified for this route. The targeted replay used retained libraries and
+individually rebuilt current game-view and receipt-gate objects.
+
+## Modern creature coverage
+
+Verify every creature type and animation in live Modern gameplay, including
+overlap and occlusion. Rounded source-derived volumes remain approximations.
+
+## Modern floor item models
+
+The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
+rope, magical box and jewel amulets have source-bound models. Modern inventory
+renders supported non-weapon identities. Extend coverage to remaining PC34
+type/subtype identities and verify live overlaps with walls and creatures.
+Held-item 3D presentation and full inventory coverage remain open.
+
+
+## Modern authored mesh visibility
+
+Authored creature and item meshes now use their geometry for silhouette
+coverage. Later F0115 source writers still mask earlier meshes using the
+full viewport visibility lane. CPU and offscreen GL tests cover transparent
+source cutouts, later writer occlusion, and depth testing. Unregistered
+items retain sprite rendering. Source-derived mummy volume experiments
+continue to use their authenticated cutouts.
+
+
+## Modern static surface reconstruction
+
+Modern mode reconstructs source ornament pigment and optional surface detail
+within the original owner boundaries. Wall-space normal and roughness maps
+shade ornament surfaces. Source silhouettes and Original mode retain their
+existing ownership. Further authored geometry for individual ornaments and
+doors remains open.
+
+
+## Modern food floor meshes
+
+PC34 junk types 29–36 use authored apple, corn, bread, cheese, screamer
+slice, worm round, drumstick and dragon steak meshes. Their source graphics
+are G526, G527, G524, G525, G571, G570, G504 and G566 respectively. The
+existing live Thing and graphic checks gate admission, and other junk types
+retain their source sprite. Supported inventory models render in Modern.
+Held-item presentation remains open. Regenerate the tables with
+`python3 tools/bake_dm1_food.py` and verify them with `--check`.
+
+## Modern gem floor meshes
+
+PC34 junk types 26–28 use a shared faceted gem cut with blue, orange and
+green materials, matching source graphics G502, G559 and G560. Live Thing
+and graphic checks gate mesh admission. Other identities retain their source
+sprites. Held-item presentation remains open. Regenerate with
+`python3 tools/bake_dm1_gems.py` and verify with `--check`.

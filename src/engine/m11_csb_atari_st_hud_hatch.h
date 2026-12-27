@@ -15,7 +15,7 @@ static inline void m11_csb_atari_st_hatch_rest_menus(
     for (int box = 0; box < (inventory_open ? 2 : 3); ++box)
         for (int y = top[box]; y <= bottom[box]; ++y)
             for (int x = 224; x <= 319; ++x)
-                if (((x ^ y) & 1) == 0) pixels[y * 320 + x] = 0;
+                if (((x ^ y) & 1) != 0) pixels[y * 320 + x] = 0;
 }
 
 #endif

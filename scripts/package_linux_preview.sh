@@ -186,6 +186,7 @@ cp "$DEB_ROOT/usr/share/applications/firestaff-artpack-studio.desktop" "$RPM_ROO
 cp "$DEB_ROOT/usr/share/applications/firestaff-dungeon-studio.desktop" "$RPM_ROOT/usr/share/applications/firestaff-dungeon-studio.desktop"
 cp "$DEB_ROOT/usr/share/applications/firestaff-savegame-editor.desktop" "$RPM_ROOT/usr/share/applications/firestaff-savegame-editor.desktop"
 cat > "$RPM_TOP/SPECS/firestaff.spec" <<SPEC
+%define _build_id_links none
 Name:           $PKG_NAME
 Version:        ${VERSION//-/_}
 Release:        1%{?dist}
@@ -208,6 +209,7 @@ $DESCRIPTION
 /usr/bin/firestaff_savegame_editor
 /usr/share/doc/$PKG_NAME/README.md
 /usr/share/doc/$PKG_NAME/RELEASE_NOTES.md
+/usr/share/doc/$PKG_NAME/licenses/libxmp-lite-LICENSE.txt
 /usr/share/applications/firestaff.desktop
 /usr/share/applications/firestaff-artpack-studio.desktop
 /usr/share/applications/firestaff-dungeon-studio.desktop

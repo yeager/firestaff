@@ -49,7 +49,7 @@ static int original_restart_pixels(const M11_AssetSlot *end)
     const char *labels[2]={"RESTART THIS GAME","QUIT GAME"};
     const int origins[2][2]={{110,149},{134,174}};
     memset(expected,0,sizeof(expected));
-    for(int y=0;y<14;y++)memcpy(expected+(95+y)*320+120,end->pixels+y*80,80);
+    for(int y=0;y<14;y++)memcpy(expected+(93+y)*320+120,end->pixels+y*80,80);
     for(int b=0;b<4;b++)for(int y=0;y<boxes[b][3];y++)for(int x=0;x<boxes[b][2];x++)
         expected[(boxes[b][1]+y)*320+boxes[b][0]+x]=(unsigned char)boxes[b][4];
     for(int label=0;label<2;label++)for(int c=0;labels[label][c];c++)
@@ -146,7 +146,7 @@ static int actual_pending_death(int boundClock)
         REQUIRE(view.endgameF0444PresentationPhase==-3&&view.endgameTheEndDelayRemainingTicks==0);
         const M11_AssetSlot *end=M11_AssetLoader_Load(&view.assetLoader,6u);
         REQUIRE(end&&end->loaded&&end->pixels&&end->width==80u&&end->height==14u);
-        for(int y=0;y<14;y++)REQUIRE(!memcmp(lossFrame+(95+y)*320+120,end->pixels+y*80,80));
+        for(int y=0;y<14;y++)REQUIRE(!memcmp(lossFrame+(93+y)*320+120,end->pixels+y*80,80));
         REQUIRE(!memcmp(&deadWorld,&view.world,sizeof(deadWorld)));
         currentClockMs+=5000;
         (void)M11_GameView_AdvanceDm1Pc34EndgameClockMs(&view,0);

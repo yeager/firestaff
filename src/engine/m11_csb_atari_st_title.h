@@ -72,17 +72,18 @@ static inline void m11_csb_st_title_raster(unsigned frame,
         unsigned step = frame < 50u ? frame - 32u : 17u;
         unsigned width = 48u + step * 16u, height = 12u + step * 4u;
         unsigned left = (320u - width) / 2u, top = (160u - height) / 2u;
-        /* BLTSHRNK.C F0129 uses 10-bit truncated ratios promoted to
-         * 16.16. X starts at zero; Y starts half a source interval
-         * minus one fixed-point unit. */
+        /* ReDMCSB BLTSHRNK.C F0129, Atari assembly lines 252-276, uses
+         * 10-bit truncated ratios promoted to 16.16. Both axes sample the
+         * center of their first source interval. */
         unsigned xratio = ((1024u * 320u) / width) << 6;
         unsigned yratio = ((1024u * 80u) / height) << 6;
+        unsigned xstart = (xratio >> 1) + 32767u;
         unsigned ystart = (yratio >> 1) + 32767u;
         for (unsigned y = 0; y < height; ++y)
             for (unsigned x = 0; x < width; ++x)
                 out[(top + y) * 320u + left + x] =
                     source[((ystart + y * yratio) >> 16) * 320u +
-                           ((x * xratio) >> 16)];
+                           ((xstart + x * xratio) >> 16)];
         if (frame >= M11_CSB_ST_TITLE_STRIKES_START)
             for (unsigned y = 0; y < 57; ++y)
                 for (unsigned x = 0; x < 320; ++x) {

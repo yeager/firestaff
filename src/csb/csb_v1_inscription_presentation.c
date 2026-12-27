@@ -2044,11 +2044,14 @@ int csb_v1_fmtowns_media720_floorpit_layout_origin(
     const uint8_t *layout, size_t layout_size, int graphic_index,
     int zone_index, int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
-    /* F31 DUNVIEW.C:6423-6427,6555-6563 draws the D3L/R wall
-     * panels through F0104/F0105 at C705/C706. The native viewport
-     * callback shares this layout resolver with floor/pit material. */
-    if ((graphic_index == 106 && zone_index == 705) ||
-        (graphic_index == 105 && zone_index == 706)) {
+    /* F31 F0104/F0105 places the wall bitmaps at C702..C717.
+     * The native zones use C696 alignment, including the foreground
+     * D0L/D0R walls. Keep this table separate from floor/pit tuples. */
+    static const int wall_graphics[16] = {
+        104,103,107,106,105,99,98,102,101,100,97,96,95,0,94,93
+    };
+    if (zone_index >= 702 && zone_index <= 717 &&
+        graphic_index > 0 && wall_graphics[zone_index - 702] == graphic_index) {
         return csb_v1_media720_f0635_object_origin(
             layout, layout_size, zone_index, bitmap_width, bitmap_height,
             0, 0, out_x, out_y);
