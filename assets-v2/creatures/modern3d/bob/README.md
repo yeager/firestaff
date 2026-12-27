@@ -202,6 +202,12 @@ The leg motion and joint angles are inferred. Bob verifies 137 closed
 components in the 2,983-vertex, 5,418-triangle mesh at rest, strike
 and both gait extremes.
 
+Keep the cuirass, fauld and armet first in that order. Their 436, 141
+and 278 vertices carry the study's eight flutes in the lighting.
+Slopes follow the study's radial amplitudes of 0.012, 0.021 and
+0.029. The blends between sections and polish marks are inferred.
+The crest, visor, slots, limbs and both swords retain their finishes.
+
 ## Water Elemental G651–G652
 
 [20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1

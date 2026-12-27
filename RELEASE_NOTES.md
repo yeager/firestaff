@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Let highlights follow the fluted breastplate, waist and helmet of
+  the Animated Armour in Modern DM1.
+
 - Add moving ripples to the Water Elemental’s violet pool and rising
   surge in Modern DM1.
 

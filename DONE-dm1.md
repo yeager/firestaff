@@ -12381,3 +12381,16 @@ normals and unchanged depth at rest and on attack.
 The original PC34 map 10 (8,28,W) probe verified the G651 and G652
 source spans. G651 retained the same 1,288 owner pixels and lower
 rim at row 148 on both backends. G652 was rendered in the test scene.
+
+## Modern DM1 Animated Armour plate
+
+Bob reproduced all 2,983 vertices and motion deltas. Mesh tests
+verified the first 855 vertices for fluted steel. CPU and OpenGL
+creature tests passed, including the G646 strike in the render scene.
+The normal checks require 500 affected steel pixels in the standing
+view and 250 in the narrower attack.
+
+Six original PC34 map 11 views of groups 0x103e, 0x1014 and 0x108b
+retained byte-identical ownership masks across G643 through G645,
+including (27,2,E) with two floor items. Four adjacent views did not
+admit Modern creatures before or after this change.

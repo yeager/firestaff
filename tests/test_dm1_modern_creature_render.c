@@ -29,7 +29,7 @@ static int motionMode, transparentSource;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
-static const int surfaces[] = {0, 12, 14, 15, 16, 17, 20, 21, 22};
+static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22};
 
 static int checks_surface_normals(int type)
 {
@@ -571,13 +571,17 @@ int main(void)
 #endif
             const float *c = hdr + 3*i;
             if (type == 20 ? (c[2] > 2*c[1] && c[2] > c[0]) :
-                type == 12 ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
+                (type == 12 || type == 18) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
                 type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
                 type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
                              (c[0] > c[1] && c[1] >= c[2])) relief++;
         }
-        if (relief < (type == 17 ? 250u : 1000u)) {
+        /* G646 narrows the torso behind the forward sword. Only the
+         * upper plates carry flutes, and only the Wasp eyes have lenses. */
+        unsigned minimum = type == 17 ? 250u : 1000u;
+        if (type == 18) minimum = strike ? 250u : 500u;
+        if (relief < minimum) {
             fprintf(stderr, "Creature %d strike=%d relief=%u\n", type, strike, relief);
             return 1;
         }

@@ -1337,6 +1337,20 @@ static float water_detail(float u,float v,float *dx,float *dy){
  return 0.30f*wave+1.35f*crest*crest;
 }
 
+/* The Animated Armour study lofts eight flutes around each plate.
+ * Turn the steel highlights across the ridges and finer polish marks. */
+static float plate_detail(float u,float v,float *dx,float *dy){
+ float angle=6.28318530718f*u;
+ float waist=limit((1.36f-v)*12.5f,0,1);
+ float bevor=limit((v-1.95f)*16.0f,0,1);
+ float depth=(0.096f+0.072f*waist+0.136f*bevor)*limit((2.17f-v)*16.0f,0,1);
+ float flute=8.0f*angle,grain=193.0f*v+1.4f*sinf(3.0f*angle+12.0f*v);
+ float polish=0.55f+0.45f*cosf(23.0f*angle+29.0f*v);
+ *dx=-depth*sinf(flute);
+ *dy=polish*(0.055f*cosf(grain)+0.035f*cosf(1.7f*grain));
+ return 0.62f*depth*cosf(flute)+0.033f*polish*sinf(grain);
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1488,6 +1502,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   int worm=!p->sourceItemMesh&&p->sourceCreatureType==15&&
            mesh->indices[i]<DM1_MODERN_WORM_HIDE_VERTICES;
   int eye=!p->sourceItemMesh&&dm1_modern_wasp_eye(p->sourceCreatureType,mesh->indices[i]);
+  int plate=!p->sourceItemMesh&&dm1_modern_fluted_plate(p->sourceCreatureType,mesh->indices[i]);
   int demon=!p->sourceItemMesh&&p->sourceCreatureType==22&&
             mesh->vertices[mesh->indices[i]].material==0;
   if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
@@ -1516,7 +1531,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||eye||worm||demon||streaks||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||plate||eye||worm||demon||streaks||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1591,7 +1606,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(tree||eye||worm||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||plate||eye||worm||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1622,11 +1637,13 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       unit(normal);
      }
     }
-    if((scales||tree||eye||worm||demon||streaks)&&distance<3.8f){
+    if((scales||tree||plate||eye||worm||demon||streaks)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
      float variation;
-     if(water)
+     if(plate)
+      variation=plate_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(water)
       variation=water_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(bone)
       variation=bone_detail(u*0.125f,v*0.125f,&dx,&dy);

@@ -19,6 +19,13 @@ static inline int dm1_modern_scorpion_shell(int type,unsigned index){
     return type==0 && (index<611u || (index>=947u && index<2813u));
 }
 
+/* G643–646. Only the cuirass, fauld and armet use the study's
+ * eight-flute steel finish. The crest and equipment follow them. */
+#define DM1_MODERN_ARMET_START (436u + 141u)
+static inline int dm1_modern_fluted_plate(int type,unsigned index){
+    return type==18 && index<DM1_MODERN_ARMET_START+278u;
+}
+
 /* G639–642. The two compound eyes follow the Bob head. */
 static inline int dm1_modern_wasp_eye(int type,unsigned index){
     return type==17 && index>=1061u && index<1061u+168u;

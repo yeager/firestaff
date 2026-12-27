@@ -522,6 +522,11 @@ int main(void){
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     CHECK(p->material!=3);
+    CHECK(dm1_modern_fluted_plate(t,i)==(i<855));
+    if(i<855){
+     CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
+     CHECK(p->u>=0&&p->u<=1&&p->v>1.0f);
+    }
     if(p->material==2&&p->y>1.3f){
      visor++;
      if(q->x>p->x+0.07f)lean++;

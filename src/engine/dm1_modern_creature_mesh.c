@@ -555,6 +555,14 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    float x=fabsf(rest->x/BOB_SCALE)-0.278f,z=rest->z/BOB_SCALE-0.766f;
    p->u=0.5f+atan2f(x,1.14f*z)/(2.0f*PI);
    p->v=rest->y/BOB_SCALE-1.661f;
+  }else if(dm1_modern_fluted_plate(t,i)){
+   /* Follow the elliptical sections of the original forged plate.
+    * The armet is narrower and sits forward of the torso axis. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   float x=rest->x/BOB_SCALE,z=rest->z/BOB_SCALE;
+   z=i>=DM1_MODERN_ARMET_START?z-0.045f:1.55f*z;
+   p->u=0.5f+atan2f(x,z)/(2.0f*PI);
+   p->v=rest->y/BOB_SCALE;
   }else if(t==20&&p->material<3){
    /* G651–652. Sweep two currents across the posed water in Bob units.
     * Each travels a whole number of wavelengths per animation loop. */
