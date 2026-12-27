@@ -1,6 +1,7 @@
 /* Opt-in benchmark for the real wide viewport. Each sample includes a GL
  * completion wait. Original assets remain in memory; the corridor is controlled.
- * Run with DUNGEON.DAT GRAPHICS.DAT CHTWE/J.EXP E/J WIDTH HEIGHT FRAMES. */
+ * Run with DUNGEON.DAT GRAPHICS.DAT CHTWE/J.EXP E/J WIDTH HEIGHT FRAMES
+ * and optionally SCENE_SCALE in the range 0.5 to 1.0. */
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
@@ -91,9 +92,16 @@ int main(int argc, char **argv)
     size_t graphics_size=0,exe_size=0;
     float projection[16];
     int result=1, level=-1, x, y, width, height, frames;
+    float scene_scale=1.0f;
     size_t bytes;
     FILE *f;
-    if (argc!=8 || (strcmp(argv[4],"E") && strcmp(argv[4],"J"))) return 1;
+    if ((argc!=8 && argc!=9) || (strcmp(argv[4],"E") && strcmp(argv[4],"J"))) return 1;
+    if (argc==9) {
+        char *end=NULL;
+        scene_scale=strtof(argv[8],&end);
+        if (!end || *end || !isfinite(scene_scale) ||
+            scene_scale<0.5f || scene_scale>1.0f) return 1;
+    }
     width=atoi(argv[5]); height=atoi(argv[6]); frames=atoi(argv[7]);
     if (width<320 || width>3840 || height<200 || height>2160 ||
         (long)width*5 < (long)height*8 ||
@@ -143,12 +151,13 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide viewport benchmark",32,32,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
-    printf("GL vendor=%s renderer=%s version=%s\n",
+    printf("scene_scale=%.3f GL vendor=%s renderer=%s version=%s\n",scene_scale,
         (const char *)glGetString(GL_VENDOR),(const char *)glGetString(GL_RENDERER),
         (const char *)glGetString(GL_VERSION));
     pixels=malloc(bytes);
     if (!pixels || !csb_v22_source_projection(width,height,projection) ||
         !csb_v22_gl_viewport_open(&viewport,width,height,&profile,palette) ||
+        !csb_v22_gl_viewport_set_scene_scale(&viewport,scene_scale) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,
                    pixels,bytes,1) ||
         !benchmark(&viewport,&profile,runtime,palette,projection,width,height,frames,

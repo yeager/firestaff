@@ -13380,3 +13380,10 @@ shared-texture output. The original floor and Modern GL tests passed too.
 
 Wall ordinal resolution and visibility admission are still separate from
 the renderer. No live presenter uses this wall pass yet.
+
+The timing probe also accepts an optional scene scale from 0.5 to 1.0.
+At 3840x2160, a second five-sample run measured shared completion medians
+of 25.91/28.45 ms at 0.5, 53.89/56.05 ms at 0.75 and 77.83/47.86 ms at 1.0
+for E/J on the same integrated Radeon. Run-to-run variation is substantial,
+and the fixed sample order limits comparison. The output remains 4K while
+the scene targets change size. Image quality at these scales needs review.
