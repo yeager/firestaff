@@ -4821,3 +4821,14 @@ A DOS save-derived fixture verifies one HP of damage, remaining poison
 and the continuation map after an off-map timer fires. The prior handler
 fails this fixture. Natural transitions and original-executable timing
 remain to be compared.
+
+## Global hero enchantment countdown across map transitions
+
+SKULLWIN/c_tim_proc.cpp:4110-4121 processes the type-0x47 countdown
+against the global hero state regardless of the stored timer map. The
+runtime now accepts valid timers from another map. The DOS save fixture
+injects a countdown and target after loading and checks the countdown and
+poison postconditions on the next tick. Restoring the previous map guard
+makes the focused test fail. This is a source comparison and a local
+DOS-media test with a strengthened in-memory fixture, not an executable
+capture or proof of complete enchantment parity.

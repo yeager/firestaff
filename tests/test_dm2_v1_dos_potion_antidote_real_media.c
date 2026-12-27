@@ -88,6 +88,16 @@ static int check_case(const char *archive, int mode)
     }
     stage = 3;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    if (mode == 3) {
+        DM2_V1_SourceTimer enchant = {0};
+        enchant.type = 0x47u;
+        enchant.ticks_and_map =
+            ((uint32_t)(candidate->source_party_map == 0 ? 1 : 0) << 24) |
+            ((candidate->source_game_tick + 1u) & 0xffffffu);
+        dm2_v1_runtime_test_set_hero_ench(1u, 1);
+        if (dm2_v1_runtime_allocate_source_timer(&enchant, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+    }
     stage = 31;
     if (!dm2_v1_runtime_activate_action_hand(0, 0) ||
         dm2_v1_runtime_get_leader_hand_object() != 0x2000u) goto done;
@@ -189,13 +199,17 @@ static int check_case(const char *archive, int mode)
             uint16_t indices[DM2_V1_SOURCE_TIMER_MAX];
             int party_map = -1, party_x, party_y, party_dir;
             int hp_before_tick = after.cur_hp;
+            uint8_t countdown_before, countdown_after;
             size_t count;
             if (!dm2_v1_runtime_get_party_pose(
                     &party_map, &party_x, &party_y, &party_dir) ||
                 party_map == (candidate->source_party_map == 0 ? 1 : 0))
                 goto done;
+            if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_before)) goto done;
             dm2_v1_runtime_tick();
-            if (!dm2_v1_runtime_get_source_hero_state(0, &after) ||
+            if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_after) ||
+                countdown_after != (uint8_t)(countdown_before - 1u) ||
+                !dm2_v1_runtime_get_source_hero_state(0, &after) ||
                 after.poison != 1 || after.poisoned != 1 ||
                 after.cur_hp != hp_before_tick - 1 ||
                 !dm2_v1_runtime_get_poison_timer_slot(

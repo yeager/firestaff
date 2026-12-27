@@ -2139,6 +2139,11 @@ int dm2_v1_runtime_get_source_rng_seed(uint32_t *out_seed);
  * postconditions. Returns 0 when the requested ordinal is absent. */
 int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
                                      DM2_V1_SourceTimer *out_timer);
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+void dm2_v1_runtime_test_set_hero_ench(uint8_t countdown, int16_t target);
+#endif
+/* Read the global source hero enchantment countdown. */
+int dm2_v1_runtime_get_hero_ench_countdown(uint8_t *out_countdown);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
 int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt);

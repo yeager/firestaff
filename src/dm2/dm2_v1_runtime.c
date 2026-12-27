@@ -15200,10 +15200,12 @@ static int dm2_runtime_hero_ench_flag_timer(
         ? rt->source_v1e0976 : rt->source_hero_ench_target;
     if (map < 0 ||
         map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
-        map != rt->dungeon_level || target < 0 ||
+        target < 0 ||
         target > rt->source_party.heros_in_party)
         return 0;
 
+    /* c_tim_proc.cpp:4110-4121 updates the global enchantment count
+     * regardless of the timer's stored map. */
     rt->source_hero_ench_countdown--;
     rt->source_attack_counter = rt->source_hero_ench_countdown;
     rt->source_savegames1[2] = rt->source_hero_ench_countdown;
@@ -31842,6 +31844,21 @@ int dm2_v1_runtime_get_damage_timer(uint8_t champion,
         return 0;
     if (out_source_slot) *out_source_slot = (uint16_t)hero->timeridx;
     *out_timer = rt->timer_queue.timers[match - 1u];
+    return 1;
+}
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+void dm2_v1_runtime_test_set_hero_ench(uint8_t countdown, int16_t target) {
+    g_dm2_runtime.source_hero_ench_countdown = countdown;
+    g_dm2_runtime.source_attack_counter = countdown;
+    g_dm2_runtime.source_savegames1[2] = countdown;
+    g_dm2_runtime.source_hero_ench_target = target;
+}
+#endif
+
+int dm2_v1_runtime_get_hero_ench_countdown(uint8_t *out_countdown) {
+    if (!out_countdown || !g_dm2_runtime.source_party_valid) return 0;
+    *out_countdown = g_dm2_runtime.source_hero_ench_countdown;
     return 1;
 }
 
