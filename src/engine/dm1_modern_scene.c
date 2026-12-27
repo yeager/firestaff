@@ -624,11 +624,9 @@ typedef struct StoneMaps {
  uint8_t roughness[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
 } StoneMaps;
 
-/* One periodic mineral field for close stone. Its slopes and pigment
- * occupy the unused GBA channels of the built-in roughness texture.
- * The low-frequency warp bends the layers without breaking the wrap. */
-/* The scanned grain supplies microdetail only. The source-owned masonry
- * joints and the larger procedural relief remain separate. */
+/* Scan slopes and pigment occupy the GBA channels of the built-in
+ * roughness texture. The normal map alpha stores the scan roughness.
+ * Source-owned joints and larger procedural relief remain separate. */
 static const uint32_t rockGrain[128*128]={
 #include "dm1_modern_rock_grain.inc"
 };
