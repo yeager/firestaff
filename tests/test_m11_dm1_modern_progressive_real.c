@@ -96,6 +96,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 }
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int renderedWidth,renderedHeight,observedChestMeshes;
+static int observedArmourSubtype,observedArmourMirror;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
@@ -113,9 +114,14 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     renderedWidth=frame->width;renderedHeight=frame->height;
     int creatures=0,items=0;
     observedChestMeshes=0;
+    observedArmourSubtype=-1;
     for(int i=0;i<scene->primitiveCount;i++){
         creatures+=scene->primitives[i].sourceCreatureMesh!=0;
         items+=scene->primitives[i].sourceItemMesh!=0;
+        if(scene->primitives[i].sourceItemMesh&&scene->primitives[i].sourceItemType==THING_TYPE_ARMOUR){
+            observedArmourSubtype=scene->primitives[i].sourceItemSubtype;
+            observedArmourMirror=scene->primitives[i].sourceItemMirror;
+        }
         observedChestMeshes+=scene->primitives[i].sourceItemMesh&&
             scene->primitives[i].sourceItemType==THING_TYPE_CONTAINER&&
             scene->primitives[i].sourceItemSubtype==0;
@@ -919,6 +925,108 @@ static int synthetic_alcove_check(M11_GameViewState *s,uint8_t *frame,uint8_t *r
     return F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,s->world.things,
         chest,THING_ENDOFLIST,1,2,29)&&M11_Dm1ModernProgressiveComposeWithObjects(
         s,frame,rgba,sizeof(base),&creatures,&items)&&!items&&!creatures;
+}
+
+static int footwear_pose(M11_GameViewState *s,int map,int x,int y,int direction)
+{
+    uint8_t palette[256][3];
+    s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=direction;
+    if(map){
+        s->world.party.mapIndex=s->world.newPartyMapIndex=map;
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||
+           s->world.partyMapIndex!=map||s->world.newPartyMapIndex!=-1)return 0;
+    }
+    return dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+        M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[map],palette)&&
+        M11_Render_SetIndexedPaletteRgb6(palette)==M11_RENDER_OK;
+}
+
+/* Controlled approaches, genuine PC34 Things. TIGGY, GANDO, STAMM and
+ * LINFLAS start with four pairs. Pick up the speed boots on map 11.
+ * F0373/F0374 (CLIKVIEW.C:78-188) own every handoff and drop. */
+static int footwear_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static const struct {
+        int x,y,dir,sub,icon,graphic;
+        uint16_t thing;
+    } pairs[]={{9,13,1,3,112,554,0xd817},{11,10,2,4,114,507,0x181b},
+               {11,15,2,18,113,528,0x181f},{12,9,0,15,119,556,0x9822},
+               {9,13,1,56,194,580,0x183a}};
+    static uint8_t base[1280*800*4],sprite[74*28*4],writers[224*136];
+    const int left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT,feet=CHAMPION_SLOT_FEET;
+    for(unsigned n=0;n<sizeof(pairs)/sizeof(pairs[0]);n++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        if(!footwear_pose(s,0,pairs[n].x,pairs[n].y,pairs[n].dir)||
+           !pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+           !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1||
+           !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive)return 0;
+        const uint16_t thing=pairs[n].thing;
+        if(pairs[n].graphic==580){
+            if(!backpack_click(s,frame,feet)||!backpack_click(s,frame,CHAMPION_SLOT_BACKPACK_1)||
+               !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive||
+               !footwear_pose(s,11,24,13,2)||!pointer_click(s,frame,152,130,left)||
+               DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing||
+               !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
+               !backpack_click(s,frame,feet))return 0;
+        }
+        int x,y,iconChanged=0;
+        unsigned type,sub;
+        M11_GameView_HandlePointerMove(s,219,140);
+        M11_GameView_Draw(s,frame,320,200);
+        if(s->world.party.champions[0].inventory[feet]!=thing||
+           dm1_v1_dungeon_get_object_icon_index_pc34(s->world.things,thing,
+               s->world.party.direction)!=pairs[n].icon||
+           !M11_GameView_Dm1ModernInventoryIcon(s,frame,feet,&x,&y,&type,&sub)||
+           type!=THING_TYPE_ARMOUR||sub!=(unsigned)pairs[n].sub||
+           !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(s,frame,rgba,sizeof(base)))return 0;
+        for(int j=y*4;j<y*4+64;j++)for(int i=x*4;i<x*4+64;i++)
+            iconChanged+=memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4)!=0;
+        if(iconChanged<128||!backpack_click(s,frame,feet)||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing||
+           !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive||
+           !footwear_pose(s,7,30,20,2))return 0;
+        /* Leave the two real red flasks where they are. Compare this
+         * exact floor before and after the third F0115 write. */
+        uint64_t creatures=0,items=0;
+        M11_GameView_Draw(s,frame,320,200);
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,base,sizeof(base),&creatures,&items)||
+           creatures||items!=3||!pointer_click(s,frame,120,133,left)||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        unsigned w,h,owned=0,changed=0;
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,2,&r,sprite,sizeof(sprite),&w,&h)||
+           !r.valid||!r.floorItemLane||r.graphicsId!=pairs[n].graphic||
+           (r.sourceThing&0x3fffu)!=(thing&0x3fffu)||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int previous=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,sizeof(base),&creatures,&items)||
+           creatures||items!=7)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&
+           (presentSuccess!=previous+1||observedArmourSubtype!=pairs[n].sub||
+            observedArmourMirror!=!!r.sourceMirrored))return 0;
+#endif
+        for(int j=0;j<136;j++)for(int i=0;i<224;i++){
+            int u=i-r.destinationX,v=j+33-r.destinationY;
+            int painted=(unsigned)u<w&&(unsigned)v<h&&sprite[(v*w+u)*4+3];
+            if((writers[j*224+i]==3)!=painted)return 0;
+            if(!painted)continue;
+            int at=(((j+33)*4+2)*1280+4*i+2)*4;
+            owned++;
+            changed+=memcmp(rgba+at,base+at,3)!=0;
+        }
+        printf("PC34 footwear G%d icon=%d owned=%u changed=%u mirror=%d\n",
+               r.graphicsId,iconChanged,owned,changed,r.sourceMirrored);
+        if(owned<200||changed<100)return 0;
+    }
+    return 1;
 }
 
 int main(void)
@@ -2824,6 +2932,7 @@ int main(void)
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!synthetic_alcove_check(&view,indexed,rgba))goto done;
+    if(!footwear_check(&view,archive,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);
