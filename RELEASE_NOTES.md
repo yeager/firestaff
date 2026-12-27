@@ -113,6 +113,9 @@
 - Show the dark backing and brown fastenings behind Animated Armour’s
   leg plates in Modern DM1.
 
+- Restore the red stripe along the Demon’s spine in rear and side
+  views in Modern DM1.
+
 - Restore the Demon’s pale claw tips and the fangs visible when it
   attacks in Modern DM1.
 

@@ -356,6 +356,13 @@ at vertex 1,349 and the two arm tubes immediately after them.
 Each tube has 19 rings of nine vertices. Its texture wraps once
 around each ring and follows the curl through the strike.
 
+G659 marks the spine in red (8). Map 12 at D1 maps those 164
+red pixels, including the shoulder edges, to palette entry 5. Modern
+uses the brighter source red along the raised spine and brown in
+the adjoining folds. Bob's mantle has four eight-point rings starting
+at vertex 284. The first point on each ring traces the crest.
+The gradient and its width are inferred.
+
 G657 and G660 retain white (15) at the tips of the four toes.
 Keep the three eight-point rings of each toe together from offset
 2115. The renderer shades their roots cobalt and the last ring ivory.

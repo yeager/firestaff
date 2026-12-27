@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef DM1_CREATURE_RENDER_GL
 #include "dm1_modern_gl.h"
@@ -680,6 +681,26 @@ static int demon_ivory(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* G659 shows a narrow red line down the spine between brown shoulders. */
+static int demon_spine(const float *pixels, const uint16_t *ids)
+{
+    unsigned lines=0, sides=0;
+    for (int y=45; y<105; ++y) {
+        int crest=0;
+        for (int dx=-18; dx<=18; ++dx) {
+            unsigned i=y*W+W/2+dx;
+            const float *c=pixels+3*i;
+            if (ids[i]!=6 || c[0]<0.025f || c[0]<4*c[1] || c[0]<4*c[2]) continue;
+            if (abs(dx)<=5) crest=1;
+            if (abs(dx)>=11) ++sides;
+        }
+        lines+=crest;
+    }
+    if (lines>=42 && sides<=15) return 1;
+    fprintf(stderr,"Demon spine rows=%u lateral red pixels=%u\n",lines,sides);
+    return 0;
+}
+
 /* Only the Demon eyes emit gold light above the shoulders. */
 static unsigned demon_eyes(const float *pixels, const uint16_t *ids, int right)
 {
@@ -1067,6 +1088,12 @@ int main(void)
             if (!ruster_legs(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!ruster_legs(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 22 && view == 2) {
+            if (!demon_spine(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!demon_spine(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 22 && (view == 0 || view == 3)) {

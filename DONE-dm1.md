@@ -281,6 +281,14 @@ from PC34 G645. Six map 11 views and controlled front and strike views
 at (9,24) facing north kept the original ownership masks on CPU and
 OpenGL. Both swords retain their geometry and finish.
 
+## Modern Demon spine
+
+Bob reproduced all 2,787 vertices at rest and in the strike.
+CPU and OpenGL map 12 checks preserved all five native ownership
+masks, including the 3,145 pixels of G659 at (19,1) north. G658 and
+G659 showed the ridge. The controlled G657 and G660 captures at
+(13,16) south stayed byte-identical on each backend.
+
 ## Modern Demon claws and fangs
 
 The four claws have pale tips in G657 and G660. Both fangs brighten as

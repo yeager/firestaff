@@ -604,6 +604,16 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 22 &&
+        !p->sourceItemMesh && point->material == 0 && index >= 284 && index < 316) {
+        /* G659 traces the spine in red (8, mapped to 5 at D1).
+         * Point zero of each eight-point mantle ring is the crest.
+         * Darken the adjoining folds as in the G658 profile. */
+        int crest = (index-284)%8 == 0;
+        mat.baseColor[0] = crest ? 0.88f : 0.15f;
+        mat.baseColor[1] = crest ? 0.062f : 0.018f;
+        mat.baseColor[2] = crest ? 0.003f : 0.006f;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 22 &&
         !p->sourceItemMesh && point->material == 2) {
         /* G657 and G660 mark the four toe tips white (15). Bob
          * uses three eight-point rings per toe. Only the open
