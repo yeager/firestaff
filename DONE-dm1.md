@@ -136,6 +136,14 @@ three separate bands on the visible outer curl. The previous renderer
 showed none. Bob reproduced the 306 articulated additions to the
 imported body.
 
+## Modern Wizard Eye attack iris
+
+A controlled facing and attack cue on map 5 at (1,7) north gave
+G594 and G595 for group `0x10a3`. Both renderers kept the PC34
+ownership masks and changed only the iris area during the attack.
+Five ordinary views remained byte-identical on each backend. Bob
+reproduced 1,134 added vertices and 581 packed motion records.
+
 ## Modern Wizard Eye highlights
 
 Five PC34 map 5 views kept their ownership masks on CPU and OpenGL

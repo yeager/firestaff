@@ -440,6 +440,26 @@ static int wizard_gold(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G595 has a dark round pupil, a warm inner ring and a red iris. */
+static int wizard_iris(const float *pixels, const uint16_t *ids)
+{
+    unsigned black=0,brown=0,red=0;
+    for (int y=155; y<=223; ++y)
+        for (int x=W/2-34; x<=W/2+34; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            int dx=x-W/2, dy=y-189, r2=dx*dx+dy*dy;
+            if (ids[i]!=6) continue;
+            if (r2<13*13 && c[0]+c[1]+c[2]<0.04f) ++black;
+            if (r2>=18*18 && r2<26*26 && c[1]>0.98f*c[2] &&
+                c[0]>1.45f*c[1] && c[0]<2.4f*c[1]) ++brown;
+            if (r2>=28*28 && r2<34*34 && c[0]>3.0f*c[1]) ++red;
+        }
+    if (black>=400 && brown>=70 && red>=700) return 1;
+    fprintf(stderr,"Wizard Eye pupil=%u brown=%u red=%u\n",black,brown,red);
+    return 0;
+}
+
 /* G605. Count breaks between nearby planes within the stones.
  * The depth cutoff excludes silhouettes and most overlapping layers. */
 static int rockpile_planes(const float *normals, const float *z, const uint16_t *ids)
@@ -1025,8 +1045,10 @@ int main(void)
         }
         if (type == 3 && (view == 0 || view == 3)) {
             if (!wizard_gold(hdr,material)) return 1;
+            if (view == 3 && !wizard_iris(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!wizard_gold(gpuHdr,gpuMaterial)) return 1;
+            if (view == 3 && !wizard_iris(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 4 && view == 2) {

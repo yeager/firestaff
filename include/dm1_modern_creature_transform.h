@@ -813,12 +813,18 @@ static inline void dm1_creature_surface_color(
         color[2]+=(0.022f-color[2])*gold;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
-        p->creatureAttack >= 0.5f && rest->material == 0 && rest->z > 0.3f) {
+        !p->sourceItemMesh && p->creatureAttack >= 0.5f &&
+        rest->material == 0 && rest->z > 0.3f) {
         float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.264f;
-        float mix = fminf(1.0f, fmaxf(0.0f, (0.85f - x*x - y*y) * 4.0f));
-        color[0] += mix * (0.65f + 0.3f * color[0] - color[0]);
-        color[1] *= 1.0f - 0.96f * mix;
-        color[2] *= 1.0f - 0.98f * mix;
+        float radius2 = x*x + y*y;
+        float mix = fminf(1.0f, fmaxf(0.0f, (0.85f - radius2) * 4.0f));
+        /* G595 interleaves red (8) and brown (5) around the
+         * round pupil. Keep the warm inner ring on the Tripo
+         * cornea, behind Bob's pupil and white reflection. */
+        float brown = fminf(1.0f, fmaxf(0.0f, (0.47f-radius2)*3.2f));
+        color[0] += mix * (1.0f - 0.68f*brown - color[0]);
+        color[1] += mix * (0.067f*brown - color[1]);
+        color[2] *= 1.0f - mix;
     }
 }
 

@@ -60,6 +60,9 @@
 
 - Restore the dark bands around the Pain Rat’s curled tail in Modern DM1.
 
+- Show the brown inner ring of the Wizard Eye’s red iris when it
+  attacks in Modern DM1.
+
 - Restore the gold highlights along the Wizard Eye’s stalks and scales
   in Modern DM1.
 
