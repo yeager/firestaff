@@ -46,6 +46,16 @@ flags were checked against 0x102a. Controlled renders exercised the
 G626 bite. The other 26 creatures kept byte-identical vertex and
 index data across nine poses.
 
+## Modern boundary wall behind a side door
+
+PC34 map 11 at (1,12) west looks past the side of door 0x9c at (0,11).
+F0151 supplies the wall beyond it. Both renderers now stop at that plane.
+The original 48×32 wall patch covers 24,576 samples at 4×. The previous
+OpenGL result was uniformly blue-grey and the CPU sampled a distant floor.
+Both now show stone with red values from 30 to 147. Separate checks cover
+all four edges with central and lateral rendering. A closed front-facing
+door still sits at depth 1.0 in front of the boundary wall at 1.5.
+
 ## Modern Oitu profiles on map 11
 
 Both G654 views at (24,13) now show the Oitu mesh. The D3L2 and D3R2

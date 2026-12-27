@@ -1045,7 +1045,7 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
     * at the same plane instead of shading floor outside the dungeon. */
    if((s->sourceSurfaceOwner||s->worldBoundaryWalls)&&previousX>=0&&previousZ>=0&&
       previousX<DM1_MODERN_GRID_SIZE&&previousZ<DM1_MODERN_GRID_SIZE&&
-      !s->solid[previousZ][previousX]){
+      dm1_modern_open_boundary_cell(s,previousX,previousZ,viewWestEast)){
     *hitX=x+dx*distance;*hitZ=z+dz*distance;
     n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;
     n[2]=side==1?-(float)sz:0.0f;
@@ -1056,8 +1056,7 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
    break;
   }
   if(s->solid[cz][cx]){
-   if(s->sourceClass[cz][cx]==4&&s->sourceDoor[cz][cx].present&&
-      (((s->sourceDoor[cz][cx].rawSquare&0x08)!=0)==viewWestEast))
+   if(dm1_modern_source_door_side(s,cx,cz,viewWestEast))
     continue; /* ReDMCSB F0172: door side aspect renders as corridor. */
    *isDoor=s->sourceClass[cz][cx]==4;
    if(*isDoor){

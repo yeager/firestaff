@@ -200,6 +200,23 @@ typedef struct Dm1ModernScene {
     const uint8_t *sourceWallBevel;
 } Dm1ModernScene;
 
+/* ReDMCSB DUNGEON.C F0172:2698-2703. The same orientation test
+ * controls front slabs and the sight line through a side door. */
+static inline int dm1_modern_source_door_side(const Dm1ModernScene *scene,
+    int x, int z, int viewWestEast)
+{
+    return scene->sourceClass[z][x]==4 && scene->sourceDoor[z][x].present &&
+        (((scene->sourceDoor[z][x].rawSquare&0x08)!=0)==viewWestEast);
+}
+
+/* F0151:1445-1475 supplies a wall beyond the grid. A side door can be
+ * solid for movement while exposing that wall to the camera. */
+static inline int dm1_modern_open_boundary_cell(const Dm1ModernScene *scene,
+    int x, int z, int viewWestEast)
+{
+    return !scene->solid[z][x] || dm1_modern_source_door_side(scene,x,z,viewWestEast);
+}
+
 /* Build a bounded, per-owner luminance modulation page from the indexed
  * viewport. The palette contains 8-bit RGB. Unowned pixels remain neutral. */
 int dm1_modern_source_detail_build(uint8_t *detail, unsigned detailStride,

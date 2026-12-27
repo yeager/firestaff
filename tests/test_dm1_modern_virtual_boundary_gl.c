@@ -31,6 +31,58 @@ static void release_frame(Dm1ModernFrame *frame)
     free(frame->materialId);
 }
 
+/* ReDMCSB DUNGEON.C F0151:1445-1475 and F0172:2698-2703.
+ * A side door leaves a clear sight line to the outer wall. Rotating
+ * the orientation bit restores the nearer, closed door slab. */
+static int check_edge_doors(Dm1ModernGl *gl, Dm1ModernFrame *cpu,
+                            Dm1ModernFrame *gpu, const uint8_t *owner)
+{
+    static const int dx[4]={0,1,0,-1}, dz[4]={-1,0,1,0};
+    Dm1ModernScene scene;
+    Dm1ModernCamera camera={0};
+    size_t sample=(size_t)(cpu->height/2)*cpu->width+cpu->width/2;
+    camera.fieldOfViewRadians=1.1f;
+    for(int dir=0;dir<4;dir++){
+        int x=dx[dir]<0?0:dx[dir]>0?DM1_MODERN_GRID_SIZE-1:12;
+        int z=dz[dir]<0?0:dz[dir]>0?DM1_MODERN_GRID_SIZE-1:12;
+        dm1_modern_scene_init(&scene);
+        scene.sourceClass[z][x]=4;
+        if(!dm1_modern_scene_set_cell(&scene,x,z,1,3))return 0;
+        camera.x=camera.previousX=x+0.5f-dx[dir];
+        camera.z=camera.previousZ=z+0.5f-dz[dir];
+        camera.yawRadians=camera.previousYawRadians=(dir-1)*1.570796327f;
+        for(int front=0;front<2;front++){
+            Dm1ModernSourceDoor door={0};
+            door.present=1;
+            door.rawSquare=(uint8_t)(0x94|(((dir&1)^front)<<3));
+            if(!dm1_modern_scene_set_source_door(&scene,x,z,&door))return 0;
+            for(int lateral=0;lateral<2;lateral++){
+                scene.sourceSurfaceOwner=lateral?NULL:owner;
+                scene.sourceSurfaceOwnerStride=lateral?0:224;
+                scene.worldBoundaryWalls=lateral;
+                if(!dm1_modern_scene_render(&scene,&camera,cpu)||
+                   !dm1_modern_gl_render(gl,&scene,&camera,gpu))return 0;
+                float expected=front?1.0f:1.5f;
+                unsigned id=front?2:0;
+                if(cpu->materialId[sample]!=id||gpu->materialId[sample]!=id||
+                   fabsf(cpu->depth[sample]-expected)>0.02f||
+                   fabsf(gpu->depth[sample]-expected)>0.02f||
+                   fabsf(cpu->normalXyz[sample*3]+dx[dir])>0.1f||
+                   fabsf(gpu->normalXyz[sample*3]+dx[dir])>0.1f||
+                   fabsf(cpu->normalXyz[sample*3+2]+dz[dir])>0.1f||
+                   fabsf(gpu->normalXyz[sample*3+2]+dz[dir])>0.1f){
+                    fprintf(stderr,"edge dir=%d front=%d lateral=%d CPU %u %.3f GL %u %.3f\n",
+                        dir,front,lateral,cpu->materialId[sample],cpu->depth[sample],
+                        gpu->materialId[sample],gpu->depth[sample]);
+                    return 0;
+                }
+            }
+        }
+    }
+    puts("All four outer walls and door slabs verified on CPU and GL");
+    return 1;
+}
+
 int main(void)
 {
     enum { W = 448, H = 272 };
@@ -100,7 +152,7 @@ int main(void)
     if (!dm1_modern_scene_render(&scene, &camera, &cpu)) goto done;
     noOwnerFloor = cpu.materialId[sample] == scene.floorMaterialId;
     printf("virtual boundary without source owner floor=%d\n", noOwnerFloor);
-    ok = ok && noOwnerFloor;
+    ok = ok && noOwnerFloor && check_edge_doors(&gl, &cpu, &gpu, owner);
 done:
     release_frame(&cpu);
     release_frame(&gpu);

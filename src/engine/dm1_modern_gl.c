@@ -1912,6 +1912,7 @@ static int build_vertices(const Dm1ModernScene *scene,
      fabsf(camera->jitterX)<=1.0f && fabsf(camera->jitterY)<=1.0f &&
      camera->x==floorf(camera->x)+0.5f && camera->z==floorf(camera->z)+0.5f &&
      (fabsf(fx)<0.00001f || fabsf(fz)<0.00001f);
+ const int westEast=fabsf(fx)>=fabsf(fz);
  const int alongX=axial && fabsf(fx)>0.5f;
  const int reverse=axial && (alongX?fx:fz)<0.0f;
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
@@ -1928,9 +1929,7 @@ static int build_vertices(const Dm1ModernScene *scene,
    if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
    if(scene->sourceClass[z][x]==4){
     unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
-    int westEast=fabsf(cosf(camera->yawRadians))>=fabsf(sinf(camera->yawRadians));
-    int side=scene->sourceDoor[z][x].present&&
-      (((scene->sourceDoor[z][x].rawSquare&0x08)!=0)==westEast);
+    int side=dm1_modern_source_door_side(scene,x,z,westEast);
     /* ReDMCSB DUNGEON.C F0172 maps the matching orientation to DOOR_SIDE;
      * DUNVIEW.C draws its corridor aspect without a front slab. */
     if(!side&&!door_geometry(list,scene,camera,x,z))return 0;
@@ -1981,16 +1980,16 @@ static int build_vertices(const Dm1ModernScene *scene,
   * boundary to the GL depth pass for source-backed views. */
  if(scene->sourceSurfaceOwner||scene->worldBoundaryWalls)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){
   float end=edge+1.0f, begin=(float)edge, limit=(float)DM1_MODERN_GRID_SIZE;
-  if(!scene->solid[edge][0]&&
+  if(dm1_modern_open_boundary_cell(scene,0,edge,westEast)&&
      !quad(list,V(0,0,-0.5f,begin,1,0,0),V(0,0,-0.5f,end,1,0,0),
        V(0,0,0.5f,end,1,0,0),V(0,0,0.5f,begin,1,0,0)))return 0;
-  if(!scene->solid[edge][DM1_MODERN_GRID_SIZE-1]&&
+  if(dm1_modern_open_boundary_cell(scene,DM1_MODERN_GRID_SIZE-1,edge,westEast)&&
      !quad(list,V(0,limit,-0.5f,end,-1,0,0),V(0,limit,-0.5f,begin,-1,0,0),
        V(0,limit,0.5f,begin,-1,0,0),V(0,limit,0.5f,end,-1,0,0)))return 0;
-  if(!scene->solid[0][edge]&&
+  if(dm1_modern_open_boundary_cell(scene,edge,0,westEast)&&
      !quad(list,V(0,end,-0.5f,0,0,0,1),V(0,begin,-0.5f,0,0,0,1),
        V(0,begin,0.5f,0,0,0,1),V(0,end,0.5f,0,0,0,1)))return 0;
-  if(!scene->solid[DM1_MODERN_GRID_SIZE-1][edge]&&
+  if(dm1_modern_open_boundary_cell(scene,edge,DM1_MODERN_GRID_SIZE-1,westEast)&&
      !quad(list,V(0,begin,-0.5f,limit,0,0,-1),V(0,end,-0.5f,limit,0,0,-1),
        V(0,end,0.5f,limit,0,0,-1),V(0,begin,0.5f,limit,0,0,-1)))return 0;
  }

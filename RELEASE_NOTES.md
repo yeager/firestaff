@@ -41,6 +41,9 @@
   by distant teleporters. Restore its coiled body, blue wings, gold
   belly and open-jaw strike, and correct its profile direction.
 
+- Restore the stone wall behind side-facing doors at the edge of a
+  Modern DM1 map. This removes a blue-grey strip on map 11.
+
 - Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
   forked feet and extending sting. Both profile views in the map 11
   corridor now show the near leg on the correct side at the original

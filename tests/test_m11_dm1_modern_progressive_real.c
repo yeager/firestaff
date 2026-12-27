@@ -1232,6 +1232,39 @@ int main(void)
         record->ornamentOrdinal=0;
         if(!accepted || creatures || items)goto done;
     }
+    /* PC34 map 11 west edge. F0172 treats (0,11) as a side door.
+     * The right-hand strip belongs to the F0151 wall behind it. */
+    {
+        uint64_t creatures=0,items=0;
+        unsigned red=0,blue=0,lo=255,hi=0;
+        view.world.party.mapX=1;view.world.party.mapY=12;view.world.party.direction=3;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(view.world.dungeon->tiles[11].squareData[11]!=0x9c ||
+           !draw.valid || draw.graphicsId!=654 || draw.groupThing!=0x1088 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items) || creatures!=1 || items)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        /* The missing wall previously exposed a constant blue-grey GL
+         * clear color. The CPU sampled a distant floor outside the map. */
+        for(int y=84*4;y<116*4;y++)for(int x=176*4;x<224*4;x++){
+            const uint8_t *c=rgba+(y*1280+x)*4;
+            if(owner[(y/4-33)*224+x/4]!=1 || c[3]!=255)goto done;
+            if(c[0]<lo)lo=c[0];
+            if(c[0]>hi)hi=c[0];
+            red+=c[0];blue+=c[2];
+        }
+        printf("PC34 map 11 west wall red range %u..%u, mean R/B %u/%u\n",
+               lo,hi,red/24576u,blue/24576u);
+        if(hi-lo<40 || red<blue+10u*24576u)goto done;
+    }
     /* Keep the mixed G901/G654 view guarded. Its D3L sensors are
      * outside the single-profile case tested above. */
     {
