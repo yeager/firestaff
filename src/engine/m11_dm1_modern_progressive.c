@@ -432,7 +432,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 }
             }
             if(planned && (drawCount==2 || drawCount==3) && draw.creatureType==21 &&
-               (draw.graphicsId==653 || draw.graphicsId==656) && !draw.depthIndex && !draw.mirrored &&
+               (draw.graphicsId==653 || draw.graphicsId==656) && !draw.depthIndex &&
                (M11_GameView_GetFloorOrnamentOrdinal(view,3,-1)==2 ||
                 M11_GameView_GetFloorOrnamentOrdinal(view,3,1)==2))
                 floorSensor->oituPairFirst=drawCount-1;
@@ -1203,6 +1203,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
+        const struct CreatureAIState_Compat *oitu=draw.creatureType==21?
+            m11_dm1_pc34_oitu_active(view,draw.groupThing,draw.sourceMapIndex,
+                                     draw.sourceMapX,draw.sourceMapY):NULL;
+        int oituFacing=oitu?m11_dm1_pc34_oitu_facing(oitu,&draw,direction):-1;
+        if(oitu && oituFacing<0)goto fail;
         if(pairFirst){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
              * centre slot for each single Oitu. D1L/R precedes D1C. */
@@ -1210,25 +1215,20 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             int lane=hidden?-2:ordinal+1==pairFirst?-floorSide:0;
             /* G2033 maps D3L2 to raw row 3, D1C/L/R to 6/7/8. */
             int row=hidden?3:lane<0?7:lane>0?8:6;
-            const struct CreatureAIState_Compat *active=m11_dm1_pc34_oitu_active(
-                view,draw.groupThing,draw.sourceMapIndex,draw.sourceMapX,draw.sourceMapY);
-            if(!active)goto fail;
-            int x,y,mirror=0,facing=active->groupDirection&3;
-            int strike=(active->aspect[0]&0x80u)!=0;
+            if(!oitu)goto fail;
+            int x,y;
             if(draw.creatureType!=21 || draw.creatureOrdinal || things->groups[index].count ||
                draw.assetWidth!=(int)width || draw.assetHeight!=(int)height ||
                forward!=(hidden?3:1) || draw.depthIndex!=forward-1 ||
                draw.sourceMapX!=view->world.party.mapX+forward*dx[direction]+lane*dx[(direction+1)&3] ||
                draw.sourceMapY!=view->world.party.mapY+forward*dy[direction]+lane*dy[(direction+1)&3] ||
-               M11_GameView_GetCreatureSpriteForView(21,draw.depthIndex,facing,direction,strike,&mirror)
-                   !=(unsigned)draw.graphicsId || mirror!=draw.mirrored ||
                !dm1_viewport_3d_c3200_creature_raw_zone_point(1,row,1,0,&x,&y) ||
                draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)
                 goto fail;
             if(hidden){
                 /* The third Oitu turns from rear G902 to profile G900
                  * without ever owning a pixel in the west approach. */
-                if(visible || mirror || width!=49 ||
+                if(visible || width!=49 ||
                    !((draw.graphicsId==902 && height==34) ||
                      (draw.graphicsId==900 && height==35)))goto fail;
                 continue;
@@ -1236,9 +1236,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             /* On the west approach the D1L Oitu turns in place. */
             if(!visible || width!=112 ||
                !(((draw.graphicsId==653 || (!lane && draw.graphicsId==656)) &&
-                  !mirror && height==77 && facing==((direction+2)&3)) ||
-                 (lane==-1 && draw.graphicsId==654 && mirror && height==81)))goto fail;
-            directions=(unsigned)facing;
+                  height==77 && oituFacing==((direction+2)&3)) ||
+                 (lane==-1 && draw.graphicsId==654 && height==81)))goto fail;
         }
         if(floorSensor->fieldForward && count>1){
             int side=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
@@ -1298,7 +1297,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        int meshFacing=dm1_modern_creature_draw_facing(draw.creatureType,
+        if(oitu)primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+        int meshFacing=oitu?oituFacing:dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(floorSensor->mummyRear || floorSensor->mummyWall){
@@ -1433,7 +1433,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide)
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,uint64_t admittedActors)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
     static uint8_t masks[64][SOURCE_W*SOURCE_H*4];
@@ -1453,7 +1453,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
          * an actual G78 floor pixel. Stacks and overlays cannot do so. */
         uint8_t *under=masks[0],*colors=under+SOURCE_W*SOURCE_H;
         memset(under,0,SOURCE_W*SOURCE_H);
-        if(!M11_GameView_RestoreDm1ModernCreatureBackground(view,0,
+        if(!M11_GameView_RestoreDm1ModernCreatureBackground(view,admittedActors,
              (UINT64_C(1)<<count)-1,under,colors,SOURCE_W*SOURCE_H))return 0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i] && (writers[i]>count || under[i]!=2u))return 0;
@@ -2255,6 +2255,9 @@ static int progressive_compose(const M11_GameViewState *view,
     unsigned itemMeshes=0;
     /* Preserve the verified D3 F0108 strip in both the profile
      * and the pair view. Keep fully covered Oitus out of the scene. */
+    uint64_t admittedActors=0;
+    for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
+        if(creatureBound[i])admittedActors|=UINT64_C(1)<<i;
     int normalItems=progressive_source_scope(view,dungeon,map,tiles,NULL);
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
@@ -2264,7 +2267,7 @@ static int progressive_compose(const M11_GameViewState *view,
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
         itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound,!normalItems,stripSide);
+                               itemWriters,itemBound,!normalItems,stripSide,admittedActors);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;
@@ -2276,11 +2279,9 @@ static int progressive_compose(const M11_GameViewState *view,
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
-        uint64_t admitted=0,admittedItems=0;
+        uint64_t admittedItems=0;
         for(unsigned i=0;i<64;i++)
             if(itemBound[i])admittedItems|=UINT64_C(1)<<i;
-        for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
-            if(creatureBound[i])admitted|=UINT64_C(1)<<i;
         memcpy(backdrop,owner,sizeof(backdrop));
         for(unsigned y=0;y<SOURCE_H;y++)
             memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
@@ -2295,7 +2296,7 @@ static int progressive_compose(const M11_GameViewState *view,
             if(!M11_GameView_RestoreDm1ModernItemBackground(
                 view,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         }else if(creatures && !M11_GameView_RestoreDm1ModernCreatureBackground(
-            view,admitted,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
+            view,admittedActors,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         scene.sourceSurfaceOwner=backdrop;
         surface=indices;stride=SOURCE_W;
         for(int c=0;c<3;c++)scene.materials[6].baseColor[c]=1.0f;

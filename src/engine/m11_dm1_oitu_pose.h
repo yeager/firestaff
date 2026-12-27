@@ -3,6 +3,7 @@
 
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_creature_render_pc34_compat.h"
 
 /* ReDMCSB DUNGEON.C F0147:1303-1310 uses ACTIVE_GROUP directions
  * on the party map. DUNVIEW.C F0115:5222,5242-5244,5299,5321-5344
@@ -34,6 +35,35 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_oitu_active(
         owner=active;
     }
     return owner;
+}
+
+/* I34E/I34M DUNVIEW.C:5242,5384-5385,5524-5533. The direction
+ * delta runs from the creature to the party. The special D2 front
+ * can be reflected even when the ordinary aspect flip is clear. */
+static inline int m11_dm1_pc34_oitu_mirror(
+    const struct CreatureAIState_Compat *active,int partyDirection,int depth)
+{
+    int delta=dm1_creature_direction_delta(partyDirection,active->groupDirection&3);
+    int attacking=(active->aspect[0]&DM1_CREATURE_ASPECT_IS_ATTACKING)!=0;
+    uint16_t info=(uint16_t)dm1_creature_graphic_info(21);
+    int pose=dm1_creature_pose_from_delta(delta,attacking,info);
+    return dm1_creature_should_flip(delta,pose,attacking,info,active->aspect[0]) ||
+        (depth==1 && pose==DM1_CREATURE_POSE_FRONT &&
+         (info&DM1_GI_MASK_SPECIAL_D2_FRONT) && (info&DM1_GI_MASK_D2_FRONT_IS_FLIPPED));
+}
+
+/* For a checked active Oitu the source-selected facing is already
+ * the world-space mesh facing. Reject stale bitmap and flip receipts. */
+static inline int m11_dm1_pc34_oitu_facing(const struct CreatureAIState_Compat *active,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,int partyDirection)
+{
+    int facing=active->groupDirection&3;
+    int attacking=(active->aspect[0]&DM1_CREATURE_ASPECT_IS_ATTACKING)!=0;
+    if(draw->creatureOrdinal || M11_GameView_GetCreatureSpriteForView(
+          21,draw->depthIndex,facing,partyDirection,attacking,NULL)!=(unsigned)draw->graphicsId ||
+       m11_dm1_pc34_oitu_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
+        return -1;
+    return facing;
 }
 
 #endif

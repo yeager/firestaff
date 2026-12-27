@@ -2230,15 +2230,30 @@ static int oitu_strike_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
     if(!r.valid || r.groupThing!=0x10ae || r.graphicsId!=656)return 0;
     M11_GameView_Draw(s,frame,320,200);
-    /* A stale G656 receipt cannot authorize a Modern attack. */
+    /* Changing only the attack flip invalidates the previous draw
+     * and horizontally reverses its complete F0115 projection. */
+    static uint8_t unflipped[112*77*4];
     uint64_t creatures=0,items=0;
-    center->aspect[0]^=0x80;
+    unsigned w,h;
+    if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+           s,2,&r,unflipped,sizeof(unflipped),&w,&h) || w!=112 || h!=77 || r.mirrored)return 0;
+    center->aspect[0]^=0x40;
     int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    M11_GameView_Draw(s,frame,320,200);
+    ok=ok && !creatures && !items && M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+        s,2,&r,pixels,sizeof(pixels),&w,&h) && w==112 && h==77 && r.graphicsId==656 && r.mirrored;
+    if(ok)for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)
+        if(memcmp(unflipped+(y*w+x)*4,pixels+(y*w+w-1-x)*4,4))ok=0;
+    center->aspect[0]^=0x40;
+    M11_GameView_Draw(s,frame,320,200);
+    if(!ok)return 0;
+    /* A stale G656 receipt cannot authorize a Modern attack. */
+    center->aspect[0]^=0x80;
+    ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
     int prior=s->attackCueCreatureType;
     s->attackCueTimer=1;s->attackCueCreatureType=21;
     M11_GameView_Draw(s,frame,320,200);
     for(unsigned j=1;j<=2;j++){
-        unsigned w,h;
         if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
               s,j,&r,pixels,sizeof(pixels),&w,&h) || r.graphicsId!=(turn && j==1?654:653))ok=0;
     }
@@ -2256,13 +2271,23 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
 {
     static uint8_t owner[224*136],writers[224*136],wall[224*136],marks[224*136];
     static uint8_t pixels[112*81*4],back[224*136],bg[224*136];
+    if(!turn && s->world.gameTick==2){
+        /* Mixed front aspects after pickup, including the reflected
+         * west side Oitu beside its unreflected neighbour. */
+        static uint8_t original[320*200];
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,frame,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+    }
     const int strike=west && s->world.gameTick>=7;
     if(turn && !strike)return 0;
     const unsigned count=2+west;
     /* East and west at pickup, west strike, west strike after turn. */
     static const unsigned samples[][5]={
         /* side, behind centre, behind D0, D3L2 behind actors, D3L2 behind wall */
-        {1717,823,69,0,0},{1705,799,105,393,101},{1483,1021,105,466,28},{1501,1051,0,479,6}
+        {1717,823,69,0,0},{1728,793,88,398,96},{1503,1018,88,466,28},{1439,1080,33,462,23}
     };
     const unsigned *expected=samples[west+strike+turn];
     uint64_t creatures=0,items=0;
@@ -2299,16 +2324,17 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
         tint[count-writers[i]]+=p[0]>12 && p[0]>p[1]+8;
         if(writers[i]==count && frame[y*320+x]==16)stale=y*320+x;
     }
-    if(!stale || tint[0]<900 || tint[1]<(strike?330u:450u) || plate!=(west?26u:25u) ||
+    if(!stale || tint[0]<900 || tint[1]<(turn?300u:strike?330u:450u) || plate!=(west?26u:25u) ||
        foreground!=(west?4235u:4234u))return 0;
     for(unsigned j=0;j<count;j++){
         M11_Dm1CreatureHostPresentationReceipt r={0};
         unsigned w,h,visible=0,nearer=0,hidden=0;
         int far=j+2<count,center=j+1==count;
         int profile=turn && !far && !center;
+        int mirrored=far?turn:west && !center && !turn;
         if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
            r.graphicsId!=(far?(turn?900:902):profile?654:center && strike?656:653) ||
-           r.creatureType!=21 || r.mirrored!=profile ||
+           r.creatureType!=21 || r.mirrored!=mirrored ||
            r.groupThing!=(far?0x1087:center?(west?0x10ae:0x10ad):(west?0x10af:0x10ac)) ||
            r.destinationX!=(far?88:center?56:west?21:90) || r.destinationY!=(far?(turn?87:88):profile?71:75) ||
            w!=(far?49u:112u) || h!=(far?(turn?35u:34u):profile?81u:77u))return 0;
@@ -2341,6 +2367,16 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     for(int y=0;y<8;y++)for(int x=0;x<8;x++)
         red+=rgba[((fy+132+y)*1280+fx+x)*4];
     if(red<12*64 || red>50*64)return 0;
+    if(west && !strike){
+        /* The reflected lateral fork is behind the wall. The centre
+         * fork remains visible. Without reflection both showed here. */
+        unsigned green[2]={0};
+        for(int y=351;y<480;y++)for(int x=120;x<320;x++)if(x<200 || x>=240){
+            const uint8_t *p=rgba+(((y+132)*1280+x)*4);
+            green[x>=240]+=p[1]>p[0]+30 && p[1]>p[2]+25;
+        }
+        if(green[0] || green[1]<300)return 0;
+    }
     /* A stale centre pixel or dead group must reject the
      * formation. This includes the hidden D3L2 Oitu in the west view. */
     frame[stale]=31;
@@ -2390,9 +2426,9 @@ static int oitu_distance_check(M11_GameViewState *s,const char *archive,uint8_t 
     static const struct {
         unsigned thing,graphic,x,y,w,h,visible,nearer,hidden;
     } draws[]={
-        {0x10af,899,61,72,74,51,615,533,0},
-        {0x10ac,898,126,74,49,34,0,198,307},
-        {0x1087,903,88,72,74,51,632,488,0}
+        {0x10af,899,61,72,74,51,602,546,0},
+        {0x10ac,898,126,74,49,34,0,216,289},
+        {0x1087,903,88,72,74,51,587,533,0}
     };
     for(int west=0;west<2;west++){
         if(!oitu_approach(s,archive,frame,west?26:23,13,west?3:1) ||
@@ -2419,7 +2455,7 @@ static int oitu_distance_check(M11_GameViewState *s,const char *archive,uint8_t 
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
                r.groupThing!=draws[k].thing || (unsigned)r.graphicsId!=draws[k].graphic ||
                (unsigned)r.destinationX!=draws[k].x || (unsigned)r.destinationY!=draws[k].y ||
-               w!=draws[k].w || h!=draws[k].h)return 0;
+               r.mirrored!=(!west) || w!=draws[k].w || h!=draws[k].h)return 0;
             for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
                 if(!pixels[(y*w+x)*4+3])continue;
                 unsigned i=(r.destinationY-33+y)*224+r.destinationX+x;
@@ -2446,15 +2482,77 @@ static int oitu_distance_check(M11_GameViewState *s,const char *archive,uint8_t 
         int ok=M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) &&
                r.graphicsId==(west?900:901);
         s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+        if(!west){
+            /* G899 retains the special D2 flip without aspect bit 0x40. */
+            s->world.creatureAI[ai].aspect[0]^=0x40;
+            M11_GameView_Draw(s,frame,320,200);
+            ok=ok && M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                s,0,&r,pixels,sizeof(pixels),&w,&h) && r.graphicsId==899 && r.mirrored;
+            s->world.creatureAI[ai].aspect[0]^=0x40;
+        }
         s->world.creatureAI[ai].aspect[0]^=0x80;
         M11_GameView_Draw(s,frame,320,200);
         ok=ok && M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) &&
-           r.graphicsId==(west?904:905);
+           r.graphicsId==(west?904:905) && r.mirrored==(!west);
         s->world.creatureAI[ai].aspect[0]^=0x80;
         M11_GameView_Draw(s,frame,320,200);
         if(!ok || s->world.gameTick!=2)return 0;
     }
     return 1;
+}
+
+/* G654's reflected toe crosses the neck of the D0C flask. F0127
+ * draws that flask last, so neither draw alone may restore G78. */
+static int oitu_flask_overlap_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int west)
+{
+    static uint8_t original[320*200],under[224*136],indices[224*136],items[224*136];
+    static uint8_t pixels[112*81*4];
+    s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(s,original,320,200);
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(s,frame,320,200);
+    for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+    if(!M11_GameView_CopyDm1ModernProgressiveItemOwners(s,items,sizeof(items)))return 0;
+    unsigned slot=west?0:2,overlap=0;
+    for(unsigned j=0;j<2;j++){
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+           r.graphicsId!=(j?654:901) || r.mirrored!=1-west || r.destinationX<0 ||
+           r.destinationY<33 || r.destinationX+w>224 || r.destinationY+h>169)return 0;
+        if(!j)continue;
+        memset(under,0,sizeof(under));
+        if(!M11_GameView_RestoreDm1ModernCreatureBackground(
+                s,0,UINT64_C(1)<<slot,under,indices,sizeof(under)))return 0;
+        for(int i=0;i<224*136;i++)if(items[i]==slot+1){
+            unsigned x=i%224-r.destinationX,y=i/224+33-r.destinationY;
+            int toe=x<w && y<h && pixels[(y*w+x)*4+3];
+            if(under[i]!=(toe?0:2))return 0;
+            overlap+=toe;
+        }
+    }
+    memset(under,0,sizeof(under));
+    if(overlap!=6 || !M11_GameView_RestoreDm1ModernCreatureBackground(
+           s,2,0,under,indices,sizeof(under)))return 0;
+    for(int i=0;i<224*136;i++)if(items[i]==slot+1 && under[i])return 0;
+    if(!fixed_room_light(1))return 0;
+    uint64_t cm=0,im=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im);
+    if(!fixed_room_light(0) || !ok || cm!=2 || im!=(west?1u:6u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+       (presentSuccess!=before+1 || observedOituMirror!=1-west))return 0;
+#endif
+    unsigned green[2]={0};
+    for(int y=411;y<455;y++)for(int x=0;x<896;x++)if(x<385 || x>510){
+        const uint8_t *p=rgba+(((y+132)*1280+x)*4);
+        green[x>510]+=p[1]>p[0]+32 && p[1]>p[2]+25;
+    }
+    printf("PC34 G654 west=%d toe=%u left=%u right=%u\n",west,overlap,green[0],green[1]);
+    return green[!west]>900 && !green[west];
 }
 
 /* Controlled F0003 entry into map 11. Recruit Tiggy through the mirror
@@ -2466,8 +2564,8 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
         int left=M11_DM1_MOUSE_MASK_LEFT;
         unsigned short thing=west?0xe035:0xa034;
         int graphic=west?566:567;
-        if(!oitu_approach(s,archive,frame,west?27:21,12,west?3:1))return 0;
-        M11_GameView_Draw(s,frame,320,200);
+        if(!oitu_approach(s,archive,frame,west?27:21,12,west?3:1) ||
+           !oitu_flask_overlap_check(s,frame,rgba,west))return 0;
         uint64_t creatures=0,items=0;
         unsigned slot=west?0:2,w,h;
         M11_Dm1FloorItemHostPresentationReceipt r={0};

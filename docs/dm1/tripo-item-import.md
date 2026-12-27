@@ -130,9 +130,9 @@ G2033 row 3. It remains hidden and casts no shadow.
 | PC34 side draw | Visible | Behind centre | Behind wall |
 | --- | ---: | ---: | ---: |
 | East tick 2 G653 | 1,717 | 823 | 69 |
-| West tick 2 G653 | 1,705 | 799 | 105 |
-| West tick 7 G653 | 1,483 | 1,021 | 105 |
-| West tick 9 mirrored G654 | 1,501 | 1,051 | 0 |
+| West tick 2 mirrored G653 | 1,728 | 793 | 88 |
+| West tick 7 mirrored G653 | 1,503 | 1,018 | 88 |
+| West tick 9 G654 | 1,439 | 1,080 | 33 |
 
 All 2,609 centre samples survive at pickup. The G656 strike then
 covers 3,501 samples. Modern projects the side mesh at
@@ -180,9 +180,9 @@ indexed viewports. These views retain the indexed creatures.
 
 | Party | Lane | Active direction | Image | Visible | Behind actors | Behind wall |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| (23,13) east | D2R | West | G899 front | 615 | 533 | 0 |
-| (26,13) west | D3L | East | G898 front | 0 | 198 | 307 |
-| (26,13) west | D2L | West | G903 rear | 632 | 488 | 0 |
+| (23,13) east | D2R | West | G899 front | 602 | 546 | 0 |
+| (26,13) west | D3L | East | G898 front | 0 | 216 | 289 |
+| (26,13) west | D2L | West | G903 rear | 587 | 533 | 0 |
 
 Invalidating a source slot in the test restores the stored profile.
 Controlled attack-bit changes then select G905 and G904. The west
@@ -190,10 +190,28 @@ pickup route also selects the correct hidden D3L2 rear G902 through
 tick 7 and side G900 on ticks 8 and 9. Its final displayed pixels
 remain unchanged.
 
-Horizontal reflection needs a separate check. F0115 line 5242 takes
-party direction minus member direction. Line 5529 tests side delta 1
-and the attack, front and special D2 flip flags. The host currently
-takes the opposite direction difference for the side flip.
+### Oitu reflection
+
+DUNVIEW.C F0115 line 5242 takes party direction minus member
+direction. Lines 5384–5385 and 5524–5533 reflect side images at
+delta 1. The front and attack images use the member’s 0x40 bit,
+and G899 has the special D2 front flip. The rear stays unreflected.
+These rules apply to the authenticated single Oitu on the party map.
+Without an active owner, the existing stored-group fallback remains.
+
+Before pickup, the frontmost G654 fork is on the right in the east
+approach and on the left in the west approach. In each view the D0C
+flask neck covers six of its 2,552 samples. F0127 draws the flask
+after the D1 creature. The item receipt records that previous writer
+and restores the six G78 indices only if both draws are admitted.
+A stack, a door or an intervening overlay cannot claim that capture.
+
+The tests compare Original and Modern indexed viewports on both
+approaches. They check the fork location, the mixed west front poses,
+the turn and the attack on CPU and OpenGL. Changing only the 0x40
+bit in a control rejects the old attack receipt and reverses the
+entire G656 projection. Clearing that bit on G899 retains its D2
+flip. A changed reflection also starts a fresh mesh pose history.
 
 ## Long-neck flasks
 

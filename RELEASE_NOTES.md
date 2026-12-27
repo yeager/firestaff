@@ -21,7 +21,9 @@
 
 - In Original and Modern DM1, nearby Oitus now show their attack
   poses independently when they stand side by side. Distant Oitus
-  also show their new direction as soon as they turn.
+  also show their new direction as soon as they turn. Both modes
+  show the same side of each Oitu and keep the flask in front
+  of its foot.
 
 - In Modern DM1, the first Mummy stays in 3D when you step into the
   open doorway. It faces away before turning to attack, and the light

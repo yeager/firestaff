@@ -13,6 +13,9 @@ identical indexed viewports on ticks 7 and 9.
 [Distant Oitu checks](docs/dm1/tripo-item-import.md#distant-oitu-turns)
 verified the active direction during D2 and D3 turns, including
 the hidden rear G902 on the west approach.
+[Reflection checks](docs/dm1/tripo-item-import.md#oitu-reflection)
+matched both approaches, including the six toe pixels hidden
+behind each flask neck.
 
 ## Fighting in the first doorway
 

@@ -161,8 +161,8 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
 }
 
 /* ReDMCSB DUNVIEW.C F0115:5321-5327,5529-5533 (I34E/I34M) flips
- * the complete side image for direction delta 1. G654 and its scaled
- * derivatives need the same lateral reflection on the mesh and floor. */
+ * the complete side image for direction delta 1. The reflected front
+ * and attack poses also need matching mesh, normal and floor transforms. */
 static inline int dm1_creature_mirrors_oitu_profile(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceCreatureType == 21 &&

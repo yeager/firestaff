@@ -22,6 +22,7 @@
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
 #include "m11_dm1_modern_progressive.h"
+#include "m11_dm1_oitu_pose.h"
 #include "dm1_modern_dynamic_scale.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
@@ -3817,8 +3818,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 view->world.partyMapIndex, mapIndex, index,
                                 &directions)) return 0;
                         primitive.sourceCreatureMesh = 1u;
-                        int meshFacing = dm1_modern_creature_draw_facing(
-                            draw->creatureType, trio.floorMarks ? trio.facing :
+                        const struct CreatureAIState_Compat *oitu = draw->creatureType == 21 ?
+                            m11_dm1_pc34_oitu_active(view, thing, mapIndex, x, z) : NULL;
+                        if (oitu) primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
+                        int meshFacing = oitu ? m11_dm1_pc34_oitu_facing(oitu, draw, facing) :
+                            dm1_modern_creature_draw_facing(draw->creatureType, trio.floorMarks ? trio.facing :
                                 (int)((directions >> (slot * 2)) & 3u), facing,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
@@ -3853,6 +3857,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 const CreaturePoseHistory *old = &previousCreaturePoses[h];
                                 if (old->groupIndex != index || old->member != (unsigned)slot ||
                                     old->type != primitive.sourceCreatureType ||
+                                    old->pose.sourceOituProfileMirror != primitive.sourceOituProfileMirror ||
                                     old->pose.sourceMaterializerCoreOnly != primitive.sourceMaterializerCoreOnly) continue;
                                 primitive.hasPreviousCreaturePose = 1u;
                                 primitive.previousX = old->pose.x;
