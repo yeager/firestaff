@@ -2,8 +2,8 @@
 
 ## Coverage limits
 
-A bounded PC34 source census at revision `c14283875b3` checked four facings
-from corridor and bare closed-pit squares on maps 0, 1, 7 and 11. It excluded
+A bounded PC34 source census before invisible Hall record support checked four
+facings from corridor and bare closed-pit squares on maps 0, 1, 7 and 11. It excluded
 starting squares occupied by groups and evaluated the full-width source gate
 at 1× after drawing each indexed view. Of 6,588 controlled poses, 2,826
 (42.9%) passed. Map results were 127/548, 972/1,872, 515/2,304 and
