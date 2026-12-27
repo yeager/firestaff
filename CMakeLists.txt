@@ -9479,6 +9479,27 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(test_csb_v22_shared_m11 PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_shared_m11 COMMAND test_csb_v22_shared_m11)
             set_tests_properties(csb_v22_shared_m11 PROPERTIES SKIP_RETURN_CODE 77)
+            add_executable(test_csb_v22_shared_m11_scaled tests/test_csb_v22_shared_m11_scaled.c)
+            target_include_directories(test_csb_v22_shared_m11_scaled PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/include
+                ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
+            target_compile_definitions(test_csb_v22_shared_m11_scaled PRIVATE
+                FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+            target_compile_options(test_csb_v22_shared_m11_scaled PRIVATE
+                -O1 -ffunction-sections -fdata-sections)
+            target_link_options(test_csb_v22_shared_m11_scaled PRIVATE -Wl,--gc-sections)
+            target_link_libraries(test_csb_v22_shared_m11_scaled PRIVATE SDL3::SDL3 OpenGL::GL m)
+            add_test(NAME csb_v22_shared_m11_1080p COMMAND test_csb_v22_shared_m11_scaled
+                1920 1080 6 0 33)
+            add_test(NAME csb_v22_shared_m11_4k COMMAND test_csb_v22_shared_m11_scaled
+                3840 2160 12 96 64)
+            add_test(NAME csb_v22_shared_m11_ultrawide COMMAND test_csb_v22_shared_m11_scaled
+                3840 1080 6 32 12)
+            add_test(NAME csb_v22_shared_m11_overlays COMMAND test_csb_v22_shared_m11_scaled
+                1280 800 1 0 33 overlays)
+            set_tests_properties(csb_v22_shared_m11_overlays PROPERTIES SKIP_RETURN_CODE 77)
+            set_tests_properties(csb_v22_shared_m11_1080p csb_v22_shared_m11_4k
+                csb_v22_shared_m11_ultrawide PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_modern_gl_original
                 probes/firestaff_csb_v22_gl_runtime_probe.c
                 src/csb/csb_v1_boot.c)

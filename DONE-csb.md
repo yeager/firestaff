@@ -12411,22 +12411,28 @@ patterns are authored approximations and need live visual review.
 An opt-in Linux path shares the Modern viewport texture with an already
 selected SDL OpenGL renderer. Set `FIRESTAFF_CSB_SHARED_GL=1` to enable it.
 SDL renderer selection is unchanged. The path requires nearest filtering,
-unit brightness, integer source-pixel scaling and a desktop GL 3.3 context.
+unit brightness and a desktop GL 3.3 context.
 Use SDL's `SDL_RENDER_DRIVER=opengl` hint only if selecting that backend
 for the whole application is acceptable. Original mode and unsupported
 frames keep the existing CPU presentation path.
 
-The source HUD is uploaded at native resolution. Source teleporter and
+The source HUD is uploaded at native resolution and composed with the
+viewport into a persistent SDL target at the CPU bridge resolution.
+The complete page is then scaled once, preserving nearest sampling at
+fractional display sizes. Source teleporter and
 fluxcage post overlays fall back to the CPU path. Adaptive scene scaling
 also retains the CPU path because its current timing includes synchronous
-readback. CPU capture is resolved on demand and before closing the shared
-session. Shared GL fences order producer and SDL consumer work.
+readback. To test shared presentation at larger sizes, set
+`FIRESTAFF_CSB_DYNAMIC_SCALE=0` or select a fixed
+`FIRESTAFF_CSB_RENDER_SCALE`. CPU capture is resolved on demand and before
+closing the shared session. Shared GL fences order producer and SDL consumer work.
 
 Focused F31E/J tests compare the real source viewport and SDL texture against
 the CPU readback, verify host context/bindings and force an original D0C
 teleporter to check fallback. The M11 compositor test checks letterboxing,
-lazy capture, CPU fallback, and software/brightness/filter guards. The retry
-test covers mode changes and capture before close. These checks do not
+lazy capture, CPU fallback, and software/brightness/filter guards. Additional
+synthetic pixel comparisons cover 1080p, 4K, 32:9 and overlay ordering.
+The retry test covers mode changes and capture before close. These checks do not
 establish sustained performance or live gameplay parity on other drivers.
 
 A separate focused benchmark used an accelerated Ryzen 9 9950X3D

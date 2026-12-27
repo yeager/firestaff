@@ -85,7 +85,8 @@ typedef struct {
     SDL_Window*   window;
     SDL_Renderer* renderer;
     SDL_Texture*  texture;
-    SDL_Texture *shared_hud, *shared_view;
+    SDL_Texture *shared_hud, *shared_view, *shared_page;
+    int shared_page_w, shared_page_h;
     unsigned int shared_name;
     M11_SharedCapture shared_capture;
     void *shared_context;
@@ -3781,8 +3782,10 @@ void M11_Render_ReleaseSharedGL(void)
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     if (g_state.shared_view) SDL_DestroyTexture(g_state.shared_view);
     if (g_state.shared_hud) SDL_DestroyTexture(g_state.shared_hud);
+    if (g_state.shared_page) SDL_DestroyTexture(g_state.shared_page);
 #endif
-    g_state.shared_view = g_state.shared_hud = NULL;
+    g_state.shared_view = g_state.shared_hud = g_state.shared_page = NULL;
+    g_state.shared_page_w = g_state.shared_page_h = 0;
     g_state.shared_name = 0;
     g_state.shared_capture = NULL;
     g_state.shared_context = NULL;
@@ -3802,7 +3805,8 @@ int M11_Render_BeginSharedGL(void)
         !(name = SDL_GetRendererName(g_state.renderer)) || strcmp(name, "opengl")) return 0;
     /* Flush through SDL to activate its own GL context. This also clears
      * the backbuffer, which the subsequent normal or shared present replaces. */
-    if (!SDL_RenderClear(g_state.renderer) || !SDL_FlushRenderer(g_state.renderer) ||
+    if (SDL_GetRenderTarget(g_state.renderer) ||
+        !SDL_RenderClear(g_state.renderer) || !SDL_FlushRenderer(g_state.renderer) ||
         SDL_GL_GetCurrentWindow() != g_state.window ||
         !SDL_GL_GetCurrentContext()) return 0;
     /* The preceding frame is no longer available once the producer draws. */
@@ -3833,8 +3837,10 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
     g_state.contentW = 320 * scale;
     g_state.contentH = 200 * scale;
     m11_compute_present_rect(&dx, &dy, &dw, &dh);
-    /* Integer source-pixel scaling keeps the HUD/viewport boundary exact. */
-    if (dw <= 0 || dh <= 0 || dw % 320 || dh % 200) return 0;
+    /* Compose at the CPU bridge resolution before SDL scales the whole page.
+     * Scaling the layers independently changes nearest sampling at fractional
+     * display scales and can expose seams at the viewport boundary. */
+    if (dw <= 0 || dh <= 0 || SDL_GetRenderTarget(g_state.renderer)) return 0;
     if (g_state.shared_view && g_state.shared_name != texture) {
         SDL_DestroyTexture(g_state.shared_view);
         g_state.shared_view = NULL;
@@ -3877,19 +3883,46 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
         }
         hud[i*4+3] = 255;
     }
+    if (g_state.shared_page &&
+        (g_state.shared_page_w != 320 * scale || g_state.shared_page_h != 200 * scale)) {
+        SDL_DestroyTexture(g_state.shared_page);
+        g_state.shared_page = NULL;
+    }
+    if (!g_state.shared_page) {
+        g_state.shared_page = SDL_CreateTexture(g_state.renderer, SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_TARGET, 320 * scale, 200 * scale);
+        if (!g_state.shared_page ||
+            !SDL_SetTextureBlendMode(g_state.shared_page, SDL_BLENDMODE_NONE) ||
+            !SDL_SetTextureScaleMode(g_state.shared_page, SDL_SCALEMODE_NEAREST)) {
+            if (g_state.shared_page) SDL_DestroyTexture(g_state.shared_page);
+            g_state.shared_page = NULL;
+            return 0;
+        }
+        g_state.shared_page_w = 320 * scale;
+        g_state.shared_page_h = 200 * scale;
+    }
     page_destination.x = (float)dx;
     page_destination.y = (float)dy;
     page_destination.w = (float)dw;
     page_destination.h = (float)dh;
-    destination.x = dx + (float)origin_x * dw / 320.0f;
-    destination.y = dy + (float)origin_y * dh / 200.0f;
-    destination.w = 224.0f * dw / 320.0f;
-    destination.h = 136.0f * dh / 200.0f;
-    if (!SDL_UpdateTexture(g_state.shared_hud, NULL, hud, 320 * 4) ||
-        !SDL_RenderClear(g_state.renderer) ||
+    destination.x = (float)(origin_x * scale);
+    destination.y = (float)(origin_y * scale);
+    destination.w = (float)viewport_width;
+    destination.h = (float)viewport_height;
+    {
+        SDL_FRect page_rect = {0, 0, (float)(320 * scale), (float)(200 * scale)};
+        int composed;
+        if (!SDL_UpdateTexture(g_state.shared_hud, NULL, hud, 320 * 4) ||
+            !SDL_SetRenderTarget(g_state.renderer, g_state.shared_page)) return 0;
+        composed = SDL_RenderClear(g_state.renderer) &&
+            SDL_RenderTexture(g_state.renderer, g_state.shared_hud, NULL, &page_rect) &&
+            SDL_RenderTexture(g_state.renderer, g_state.shared_view, NULL, &destination);
+        /* Always leave the renderer on the window, including on draw failure. */
+        if (!SDL_SetRenderTarget(g_state.renderer, NULL) || !composed) return 0;
+    }
+    if (!SDL_RenderClear(g_state.renderer) ||
         !m11_draw_dm1_lateral(dx, dy, dw, dh) ||
-        !SDL_RenderTexture(g_state.renderer, g_state.shared_hud, NULL, &page_destination) ||
-        !SDL_RenderTexture(g_state.renderer, g_state.shared_view, NULL, &destination)) return 0;
+        !SDL_RenderTexture(g_state.renderer, g_state.shared_page, NULL, &page_destination)) return 0;
     m11_apply_pixel_grid_overlay(dx, dy, dw, dh, 320 * scale, 200 * scale);
     if (!m11_draw_next_viewport_texture(dx, dy, dw, dh) ||
         !SDL_RenderPresent(g_state.renderer)) return 0;
