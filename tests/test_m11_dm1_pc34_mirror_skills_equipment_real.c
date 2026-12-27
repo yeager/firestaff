@@ -9,6 +9,7 @@
 #include "dm1_v1_throw_shoot_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_timeline_pc34_compat.h"
 #include "firestaff/dm1/v1/slot_masks_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include <stdint.h>
@@ -200,7 +201,8 @@ static int hall_shirt_draw(M11_GameViewState *s, int right, unsigned step)
         { 8, 27, 441, 420, 0xbc5e3d76u, 0x466e6ec6u},
         { 8, 21, 267, 254, 0xfb04a19cu, 0x2eaa7172u},
         { 5, 18, 202, 194, 0x88d31626u, 0xe6de6546u},
-        { 5, 14, 123, 109, 0x87973f95u, 0u}
+        { 5, 14, 123, 109, 0x87973f95u, 0u},
+        { 0, 12,  92,  81, 0x541e6aeeu, 0u}
     };
     if (step >= sizeof(shots) / sizeof(shots[0])) return 0;
     uint32_t hash = right ? shots[step].rightHash : shots[step].leftHash;
@@ -252,22 +254,113 @@ done:
     return 0;
 }
 
-static int hall_throw_shirt(M11_GameViewState *s, int right)
+static int hall_lift_shirt(M11_GameViewState *s)
 {
-    /* F0375/F0329. The throw zone selects the flight cell,
-     * while G0312 still tracks south, regardless of CHANI's slot. */
     REQUIRE(click(s, 54, 14) && s->inventoryPanelActive && click(s, 42, 87) &&
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == 0x9827,
             "lift CHANI's silk shirt");
     (void)M11_GameView_HandlePointerButtonRelease(s, 42, 87, M11_DM1_MOUSE_MASK_LEFT);
     (void)M11_GameView_PollDm1SourceCommands(s);
     REQUIRE(!s->v1InventoryDragActive && click(s, 54, 14) &&
-            !s->inventoryPanelActive && click(s, right ? 142 : 80, right ? 70 : 60) &&
+            !s->inventoryPanelActive, "close the panel with the shirt in hand");
+    return 1;
+done:
+    return 0;
+}
+
+static int hall_throw_shirt(M11_GameViewState *s, int right)
+{
+    /* F0375/F0329. The throw zone selects the flight cell,
+     * while G0312 still tracks south, regardless of CHANI's slot. */
+    REQUIRE(hall_lift_shirt(s) && click(s, right ? 142 : 80, right ? 70 : 60) &&
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
             !party_owners(s, 0x9827) && s->world.projectiles.count == 1 &&
             s->world.things->projectiles[0].slot == 0x9827 &&
             s->world.projectiles.entries[0].cell == (right ? 3 : 2),
             "throw CHANI's silk shirt along the corridor");
+    return 1;
+done:
+    return 0;
+}
+
+/* The DOS clock seeds G0349 (STARTUP1.C:373). Match only the value just
+ * before each throw. The champion, inventory, C14, timeline and pickups
+ * all come from real Hall inputs. See DM1_PC34_HALL_SPELL_PROJECTION.md. */
+static int hall_replay_shirt_flights(M11_GameViewState *s, const char *archive, int native)
+{
+    static const struct {
+        uint32_t before, after;
+        unsigned short held, landed;
+        int energy, updates, y;
+    } trials[] = {
+        {0x702a9546u, 0x678f28fbu, 0x9827, 0x5827, 25, 4, 5},
+        {0xa128c16du, 0x5703cd4eu, 0x5827, 0x9827, 39, 5, 5},
+        {0x3c8749fcu, 0xff3de929u, 0x9827, 0x5827, 43, 6, 6}
+    };
+    REQUIRE(hall_spell_entry(s, archive, 0) && hall_lift_shirt(s),
+            "prepare the three DOSBox-X left throws");
+    /* Exercise the native event pool separately, without discarding any
+     * queued commands or importing an emulator save. */
+    if (native)
+        REQUIRE(!s->world.timeline.count &&
+                F0730_TIMELINE_InitNativePC34_Compat(&s->world.timeline, s->world.gameTick, 128),
+                "initialize the empty native PC34 timeline control");
+    for (unsigned i = 0; i < sizeof(trials) / sizeof(trials[0]); ++i) {
+        if (i) {
+            /* The second landing is in the farther half of D2C. */
+            for (unsigned n = 0; n < i; ++n)
+                REQUIRE(input(s, M12_MENU_INPUT_UP), "approach the landed shirt");
+            REQUIRE(click(s, i == 1 ? 70 : 62, i == 1 ? 140 : 155),
+                    "retrieve the shirt from the floor");
+            for (unsigned n = 0; n < i; ++n)
+                REQUIRE(input(s, M12_MENU_INPUT_DOWN), "return to CHANI's corridor");
+        }
+        REQUIRE(s->world.party.mapIndex == 0 && s->world.party.mapX == 14 &&
+                s->world.party.mapY == 3 && s->world.party.direction == 2 &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == trials[i].held,
+                "same shirt and pose as retail before throwing");
+        s->world.masterRng.seed = trials[i].before;
+        REQUIRE(click(s, 80, 60) && s->world.masterRng.seed == trials[i].after &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE,
+                "F0312 and F0328 consume the three observed RNG draws");
+        /* PROJEXPL.C F0219:688-715. C48 moves without spending energy.
+         * C49 subsequently retires at or below StepEnergy before moving. */
+        const struct ProjectileInstance_Compat *live = &s->world.projectiles.entries[0];
+        const struct DungeonProjectile_Compat *c14 = &s->world.things->projectiles[0];
+        for (int step = 0; step < trials[i].updates; ++step) {
+            int spent = step > 0 ? 10 * (step - 1) : 0;
+            if (native) {
+                struct DM1_Event_V1 event;
+                struct TimelineEvent_Compat payload;
+                /* EVENT.B = cell-qualified projectile 0x3800.
+                 * EVENT.C packs X, Y, south and step energy 10. */
+                REQUIRE(F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,
+                            c14->eventIndex, &event, &payload) &&
+                        event.type == (step ? 49 : 48) && !event.priority &&
+                        event.b_mapX == 0 && event.b_mapY == (step & 1 ? 0x78 : 0xb8) &&
+                        event.c_cell == (14 | (live->mapY << 5)) && event.c_effect == 0xa8,
+                        "match the C48/C49 projectile event and packed motion");
+            }
+            REQUIRE(!s->world.pc34NativeTimelineFault && s->world.projectiles.count == 1 &&
+                    live->reserved3 && live->firstMoveGraceFlag == (step == 0) &&
+                    live->mapX == 14 && live->mapY == 3 + (step + 1) / 2 &&
+                    live->cell == (step & 1 ? 1 : 2) && live->direction == 2 &&
+                    live->stepEnergy == 10 && live->kineticEnergy == trials[i].energy - spent &&
+                    live->attack == 40 - spent && c14->slot == trials[i].held &&
+                    c14->kineticEnergy == live->kineticEnergy && c14->attack == live->attack &&
+                    hall_shirt_draw(s, 0, (unsigned)step),
+                    "match C48/C49 half-cell motion, energy and retail G523 pixels");
+            idle(s, 1);
+        }
+        M11_GameView_Draw(s, frame, 320, 200);
+        REQUIRE(!s->world.pc34NativeTimelineFault && !s->world.projectiles.count &&
+                !live->reserved3 && c14->next == THING_NONE &&
+                c14->attack == 40 - 10 * (trials[i].updates - 2) &&
+                c14->kineticEnergy == trials[i].energy - 10 * (trials[i].updates - 2) &&
+                !M11_GameView_GetDm1ProjectileDrawCount() &&
+                chain_has(s, 0, 14, trials[i].y, trials[i].landed),
+                "retire the C14 on the observed update and transfer the shirt to its floor cell");
+    }
     return 1;
 done:
     return 0;
@@ -900,6 +993,9 @@ int main(void)
             REQUIRE(hall_projectile_wait(&state, archive, modern, mouse, 1),
                     "keyboard and pointer forward steps respect the PC34 throw delay");
         }
+    for (int native = 0; native <= 1; ++native)
+        REQUIRE(hall_replay_shirt_flights(&state, archive, native),
+                "match all three recorded DOSBox-X launch and landing sequences");
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

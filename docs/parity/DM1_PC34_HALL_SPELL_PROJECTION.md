@@ -257,14 +257,14 @@ edge sampling. It now shares F0675 centred sampling with spells.
 | D1C far | 42×10 | 21 | 267 | 254 | fb04a19c | 2eaa7172 |
 | D2C near | 36×9 | 18 | 202 | 194 | 88d31626 | e6de6546 |
 | D2C far | 28×7 | 14 | 123 | 109 | 87973f95 | party moved |
+| D3C near | 24×6 | 12 | 92 | 81 | 541e6aee | party moved |
 
-All nine visible deltas matched in position and RGB. Opaque counts
+All ten visible deltas matched in position and RGB. Opaque counts
 come from M11. Black folds over the black corridor are indistinguishable
 from the background in DOSBox-X. A separate local comparison composited
 the projected RGBA over the clean DOS viewport and found no differing
-pixels in any of the nine views. The left DOS throw landed after D2C.
-The matching M11 flight lasted longer. This test compares the shared
-visible frames and makes no claim about matching RNG or landing time.
+pixels in any of the ten views. The D3C sample comes from the third
+throw in the timing check below.
 
 The first-monster test also checks G523 at map 1 (6,0,S). It waits
 for tick 447 with ordinary idle ticks if the first hit landed earlier.
@@ -276,11 +276,68 @@ in relative cell 1 at D3C. The check confirms the item remains on
 (6,3) and never appears in the draw. This map 1 test uses original
 media in M11. The retail DOS captures are from the Hall only.
 
+## Matched throw timing
+
+The first left throw in DOSBox-X landed after D2C. M11 reached D3C.
+That DOS run had no recorded random state. Three more left throws in
+one retail session reproduced both outcomes. M11 matched each throw
+when given the corresponding random state immediately before launch.
+
+Keep CHANI in the front left at (14,3,S). Lift the shirt at (54,14),
+(42,87), (54,14) and throw at (80,60). After it lands, step forward
+once, click (70,140), step back and throw again. After the second
+landing, step forward twice, click (62,155), back up twice and throw
+again. These pickup coordinates depend on the preceding landing.
+The DOS session also had an unsuccessful pickup and return to the
+start before the second retrieval. M11 uses the successful inputs.
+
+| Throw | G0349 before → after | Draws | Launch energy | Final energy / attack | Updates | Landing |
+|---|---|---|---|---|---|---|
+| 1 | 702a9546 → 678f28fb | 1, 2, 8 | 25 | 5 / 20 | 4 | (14,5) cell 1 |
+| 2 | a128c16d → 5703cd4e | 14, 7, 13 | 39 | 9 / 10 | 5 | (14,5) cell 2 |
+| 3 | 3c8749fc → ff3de929 | 9, 14, 9 | 43 | 3 / 0 | 6 | (14,6) cell 1 |
+
+STARTUP1.C line 373 seeds G0349 from the clock. BASE.C F0027 lines
+1688–1695 advance it as `(seed * 0xbb40e62d + 11) mod 2^32`. The
+three draws use bits above the low byte and masks 15, 15 and 31
+(DEFS.H line 2 and CHAMPION.C F0312 line 1260, F0328 lines 2158
+and 2182–2189). All three throws start with attack 40 and step
+energy 10. PROJEXPL.C F0219 lines 688–715 moves C48 once for free.
+Each C49 then retires the projectile if its energy is at most 10.
+Otherwise it spends 10 energy and attack and advances half a square.
+
+For this check DOSBox-X wrote rotating one-second snapshots with
+`autosave=1 1-10` and `-savedir` outside the game tree. Read the
+little-endian `Memory` entry in snapshots bracketing each launch.
+In this session G0349 was the 32-bit value at 0x348a8 that advanced
+by exactly three draws on all three launches. The eight-byte C14 at
+0x8e260 gave Next, Slot, energy, attack and event index. The ten-byte
+EVENT was at 0x898c2 plus ten times that index (DEFS.H lines 877–913
+and 1529–1535). Launch 1 gave C14 `feff279819280100` and EVENT
+`7c000000300000b86ea8`. C48 carried Thing 0xb800, X 14, Y 3, south
+and step 10. Retirement left C14 `ffff279805140100`. The offsets
+apply only to this session. Snapshots sampled launch and retirement.
+Update counts use distinct flight images and the F0219 rule. DOSBox-X
+did not provide a continuous tick trace.
+
+The original-media mirror and equipment test replays the three throws
+on the default queue and separately on an empty native PC34 event pool.
+The test supplies each pre-launch seed and checks the post-launch state,
+C14, half-cell motion, G523 masks and the exact floor Thing at retirement.
+The native control also checks C48/C49 and their packed coordinates.
+It does not load a retail save or synchronize the two game clocks.
+
+Floor drawing after retirement remains separate. For the first landing
+DOSBox-X changed 197 pixels at (69,111)–(103,119) and M11 changed 196
+at (72,111)–(106,119). The second matched at 119 pixels. The third
+changed 85 DOS pixels at (86,97)–(107,102). M11 had the correct Thing
+on the ground but produced no floor receipt or visible change.
+
 ## Limits
 
 These tests do not establish left-lane, high-energy, explosion or
 creature-cast edge parity. The Modern CPU/GL checks and the surrounding
 wall, party, HUD and creature rendering are separate. The movement
 change targets English PC34 rune spells and throws. Bows and magical item
-actions require their own movement checks. Verify D3C, side corridors
-and other object aspects against separate retail throws.
+actions require their own movement checks. Verify the right D3C cell,
+side corridors and other object aspects against separate retail throws.
