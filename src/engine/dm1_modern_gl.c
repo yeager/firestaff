@@ -637,7 +637,7 @@ static const char fragment_shader[]=
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
  " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
- "  metal*=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
+ "  metal=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"

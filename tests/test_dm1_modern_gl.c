@@ -135,7 +135,7 @@ int main(void){
   uint16_t cpuIds[N];
   Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};
   int gpuChanged=0,cpuChanged=0;
-  scene.materials[0].metallic=1.0f;
+  scene.materials[0].metallic=0.0f;
   scene.materials[0].metallicMap=(Dm1ModernTexture){metalPixel,1,1,4};
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
