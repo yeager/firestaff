@@ -1,7 +1,7 @@
 # PC34 spell projection in CHANI's corridor
 
 DOSBox-X and the M11 Original projectile draw agreed on all visible
-coordinates and RGB values in **twelve matched Hall frames**. These compare
+coordinates and RGB values in **eighteen matched Hall frames**. These compare
 G482 fireball and G483 harm non-material using a champion's spell.
 ReDMCSB DUNGEON.C F0142 lines 1178–1201 and DUNVIEW.C F0115 lines
 5668–5721 select the same aspects and C2900 projection for the
@@ -40,7 +40,14 @@ establish retail Vexirk combat, occlusion, RNG or animation parity.
    for 70 ms, released, moved to the arrow, waited 50 ms and held the
    arrow for 120 ms. M11 reports (15,3,S). Return with one right strafe
    before another launch.
-5. Keep the pointer outside the viewport. Capture lossless 640×400
+5. To test the outer cells, return to (14,3,S) and move CHANI before
+   casting. In the DOS game click her top-left icon at (290,6), then
+   click the top-right slot at (311,6). Confirm the icon stays in the
+   right slot when the mouse leaves. A single drag left her in the
+   original slot in the DOS run. M11 uses a press, move and release
+   between the same icons and confirms her new cell. Wait for the
+   movement queue to clear. Repeat the spell and left strafe.
+6. Keep the pointer outside the viewport. Capture lossless 640×400
    frames for 3.5 seconds beginning before Cast. The reference loop
    sampled the X11 window about every 15 ms. Stable spell frames lasted
    around 210 ms. Discard partial repaints on the strafe. Compare against
@@ -60,7 +67,7 @@ The matching rows below had zero differing mask or RGB pixels when
 comparing the complete DOS viewport delta to the M11 projected RGBA
 at its actual destination. No translation or resizing was applied.
 `m11_dm1_pc34_mirror_skills_equipment_real` repeats the native Hall
-route with a fresh champion per cast and checks all twelve counts
+route with a fresh champion per cast and checks all eighteen counts
 and checksums against the draw receipts. For each opaque sample it also
 verifies the final indexed framebuffer colour through VGA bank 16.
 For D1R the strafe advances the first update. Otherwise use one idle
@@ -80,6 +87,12 @@ update after Cast. Each subsequent sample follows one more idle update.
 | G483 | D1R | (195,80)–(197,80) | 3 | b5f6a7d0 | Match |
 | G482 | D1R | (215,73)–(223,80) | 57 | c712bfe1 | Match |
 | G482 | D1R | (193,75)–(199,80) | 30 | 86803aa1 | Match |
+| G483 | D2R | (181,80)–(183,80) | 3 | a40e980e | Match |
+| G483 | D2R | (170,80)–(171,80) | 2 | f85e52ce | Match |
+| G482 | D2R | (180,76)–(185,80) | 21 | e17d72d8 | Match |
+| G482 | D2R | (168,77)–(172,80) | 16 | 40ce4c4e | Match |
+| G483 | D2R outer | (217,80)–(218,80) | 2 | 20b9f246 | Match |
+| G482 | D2R outer | (215,77)–(219,80) | 16 | 48bccec6 | Match |
 
 ## Right-edge correction
 
@@ -92,11 +105,34 @@ fireball at (215,73) is clipped from 10×8 to 9×8 at column 223, losing
 one opaque pixel. The next 7×6 projection fits within the viewport.
 Both now match the corresponding DOS frames exactly.
 
+## Second square on the right
+
+At a094f8510d0 the shot disappeared after D1R. DUNVIEW.C lines
+372–373 and 4807 give D2R depth 2 and row 7. Lines 7211 and 7224
+pass order 0x4312 to F0115, visiting all four cells. From the left
+formation slot, C2931 then C2928 use the D2 scales and palette.
+After the right-slot move (IO.C F0070 line 2353), the shot crosses
+the other side of the same squares. D1R skips cells 2 and 1.
+The next D2R cell, C2930, centres at x=236. Even the larger G482
+bitmap at 32×28 and maximum G0215[3] scale 18 projects only 18 pixels
+wide, starting at x=227. Filtering that fully clipped cell before
+drawing avoids flagging a false projectile overflow. The fourth update
+reaches C2929 at x=218 and produces the outer rows in the table.
+
+In both right-slot DOS casts the viewport after the strafe was
+unchanged for about 600 ms before C2929 appeared. This was a continuous
+capture with no internal tick counter. The M11 test checks the live
+projectile, square and cell on each of three hidden updates per spell,
+with zero draws and zero overflow, then verifies the visible fourth
+update. The six new D2R comparisons cover the indexed host. The
+progressive renderer still requires separate evidence for a D2R
+shot sharing a view with creatures.
+
 ## Remaining differences
 
 DOS also showed a centred frame before D1C (7 and 87 changed pixels
-for G483 and G482) and after D2C (2 and 9). After D1R the right-lane changes continued
-for three frames (3, 2, 2 for G483 and 21, 16, 9 for G482).
-These additional observations remain outside the matching frames.
+for G483 and G482) and after D2C (2 and 9). After D2R the right-lane
+changes continued for one frame (2 for G483 and 9 for G482) from each
+formation slot. These observations remain outside the matching frames.
 This check covers spell pixels only. The Modern CPU/GL checks and the
 surrounding wall, party, HUD and creature rendering are separate.

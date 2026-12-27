@@ -62378,17 +62378,17 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
         !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
         things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
         !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return 0;
-    /* DUNVIEW.C F0115:5668-5686 and D1R:7691. G2028 excludes D0R.
-     * D1R dispatches both reviewed spell aspects in its back-left
-     * and front-left cells. F0791 clips the near fireball at x=223. */
+    /* DUNVIEW.C F0115:5668-5686, D1R:7691 (0x0041), D2R:7211 (0x4312).
+     * C2930 centres at x=236. Even G482 at full energy starts at x=227
+     * (G0215[3]=18), so cell 2 never reaches the 224-pixel viewport. */
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     int facing = world->party.direction & 3;
     int x = live->mapX - world->party.mapX, y = live->mapY - world->party.mapY;
     int forward = x * dx[facing] + y * dy[facing];
     int side = y * dx[facing] - x * dy[facing];
     int cell = (live->cell - facing) & 3;
-    if (forward < 1 || forward > 2 ||
-        (side && !(forward == 1 && side == 1 && (cell == 0 || cell == 3)))) return 0;
+    if (forward < 1 || forward > 2 || side < 0 || side > 1 ||
+        (side == 1 && (cell == 2 || (forward == 1 && cell == 1)))) return 0;
     const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
     if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
         owner->attack != live->attack) return 0;
@@ -62866,7 +62866,7 @@ static int m11_draw_pc34_spell(const M11_GameViewState *state,
     const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
     int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
 {
-    int depth = row == 5 ? 2 : (row == 8 || row == 10) ? 1 : 0;
+    int depth = (row == 5 || row == 7) ? 2 : (row == 8 || row == 10) ? 1 : 0;
     int zx, zy;
     if (!depth || (unsigned)cell > 3u || (unsigned)energy > 255u ||
         !frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||

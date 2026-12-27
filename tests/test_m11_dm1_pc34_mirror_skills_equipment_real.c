@@ -671,15 +671,18 @@ int main(void)
      * skill, projectile or RNG setup. The first idle update after CAST
      * enters D1. A direct strafe also advances that first update. */
     static const struct {
-        int graphic, side;
+        int graphic, side, rightCaster;
         unsigned pixels[4];
         uint32_t digest[4];
     } casts[] = {
-        {483, 0, {3, 3, 3, 2}, {0x65a2ac43u, 0x0d7f3dc2u, 0xed50773bu, 0xe55f38c6u}},
-        {482, 0, {58, 30, 21, 16}, {0x5d7cfaa2u, 0xa47f10f1u, 0x34bc385bu, 0x955c9b6au}},
-        {483, 1, {3, 3}, {0x38bb53d3u, 0xb5f6a7d0u}},
+        {483, 0, 0, {3, 3, 3, 2}, {0x65a2ac43u, 0x0d7f3dc2u, 0xed50773bu, 0xe55f38c6u}},
+        {482, 0, 0, {58, 30, 21, 16}, {0x5d7cfaa2u, 0xa47f10f1u, 0x34bc385bu, 0x955c9b6au}},
+        {483, 1, 0, {3, 3, 3, 2}, {0x38bb53d3u, 0xb5f6a7d0u, 0xa40e980eu, 0xf85e52ceu}},
         /* The first G482 crosses the right edge. x=224 is outside C007. */
-        {482, 1, {57, 30}, {0xc712bfe1u, 0x86803aa1u}}
+        {482, 1, 0, {57, 30, 21, 16}, {0xc712bfe1u, 0x86803aa1u, 0xe17d72d8u, 0x40ce4c4eu}},
+        /* D1R skips cells 1/2. C2930 centres at x=236, past the edge. */
+        {482, 1, 1, {0, 0, 0, 16}, {0, 0, 0, 0x48bccec6u}},
+        {483, 1, 1, {0, 0, 0, 2}, {0, 0, 0, 0x20b9f246u}}
     };
     for (size_t i = 0; i < sizeof(casts) / sizeof(casts[0]); ++i) {
         int fire = casts[i].graphic == 482;
@@ -695,6 +698,18 @@ int main(void)
                 state.world.party.mapIndex == 0 && state.world.party.mapX == 14 &&
                 state.world.party.mapY == 3 && state.world.party.direction == 2,
                 "face south along CHANI's corridor");
+        if (casts[i].rightCaster) {
+            /* IO.C F0070:2353 moves the champion to the right icon. */
+            (void)M11_GameView_HandlePointerMove(&state, 290, 6);
+            REQUIRE(click(&state, 290, 6) && state.dm1HeldChampionIconOrdinal == 1 &&
+                    M11_GameView_HandlePointerMove(&state, 311, 6) != M11_GAME_INPUT_IGNORED &&
+                    M11_GameView_HandlePointerButtonRelease(&state, 311, 6, M11_DM1_MOUSE_MASK_LEFT)
+                        != M11_GAME_INPUT_IGNORED &&
+                    !state.dm1HeldChampionIconOrdinal && state.world.party.champions[0].cell == 3,
+                    "move CHANI to the front right through formation input");
+            (void)M11_GameView_HandlePointerMove(&state, 225, 32);
+            idle(&state, 5);
+        }
         REQUIRE(click(&state, 236, 52) && click(&state, fire ? 278 : 292, 52) &&
                 click(&state, fire ? 278 : 250, 52) && click(&state, 250, 68),
                 "cast Lo Ful Ir or Lo Des Ew through the rune panel");
@@ -705,10 +720,20 @@ int main(void)
         } else {
             idle(&state, 1);
         }
-        for (int k = 0; k < (casts[i].side ? 2 : 4); ++k) {
+        for (int k = 0; k < 4; ++k) {
             if (k) idle(&state, 1);
+            if (!casts[i].pixels[k]) {
+                const struct ProjectileInstance_Compat *live = &state.world.projectiles.entries[0];
+                M11_GameView_Draw(&state, frame, 320, 200);
+                REQUIRE(live->reserved3 && live->mapX == 14 && live->mapY == 4 + k / 2 &&
+                        live->cell == (k & 1 ? 3 : 0) &&
+                        !M11_GameView_GetDm1ProjectileDrawCount() &&
+                        !M11_GameView_GetDm1ProjectileDrawOverflow(),
+                        "outer shot remains live while outside the right edge");
+                continue;
+            }
             REQUIRE(hall_spell_draw(&state, casts[i].graphic,
-                                    casts[i].side ? 10 : (k < 2 ? 8 : 5),
+                                    (k < 2 ? 8 : 5) + 2 * casts[i].side,
                                     casts[i].pixels[k], casts[i].digest[k]),
                     "spell screen position, footprint and RGB match DOSBox-X");
         }
