@@ -28558,12 +28558,12 @@ static int csb_v1_runtime_projectile_has_f0216_source(
     }
 }
 
-/* PROJEXPL.C F0217:485-506 calls F0232 with melee=false and
- * ticks=0 for every blocked non-OPEN_DOOR projectile, including spells.
- * F0232 changes only a fully closed, melee-destructible door whose map
- * defense is met. Its caller has already rolled attack + random(attack). */
-static void csb_v1_runtime_projectile_door_impact(
-    CSB_V1_RuntimeProfile *profile, const struct TimelineEvent_Compat *impact)
+/* PROJEXPL.C F0232:1575-1594 changes a fully closed door immediately
+ * when its record permits this attack and the map door defense is met.
+ * F0217 uses melee=false and F0220 uses magic=true; both pass ticks=0. */
+static void csb_v1_runtime_apply_door_attack(
+    CSB_V1_RuntimeProfile *profile, const struct TimelineEvent_Compat *impact,
+    int magic)
 {
     CSB_V1_DungeonData *dungeon;
     const uint8_t *door;
@@ -28579,7 +28579,7 @@ static void csb_v1_runtime_projectile_door_impact(
         dungeon, (uint16_t)first, &type, NULL, &size);
     if (!door || type != 0 || size < 4) return;
     door_word = csb_v1_runtime_read_u16(door + 2);
-    if (!(door_word & 0x0100u) ||
+    if (!(door_word & (magic ? 0x0080u : 0x0100u)) ||
         impact->aux0 < csb_v1_runtime_door_defense_pc34(
             dungeon, impact->mapIndex, door_word & 1u)) return;
     *square = (uint8_t)((*square & ~7u) | 5u);
@@ -28758,7 +28758,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
     }
     /* F0217 calls F0232 before creating any impact explosion. */
     if (tick_result.emittedDoorDestructionEvent)
-        csb_v1_runtime_projectile_door_impact(profile, &tick_result.outNextTick);
+        csb_v1_runtime_apply_door_attack(profile, &tick_result.outNextTick, 0);
     if (tick_result.emittedDoorToggleEvent) {
         struct DM1_Event_V1 door_event;
         /* F0217:485-489 uses F0268 to enqueue C10 TOGGLE at +1.
@@ -29055,20 +29055,11 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
         profile->csbwin_random_seed = rng.seed;
     }
 
-    if (tick_result.emittedDoorDestructionEvent) {
-        struct DM1_Event_V1 door_event;
-        memset(&door_event, 0, sizeof(door_event));
-        door_event.map_time = DM1_MAP_TIME_MAKE(
-            tick_result.outNextTick.mapIndex,
-            tick_result.outNextTick.fireAtTick);
-        door_event.type = DM1_EVENT_DOOR_DESTRUCTION;
-        door_event.priority = 0;
-        door_event.b_mapX = (uint8_t)tick_result.outNextTick.mapX;
-        door_event.b_mapY = (uint8_t)tick_result.outNextTick.mapY;
-        door_event.c_cell = (uint8_t)(tick_result.outNextTick.cell & 0xFF);
-        door_event.c_effect = 0;
-        (void)dm1v1_event_add(&profile->timeline_queue, &door_event);
-    }
+    /* F0220:822-831 uses the independent C25 attack roll, halved
+     * for lightning, and calls F0232 with magic=true and ticks=0.
+     * Other explosion types do not attack doors. */
+    if (tick_result.emittedDoorDestructionEvent)
+        csb_v1_runtime_apply_door_attack(profile, &tick_result.outNextTick, 1);
     if (tick_result.despawn) {
         (void)F0824_EXPLOSION_Despawn_Compat(&profile->explosions, slot);
         return;

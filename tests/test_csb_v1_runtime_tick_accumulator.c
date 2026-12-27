@@ -16172,60 +16172,71 @@ static void test_csb_f0217_projectile_door(void)
     }
 }
 
+/* F0220:822-831 passes its independently rolled attack to F0232
+ * with magic=true and ticks=0, for fireball and lightning only. */
 static void test_explosion_c25_door_destruction_writeback(void)
 {
-    CSB_V1_RuntimeProfile profile;
-    CSB_V1_DungeonData dungeon;
-    uint8_t raw[9];
-    struct ExplosionCreateInput_Compat input;
-    struct TimelineEvent_Compat first_advance;
-    int slot = -1;
-
-    printf("\n-- CSB C25 door destruction writeback --\n");
-
-    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
-    raw[real_format_square_offset(1, 1)] = (uint8_t)((4u << 5) | 4u);
-    csb_v1_runtime_init(&profile, NULL);
-    profile.chaos_magic.magic_initialized = 1;
-    profile.dungeon_handle = &dungeon;
-    profile.current_level = 0;
-    profile.party_x = 0;
-    profile.party_y = 0;
-
-    memset(&input, 0, sizeof(input));
-    input.explosionType = C000_EXPLOSION_FIREBALL;
-    input.attack = 200;
-    input.mapIndex = 0;
-    input.mapX = 1;
-    input.mapY = 1;
-    input.cell = EXPLOSION_CELL_CENTERED;
-    input.centered = 1;
-    input.currentTick = 0;
-    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
-    input.ownerIndex = -1;
-    input.creatorProjectileSlot = -1;
-    CHECK(F0821_EXPLOSION_Create_Compat(
-              &input,
-              &profile.explosions,
-              &slot,
-              &first_advance) == 1 &&
-              slot == 0,
-          "CSB C25 door fireball fixture creates an explosion slot");
-    queue_explosion_advance_event(&profile, &first_advance);
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C25 door fireball reaches the scheduled boundary");
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C25 door fireball dispatches through the explosion handler");
-    CHECK(profile.explosions.count == 0,
-          "C25 door fireball despawns after one-shot advance");
-    CHECK(count_queued_event_type(&profile, DM1_EVENT_DOOR_DESTRUCTION) == 1,
-          "C25 door fireball queues a C02 door destruction event");
-    CHECK((raw[real_format_square_offset(1, 1)] & 0x07u) == 4u,
-          "C25 door fireball leaves the closed door unchanged before C02");
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C02 door destruction event dispatches on the next tick");
-    CHECK((raw[real_format_square_offset(1, 1)] & 0x07u) == 5u,
-          "C02 door destruction mutates the real-format door state to destroyed");
+    static const struct {
+        unsigned word, set, state;
+        int explosion, expected;
+    } cases[] = {
+        { 0x0080u, 1, 4, C000_EXPLOSION_FIREBALL, 5 },
+        { 0x0080u, 1, 4, C002_EXPLOSION_LIGHTNING_BOLT, 5 },
+        { 0x0100u, 1, 4, C000_EXPLOSION_FIREBALL, 4 },
+        { 0x0080u, 2, 4, C000_EXPLOSION_FIREBALL, 4 },
+        { 0x0080u, 1, 3, C000_EXPLOSION_FIREBALL, 3 },
+        { 0x0080u, 1, 0, C000_EXPLOSION_FIREBALL, 0 },
+        { 0x0080u, 1, 4, C007_EXPLOSION_POISON_CLOUD, 4 }
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[128];
+        struct ExplosionCreateInput_Compat input;
+        struct TimelineEvent_Compat first_advance;
+        int slot = -1;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[0] = 70;
+        dungeon.thing_type_counts[0] = 1;
+        dungeon.map_door_set0[0] = cases[i].set;
+        raw[real_format_square_offset(1, 1)] =
+            (uint8_t)((4u << 5) | 0x10u | cases[i].state);
+        test_put_le16(raw, 60, 0u);
+        test_put_le16(raw, 62, 0u);
+        test_put_le16(raw, 64, 1u);
+        test_put_le16(raw, 66, 0u);
+        test_put_le16(raw, 70, 0xfffeu);
+        test_put_le16(raw, 72, (uint16_t)cases[i].word);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = profile.party_y = 0;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 1;
+        memset(&input, 0, sizeof(input));
+        input.explosionType = cases[i].explosion;
+        input.attack = 200;
+        input.mapIndex = 0;
+        input.mapX = input.mapY = 1;
+        input.cell = EXPLOSION_CELL_CENTERED;
+        input.centered = 1;
+        input.currentTick = 0;
+        input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+        input.ownerIndex = -1;
+        input.creatorProjectileSlot = -1;
+        CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+                  &slot, &first_advance), "C25 creates door-impact explosion");
+        queue_explosion_advance_event(&profile, &first_advance);
+        CHECK(csb_v1_runtime_tick_v1(&profile) && csb_v1_runtime_tick_v1(&profile),
+              "C25 dispatches door-impact explosion");
+        CHECK((raw[real_format_square_offset(1, 1)] & 7u) == cases[i].expected &&
+              count_queued_event_type(&profile, DM1_EVENT_DOOR_DESTRUCTION) == 0,
+              "F0220 applies immediate magic door defense and state checks");
+        profile.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&profile);
+    }
 }
 
 static void test_runtime_save_roundtrips_projectiles_and_explosions(void)
@@ -23724,8 +23735,73 @@ static int test_original_f0217_door(const char *path)
     return !ok;
 }
 
+/* Use an original door and its map's door set. The loaded record's
+ * magic-destructible bit and square's CLOSED state are controlled. */
+static int test_original_f0220_door(const char *path)
+{
+    CSB_V1_DungeonData d;
+    int ok = 0;
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !ok; ++l)
+        for (int x = 0; x < d.level_widths[l] && !ok; ++x)
+            for (int y = 0; y < d.level_heights[l] && !ok; ++y) {
+                int first, type, size, set;
+                const uint8_t *door;
+                uint16_t word;
+                CSB_V1_RuntimeProfile p;
+                struct ExplosionCreateInput_Compat input;
+                struct TimelineEvent_Compat advance;
+                int slot = -1;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xe0) != 0x80)
+                    continue;
+                first = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                door = first < 0 ? NULL : csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)first, &type, NULL, &size);
+                if (!door || type != 0 || size < 4) continue;
+                word = test_get_le16(door, 2);
+                set = (word & 1u) ? d.map_door_set1[l] : d.map_door_set0[l];
+                if (set != 0 && set != 1) continue;
+                test_put_le16((uint8_t *)door, 2, (uint16_t)(word | 0x0080u));
+                int offset = d.level_offsets[l] + x * d.level_heights[l] + y;
+                d.raw_data[offset] = (uint8_t)((d.raw_data[offset] & ~7u) | 4u);
+                csb_v1_runtime_init(&p, NULL);
+                p.dungeon_handle = &d;
+                p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                p.current_level = l;
+                p.party_x = p.party_y = -1;
+                p.csbwin_random_seed_valid = 1;
+                p.csbwin_random_seed = 1;
+                memset(&input, 0, sizeof(input));
+                input.explosionType = C000_EXPLOSION_FIREBALL;
+                input.attack = 255;
+                input.mapIndex = l; input.mapX = x; input.mapY = y;
+                input.cell = EXPLOSION_CELL_CENTERED; input.centered = 1;
+                input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+                input.ownerIndex = input.creatorProjectileSlot = -1;
+                if (F0821_EXPLOSION_Create_Compat(&input, &p.explosions, &slot, &advance)) {
+                    queue_explosion_advance_event(&p, &advance);
+                    ok = csb_v1_runtime_tick_v1(&p) && csb_v1_runtime_tick_v1(&p) &&
+                        (d.raw_data[offset] & 7u) == 5u &&
+                        count_queued_event_type(&p, DM1_EVENT_DOOR_DESTRUCTION) == 0;
+                }
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+            }
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("Original CSB door changes immediately under controlled magic-destructible fireball test.");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0220-door") == 0)
+        return test_original_f0220_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)

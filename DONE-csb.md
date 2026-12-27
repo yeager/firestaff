@@ -12956,3 +12956,11 @@ The original-media GPU sampling tests passed for CDATA and CJDATA at
 for both editions. These tests establish raster sampling and shader execution.
 A matched natural-scene visual comparison and wide-view artistic review remain
 open.
+
+## CSB explosion door damage
+
+F0220 fireball and lightning impacts now use F0232's immediate
+magic-destructible, closed-door and defense checks. The explosion attack
+roll is independent of the projectile impact. The focused runtime suite
+passed 4,180 checks and the controlled original CDATA/CJDATA door tests
+passed. A naturally reached magic-door encounter remains unverified.
