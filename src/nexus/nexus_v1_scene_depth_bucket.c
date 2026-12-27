@@ -72,6 +72,26 @@ static int bounds_span(uint32_t address, size_t length, size_t *offset)
     return 1;
 }
 
+int nexus_v1_scene_bounds_face_modes_initialize(uint8_t *ram, size_t size,
+    int verified, uint32_t node_address)
+{
+    size_t node;
+    uint16_t flags;
+    uint32_t mode = 0, callback = 0;
+    if (!verified || !ram || size != 0x100000u ||
+        !bounds_span(node_address, 12, &node)) return 0;
+    flags = (uint16_t)(((unsigned)ram[node + 10] << 8) | ram[node + 11]);
+    if (flags & 0x8000u) mode = (flags & 0x3000u) + 1u;
+    if (flags & 0x0800u)
+        callback = context_long(ram + 0x96800u + 4u * ((flags >> 5) & 63u));
+    /* The two work records receive identical mode and callback fields. */
+    context_store(ram + 0x96924u + 40u, mode);
+    context_store(ram + 0x96954u + 40u, mode);
+    context_store(ram + 0x96924u + 44u, callback);
+    context_store(ram + 0x96954u + 44u, callback);
+    return 1;
+}
+
 int nexus_v1_scene_bounds_call_from_work_ram(const uint8_t *ram, size_t size,
     int verified, Nexus_V1_SceneBoundsCall *call)
 {

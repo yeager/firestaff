@@ -71,7 +71,8 @@ int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
             !nexus_v1_scene_bounds_service(staged, size, 1, &traversal, NEXUS_BOUNDS_WAIT_COMPLETE))
             goto done;
     }
-    if (!nexus_v1_scene_bounds_face_dispatch(staged, size, 1, &traversal, &dispatch) ||
+    if (!nexus_v1_scene_bounds_face_modes_initialize(staged, size, 1, node->address) ||
+        !nexus_v1_scene_bounds_face_dispatch(staged, size, 1, &traversal, &dispatch) ||
         (dispatch.invoke && (!call || !call(context, staged, size, &dispatch))) ||
         !nexus_v1_scene_bounds_finish_node(staged, size, 1, &traversal)) goto done;
     memcpy(ram, staged, size);

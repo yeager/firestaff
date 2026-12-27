@@ -44,6 +44,24 @@ class RegisterMachine(Machine):
             super().plain(pc)
 
 
+class FaceModeMachine(Machine):
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        if op & 0xf0ff == 0x4011:  # CMP/PZ
+            self.t = signed(self.r[n], 32) >= 0
+        elif op & 0xf0ff == 0x4021:  # SHAR
+            self.r[n] = (signed(self.r[n], 32) >> 1) & 0xffffffff
+        elif op & 0xff00 == 0xc800:  # TST #imm,R0
+            self.t = (self.r[0] & (op & 255)) == 0
+        elif op & 0xff00 == 0xc900:  # AND #imm,R0
+            self.r[0] &= op & 255
+        elif op & 0xf00f == 0x000e:  # MOV.L @(R0,Rm),Rn
+            self.r[n] = self.read((self.r[0] + self.r[m]) & 0xffffffff, 4)
+        else:
+            super().plain(pc)
+
+
 class Batch(ctypes.Structure):
     _fields_ = [("target", ctypes.c_uint32), ("direct_node", ctypes.c_uint32),
                 ("callback_node", ctypes.c_uint32), ("notification", ctypes.c_uint16)]
@@ -125,6 +143,28 @@ def verify_context_initialization(library, dm, ram):
             raise ValueError("Unverified bounds context changed memory")
         if not initialize(native, len(source), 1) or native.raw != expected:
             raise ValueError("Bounds context stores differ from SH-2")
+    start, stop = 0x06089da8, 0x06089de8
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Bounds face mode instructions differ")
+    modes = library.nexus_v1_scene_bounds_face_modes_initialize
+    modes.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32]
+    node = 0x06067634
+    for flags in (0, 0x0800, 0x0860, 0x0fe0, 0x1800, 0x7fff, 0x8000, 0x8800,
+                  0x8960, 0x9800, 0xb800, 0xbfe0, 0xffff):
+        source = bytearray(ram)
+        # Distinct table entries expose incorrect signed shifts and indexes.
+        for index in range(64):
+            source[0x96800+4*index:0x96804+4*index] = (0x06080000 + 4*index).to_bytes(4, "big")
+        source[node-BASE+10:node-BASE+12] = flags.to_bytes(2, "big")
+        machine = FaceModeMachine(source)
+        machine.r[14], machine.r[12], machine.r[13], machine.r[11] = node, 0x06096924, 0x06096954, 0
+        machine.run(start, {stop})
+        expected = bytearray(source)
+        for address, value in machine.mem.items():
+            expected[address-BASE] = value
+        native = ctypes.create_string_buffer(bytes(source), len(source))
+        if not modes(native, len(source), 1, node) or native.raw != expected:
+            raise ValueError(f"Bounds face mode stores differ for {flags:04x}")
 
 
 def main():
@@ -273,6 +313,8 @@ def main():
         begin_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                ctypes.POINTER(SceneTransform), ctypes.POINTER(Traversal)]
         finish_node = library.nexus_v1_scene_bounds_finish_node
+        modes = library.nexus_v1_scene_bounds_face_modes_initialize
+        modes.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32]
         finish_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                 ctypes.POINTER(Traversal)]
         endpoints = library.nexus_v1_scene_depth_store_node_endpoints
@@ -423,6 +465,8 @@ def main():
                 for event in (0, 1, 2):
                     if not service(reference, len(ram), 1, ctypes.byref(ref_state), event):
                         raise ValueError("Reference walk failed")
+            if not modes(reference, len(ram), 1, transform.address):
+                raise ValueError("Reference face mode setup failed")
             dispatch = FaceDispatch()
             if not face_dispatch(reference, len(ram), 1, ctypes.byref(ref_state), ctypes.byref(dispatch)):
                 raise ValueError("Reference face dispatch failed")
@@ -449,6 +493,8 @@ def main():
                         for event in (0, 1, 2):
                             if not service(reference, len(ram), 1, ctypes.byref(ref_state), event):
                                 raise ValueError("Patched bounds pass failed")
+                    if not modes(reference, len(ram), 1, transform.address):
+                        raise ValueError("Patched face mode setup failed")
                     dispatch = FaceDispatch()
                     if not face_dispatch(reference, len(ram), 1, ctypes.byref(ref_state),
                                          ctypes.byref(dispatch)) or bool(dispatch.invoke) != (mode < 0x02000000):

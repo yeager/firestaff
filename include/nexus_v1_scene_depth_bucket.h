@@ -8,6 +8,9 @@
 /* Apply the bounds context stores at SH-2 06089190..060891C8.
  * The scene pointers at 060970A0..060970B0 must already be published. */
 int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int verified);
+/* Publish the two face-work modes and callbacks at 06089DA8..06089DE6. */
+int nexus_v1_scene_bounds_face_modes_initialize(uint8_t *ram, size_t size,
+    int verified, uint32_t node_address);
 /* Select the signed camera depth before conversion to a bucket. */
 int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
     uint32_t mode, int32_t *selected);

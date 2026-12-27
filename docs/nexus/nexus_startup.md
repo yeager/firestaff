@@ -6065,3 +6065,9 @@ retail literal at 06012CC0. The store at 06012BD6 writes it at node offset
 on the first child of the static root. Other freshly allocated nodes retain
 their initial zero callback. Executing this callback remains a separate
 requirement for native title traversal.
+
+After the two bounds passes, the traversal publishes the face-work modes and
+callback addresses at 06096924 and 06096954. The SH-2 block at
+06089DA8..06089DE6 derives both from the node's word at offset 10 and the
+live callback table. The context-only verifier compares complete RAM images
+for signed flag cases and distinct callback-table entries.
