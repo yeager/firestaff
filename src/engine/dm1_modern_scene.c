@@ -627,24 +627,25 @@ typedef struct StoneMaps {
 /* One periodic mineral field for close stone. Its slopes and pigment
  * occupy the unused GBA channels of the built-in roughness texture.
  * The low-frequency warp bends the layers without breaking the wrap. */
-static void stone_grain(uint8_t *map,float *field){
+/* The scanned grain supplies microdetail only. The source-owned masonry
+ * joints and the larger procedural relief remain separate. */
+static const uint32_t rockGrain[128*128]={
+#include "dm1_modern_rock_grain.inc"
+};
+static void stone_grain(uint8_t *map,uint8_t *normal){
  const int size=DM1_MODERN_SURFACE_TILE_SIZE;
  for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-  float u=(x+0.5f)/size,v=(y+0.5f)/size;
-  float warp=stone_noise(u,v,8,1399u)-0.5f;
-  float vein=stone_noise(u,v*4.0f+u+warp*0.25f,8,1447u)-0.5f;
-  float grit=stone_noise(u,v,64,1511u)-0.5f;
-  float pores=stone_noise(u,v,128,1523u)-0.5f;
-  field[y*size+x]=limit(0.5f+vein*0.42f+grit*0.45f+pores*0.35f-
-                        0.25f*stone_smooth(limit((grit+pores-0.42f)*3.0f,0.0f,1.0f)),0,1);
- }
- for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-  int i=y*size+x;
-  float dx=field[y*size+((x+1)&(size-1))]-field[y*size+((x-1)&(size-1))];
-  float dy=field[((y+1)&(size-1))*size+x]-field[((y-1)&(size-1))*size+x];
-  map[i*4+1]=(uint8_t)(limit(0.5f-dx,0.0f,1.0f)*255.0f+0.5f);
-  map[i*4+2]=(uint8_t)(limit(0.5f-dy,0.0f,1.0f)*255.0f+0.5f);
-  map[i*4+3]=(uint8_t)(field[i]*255.0f+0.5f);
+  int sx=(x>>1)-((x&1)?0:1),sy=(y>>1)-((y&1)?0:1);
+  float fx=(x&1)?0.25f:0.75f,fy=(y&1)?0.25f:0.75f;
+  float channel[4]={0};
+  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+   uint32_t value=rockGrain[((sy+j)&127)*128+((sx+i)&127)];
+   float weight=(i?fx:1-fx)*(j?fy:1-fy);
+   for(int c=0;c<4;c++)channel[c]+=weight*((value>>(8*c))&255u);
+  }
+  size_t at=((size_t)y*size+x)*4;
+  for(int c=0;c<3;c++)map[at+1+c]=(uint8_t)(channel[c]+0.5f);
+  normal[at+3]=(uint8_t)(channel[3]+0.5f);
  }
 }
 
@@ -696,7 +697,7 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
      maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
     maps.normal[material][i+3]=255;
    }
-   if(material<2)stone_grain(maps.roughness[material],heights);
+   if(material<2)stone_grain(maps.roughness[material],maps.normal[material]);
   }
   atomic_store_explicit(&state,2,memory_order_release);
  }else{
@@ -1029,16 +1030,19 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
    mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
   }
-  if(stone&&s->sourceSmoothSurfaces&&depth<3.0f&&
+  if(stone&&s->sourceSmoothSurfaces&&depth<6.0f&&
      m->roughnessMap.rgba8==s->proceduralSurfaceRoughness[id==1u]){
-   uint8_t sample[4];
-   const uint8_t *grain=texel_linear(&m->roughnessMap,u*6.0f,v*6.0f,sample);
+   uint8_t sample[4],finish[4];
+   const uint8_t *grain=texel_linear(&m->roughnessMap,u*2.0f,v*2.0f,sample);
    if(grain){
-    float fade=stone_smooth(limit((3.0f-depth)*0.5f,0.0f,1.0f));
-    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.38f*fade;
+    float fade=stone_smooth(limit((6.0f-depth)*0.25f,0.0f,1.0f));
+    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.65f*fade;
     for(c=0;c<3;c++)base[c]*=brightness;
-    mapped[0]+=(grain[1]/255.0f-0.5f)*0.4f*fade;
-    mapped[1]+=(grain[2]/255.0f-0.5f)*0.4f*fade;
+    mapped[0]+=(grain[1]/255.0f-0.5f)*0.9f*fade;
+    mapped[1]+=(grain[2]/255.0f-0.5f)*0.9f*fade;
+    const uint8_t *nfinish=m->normal.rgba8==s->proceduralNormal[id==1u]?
+       texel_linear(&m->normal,u*2.0f,v*2.0f,finish):NULL;
+    if(nfinish)rough=limit(rough+(nfinish[3]/255.0f-131.0f/255.0f)*0.45f*fade,0.04f,1.0f);
    }
   }
   /* A filtered normal shorter than unit length represents unresolved

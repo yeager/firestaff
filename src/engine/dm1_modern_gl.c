@@ -334,7 +334,7 @@ static const char fragment_shader[]=
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
- "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask; uniform float sourceFloorRoughness;\n"
+ "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
@@ -493,10 +493,13 @@ static const char fragment_shader[]=
  " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " if(sourceFloor){vec3 grain=texture(roughnessMaps,vec3(uv,layer)).gba-vec3(0.5);\n"
  "  mapNormal=vec3(floorSlope+grain.xy*0.30,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.36-0.020*joint));}\n"
- " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<3.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
- "  vec3 grain=texture(roughnessMaps,vec3(uv*6.0,layer)).gba-vec3(0.5);\n"
- "  float fade=1.0-smoothstep(1.0,3.0,vDepth);\n"
- "  mapNormal.xy+=grain.xy*0.4*fade;albedo*=1.0+grain.z*0.38*fade;}\n"
+ " float stoneFinish=0.0;\n"
+ " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
+ "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
+ "  float fade=1.0-smoothstep(2.0,6.0,vDepth);\n"
+ "  mapNormal.xy+=grain.xy*0.9*fade;albedo*=1.0+grain.z*0.65*fade;\n"
+ "  if((stoneFinishMask&(1<<int(sourceMaterial)))!=0)\n"
+ "   stoneFinish=(texture(normalMaps,vec3(uv*2.0,layer)).a-131.0/255.0)*0.45*fade;}\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
@@ -650,6 +653,7 @@ static const char fragment_shader[]=
  " else if(bevel==255.0)n=normalize(tangent*mapNormal.x+cross(n,tangent)*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:(vSpriteLayer< -1.5||vTint< -1.5)?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
+ " rough=clamp(rough+stoneFinish,0.04,1.0);\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
  " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
@@ -2964,17 +2968,20 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceSmoothSurfaces",scene->sourceSmoothSurfaces!=0);
  {
   const int surfaces[]={0,1,7};
-  int relief=0,grain=0;
+  int relief=0,grain=0,finish=0;
   for(int i=0;i<3;i++){
    int id=surfaces[i],tile=id==1?1:0;
    const Dm1ModernMaterial *m=&scene->materials[id];
    if(!m->albedo.rgba8||m->albedo.rgba8!=scene->proceduralAlbedo[tile])continue;
    relief|=1<<id;
-   if(m->roughnessMap.rgba8==scene->proceduralSurfaceRoughness[tile])
+   if(m->roughnessMap.rgba8==scene->proceduralSurfaceRoughness[tile]){
     grain|=1<<id;
+    if(m->normal.rgba8==scene->proceduralNormal[tile])finish|=1<<id;
+   }
   }
   uniform_integer(g,state->program,"stoneReliefMask",relief);
   uniform_integer(g,state->program,"stoneGrainMask",grain);
+  uniform_integer(g,state->program,"stoneFinishMask",finish);
  }
  uniform_integer(g,state->program,"sourceStoneLight",scene->sourceStoneLight);
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
