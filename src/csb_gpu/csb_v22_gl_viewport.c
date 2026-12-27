@@ -4793,6 +4793,11 @@ static int draw_wide_contents_internal(
                          * direction and the existing dagger flight model. */
                         carried |= object.subtype_index==8 && floor_graphic==516 &&
                             graphic>=457 && graphic<=459;
+                        /* F0115 sword variants share the 511 object aspect
+                         * and 477–479 projectile images. */
+                        carried |= (object.subtype_index==5 || object.subtype_index==6 ||
+                            (object.subtype_index>=9 && object.subtype_index<=15)) &&
+                            floor_graphic==511 && graphic>=477 && graphic<=479;
                     }
                 }
                 if (scene->cells.cells[ci].depth>3 ||

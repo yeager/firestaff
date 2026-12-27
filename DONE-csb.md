@@ -1,3 +1,13 @@
+## CSB Modern directional swords
+
+Wide C14 sword variants now use the source direction and the existing
+sword model. The same floor graphic can occur on a weapon without a
+projectile ordinal, which remains excluded.
+
+F31E/J controlled GPU tests passed for nine variants and four headings,
+including an off-center D3 sword and stale-event rejection. CPU and
+shared output agree. Natural encounters remain open.
+
 ## CSB Modern floor tint sampling
 
 The floor tint filter pairs bilinear samples to reduce its interior
