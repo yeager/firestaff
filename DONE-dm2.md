@@ -5255,3 +5255,12 @@ and full cost spends four mana. Partial and zero-mana commands
 quarter the source skill experience. The seeded DOS test exercises
 all three retail menus, MP 0/1/3/4, timer values and queue rejection.
 The bounded adapter rejects delays above 10922.
+
+## Optional GPU renderer compilation
+
+The opt-in SDL renderer translation unit compiles with
+FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE enabled after generating the
+embedded shader headers locally. All seven DM2 shader modules pass
+SPIR-V validation, and the live door-leaf material test passes.
+This checks compilation and shader validity. It does not establish
+live GPU presentation or visual parity.
