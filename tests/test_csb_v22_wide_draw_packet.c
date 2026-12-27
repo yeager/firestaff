@@ -27,7 +27,13 @@ int main(void)
     assert(csb_v22_wide_cells_build(wall, NULL, 0, 10, 10, 0, 32, 9, &cells));
     assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
     assert(csb_v22_wide_draw_packet_build(&mesh, rects, &packet));
-    assert(packet.vertex_count == 93 * 4 * 6 && packet.wall_count == 93 * 4);
+    /* D4 retains horizontal surfaces but omits wall faces at the
+     * source horizon. An all-wall fixture has no D4 quads. */
+    int wall_cells = 0;
+    for (int i = 0; i < cells.count; ++i)
+        wall_cells += cells.cells[i].depth < 4;
+    assert(packet.vertex_count == wall_cells * 4 * 6 &&
+           packet.wall_count == wall_cells * 4);
     narrow.quad_count = 19 * 4;
     memcpy(narrow.quads, mesh.quads, (size_t)narrow.quad_count * sizeof(narrow.quads[0]));
     assert(csb_v22_draw_packet_build(&narrow, rects, &reference));

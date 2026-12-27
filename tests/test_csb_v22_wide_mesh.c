@@ -27,14 +27,30 @@ int main(void)
         assert(mesh.quads[i].source_square == i / 2);
         assert(mesh.quads[i].surface == (i % 2 ? CSB_V22_MESH_CEILING : CSB_V22_MESH_FLOOR));
     }
-    previous = mesh;
+    /* D4 retains only horizontal surfaces even for a closed door. */
     cells.cells[92].raw_square = 128 | 1;
+    assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
+    assert(mesh.quad_count == 186);
+    for (int i = 0; i < mesh.quad_count; ++i)
+        if (mesh.quads[i].source_square == 92)
+            assert(mesh.quads[i].surface == CSB_V22_MESH_FLOOR ||
+                   mesh.quads[i].surface == CSB_V22_MESH_CEILING);
+    cells.cells[92].raw_square = 32;
+    previous = mesh;
+    /* D4 intentionally omits door geometry. Exercise door validation
+     * at D3, where the source still draws the panel. */
+    int door_cell = -1;
+    for (int i = 0; i < cells.count; ++i)
+        if (cells.cells[i].depth == 3 && cells.cells[i].lateral == 0)
+            door_cell = i;
+    assert(door_cell >= 0);
+    cells.cells[door_cell].raw_square = 128 | 1;
     assert(!csb_v22_wide_mesh_build(&cells, 0, 0, bad_door, bad_door, NULL, &mesh));
     assert(!memcmp(&mesh, &previous, sizeof(mesh)));
-    cells.cells[92].raw_square = 128 | 4;
+    cells.cells[door_cell].raw_square = 128 | 4;
     assert(!csb_v22_wide_mesh_build(&cells, 0, 0, NULL, bad_door, NULL, &mesh));
     assert(!memcmp(&mesh, &previous, sizeof(mesh)));
-    cells.cells[92].raw_square = 160 | 12;
+    cells.cells[door_cell].raw_square = 160 | 12;
     assert(csb_v22_wide_mesh_build(&cells, 0, 0, NULL, NULL, NULL, &mesh));
     assert(mesh.quad_count == 186);
     for (int i = 0; i < mesh.quad_count; ++i)

@@ -145,7 +145,20 @@ int main(int argc, char **argv)
     if (!texture || shared_quads!=quads) FAIL();
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
-    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* These are independent GPU submissions. Permit a handful of
+     * single-LSB quantization differences, but reject visible changes. */
+    GLenum shared_error=glGetError();
+    size_t rounding_pixels=0;
+    for (size_t i=0;i<sizeof(shared);i+=4) {
+        int delta=0;
+        for (int c=0;c<4;++c) {
+            int d=abs((int)decorated[i+c]-(int)shared[i+c]);
+            if (d>delta) delta=d;
+        }
+        if (delta>1) FAIL();
+        rounding_pixels+=delta!=0;
+    }
+    if (shared_error!=GL_NO_ERROR || rounding_pixels>16) FAIL();
     runtime->tick_count=7;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,shared,sizeof(shared),W*4,&quads)) FAIL();

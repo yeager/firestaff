@@ -14062,3 +14062,13 @@ and uses the F0110 C14/G0198 scaled button at C1951. The F31E/J GPU
 test checks the natural (15,6) east pose, the button bounds, the
 wall-set-dependent jamb, and CPU/shared agreement. D1 and D2 checks
 also passed. Lateral front frames and side-facing doors remain open.
+
+## CSB wide regression coverage
+
+The complete focused wide suite passed 86 tests after rebuilding its
+42 test targets. Two older unit expectations were updated to reflect
+the D4 horizon cutoff, with an explicit D4 door check and D3 validation.
+Repeated F31E/J teleporter GPU comparisons occasionally differed by one
+8-bit level in one pixel across independent submissions. The comparison
+now permits at most 16 such pixels and still rejects larger differences.
+Both editions passed 15 repeated runs.
