@@ -13061,3 +13061,15 @@ darkest row and an inverted test palette, while albedo changes and source
 transparency stays fixed. The previous builder fails this regression.
 These normals remain artistic estimates from source pixels. Natural
 lighting transitions still need visual review.
+
+## CSB F0373 alcove pickup guard
+
+The alcove pickup path now applies the source F0264/F0176 front-group
+guard with the party direction as the requested absolute cell. The
+subsequent object lookup still uses the alcove's opposite view cell.
+A single-cell Screamer blocks pickup and a nonmaterial Wizard Eye permits it
+in the controlled runtime regression.
+
+The focused runtime suite and F31E/J dungeon-record tests passed. The
+original-media test rearranges records in memory. An interactive alcove
+pickup and its timing remain open.

@@ -24033,8 +24033,129 @@ static int test_original_f0217_group_cells(const char *path)
     return !ok;
 }
 
+/* CLIKVIEW.C F0373:93-119 receives view cell 4 for an alcove.
+ * F0176 tests (4 + party direction) & 3, while F0115 draws the
+ * alcove object at the opposite absolute cell. */
+static void test_csb_f0373_alcove_group_guard(void)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t raw[160];
+    uint16_t group = (uint16_t)(THING_TYPE_GROUP << 10);
+    uint16_t junk = (uint16_t)((THING_TYPE_JUNK << 10) | (2u << 14));
+    uint16_t grabbed;
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.square_first_thing_base = 66;
+    d.square_first_thing_count = 1;
+    d.thing_data_bases[THING_TYPE_GROUP] = 82;
+    d.thing_type_counts[THING_TYPE_GROUP] = 1;
+    d.thing_data_bases[THING_TYPE_JUNK] = 98;
+    d.thing_type_counts[THING_TYPE_JUNK] = 1;
+    raw[real_format_square_offset(1, 0)] = 0x10; /* wall with list */
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 66, group);
+    test_put_le16(raw, 82, junk);
+    raw[86] = 6; /* Screamer, non-levitating */
+    raw[87] = 0;
+    test_put_le16(raw, 96, 0);
+    test_put_le16(raw, 98, THING_ENDOFLIST);
+    test_put_le16(raw, 100, 29);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.current_level = 0;
+    p.party_x = 1; p.party_y = 1; p.party_dir = 0;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 1;
+    p.party_state.LeaderHandThing = THING_NONE;
+    p.leader_index = 0;
+    p.active_group_state_count = 1;
+    p.active_group_state[0].valid = 1;
+    p.active_group_state[0].group_thing = group;
+    p.active_group_state[0].map_index = 0;
+    p.active_group_state[0].map_x = 1;
+    p.active_group_state[0].map_y = 0;
+    p.active_group_state[0].cells = 0xfc; /* creature occupies cell 0 only */
+    CHECK(!csb_v1_runtime_grab_alcove_object_pc34(&p, &grabbed) &&
+              grabbed == THING_NONE && test_get_le16(raw, 82) == junk,
+          "F0373 blocks an alcove pickup under a non-levitating creature");
+    raw[86] = 3; /* Wizard Eye, levitating */
+    CHECK(csb_v1_runtime_grab_alcove_object_pc34(&p, &grabbed) &&
+              grabbed == junk && test_get_le16(raw, 82) == THING_ENDOFLIST,
+          "F0373 permits the same alcove pickup under a levitating creature");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+static int test_original_f0373_alcove_group_guard(const char *path)
+{
+    CSB_V1_DungeonData d;
+    FILE *media = fopen(path, "rb");
+    int ok = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !ok; ++l)
+        for (int x = 0; x < d.level_widths[l] && !ok; ++x)
+            for (int y = 0; y + 1 < d.level_heights[l] && !ok; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                CSB_V1_RuntimeProfile p;
+                uint16_t junk = (uint16_t)((THING_TYPE_JUNK << 10) | (2u << 14));
+                uint16_t grabbed;
+                uint8_t *g, *j, old_g[16], old_j[4];
+                int size;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, l, x, y, &group))
+                    continue;
+                g = d.raw_data + group.group_record_offset;
+                j = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                    &d, junk, NULL, NULL, &size);
+                if (!j || size < 4) continue;
+                memcpy(old_g, g, sizeof(old_g));
+                memcpy(old_j, j, sizeof(old_j));
+                /* Keep the original C04 and C10 records, arranging a
+                 * controlled alcove pickup chain in the loaded copy only. */
+                test_put_le16(g, 0, junk);
+                g[4] = 6; g[5] = 0;
+                test_put_le16(g, 14, (uint16_t)(test_get_le16(g, 14) & ~0x60u));
+                test_put_le16(j, 0, THING_ENDOFLIST);
+                test_put_le16(j, 2, 29);
+                csb_v1_runtime_init(&p, NULL);
+                p.dungeon_handle = &d;
+                p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                p.current_level = l; p.party_x = x; p.party_y = y + 1; p.party_dir = 0;
+                p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+                p.party_state.LeaderHandThing = THING_NONE; p.leader_index = 0;
+                p.active_group_state_count = 1;
+                p.active_group_state[0].valid = 1;
+                p.active_group_state[0].group_thing = group.group_thing;
+                p.active_group_state[0].map_index = l;
+                p.active_group_state[0].map_x = x; p.active_group_state[0].map_y = y;
+                p.active_group_state[0].cells = 0xfc;
+                ok = !csb_v1_runtime_grab_alcove_object_pc34(&p, &grabbed) &&
+                     grabbed == THING_NONE && test_get_le16(g, 0) == junk;
+                g[4] = 3;
+                ok = ok && csb_v1_runtime_grab_alcove_object_pc34(&p, &grabbed) &&
+                     grabbed == junk && test_get_le16(g, 0) == THING_ENDOFLIST;
+                memcpy(g, old_g, sizeof(old_g));
+                memcpy(j, old_j, sizeof(old_j));
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+                if (!ok) { csb_v1_dungeon_free(&d); return 1; }
+            }
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("Original CSB C04/C10 records pass controlled F0373 alcove guard.");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0373-alcove") == 0)
+        return test_original_f0373_alcove_group_guard(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
         return test_original_f0217_group_cells(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0220-zytaz") == 0)
@@ -24278,6 +24399,7 @@ int main(int argc, char **argv)
     test_csb_f0323_restored_poison_timers();
     test_csb_f0349_candidate_hand_guard();
     test_csb_f0349_vi_potion_without_random();
+    test_csb_f0373_alcove_group_guard();
     test_csb_f0297_f0298_floor_hand_load();
     test_csb_f0216_champion_junk();
     test_csb_f0328_projectile_overflow_drops_object();

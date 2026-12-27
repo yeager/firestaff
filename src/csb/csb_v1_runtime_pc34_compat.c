@@ -18796,7 +18796,7 @@ static int csb_v1_runtime_grab_object_for_view_cell_untracked(
     dungeon = profile->dungeon_handle;
     map_x = profile->party_x;
     map_y = profile->party_y;
-    if (view_cell >= 2 && !alcove) {
+    if (view_cell >= 2 || alcove) {
         CSB_V1_F0175GroupThingReceiptPc34 group_receipt;
         CSB_V1_F0176CreatureOrdinalReceiptPc34 cell_receipt;
 
@@ -18818,7 +18818,11 @@ static int csb_v1_runtime_grab_object_for_view_cell_untracked(
             }
             if ((group_receipt.creature_attributes.attributes &
                  CREATURE_ATTR_MASK_LEVITATION) == 0) {
-                wanted_cell = (profile->party_dir + view_cell) & 3;
+                /* F0373 receives C04_VIEW_CELL_ALCOVE for an alcove
+                 * click. Its F0176 check normalizes 4 + party direction,
+                 * independently of the opposite cell used by F0115 to draw
+                 * the alcove object. */
+                wanted_cell = (profile->party_dir + (alcove ? 4 : view_cell)) & 3;
                 if (!csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
                         profile, group_receipt.group_thing,
                         profile->current_level, map_x, map_y, wanted_cell,
@@ -18828,9 +18832,6 @@ static int csb_v1_runtime_grab_object_for_view_cell_untracked(
                 if (cell_receipt.creature_ordinal != 0) return 0;
             }
         }
-    } else if (alcove) {
-        map_x += step_east[profile->party_dir & 3];
-        map_y += step_north[profile->party_dir & 3];
     }
     wanted_cell = (profile->party_dir + view_cell) & 3;
     thing = (uint16_t)csb_v1_dungeon_get_first_thing(
