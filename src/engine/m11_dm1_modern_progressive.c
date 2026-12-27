@@ -456,11 +456,15 @@ static int progressive_source_scope(const M11_GameViewState *view,
         /* D2L2/D2R2 have no F0115 step in the active F0128 plan.
          * The outer lane draws wall-side material before the regular
          * stairs/pit lanes. Neither feature contributed source pixels in
-         * the verified Couatl profiles. */
+         * the verified Couatl profiles. F0128:8466-8477 calls
+         * only F0115 at D4L/C/R. Bare stairs there have no object
+         * list and no stair bitmap pass. */
         if(((floorSensor && element==DUNGEON_ELEMENT_TELEPORTER && outside) ||
             (floorSensor && forward==2 && abs(side)==2 &&
              ((element==DUNGEON_ELEMENT_PIT && (square&8u)) ||
               element==DUNGEON_ELEMENT_STAIRS)) ||
+            (floorSensor && drawCount==1 && forward==4 && abs(side)<=1 &&
+             element==DUNGEON_ELEMENT_STAIRS && !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
             (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
             M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};

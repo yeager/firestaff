@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- The first Mummy now stays in 3D when you sidestep either way and
+  turn to face it in Modern DM1. Distant doors and stairs no longer
+  leave a dark block or a small gap in the floor behind it.
+
 - Modern DM1 now shows both Screamers in 3D as you approach the
   westward corridor on map 1. The wall ornament beside them keeps
   its original colours.

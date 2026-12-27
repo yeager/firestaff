@@ -1,3 +1,9 @@
+## Sidestepping the first Mummy
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
+verified both turns, the raised-arm attack in OpenGL, the original
+G542 weapon pixels and the floor behind the Mummy.
+
 ## Two Screamers beside a wall ornament
 
 [PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)

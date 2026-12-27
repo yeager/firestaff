@@ -1657,6 +1657,11 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
+ if(scene->sourceDoor[z][x].present && !panelMaterial &&
+    dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z)){
+  DQ(0,0.13f,0.87f,-0.43f,0.34f,1.0f,0.0f);
+  return 1;
+ }
  if(panelMaterial){
   int start=list->count;
   if(!door_preview_slices(list,scene,x,z,axis,sign,panelMaterial))return 0;
@@ -2257,7 +2262,8 @@ static int build_vertices(const Dm1ModernScene *scene,
    if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
    if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
    if(scene->sourceClass[z][x]==2)bottom=-1.25f;
-   if(scene->sourceClass[z][x]==3)bottom=-0.36f;
+   if(scene->sourceClass[z][x]==3 &&
+      !dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z))bottom=-0.36f;
    if(!quad(list,V(floorId,left,bottom,front,0,1,0),
       V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
       V(floorId,right,bottom,front,0,1,0)))return 0;

@@ -266,6 +266,18 @@ static inline int dm1_modern_source_door_side(const Dm1ModernScene *scene,
         (((scene->sourceDoor[z][x].rawSquare&0x08)!=0)==viewWestEast);
 }
 
+/* ReDMCSB DUNVIEW.C F0128:8466-8482 has no stair or door panel
+ * pass beyond D3. Continue the F0098 floor instead of lifting a
+ * distant tread. Keep the recessed door depth without painting a
+ * panel across the source-owned floor. */
+static inline int dm1_modern_source_beyond_d3(const Dm1ModernScene *s,
+    float cameraX,float cameraZ,int x,int z)
+{
+    float dx=x+0.5f-cameraX,dz=z+0.5f-cameraZ;
+    return s->sourceSurfaceOwner && s->sourceSurfaceLuminance && s->sourceSmoothSurfaces &&
+        (dx>=4.0f || dx<=-4.0f || dz>=4.0f || dz<=-4.0f);
+}
+
 /* F0151:1445-1475 supplies a wall beyond the grid. A side door can be
  * solid for movement while exposing that wall to the camera. */
 static inline int dm1_modern_open_boundary_cell(const Dm1ModernScene *scene,

@@ -1203,7 +1203,12 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
    *hitX=x+dx*distance;*hitZ=z+dz*distance;
    *doorLocal=side==0?*hitZ-cz:*hitX-cx;
    n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;n[2]=side==1?-(float)sz:0.0f;
-   *material=s->materialId[cz][cx];return distance;
+   if(*isDoor && s->sourceDoor[cz][cx].present &&
+      !s->sourceDoor[cz][cx].panelPreviewMaterialId &&
+      dm1_modern_source_beyond_d3(s,x,z,cx,cz)){
+    *material=0;*isDoor=0;
+   }else *material=s->materialId[cz][cx];
+   return distance;
   }
  }
  return 1.0e30f;
@@ -1985,6 +1990,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     if(sy<0&&cellX>=0&&cellZ>=0&&
        cellX<DM1_MODERN_GRID_SIZE&&cellZ<DM1_MODERN_GRID_SIZE){
      unsigned kind=s->sourceClass[cellZ][cellX];
+     if(kind==3 && dm1_modern_source_beyond_d3(s,camera->x,camera->z,cellX,cellZ))kind=1;
      if(kind==2)y=-1.25f; /* Open source pit: lower visible floor. */
      if(kind==3)y=-0.36f; /* First shallow source stair tread. */
      if(kind==2||kind==3){

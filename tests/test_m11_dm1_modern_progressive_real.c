@@ -101,6 +101,7 @@ static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
+static int observedMummyFacing,observedMummyAttack;
 static int observedTrioFacing[3],observedTrioGaps;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
@@ -230,6 +231,12 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedBlur=post->motionBlurStrength;
     memset(observedScreamerDepth,0,sizeof(observedScreamerDepth));
     memset(observedTrioX,0,sizeof(observedTrioX));
+    observedMummyFacing=-1;observedMummyAttack=0;
+    if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
+       scene->primitives[0].sourceCreatureType==10){
+        observedMummyFacing=scene->primitives[0].sourceCreatureFacing;
+        observedMummyAttack=scene->primitives[0].creatureAttack>0.5f;
+    }
     observedTrioGaps=0;
     if(scene->primitiveCount==3 && scene->primitives[0].sourceCreatureType==10){
         if(!scene->sourceSurfaceOwner || scene->sourceSurfaceOwnerStride!=224)observedTrioGaps=1;
@@ -1477,6 +1484,91 @@ static int torch_approach(M11_GameViewState *s,uint8_t *indexed)
     torch_walk(s,"4566153336");
     return s->world.party.mapIndex==1 && s->world.party.mapX==6 &&
            s->world.party.mapY==0 && s->world.party.direction==1;
+}
+
+/* Let the first Mummy leave the grate. Chani sidesteps and turns
+ * toward the weapon at (6,0). Both routes retain the original G542
+ * pixels while the Mummy turns and attacks. No changes to the game. */
+static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
+{
+    static uint8_t owner[224*136],actor[224*136],item[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    if(!torch_approach(s,indexed))return 0;
+    torch_walk(s,"6");
+    for(int i=0;i<64 && s->world.gameTick<411;i++)M11_GameView_AdvanceIdleTick(s);
+    if(s->world.gameTick!=411 || !pointer_click(s,indexed,167,81,M11_DM1_MOUSE_MASK_LEFT))return 0;
+    for(int i=0;i<64 && s->world.gameTick<457;i++)M11_GameView_AdvanceIdleTick(s);
+    int hp=s->world.party.champions[0].hp.current;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(unsigned tick=458;tick<=499;tick++){
+        if(tick==458 || tick==464){
+            M12_MenuInput move=tick==458?(west?M12_MENU_INPUT_STRAFE_LEFT:M12_MENU_INPUT_STRAFE_RIGHT):
+                                         (west?M12_MENU_INPUT_TURN_RIGHT:M12_MENU_INPUT_TURN_LEFT);
+            if(M11_GameView_HandleInput(s,move)==M11_GAME_INPUT_IGNORED)return 0;
+        }else M11_GameView_AdvanceIdleTick(s);
+        if(s->world.gameTick!=tick ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=464 && tick!=480 && tick!=487 && tick!=499)continue;
+        int profile=tick==464;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_Dm1FloorItemHostPresentationReceipt weapon={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&weapon);
+        if(s->world.party.mapX!=(west?7:5) || s->world.party.mapY ||
+           s->world.party.direction!=(west?3:1) ||
+           !r.valid || r.groupThing!=0x10a9 || r.graphicsId!=(profile?614:613) ||
+           r.sourceMapX!=6 || r.sourceMapY || r.mirrored!=(profile && west) ||
+           !weapon.valid || weapon.sourceThing!=0x1412 || weapon.graphicsId!=542 ||
+           M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount()!=1 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,item,sizeof(item)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+        int w,h;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedMummyFacing!=(profile?2:west?1:3) ||
+            observedMummyAttack!=(tick==499) || observedPreviousPoses!=(tick>480)))return 0;
+#endif
+        unsigned visible=0,cloth=0,weaponPixels=0,floorRed=0;
+        for(int k=0;k<224*136;k++){
+            int u=k%224,v=k/224;
+            if((owner[k]!=0)+(actor[k]!=0)+(item[k]!=0)!=1)return 0;
+            if(actor[k]){
+                const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
+                visible++;
+                if(p[0]>p[1]+4 && p[1]>p[2]+4)cloth++;
+            }
+            int tread=west && u>=85 && u<93 && v>=87 && v<94;
+            int panel=west && profile && u>=101 && u<105 && v>=73 && v<80;
+            if(!item[k] && !tread && !panel)continue;
+            weaponPixels+=item[k]!=0;
+            for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+                const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
+                if(item[k] && memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3))return 0;
+                /* D4L left an uncovered triangle. D6C darkened G78. */
+                if(tread && p[2]>p[0]+4)return 0;
+                if(panel)floorRed+=p[0];
+            }
+        }
+        if(visible!=(profile?1635u:1880u) || cloth<1000 ||
+           weaponPixels!=(west?(profile?155u:163u):(profile?280u:275u)) ||
+           (west && profile && floorRed<80u*4*7*16))return 0;
+        printf("PC34 sidestep west=%d tick=%u G%d cloth=%u weapon=%u floor=%u\n",
+               west,tick,r.graphicsId,cloth,weaponPixels,floorRed/(4*7*16));
+    }
+    return s->world.lifecycle.lastCreatureAttackTime==498 &&
+           s->world.party.champions[0].hp.current<hp;
 }
 
 /* Open the grate while the first Mummy is still facing away. Exercise
@@ -4381,6 +4473,11 @@ int main(void)
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!torch_combat_check(&view,indexed,rgba))goto done;
+    for(int west=0;west<2;west++){
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive)||!torch_sidestep_check(&view,indexed,west))goto done;
+    }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register(NULL,NULL);
 #endif

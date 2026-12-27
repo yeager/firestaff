@@ -75,7 +75,10 @@ is the only verified case for projecting soles directly onto G78.
 At the [first grate](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting)
 the foreground averages 18 after burnout against 13 in PC34. Review
 the remaining brightness difference across more maps and moving lights.
-Check partial grates with moving creatures and compare shadowing.
+[Sidestepping the first Mummy](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
+covers both turns and a melee hit beside G542. Check other approach
+directions, partial grates with moving creatures and near stair edges.
+G542 still uses the original weapon pixels.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

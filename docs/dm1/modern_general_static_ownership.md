@@ -763,3 +763,52 @@ mean absolute CPU versus OpenGL RGB difference in the four viewport
 captures was 0.39 levels. This is a controlled native approach to a
 centre pair. It does not show a group inside a field or establish a
 campaign route.
+
+### Sidestepping the first Mummy
+
+Follow the [native Chani route](modern_source_local_light.md#native-route)
+to (6,0,E) on map 1. Leave the torch equipped. Turn south, wait
+until tick 411 and click the grate button at (167,81). Sidestep
+left on tick 458 and turn right on tick 464 to face west. Repeat
+from the entrance with the opposite inputs to face east. The test
+uses movement commands, logical pointer clicks and idle ticks only.
+It presents the native PC34 frame at 1280×800.
+
+| Tick | Mummy graphic | F0115 creature pixels | West G542 pixels | East G542 pixels |
+| --- | --- | ---: | ---: | ---: |
+| 464 | G614 profile | 1635 | 155 | 280 |
+| 480 | G613 front | 1880 | 163 | 275 |
+| 487 | G613 front | 1880 | 163 | 275 |
+| 499 | G613 front, active attack | 1880 | 163 | 275 |
+
+Group 169 leaves the grate for the weapon square at (6,0).
+G614 is mirrored in the west view. The Mummy turns before its
+attack at tick 483. Its next attack at tick 498 takes Chani from
+47 to 29 HP. The indexed graphic remains
+G613. The arm motion comes from the existing 3D animation driven by
+the active attack bit. Both renderers preserve all 16 output samples
+for every surviving native weapon pixel. The OpenGL callback also
+checks facing, pose continuity and the attack bit.
+
+ReDMCSB DUNVIEW.C F0128 lines 8466–8482 dispatch F0115 alone at
+D4L, D4R and D4C. The empty stairs at (3,1) therefore have no stair
+or object pixels in the west view from (7,0). The progressive scene
+can now admit one creature when the scheduled D4 stair has no Thing
+list. The CPU and OpenGL renderers keep the F0098 floor level beyond
+D3 in smooth source views. Raising the distant tread left a triangular
+gap with 253 blue background samples in the OpenGL profile capture.
+
+The closed door at (1,0) lies at D6C, beyond the last panel pass.
+Both renderers now keep its recessed depth and let the recorded
+surface select the material. The mean red value in the west profile
+at viewport x=101–104, y=73–79 rose from 39 with the mesh alone on
+OpenGL to 109. CPU measured 108. Explicit panel previews and views
+without a smooth source luminance page retain their previous rules.
+
+Across eight paired captures the indexed image, palette, owner page
+and projected writer order matched the baseline at 41f3282d1d8.
+The largest mean absolute RGB difference between CPU and OpenGL was
+1.78 levels. The east CPU frames also matched the baseline output
+byte for byte. This verifies native host input and rendering with
+the installed PC34 media. G542 remains an indexed weapon and this
+route does not cover a party on a nearer stair.
