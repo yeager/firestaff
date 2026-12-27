@@ -12686,3 +12686,15 @@ through the panel. Intact doors and front faces retain their mapping.
 The F31E/J source masks each contain 684 pixels differing from their
 horizontal mirror. Mesh tests pass across eight orientations.
 This is a Modern two-sided interpretation of the original mask.
+
+## CSB Modern visible wide packets
+
+A standalone packet builder now removes camera-occluded opaque
+cell geometry using the conservative wall proof. It retains all
+shadow segments from the full mesh and leaves special geometry intact.
+Things and effects remain outside this builder.
+
+The synthetic test removed 16 quads. Each original F31E/J test
+removed 818 quads across four starting directions and verified
+the retained vertex order and unchanged shadow segments. Invalid
+input leaves output unchanged. Runtime and GPU integration remain open.
