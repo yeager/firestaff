@@ -166,6 +166,26 @@ typedef struct LateralSensor {
     unsigned short thing;
 } LateralSensor;
 
+static const struct DungeonSensor_Compat *lateral_sensor(const M11_GameViewState *view,
+    unsigned short thing)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned index=THING_GET_INDEX(thing);
+    if(THING_GET_TYPE(thing)!=THING_TYPE_SENSOR ||
+       strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+       view->world.lifecycle.status.thievesEyeCount ||
+       !things->sensors || !things->rawThingData[THING_TYPE_SENSOR] ||
+       things->sensorCount<=0 || things->thingCounts[THING_TYPE_SENSOR]<=0 ||
+       index>=(unsigned)things->sensorCount || index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR])
+        return NULL;
+    const struct DungeonSensor_Compat *sensor=&things->sensors[index];
+    const unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
+        s_thingDataByteCount[THING_TYPE_SENSOR]*index;
+    if((raw[2]&0x7fu)!=sensor->sensorType || (raw[5]>>4)!=sensor->ornamentOrdinal ||
+       sensor->next!=F0512_DUNGEON_GetThingNext_Compat(things,thing))return NULL;
+    return sensor;
+}
+
 /* PC34 DUNGEON.C F0172:2665-2682 walks through sensors before F0115.
  * Only accept an unmarked C003 party sensor or C006 group generator.
  * TIMELINE.C F0245:964-974 can add a GROUP. Reject any such successor
@@ -176,23 +196,11 @@ static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short
     /* Multiple rays can revisit the same chain in one visibility walk. */
     for(int i=0;i<*count;i++)
         if(seen[i].x==x && seen[i].z==z)return seen[i].thing==thing;
-    const struct DungeonThings_Compat *things=view->world.things;
-    if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
-       view->world.lifecycle.status.thievesEyeCount ||
-       !things->sensors || !things->rawThingData[THING_TYPE_SENSOR] ||
-       things->sensorCount<=0 || things->thingCounts[THING_TYPE_SENSOR]<=0)return 0;
     while(thing!=THING_ENDOFLIST){
-        unsigned index=THING_GET_INDEX(thing);
-        if(*count>=2 || THING_GET_TYPE(thing)!=THING_TYPE_SENSOR ||
-           index>=(unsigned)things->sensorCount ||
-           index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR] ||
-           (*count && THING_GET_INDEX(seen[0].thing)==index))return 0;
-        const struct DungeonSensor_Compat *sensor=&things->sensors[index];
-        const unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
-            s_thingDataByteCount[THING_TYPE_SENSOR]*index;
-        if((sensor->sensorType!=3 && sensor->sensorType!=6) || sensor->ornamentOrdinal ||
-           (raw[2]&0x7fu)!=sensor->sensorType || (raw[5]&0xf0u) ||
-           sensor->next!=F0512_DUNGEON_GetThingNext_Compat(things,thing))return 0;
+        if(*count>=2 || (*count && THING_GET_INDEX(seen[0].thing)==THING_GET_INDEX(thing)))return 0;
+        const struct DungeonSensor_Compat *sensor=lateral_sensor(view,thing);
+        if(!sensor || (sensor->sensorType!=3 && sensor->sensorType!=6) || sensor->ornamentOrdinal)
+            return 0;
         seen[(*count)++]=(LateralSensor){x,z,thing};
         thing=sensor->next;
     }
@@ -206,8 +214,28 @@ static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short
                                               x,z,square,first,last);
 }
 
-/* Walk every side ray. Accept one reviewed mesh placement or up to two
- * unmarked floor sensors. Never mix the two kinds of admission. */
+/* F0172:2568-2621 assigns a wall fitting to THING_GET_CELL only.
+ * Require the camera behind that face's plane, so no ray can see it,
+ * even at the corner of the adjacent face or at a different scale. */
+static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,unsigned char square,unsigned wallOrnaments)
+{
+    /* Plain wall with a Thing list and no random ornaments on any face. */
+    if(square!=DUNGEON_SQUARE_MASK_THING_LIST)return 0;
+    const struct DungeonSensor_Compat *sensor=lateral_sensor(view,thing);
+    if(!sensor || (sensor->sensorType!=1 && sensor->sensorType!=4 && sensor->sensorType!=127) ||
+       !sensor->ornamentOrdinal || sensor->ornamentOrdinal>wallOrnaments ||
+       sensor->next!=THING_ENDOFLIST)return 0;
+    switch(THING_GET_CELL(thing)){
+        case 0:return camera->z>z;
+        case 1:return camera->x<x+1;
+        case 2:return camera->z<z+1;
+        default:return camera->x>x;
+    }
+}
+
+/* Walk every side ray. Accept one reviewed mesh placement, one hidden
+ * wall fitting or up to two unmarked floor sensors. Never mix them. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene)
@@ -216,6 +244,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     int meshX=0,meshZ=0,wallMismatch=0;
     LateralSensor sensors[2];
     int sensorCount=0;
+    LateralSensor fitting={0,0,THING_NONE};
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -250,7 +279,16 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
-                if(element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
+                if(element==DUNGEON_ELEMENT_WALL){
+                    if(fitting.thing==THING_NONE){
+                        if(!step || found!=THING_NONE || sensorCount ||
+                           !lateral_hidden_fitting(view,camera,thing,x,z,tiles[x*map->height+z],
+                                                   map->wallOrnamentCount))return 0;
+                        fitting=(LateralSensor){x,z,thing};
+                    }else if(fitting.thing!=thing || fitting.x!=x || fitting.z!=z)return 0;
+                    break;
+                }
+                if(fitting.thing!=THING_NONE)return 0;
                 if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
                     if(found!=THING_NONE || !lateral_unmarked_sensors(view,thing,x,z,
                         tiles[x*map->height+z],sensors,&sensorCount))return 0;
@@ -266,7 +304,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    return (!sensorCount && !mesh->sourceCreatureMesh) || !wallMismatch;
+    return (fitting.thing==THING_NONE && !sensorCount && !mesh->sourceCreatureMesh) || !wallMismatch;
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,

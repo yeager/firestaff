@@ -2015,6 +2015,88 @@ static int lateral_sensor_pair_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
+/* Inspect the two sides of each original wall with the PC34 F0172
+ * metadata probe. A turn at the Hall mirror moves the blank west face
+ * through both side bands. The portrait stays on the east face. */
+static int lateral_wall_sensor_check(M11_GameViewState *s,const char *archive,
+                                     uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { int map,x,z,thing,type,ordinal; } walls[]={
+        {0,5,13,0x4c0e,127,10}, {1,2,12,0x8c05,4,12},
+        {5,25,3,0x0dd3,1,13}, {11,3,26,0xcda6,1,8}
+    };
+    static const int dx[]={0,1,0,-1},dz[]={-1,0,1,0};
+    for(size_t i=0;i<sizeof(walls)/sizeof(walls[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        struct DungeonThings_Compat *t=s->world.things;
+        int m=walls[i].map,x=walls[i].x,z=walls[i].z;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,x,z);
+        int face=THING_GET_CELL(thing),idx=THING_GET_INDEX(thing);
+        unsigned char *tile=&d->tiles[m].squareData[x*d->maps[m].height+z];
+        if(thing!=walls[i].thing || *tile!=0x10 || !t->sensors || t->sensorCount<=idx ||
+           !t->rawThingData[THING_TYPE_SENSOR] || t->thingCounts[THING_TYPE_SENSOR]<=idx ||
+           t->sensors[idx].sensorType!=walls[i].type ||
+           t->sensors[idx].ornamentOrdinal!=walls[i].ordinal ||
+           F0512_DUNGEON_GetThingNext_Compat(t,thing)!=THING_ENDOFLIST)return 0;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        for(int front=0;front<2;front++){
+            int dir=front?(face^2):face;
+            s->world.party.mapX=x-dx[dir];s->world.party.mapY=z-dz[dir];s->world.party.direction=dir;
+            M11_GameView_Draw(s,indexed,320,200);
+            int mx,my,element,ordinal,portrait,text,floor;
+            if(!M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&element,
+                    &ordinal,&portrait,&text,&floor) || mx!=x || my!=z ||
+               element!=DUNGEON_ELEMENT_WALL || ordinal!=(front?walls[i].ordinal:-1) ||
+               portrait!=(front && !i ? 23 : -1))return 0;
+            Dm1ModernCamera camera={0};
+            camera.x=s->world.party.mapX+0.5f;camera.z=s->world.party.mapY+0.5f;
+            camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+            if(front){
+                if(M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+                continue;
+            }
+            if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+               !lateral_sensor_present(s,indexed,rgba))return 0;
+            /* Keep this same camera and change only the sensor cell
+             * to face the camera, then restore the original record. */
+            int slot=F0510_DUNGEON_GetSquareFirstThingIndex_Compat(d,m,x,z);
+            if(!t->squareFirstThings || slot<0 || slot>=t->squareFirstThingCount ||
+               t->squareFirstThings[slot]!=thing)return 0;
+            t->squareFirstThings[slot]^=0x8000;
+            int blocked=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            t->squareFirstThings[slot]=thing;
+            if(!blocked)return 0;
+            if(i)continue;
+            unsigned char *raw=t->rawThingData[THING_TYPE_SENSOR]+idx*s_thingDataByteCount[THING_TYPE_SENSOR];
+            raw[5]^=0x10;
+            blocked=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            raw[5]^=0x10;
+            *tile|=1;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            *tile=0x10;
+            s->world.lifecycle.status.thievesEyeCount=1;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            s->world.lifecycle.status.thievesEyeCount=0;
+            if(!blocked)return 0;
+            for(int k=0;k<2;k++){
+                torch_walk(s,k?"66":"4");
+                if(s->world.party.mapX!=4 || s->world.party.mapY!=13 ||
+                   s->world.party.direction!=2*k)return 0;
+                M11_GameView_Draw(s,indexed,320,200);
+                camera.yawRadians=(2*k-1)*1.570796327f;
+                if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+                   !lateral_sensor_present(s,indexed,rgba))return 0;
+            }
+        }
+    }
+    printf("PC34 32:9 hidden Hall mirror and wall switches on all four faces\n");
+    return 1;
+}
+
 /* The twelve PC34 sandal poses include both F0791 clipping edges.
  * Check every original floor index, even where an opaque
  * sandal pixel and its background share the same palette colour. */
@@ -5179,7 +5261,8 @@ int main(void)
         }
 #endif
         if(!lateral_sensor_check(&view,indexed,rgba) ||
-           !lateral_sensor_pair_check(&view,archive,indexed,rgba))goto done;
+           !lateral_sensor_pair_check(&view,archive,indexed,rgba) ||
+           !lateral_wall_sensor_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

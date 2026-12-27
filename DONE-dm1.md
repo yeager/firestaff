@@ -87,6 +87,14 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 hidden wall fittings
+
+The side views now remain visible behind a single
+[wall fitting](docs/dm1/DM1_MODERN_ULTRAWIDE.md#hidden-wall-fittings).
+Original-media CPU and OpenGL checks covered four mounting directions,
+both sides of each wall and turns behind the Hall mirror. The 3840 × 1080
+Hall capture preserved the central image pixel for pixel.
+
 ## Modern 32:9 unmarked floor sensor
 
 [Unmarked party sensors](docs/dm1/DM1_MODERN_ULTRAWIDE.md#unmarked-party-sensors)

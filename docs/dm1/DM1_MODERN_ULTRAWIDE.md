@@ -3,10 +3,42 @@
 The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
-item, one verified group or up to two unmarked floor sensors. Supported
+item, one verified group, one hidden wall fitting or up to two
+unmarked floor sensors. Supported
 groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
 pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
+
+## Hidden wall fittings
+
+ReDMCSB `DUNGEON.C` F0172 lines 2568–2621 select a wall ornament by
+the sensor's cell relative to the party direction. For PC34, a C127
+portrait also requires the front wall. The side pass accepts a single
+C001 or C004 fitting or C127 portrait when the camera is strictly
+behind the plane of the decorated face. That face remains hidden at
+every sampling scale. The opposite face and neighboring faces show
+the ordinary solid wall.
+
+The compact and decoded sensor records must agree. The wall byte must
+be 0x10, indicating a Thing list without random ornament flags. A
+second Thing, an exposed fitting, Thieves' Eye or a mismatch between
+the source wall and the rendered grid prevents this exception.
+
+The original-media regression compares four PC34 fixtures from both
+sides. It also reverses only the sensor cell at each hidden pose and
+checks that the same camera then loses the side view.
+
+| Map | Wall | Sensor | Decorated face | Ornament |
+| --- | --- | --- | --- | --- |
+| 0 | (5,13) | 0x4C0E | East | 10, portrait 23 |
+| 1 | (2,12) | 0x8C05 | South | 12 |
+| 5 | (25,3) | 0x0DD3 | North | 13 |
+| 11 | (3,26) | 0xCDA6 | West | 8 |
+
+At the controlled Hall position (4,13,E), a left turn followed by
+two right turns moves the blank west face between the two side views.
+At (4,13,N), 3840 × 1080 SDL readback filled both 1056-pixel margins
+and preserved every pixel of the 1728 × 1080 center.
 
 ## Unmarked party sensors
 
