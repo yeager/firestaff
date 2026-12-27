@@ -8204,10 +8204,11 @@ overlap and occlusion. Rounded source-derived volumes remain approximations.
 
 ## Modern floor item models
 
-The chest is registered. Supply and review additional static item GLBs for
-other PC34 type/subtype identities. Verify actual models in Modern gameplay
-for overlapping items, walls and creatures. Inventory and held-item 3D
-presentation remain open.
+The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
+rope, magical box and jewel amulets have source-bound models. Modern inventory
+renders supported non-weapon identities. Extend coverage to remaining PC34
+type/subtype identities and verify live overlaps with walls and creatures.
+Held-item 3D presentation and full inventory coverage remain open.
 
 
 ## Modern authored mesh visibility
@@ -8235,7 +8236,8 @@ PC34 junk types 29–36 use authored apple, corn, bread, cheese, screamer
 slice, worm round, drumstick and dragon steak meshes. Their source graphics
 are G526, G527, G524, G525, G571, G570, G504 and G566 respectively. The
 existing live Thing and graphic checks gate admission, and other junk types
-retain their source sprite. Inventory and held-item presentation remain open. Regenerate the tables with
+retain their source sprite. Supported inventory models render in Modern.
+Held-item presentation remains open. Regenerate the tables with
 `python3 tools/bake_dm1_food.py` and verify them with `--check`.
 
 ## Modern gem floor meshes
@@ -8243,5 +8245,5 @@ retain their source sprite. Inventory and held-item presentation remain open. Re
 PC34 junk types 26–28 use a shared faceted gem cut with blue, orange and
 green materials, matching source graphics G502, G559 and G560. Live Thing
 and graphic checks gate mesh admission. Other identities retain their source
-sprites. Held and inventory presentation remain open. Regenerate with
+sprites. Held-item presentation remains open. Regenerate with
 `python3 tools/bake_dm1_gems.py` and verify with `--check`.
