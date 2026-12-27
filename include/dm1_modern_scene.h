@@ -205,7 +205,21 @@ typedef struct Dm1ModernScene {
      * Iron uses right + 16*up, stone 144 + right + 9*up. Codes 253..255
      * select the water surface, timber and ordinary wall respectively. */
     const uint8_t *sourceWallBevel;
+    /* Optional packed 224x136 G78 tangent slopes and joint depth.
+     * Three bytes per pixel, flat is (128,128,0). Valid only for the built-in source floor. */
+    const uint8_t *sourceFloorRelief;
 } Dm1ModernScene;
+
+static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
+{
+    const Dm1ModernMaterial *floor=&s->materials[1];
+    return s->sourceFloorRelief && s->sourceSmoothSurfaces &&
+        s->sourceSurfaceLuminance && !s->sourceSurfaceDetail &&
+        floor->albedo.rgba8 && floor->albedo.rgba8==s->proceduralAlbedo[1] &&
+        floor->normal.rgba8 && floor->normal.rgba8==s->proceduralNormal[1] &&
+        floor->roughnessMap.rgba8 &&
+        floor->roughnessMap.rgba8==s->proceduralSurfaceRoughness[1];
+}
 
 /* ReDMCSB DUNGEON.C F0172:2698-2703. The same orientation test
  * controls front slabs and the sight line through a side door. */
@@ -237,6 +251,12 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
  * luminance page. Leave other owners and optional F0108 marks intact. */
 void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
     const uint8_t *marks,float fieldOfViewRadians);
+
+/* G78 uses the restored indexed floor and undimmed VGA palette for relief.
+ * Only filter the packed active luminance page inside the same floor owner. */
+void dm1_modern_source_floor_relief(uint8_t *slopes,uint8_t *luma,
+    const uint8_t *owner,const uint8_t *marks,const uint8_t *indexed,
+    unsigned stride,const uint8_t rgb6[256][3],unsigned direction,float fov);
 
 /* One RGBA8 entry per output column. R selects the wall plane at the
  * jittered center. G and B select its two horizontal supersamples. */

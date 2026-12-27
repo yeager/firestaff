@@ -497,6 +497,57 @@ void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
  }
 }
 
+void dm1_modern_source_floor_relief(uint8_t *slopes,uint8_t *luma,
+    const uint8_t *owner,const uint8_t *marks,const uint8_t *indexed,
+    unsigned stride,const uint8_t rgb6[256][3],unsigned direction,float fov)
+{
+ static const int dx[4]={0,1,0,-1},dz[4]={-1,0,1,0};
+ uint8_t original[224*136];
+ if(!slopes||!luma||!owner||!indexed||stride<224||!rgb6||direction>3||
+    !(fov>0.1f&&fov<3.0f))return;
+ int fx=dx[direction],fz=dz[direction];
+ float focal=112.0f/tanf(fov*0.5f);
+ for(unsigned i=0;i<sizeof(original);i++){
+  slopes[3*i]=slopes[3*i+1]=128;slopes[3*i+2]=0;
+ }
+ memcpy(original,luma,sizeof(original));
+ /* ReDMCSB DUNVIEW.C F0098:2962-3000 and F0128:8333-8434 already
+  * resolved the parity of the floor bitmap. Fade relief in between
+  * eight and four cells from the camera, below its distant dither. */
+ for(int y=68;y<136;y++){
+  float blend=stone_smooth(limit((y+0.5f-68.0f)*16.0f/focal-1.0f,0.0f,1.0f));
+  if(!blend)continue;
+  for(int x=0;x<224;x++){
+   int k=y*224+x;
+   if(owner[k]!=2u||(marks&&marks[k]))continue;
+   int h=rgb6[indexed[y*stride+x]][0],gx=0,gy=0,delta=0,heightDelta=0;
+   /* Sobel derivatives of the undimmed stone. Extend the center at
+    * boundaries so a dark object or F0108 mark cannot carve a joint. */
+   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    if(x+i<0||x+i>=224||y+j>=136)continue;
+    int a=k+224*j+i;
+    if(owner[a]!=2u||(marks&&marks[a]))continue;
+    int d=rgb6[indexed[(y+j)*stride+x+i]][0]-h;
+    gx+=i*(j?1:2)*d;
+    gy+=j*(i?1:2)*d;
+    heightDelta+=(j?1:2)*(i?1:2)*d;
+    delta+=(j?1:2)*(i?1:2)*(original[a]-original[k]);
+   }
+   /* Right = (-fz,fx), down points back toward the camera. The floor
+    * shader's tangent and bitangent point along +X and -Z. */
+   slopes[3*k]=(uint8_t)limit(128.5f+(fz*gx+fx*gy)*blend*0.4f,0,255);
+   slopes[3*k+1]=(uint8_t)limit(128.5f+(fx*gx-fz*gy)*blend*0.4f,0,255);
+   /* LIGHT0 index 13 (45/63) is the neutral face. Retain the joint
+    * recess even when the active dark palette collapses its grays. */
+   float deficit=45.0f-(h+heightDelta/16.0f);
+   slopes[3*k+2]=(uint8_t)(blend*fmaxf(0.0f,deficit)+0.5f);
+   /* Blend 80% of the 1:2:1 low-pass to soften enlarged source
+    * steps without flattening the thin highlight beside each crack. */
+   luma[k]=(uint8_t)(original[k]+blend*delta/20.0f+0.5f);
+  }
+ }
+}
+
 static float stone_noise(float u,float v,int period,unsigned salt){
  float x=u*period,y=v*period;
  int ix=(int)floorf(x),iy=(int)floorf(y);
@@ -870,14 +921,15 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
-                  const Dm1ModernMaterial *override,const float *emissive){
+                  const Dm1ModernMaterial *override,const float *emissive,
+                  const uint8_t *floorSlope){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  int stone=!override&&m->albedo.rgba8&&
     ((id==0u&&m->albedo.rgba8==s->proceduralAlbedo[0])||
      (id==1u&&m->albedo.rgba8==s->proceduralAlbedo[1])||
      (id==7u&&m->albedo.rgba8==s->proceduralAlbedo[0]));
  if(stone){u*=0.5f;v*=0.5f;}
- if(s->sourceSmoothSurfaces&&depth<6.0f&&stone)
+ if(s->sourceSmoothSurfaces&&depth<6.0f&&stone&&!floorSlope)
   stone_relief_uv(&m->albedo,geometryN,view,depth,&u,&v);
  uint8_t albedoSample[4],roughnessSample[4],normalSample[4];
  int smooth=(id==0u||id==1u||id==7u||(s->sourceSmoothSurfaces&&id==12u));
@@ -907,6 +959,15 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   bitangent[1]=geometryN[2]*tangent[0]-geometryN[0]*tangent[2];
   bitangent[2]=geometryN[0]*tangent[1]-geometryN[1]*tangent[0];
   for(c=0;c<3;c++)mapped[c]=n[c]/127.5f-1.0f;
+  if(floorSlope){
+   /* Keep the mineral field, but do not cross G78's joints with a
+    * second layout from the generated albedo/normal/roughness maps. */
+   float pigment=0.76f+(r[3]/255.0f-0.5f)*0.36f-0.020f*floorSlope[2];
+   for(c=0;c<3;c++)base[c]=m->baseColor[c]*fmaxf(0.2f,pigment);
+   rough=limit(m->roughness,0.04f,1.0f);
+   for(c=0;c<2;c++)mapped[c]=(floorSlope[c]-128)/127.0f+(r[c+1]/255.0f-0.5f)*0.30f;
+   mapped[2]=1.0f;
+  }
   if(override&&id!=12u){
    mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
    mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
@@ -1027,6 +1088,9 @@ static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
    const uint8_t *p=s->sourceWallOrnamentsRgba+((size_t)yy*224u+xx)*4u;
    if(!p[3])continue;
    for(int c=0;c<4;c++)value[c]+=weight*p[c];
+  }else if(channel==3){
+   const uint8_t *p=s->sourceFloorRelief+((size_t)yy*224u+xx)*3u;
+   for(int c=0;c<3;c++)value[c]+=weight*p[c];
   }else if(channel==2){
    value[0]+=weight*s->sourceSurfaceLuminance[at];
   }else{
@@ -1643,7 +1707,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
    }
    shade(s,p->materialId,normal,view,position,u,v,distance,
-         pointShadow,NULL,color,normal,cache,&mat,emissive);
+         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
    }
@@ -1725,7 +1789,7 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
    {
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,sprite,color,normal,environmentCache,NULL,NULL);
+          pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
        p->sourceSpriteLuminance==1u)&&sprite){
@@ -1788,6 +1852,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     const float *pointShadowValues,const float *wallTarget)
 {
  EnvironmentDiffuseCache environmentCache={0};
+ int floorRelief=dm1_modern_source_floor_active(s);
  float plane=tanf(camera->fieldOfViewRadians*0.5f);
  for(int px=begin;px<end;px++){
   if(px>=skipBegin && px<skipEnd)continue;
@@ -1850,6 +1915,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     * requested plane, but reproject the hit just as GL does. A forced
     * height here gives a stationary camera a large vertical velocity. */
    float hitY=y;
+   uint8_t slope[4],*floorSlope=NULL;
    if(s->sourceSurfaceOwner&&material<=1u){
     unsigned owner=s->sourceSurfaceOwner[(size_t)(py/sourceScale)*
         s->sourceSurfaceOwnerStride+(size_t)(px/sourceScale)];
@@ -1877,6 +1943,10 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     }
     else if(owner==2u||owner==3u){
      material=owner==2u?1u:7u;
+     if(owner==2u&&floorRelief){
+      source_surface_sample(s,px,py,sourceScale,owner,3,slope);
+      floorSlope=slope;
+     }
      /* DUNVIEW.C F0098 supplies projected floor and ceiling pixels.
       * Over a vertical face, intersect the ray with their plane for UVs
       * only. Keep the hit for visibility and reject beyond the far clip. */
@@ -1942,7 +2012,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      override=&wallMaterial;
     }
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
-          ornament,color,n,&environmentCache,override,NULL);
+          ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
@@ -2147,6 +2217,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  workspace->sourceWallBevel=NULL;
  workspace->sourceSurfaceDetail=NULL;
  workspace->sourceSurfaceLuminance=NULL;
+ workspace->sourceFloorRelief=NULL;
  workspace->sourceFlaskStack=0;
  workspace->sourceWallLuminance=0;
  workspace->sourceWallTemporal=0;
@@ -2250,7 +2321,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    view[2]=camera->z-position[2];unit(view);
    shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
-         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL);
+         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
     calibrate_source_luminance(color,doorTarget[luma]);

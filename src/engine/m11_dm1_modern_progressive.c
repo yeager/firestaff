@@ -1586,6 +1586,17 @@ static int progressive_compose(const M11_GameViewState *view,
     dm1_modern_filter_distant_floor(luminance,scene.sourceSurfaceOwner,
         creatures && floorSensor.side?ornaments:NULL,camera.fieldOfViewRadians);
     scene.sourceSurfaceLuminance=luminance;
+    /* ReDMCSB DUNVIEW.C F0098:2962-3000 uses G78 for PC34 floor set
+     * zero. Derive relief only after restoring admitted sprite underlays. */
+    uint8_t pigment[256][3];
+    int havePigment=dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment);
+    if(!map->floorSet && havePigment){
+        static uint8_t slopes[SOURCE_W*SOURCE_H*3];
+        dm1_modern_source_floor_relief(slopes,luminance,scene.sourceSurfaceOwner,
+            creatures && floorSensor.side?ornaments:NULL,surface,stride,pigment,
+            direction,camera.fieldOfViewRadians);
+        scene.sourceFloorRelief=slopes;
+    }
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes
      * into strips. Unbound source pixels remain protected, and depth testing
@@ -1617,8 +1628,7 @@ static int progressive_compose(const M11_GameViewState *view,
     int openFrame=M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
         view,frameOwners,sizeof(frameOwners));
     if(openFrame){
-        uint8_t pigment[256][3];
-        openFrame=dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment);
+        openFrame=havePigment;
         memset(framePaint,0,sizeof(framePaint));
         memset(frameBevel,255,sizeof(frameBevel));
         for(unsigned i=0;openFrame && i<SOURCE_W*SOURCE_H;i++)if(frameOwners[i]){

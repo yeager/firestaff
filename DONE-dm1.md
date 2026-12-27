@@ -19,6 +19,14 @@ camera no longer creates false vertical motion over projected floor and
 ceiling pixels. Tests cover jitter, protected marks and a bright G78
 patch beside the Boots of Speed on map 11.
 
+## Modern floor cracks
+
+[Foreground G78 joints](docs/dm1/modern_general_static_ownership.md#foreground-g78-joints)
+now follow the original floor in progressive PC34 views. CPU and OpenGL
+checks covered all six light levels on map 11. The source crack stays
+visible and the generated vertical seam through the stone is gone.
+Synthetic checks cover all four directions, protected marks and walls.
+
 ## Shadows across Modern floor joints
 
 The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)

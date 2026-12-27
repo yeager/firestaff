@@ -91,3 +91,32 @@ by an average of 19.56 RGB levels in this patch. Correct motion alone
 reduced this to 0.08. With both changes the difference was 0.09, and
 the mean absolute step between adjacent OpenGL rows fell from 10.1 to
 1.3 levels. These figures describe a local offscreen comparison.
+
+## Foreground G78 joints
+
+ReDMCSB DUNVIEW.C F0098 (lines 2962–3000) and F0128 (lines
+8333–8434) supply the floor and its alternating orientation. In
+progressive PC34 views with floor set zero, Modern reconstructs the
+cracks from this oriented G78 image after restoring admitted sprite
+backgrounds. The built-in stone still supplies mineral grain, while
+the original joints replace the generated block pattern.
+
+The undimmed VGA palette gives the height differences for a Sobel
+filter. The floor normal follows the camera heading. Tones below
+LIGHT0 color 13 darken the recess, which keeps the cracks visible
+when darker palettes collapse several grays to black. This relief
+fades out between four and eight cells from the camera. A separate
+three-by-three filter softens steps in the active luminance page.
+A tap outside floor ownership or on a protected F0108 mark takes
+the center value. Depth, motion, ownership and the indexed frame
+stay unchanged. The relief is a shading approximation and does
+not add geometry or change gameplay.
+
+In the same controlled map 11 view the face at original screen
+x=111–112, y=160–164 contains only colors 13 and 15. A generated
+joint had darkened its center to a mean red channel of 152 against
+176 on either side. The CPU and OpenGL captures now give 179 at
+the center and 180 on the sides. The horizontal source crack at
+y=158–159 still measures 151. Across all six light levels the
+mean absolute CPU versus OpenGL difference in the lower 896×248
+crop stayed below 0.72 RGB levels in this offscreen check.

@@ -2093,6 +2093,25 @@ int main(void)
         }
         printf("PC34 LIGHT0 Oitu floor samples=%u isolated highlights=%u\n",receivers,leaks);
         if(receivers<7000 || leaks>3)goto done;
+        /* G78 has a horizontal crack at y=158..159 and an unbroken
+         * face below it. A generated joint used to split that face
+         * at x=111..112, dropping red by 24 against its neighbours. */
+        int center=0,sides=0,crack=0;
+        for(int y=158;y<165;y++)for(int x=107;x<116;x++){
+            unsigned index=indexed[y*320+x];
+            if(owner[(y-33)*224+x]!=2 ||
+               (y<160 ? index!=17 && index!=18 : index!=29 && index!=31))goto done;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                unsigned r=rgba[((y*4+j)*1280+x*4+i)*4];
+                if(x==111 || x==112){
+                    if(y<160)crack+=r;
+                    else center+=r;
+                }else if(y>=160 && (x<109 || x>=114))sides+=r;
+            }
+        }
+        center/=5*2*16;sides/=5*4*16;crack/=2*2*16;
+        printf("PC34 LIGHT0 G78 face=%d sides=%d crack=%d\n",center,sides,crack);
+        if(abs(center-sides)>10 || center-crack<15)goto done;
         view.world.magic.magicalLightAmount=light;
         if(M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
     }

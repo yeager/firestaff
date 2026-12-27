@@ -199,6 +199,70 @@ int main(void){
 #ifdef DM1_SMOOTH_SURFACES_GL
  if(!gpuChanged)return 9;
 #endif
+ /* A two-pixel G78 joint on a neutral face. Two more dark strips
+  * belong to an F0108 mark and a wall, so neither may carve an edge.
+  * Keep the active palette black to isolate undimmed relief. */
+ {
+  static uint8_t marks[224*136],indices[320*136],relief[224*136*3],rgb6[256][3];
+  static const int expected[4][2]={{29,0},{0,-29},{-29,0},{0,29}};
+  memset(rgb6[29],45,3);memset(rgb6[17],27,3);
+  memset(indices,29,sizeof(indices));memset(owner,2,sizeof(owner));
+  for(int y=0;y<136;y++){
+   indices[y*320+111]=indices[y*320+112]=17;
+   indices[y*320+100]=indices[y*320+120]=17;
+   marks[y*224+100]=17;owner[y*224+120]=1;
+  }
+  for(int d=0;d<4;d++){
+   memset(luminance,0,sizeof(luminance));
+   for(int y=0;y<136;y++)luminance[y*224+100]=luminance[y*224+120]=255;
+   dm1_modern_source_floor_relief(relief,luminance,owner,marks,indices,320,rgb6,d,1.10f);
+   for(int x=0;x<224;x++){
+    int p=110*224+x;
+    const uint8_t *s=relief+3*p;
+    int sign=x<110||x>113?0:x<112?1:-1;
+    if(s[0]!=128+sign*expected[d][0] || s[1]!=128+sign*expected[d][1] ||
+       (!!s[2])!=(sign!=0) || luminance[p]!=(x==100||x==120?255:0))return 64;
+    if(relief[(60*224+x)*3]!=128 || relief[(60*224+x)*3+1]!=128 ||
+       relief[(60*224+x)*3+2])return 65;
+   }
+  }
+  scene.sourceFloorRelief=relief;scene.sourceSurfaceLuminance=luminance;
+  if(dm1_modern_source_floor_active(&scene))return 66;
+  scene.sourceWallOrnamentsRgba=NULL;scene.sourceSurfaceDetail=NULL;
+  const uint8_t *map=scene.materials[1].albedo.rgba8;
+  scene.materials[1].albedo.rgba8=scene.materials[0].albedo.rgba8;
+  if(dm1_modern_source_floor_active(&scene))return 67;
+  scene.materials[1].albedo.rgba8=map;
+  /* Face east. The two sides of the crack must tilt toward each
+   * other (+Z, -Z) without moving the physical wall beneath them. */
+  dm1_modern_source_floor_relief(relief,luminance,owner,marks,indices,320,rgb6,1,1.10f);
+  if(!dm1_modern_source_floor_active(&scene)||
+     !dm1_modern_scene_render(&scene,&camera,&frame))return 68;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 69;
+#endif
+  for(int side=0;side<2;side++){
+   float z=0.0f;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   float glZ=0.0f;
+#endif
+   for(int y=208;y<256;y++){
+    int at=y*W+(side?226:221);
+    if(material[at]!=1 || fabsf(depth[at]-0.5f)>0.001f || !isfinite(hdr[3*at]))return 70;
+    z+=normal[at*3+2];
+#ifdef DM1_SMOOTH_SURFACES_GL
+    if(gpuMaterial[at]!=1 || fabsf(gpuDepth[at]-depth[at])>0.001f ||
+       !isfinite(gpuHdr[3*at]))return 71;
+    glZ+=gpuNormal[at*3+2];
+#endif
+   }
+   if(!isfinite(z)||(side?-z:z)<4.8f)return 72;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(!isfinite(glZ)||fabsf(z-glZ)>2.4f)return 73;
+#endif
+  }
+  scene.sourceSurfaceLuminance=NULL;scene.sourceFloorRelief=NULL;
+ }
  /* A PC34 floor/ceiling mask can extend over a nearer vertical face.
   * At the two sampled rows the camera ray reaches the horizontal plane
   * at x=7.25 (red) and x=6.90 (green), despite hitting the wall at x=6. */

@@ -40,6 +40,9 @@
 - Smooth the distant floor near the horizon in Modern DM1 and remove
   vertical streaks that appeared on CPU with a stationary camera.
 
+- Follow the original cracked stone floor in Modern DM1 without
+  drawing a second set of joints through it.
+
 - Keep grounded shadows continuous across stone joints on the
   Modern DM1 floor.
 
