@@ -13037,6 +13037,35 @@ Tsugaru captures across 121,856 logical pixels with no nonuniform 2× blocks.
 The test locks the native raster digests and verifies no-overwrite behavior.
 It does not establish input timing or Modern rendering parity.
 
+## CSB bounded F31E forward-command viewport
+
+The viewport diagnostic can dispatch up to 32 source MOVE_FORWARD commands
+through the runtime queue. It rejects a blocked step, level change or
+unexpected direction. It does not simulate M11 input cooldown or advance
+the game clock.
+
+The original-media regression compares runtime positions and native raster
+digests for steps zero through three with the corresponding Tsugaru
+captures at (9,0) through (9,3). The private captures and RAM dumps remain
+outside the repository. This verifies the bounded open corridor and its
+rendered output. Timed input, dynamic encounters and other maps remain open.
+
+## CSB Modern source-calibrated projection
+
+The Modern camera now fits the F31 C696 D1C, D2C and D3C wall rectangles
+selected by ReDMCSB DUNVIEW.C. Horizontal and vertical focal scales are
+independent to account for the native raster. The virtual projection eye
+also drives view-dependent shading and wide visibility. Torch positions
+remain attached to the avatar. DOF uses the generalized projection scale.
+
+Original E/J geometry tests cover four headings and three extents. A
+single pinhole fits the separately painted source distances within three
+horizontal and 3.5 vertical source pixels. World-pick and independent wide
+visibility tests cover both editions. GPU DOF and production GL smoke
+tests exercise the calibrated matrix. The fit improves floor and ceiling
+framing while leaving exact source bitmap geometry and full-scene visual
+parity open.
+
 ## CSB projectile group-cell ownership
 
 F0217/F0219 now resolve destination cells and damage ordinals through the
@@ -13062,6 +13091,16 @@ transparency stays fixed. The previous builder fails this regression.
 These normals remain artistic estimates from source pixels. Natural
 lighting transitions still need visual review.
 
+## CSB 32:9 GPU visibility regression
+
+The original F31E/J wide GPU tests now compare the camera-culled packet
+against the full geometry packet at four headings across two map poses.
+The resulting RGBA frames are byte-identical at 768×216, and the test
+requires actual vertex omission. Shadow segments remain in both packets.
+An original-textured controlled mummy also changes pixels outside the
+native aperture through the shared wide depth pass. This does not verify
+live off-center Thing admission, HUD routing or the active presenter.
+
 ## CSB F0373 alcove pickup guard
 
 The alcove pickup path now applies the source F0264/F0176 front-group
@@ -13085,16 +13124,3 @@ rejected.
 Synthetic and original F31E/J tests passed, including controlled placements
 at authentic Thing positions. These tests substitute Thing types in memory.
 Projectile aspect selection, wall occlusion and live GPU integration remain open.
-
-## CSB bounded F31E forward-command viewport
-
-The viewport diagnostic can dispatch up to 32 source MOVE_FORWARD commands
-through the runtime queue. It rejects a blocked step, level change or
-unexpected direction. It does not simulate M11 input cooldown or advance
-the game clock.
-
-The original-media regression compares runtime positions and native raster
-digests for steps zero through three with the corresponding Tsugaru
-captures at (9,0) through (9,3). The private captures and RAM dumps remain
-outside the repository. This verifies the bounded open corridor and its
-rendered output. Timed input, dynamic encounters and other maps remain open.

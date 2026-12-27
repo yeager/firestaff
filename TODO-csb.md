@@ -4200,8 +4200,9 @@ natural runtime event and a matched emulator capture before claiming parity.
   The final TITLE frame matches one capture after RGB8 palette expansion.
   Dungeon and interactive menu parity remain open.
 
-- Calibrate the V2.2 camera field of view against a matched original frame.
-  The indexed bridge now uses the dungeon aperture aspect ratio.
+- Review the source-calibrated V2.2 camera in additional matched scenes.
+  The F31 C696 fit covers D1C–D3C geometry, with residual differences from
+  the independently painted original distances.
 
 - Verify the CSB M11 render-thread presenter in a complete application
   and interactive EN/JP sessions. The focused hook probe covers resize and

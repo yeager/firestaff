@@ -1,4 +1,5 @@
 #include "csb_v22_wide_visibility.h"
+#include "csb_v22_source_projection.h"
 
 #include <string.h>
 
@@ -32,12 +33,14 @@ static int bounded_target(int raw)
 
 static Interval cell_angles(const CSB_V22_WideCell *cell)
 {
-    int left = 2 * cell->lateral - 1, right = left + 2;
-    int near = 2 * cell->depth - 1, far = near + 2;
+    /* The calibrated projection's virtual eye is at z=a/b=71/58.
+     * Scale x and z distances by 58 to keep the proof rational. */
+    const int unit = CSB_V22_PROJECTION_EYE_Z_DEN;
+    const int eye = CSB_V22_PROJECTION_EYE_Z_NUM;
+    int left = (2 * cell->lateral - 1) * (unit/2), right = left + unit;
+    int near = unit * cell->depth - unit/2 + eye;
+    int far = unit * cell->depth + unit/2 + eye;
     Interval result;
-    /* For depth zero the camera lies in the cell's depth range. The
-     * far face gives a guaranteed subset of a side wall's shadow. */
-    if (cell->depth == 0) near = far;
     Ratio corners[4] = {{left, near}, {left, far},
                         {right, near}, {right, far}};
     result.low = result.high = corners[0];
@@ -78,7 +81,8 @@ int csb_v22_wide_visibility_build(const CSB_V22_WideCells *cells,
             /* Strict containment preserves grazing rays and silhouettes.
              * Every ray to the target footprint crosses the wall prism
              * before reaching the target. Both span y=0..1, with the
-             * camera at y=0.5. No union of partial shadows is attempted. */
+             * calibrated virtual eye within y=0..1. No union of partial
+             * shadows is attempted. */
             if (less(angles[j].low, angles[i].low) &&
                 less(angles[i].high, angles[j].high)) {
                 next.blocker[i] = j;

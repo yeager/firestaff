@@ -1,4 +1,5 @@
 /* Check production depth reconstruction and thin-lens radius on the GPU. */
+#include "csb_v22_source_projection.h"
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
@@ -36,10 +37,6 @@ static GLuint compile(GLenum type, const char *source)
     return shader;
 }
 
-static double smith(double c, double a2)
-{
-    return 2*c/(c+sqrt(a2+(1-a2)*c*c));
-}
 
 int main(void)
 {
@@ -97,6 +94,33 @@ int main(void)
                 fabs(pixel[2]-radius)>0.001) {
                 fprintf(stderr,"DOF case %u/%u: got %.6f %.6f %.6f expected %.6f %.6f %.6f\n",
                         p,i,pixel[0],pixel[1],pixel[2],d,f,radius);
+                goto cleanup;
+            }
+        }
+    }
+    {
+        float p[16], eye[3];
+        if (!csb_v22_source_projection(224,136,p) ||
+            !csb_v22_projection_eye(p,eye)) goto cleanup;
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            double d=cases[i][0], f=cases[i][1], strength=cases[i][2];
+            double zd=eye[2]-d,zf=eye[2]-f;
+            float depth=(float)(0.5*((p[10]*zd+p[14])/(p[11]*zd+p[15])+1));
+            float focus=(float)(0.5*((p[10]*zf+p[14])/(p[11]*zf+p[15])+1));
+            float scale=540*fabsf(p[5]/p[11]), pixel[4]={0};
+            double radius=scale*0.04*strength*fabs(1/d-1/f)/(1-0.025/f);
+            glUniform4f(glGetUniformLocation(program,"projection_z"),p[10],p[14],p[11],p[15]);
+            glUniform1f(glGetUniformLocation(program,"depth"),depth);
+            glUniform1f(glGetUniformLocation(program,"focus"),focus);
+            glUniform1f(glGetUniformLocation(program,"scale"),scale);
+            glUniform1f(glGetUniformLocation(program,"strength"),(float)strength);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[2]) ||
+                fabs(pixel[0]-d)>0.001 || fabs(pixel[1]-f)>0.001 ||
+                fabs(pixel[2]-radius)>0.03) {
+                fprintf(stderr,"Calibrated DOF case %u: %.6f %.6f %.6f expected %.6f %.6f %.6f\n",
+                    i,pixel[0],pixel[1],pixel[2],d,f,radius);
                 goto cleanup;
             }
         }

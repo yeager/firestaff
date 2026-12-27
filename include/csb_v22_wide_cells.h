@@ -4,7 +4,7 @@
 #include "csb_v22_scene_snapshot.h"
 
 /* Standalone Modern geometry candidates. These are not ReDMCSB view IDs.
- * The current projection uses a 90-degree vertical FOV and depth 0..4.
+ * The source-calibrated projection uses depth 0..4.
  * At 32:9 the conservative cell bounds contain 93 cells. */
 #define CSB_V22_WIDE_MAX_CELLS 93
 #define CSB_V22_WIDE_MAX_DEPTH 4

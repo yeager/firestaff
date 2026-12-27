@@ -2,6 +2,7 @@
  * on original F31 dungeon coordinates. This is geometry, not source click
  * rectangle or sensor admission verification. */
 #include "csb_v22_world_pick.h"
+#include "csb_v22_source_projection.h"
 #include "csb_v22_wide_cells.h"
 #include "csb_v22_scene_cell.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
@@ -26,11 +27,7 @@ int main(int argc, char **argv)
     if (!f) return 77;
     fclose(f);
     if (csb_v1_dungeon_load_from_file(&dungeon, argv[1])) return 1;
-    /* csb_v22_gl_frame_bridge_projection, party-space 90-degree vertical FOV. */
-    const float n = .05f, far = 10.0f;
-    p[0] = (float)viewport.height / viewport.width; p[5] = 1;
-    p[10] = (far+n)/(n-far); p[11] = -1;
-    p[13] = -.5f; p[14] = 2*far*n/(n-far);
+    if (!csb_v22_source_projection(viewport.width, viewport.height, p)) return 1;
     for (int dir = 0; dir < 4; ++dir) {
         if (!csb_v22_wide_cells_build(read_square, &dungeon, 0, 8, 15, dir,
                 viewport.width, viewport.height, &cells)) return 1;
@@ -47,11 +44,12 @@ int main(int argc, char **argv)
                 cells.cells[index].map_y != my ||
                 cells.cells[index].raw_square != read_square(&dungeon, 0, mx, my))
                 return 1;
-            /* D0C is on the eye plane. The other centers project onto the
-             * source floor and must return the same source square. */
+            /* The other centers project onto the source floor and must
+             * return the same source square. */
             if (local.depth == 0) continue;
-            double nx = local.lateral * p[0] / local.depth;
-            double ny = -.5 / local.depth;
+            double w = -p[11] * local.depth + p[15];
+            double nx = local.lateral * p[0] / w;
+            double ny = (-p[9]*local.depth + p[13]) / w;
             int px = viewport.x + (int)((nx+1)*viewport.width/2);
             int py = viewport.y + (int)((1-ny)*viewport.height/2);
             CSB_V22_PickRay ray;

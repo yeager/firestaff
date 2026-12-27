@@ -12,7 +12,7 @@ typedef struct CSB_V22_WideVisibility {
     int blocker[CSB_V22_WIDE_MAX_CELLS];
 } CSB_V22_WideVisibility;
 
-/* Conservative single-wall proof for the current 90-degree projection.
+/* Conservative single-wall proof for the calibrated source projection.
  * Pits, stairs, doors, fields and other potentially unbounded geometry
  * are always retained. Unknown square types are retained; invalid inputs leave output unchanged. */
 int csb_v22_wide_visibility_build(const CSB_V22_WideCells *cells,

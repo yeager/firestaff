@@ -20,7 +20,8 @@ static int read_square(void *context, int level, int x, int y)
 /* Independent segment/AABB intersection in the horizontal plane. */
 static int ray_hits_wall(const CSB_V22_WideCell *wall, double x, double t)
 {
-    const double origin[2] = {0, 0}, end[2] = {x, t};
+    /* Independent projection eye in positive source depth coordinates. */
+    const double origin[2] = {0, -71.0/58.0}, end[2] = {x, t};
     const double low[2] = {wall->lateral - 0.5, wall->depth - 0.5};
     const double high[2] = {wall->lateral + 0.5, wall->depth + 0.5};
     double enter = 0.0, leave = 1.0;

@@ -10,6 +10,7 @@
 #include "csb_v22_brdf_lut.h"
 #include "csb_v22_render_extent.h"
 #include "csb_v22_wall_ubo.h"
+#include "csb_v22_source_projection.h"
 #include "csb_v22_wall_contact.h"
 
 #include <math.h>
@@ -179,7 +180,7 @@ static const char scene_fragment_source[] =
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
-    "uniform vec3 previous_world_offset;\n"
+    "uniform vec3 previous_world_offset;uniform vec3 scene_eye;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[16];\n"
     "uniform float actor_shadow_bottoms[16];\n"
@@ -354,7 +355,7 @@ static const char scene_fragment_source[] =
     "float rough=clamp(mix(detail.a,0.32,metal),0.08,1.0);"
     "rough=filtered_roughness(rough,normal_length);\n"
     "if(planar_pass!=0 && world_pos.y<=planar_height+0.001) discard;"
-    "vec3 eye=vec3(0.0,planar_pass!=0?2.0*planar_height-0.5:0.5,0.0);"
+    "vec3 eye=scene_eye;if(planar_pass!=0)eye.y=2.0*planar_height-eye.y;"
     "vec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;"
     "vec3 v=normalize(eye-world_pos);"
     "vec3 l=normalize(light_delta);"
@@ -1827,6 +1828,7 @@ static int draw_internal(
     CSB_V22_DrawWall selected_walls[CSB_V22_WIDE_MAX_WALLS];
     CSB_V22_WallUBO wall_block;
     uint32_t contact_tiles[CSB_V22_CONTACT_WORDS];
+    float scene_eye[3] = {0.0f, 0.5f, 0.0f};
     int contact_count = 0;
     int shadow_count = 0;
     int torch_light_count = 0;
@@ -1869,6 +1871,9 @@ static int draw_internal(
     }
     for (i = 0; i < 16; ++i)
         if (!isfinite(view_projection[i])) return 0;
+    /* Orthographic/custom callers retain the historical fallback eye.
+     * Light positions remain in avatar-relative world space. */
+    (void)csb_v22_projection_eye(view_projection, scene_eye);
     for (i = 0; i < packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS; ++i)
         if (!isfinite(packet->vertices[i])) return 0;
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
@@ -2216,6 +2221,7 @@ static int draw_internal(
                 state->planar_ripple_amplitude);
     glUniform1f(glGetUniformLocation(state->scene_program, "planar_ripple_phase"),
                 state->planar_ripple_phase);
+    glUniform3fv(glGetUniformLocation(state->scene_program, "scene_eye"), 1, scene_eye);
     glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds
@@ -2515,7 +2521,8 @@ static int draw_internal(
                     view_projection[10], view_projection[14],
                     view_projection[11], view_projection[15]);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_pixels_per_unit"),
-                    0.5f * state->scene_height * fabsf(view_projection[5]));
+                    0.5f * state->scene_height * fabsf(view_projection[5]) /
+                    fmaxf(fabsf(view_projection[11]), 1e-6f));
     }
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "history_ready"),

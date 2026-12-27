@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- CSB Modern frames the dungeon floor and ceiling with a camera fitted
+  to the original perspective tables. Surface detail stays stable as
+  the source light changes.
+- CSB projectile impacts use the occupied creature cells, Harm Non-Material
+  checks attacking Zytaz slots, and alcove pickup checks the front group.
+
 - CSB Modern dims camera and environment specular highlights with the
   source light level. Torch lighting and emissive materials remain active.
 

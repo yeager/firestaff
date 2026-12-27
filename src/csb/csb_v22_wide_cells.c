@@ -16,10 +16,10 @@ int csb_v22_wide_cells_build(CSB_V22_ReadSquare read_square, void *context,
         (int64_t)width * 9 > (int64_t)height * 32) return 0;
     memset(&next, 0, sizeof(next));
     for (int depth = 0; depth <= CSB_V22_WIDE_MAX_DEPTH; ++depth) {
-        /* Reproduce the horizontal projection in
-         * csb_v22_gl_frame_bridge_projection. A cell spans lateral +/- 0.5
-         * and z = -depth +/- 0.5. Test its nearest-to-axis edge against the
-         * cone at its farthest depth using integers, retaining touching cells.
+        /* Conservative envelope for csb_v22_source_projection. A cell
+         * spans lateral +/- 0.5 and z = -depth +/- 0.5. The old 90-degree
+         * cone is wider than the calibrated source cone at depths 0..4,
+         * so retaining its integer test cannot discard a visible cell.
          * The maximum at depth 4 and 32:9 is lateral 16. */
         for (int lateral = -16; lateral <= 16; ++lateral) {
             int magnitude = lateral < 0 ? -lateral : lateral;
