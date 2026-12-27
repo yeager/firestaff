@@ -4676,3 +4676,16 @@ the real-media cache. DOS New Game tests admitted an authentic creature
 frame and submitted it to the offscreen GPU. These checks do not establish
 matched DOS visual parity, full occlusion coverage or frame-time targets.
 A controlled keyed wall panel over a DOS creature passed GPU pixel readback.
+
+## Greatstone cross-platform catalogue comparison
+
+The HTTP catalogue at http://greatstone.free.fr/dm/g_dm2.html links
+platform-specific graphics indexes. On 2026-12-27 the label comparison
+found 3,116 unique exact DOS/Amiga label matches and 2,994 DOS/Mac matches.
+Only 16 and 5 respectively also share an index. Duplicate labels are
+excluded from these matches. These counts establish candidate identities,
+not pixel equality or permission to redistribute graphics. Use
+`python3 tools/compare_greatstone_dm2.py dos amiga` or replace `amiga`
+with `mac` to repeat the comparison. Verify decoded local media, palette,
+dimensions and pose before reusing a model or texture. No remote images
+were downloaded.
