@@ -178,24 +178,56 @@ static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
     return 1;
 }
 
+static const M12_MenuInput route[] = {
+    M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
+    M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+    M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN,
+    M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN,
+    M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP,
+    M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP,
+    M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+    M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
+    M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+    M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT
+};
+
+static int hall_spell_entry(M11_GameViewState *s, const char *archive, int rightCaster)
+{
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    REQUIRE(M11_GameView_StartDm1(s, archive), "start Hall spell route");
+    idle(s, 5);
+    for (size_t j = 0; j < sizeof(route) / sizeof(route[0]); ++j)
+        REQUIRE(input(s, route[j]), "walk to CHANI before casting");
+    REQUIRE(click(s, 112, 83) && click(s, 130, 115) &&
+            input(s, M12_MENU_INPUT_TURN_RIGHT) &&
+            input(s, M12_MENU_INPUT_TURN_RIGHT) &&
+            s->world.party.mapIndex == 0 && s->world.party.mapX == 14 &&
+            s->world.party.mapY == 3 && s->world.party.direction == 2,
+            "face south along CHANI's corridor");
+    if (rightCaster) {
+        /* IO.C F0070:2353 moves the champion to the right icon. */
+        (void)M11_GameView_HandlePointerMove(s, 290, 6);
+        REQUIRE(click(s, 290, 6) && s->dm1HeldChampionIconOrdinal == 1 &&
+                M11_GameView_HandlePointerMove(s, 311, 6) != M11_GAME_INPUT_IGNORED &&
+                M11_GameView_HandlePointerButtonRelease(s, 311, 6, M11_DM1_MOUSE_MASK_LEFT)
+                    != M11_GAME_INPUT_IGNORED &&
+                !s->dm1HeldChampionIconOrdinal && s->world.party.champions[0].cell == 3,
+                "move CHANI to the front right through formation input");
+        (void)M11_GameView_HandlePointerMove(s, 225, 32);
+        idle(s, 5);
+    }
+    return 1;
+done:
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     struct stat st;
     M11_GameViewState state;
     int result = 1;
-    static const M12_MenuInput route[] = {
-        M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
-        M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN,
-        M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_DOWN,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_LEFT,
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
-        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_RIGHT
-    };
     if (!archive || stat(archive, &st)) {
         puts("SKIP authentic PC34 archive missing");
         return 77;
@@ -672,44 +704,30 @@ int main(void)
      * enters D1. A direct strafe also advances that first update. */
     static const struct {
         int graphic, side, rightCaster;
-        unsigned pixels[4];
-        uint32_t digest[4];
+        unsigned pixels[6];
+        uint32_t digest[6];
     } casts[] = {
-        {483, 0, 0, {3, 3, 3, 2}, {0x65a2ac43u, 0x0d7f3dc2u, 0xed50773bu, 0xe55f38c6u}},
-        {482, 0, 0, {58, 30, 21, 16}, {0x5d7cfaa2u, 0xa47f10f1u, 0x34bc385bu, 0x955c9b6au}},
-        {483, 1, 0, {3, 3, 3, 2}, {0x38bb53d3u, 0xb5f6a7d0u, 0xa40e980eu, 0xf85e52ceu}},
+        {483, 0, 0, {7, 3, 3, 3, 2, 2},
+         {0x4a0ebee7u, 0x65a2ac43u, 0x0d7f3dc2u, 0xed50773bu, 0xe55f38c6u, 0x4788aafeu}},
+        {482, 0, 0, {87, 58, 30, 21, 16, 9},
+         {0x3304e3f5u, 0x5d7cfaa2u, 0xa47f10f1u, 0x34bc385bu, 0x955c9b6au, 0x571a7b4fu}},
+        {483, 0, 1, {7, 3, 3, 3, 2, 2},
+         {0x71d6f90bu, 0x5063653bu, 0x97a125f7u, 0xeaefa52bu, 0xe9ff45dcu, 0xdaf04c96u}},
+        {482, 0, 1, {87, 58, 30, 21, 16, 9},
+         {0x2312ff89u, 0xd9969ba2u, 0xa77e1d3fu, 0xb7af278bu, 0x2c513b6au, 0x377fc341u}},
+        /* Strafe immediately after CAST. The first draw is D1R. */
+        {483, 1, 0, {0, 3, 3, 3, 2, 2},
+         {0, 0x38bb53d3u, 0xb5f6a7d0u, 0xa40e980eu, 0xf85e52ceu, 0xb630eb76u}},
         /* The first G482 crosses the right edge. x=224 is outside C007. */
-        {482, 1, 0, {57, 30, 21, 16}, {0xc712bfe1u, 0x86803aa1u, 0xe17d72d8u, 0x40ce4c4eu}},
+        {482, 1, 0, {0, 57, 30, 21, 16, 9},
+         {0, 0xc712bfe1u, 0x86803aa1u, 0xe17d72d8u, 0x40ce4c4eu, 0x8d126458u}},
         /* D1R skips cells 1/2. C2930 centres at x=236, past the edge. */
-        {482, 1, 1, {0, 0, 0, 16}, {0, 0, 0, 0x48bccec6u}},
-        {483, 1, 1, {0, 0, 0, 2}, {0, 0, 0, 0x20b9f246u}}
+        {482, 1, 1, {0, 0, 0, 0, 16, 9}, {0, 0, 0, 0, 0x48bccec6u, 0xfc74424eu}},
+        {483, 1, 1, {0, 0, 0, 0, 2, 2}, {0, 0, 0, 0, 0x20b9f246u, 0x544dbc66u}}
     };
     for (size_t i = 0; i < sizeof(casts) / sizeof(casts[0]); ++i) {
         int fire = casts[i].graphic == 482;
-        M11_GameView_Shutdown(&state);
-        M11_GameView_Init(&state);
-        REQUIRE(M11_GameView_StartDm1(&state, archive), "start Hall spell route");
-        idle(&state, 5);
-        for (size_t j = 0; j < sizeof(route) / sizeof(route[0]); ++j)
-            REQUIRE(input(&state, route[j]), "walk to CHANI before casting");
-        REQUIRE(click(&state, 112, 83) && click(&state, 130, 115) &&
-                input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
-                input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
-                state.world.party.mapIndex == 0 && state.world.party.mapX == 14 &&
-                state.world.party.mapY == 3 && state.world.party.direction == 2,
-                "face south along CHANI's corridor");
-        if (casts[i].rightCaster) {
-            /* IO.C F0070:2353 moves the champion to the right icon. */
-            (void)M11_GameView_HandlePointerMove(&state, 290, 6);
-            REQUIRE(click(&state, 290, 6) && state.dm1HeldChampionIconOrdinal == 1 &&
-                    M11_GameView_HandlePointerMove(&state, 311, 6) != M11_GAME_INPUT_IGNORED &&
-                    M11_GameView_HandlePointerButtonRelease(&state, 311, 6, M11_DM1_MOUSE_MASK_LEFT)
-                        != M11_GAME_INPUT_IGNORED &&
-                    !state.dm1HeldChampionIconOrdinal && state.world.party.champions[0].cell == 3,
-                    "move CHANI to the front right through formation input");
-            (void)M11_GameView_HandlePointerMove(&state, 225, 32);
-            idle(&state, 5);
-        }
+        REQUIRE(hall_spell_entry(&state, archive, casts[i].rightCaster), "prepare Hall spell route");
         REQUIRE(click(&state, 236, 52) && click(&state, fire ? 278 : 292, 52) &&
                 click(&state, fire ? 278 : 250, 52) && click(&state, 250, 68),
                 "cast Lo Ful Ir or Lo Des Ew through the rune panel");
@@ -717,27 +735,45 @@ int main(void)
             REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_STRAFE_LEFT) !=
                     M11_GAME_INPUT_IGNORED && state.world.party.mapX == 15,
                     "strafe at launch to see the right lane");
-        } else {
-            idle(&state, 1);
         }
-        for (int k = 0; k < 4; ++k) {
-            if (k) idle(&state, 1);
+        for (int k = casts[i].side; k < 6; ++k) {
+            static const int rows[] = {11, 8, 8, 5, 5, 0};
+            if (k > casts[i].side) idle(&state, 1);
             if (!casts[i].pixels[k]) {
                 const struct ProjectileInstance_Compat *live = &state.world.projectiles.entries[0];
                 M11_GameView_Draw(&state, frame, 320, 200);
-                REQUIRE(live->reserved3 && live->mapX == 14 && live->mapY == 4 + k / 2 &&
-                        live->cell == (k & 1 ? 3 : 0) &&
+                REQUIRE(live->reserved3 && live->mapX == 14 && live->mapY == 4 + (k - 1) / 2 &&
+                        live->cell == (k & 1 ? 0 : 3) &&
                         !M11_GameView_GetDm1ProjectileDrawCount() &&
                         !M11_GameView_GetDm1ProjectileDrawOverflow(),
                         "outer shot remains live while outside the right edge");
                 continue;
             }
             REQUIRE(hall_spell_draw(&state, casts[i].graphic,
-                                    (k < 2 ? 8 : 5) + 2 * casts[i].side,
+                                    rows[k] + 2 * casts[i].side,
                                     casts[i].pixels[k], casts[i].digest[k]),
                     "spell screen position, footprint and RGB match DOSBox-X");
         }
     }
+    /* Back up during flight to expose the excluded half of D3C while
+     * the C14 remains live. DUNVIEW.C F0115:5672 skips cells 0 and 1. */
+    REQUIRE(hall_spell_entry(&state, archive, 1) && input(&state, M12_MENU_INPUT_UP) &&
+            click(&state, 236, 52) && click(&state, 292, 52) && click(&state, 250, 52) &&
+            click(&state, 250, 68), "cast Lo Des Ew one step farther south");
+    idle(&state, 1);
+    REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_IGNORED &&
+            state.world.party.mapY == 3 && hall_spell_draw(&state, 483, 5, 2, 0xe9ff45dcu),
+            "backstep places the live shot at the far D2C anchor");
+    idle(&state, 1);
+    REQUIRE(hall_spell_draw(&state, 483, 0, 2, 0xdaf04c96u),
+            "D3C draws the nearer half of the same shot");
+    idle(&state, 1);
+    M11_GameView_Draw(&state, frame, 320, 200);
+    const struct ProjectileInstance_Compat *flight = &state.world.projectiles.entries[0];
+    REQUIRE(flight->reserved3 && flight->mapX == 14 && flight->mapY == 6 &&
+            flight->cell == 3 && !M11_GameView_GetDm1ProjectileDrawCount() &&
+            !M11_GameView_GetDm1ProjectileDrawOverflow(),
+            "D3C suppresses the farther half without losing the live C14");
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

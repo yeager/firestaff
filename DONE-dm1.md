@@ -27,8 +27,9 @@ The spell left the viewport at D0R while both C14 records remained
 live. CPU and GL preserved both 3D Vexirks in all three views.
 
 The [DOSBox-X Hall comparison](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
-matched the position and RGB of CHANI's G482 and G483 shots in eight
-D1C/D2C frames, four D1R frames and six D2R frames. Admitting the
+matched the position and RGB of CHANI's G482 and G483 shots in 24
+centred and 14 right-lane frames, including launch and D3.
+A backstep verified that the farther half of D3C hides a live C14. Admitting the
 G482 fireball in both D1R cells restored 57 then 30 visible pixels.
 The first shot clips at column 223. From the other formation slot each
 spell stays off-screen for three updates before appearing in D2R.

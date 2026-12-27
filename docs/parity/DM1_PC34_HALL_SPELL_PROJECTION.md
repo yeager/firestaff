@@ -1,7 +1,7 @@
 # PC34 spell projection in CHANI's corridor
 
 DOSBox-X and the M11 Original projectile draw agreed on all visible
-coordinates and RGB values in **eighteen matched Hall frames**. These compare
+coordinates and RGB values in **38 matched Hall frames**. These compare
 G482 fireball and G483 harm non-material using a champion's spell.
 ReDMCSB DUNGEON.C F0142 lines 1178–1201 and DUNVIEW.C F0115 lines
 5668–5721 select the same aspects and C2900 projection for the
@@ -46,7 +46,8 @@ establish retail Vexirk combat, occlusion, RNG or animation parity.
    right slot when the mouse leaves. A single drag left her in the
    original slot in the DOS run. M11 uses a press, move and release
    between the same icons and confirms her new cell. Wait for the
-   movement queue to clear. Repeat the spell and left strafe.
+   movement queue to clear. Capture each spell both while stationary
+   and with a left strafe.
 6. Keep the pointer outside the viewport. Capture lossless 640×400
    frames for 3.5 seconds beginning before Cast. The reference loop
    sampled the X11 window about every 15 ms. Stable spell frames lasted
@@ -67,11 +68,16 @@ The matching rows below had zero differing mask or RGB pixels when
 comparing the complete DOS viewport delta to the M11 projected RGBA
 at its actual destination. No translation or resizing was applied.
 `m11_dm1_pc34_mirror_skills_equipment_real` repeats the native Hall
-route with a fresh champion per cast and checks all eighteen counts
+route with a fresh champion per cast and checks all 38 counts
 and checksums against the draw receipts. For each opaque sample it also
 verifies the final indexed framebuffer colour through VGA bank 16.
-For D1R the strafe advances the first update. Otherwise use one idle
-update after Cast. Each subsequent sample follows one more idle update.
+For a centred shot, draw immediately after Cast to check D0C. For
+the side shots the strafe advances the first update to D1R. Each
+subsequent sample follows one more idle update. The two front
+formation slots give 24 visible centred samples and 14 right-lane
+samples. The first 18 measurements below came from D1 and D2. The
+additional rows include the first and final visible half-cells and
+the entire centred flight from the right formation slot.
 
 | Spell | Lane | DOS bounds | Pixels | FNV-1a | M11 |
 |---|---|---|---:|---|---|
@@ -93,6 +99,26 @@ update after Cast. Each subsequent sample follows one more idle update.
 | G482 | D2R | (168,77)–(172,80) | 16 | 40ce4c4e | Match |
 | G483 | D2R outer | (217,80)–(218,80) | 2 | 20b9f246 | Match |
 | G482 | D2R outer | (215,77)–(219,80) | 16 | 48bccec6 | Match |
+| G483 | D0C | (63,79)–(66,80) | 7 | 4a0ebee7 | Match |
+| G483 | D3C | (94,80)–(95,80) | 2 | 4788aafe | Match |
+| G482 | D0C | (60,71)–(71,80) | 87 | 3304e3f5 | Match |
+| G482 | D3C | (93,78)–(96,80) | 9 | 571a7b4f | Match |
+| G483 | D0C right slot | (155,79)–(158,80) | 7 | 71d6f90b | Match |
+| G483 | D1C right slot | (145,80)–(147,80) | 3 | 5063653b | Match |
+| G483 | D1C right slot | (138,80)–(140,80) | 3 | 97a125f7 | Match |
+| G483 | D2C right slot | (134,80)–(136,80) | 3 | eaefa52b | Match |
+| G483 | D2C right slot | (131,79)–(132,79) | 2 | e9ff45dc | Match |
+| G483 | D3C right slot | (128,80)–(129,80) | 2 | daf04c96 | Match |
+| G482 | D0C right slot | (152,71)–(163,80) | 87 | 2312ff89 | Match |
+| G482 | D1C right slot | (143,73)–(152,80) | 58 | d9969ba2 | Match |
+| G482 | D1C right slot | (136,75)–(142,80) | 30 | a77e1d3f | Match |
+| G482 | D2C right slot | (133,76)–(138,80) | 21 | b7af278b | Match |
+| G482 | D2C right slot | (129,76)–(133,79) | 16 | 2c513b6a | Match |
+| G482 | D3C right slot | (127,78)–(130,80) | 9 | 377fc341 | Match |
+| G483 | D3R | (161,80)–(162,80) | 2 | b630eb76 | Match |
+| G482 | D3R | (160,78)–(163,80) | 9 | 8d126458 | Match |
+| G483 | D3R outer | (199,80)–(200,80) | 2 | 544dbc66 | Match |
+| G482 | D3R outer | (198,78)–(201,80) | 9 | fc74424e | Match |
 
 ## Right-edge correction
 
@@ -128,11 +154,32 @@ update. The six new D2R comparisons cover the indexed host. The
 progressive renderer still requires separate evidence for a D2R
 shot sharing a view with creatures.
 
-## Remaining differences
+## First and final half-cells
 
-DOS also showed a centred frame before D1C (7 and 87 changed pixels
-for G483 and G482) and after D2C (2 and 9). After D2R the right-lane
-changes continued for one frame (2 for G483 and 9 for G482) from each
-formation slot. These observations remain outside the matching frames.
-This check covers spell pixels only. The Modern CPU/GL checks and the
-surrounding wall, party, HUD and creature rendering are separate.
+F0115 lines 5668–5686 exclude D0 cells 2 and 3, D3 cells 0 and 1
+and any square without a G2028 row. The launch uses C2944/C2945
+in row 11. At D3, C2902/C2903 and C2910/C2911 use rows 0 and 2.
+Scale indices 0 and 5 give scales 12 and 4 for these low-energy
+spells. DUNVIEW.C line 5863 and STARTUP2.C lines 827–830 map index
+5 to G0214, the same palette as index 4. The right-slot casts also
+confirmed that C2921 ends at screen y=79, one row higher than C2920.
+
+To keep the projectile live past the final visible half-cell, walk one
+step forward from CHANI's corridor, with her in the front-right slot.
+Cast Lo Des Ew and back up while it is in flight. The DOS reference
+pressed Back about 520 ms after pressing Cast. The first stable
+frames after movement showed the two C2921 samples, then the two
+C2902 samples. The next frame was identical to the empty corridor
+before a separate impact effect. In M11, idle once after Cast, then
+step back. The two projected frames match the same DOS checksums.
+One idle update later slot 0 still owns a live projectile in (14,6),
+absolute cell 3, relative cell 1. M11 reports zero projectile draws
+and no overflow. The DOS capture has no internal C14 telemetry.
+
+## Limits
+
+These tests do not establish left-lane, high-energy, explosion or
+creature-cast edge parity. A separate forward movement probe produced
+different timing after Cast and is excluded from the projection counts.
+The Modern CPU/GL checks and the surrounding wall, party, HUD and
+creature rendering are separate.

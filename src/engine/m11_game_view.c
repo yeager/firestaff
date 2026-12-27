@@ -62387,8 +62387,11 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
     int forward = x * dx[facing] + y * dy[facing];
     int side = y * dx[facing] - x * dy[facing];
     int cell = (live->cell - facing) & 3;
-    if (forward < 1 || forward > 2 || side < 0 || side > 1 ||
-        (side == 1 && (cell == 2 || (forward == 1 && cell == 1)))) return 0;
+    if (forward < 0 || forward > 3 || side < 0 || side > 1) return 0;
+    if (forward == 0 && (side || cell >= 2)) return 0;
+    if (forward == 3 && cell < 2) return 0;
+    if (side && forward == 1 && cell != 0 && cell != 3) return 0;
+    if (side && forward == 2 && cell == 2) return 0;
     const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
     if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
         owner->attack != live->attack) return 0;
@@ -62866,9 +62869,10 @@ static int m11_draw_pc34_spell(const M11_GameViewState *state,
     const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
     int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
 {
-    int depth = (row == 5 || row == 7) ? 2 : (row == 8 || row == 10) ? 1 : 0;
+    static const signed char depths[] = {3, -1, 3, -1, -1, 2, -1, 2, 1, -1, 1, 0};
+    int depth = (unsigned)row < sizeof(depths) ? depths[row] : -1;
     int zx, zy;
-    if (!depth || (unsigned)cell > 3u || (unsigned)energy > 255u ||
+    if (depth < 0 || (unsigned)cell > 3u || (unsigned)energy > 255u ||
         !frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
         !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
     int scale = dm1_v1_projectile_scale_units(depth, cell);
@@ -62884,9 +62888,10 @@ static int m11_draw_pc34_spell(const M11_GameViewState *state,
         h < 1 || h > M11_VIEWPORT_H || y + h > M11_VIEWPORT_Y + M11_VIEWPORT_H)
         return 0;
     if (x + width > M11_VIEWPORT_W) width = M11_VIEWPORT_W - x;
-    /* STARTUP2.C:827-830 binds G0214 for scale index 4. F0129 uses
-     * centred 6.6 sampling. Capture and paint exactly the same samples. */
-    const uint8_t *palette = depth == 2 && cell < 2 ? DM1_FloorOrnPalette_D2 : NULL;
+    /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
+     * indices 4 and 5. F0129 uses centred 6.6 sampling. */
+    int scaleIndex = 2 * depth - (cell >> 1);
+    const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
     uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
     s_m11_dm1_projectile_projected.owner = NULL;
     memset(pixels, 255, (size_t)width * h);

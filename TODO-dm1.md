@@ -10,11 +10,12 @@ surface and volume shadows.
 Verify partial occlusion in D3R, nonzero positional aspect offsets and
 other groups sharing the frame. The map 8 tests cover a fully hidden
 right lane at (4,10,N) and an unobstructed pair at (7,16,N).
-Verify D1L, D2L, a creature-cast D1R fireball, D2R combat and D0/D3
-half-cell exclusions. Check other G0210 aspects, interleaved or overlapping
+Verify left-lane spells, a creature-cast D1R fireball, D2R combat,
+high-energy shots and an incoming D0C exclusion. Check other G0210 aspects, interleaved or overlapping
 shots and native save timelines. Reproduce the map 8 fight in DOSBox-X.
 The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
-covers player casts through D2R. Review kinetic
+covers player casts at D0C through D3C and D1R through D3R.
+Check the forward movement delay after casting. Review kinetic
 scaling in the compatibility renderer for other materials and CSB.
 
 ## Modern 32:9 side creatures
