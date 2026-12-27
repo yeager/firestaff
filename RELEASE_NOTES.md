@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern panoramic scenes now admit staff and Morningstar flight aspects.
 - CSB Modern adds source-specific masonry relief to centered D2 and D3 door frames.
 - CSB Modern panoramic scenes now show flying bows and crossbows.
 - CSB Modern panoramic scenes now show the source-selected Inquisitor projectile.
