@@ -6133,3 +6133,19 @@ game frames.
 ```sh
 python3 -B scripts/verify_nexus_scene_bucket_sequence_sh2.py <DM.BIN> <wram-hi.bin> <native-library>
 ```
+
+### Scene packet link stores
+
+`nexus_v1_scene_bucket_link` applies the full-range retail 0608D678 link
+stores to a verified high-work-RAM image. It clears bucket heads and writes
+VDP1 link words into the preceding source packets. The returned last packet
+retains its original link until the caller closes the command list. The
+implementation rejects overlapping pools and tables before changing RAM.
+It preserves the full SH-2 first-link register value and stores the low word
+in packet links. This operation does not transfer packets to
+VDP1 or establish pixel parity.
+
+The SH-2 verifier compares the resulting RAM, first link and last packet
+against the retail routine for 30 controlled layouts using pinned retail code
+and a Ymir RAM snapshot. The title platform test also exercises the linker on
+the bootstrapped scene.

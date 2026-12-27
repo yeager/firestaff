@@ -50,4 +50,18 @@ int nexus_v1_scene_flush_apply(const Nexus_V1_SceneFlushInput *input,
 int nexus_v1_scene_bucket_sequence(const uint8_t *ram, size_t size, int verified,
     uint32_t *output, size_t capacity, size_t *count);
 
+typedef struct {
+    uint32_t last_packet;
+    uint32_t first_link;
+    size_t count;
+} Nexus_V1_SceneBucketLinks;
+
+/* Apply the full-range 0608D678 bucket linker to high work RAM. The
+ * returned first link is the SH-2 register value. Its low word is stored
+ * in the VDP1 command list in eight-byte units.
+ * The last packet retains its original link until the caller closes the list.
+ * RAM and output must be distinct. Failure changes neither. */
+int nexus_v1_scene_bucket_link(uint8_t *ram, size_t size, int verified,
+    Nexus_V1_SceneBucketLinks *output);
+
 #endif

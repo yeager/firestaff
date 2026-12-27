@@ -31,7 +31,9 @@ static void put_long(unsigned char *p, unsigned value)
 static void verify_bucket_sequence(void)
 {
     static unsigned char ram[0x100000];
+    static unsigned char snapshot[0x100000];
     uint32_t order[4] = {0}, before[4];
+    Nexus_V1_SceneBucketLinks links;
     size_t count = 99;
     put_long(ram + 0x951bc, 3);
     put_long(ram + 0x951d4, 0x060a2000);
@@ -57,6 +59,20 @@ static void verify_bucket_sequence(void)
     assert(!nexus_v1_scene_bucket_sequence(ram, sizeof(ram), 1, order, 4, &count));
     assert(count == 99 && !memcmp(before, order, sizeof(order)));
     assert(!nexus_v1_scene_bucket_sequence(ram, sizeof(ram), 0, order, 4, &count));
+    memset(&links, 0x5a, sizeof(links));
+    memcpy(snapshot, ram, sizeof(ram));
+    assert(!nexus_v1_scene_bucket_link(ram, sizeof(ram), 1, &links));
+    assert(!memcmp(snapshot, ram, sizeof(ram)));
+    put_word(ram + 0xa0020 + 2, 0);
+    put_word(ram + 0x951d0, 0x100);
+    put_long(ram + 0x951c0, 5);
+    assert(nexus_v1_scene_bucket_link(ram, sizeof(ram), 1, &links));
+    assert(links.count == 4 && links.first_link == 0x118 && links.last_packet == 0x060a1020);
+    assert(ram[0xa0022] == 1 && ram[0xa0023] == 0x14);
+    assert(ram[0xa0002] == 1 && ram[0xa0003] == 0x1c);
+    assert(ram[0xa1002] == 1 && ram[0xa1003] == 0x20);
+    assert(ram[0xa2000] == 0xff && ram[0xa2104] == 0xff);
+    assert(ram[0xa1022] == 0 && ram[0xa1023] == 0);
 }
 
 int main(void)

@@ -103,11 +103,23 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
     {
         size_t packets = 0;
         uint32_t *order = NULL;
+        Nexus_V1_SceneBucketLinks links;
         if (!nexus_v1_scene_bucket_sequence(scene, 0x100000u, 1, NULL, 0, &packets) ||
             !packets || !(order = malloc(packets * sizeof(*order))) ||
             !nexus_v1_scene_bucket_sequence(scene, 0x100000u, 1, order, packets, &packets)) {
             free(order);
             fprintf(stderr, "Retail title bucket sequence failed\n");
+            goto done;
+        }
+        memcpy(frame, scene, 0x100000u);
+        if (!nexus_v1_scene_bucket_link(frame, 0x100000u, 1, &links) ||
+            links.count != packets || links.last_packet != order[packets - 1u]) {
+            free(order);
+            fprintf(stderr, "Retail title bucket linking failed, base=%02x%02x count=%02x%02x%02x%02x pools=%02x%02x%02x%02x/%02x%02x%02x%02x\n",
+                scene[0x951d0], scene[0x951d1], scene[0x951c0], scene[0x951c1],
+                scene[0x951c2], scene[0x951c3], scene[0x951dc], scene[0x951dd],
+                scene[0x951de], scene[0x951df], scene[0x951e8], scene[0x951e9],
+                scene[0x951ea], scene[0x951eb]);
             goto done;
         }
         free(order);

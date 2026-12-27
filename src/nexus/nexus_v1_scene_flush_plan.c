@@ -131,3 +131,60 @@ done:
     free(seen);
     return ok;
 }
+
+int nexus_v1_scene_bucket_link(uint8_t *ram, size_t size, int verified,
+    Nexus_V1_SceneBucketLinks *output)
+{
+    Nexus_V1_SceneBucketLinks result;
+    size_t count, buckets, first_count, tables[2], pools[2];
+    size_t starts[4], lengths[4];
+    uint32_t base, *order = NULL;
+    int ok = 0;
+    if (!output || !nexus_v1_scene_bucket_sequence(ram, size, verified, NULL, 0, &count))
+        return 0;
+    buckets = sequence_long(ram + 0x951bc);
+    first_count = sequence_long(ram + 0x951dc);
+    if (!sequence_span(sequence_long(ram + 0x951d4), buckets * 4u, 2, &tables[0]) ||
+        !sequence_span(sequence_long(ram + 0x951e0), buckets * 4u, 2, &tables[1]) ||
+        !sequence_span(sequence_long(ram + 0x951d8), first_count * 32u, 4, &pools[0]) ||
+        !sequence_span(sequence_long(ram + 0x951e4), (count - first_count) * 32u, 4, &pools[1]))
+        return 0;
+    starts[0] = tables[0]; lengths[0] = buckets * 4u;
+    starts[1] = tables[1]; lengths[1] = buckets * 4u;
+    starts[2] = pools[0]; lengths[2] = first_count * 32u;
+    starts[3] = pools[1]; lengths[3] = (count - first_count) * 32u;
+    for (size_t i = 0; i < 4; ++i) {
+        if (lengths[i] && starts[i] < 0x951ecu && starts[i] + lengths[i] > 0x951bcu)
+            return 0;
+        for (size_t j = 0; j < i; ++j)
+            if (lengths[i] && lengths[j] && starts[i] < starts[j] + lengths[j] &&
+                starts[j] < starts[i] + lengths[i]) return 0;
+    }
+    /* SH-2 sign extends the word at 951d0 and adds the long at 951c0
+     * shifted by two. The packet stores retain the low 16 bits. */
+    base = sequence_word(ram + 0x951d0);
+    if (base & 0x8000u) base |= UINT32_C(0xffff0000);
+    base += sequence_long(ram + 0x951c0) * 4u;
+    order = malloc((count ? count : 1u) * sizeof(*order));
+    if (!order || !nexus_v1_scene_bucket_sequence(ram, size, verified, order, count, &count))
+        goto done;
+    result.count = count;
+    result.last_packet = count ? order[count - 1u] : 0;
+    result.first_link = 0;
+    for (size_t i = 0; i < count; ++i) {
+        size_t packet = order[i] - UINT32_C(0x06000000);
+        size_t index = packet >= pools[0] && packet < pools[0] + first_count * 32u
+            ? (packet - pools[0]) / 32u : first_count + (packet - pools[1]) / 32u;
+        uint32_t link = base + (uint32_t)index * 4u;
+        if (!i) result.first_link = link;
+        if (i) flush_word(ram + (order[i - 1u] - UINT32_C(0x06000000)) + 2u, link);
+    }
+    for (size_t worker = 0; worker < 2; ++worker)
+        for (size_t bucket = 0; bucket < buckets; ++bucket)
+            flush_word(ram + tables[worker] + bucket * 4u, UINT16_MAX);
+    *output = result;
+    ok = 1;
+done:
+    free(order);
+    return ok;
+}

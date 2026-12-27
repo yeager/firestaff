@@ -12,6 +12,11 @@ from verify_nexus_title_render_context_sh2 import ContextMachine
 RAM_HASH = "3ee642a910e59cee979fa3c039ae5f8352fd9db9a45e165f15cf4ec321859100"
 
 
+class Links(ctypes.Structure):
+    _fields_ = [("last_packet", ctypes.c_uint32), ("first_link", ctypes.c_uint32),
+                ("count", ctypes.c_size_t)]
+
+
 class LinkMachine(ContextMachine):
     def plain(self, pc):
         op = self.read(pc, 2)
@@ -53,19 +58,23 @@ def fixture(ram, chains):
     return seed, pools, tables, counts
 
 
-def verify(native, ram, chains):
+def verify(native, ram, chains, command_count=5, link_word=0x100):
     seed, pools, tables, counts = fixture(ram, chains)
+    seed[0x951c0:0x951c4] = command_count.to_bytes(4, "big")
+    seed[0x951d0:0x951d2] = link_word.to_bytes(2, "big")
     machine = LinkMachine(seed)
     machine.r[4:8] = [len(chains), tables[0], tables[1], 0x060ff100]
     machine.r[15] = 0x060ff000
     machine.run(0x0608d678, {0x0608d822})
-    link_base = 0x100 + 5 * 4
+    signed_word = link_word if link_word < 0x8000 else link_word - 0x10000
+    link_base = (signed_word + command_count * 4) & 0xffffffff
     link = machine.r[0]
     expected = []
     for _ in range(sum(counts)):
-        if link < link_base or (link - link_base) % 4:
+        delta = (link - link_base) & 0xffff
+        if delta % 4:
             raise ValueError("Invalid retail command link")
-        index = (link - link_base) // 4
+        index = delta // 4
         worker = int(index >= counts[0])
         if worker:
             index -= counts[0]
@@ -89,6 +98,22 @@ def verify(native, ram, chains):
         raise ValueError("Packet order differs from retail linker")
     if image.raw != seed:
         raise ValueError("Read-only sequence changed RAM")
+    apply = native.nexus_v1_scene_bucket_link
+    apply.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(Links)]
+    result = Links()
+    if not apply(image, len(seed), 1, ctypes.byref(result)):
+        raise ValueError("Native linker rejected valid buckets")
+    if (result.first_link != machine.r[0] or result.last_packet != machine.read(0x060ff100, 4)
+            or result.count != len(expected)):
+        raise ValueError("Linker result differs from retail SH-2")
+    reference = bytearray(seed)
+    for address, value in machine.mem.items():
+        # Stack and the caller's last-packet output are not scene storage.
+        if not (0x060fef00 <= address < 0x060ff104):
+            reference[address - BASE] = value
+    if image.raw != reference:
+        differences = [hex(BASE + i) for i, (a, b) in enumerate(zip(image.raw, reference)) if a != b]
+        raise ValueError(f"Linked RAM differs from retail SH-2 at {differences[:12]}")
 
 
 def main():
@@ -109,6 +134,8 @@ def main():
         [([], [0, 1]), ([0], []), ([1, 2], [2]), ([], [])],
     ):
         verify(native, ram, chains)
+        verify(native, ram, chains, 0x06054644, 0)
+        verify(native, ram, chains, 0x06054644, 0x8000)
     rng = random.Random(678)
     for _ in range(24):
         buckets = [[[], []] for _ in range(rng.randrange(2, 10))]
@@ -116,7 +143,7 @@ def main():
             for index in range(rng.randrange(1, 7)):
                 buckets[rng.randrange(len(buckets))][worker].append(index)
         verify(native, ram, buckets)
-    print("Packet sequences match retail SH-2 for 26 controlled bucket layouts")
+    print("Packet linking matches retail SH-2 for 30 controlled bucket layouts")
 
 
 if __name__ == "__main__":
