@@ -1,5 +1,21 @@
 # Modern DM1 ultrawide presentation
 
+## Coverage limits
+
+A bounded PC34 source census at revision `c14283875b3` checked four facings
+from corridor and bare closed-pit squares on maps 0, 1, 7 and 11. It excluded
+starting squares occupied by groups and evaluated the full-width source gate
+at 1× after drawing each indexed view. Of 6,588 controlled poses, 2,826
+(42.9%) passed. Map results were 127/548, 972/1,872, 515/2,304 and
+1,212/1,864 respectively.
+
+The first rejection was a group in 809 poses, a teleporter in 735, an item
+in 592, a wall sensor in 460 and a door in 334. Other first rejections
+included floor sensors, text, pits and stairs. A first rejection does not
+establish that removing it would admit the pose. These counts describe
+controlled source checks without game ticks or AI activation. They do not
+measure reachable gameplay, cropped-display coverage or GPU presentation.
+
 The optional 32:9 Modern presentation also supports intermediate drawable
 ratios above 8:5. It crops the outer edges of the 32:9 world view without
 stretching the projection. Displays wider than 32:9 retain outer bars.
