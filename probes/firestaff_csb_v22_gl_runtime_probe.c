@@ -6697,9 +6697,9 @@ int main(int argc, char **argv)
                            subtype, turn);
                 }
                 {
-                    const int subtypes[] = {6, 8, 18, 23, 24, 31};
-                    const int first_graphics[] = {477, 457, 460, 471, 468, 474};
-                    for (int blade = 0; blade < 6; ++blade) {
+                    const int subtypes[] = {6, 8, 18, 23, 24, 31, 32};
+                    const int first_graphics[] = {477, 457, 460, 471, 468, 474, 480};
+                    for (int blade = 0; blade < 7; ++blade) {
                         size_t visible = 0, turned = 0;
                         expanded[old_size + 10] = (uint8_t)subtypes[blade];
                         if (!csb_v22_scene_weapon_projectile_image_pc34(
@@ -6729,7 +6729,8 @@ int main(int argc, char **argv)
                         for (i = 0; i < pixels; i += 4u)
                             turned += memcmp(first + i, second + i, 3u) != 0;
                         event->c_effect = original_effect;
-                        if (visible < 20u || turned < 20u) {
+                        if (visible < (subtypes[blade] == 32 ? 5u : 20u) ||
+                            turned < (subtypes[blade] == 32 ? 5u : 20u)) {
                             fprintf(stderr, "Directional weapon %d visible=%zu turned=%zu\n",
                                     subtypes[blade], visible, turned);
                             goto cleanup;
@@ -7297,6 +7298,11 @@ int main(int argc, char **argv)
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 545 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 Slayer viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 32) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 548 || changed < 5u) goto cleanup;
+                    printf("CSB V2.2 F31 throwing star viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 31) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(

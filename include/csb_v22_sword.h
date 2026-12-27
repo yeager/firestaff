@@ -24,6 +24,10 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
 int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity);
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count);
+/* F31 G548 throwing star and its directional projectile pose. */
+int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
+                                          int direction, float x, float z);
 /* F31 G547 poison dart, derived from the shared shaft, head and vane mesh. */
 int csb_v22_dart_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_dart_textures(const uint8_t palette[16][3], uint8_t *color,

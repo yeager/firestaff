@@ -327,6 +327,27 @@ int main(void)
         }
     }
     assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
+    assert(!csb_v22_throwing_star_build(front, 1, &n));
+    assert(csb_v22_throwing_star_build(front, capacity, &n) && n == 144);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[0]*v[0]+v[2]*v[2] <= powf(7.5f*0.9f/82, 2)+0.00001f);
+    }
+    for (int dir = 0; dir < 4; ++dir) {
+        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_throwing_star_flight_transform(mirror, n, dir, 0.3f, -0.7f));
+        for (int i = 0; i < n; ++i) {
+            const float *a = front+i*8, *b = mirror+i*8;
+            assert(fabsf((b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir]-a[0]) < 0.00001f);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+    assert(!csb_v22_throwing_star_flight_transform(mirror, n, 4, 0, 0));
+    assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
     assert(!csb_v22_dart_build(front, 1, &n));
     assert(csb_v22_dart_build(front, capacity, &n) && n == 144);
     for (int i = 0; i < n; ++i) {

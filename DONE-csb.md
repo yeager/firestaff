@@ -1,6 +1,25 @@
+## CSB Modern throwing star
+
+ReDMCSB DUNGEON.C G0238 identifies C05 subtype 32 as a throwing
+star. F31 G0209 selects graphic 548, a 15x9 floor aspect. DUNVIEW.C
+G0210 selects two projectile aspects starting at graphic 480.
+Modern interprets the crossing edges as four tapered metal blades with
+a faceted center and bevel. The projectile uses a directional 3D pose.
+
+The local geometry test passed for bounds, unit normals, all four
+directions and invalid input. F31E/J hardware and Mesa probes passed.
+The controlled floor draw changed 77 pixels and the distant projectile
+changed 7–9 pixels when turned. All 180 original floor objects drew
+and the viewport was restored. Weapon textures are now invalidated
+together when the active palette changes, including dart and star.
+
+The four-blade construction and flight pose are interpretations of the
+small source aspects. Natural combat and close-up appearance remain
+unreviewed.
+
 ## CSB Modern poison dart
 
-ReDMCSB DUNGEON.C G0238 identifies C10 subtype 31 as a poison dart.
+ReDMCSB DUNGEON.C G0238 identifies C05 subtype 31 as a poison dart.
 F31 G0209 selects graphic 547, a 27x5 floor aspect. DUNVIEW.C G0210
 provides the directional projectile aspects 474–476. The Modern path
 uses a proportionally scaled Slayer mesh with source-palette bands,
