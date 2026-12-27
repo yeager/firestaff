@@ -13,9 +13,9 @@ right lane at (4,10,N) and an unobstructed pair at (7,16,N).
 
 ## Modern 32:9 side creatures
 
-Verify a left-side Mummy approach and attack poses. Check additional
-species and multiple Things against native movement and wall depth.
-The current single-Mummy check covers a right-side corner on map 1.
+Verify a left-side Mummy approach and attacks for both Mummies and
+Vexirks. Check additional species and multiple Things against native
+movement and wall depth. Map 8 covers one walking Vexirk on both sides.
 
 ## Normal-resource campaign continuation
 

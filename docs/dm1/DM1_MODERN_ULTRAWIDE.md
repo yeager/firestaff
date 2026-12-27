@@ -3,8 +3,9 @@
 The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with at most one reviewed
-floor item or one verified walking Mummy. Additional Things, visible
-projectiles, doors and special terrain retain the fitted central canvas.
+floor item or one verified walking Mummy or Vexirk. Additional Things,
+visible projectiles, doors and special terrain retain the fitted central
+canvas.
 
 The lateral image uses an integer scale chosen from the drawable height,
 bounded to 4×. Its maximum size is 2848 × 800. The independent OpenGL adapter
@@ -72,3 +73,32 @@ a second member or Thing, mismatched wall geometry, repeated frames and
 forced GPU failure. This covers the right-side route after controlled
 map entry. Left-side movement, combat and physical monitor scaling remain
 unverified.
+
+## A lone Vexirk at the western map edge
+
+The same ownership and clearance checks apply to a single Vexirk. The
+renderer uses the existing Bob mesh at the standing height of G627
+(DUNVIEW.C G0219 line 1641, 64×49). Its horizontal scale follows its
+height. The largest measured radius across the 16 walk phases was
+0.101 squares when rounded up. Creature type participates in the cache
+key alongside position, facing and phase.
+
+Two controlled entries on PC34 map 8 exercise group 0x104a using native
+idle updates. From (1,2,N) the Vexirk at (0,1) appears to the left on
+update 1. Its next step to (0,2) puts it level with the party, so the
+pass rejects the view. From (2,4,W) it appears to the right.
+
+| Update from (2,4,W) | Square | Active direction | Observation |
+| --- | --- | --- | --- |
+| 1 | (0,1) | North | Back and side of the robe are visible |
+| 2 | (0,1) | West | Turns in place |
+| 52 | (0,0) | North | Visible at the map corner |
+| 61 | (0,1) | East | Stored group still faces south |
+| 62 | (0,1) | East | Tiggy casts Um Ful through the rune panel |
+
+The spell costs nine mana and changes the palette from 5 to 3. The test
+compares CPU material coverage with the OpenGL image before and after
+removing the mesh. No change reaches the opposite band or the central
+canvas. An invalid owner, wrong direction, shifted pose, attack, second
+member, second Thing or stale wall grid suppresses the side view.
+Vexirk attacks and pairs in the side bands remain unsupported.

@@ -10,6 +10,13 @@ rear sprite samples. Opening door 132 let the pair walk into D3R.
 Each robe retained all 203 indexed samples in darkness and after Tiggy
 cast Um Ful. Six views of two single Vexirks also passed.
 
+## Modern 32:9 side Vexirk
+
+The [map 8 edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#a-lone-vexirk-at-the-western-map-edge)
+verified six CPU and OpenGL poses of 0x104a across both bands. The
+mesh followed the active turn on update 61 and remained visible after
+Tiggy cast Um Ful. The opposite band and central canvas stayed unchanged.
+
 ## Modern 32:9 side Mummy
 
 The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-regression)

@@ -131,8 +131,9 @@ world-space wall, floor and ceiling shading. The central 320×200 source canvas
 and HUD retain their existing placement and input mapping. The side pass
 projects from the central viewport's optical center, which sits left of the
 HUD. The presenter tries OpenGL and can render the same side scene on
-the CPU. [One walking Mummy](DM1_MODERN_ULTRAWIDE.md#a-single-mummy-in-the-side-bands)
-can also appear independently of the central viewport. The cached image ranges from 712×200 to 2848×800. SDL fits its
+the CPU. A [walking Mummy](DM1_MODERN_ULTRAWIDE.md#a-single-mummy-in-the-side-bands)
+or [lone Vexirk](DM1_MODERN_ULTRAWIDE.md#a-lone-vexirk-at-the-western-map-edge)
+can appear independently of the central viewport. The cached image ranges from 712×200 to 2848×800. SDL fits its
 outer bands to the drawable. The middle of this image never replaces
 the central canvas or receives pointer input.
 

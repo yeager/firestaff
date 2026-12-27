@@ -32,20 +32,26 @@ enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
 
 /* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
  * centred creature. No source sprite exists beyond the PC34 viewport.
- * Use G0219:1637 (G613, 64x82) at one cell and rest its feet on the
- * world floor. The side pass has no attack or aspect-shift evidence. */
-static int lateral_mummy(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+ * Use G0219:1637,1641 (G613, 64x82 and G627, 64x49) at one cell
+ * and rest the feet on the world floor. The side pass has no attack
+ * or aspect-shift evidence. */
+static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
     const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
         view,thing,view->world.party.mapIndex,x,z);
     const struct DungeonThings_Compat *things=view->world.things;
     int index=THING_GET_INDEX(thing);
-    if(!active || active->creatureType!=10 || active->aspect[0] ||
+    if(!active || active->aspect[0] ||
        !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
        things->groups[index].next!=THING_ENDOFLIST ||
-       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow() ||
-       !dm1_modern_creature_import(10))return 0;
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+    /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
+     * rig with horizontal scale fixed by the standing height. */
+    int type=active->creatureType;
+    if(type==10){
+        if(!dm1_modern_creature_import(type))return 0;
+    }else if(type!=14)return 0;
     float dx=x+0.5f-camera->x,dz=z+0.5f-camera->z;
     float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
     if(depth<0.99f)return 0;
@@ -56,10 +62,10 @@ static int lateral_mummy(const M11_GameViewState *view,const Dm1ModernCamera *ca
                         LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
     if(fabsf(side)*focal-depth*edge<=0.25f*sqrtf(focal*focal+edge*edge))return 0;
     p->kind=DM1_MODERN_CREATURE;p->materialId=6;
-    p->sourceCreatureMesh=1;p->sourceCreatureType=10;
+    p->sourceCreatureMesh=1;p->sourceCreatureType=(uint8_t)type;
     p->sourceCreatureFacing=(uint8_t)(active->groupDirection&3);
     p->x=p->previousX=x+0.5f;p->z=p->previousZ=z+0.5f;
-    p->width=64.0f/focal;p->height=82.0f/focal;
+    p->width=64.0f/focal;p->height=(type==14?49.0f:82.0f)/focal;
     p->y=p->previousY=-0.5f+p->height*0.5f;
     p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f;
     return 1;
@@ -91,7 +97,7 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
        camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
        fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
     if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
-        return lateral_mummy(view,camera,thing,x,z,fx,fz,focal,p);
+        return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
     for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
         if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
                                       &type,&subtype))continue;
@@ -261,6 +267,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         hash=lateral_hash(hash,&mesh.x,sizeof(mesh.x));
         hash=lateral_hash(hash,&mesh.z,sizeof(mesh.z));
         hash=lateral_hash(hash,&mesh.sourceCreatureMesh,sizeof(mesh.sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh.sourceCreatureType,sizeof(mesh.sourceCreatureType));
         hash=lateral_hash(hash,&mesh.sourceCreatureFacing,sizeof(mesh.sourceCreatureFacing));
         hash=lateral_hash(hash,&mesh.creaturePhase,sizeof(mesh.creaturePhase));
         hash=lateral_hash(hash,&mesh.sourceItemType,sizeof(mesh.sourceItemType));

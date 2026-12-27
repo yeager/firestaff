@@ -24,7 +24,7 @@
 static Dm1ModernGlAdapter adapter,lateralAdapter;
 static int lateralCalls,lateralSuccess,lateralFail;
 static int lateralExpected,lateralVerified;
-static int mummyX,mummyZ,mummyFacing,mummyVisible;
+static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
 static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
     uint8_t *rgba,float exposure)
@@ -73,12 +73,12 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
             unsigned object=0,changed=0,differences=0;
-            int mummy=lateralExpected==613;
+            int creature=lateralExpected==613?10:lateralExpected==627?14:0;
             empty=*scene;empty.primitiveCount=0;
-            if(mummy){
-                if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=10 ||
-                   !p->sourceCreatureMesh || p->x!=mummyX+0.5f || p->z!=mummyZ+0.5f ||
-                   p->sourceCreatureFacing!=mummyFacing || p->y!=-0.5f+0.5f*p->height)exit(1);
+            if(creature){
+                if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=creature ||
+                   !p->sourceCreatureMesh || p->x!=sideX+0.5f || p->z!=sideZ+0.5f ||
+                   p->sourceCreatureFacing!=sideFacing || p->y!=-0.5f+0.5f*p->height)exit(1);
             }else if(!dm1_modern_lateral_item(scene,p,width,height) ||
                      dm1_item_sprite_index(p->sourceItemType,p->sourceItemSubtype)!=(unsigned)lateralExpected)
                 exit(1);
@@ -87,8 +87,9 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             for(int y=0;y<height;y++)for(int x=0;x<width;x++){
                 int at=y*width+x;
                 int delta=memcmp(rgba+4*at,base+4*at,3)!=0;
-                int hit=ids[(y/scale)*w+x/scale]==(mummy?6u:13u);
+                int hit=ids[(y/scale)*w+x/scale]==(creature?6u:13u);
                 if((hit || delta) && (x>=196*scale && x<516*scale))exit(1);
+                if(creature && (hit || delta) && (x<196*scale)!=sideLeft)exit(1);
                 object+=hit;
                 changed+=hit&&delta;
                 differences+=delta;
@@ -96,7 +97,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             fprintf(stderr,"G%d side mesh CPU samples=%u GPU changes=%u\n",
                     lateralExpected,object,changed);
             free(base);
-            if(mummy && !mummyVisible){
+            if(creature && !sideVisible){
                 if(object || differences)exit(1);
             }else if(!object || changed<object/2u)exit(1);
             ++lateralVerified;
@@ -2566,51 +2567,86 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
     return 1;
 }
 
-/* Controlled party entry only. Native updates move 0x1005 behind
- * a corner, turn it and bring it back into the right band. */
-static int lateral_mummy_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+static int vexirk_light(M11_GameViewState *s,uint8_t *frame)
 {
-    static const struct { int tick,x,z,facing,visible; } poses[]={
-        {1,24,13,0,1},{2,24,14,3,0},{20,24,14,0,0},{52,25,15,2,1},{53,25,15,2,1}
-    };
+    /* Tiggy pays for Um Ful through the rune panel. */
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    uint8_t palette6[256][3];
+    int mana=s->world.party.champions[0].mana.current;
+    if(!pointer_click(s,frame,319,74,left) || !s->spellPanelOpen ||
+       (s->dm1SpellCasting.magicCasterIndex!=0 && !pointer_click(s,frame,235,43,left)) ||
+       s->dm1SpellCasting.magicCasterIndex!=0 || !pointer_click(s,frame,250,52,left) ||
+       !pointer_click(s,frame,278,52,left) || !pointer_click(s,frame,250,68,left) ||
+       s->world.party.champions[0].mana.current!=mana-9 ||
+       s->world.magic.magicalLightAmount!=33 || M11_GameView_GetDungeonPaletteIndex(s)!=3 ||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(3,&s->world.dungeon->maps[8],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+/* Controlled party entry only. Native updates move 0x1005 behind
+ * a corner and turn 0x104a at the western map edge. */
+/* Side is -1 left, 1 right or 0 hidden. */
+typedef struct LateralPose { int tick,x,z,facing,side; } LateralPose;
+typedef struct LateralRoute {
+    int map,x,z,dir,thing,type,graphic,height;
+    LateralPose poses[5];
+    int rejectTick,rejectX,rejectZ;
+} LateralRoute;
+
+static int lateral_creature_check(M11_GameViewState *s,const char *archive,
+                                  uint8_t *frame,uint8_t *rgba,const LateralRoute *route)
+{
+    const LateralPose *poses=route->poses;
+    int index=THING_GET_INDEX(route->thing);
     static uint8_t center[1280*800*4];
     Dm1ModernCamera camera={0};
-    camera.x=26.5f;camera.z=17.5f;camera.yawRadians=3.141592654f;
+    camera.x=route->x+0.5f;camera.z=route->z+0.5f;
+    camera.yawRadians=(route->dir-1)*1.570796327f;
     camera.fieldOfViewRadians=1.10f;
-    if(!creature_approach(s,archive,frame,1,26,17,3))return 0;
-    const M11_AssetSlot *g=M11_AssetLoader_Load(&s->assetLoader,613);
-    if(!g || g->width!=64 || g->height!=82)return 0;
+    if(!creature_approach(s,archive,frame,route->map,route->x,route->z,route->dir))return 0;
+    const M11_AssetSlot *g=M11_AssetLoader_Load(&s->assetLoader,route->graphic);
+    if(!g || g->width!=64 || g->height!=route->height)return 0;
     /* Check every quantized walk pose against the admitted radius. */
     float focal=112.0f/tanf(0.55f);
     for(unsigned q=0;q<16;q++){
-        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(10,(q+0.5f)*6.28318530718f/16,0);
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(route->type,(q+0.5f)*6.28318530718f/16,0);
         if(!m || !m->vertexCount)return 0;
-        float scale=dm1_creature_pose_horizontal_scale(m,64.0f/focal,82.0f/focal,10);
+        float scale=dm1_creature_pose_horizontal_scale(m,64.0f/focal,route->height/focal,route->type);
         if(!(scale>0))return 0;
         for(unsigned v=0;v<m->vertexCount;v++)
             if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<0.25f))return 0;
     }
     int ai=0,tick=1;
-    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=5)ai++;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=index)ai++;
     if(ai==s->world.creatureAICount)return 0;
     struct CreatureAIState_Compat *active=&s->world.creatureAI[ai];
-    for(unsigned k=0;k<sizeof(poses)/sizeof(poses[0]);k++){
-        for(;tick<poses[k].tick;tick++)
+    for(unsigned k=0;k<sizeof(route->poses)/sizeof(poses[0]) && poses[k].tick;k++){
+        if(route->type==14 && poses[k].tick==62){
+            uint32_t beforeTick=s->world.gameTick;
+            if(tick!=61 || M11_GameView_GetDungeonPaletteIndex(s)!=5 ||
+               !vexirk_light(s,frame) || s->world.gameTick!=beforeTick+1)return 0;
+            tick++;
+        }else for(;tick<poses[k].tick;tick++)
             if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
         M11_GameView_Draw(s,frame,320,200);
         if(F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,
-               1,poses[k].x,poses[k].z)!=0x1005 ||
-           active->creatureType!=10 || active->groupCells!=0xff || active->aspect[0] ||
+               route->map,poses[k].x,poses[k].z)!=route->thing ||
+           active->creatureType!=route->type || active->groupCells!=0xff || active->aspect[0] ||
            active->groupDirection!=poses[k].facing || M11_GameView_GetDm1CreatureDrawCount() ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        /* DUNGEON.C F0147:1303-1310. On this tick ACTIVE faces
+         * east while the stored GROUP direction still reads south. */
+        if(route->type==14 && tick==61 && s->world.things->groups[index].direction!=2)return 0;
         M11_Render_SetDm1ModernCanvasFit(0);
         if(!M11_Dm1ModernProgressiveCompose(s,frame,center,sizeof(center)))return 0;
         M11_Render_SetDm1ModernCanvasFit(1);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=lateralCalls,verified=lateralVerified;
-        lateralExpected=613;
-        mummyX=poses[k].x;mummyZ=poses[k].z;mummyFacing=poses[k].facing;
-        mummyVisible=poses[k].visible;
+        lateralExpected=route->graphic;
+        sideLeft=poses[k].side<0;
+        sideX=poses[k].x;sideZ=poses[k].z;sideFacing=poses[k].facing;
+        sideVisible=poses[k].side!=0;
 #endif
         for(int repeat=0;repeat<2;repeat++)
             if(!M11_Dm1ModernProgressiveCompose(s,frame,rgba,sizeof(center)) ||
@@ -2623,7 +2659,7 @@ static int lateral_mummy_check(M11_GameViewState *s,const char *archive,uint8_t 
         if(!k){
             /* Reject stale ACTIVE ownership, shifted or attacking
              * poses, a second member or a second Thing on the square. */
-            struct DungeonGroup_Compat *group=&s->world.things->groups[5];
+            struct DungeonGroup_Compat *group=&s->world.things->groups[index];
             if(group->next!=THING_ENDOFLIST || group->count)return 0;
             s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
             int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -2649,14 +2685,14 @@ static int lateral_mummy_check(M11_GameViewState *s,const char *archive,uint8_t 
             group->next=0x1003;
             accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
             group->next=THING_ENDOFLIST;
-            /* The empty grid would expose the Mummy through a wall.
+            /* Reject a grid that disagrees with the live walls.
              * The live grid must also work if the GPU call fails. */
             static Dm1ModernScene grid;
             dm1_modern_scene_init(&grid);
             if(accepted || M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
-            const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[1];
+            const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[route->map];
             for(int z=0;z<map->height;z++)for(int x=0;x<map->width;x++){
-                int cell=s->world.dungeon->tiles[1].squareData[x*map->height+z];
+                int cell=s->world.dungeon->tiles[route->map].squareData[x*map->height+z];
                 if(!dm1_modern_scene_set_cell(&grid,x,z,(cell>>5)!=DUNGEON_ELEMENT_CORRIDOR,0))
                     return 0;
             }
@@ -2669,14 +2705,15 @@ static int lateral_mummy_check(M11_GameViewState *s,const char *archive,uint8_t 
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && lateralCalls!=before+2)return 0;
 #endif
         }
-        printf("PC34 lateral Mummy tick %d at (%d,%d) facing %d\n",
-               tick,poses[k].x,poses[k].z,poses[k].facing);
+        printf("PC34 lateral G%d tick %d at (%d,%d) facing %d\n",
+               route->graphic,tick,poses[k].x,poses[k].z,poses[k].facing);
     }
-    /* The next step puts the mesh inside the central canvas. */
-    for(;tick<72;tick++)
+    if(!route->rejectTick)return 1;
+    /* The next step enters the central canvas or reaches zero depth. */
+    for(;tick<route->rejectTick;tick++)
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
     M11_GameView_Draw(s,frame,320,200);
-    return active->groupMapX==25 && active->groupMapY==16 &&
+    return active->groupMapX==route->rejectX && active->groupMapY==route->rejectZ &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
@@ -2833,20 +2870,7 @@ static int vexirk_door_walk(M11_GameViewState *s,uint8_t *frame,int light)
                           s->world.pc34ActiveGroupDirections[ai]!=0x0a)))return 0;
     }
     if(M11_GameView_GetDungeonPaletteIndex(s)!=5)return 0;
-    if(light){
-        /* Tiggy pays for Um Ful through the rune panel. */
-        int left=M11_DM1_MOUSE_MASK_LEFT;
-        uint8_t palette6[256][3];
-        int mana=s->world.party.champions[0].mana.current;
-        if(!pointer_click(s,frame,319,74,left) || !s->spellPanelOpen ||
-           (s->dm1SpellCasting.magicCasterIndex!=0 && !pointer_click(s,frame,235,43,left)) ||
-           s->dm1SpellCasting.magicCasterIndex!=0 || !pointer_click(s,frame,250,52,left) ||
-           !pointer_click(s,frame,278,52,left) || !pointer_click(s,frame,250,68,left) ||
-           s->world.party.champions[0].mana.current!=mana-9 ||
-           s->world.magic.magicalLightAmount!=33 || M11_GameView_GetDungeonPaletteIndex(s)!=3 ||
-           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(3,&s->world.dungeon->maps[8],palette6) ||
-           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
-    }
+    if(light && !vexirk_light(s,frame))return 0;
     return s->world.party.mapX==7 && s->world.party.mapY==16 && !s->world.party.direction;
 }
 
@@ -3828,7 +3852,16 @@ int main(void)
 #endif
             }
         }
-        if(!lateral_mummy_check(&view,archive,indexed,rgba))goto done;
+        static const LateralRoute routes[]={
+            {1,26,17,3,0x1005,10,613,82,
+             {{1,24,13,0,1},{2,24,14,3,0},{20,24,14,0,0},{52,25,15,2,1},{53,25,15,2,1}},
+             72,25,16},
+            {8,1,2,0,0x104a,14,627,49,{{1,0,1,0,-1}},2,0,2},
+            {8,2,4,3,0x104a,14,627,49,
+             {{1,0,1,0,1},{2,0,1,3,1},{52,0,0,0,1},{61,0,1,1,1},{62,0,1,1,1}},0,0,0}
+        };
+        for(unsigned n=0;n<sizeof(routes)/sizeof(routes[0]);n++)
+            if(!lateral_creature_check(&view,archive,indexed,rgba,&routes[n]))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

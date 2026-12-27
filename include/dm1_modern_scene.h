@@ -393,7 +393,8 @@ static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
     if(p->kind==DM1_MODERN_ITEM)
         return p->materialId==13 && p->sourceItemMesh && !p->sourceCreatureMesh;
     return p->kind==DM1_MODERN_CREATURE && p->materialId==6 &&
-        p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureType==10 &&
+        p->sourceCreatureMesh && !p->sourceItemMesh &&
+        (p->sourceCreatureType==10 || p->sourceCreatureType==14) &&
         p->sourceCreatureFacing<=3 && p->creatureAttack==0.0f;
 }
 
