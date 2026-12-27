@@ -85,6 +85,8 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Restore the short grey streaks on the Screamer’s bark in Modern DM1.
+
 - Restore the warm ridges and bright tail tip on the Magenta Worm
   in Modern DM1.
 

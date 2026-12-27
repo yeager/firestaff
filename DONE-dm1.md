@@ -217,6 +217,12 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Screamer bark streaks
+
+Short grey streaks follow the trunk and roots in both G603 and G604.
+Ten map 1 views and controlled front and attack views at (31,10)
+facing north retained the original ownership masks on CPU and OpenGL.
+
 ## Modern Magenta Worm ridges
 
 Warm bands follow the raised edges of the coil and the curled tail.

@@ -1281,7 +1281,16 @@ static float creature_contrast(const uint8_t *map,int size,float u,float v){
 static float screamer_detail(float u,float v,int bark,float strike,float *dx,float *dy,float *fleck){
  if(bark){
   float angle=u*6.28318530718f;
-  float ridge=angle*63.0f+1.9f*sinf(angle*9.0f+v*13.0f)+0.6f*sinf(angle*22.0f-v*24.0f);
+  float warp=sinf(angle*9.0f+v*13.0f);
+  float ridge=angle*63.0f+1.9f*warp+0.6f*sinf(angle*22.0f-v*24.0f);
+  /* G603/G604 retain 38/41 grey bark pixels (12). Stagger short
+   * streaks along the grain and repeat at the trunk seam. */
+  float x=u*34.0f+0.22f*warp;
+  float y=v*8.0f+0.5f*floorf(x);
+  float seed=(5.0f*floorf(x)+7.0f*floorf(y)+0.125f)/17.0f;
+  x-=floorf(x)+0.5f;y-=floorf(y)+0.5f;
+  if(seed-floorf(seed)<0.32f)
+   *fleck=fmaxf(0.0f,1.0f-13.0f*x*x-7.0f*y*y)*limit(5.0f-10.0f*fabsf(v-0.54f),0.0f,1.0f);
   /* The long split follows U around the trunk. Keep the smaller
    * colour harmonics out of the relief to limit distant shimmer. */
   *dx=0.32f*cosf(ridge);*dy=0.0f;
@@ -1584,6 +1593,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
                             mesh->vertices[mesh->indices[i]].material);
   int tree=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==6&&
            mesh->vertices[mesh->indices[i]].material!=3;
+  int bark=tree&&mesh->vertices[mesh->indices[i]].material==0;
   int scales=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&
              (p->sourceCreatureType==24||
               (p->sourceCreatureType==13&&
@@ -1737,8 +1747,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      else if(streaks)
       variation=trolin_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(tree)
-      variation=screamer_detail(u*0.125f,v*0.125f,
-                            mesh->vertices[mesh->indices[i]].material==0,p->creatureAttack,&dx,&dy,&fleck);
+      variation=screamer_detail(u*0.125f,v*0.125f,bark,p->creatureAttack,&dx,&dy,&fleck);
      else
       variation=creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,
                                   u*1.5f,v*1.5f)-1.0f;
@@ -1747,7 +1756,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain;
      if(fleck>0.0f){
       float mix=detailGain*fleck;
-      for(int k=0;k<3;k++)mat.baseColor[k]+=mix*((k?0.70f:0.0f)-mat.baseColor[k]);
+      for(int k=0;k<3;k++)mat.baseColor[k]+=mix*((bark?0.11f:(k?0.70f:0.0f))-mat.baseColor[k]);
      }
      mat.roughness=limit(mat.roughness-0.25f*gain,0.04f,1.0f);
      if(scaleFrame){

@@ -71,6 +71,11 @@ highlights inside them. Their radius nearly doubles on attack and
 their placement on the curved cap is inferred. The bark and collar
 use separate materials.
 
+G603 and G604 retain 38 and 41 grey pixels (12) respectively.
+Most lie along the trunk. Both renderers stagger short marks in the
+resting bark coordinates and fade them toward the root tips and
+collar. Their positions around the trunk are inferred.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)

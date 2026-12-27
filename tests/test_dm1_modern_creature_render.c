@@ -744,6 +744,23 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* G603 and G604 both have short grey streaks in the brown bark.
+ * Sample below the yellow collar and above the thin root tips. */
+static int screamer_bark(const float *pixels, const uint16_t *ids)
+{
+    unsigned grey=0;
+    for (int y=138; y<212; ++y)
+        for (int x=W/2-43; x<W/2+43; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            if (ids[i]==6 && c[0]>0.018f && c[1]>0.013f && c[2]>0.012f &&
+                c[0]<1.6f*c[2] && c[0]<2*c[1]) ++grey;
+        }
+    if (grey>=12) return 1;
+    fprintf(stderr, "Screamer grey bark pixels %u\n",grey);
+    return 0;
+}
+
 /* The upper 24 rows in G603/G604 contain 22 and 83 black pixels.
  * Compare only the crown above the yellow stalks in the D1 fixture. */
 static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
@@ -1039,7 +1056,12 @@ int main(void)
             unsigned span = creature_span(material);
             if (span < 230 || span > 340) return 1;
         }
-        /* G626 opens the jaw and exposes the broad red tongue. */
+        if (type == 6 && (view == 0 || view == 3)) {
+            if (!screamer_bark(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!screamer_bark(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
         if (type == 6 && view == 0) {
             idleSpots=screamer_spots(hdr,material);
 #ifdef DM1_CREATURE_RENDER_GL
@@ -1064,6 +1086,7 @@ int main(void)
             if (!skeleton_sockets(gpuHdr,gpuMaterial,view == 3)) return 1;
 #endif
         }
+        /* G626 opens the jaw and exposes the broad red tongue. */
         if (type == 13 && (view == 0 || view == 3)) {
             unsigned red = red_pixels(hdr, material);
             if (view == 3 && !couatl_strike(hdr, material)) return 1;
