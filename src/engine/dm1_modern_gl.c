@@ -458,12 +458,19 @@ static const char fragment_shader[]=
  " texture(meshDetailMap,vModelPosition.xz*12.0).rgb*w.y+\n"
  " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
  " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
- /* Use posed UVs for Demon hide, Oitu shell, Trolin skin, Screamer relief and Couatl scales.
+ /* Use posed UVs for skin, shells, bark and scales.
   * Match the primary slopes and secondary colour in screamer_detail. */
  " float surfaceVariation=0.0,fleck=0.0;\n"
  " if((tree||streaks||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  float dx,dy;\n"
- "  if(streaks&&vTint< -15.5){\n"
+ "  if(streaks&&vTint< -16.5){\n"
+ "   float angle=6.28318530718*vUv.x,fold=6.28318530718*vUv.y;\n"
+ "   float gather=(0.62+0.38*cos(fold))*min(1.0,vUv.y*0.25);\n"
+ "   float pleat=27.0*angle+1.6*sin(9.0*angle+fold);\n"
+ "   float lip=3.0*fold+0.55*sin(13.0*angle+fold);\n"
+ "   dx=0.21*gather*cos(pleat);dy=0.20*gather*cos(lip);\n"
+ "   surfaceVariation=gather*(0.19*sin(pleat)+0.23*sin(lip));\n"
+ "  }else if(streaks&&vTint< -15.5){\n"
  "   float a=6.28318530718*vUv.x,w=vUv.y,warp=2.0*a+11.0*w;\n"
  "   float ridge=13.0*a+1.4*sin(warp)+0.7*sin(31.0*w-a);\n"
  "   float fibre=2.0*ridge+0.8*sin(19.0*w+a);\n"
@@ -1836,10 +1843,11 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
    * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin,
-   * -15 Oitu shell and -16 Demon hide. */
+   * -15 Oitu shell, -16 Demon hide and -17 Magenta Worm hide. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
          p->sourceCreatureType==14&&point->material==0?-13.0f:
+         p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:
          p->sourceCreatureType==21&&point->material==0?-15.0f:
          p->sourceCreatureType==22&&point->material==0?-16.0f:

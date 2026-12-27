@@ -520,6 +520,10 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=0.5f+atan2f(rest->x,rest->z)/(2.0f*PI);
    p->v=1.5f*rest->y/BOB_SCALE;
+  }else if(t==15&&i<DM1_MODERN_WORM_HIDE_VERTICES){
+   /* Wrap once per ring. Each whole V unit starts a new fold. */
+   p->u=(i%DM1_MODERN_WORM_RING)/(float)DM1_MODERN_WORM_RING;
+   p->v=0.25f*(i/DM1_MODERN_WORM_RING);
   }else if(t==16&&p->material==0){
    /* Lock the mottled skin to the rest mesh as the limbs move.
     * The second coordinate follows height above the toes. */

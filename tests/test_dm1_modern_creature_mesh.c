@@ -426,6 +426,8 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<73*16){
      CHECK(p->material==0);
+     CHECK(p->u==(i%16)/16.0f&&p->v==(i/16)*0.25f);
+     CHECK(p->u==q->u&&p->v==q->v);
      if(fabsf(p->x)>0.84f&&p->y<0.92f)coil++;
      if(p->x>0.85f&&p->y>1.3f&&q->x<p->x-0.31f)tip++;
     }

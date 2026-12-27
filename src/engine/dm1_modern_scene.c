@@ -1183,6 +1183,18 @@ static float demon_detail(float u,float v,float *dx,float *dy){
  return 0.13f*sinf(ridge)+0.07f*sinf(fibre);
 }
 
+/* Gather the Magenta Worm's fine wrinkles inside each existing fold.
+ * Fade the pattern at the narrow tail to avoid pinching at the tip. */
+static float worm_detail(float u,float v,float *dx,float *dy){
+ float angle=6.28318530718f*u,fold=6.28318530718f*v;
+ float gather=(0.62f+0.38f*cosf(fold))*fminf(1.0f,v*0.25f);
+ float pleat=27.0f*angle+1.6f*sinf(9.0f*angle+fold);
+ float lip=3.0f*fold+0.55f*sinf(13.0f*angle+fold);
+ *dx=0.21f*gather*cosf(pleat);
+ *dy=0.20f*gather*cosf(lip);
+ return gather*(0.19f*sinf(pleat)+0.23f*sinf(lip));
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1324,6 +1336,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   float au=a->u,bu=b->u,cu=c->u;
   int streaks=!p->sourceItemMesh&&(p->sourceCreatureType==16||p->sourceCreatureType==21)&&
              mesh->vertices[mesh->indices[i]].material==0;
+  int worm=!p->sourceItemMesh&&p->sourceCreatureType==15&&
+           mesh->indices[i]<DM1_MODERN_WORM_HIDE_VERTICES;
   int demon=!p->sourceItemMesh&&p->sourceCreatureType==22&&
             mesh->vertices[mesh->indices[i]].material==0;
   if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
@@ -1352,7 +1366,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||demon||streaks||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||worm||demon||streaks||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1427,7 +1441,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(tree||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||worm||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1458,11 +1472,13 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       unit(normal);
      }
     }
-    if((scales||tree||demon||streaks)&&distance<3.8f){
+    if((scales||tree||worm||demon||streaks)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
      float variation;
-     if(demon)
+     if(worm)
+      variation=worm_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(demon)
       variation=demon_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(streaks&&p->sourceCreatureType==21)
       variation=oitu_detail(u*0.125f,v*0.125f,&dx,&dy);

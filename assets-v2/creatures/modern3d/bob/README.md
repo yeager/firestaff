@@ -118,7 +118,10 @@ view G632 shows the full length at 112×43. The front and rear views
 are 64×59, and the attack is 64×67.
 
 Keep the hide first in the scene. The native material uses its 73 rings
-of 16 points to shade each crease and leading edge. The russet belly
+of 16 points to shade each crease and leading edge. The texture wraps
+once around each ring and advances one unit per four rings. The fine
+wrinkles inside the folds are inferred and fade toward the narrow tip.
+The lip shares the hide material but keeps its own surface. The russet belly
 and magenta hide follow the study's palette. Bob verifies 49 closed
 components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
 coil and motion between the four views are inferred. Some inner teeth

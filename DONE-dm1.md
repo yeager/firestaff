@@ -12288,3 +12288,16 @@ The original PC34 map 12 G658 (18,5,E) and G909 (17,5,E) probes
 retained byte-identical ownership masks for the paired Demons on
 CPU and OpenGL. The two views kept 6,266 and 2,712 creature pixels
 respectively and preserved 206 and 374 floor ornament pixels.
+
+## Modern DM1 Magenta Worm folds
+
+Bob reproduced the 2,814 rest positions and motion deltas. The mesh
+and both 27-creature render tests passed, including the 73 ring
+coordinates and surface normals at rest and during the G634 strike.
+
+The original map 3 group 0x101f retained byte-identical ownership
+masks in the G631 front (16,20,S) and G632 side (15,21,E) views on
+CPU and OpenGL, with 4,313 and 4,351 owner pixels respectively.
+Five other adjacent views of 0x101e and 0x101f did not admit Modern
+creature rendering before or after this change. The strike was
+checked in the render scene.

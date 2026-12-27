@@ -299,12 +299,11 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&
-        !p->sourceItemMesh && point->material == 0 && index < 73u*16u) {
-        /* The first Bob tube has 18 annuli, four rings each plus the
-         * end cap. Carry the study's dark seam and rose leading edge
+        !p->sourceItemMesh && point->material == 0 && index < DM1_MODERN_WORM_HIDE_VERTICES) {
+        /* Carry the study's dark seam and rose leading edge
          * with each ring as the coil moves. The belly shades to russet. */
         static const float fold[] = {0.38f, 1.18f, 1.0f, 0.79f};
-        float gain = fold[(index/16u)%4u];
+        float gain = fold[(index/DM1_MODERN_WORM_RING)%4u];
         float belly = fmaxf(0.0f, -point->ny);
         belly *= belly;
         mat.baseColor[0] *= gain;

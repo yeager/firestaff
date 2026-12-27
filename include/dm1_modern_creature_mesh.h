@@ -7,6 +7,11 @@
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
 
+/* G631–634. The first Bob tube has 18 annuli, four rings each plus
+ * the end ring. The lip shares the material but has its own surface. */
+#define DM1_MODERN_WORM_RING 16u
+#define DM1_MODERN_WORM_HIDE_VERTICES (73u * DM1_MODERN_WORM_RING)
+
 typedef struct DM1ModernCreatureVertex {
     float x,y,z,nx,ny,nz,u,v,roughness;
     uint8_t material;

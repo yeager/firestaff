@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the Magenta Worm fine wrinkles that follow its folds as it coils
+  and strikes in Modern DM1.
+
 - Add fine muscle lines to the Demon's ochre hide in Modern DM1.
   They follow the bend of its arms as it attacks.
 
