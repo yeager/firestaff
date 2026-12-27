@@ -9466,6 +9466,36 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_modern_gl_original
+                probes/firestaff_csb_v22_gl_runtime_probe.c
+                src/csb/csb_v1_boot.c)
+            target_link_libraries(test_csb_v22_modern_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
+            target_compile_options(test_csb_v22_modern_gl_original PRIVATE
+                -ffunction-sections -fdata-sections)
+            target_link_options(test_csb_v22_modern_gl_original PRIVATE
+                -Wl,--gc-sections)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_data_dir CDATA)
+                else()
+                    set(_data_dir CJDATA)
+                endif()
+                set(_media "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso")
+                add_test(NAME csb_v22_modern_gl_original_${_edition}
+                    COMMAND test_csb_v22_modern_gl_original
+                    "${_media}/${_data_dir}/DUNGEON.DAT"
+                    "${_media}/${_data_dir}/GRAPHICS.DAT"
+                    "${_media}/CHTW${_edition}.EXP")
+                add_test(NAME csb_v22_planar_gl_original_${_edition}
+                    COMMAND test_csb_v22_modern_gl_original
+                    "${_media}/${_data_dir}/DUNGEON.DAT"
+                    "${_media}/${_data_dir}/GRAPHICS.DAT"
+                    "${_media}/CHTW${_edition}.EXP" --check-planar-reflection)
+                set_tests_properties(csb_v22_modern_gl_original_${_edition}
+                    csb_v22_planar_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
             add_executable(test_csb_v22_armour_pbr_gl_original
                 tests/test_csb_v22_armour_pbr_gl_original.c)
             target_link_libraries(test_csb_v22_armour_pbr_gl_original PRIVATE

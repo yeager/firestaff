@@ -12310,3 +12310,11 @@ failed on the previous circular-torus approximation. Original-media
 floor-object checks passed for the amulet subtypes. This establishes
 normal orientation and source aspect selection, with no original 3D
 reference or dedicated visual comparison of the amulet.
+
+## CSB Modern registered original-media GL checks
+
+The Linux OpenGL test build now registers the full Modern and focused
+planar probes for F31E and F31J. Missing media or an unavailable GL
+context returns skip 77. Four tests passed on the desktop GPU and Mesa
+software rendering. An explicit missing-file invocation returned 77.
+These tests use controlled scenes and do not establish live parity.

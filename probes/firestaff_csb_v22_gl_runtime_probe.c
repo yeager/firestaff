@@ -636,11 +636,17 @@ int main(int argc, char **argv)
                        strcmp(argv[4], "--bench-bridge") == 0;
     int bench_palette = argc == 5 &&
                         strcmp(argv[4], "--bench-palette") == 0;
-    int ok = 0;
+    int ok = 0, skipped = 0;
     if (argc < 4 || argc > 13) {
         fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --check-live-scale]\n",
               stderr);
         return 2;
+    }
+    /* Missing local media is a CTest skip, never a parity pass. */
+    for (int i = 1; i <= 3; ++i) {
+        FILE *media = fopen(argv[i], "rb");
+        if (!media) return 77;
+        fclose(media);
     }
     memset(&dungeon, 0, sizeof(dungeon));
     graphics = read_bounded(argv[2], &graphics_size);
@@ -679,14 +685,16 @@ int main(int argc, char **argv)
     runtime->party_dir = 3;
     if (!build_packet(runtime, material, &packet, &quads) || quads != 79)
         goto cleanup;
-    if (!SDL_Init(SDL_INIT_VIDEO)) goto cleanup;
+    if (!SDL_Init(SDL_INIT_VIDEO)) { skipped = 1; goto cleanup; }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                         SDL_GL_CONTEXT_PROFILE_CORE);
     window = SDL_CreateWindow("CSB V2.2 runtime GL probe", WIDTH, HEIGHT,
                               SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
-    if (!window || !(context = SDL_GL_CreateContext(window))) goto cleanup;
+    if (!window || !(context = SDL_GL_CreateContext(window))) {
+        skipped = 1; goto cleanup;
+    }
     if (!csb_v22_gl_renderer_create(
             &renderer, WIDTH, HEIGHT, material->albedo_rgba,
             sizeof(material->albedo_rgba), material->detail_rgba,
@@ -8825,5 +8833,5 @@ cleanup:
     free(first); free(second); free(saved); free(profile); free(runtime);
     free(mummy_mesh); free(actor_packet); free(group_packets);
     free(graphics); free(executable);
-    return ok ? 0 : 1;
+    return skipped ? 77 : ok ? 0 : 1;
 }
