@@ -2163,6 +2163,8 @@ int dm2_v1_runtime_last_creature_movement_receipt(
 size_t dm2_v1_runtime_creature_movement_receipts_since(
     uint64_t *inout_sequence, DM2_V1_RuntimeCreatureMovementReceipt *out,
     size_t capacity, uint64_t *out_dropped);
+/* Read-only owner receipt for savegames1.b_03 (Mana Gain). */
+int dm2_v1_runtime_get_source_mana_gain(uint8_t *out_value);
 /* Read-only owner receipt for savegames1.b_04 (Aura of Speed). */
 int dm2_v1_runtime_get_source_aura_of_speed(uint8_t *out_value);
 /* Read the Towns source savegames1.b_02 count used by live 0x47 timers. */

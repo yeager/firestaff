@@ -17095,6 +17095,11 @@ void dm2_v1_runtime_tick(void) {
             rt->source_movement.move_event--;
     }
 
+    /* SKULLWIN/startend.cpp:884-889 consumes the global MANA_GAIN
+     * byte once per source update. Creature AI also reads this byte. */
+    if (rt->source_aura_of_speed_valid && rt->source_savegames1[3] != 0u)
+        --rt->source_savegames1[3];
+
     /* SKULLWIN/startend.cpp consumes one savegames1.b_04 unit per source
      * update.  Keep this separate from the timer heap: Aura of Speed is a
      * global source byte, not a hero enchantment timer. */
@@ -32240,6 +32245,13 @@ size_t dm2_v1_runtime_creature_movement_receipts_since(
     return count;
 }
 
+int dm2_v1_runtime_get_source_mana_gain(uint8_t *out_value) {
+    if (!out_value || !g_dm2_runtime.source_aura_of_speed_valid)
+        return 0;
+    *out_value = g_dm2_runtime.source_savegames1[3];
+    return 1;
+}
+
 int dm2_v1_runtime_get_source_aura_of_speed(uint8_t *out_value) {
     if (!out_value || !g_dm2_runtime.source_aura_of_speed_valid)
         return 0;
@@ -35503,6 +35515,26 @@ int dm2_v1_runtime_engage_command(
             dm2_runtime_copy_source_hero_to_snapshot(
                 &rt->session_snapshot, request->hero_index, hero);
     }
+    /* SKULLWIN/c_engage.cpp:390-396 adds CMDSTR field 5 to
+     * savegames1.b_03, capped at 200. This is a global AI timer, not
+     * champion MP. The savegames1 validity is shared with b_04. */
+    if (result && receipt->mana_gained) {
+        uint16_t bits;
+        int32_t next;
+        if (!rt->source_aura_of_speed_valid) {
+            receipt->success = 0;
+            receipt->fail_closed = 1;
+            receipt->hand_cooldown_delay = 0;
+            receipt->stamina_cost = 0;
+            receipt->skill_exp_gained = 0;
+            return 0;
+        }
+        bits = (uint16_t)((uint16_t)rt->source_savegames1[3] +
+                          (uint16_t)patched.cmd.delay);
+        next = bits <= INT16_MAX ? (int32_t)bits : (int32_t)bits - 65536;
+        if (next > 200) next = 200;
+        rt->source_savegames1[3] = (uint8_t)next;
+    }
     /* SKWINSPX/src/v5/skengage.cpp:344-354 adds max(32, delay)
      * to savegames1.b_04, saturating at 255. This is the same global
      * consumed by movement and the direct Aura of Speed spell. */
@@ -35658,6 +35690,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 8 &&
          /* CMDSTR action 9 dispatches source case 8, Aura of Speed. */
          request.cmd.action_id != 9 &&
+         request.cmd.action_id != 11 && /* MANA_GAIN, source case 10 */
          request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
           * PROCEED_LIGHT. The runtime adapter binds the light transaction
@@ -35684,7 +35717,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 8 && request.cmd.action_id != 9 &&
-         request.cmd.action_id != 36)) {
+         request.cmd.action_id != 11 && request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -35944,9 +35977,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             hero->heroflag = (int16_t)signed_flag;
         }
     }
-    /* SKW_ENGAGE_COMMAND M_exit awards the command's skill XP after
+    /* SKULLWIN/c_engage.cpp:839-854 awards command skill XP after
      * stamina. HEAL_SELF replaces field 9 with its per-chunk XP. */
-    if (!repeated && request.cmd.action_id == 36 &&
+    if (!repeated && (request.cmd.action_id == 11 ||
+                      request.cmd.action_id == 36) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
         if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,
                 receipt->skill_exp_gained, &dm2_runtime_adjust_skills_callbacks,

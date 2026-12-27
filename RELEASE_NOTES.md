@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Enable the DM2 Mana Gain command and its source timer.
+
 - Implement DM2 self-healing with skill-sized healing and mana consumption.
 
 - Add opt-in depth-tested world-space DM2 door leaves. Set

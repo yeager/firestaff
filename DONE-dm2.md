@@ -5069,3 +5069,14 @@ Focused command unit tests and the local DOS saved-session runtime test
 pass. The latter seeds a wound and directly invokes the runtime command,
 checking HP, mana and the hero update flag. Natural hand selection and
 live skill XP awards remain unverified.
+
+## MANA_GAIN command
+
+The hand dispatcher now admits source action 11. The runtime updates
+savegames1.b_03 using the command delay, caps it at 200, and consumes
+one unit per source tick, following SKULLWIN/c_engage.cpp:390-396 and
+startend.cpp:884-889. This byte influences creature AI.
+
+The local DOS saved-session test passes for increment, saturation and
+tick decay using a constructed command. Natural hand selection, skill
+XP and the full creature response remain unverified.
