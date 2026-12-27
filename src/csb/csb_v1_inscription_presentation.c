@@ -295,7 +295,9 @@ static int f31j_ascii_substring(const uint8_t *text, size_t size, size_t *at,
                 i = space;
                 width = space_width;
             }
-            if (i == start) return 0;
+            /* A leading space is a valid zero-width F0646 break.
+             * Consume it so the next inscription line can be drawn. */
+            if (i == start && space == (size_t)-1) return 0;
             memcpy(row, text + start, i - start);
             row[i - start] = 0u;
             r->output_size = i - start; r->pixel_width = width;

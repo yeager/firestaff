@@ -4336,3 +4336,7 @@ encounters. Door cutouts still use hard source coverage. Actor
 floor shadows use bounded ellipsoids, including elevated bodies. Review
 their silhouettes and flight in natural encounters. Actor shadows on
 walls and physically sampled area-light visibility remain open.
+## CSB F31J inscription framebuffer
+
+Verify a naturally displayed leading-space wrap against Tsugaru.
+The source-backed raster regression uses a synthetic narrow plaque.

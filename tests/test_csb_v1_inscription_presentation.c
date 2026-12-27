@@ -1,9 +1,11 @@
 #include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures;
@@ -246,6 +248,18 @@ static void test_f31j_egb_inscription(void)
             pixels[36 * 64 + 23] == 2 &&
             pixels[46 * 64 + 23] == 2,
             "F31J F0646 splits unbroken ASCII at the last fitting glyph");
+    }
+    {
+        uint8_t font[768] = {0};
+        const uint8_t leading_space[] = " ABCDEFGHI";
+        font['A'] = font['D'] = 0x10u;
+        memset(pixels, 7, sizeof(pixels));
+        check(csb_v1_f31j_inscription_raster(leading_space, sizeof(leading_space),
+            19, x, y, NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
+            pixels[16 * 64 + 29] == 7 &&
+            pixels[36 * 64 + 23] == 2 &&
+            pixels[46 * 64 + 23] == 2,
+            "F31J F0646 consumes a leading space as an empty wrapped line");
     }
     {
         /* F31J F0952 uses EGB for EA A1. P31J's embedded G2216
@@ -560,8 +574,55 @@ static void test_f0379_rest_center(void)
           "F0379 rejects truncated layout");
 }
 
+static void test_f31j_wrapping_with_original_font(void)
+{
+    const char *root = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
+    const char *home = getenv("HOME");
+    char path[4096];
+    FILE *file;
+    uint8_t font[768], *graphics;
+    uint8_t actual[64 * 64], expected[64 * 64];
+    const uint8_t wrapped[] = " ABCDEF", plain[] = "ABCDEF";
+    const int x[4] = {32, 32, 32, 32};
+    const int y[4] = {20, 40, 60, 80}, shifted[4] = {40, 60, 80, 100};
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    long length;
+    if (root && *root)
+        snprintf(path, sizeof(path), "%s/CJDATA/GRAPHICS.DAT", root);
+    else if (home)
+        snprintf(path, sizeof(path), "%s/.firestaff/data/csb/fmtowns_iso/CJDATA/GRAPHICS.DAT", home);
+    else return;
+    file = fopen(path, "rb");
+    if (!file) { puts("SKIP: original F31J graphics unavailable"); return; }
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) <= 0 ||
+        fseek(file, 0, SEEK_SET)) {
+        fclose(file); check(0, "F31J original graphics length"); return;
+    }
+    graphics = malloc((size_t)length);
+    if (!graphics) { fclose(file); check(0, "F31J graphics allocation"); return; }
+    if (fread(graphics, 1, (size_t)length, file) != (size_t)length) {
+        fclose(file); free(graphics); check(0, "F31J graphics read"); return;
+    }
+    fclose(file);
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(graphics, (size_t)length,
+            695u, font, sizeof(font), &receipt) || !receipt.valid ||
+            receipt.stream_byte_count != sizeof(font)) {
+        free(graphics); check(0, "F31J original M653 font"); return;
+    }
+    free(graphics);
+    memset(actual, 7, sizeof(actual));
+    memset(expected, 7, sizeof(expected));
+    check(csb_v1_f31j_inscription_raster(wrapped, sizeof(wrapped), 19,
+              x, y, NULL, NULL, font, sizeof(font), actual, 64u, 64, 64) &&
+          csb_v1_f31j_inscription_raster(plain, sizeof(plain), 19,
+              x, shifted, NULL, NULL, font, sizeof(font), expected, 64u, 64, 64) &&
+          !memcmp(actual, expected, sizeof(actual)),
+          "F31J leading-space wrap preserves original M653 glyph pixels on subsequent rows");
+}
+
 int main(void)
 {
+    test_f31j_wrapping_with_original_font();
     {
         /* Minimal C696 records for F31 C017, including a clipped parent. */
         unsigned char layout[44] = {0};

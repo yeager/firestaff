@@ -11847,3 +11847,10 @@ It verifies rejection of a nearer wall. The probe
 passed on the native driver and Mesa; the previous renderer failed
 the new case. This does not establish matched original-frame parity or
 exact source RNG cadence.
+## CSB F31J inscription wrapping
+
+F0646 now consumes a leading space as a zero-width line and continues
+with the following inscription lines. The focused test uses the original
+F31J M653 font and a synthetic narrow plaque. Both new checks fail on
+the previous raster. A matching shipped plaque and emulator framebuffer
+comparison remain unverified. See [the evidence](docs/csb/f31j-inscription-wrap.md).
