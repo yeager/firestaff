@@ -13544,3 +13544,16 @@ Controlled F31E/J GPU tests selected all three alcove variants and the
 fountain through explicit source sensors. CPU and shared output matched.
 The source projection tests passed. Natural alcove contents and fountain
 interaction remain open.
+
+## CSB F31E upper-prison emulator comparison
+
+Tsugaru was driven from the lower prison through actual mouse input to
+level 0 positions (11,6) east, (11,3) north, (16,3) east and (16,1) north.
+The RAM pose was read at each checkpoint. The authenticated source viewport
+probe was then placed at the same pose without advancing the game clock.
+
+The F31E comparison reported 0 of 30,464 different viewport pixels and
+zero nonuniform scaled blocks at all four checkpoints. The comparison covers
+the native indexed viewport against the emulator screenshot. It does not
+verify HUD pixels, arbitrary timing, or the Modern 3D image. Captures and
+memory dumps remain local and are excluded from Git.
