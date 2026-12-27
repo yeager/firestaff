@@ -2917,20 +2917,57 @@ int main(void)
             if(!same)goto done;
         }
     }
+    /* The three weapons retain their indexed artwork. G561, drawn
+     * third, is a floor key partially covered by the final weapon. */
+    view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
+    view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        static const int graphics[]={515,516,561,534};
+        static uint8_t sprite[224*136*4];
+        uint64_t creatures=0,items=UINT64_MAX;
+        unsigned seen[4]={0},changed=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items) || creatures || items!=4u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
+#endif
+        for(unsigned i=0;i<4;i++){
+            M11_Dm1FloorItemHostPresentationReceipt r;
+            unsigned w,h;
+            if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,i,&r,sprite,
+                   sizeof(sprite),&w,&h) || r.graphicsId!=graphics[i] ||
+               (i==2 ? r.sourceThing!=0x2814 : THING_GET_TYPE(r.sourceThing)!=THING_TYPE_WEAPON))
+                goto done;
+        }
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            unsigned writer=itemWriters[y*224+x];
+            if(!writer)continue;
+            if(writer>4 || owner[y*224+x])goto done;
+            seen[writer-1]++;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                const uint8_t *pixel=rgba+(((y+33)*4+j)*M11_DM1_PROGRESSIVE_WIDTH+x*4+i)*4;
+                if(!memcmp(pixel,palette[expected_source(indexed,owner,x,y,i/2,j/2)],3))continue;
+                if(writer!=3)goto done;
+                changed++;
+            }
+        }
+        printf("PC34 weapons G515=%u G516=%u G534=%u protected, G561=%u changed=%u\n",
+               seen[0],seen[1],seen[3],seen[2],changed);
+        if(seen[0]!=33 || seen[1]!=38 || seen[2]!=6 || seen[3]!=165 || !changed)goto done;
+    }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register_present(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&adapter);
 #endif
-    /* Weapons remain source pixels even if their source identity is valid. */
-    view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
-    view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;
-    M11_GameView_Draw(&view,indexed,320,200);
-    {
-        uint64_t creatures=0,items=UINT64_MAX;
-        if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-             &creatures,&items) || items) goto done;
-    }
     if(!inventory_check(&view,indexed,rgba)||!chest_check(&view,indexed,rgba))goto done;
     /* Start afresh after the controlled inventory tests above. */
     M11_GameView_Shutdown(&view);
