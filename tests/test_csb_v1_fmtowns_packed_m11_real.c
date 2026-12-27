@@ -1203,13 +1203,24 @@ int main(int argc, char **argv)
     puts("PASS: packed CSB FM Towns M11 starts from original ZIP");
     /* Exercise the original GAME/Enter path before inspecting inventory.
      * MINI.DAT supplies the champion and dungeon; do not fabricate a party. */
-    for (int tick = 0; tick < 700; ++tick)
+    /* SWITCHTW is reached after the original animation and its VBlank
+     * wait. Dispatch the native left-button mask only when Game is live. */
+    for (int tick = 0; tick < 12000 && !view.csbFmtownsSwitchBound; ++tick)
         (void)M11_GameView_AdvanceIdleTick(&view);
-    (void)M11_GameView_HandlePointer(&view, 52, 110, 1);
-    for (int tick = 0; tick < 10; ++tick)
+    for (int tick = 0; tick < 80 && view.csbFmtownsSwitchVblanksRemaining; ++tick)
         (void)M11_GameView_AdvanceIdleTick(&view);
-    (void)M11_GameView_HandlePointer(&view, 250, 50, 1);
-    for (int tick = 0; tick < 240; ++tick)
+    if (!view.csbFmtownsSwitchBound || view.csbFmtownsSwitchVblanksRemaining ||
+        M11_GameView_HandlePointerButton(&view, 52, 110,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !view.csbState.startup_entrance_active ||
+        M11_GameView_HandlePointerButton(&view, 250, 50,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !view.csbState.startup_entrance_opening_active) {
+        fputs("FAIL: original F31 SWITCHTW/Game/Enter handoff\n", stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    for (int tick = 0; tick < 240 && view.csbState.startup_entrance_active; ++tick)
         (void)M11_GameView_AdvanceIdleTick(&view);
     if (profile->runtime.champion_count != 1 ||
         !profile->runtime.dungeon_handle) {

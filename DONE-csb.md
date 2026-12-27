@@ -11659,3 +11659,12 @@ The broader packed M11 test stopped at GAME/Enter inventory world
 loading on this host. The same failure occurred with the previous
 boot implementation. The focused wall test does not establish that
 the complete startup-to-inventory route works.
+
+## CSB FM Towns startup test handoff
+
+The packed M11 test now waits for SWITCHTW and its source VBlank delay
+before clicking Game and Enter with the native left-button mask. The
+previous fixed delay could click before the source menu was live.
+The English and Japanese packed tests now pass through the original
+MINI.DAT party and inventory world. This resolves the test-harness
+failure recorded above. It does not establish a complete playthrough.

@@ -4285,6 +4285,5 @@ graphics 468–473, including their diagonal pose and reflected views.
 ## CSB standalone FM Towns route coverage
 
 Compare additional source-confirmed Tsugaru poses on F31J and later
-maps. Investigate the existing packed M11 GAME/Enter inventory-world
-failure on the local host. The focused wall-geometry test passes
-independently of that route.
+maps. The focused wall-geometry test passes independently of the
+packed M11 startup route.
