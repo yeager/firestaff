@@ -182,6 +182,7 @@ static int checkUnion,unionPass;
 static const uint8_t *checkOrnament,*checkGreaves,*checkFlight;
 static uint8_t flightPage[64*16*4*4*4];
 static int flightWidth;
+static const M11_Dm1FloorItemHostPresentationReceipt *checkSandals;
 static int ornamentCreatures,greavesVerified;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
@@ -246,7 +247,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament || checkGreaves || checkFlight){
+    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkSandals){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -256,6 +257,28 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         for(int i=0;i<frame->width*frame->height;i++){
             creaturePixels+=ids[i]==6u;
             itemPixels+=ids[i]==13u;
+        }
+        if(checkSandals){
+            const Dm1ModernPrimitive *p=scene->primitives;
+            const M11_Dm1FloorItemHostPresentationReceipt *r=checkSandals;
+            int x=r->destinationX,y=r->destinationY;
+            if(creatures || items!=1 || observedArmourSubtype!=3 ||
+               p->sourceMaskX!=(x<0?0:x) || p->sourceMaskY!=y ||
+               p->sprite.width!=r->destinationW+(x<0?x:0) ||
+               !scene->sourceSurfaceOwner || !frame->materialId ||
+               !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
+            unsigned gpu=0,different=0;
+            for(int i=0;i<896*544;i++)if(ids[i]==13 || frame->materialId[i]==13){
+                different+=ids[i]!=frame->materialId[i];
+                int sx=(i%896)/4,sy=(i/896)/4+33;
+                gpu+=frame->materialId[i]==13;
+                if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=2 ||
+                   sx<x-6 || sx>=x+r->destinationW+6 ||
+                   sy<y-4 || sy>=y+r->destinationH+4)return 0;
+            }
+            unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
+            /* Allow isolated rasterization edge ties on other drivers. */
+            return itemPixels>=minimum && gpu>=minimum && different<=8;
         }
         if(checkGreaves || checkFlight){
             const uint8_t *writers=checkFlight?checkFlight:checkGreaves;
@@ -1690,6 +1713,84 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
         (void)M11_GameView_HandleInput(s,moves[*keys-'1']);
         for(int i=0;i<5;i++)M11_GameView_AdvanceIdleTick(s);
     }
+}
+
+/* The six observed PC34 sandal poses include a left-clipped F0791
+ * bitmap. Check every original floor index, even where an opaque
+ * sandal pixel and its background share the same palette colour. */
+static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                       const uint8_t *empty,int expected,int changed,int x,int y)
+{
+    static uint8_t writers[224*136],under[224*136],indices[224*136];
+    M11_Dm1FloorItemHostPresentationReceipt r;
+    uint64_t creatures=0,items=0;
+    int count=0,delta=0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    if(!r.valid || r.graphicsId!=554 || (r.sourceThing&0x3fff)!=0x1828 ||
+       r.destinationX!=x || r.destinationY!=y || M11_GameView_GetDm1FloorItemDrawCount()!=1 ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers)) ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(s,under,sizeof(under)) ||
+       !M11_GameView_RestoreDm1ModernItemBackground(s,1,under,indices,sizeof(under)))return 0;
+    for(int i=0;i<224*136;i++)if(writers[i]){
+        int at=(i/224+33)*320+i%224;
+        if(writers[i]!=1 || under[i]!=2 || indices[i]!=empty[at])return 0;
+        delta+=indexed[at]!=empty[at];
+        count++;
+    }
+    if(count!=expected || delta!=changed)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+    checkSandals=&r;
+#endif
+    if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items) ||
+       creatures || items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    checkSandals=NULL;
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    if(x>=0)return 1;
+    struct DungeonArmour_Compat *pair=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
+    if(pair->type!=3)return 0;
+    pair->type=4;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
+    pair->type=3;
+    return ok && !creatures && !items;
+}
+
+static int sandals_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t empty[6][320*200];
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,indexed,112,83,left)||s->candidateMirrorOrdinal!=5||
+       !pointer_click(s,indexed,130,115,left)||s->world.party.championCount!=1)return 0;
+    torch_walk(s,"66");
+    if(!pointer_click(s,indexed,54,14,left)||!pointer_click(s,indexed,42,127,left)||
+       !pointer_click(s,indexed,54,14,left)||!s->leaderHandObjectPresent)return 0;
+    M11_GameView_HandlePointerMove(s,225,32);
+    torch_walk(s,"3");M11_GameView_Draw(s,empty[1],320,200);
+    torch_walk(s,"1");M11_GameView_Draw(s,empty[0],320,200);
+    if(!pointer_click(s,indexed,120,133,left) ||
+       !sandal_view(s,indexed,rgba,empty[0],217,217,133,133))return 0;
+    torch_walk(s,"3");
+    if(!sandal_view(s,indexed,rgba,empty[1],155,155,-12,132))return 0;
+    torch_walk(s,"1");
+    if(!pointer_click(s,indexed,151,139,left)||!s->leaderHandObjectPresent)return 0;
+    M11_GameView_HandlePointerMove(s,225,32);
+    M11_GameView_Draw(s,empty[4],320,200);
+    torch_walk(s,"5");M11_GameView_Draw(s,empty[3],320,200);
+    torch_walk(s,"1");M11_GameView_Draw(s,empty[5],320,200);
+    torch_walk(s,"35");M11_GameView_Draw(s,empty[2],320,200);
+    if(!pointer_click(s,indexed,78,157,left) ||
+       !sandal_view(s,indexed,rgba,empty[2],317,317,46,148))return 0;
+    torch_walk(s,"2");
+    if(!sandal_view(s,indexed,rgba,empty[3],127,127,69,121))return 0;
+    torch_walk(s,"2");
+    if(!sandal_view(s,indexed,rgba,empty[4],62,59,85,104))return 0;
+    torch_walk(s,"51");
+    return sandal_view(s,indexed,rgba,empty[5],127,127,186,121);
 }
 
 /* F0115:5896-5900 writes the thrown shirt before any nearer wall.
@@ -6643,6 +6744,10 @@ int main(void)
         dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
+    if(!sandals_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
     for(int route=0;route<3;route++){
         if(!shirt_check(&view,indexed,rgba,route))goto done;
         M11_GameView_Shutdown(&view);

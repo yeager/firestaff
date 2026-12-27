@@ -1717,6 +1717,68 @@ static int progressive_greaves_wall(const M11_GameViewState *view,
     return 1;
 }
 
+/* A mirror's equipment can veto the whole corridor. A single local
+ * draw remains eligible only where the complete footprint, including
+ * mesh overhang, restores to G78. F0791:3423 clips to the viewport. */
+static int progressive_bare_item_floor(const M11_GameViewState *view,
+    const M11_Dm1FloorItemHostPresentationReceipt *r,int padY)
+{
+    static uint8_t under[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
+    int left=r->destinationX<6?0:r->destinationX-6;
+    int right=r->destinationX+r->destinationW+6;
+    int top=r->destinationY-VIEW_Y-padY,bottom=top+r->destinationH+2*padY;
+    if(right>SOURCE_W || top<0 || bottom>SOURCE_H ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(view,under,sizeof(under)) ||
+       !M11_GameView_RestoreDm1ModernItemBackground(view,1,under,indices,sizeof(under)))return 0;
+    for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)
+        if(under[y*SOURCE_W+x]!=2u)return 0;
+    return 1;
+}
+
+/* DUNVIEW.C F0115:4923,5004-5039,5109. The six reviewed G554 views
+ * in the Hall include the first 12 columns clipped by F0791 in D1L. */
+static int progressive_sandal_drop(const M11_GameViewState *view)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    unsigned type,subtype;
+    if(!progressive_single_item() || view->world.lifecycle.status.thievesEyeCount ||
+       M11_GameView_GetDm1ProjectileDrawCount() || M11_GameView_GetDm1ProjectileDrawOverflow())
+        return 0;
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    if(!r.valid || !r.floorItemLane || r.sourceZone!=2500 || r.sourceMirrored ||
+       r.graphicsId!=554 || r.assetWidth!=44 || r.assetHeight!=16 ||
+       r.sourceMapIndex!=view->world.party.mapIndex ||
+       !dm1_modern_item_identity(view->world.things,r.sourceThing,554,&type,&subtype) ||
+       type!=THING_TYPE_ARMOUR || subtype!=3u)return 0;
+    int direction=view->world.party.direction&3;
+    int x=r.sourceMapX-view->world.party.mapX,y=r.sourceMapY-view->world.party.mapY;
+    int depth=x*dx[direction]+y*dy[direction],side=y*dx[direction]-x*dy[direction];
+    int cell=(r.sourceCell+4-direction)&3;
+    int reviewed=(depth==0 && side==0 && cell==0) ||
+        (depth==1 && cell==2 && (side==-1 || side==0)) ||
+        (depth==1 && cell==0 && (side==0 || side==1)) ||
+        (depth==2 && side==0 && cell==0);
+    int zx,zy,sx,sy;
+    if(!reviewed || (r.sourceCell&1) ||
+       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(depth,side) ||
+       !dm1_viewport_3d_c2500_object_raw_zone_point(r.sourceZoneRow,cell,&zx,&zy))return 0;
+    int index=depth?2*depth-1-(cell>>1):-1;
+    int scale=depth?dm1_viewport_3d_object_source_scale_units(index):32;
+    if(r.sourceScaleIndex!=index || r.sourceScaleUnits!=scale ||
+       r.sourcePaletteIndex!=(index+1)/2 ||
+       r.destinationW!=((44*scale+(scale>>1))>>5) ||
+       r.destinationH!=((16*scale+(scale>>1))>>5))return 0;
+    /* F0115:4826-4837,5075-5090 starts even cells at pile zero.
+     * COORD.C F0635:2355-2357 rounds the half-width up. */
+    dm1_viewport_3d_object_pile_shift_indices(0,&sx,&sy);
+    zx+=dm1_viewport_3d_object_source_shift_value(r.sourcePaletteIndex,sx);
+    zy+=dm1_viewport_3d_object_source_shift_value(r.sourcePaletteIndex,sy);
+    return r.destinationX==zx-((r.destinationW+1)>>1) &&
+           r.destinationY==VIEW_Y+zy+1-r.destinationH &&
+           progressive_bare_item_floor(view,&r,4);
+}
+
 /* F0127:8294, F0115:5109. A lone folded garment on the near floor can
  * be resolved locally even with equipment behind a mirror wall.
  * Require the entire draw rectangle and a margin for the cuff
@@ -1740,13 +1802,7 @@ static int progressive_garment_drop(const M11_GameViewState *view)
        r.destinationX!=(cell?128:36) ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
        type!=THING_TYPE_ARMOUR || subtype!=(r.graphicsId==523?10u:17u))return 0;
-    static uint8_t under[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
-    if(!M11_GameView_CopyDm1ModernProgressiveOwnership(view,under,sizeof(under)) ||
-       !M11_GameView_RestoreDm1ModernItemBackground(view,1,under,indices,sizeof(under)))return 0;
-    for(int y=r.destinationY-3;y<r.destinationY+r.destinationH+3;y++)
-        for(int x=r.destinationX-6;x<r.destinationX+r.destinationW+6;x++)
-            if(under[(y-VIEW_Y)*SOURCE_W+x]!=2u)return 0;
-    return 1;
+    return progressive_bare_item_floor(view,&r,3);
 }
 
 /* Bind only reviewed non-weapon floor meshes. The final source writer page
@@ -1755,7 +1811,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int garmentDrop,
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int garmentDrop,int sandals,
     uint64_t admittedActors,int *greavesWall)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
@@ -1799,7 +1855,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
            item.sourceMapX<0 || item.sourceMapX>=map->width ||
            item.sourceMapY<0 || item.sourceMapY>=map->height ||
            item.sourceCell!=(int)THING_GET_CELL(item.sourceThing) ||
-           item.destinationX<0 || item.destinationX>=SOURCE_W ||
+           (item.destinationX<0 && !(sandals && item.graphicsId==554 && item.destinationX==-12)) ||
+           item.destinationX>=SOURCE_W ||
            item.destinationY<VIEW_Y || item.destinationY>=VIEW_Y+SOURCE_H ||
            !width || !height || item.destinationW!=(int)width ||
            item.destinationH!=(int)height ||
@@ -1821,6 +1878,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
             ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
         if(garmentDrop && (item.graphicsId==523 || item.graphicsId==522))d0=1;
+        if(sandals && item.sourceScaleIndex==-1)d0=1;
         if(stripSide && !d0 && !(item.graphicsId==551 &&
            item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&
            item.sourceScaleIndex==2 && item.sourceScaleUnits==18 && item.sourcePaletteIndex==1 &&
@@ -1861,16 +1919,24 @@ static int progressive_bind_items(const M11_GameViewState *view,
          * coincides with the camera. This keeps the native rectangle in
          * front of D1. C2548 puts the alcove chest on the near wall face. */
         float depth=d0?0.5f:(float)forward-(item.floorItemLane?0.0f:0.55f);
+        int left=item.destinationX<0?-item.destinationX:0;
+        /* F0791 advances the source pointer past the cropped columns
+         * without changing the source row stride or projection. */
+        if(left){
+            if((unsigned)left>=width)goto fail;
+            texture.rgba8+=left*4;
+            texture.width-=left;
+        }
         if(clipped>0)texture.width-=clipped;
         if(!dm1_modern_source_creature_from_pc34_rect(camera,
-              depth-(float)ordinal*0.0001f,item.destinationX,
+              depth-(float)ordinal*0.0001f,item.destinationX+left,
               item.destinationY,texture.width,(int)height,0,&texture,&primitive))
             goto fail;
-        if(clipped>0){
+        if(left || clipped>0){
             /* Keep the original projected width and center. Cropping
              * changes only the visible texture. */
-            float extra=primitive.width*clipped/texture.width;
-            primitive.width+=extra;
+            float extra=primitive.width*(left?-left:clipped)/texture.width;
+            primitive.width+=fabsf(extra);
             primitive.x+=0.5f*extra*dx[(direction+1)&3];
             primitive.z+=0.5f*extra*dy[(direction+1)&3];
             primitive.previousX=primitive.x;primitive.previousZ=primitive.z;
@@ -1878,6 +1944,15 @@ static int progressive_bind_items(const M11_GameViewState *view,
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
         dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
+        if(sandals){
+            if(!primitive.sourceItemMesh)goto fail;
+            for(unsigned y=0;y<height;y++)for(unsigned x=(unsigned)left;x<width;x++){
+                int sx=item.destinationX+(int)x,sy=item.destinationY-VIEW_Y+(int)y;
+                int opaque=arena[used+4u*(y*width+x)+3u]!=0;
+                if((writers[sy*SOURCE_W+sx]==1u)!=opaque)goto fail;
+            }
+        }
+        if(left)primitive.sourceMaskX=0;
         if(primitive.sourceItemGreavesFloor && !initial && !oituOnly && progressive_single_item()){
             int wall=progressive_greaves_wall(view,dungeon,map,camera,scene->sourceSurfaceOwner,
                 writers,&item,&primitive,forward,dx[(direction+1)&3],dy[(direction+1)&3]);
@@ -2690,7 +2765,8 @@ static int progressive_compose(const M11_GameViewState *view,
     for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
         if(creatureBound[i])admittedActors|=UINT64_C(1)<<i;
     int garmentDrop=progressive_garment_drop(view);
-    int normalItems=garmentDrop || progressive_source_scope(view,dungeon,map,tiles,NULL);
+    int sandals=progressive_sandal_drop(view);
+    int normalItems=sandals || garmentDrop || progressive_source_scope(view,dungeon,map,tiles,NULL);
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
           !creatureBound[0] && creatureBound[1]) ||
@@ -2699,7 +2775,7 @@ static int progressive_compose(const M11_GameViewState *view,
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
         itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound,!normalItems,stripSide,garmentDrop,admittedActors,&greavesWall);
+                               itemWriters,itemBound,!normalItems,stripSide,garmentDrop,sandals,admittedActors,&greavesWall);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;
@@ -2806,6 +2882,13 @@ static int progressive_compose(const M11_GameViewState *view,
             if(creatures && floorSensor.spellWriters && floorSensor.spellWriters[i])admitted=0;
             if(behindWall && owner[i]==1u)admitted=0;
             if(greavesWall)admitted=itemWriters[i]==1u;
+            if(sandals){
+                int x=(int)(i%SOURCE_W)-primitive->sourceMaskX;
+                int y=(int)(i/SOURCE_W)+VIEW_Y-primitive->sourceMaskY;
+                admitted=scene.sourceSurfaceOwner[i]==2u &&
+                    x>=-6 && x<primitive->sprite.width+6 &&
+                    y>=-4 && y<primitive->sprite.height+4;
+            }
             if(creatures && floorSensor.side && ornaments[i])admitted=0;
             mask[i*4u+3u]=admitted?255u:0u;
         }

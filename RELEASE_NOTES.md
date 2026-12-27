@@ -10,7 +10,8 @@
   in Modern, even when the party has not taken damage.
 
 - Dropped sandals in Modern DM1 now point apart, with brown leather
-  straps and loose ties between the heels.
+  straps and loose ties between the heels. They remain visible in 3D
+  as you step sideways past them in the Hall of Champions.
 - Modern DM1 now shows folded Leather Pants with a turned cuff,
   stitched seams and a lined waistband on the dungeon floor.
 - In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan

@@ -775,7 +775,16 @@ The center floor renderer uses G2027 view depth for PC34 object bitmaps.
 CHANI's sandals now occupy 217 changed pixels near D1C, 127 far D1C
 and 59 far D2C, matching the original English DOS capture counts.
 [The paired Hall measurements](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
-record the remaining origin and sampling differences.
+record the F0635 origin correction. All six original occupied views
+match the DOSBox-X viewport.
+
+## Modern Hall sandals
+
+[The native Hall route](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#modern-sandal-ownership)
+now shows the G554 pair on verified floor in six views, including a
+left-clipped D1L draw. The pickup and drop test checks all 1,005
+original background samples and rejects a stale armour subtype.
+CPU and OpenGL agreed on the item sample counts in all six views.
 
 ## Modern screen-space floor reflections
 

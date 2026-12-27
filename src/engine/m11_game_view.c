@@ -75883,13 +75883,17 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         /* ReDMCSB DUNVIEW.C F0115:5109 draws the keyed floor item before
          * the creature at :5627. Save only bare static pixels. A transparent
          * texel cannot qualify because the subsequent opaque writer page
-         * must independently identify this exact item ordinal. */
+         * must independently identify this exact item ordinal.
+         * F0791:3423 clips to the parent viewport. A D1L G554
+         * starts at -12 but still covers 25 columns of the floor. */
         if(presentation->floorItemLane && s_m11_dm1_modern_static_ownership.owner==state &&
            s_m11_dm1_floor_item_draw_count<M11_DM1_FLOOR_ITEM_DRAW_MAX &&
-           plan.draw_x>=0 && plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
+           (plan.draw_x>=0 || (gfxIdx==554u && plan.draw_x>-plan.draw_w)) &&
+           plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
            plan.draw_y+plan.draw_h<=169 && fbW>=224 && fbH>=169){
+            int left=plan.draw_x<0 ? 0 : plan.draw_x;
             for(int y=plan.draw_y;y<plan.draw_y+plan.draw_h;y++)
-                for(int x=plan.draw_x;x<224 && x<plan.draw_x+plan.draw_w;x++){
+                for(int x=left;x<224 && x<plan.draw_x+plan.draw_w;x++){
                     size_t at=(size_t)(y-33)*224u+(unsigned)x;
                     if(!s_m11_dm1_modern_static_ownership.pixels[at] ||
                        s_m11_dm1_progressive_item_pixels[at] ||

@@ -93,6 +93,40 @@ The same six G554 Hall poses now match DOSBox-X across the entire
 difference also disappeared. Shifting a change mask from the older
 build could not account for an object pixel matching its new background.
 
+## Modern sandal ownership
+
+The original English PC34 Hall route above uses CHANI's sandals
+(armour subtype 3, Thing index 40). A mirror elsewhere in the corridor
+could keep a lone pair in its indexed form. In D1L, the pre-blit
+background capture also missed the entire visible part of G554 because
+its first 12 columns lay outside the viewport. The host now saves the
+visible background before the keyed draw. The Modern renderer skips
+those 12 columns in its texture while retaining the original stride,
+full projected width and center.
+
+The focused original-media test uses movement, inventory clicks and
+pickup to compare each occupied view to its empty floor. It checks all
+1,005 opaque writes, including the three in D2C that match the floor
+color. A fresh comparison against the retained DOSBox-X captures found
+zero differing RGB pixels per occupied 224×136 original viewport.
+
+| View | Original top left | Opaque writes | Changed pixels | CPU and GL item samples at 4× |
+| --- | --- | ---: | ---: | ---: |
+| D1C near | 133,133 | 217 | 217 | 3,118 |
+| D1L near | −12,132 | 155 | 155 | 2,294 |
+| D0C | 46,148 | 317 | 317 | 4,650 |
+| D1C far | 69,121 | 127 | 127 | 1,744 |
+| D2C far | 85,104 | 62 | 59 | 682 |
+| D1R far | 186,121 | 127 | 127 | 1,871 |
+
+The local exception requires the original F0115 C2500 draw, matching
+source and decoded item data, the first even-cell pile position and
+an unobstructed G78 floor. All visible keyed pixels must have the
+correct final writer. The mesh stays within six extra source pixels
+horizontally and four vertically on verified floor. Changing the
+decoded subtype after the D1L draw suppresses the mesh. This route
+does not establish coverage for odd cells, stacked pairs or combat.
+
 ## Separate G555 diagnostic
 
 The Hall has no natural Greave of Darc acquisition on this route.

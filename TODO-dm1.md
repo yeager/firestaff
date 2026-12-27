@@ -41,10 +41,9 @@ distinct profile.
 
 ## PC34 floor-object pixel alignment
 
-Check the C2500 object origin against COORD.C and F0791. The English
-[Hall sandals comparison](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
-still has a one-pixel placement offset and six D2C mask differences
-after registration. Verify the unclipped and clipped lanes independently.
+Extend the [Hall sandals comparison](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#modern-sandal-ownership)
+to odd cells and mixed piles. Verify clipped draws against the original
+final writer and the unobstructed floor before extending local admission.
 
 Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
 in left lanes and mixed groups. Check the squared toe on the D1R
