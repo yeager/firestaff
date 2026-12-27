@@ -78,7 +78,11 @@ The joint angles and intermediate gait are inferred.
 The study GLB omits Blender's procedural grain. Both Modern renderers
 approximate the aged bone finish with shallow pores and mottling in
 rest coordinates. Only the bone material receives this finish. The
-sockets, falchion and shield retain their existing surfaces.
+falchion and shield retain their existing surfaces. G619 and G622 use
+black for the eye and nose openings. Their rough, black material keeps
+reflections from looking like eyes. Bob's `dark_socket` starts with
+30 jaw vertices at index 629, followed by two 25-point orbits and a
+17-point nose. Recheck that order when reducing the study again.
 
 ## Couatl G623–G626
 

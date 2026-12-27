@@ -328,6 +328,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.emissive[1] += 0.31f*strike*heat*(1.0f-heat);
         }
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
+        !p->sourceItemMesh && point->material == 2 && index >= 659 && index < 726) {
+        /* G619 and G622 have black eye and nose openings. Skip
+         * the first 30 jaw points of Bob's dark_socket group. The
+         * two orbits use 25 points each and the nose uses 17. */
+        mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.0f;
+        mat.roughness = 1.0f;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 13 &&
         !p->sourceItemMesh) {
         /* G623-G626 show alternating dark scales over gold belly plates.

@@ -163,6 +163,14 @@ views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
 
+## Modern Skeleton sockets
+
+In an original-media probe on map 9 at (3,12) north, controlling
+group `0x107e`'s direction, attack cue and active aspect produced
+G619 and G622. CPU and OpenGL changed 176 and 160 pixels respectively
+around the eye and nose openings. Both retained the 1,490 and 1,558
+source pixels. Three rear views stayed byte-identical in fixed light.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

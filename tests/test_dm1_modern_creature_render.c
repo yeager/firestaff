@@ -588,6 +588,30 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* Sample each orbit separately. The G622 strike lowers the skull
+ * and tips the right socket down relative to the left one. */
+static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike)
+{
+    static const int centers[2][2][2] = {
+        {{217,50},{233,49}}, {{226,68},{242,72}}
+    };
+    for (int eye=0; eye<2; ++eye) {
+        const int *center=centers[strike][eye];
+        unsigned dark=0;
+        for (int y=center[1]-4; y<=center[1]+4; ++y)
+            for (int x=center[0]-5; x<=center[0]+5; ++x) {
+                unsigned i=y*W+x;
+                const float *c=pixels+3*i;
+                if (ids[i]==6 && c[0]+c[1]+c[2]<0.022f) ++dark;
+            }
+        if (dark<15) {
+            fprintf(stderr,"Skeleton strike=%d socket=%d dark=%u\n",strike,eye,dark);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* Both wings sweep down in cyan in G626. The blue edges
  * remain visible above the tail fin. */
 static int couatl_strike(const float *pixels, const uint16_t *ids)
@@ -830,6 +854,12 @@ int main(void)
             if (span < 230 || span > 340) return 1;
         }
         /* G626 opens the jaw and exposes the broad red tongue. */
+        if (type == 12 && (view == 0 || view == 3)) {
+            if (!skeleton_sockets(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!skeleton_sockets(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
+        }
         if (type == 13 && (view == 0 || view == 3)) {
             unsigned red = red_pixels(hdr, material);
             if (view == 3 && !couatl_strike(hdr, material)) return 1;
