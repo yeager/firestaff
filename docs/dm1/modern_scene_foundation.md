@@ -26,11 +26,12 @@ not establish complete 3D coverage or temporal reconstruction.
 
 The GPU and CPU paths share the source ownership page at 4 × 4 pixels per
 source pixel. Modern reconstructs ornament pigment within those boundaries and
-uses seamless 128 × 128 procedural stone maps, mipmapped on the GPU. Individual
-ornament geometry and unregistered items remain open.
+uses seamless 256 × 256 stone maps, mipmapped on the GPU. The
+[scanned stone grain](modern_stone_grain.md) supplies additional surface detail.
+Individual ornament geometry and unregistered items remain open.
 
 The stone maps include a height channel for bounded parallax relief. Relief
-fades with distance and applies only to the procedural stone materials. It
+fades with distance and applies only to the built-in stone materials. It
 changes shading coordinates without changing source ownership or geometry.
 
 The DM1 GL adapter accepts 448 × 272 and 896 × 544 frames for PC34 source
