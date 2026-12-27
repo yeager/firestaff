@@ -3,6 +3,8 @@
 - Launch source-bound Modern directly for authenticated PC34 English graphics;
   retain reviewed-pack admission for other editions.
 - Add source-bound braided rope and compass models to Modern DM1.
+- Add the source-bound magical box and preserve PC34 Modern portrait and
+  control layers when no reviewed HUD pack is installed.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.

@@ -11915,3 +11915,11 @@ reviewed-pack gate and V2.1 fallback. This admission does not establish full
 
 PC34 G571 uses a Bob-authored three-strand rope with source-bound placement.
 Focused source, inventory and CPU/OpenGL projection checks cover the model.
+
+## Modern box and source controls
+
+G562 uses a Bob-authored green enamel and brass box with a faceted crystal.
+PC34 Modern preserves opaque front mirror and portrait writes and retains
+native controls when no reviewed HUD pack is installed. Original-media
+progressive CPU/OpenGL checks cover 164 frames. Other objects still require
+source-bound geometry or retain native presentation.
