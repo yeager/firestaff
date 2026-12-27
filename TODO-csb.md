@@ -26,8 +26,11 @@ interactive scenes on hardware and Mesa. Check seams and attack poses.
 
 Extend the guarded F31 field compositor to mixed inner and outer fields
 and nearer objects using the source draw order. Combined inner and paired
-outer D3 masks and paired D2 side fields have clear-foreground checks.
-Exact source RNG cadence remains open.
+outer D3 masks, mixed D3 teleporters and paired D2 side fields have
+clear-foreground checks, including inner fluxcages after outer teleporters.
+Mixed outer fluxcages, intervening geometry and
+objects still require interleaved composition. Exact source RNG cadence
+and matched original captures remain open.
 
 ## CSB F31 live 3D presentation
 

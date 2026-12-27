@@ -108,6 +108,9 @@
 - Keep the map 7 Ghost in 3D as it walks into a teleporter in
   Modern DM1. The original blue shimmer stays in front.
 
+- Composite mixed outer and inner D3 teleporter fields in CSB Modern
+  when the intervening viewport is clear.
+
 - Keep a lone creature in 3D beside a separate teleporter field in
   Modern DM1 and correct which way the Mummy faces from the side.
 

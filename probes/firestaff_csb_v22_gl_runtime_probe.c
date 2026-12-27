@@ -6037,6 +6037,66 @@ int main(int argc, char **argv)
                                     if (memcmp(second + d, expected, 3u)) valid = 0;
                                 }
                         }
+                        if (valid) {
+                            int x = 0, y = 0, outer_offset, other_offset;
+                            int ox = 0, oy = 0;
+                            int level = runtime->current_level;
+                            valid = csb_v22_scene_cell_map_position(
+                                14, runtime->party_x, runtime->party_y,
+                                runtime->party_dir, &x, &y);
+                            outer_offset = dungeon.level_offsets[level] +
+                                x * dungeon.level_heights[level] + y;
+                            valid = valid && csb_v22_scene_cell_map_position(
+                                15, runtime->party_x, runtime->party_y,
+                                runtime->party_dir, &ox, &oy);
+                            other_offset = dungeon.level_offsets[level] +
+                                ox * dungeon.level_heights[level] + oy;
+                            if (!valid || x < 0 || y < 0 ||
+                                x >= dungeon.level_widths[level] ||
+                                y >= dungeon.level_heights[level] || ox < 0 || oy < 0 ||
+                                ox >= dungeon.level_widths[level] ||
+                                oy >= dungeon.level_heights[level]) valid = 0;
+                            if (valid) {
+                                uint8_t saved_outer = dungeon.raw_data[outer_offset];
+                                uint8_t saved_other = dungeon.raw_data[other_offset];
+                                group[0] = 0xfeu; group[1] = 0xffu;
+                                dungeon.raw_data[offsets[12]] =
+                                    (uint8_t)(0x20u | (original[12] & 16u));
+                                dungeon.raw_data[outer_offset] = 0x20u;
+                                dungeon.raw_data[other_offset] = 0x20u;
+                                valid = csb_v22_gl_viewport_draw(&viewport, profile,
+                                    runtime, initial_palette, view_projection, first,
+                                    pixels, WIDTH * 4, &viewport_quads);
+                                group[0] = 0; group[1] = 0x3cu;
+                                dungeon.raw_data[offsets[12]] =
+                                    (uint8_t)(0xa0u | (original[12] & 16u));
+                                dungeon.raw_data[outer_offset] = 0xacu;
+                                valid = valid && csb_v22_fmtowns_outer_field_fill(
+                                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                    3, 0, -1, (int)((runtime->tick_count >> 1) & 1u),
+                                    (int)(runtime->tick_count & 31u), tele,
+                                    224u * 136u * 4u) &&
+                                    csb_v22_fmtowns_d3_field_fill(
+                                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                        1, -1, (int)((runtime->tick_count >> 1) & 1u),
+                                        (int)((runtime->tick_count + 1u) & 31u),
+                                        field, 224u * 136u * 4u) &&
+                                    csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                        initial_palette, view_projection, second,
+                                        pixels, WIDTH * 4, &viewport_quads);
+                                if (valid) for (int sy = 0; sy < HEIGHT; ++sy)
+                                    for (int sx = 0; sx < WIDTH; ++sx) {
+                                        size_t p = ((size_t)(sy * 136 / HEIGHT) * 224u +
+                                            (size_t)(sx * 224 / WIDTH)) * 4u;
+                                        size_t d = ((size_t)sy * WIDTH + (size_t)sx) * 4u;
+                                        const uint8_t *expected = field[p + 3u] ? field + p :
+                                            tele[p + 3u] ? tele + p : first + d;
+                                        if (memcmp(second + d, expected, 3u)) valid = 0;
+                                    }
+                                dungeon.raw_data[outer_offset] = saved_outer;
+                                dungeon.raw_data[other_offset] = saved_other;
+                            }
+                        }
                         free(tele);
                     }
                     group[0] = 0xfeu;
@@ -6342,12 +6402,50 @@ int main(int argc, char **argv)
         if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
             initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
             valid = 0;
+        /* F0128 draws F0676/F0677 before F0116/F0117/F0118.
+         * Exercise both outer masks together with all three inner masks. */
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+        valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+        for (int part = 0; valid && part < 5; ++part) {
+            const int squares[] = {14, 15, 12, 13, 11};
+            int square = squares[part];
+            int side = square == 11 ? 0 : square == 12 || square == 14 ? -1 : 1;
+            dungeon.raw_data[offsets[square]] = 0xacu;
+            valid = part < 2
+                ? csb_v22_fmtowns_outer_field_fill(graphics, graphics_size,
+                    (const uint8_t (*)[3])palette, 3, 0, side,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)part) & 31u), field, 224u * 136u * 4u)
+                : csb_v22_fmtowns_d3_field_fill(graphics, graphics_size,
+                    (const uint8_t (*)[3])palette, 0, side,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)part) & 31u), field, 224u * 136u * 4u);
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                }
+        }
+        valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+        if (valid) for (int y = 0; y < HEIGHT; ++y)
+            for (int x = 0; x < WIDTH; ++x) {
+                size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                if (memcmp(second + d, first + d, 3u)) valid = 0;
+            }
+        dungeon.raw_data[offsets[1]] = 0u;
+        if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+            valid = 0;
         for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
         runtime->party_x = saved_x;
         runtime->party_y = saved_y;
         free(field);
         if (!valid) goto cleanup;
-        puts("CSB V2.2 D2/D3 outer teleporters: source masks and mirrored zones exact, paired D2/D3 outer and combined D3 inner exact");
+        puts("CSB V2.2 D2/D3 teleporters: source masks, paired outer and mixed D3 fields exact; nearer wall rejected");
     }
     {
         int level = runtime->current_level;

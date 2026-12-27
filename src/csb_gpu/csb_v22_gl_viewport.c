@@ -4064,6 +4064,7 @@ int csb_v22_gl_viewport_draw(
     int d2_side_tele_mask = 0, d2_side_flux_mask = 0;
     int d3_teleporter = 0, d3_fluxcage = 0;
     int d3_outer_pair = 0, d3_inner_mask = 0, d3_inner_flux_mask = 0;
+    int d3_outer_tele_mask = 0, d3_mixed_fields = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
@@ -4335,12 +4336,20 @@ int csb_v22_gl_viewport_draw(
     for (int square = 11; square <= 15; ++square)
         if (snapshot.cells[square].square_type == 5 &&
             (snapshot.cells[square].raw_square & 12) == 12) {
+            if (square >= 14) d3_outer_tele_mask |= 1 << (square - 14);
             if (d3_teleporter) {
-                /* F0676/F0677 draw the two outer D3 fields before
-                 * F0116-F0118. Keep mixed inner/outer cases guarded. */
-                if (d3_fluxcage && (d3_fluxcage > 13 || square > 13))
+                /* F0676/F0677 draw the outer fields before F0116-F0118.
+                 * An outer fluxcage still requires interleaved ownership. */
+                if (d3_fluxcage > 13 && square > 13)
                     return reject_frame(state);
-                if (d3_teleporter == 14 && square == 15)
+                if (d3_teleporter <= 13 && square >= 14 && d3_fluxcage <= 13) {
+                    /* F0128 draws F0676/F0677 before F0116-F0118.
+                     * Keep the outer fields separate from the inner mask. */
+                    d3_mixed_fields = 1;
+                    d3_inner_mask |= 1 << (d3_teleporter - 11);
+                } else if (d3_mixed_fields && square >= 14) {
+                    /* The outer mask already records this field. */
+                } else if (d3_teleporter == 14 && square == 15)
                     d3_outer_pair = 1;
                 else if (d3_teleporter <= 13 && square <= 13)
                     d3_inner_mask |= (1 << (d3_teleporter - 11)) |
@@ -4351,10 +4360,27 @@ int csb_v22_gl_viewport_draw(
             }
         }
     if (d3_fluxcage > 13 && d3_inner_mask) return reject_frame(state);
+    if (d3_outer_tele_mask && d3_inner_flux_mask) {
+        d3_mixed_fields = 1;
+        d3_outer_pair = 0;
+    }
+    if (d3_mixed_fields) {
+        /* The late composite can cover only empty outer squares. Other
+         * outer geometry or things may have been drawn between the fields. */
+        for (int square = 14; square <= 15; ++square)
+            if (!(d3_outer_tele_mask & (1 << (square - 14))) &&
+                snapshot.cells[square].square_type != 1)
+                return reject_frame(state);
+        for (int item = 0; item < drawable_things.count; ++item)
+            if (drawable_things.items[item].view_square >= 14 &&
+                drawable_things.items[item].view_square <= 15)
+                return reject_frame(state);
+    }
     if (d3_inner_flux_mask) {
-        if (d3_teleporter > 13) return reject_frame(state);
+        if (d3_teleporter > 13 && !d3_mixed_fields) return reject_frame(state);
         d3_inner_mask |= d3_inner_flux_mask;
-        if (d3_teleporter) d3_inner_mask |= 1 << (d3_teleporter - 11);
+        if (d3_teleporter && d3_teleporter <= 13)
+            d3_inner_mask |= 1 << (d3_teleporter - 11);
     }
     for (int square = 11; square <= 13; ++square)
         if ((d3_inner_mask & (1 << (square - 11))) &&
@@ -4370,6 +4396,8 @@ int csb_v22_gl_viewport_draw(
         /* F0116-F0118 precede all nearer squares. */
         for (int i = 0; i <= (square >= 14 ? 15 : 13); ++i)
             if (i != square && !(d3_outer_pair && i == 15) &&
+                !(d3_mixed_fields && i >= 14 &&
+                  (d3_outer_tele_mask & (1 << (i - 14)))) &&
                 !(i >= 11 && i <= 13 && (d3_inner_mask & (1 << (i - 11)))) &&
                 snapshot.cells[i].square_type != 1)
                 return reject_frame(state);
@@ -4406,6 +4434,9 @@ int csb_v22_gl_viewport_draw(
                   (d2_side_tele_mask & (1 << (current_quad->source_square - 7)))) ||
                  (d3_teleporter && current_quad->source_square == d3_teleporter) ||
                  (d3_outer_pair && current_quad->source_square == 15) ||
+                 (d3_mixed_fields && current_quad->source_square >= 14 &&
+                  current_quad->source_square <= 15 &&
+                  (d3_outer_tele_mask & (1 << (current_quad->source_square - 14)))) ||
                  (current_quad->source_square >= 11 && current_quad->source_square <= 13 &&
                   (d3_inner_mask & (1 << (current_quad->source_square - 11)))) ||
                  (current_quad->source_square >= 9 && current_quad->source_square <= 10 &&
@@ -4440,6 +4471,22 @@ int csb_v22_gl_viewport_draw(
              * F0115 draws each fluxcage before its teleporter field. */
             static const int inner_order[] = {12, 13, 11};
             int phase_offset = 0;
+            if (d3_mixed_fields) {
+                for (int side = 0; side < 2; ++side) {
+                    if (!(d3_outer_tele_mask & (1 << side))) continue;
+                    if (!csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, 0, side ? 1 : -1,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)phase_offset) & 31u),
+                            state->d0c_pattern, 224u * 136u * 4u))
+                        return reject_frame(state);
+                    ++phase_offset;
+                    for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                        if (state->d0c_pattern[pixel + 3u])
+                            memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
+                }
+            }
             for (int part = 0; part < (d3_outer_pair ? 2 : 3); ++part) {
                 int square = inner_order[part];
                 int side = d3_outer_pair ? (part ? 1 : -1)

@@ -11817,3 +11817,19 @@ on a controlled wall endpoint. They found 537–541 changed pixels.
 A fully covered wall matched the hard-shadow result exactly, and
 transparent and opaque source door masks retained their prior results.
 The radius setter rejects invalid values.
+
+## CSB Modern mixed D3 teleporter fields
+
+The F31 compositor now draws outer D3 teleporter masks before inner
+D3 masks, following ReDMCSB DUNVIEW.C F0128:8478-8499. Inner
+fluxcages can also follow outer teleporter fields. The compositor accepts
+empty foreground corridors and rejects intervening objects or geometry.
+Outer fluxcages in mixed fields remain guarded.
+
+The focused GL probe uses original F31E/J graphics with a controlled
+dungeon fixture. It checks the composed pixels for both outer and all
+three inner masks, and an outer teleporter with an inner fluxcage.
+It verifies rejection of a nearer wall. The probe
+passed on the native driver and Mesa; the previous renderer failed
+the new case. This does not establish matched original-frame parity or
+exact source RNG cadence.
