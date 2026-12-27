@@ -1729,6 +1729,8 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                 uint16_t first;
                 uint8_t *reclaimed_from_tail = NULL;
                 int reclaimed_index = -1;
+                int sensor_level = -1, target_x = -1, target_y = -1;
+                uint8_t *sensor_record = NULL;
                 int later_level = -1, later_x = -1, later_y = -1, later_thing = -1;
                 int count_offset = -1, count_before = -1;
                 uint16_t carried = 0xffffu, carried_second = 0xffffu;
@@ -1800,7 +1802,7 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                     dungeon.raw_data[group.group_record_offset + 2] = (uint8_t)carried;
                     dungeon.raw_data[group.group_record_offset + 3] = (uint8_t)(carried >> 8);
                 }
-                if (exhaust == 1 || exhaust == 2) {
+                if (exhaust == 1 || exhaust == 2 || exhaust == 5 || exhaust == 6) {
                     int placed = 0;
                     /* Force F0166 into F0165 while retaining one reclaimable
                      * object on a different map. No source file is written. */
@@ -1824,6 +1826,74 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                             if (item) item[2] |= 0x80u;
                         }
                         placed = 1;
+                    }
+                    if (exhaust == 5 || exhaust == 6) {
+                        /* F0163 appends Things without sorting their types.
+                         * Exercise a sensor before or after a candidate. */
+                        uint16_t blocker = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                            &dungeon, THING_TYPE_JUNK, NULL, NULL);
+                        uint8_t *block = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                            &dungeon, blocker, NULL, NULL, NULL);
+                        for (int m = 0; m < dungeon.level_count && !placed; ++m) {
+                            if (m == level) continue;
+                            for (int xx = 0; xx < dungeon.level_widths[m] && !placed; ++xx) {
+                                for (int yy = 0; yy < dungeon.level_heights[m] && !placed; ++yy) {
+                                    int first_sensor = csb_v1_dungeon_get_first_thing(&dungeon, m, xx, yy);
+                                    int stype, ssize;
+                                    uint8_t *sensor = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                                        &dungeon, first_sensor, &stype, NULL, &ssize);
+                                    if (!block || first_sensor < 0 || !sensor ||
+                                        stype != THING_TYPE_SENSOR || ssize < 8)
+                                        continue;
+                                    for (int tx = 0; tx < dungeon.level_widths[m] && target_x < 0; ++tx) {
+                                        for (int ty = 0; ty < dungeon.level_heights[m]; ++ty) {
+                                            if (csb_v1_dungeon_get_raw_square(&dungeon, m, tx, ty) != 0x20)
+                                                continue;
+                                            target_x = tx; target_y = ty; break;
+                                        }
+                                    }
+                                    if (target_x < 0) continue;
+                                    int column = xx;
+                                    for (int l = 0; l < m; ++l) column += dungeon.level_widths[l];
+                                    int cp = 44 + dungeon.level_count * 16 + column * 2;
+                                    int index = dungeon.raw_data[cp] | (dungeon.raw_data[cp + 1] << 8);
+                                    for (int y0 = 0; y0 < yy; ++y0)
+                                        if (csb_v1_dungeon_get_raw_square(&dungeon, m, xx, y0) & 0x10) ++index;
+                                    int head = dungeon.square_first_thing_base + index * 2;
+                                    uint8_t *weapon = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                                        &dungeon, (uint16_t)((drop_type << 10) | reclaimed_index),
+                                        NULL, NULL, NULL);
+                                    if (!weapon) { csb_v1_dungeon_free(&dungeon); return 1; }
+                                    /* Convert this original sensor square to
+                                     * a corridor for the controlled C004 case. */
+                                    dungeon.raw_data[dungeon.level_offsets[m] +
+                                        xx * dungeon.level_heights[m] + yy] = 0x30u;
+                                    uint16_t candidate = (uint16_t)((drop_type << 10) | reclaimed_index);
+                                    uint16_t old_next = (uint16_t)(sensor[0] | (sensor[1] << 8));
+                                    weapon[0] = (uint8_t)blocker; weapon[1] = (uint8_t)(blocker >> 8);
+                                    weapon[2] = 27; weapon[3] = 0;
+                                    block[2] = 25; block[3] = 0;
+                                    if (exhaust == 5) {
+                                        block[0] = (uint8_t)first_sensor; block[1] = (uint8_t)(first_sensor >> 8);
+                                        dungeon.raw_data[head] = (uint8_t)candidate;
+                                        dungeon.raw_data[head + 1] = (uint8_t)(candidate >> 8);
+                                    } else {
+                                        sensor[0] = (uint8_t)candidate; sensor[1] = (uint8_t)(candidate >> 8);
+                                        block[0] = (uint8_t)old_next; block[1] = (uint8_t)(old_next >> 8);
+                                    }
+                                    sensor_record = sensor;
+                                    sensor[2] = (uint8_t)((51 << 7) | 4);
+                                    sensor[3] = (uint8_t)(((51 << 7) | 4) >> 8);
+                                    sensor[4] = 0x20; sensor[5] = 0; /* Revert SET on removal. */
+                                    int target = (target_x << 6) | (target_y << 11);
+                                    sensor[6] = (uint8_t)target; sensor[7] = (uint8_t)(target >> 8);
+                                    dungeon.raw_data[dungeon.level_offsets[m] +
+                                        target_x * dungeon.level_heights[m] + target_y] = 6u << 5;
+                                    sensor_level = m;
+                                    placed = 1;
+                                }
+                            }
+                        }
                     }
                     for (int m = 0; m < dungeon.level_count && !placed; ++m) {
                         if (m == level) continue;
@@ -1908,7 +1978,7 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                     continue;
                 }
                 dropped = csb_v1_dungeon_get_thing_record(&dungeon, first, &type, NULL, &size);
-                if (exhaust != 4 && (!dropped || type != drop_type || size < 4 ||
+                if (exhaust != 4 && exhaust != 6 && (!dropped || type != drop_type || size < 4 ||
                     (dropped[2] & 0x7fu) != expected_item ||
                     (exhaust == 1 && (!reclaimed_from_tail ||
                         reclaimed_from_tail[0] != 0xfe || reclaimed_from_tail[1] != 0xff ||
@@ -1916,6 +1986,26 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                     fprintf(stderr, "Original fixed drop missing or not reclaimed.\n");
                     csb_v1_dungeon_free(&dungeon);
                     return 1;
+                }
+                if (exhaust == 5 || exhaust == 6) {
+                    int triggered = 0;
+                    for (int e = 0; e < profile.timeline_queue.maxEvents && e < DM1_EVENT_MAX_COUNT; ++e) {
+                        const struct DM1_Event_V1 *ev = &profile.timeline_queue.events[e];
+                        if (ev->type == DM1_EVENT_FAKEWALL && DM1_MAP_TIME_MAP(ev->map_time) == sensor_level &&
+                            ev->b_mapX == target_x && ev->b_mapY == target_y &&
+                            ev->c_effect == DM1_EFFECT_SET) triggered = 1;
+                    }
+                    if ((exhaust == 5 && !triggered) ||
+                        (exhaust == 6 && (triggered || !sensor_record ||
+                         ((sensor_record[0] | (sensor_record[1] << 8)) & 0x3fffu) !=
+                          ((drop_type << 10) | reclaimed_index) || first != 0xffffu))) {
+                        fprintf(stderr, "F0165 sensor-bearing square behavior mismatched.\n");
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    printf("Original-square C004 sensor %s.\n",
+                           exhaust == 5 ? "queued its removal effect" : "protected the candidate");
+                    continue;
                 }
                 if (exhaust == 3 || exhaust == 4) {
                     uint16_t current = first;
@@ -2043,6 +2133,10 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--original-victorious-archenemy") == 0)
         return test_original_victorious_archenemy(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-discard-protected-sensor") == 0)
+        return test_original_fixed_drop(argv[2], 6, THING_TYPE_WEAPON);
+    if (argc == 3 && strcmp(argv[1], "--original-discard-sensor") == 0)
+        return test_original_fixed_drop(argv[2], 5, THING_TYPE_WEAPON);
     if (argc == 3 && strcmp(argv[1], "--original-carried-only") == 0)
         return test_original_fixed_drop(argv[2], 4, THING_TYPE_JUNK);
     if (argc == 3 && strcmp(argv[1], "--original-fixed-and-carried") == 0)

@@ -1,3 +1,17 @@
+## CSB F0165 sensor-bearing discard squares
+
+ReDMCSB DUNGEON.C F0163 appends Things without sorting, and MOVESENS.C
+F0276:1657–1793 scans the full list for sensors. The CSB object-sensor
+loop stopped at the first object, missing sensors later in the list.
+It now scans the entire list.
+
+Controlled F31E/J tests converted an original sensor square to a corridor
+and placed a reclaimable weapon and another object ahead of its C004
+sensor. The previous loop missed the removal effect. The corrected loop
+queues the fakewall effect. A second ordering confirms that F0165 skips
+an enabled sensor preceding the candidate. Natural encounters and other
+sensor types remain unverified.
+
 ## CSB empty-party arrival with possessions
 
 MOVESENS.C F0267:810–817 calls GROUP.C F0188 before F0189. The focused

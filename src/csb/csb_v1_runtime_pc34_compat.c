@@ -17189,6 +17189,8 @@ static int csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
      * calls this after link (add) or before unlink (removal), so the scan
      * ignores the just-placed THING and reproduces the source pre-link /
      * post-unlink occupancy observation for both guards. */
+    /* F0276 scans the entire list for sensors. F0163 appends Things
+     * without sorting, so a sensor can follow an object. */
     thing = first_thing;
     for (guard = 0; guard < 128 && thing != 0xFFFE && thing != 0xFFFF;
          ++guard) {
@@ -17218,7 +17220,6 @@ static int csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
             NULL,
             &thing_size);
         if (!record) break;
-        if (thing_type >= 4) break;
         if (thing_type != 3 || thing_size < 8) {
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
             continue;

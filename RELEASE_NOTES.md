@@ -110,6 +110,8 @@
 
 - Repeat the F31J missing-save notice after a failed resume retry.
 
+- Process CSB object sensors after other objects on the same square.
+
 - Recover eligible distant objects for CSB fixed creature drops when
   the corresponding item pool is full.
 
