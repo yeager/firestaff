@@ -573,6 +573,10 @@
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
+- The Modern DM1 Stone Golem now faces the right way in profile and
+  lowers its chipped club to the waist. Its rounded head has recessed
+  white eyes and a cracked brow.
+
 - Give the Modern DM1 Stone Golem a continuous stone back that narrows
   at the waist and flares over the hips.
 

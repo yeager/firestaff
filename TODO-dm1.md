@@ -176,6 +176,10 @@ covers four C2500 items and the G358 ornament behind the Mummy.
 Check the same view after picking up an item. The guard currently
 requires all four item draws. Verify other wall fixtures separately.
 
+Compare the Golem’s G812 and G813 profiles on map 6 and follow the
+G612 swing through a natural turn. Controlled D1 checks exercise
+both G610 orientations and verify the derived graphic IDs.
+
 Follow map 9 Skeleton group 126 through a natural turn and attack.
 Compare the G830–837 silhouettes at D2 and D3, especially the rear
 heel and the shield rim. The controlled PC34 checks cover D1 poses

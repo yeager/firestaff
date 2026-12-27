@@ -952,6 +952,17 @@ to their respective baselines. The mesh, CPU, OpenGL and contact shadow
 tests passed. The focused render tests also cover G650 and mismatched
 receipts.
 
+## Modern Stone Golem face, club and profile
+
+The [Bob Golem](assets-v2/creatures/modern3d/bob/README.md#stone-golem-g609g612)
+faces right in G610 before mirroring. The grip drops to the waist
+and G611 lifts the trailing foot. Bob verified all 27 parts in four
+poses. The mineral transfer uses the original G609 Tripo export.
+On map 6 at (4,15) north, controlled group 113 gave five native D1
+views. Mesh overlap with the original profile rose from 53% to 72%.
+At 896×544 CPU and OpenGL differed by at most one silhouette pixel.
+The PC34 mask includes a floor shadow that Modern casts separately.
+
 ## Modern Stone Golem torso
 
 The [Bob torso](assets-v2/creatures/modern3d/bob/README.md#stone-golem-g609g612)

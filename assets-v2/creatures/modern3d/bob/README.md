@@ -97,18 +97,27 @@ collar. Their positions around the trunk are inferred.
 
 ## Stone Golem G609–G612
 
-[09-stone-golem.pipe](09-stone-golem.pipe) keeps the [DM1 study’s](../stone-golem-blender/README.md)
-stone shoulders, spine, head, limbs and club. G611 shows a broad back
-tapering toward the waist and a groove between the hips. Eighteen
-sections follow those contours from the hips to the neck. The ribs
-curve inward behind the lowered hands in G612. The depth of the groove
-and raised stone ridges is inferred.
+[09-stone-golem.pipe](09-stone-golem.pipe) retains the
+[DM1 study’s](../stone-golem-blender/README.md) stone shoulders, spine,
+limbs and fists. One loft joins the hips to the shoulders and neck.
+The head uses a rounded crown, sloping temples and a projecting jaw.
+A split runs through the stone over the brow. The eyes sit beneath
+the orbital rims. The darker hollows on the club follow three chipped
+areas along its striking end.
 
-The first 467 vertices carry the new torso and its seven raised details.
-The next 306 carry the study's shoulders, upper arms and elbows. Keep
-them inside the same shear as the lower torso. The bottom two sections
-set the shear origin during the stride and strike. Changing their
-height can move both arms. Regenerate the [mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9)
+ReDMCSB DUNVIEW.C G0219:1636 gives all four views a 64×101 frame.
+The G610 profile faces right before the F0115:5321–5331 reflection.
+Use `s=-1` for the lowered profile grip and `s=1` for G611's raised
+heel. G609 and G612 use `s=0` with `hit=0` and `hit=1` respectively.
+The G609 crown and the G612 lunge project toward the viewer. The D1
+fit allows seven rows for this perspective in G609 and G610, nine
+in G612. The limb depth and the grip between poses are inferred.
+
+The first 467 vertices carry the torso and raised details. The next
+306 carry the study's shoulders, upper arms and elbows. The lowest
+two sections set the shear origin. Vertices 2827–3098 form seventeen
+rings of the club and 3099 caps the striking end. Regenerate the
+[mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9)
 after editing the geometry.
 
 ## Skeleton G619–G622

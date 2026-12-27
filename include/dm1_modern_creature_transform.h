@@ -43,6 +43,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     if(!entries[slot].mesh)return NULL;
     float angle=q*(6.28318530718f/PHASES);
     int built=type==13 && form ? dm1_modern_couatl_mesh(form,angle,entries[slot].mesh) :
+        type==9 && form ? dm1_modern_golem_mesh(form,angle,entries[slot].mesh) :
         type==12 && form ? dm1_modern_skeleton_mesh(form,angle,entries[slot].mesh) :
         type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
         type==18 && form ? dm1_modern_armour_mesh(form,angle,entries[slot].mesh) :
@@ -69,6 +70,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
         p->sourceCreatureType == 19 ? p->sourceMaterializerForm :
         p->sourceCreatureType == 13 ? p->sourceCouatlForm :
+        p->sourceCreatureType == 9 ? p->sourceGolemForm :
         p->sourceCreatureType == 12 ? p->sourceSkeletonForm :
         p->sourceCreatureType == 16 ? p->sourceTrolinForm :
         p->sourceCreatureType == 18 ? p->sourceArmourForm : 0);
@@ -192,7 +194,8 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-            p->sourceCreatureType == 12 || p->sourceCreatureType == 13 ||
+            p->sourceCreatureType == 9 || p->sourceCreatureType == 12 ||
+            p->sourceCreatureType == 13 ||
             p->sourceCreatureType == 15 ||
             p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
             p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
@@ -318,7 +321,7 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
 static inline float dm1_golem_stone_gain(const DM1ModernCreatureVertex *v,
                                          unsigned index, float attack)
 {
-    enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2147 };
+    enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2375 };
     float gain = 1.0f;
     if (index < THIGHS) {
         float clasp = attack >= 0.5f ? 0.94f : 1.27f;
@@ -365,8 +368,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
         !p->sourceItemMesh && point->material == 0) {
-        float gain = dm1_golem_stone_gain(point,index,p->creatureAttack);
+        /* G610's low grip shades the waist as in G612. */
+        float low=p->sourceGolemForm==DM1_GOLEM_PROFILE?1.0f:p->creatureAttack;
+        float gain = dm1_golem_stone_gain(point,index,low);
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
+        !p->sourceItemMesh && finish && index>=2827 && index<3099) {
+        /* G609 and G610 show dark pits in the club. The chipped
+         * rings in Bob carry these cavities through the strike. */
+        int ring=(index-2827)/16, spoke=(index-2827)%16;
+        float gain=0.84f;
+        if ((ring>=11 && ring<=13 && (spoke==4 || spoke==5)) ||
+            (ring>=9 && ring<=11 && (spoke==0 || spoke==1)) ||
+            (ring>=8 && ring<=10 && (spoke==9 || spoke==10)))
+            gain=0.21f;
+        for(int c=0;c<3;c++)mat.baseColor[c]*=gain;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 11 &&
         !p->sourceItemMesh && point->material == 0) {

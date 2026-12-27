@@ -93,13 +93,14 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C G0219:1627,1642,1645,1650, F0115:5314-5379,5529-5533
   * and STARTUP2.C F0460:907-926.
-  * G585 Scorpion, G614 Mummy, G620 Skeleton, G624 Couatl, G632 Worm, G636 Trolin,
+  * G585 Scorpion, G610 Stone Golem, G614 Mummy, G620 Skeleton, G624 Couatl, G632 Worm, G636 Trolin,
   * G644 Animated Armour, G654 Oitu, G658 Demon and G662 Lord Chaos look right.
   * Their derived views retain that orientation. Require the bitmap and F0115 mirror flag before
   * mapping a profile to screen space. */
  static const int scorpion[3]={585,765,764};
  static const int mummy[3]={614,821,820},couatl[3]={624,841,840},worm[3]={632,857,856};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
+ static const int golem[3]={610,813,812};
  static const int skeleton[3]={620,833,832};
  static const int armour[3]={644,881,880},chaos[3]={662,917,916};
  const int *profile;
@@ -126,6 +127,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
     * turn. Keep the existing front and rear admission rules. */
    if(graphicsId!=mummy[0]&&graphicsId!=mummy[1]&&graphicsId!=mummy[2])return facing;
    profile=mummy;break;
+  case 9:profile=golem;break;
   case 12:profile=skeleton;break;
   case 13:profile=couatl;break;
   case 15:profile=worm;break;
@@ -561,12 +563,17 @@ static int build_pose(int t,float phase,float attack,int form,
   s=form==DM1_COUATL_PROFILE?-1.0f:form==DM1_COUATL_REAR?1.0f:0.0f;
   amount=fabsf(s);
  }
- /* G620 and G621 change the shield, blade and leg stance.
+ /* G610 lowers the hands and G611 reveals a trailing heel.
+  * G620 and G621 change the shield, blade and leg stance.
   * G636 and G637 show two different positions of both arms.
   * G644 and G645 also have distinct grips and foot placement.
   * Use Bob's two side samples for the joints and carry the step
   * through all four poses. The upper body follows the lead foot. */
  float stride=0.052f*s;
+ if(t==9){
+  s=form==DM1_GOLEM_PROFILE?-1.0f:form==DM1_GOLEM_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
  if(t==12){
   s=form==DM1_SKELETON_PROFILE?-1.0f:form==DM1_SKELETON_REAR?1.0f:0.0f;
   amount=fabsf(s);
@@ -599,7 +606,7 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
-   if(t==12||t==16||t==18){
+   if(t==9||t==12||t==16||t==18){
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
     p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
    }
@@ -661,8 +668,8 @@ static int build_pose(int t,float phase,float attack,int form,
    /* Project stone grain once in the Golem's rest frame so the surface
     * stays attached to the club, feet and hands throughout the strike. */
    const BobPoint *rest=bobPoints+model->point+i;
-   p->u=0.5f+(0.53f*rest->x+0.27f*rest->z)/BOB_SCALE;
-   p->v=0.11f+(0.48f*rest->y-0.17f*rest->z)/BOB_SCALE;
+   p->u=0.5f+(1.37f*rest->x+0.698f*rest->z)/BOB_SCALE;
+   p->v=0.11f+(1.24f*rest->y-0.439f*rest->z)/BOB_SCALE;
   }else if(t==12&&p->material==0){
    /* G619–622. Bone grain follows the undeformed skull, ribs and
     * limbs. Oblique axes keep it visible on the sides of the skull. */
@@ -788,6 +795,11 @@ fail:
 int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out){
  if(form!=DM1_COUATL_PROFILE&&form!=DM1_COUATL_REAR)return 0;
  return build_pose(13,phase,0.0f,form,out);
+}
+
+int dm1_modern_golem_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_GOLEM_PROFILE&&form!=DM1_GOLEM_REAR)return 0;
+ return build_pose(9,phase,0.0f,form,out);
 }
 
 int dm1_modern_skeleton_mesh(int form,float phase,DM1ModernCreatureMesh *out){

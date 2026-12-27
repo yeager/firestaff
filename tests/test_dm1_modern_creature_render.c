@@ -119,6 +119,9 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
     }
     if (type == 9) {
+        p.sourceGolemForm = !(facing&1u) ? DM1_GOLEM_PROFILE :
+                            facing==1 ? DM1_GOLEM_REAR : DM1_GOLEM_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.568f;
         p.height = 0.896f;
     }
@@ -362,7 +365,18 @@ static int golem_clasp(void)
     for (int strike=0;strike<2;strike++) {
         p.creatureAttack=(float)strike;
         const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(9,0,p.creatureAttack);
-        if (!m || m->vertexCount!=2929) return 0;
+        if (!m || m->vertexCount!=3383) return 0;
+        const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(9,m->vertexCount);
+        if (!finish) return 0;
+        /* The G610 recesses travel with the club. Divide out the
+         * baked grain to isolate the occlusion on adjacent spokes. */
+        for (int j=0;j<2;j++) {
+            unsigned k=2827+12*16+(j?4:2);
+            DM1ModernCreatureMaterial basalt=dm1_creature_vertex_material(&p,slots,m->vertices+k,finish,k);
+            float gain=basalt.baseColor[0]*128.0f/(slots[1].baseColor[0]*finish[k].value);
+            if (!isfinite(gain) || fabsf(gain-(j?0.21f:0.84f))>0.001f ||
+                basalt.roughness<0.55f || basalt.metallic>0.28f) return 0;
+        }
         float weight=0;
         for (unsigned i=0;i<m->vertexCount;i++) {
             const DM1ModernCreatureVertex *v=m->vertices+i;

@@ -125,6 +125,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceItemGreavesFloor; /* G555 supported pose, never an inventory icon. */
     uint8_t sourceArmourForm; /* G643/G646 front, G644 profile or G645 rear. */
     uint8_t sourceSkeletonForm; /* G619/G622 front, G620 profile or G621 rear. */
+    uint8_t sourceGolemForm; /* G609/G612 front, G610 profile or G611 rear. */
     float creaturePhase;
     float creatureAttack;
     unsigned int creatureDrawSequence;

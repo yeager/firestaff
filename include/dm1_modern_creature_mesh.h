@@ -6,12 +6,12 @@
 #define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
-/* The Skeleton, Couatl, Vexirk, Trolin, Animated Armour, Red Dragon and both final Lords need extra
+/* The Stone Golem, Skeleton, Couatl, Vexirk, Trolin, Animated Armour, Red Dragon and both final Lords need extra
  * triangles for feathers, faces and seams. Keep ordinary Bob models and item imports
  * within their original limits. All fit the CSB actor packet. */
 #define DM1_MODERN_DETAILED_MAX_INDICES 24000u
 static inline unsigned dm1_modern_creature_index_limit(int type){
-    return type==12 || type==13 || type==14 || type==16 || type==18 || type==24 || type==25 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+    return type==9 || type==12 || type==13 || type==14 || type==16 || type==18 || type==24 || type==25 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
 }
 
 /* G627 and G630 ambient visibility through the second cuff welt. */
@@ -128,6 +128,8 @@ typedef enum DM1CouatlForm {
     DM1_COUATL_FRONT, DM1_COUATL_PROFILE, DM1_COUATL_REAR
 } DM1CouatlForm;
 int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out);
+enum { DM1_GOLEM_FRONT, DM1_GOLEM_PROFILE, DM1_GOLEM_REAR };
+int dm1_modern_golem_mesh(int form,float phase,DM1ModernCreatureMesh *out);
 enum { DM1_SKELETON_FRONT, DM1_SKELETON_PROFILE, DM1_SKELETON_REAR };
 int dm1_modern_skeleton_mesh(int form,float phase,DM1ModernCreatureMesh *out);
 enum { DM1_TROLIN_FRONT, DM1_TROLIN_PROFILE, DM1_TROLIN_REAR };

@@ -12,11 +12,11 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G585, G614, G620, G624, G632, G636, G644, G654, G658 and G662 look right before mirroring.
+ /* G585, G610, G614, G620, G624, G632, G636, G644, G654, G658 and G662 look right before mirroring.
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=12&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
+  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=9&&t!=10&&t!=12&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   /* The selected Giggler image can lag ACTIVE during a turn. */
   static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
@@ -37,7 +37,7 @@ int main(void){
   }
   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,0,592,0)<0);
   static const struct {int type,ids[3];} profiles[]={
-   {0,{585,765,764}},{10,{614,821,820}},{12,{620,833,832}},{13,{624,841,840}},{15,{632,857,856}},
+   {0,{585,765,764}},{9,{610,813,812}},{10,{614,821,820}},{12,{620,833,832}},{13,{624,841,840}},{15,{632,857,856}},
    {16,{636,865,864}},{18,{644,881,880}},{21,{654,901,900}},{22,{658,909,908}},{23,{662,917,916}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
@@ -66,7 +66,7 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==12||t==13||t==14||t==16||t==18||t==24||t==25||t==26?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==9||t==12||t==13||t==14||t==16||t==18||t==24||t==25||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
@@ -118,7 +118,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16362);
+   CHECK(!asset&&finish&&a.vertexCount==3383&&a.indexCount==19134);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -1037,6 +1037,28 @@ int main(void){
      CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
      CHECK(p->y>=0&&p->y<=1.801f);
     }
+   }
+  }
+  if(t==9){
+   CHECK(!dm1_modern_golem_mesh(-1,0,&a));
+   CHECK(!dm1_modern_golem_mesh(DM1_GOLEM_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_golem_mesh(DM1_GOLEM_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_golem_mesh(DM1_GOLEM_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    /* G610 braces the shaft upright over the low clasp. G611
+     * carries the head of the club beyond the shoulder. */
+    const DM1ModernCreatureVertex *tip=a.vertices+3099;
+    CHECK(tip->material==1&&fabsf(tip->x)<0.12f&&tip->z>0.45f);
+    CHECK(tip->y>a.vertices[2827].y+0.74f);
+    CHECK(b.vertices[3099].x< -0.5f);
+    float heel=1.8f;
+    for(unsigned i=0;i<a.vertexCount;i++){
+     if(i>=1417&&i<1520)heel=fminf(heel,b.vertices[i].y);
+     CHECK(a.vertices[i].u==b.vertices[i].u&&a.vertices[i].v==b.vertices[i].v);
+    }
+    CHECK(heel>0.07f);
    }
   }
   if(t==12){

@@ -2036,7 +2036,24 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
         else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
-        else if(draw.creatureType==12){
+        else if(draw.creatureType==9){
+            /* G0219:1636, F0115:5321–5331. Both hands hold the
+             * club upright in G610 even if ACTIVE has a strike. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==612 || g==816 || g==817);
+            if(g==610 || g==812 || g==813){
+                primitive.sourceGolemForm=DM1_GOLEM_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==611 || g==814 || g==815)
+                primitive.sourceGolemForm=DM1_GOLEM_REAR;
+            /* The crown and toe both project ahead of the center. */
+            if(g==609 || g==610 || g==612){
+                float row=primitive.height/101.0f;
+                primitive.height-=row*(g==612?9.0f:7.0f);
+                if(g==610)primitive.previousY=primitive.y+=2.0f*row;
+            }
+        }else if(draw.creatureType==12){
             /* G0219:1639, F0115:5321–5331. Both profiles carry the
              * shield ahead of the lead foot, including during a strike. */
             int g=draw.graphicsId;
@@ -3001,6 +3018,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                    old->sourceMaterializerForm!=p->sourceMaterializerForm ||
                    old->sourceCouatlForm!=p->sourceCouatlForm ||
                    old->sourceTrolinForm!=p->sourceTrolinForm ||
+                   old->sourceGolemForm!=p->sourceGolemForm ||
                    old->sourceSkeletonForm!=p->sourceSkeletonForm ||
                    old->sourceArmourForm!=p->sourceArmourForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;

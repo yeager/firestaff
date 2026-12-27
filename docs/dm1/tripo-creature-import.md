@@ -349,13 +349,14 @@ disconnected wisps can break into dots at a distance.
 ## Stone Golem (ID 9)
 
 The original [Stone Golem study](../../assets-v2/creatures/modern3d/stone-golem-blender/README.md)
-provides the head, spine, limbs and club. The [Bob scene](../../assets-v2/creatures/modern3d/bob/09-stone-golem.pipe)
-joins the hips, chest and neck with one shell. G609 holds the
+provides the spine, shoulders, limbs and fists. The [Bob scene](../../assets-v2/creatures/modern3d/bob/09-stone-golem.pipe)
+joins the hips, chest and neck with one shell and builds the head,
+facial features and chipped club. G609 holds the
 club in both hands across the chest. The forearms drop together in
 G612. The left fist and the club share a pivot through the strike.
 Bob poses the sculpt's thighs, shins and feet separately. The Golem
 shifts its weight onto a bent knee and turns the trailing foot outward.
-The reduced cranium leaves the small white eyes recessed in the brow.
+G610 lowers the grip to the waist and exposes one recessed white eye.
 Both rasterizers use the Golem's lateral extent to keep the shoulders
 at a consistent scale as the club swings forward.
 
@@ -370,9 +371,10 @@ and club. Rest coordinates keep the detail attached through the strike.
 
 G609 and G612 show a dark area beneath the forearms. Modern approximates
 this local shadow on the torso from the height of the clasped hands in
-the two Bob poses. The inner thighs and shins darken toward the narrow gap
-seen in G611. Only body stone receives this shading. The club, crest,
-sockets and eyes keep their existing materials.
+two front poses. The low G610 grip shades the waist. The inner thighs
+and shins darken toward the narrow gap seen in G611. Three recessed
+patches on the club have separate occlusion that moves with the striking
+end. The crest, sockets and eyes keep their own materials.
 
 ```sh
 python3 tools/bake_dm1_bob_creatures.py --check
@@ -383,8 +385,8 @@ python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
 
 Regenerate in this order after changing the Pipe scene. The finish records
 a hash of the Golem rest coordinates because sample order follows the Bob
-bake. Bob verified 101 closed components across 2,929 vertices and 5,454
-triangles at rest, on attack and at both gait extremes. G609–G612
+bake. Bob verified 27 closed parts across 3,383 vertices and 6,378
+triangles in the guard, profile, rear and strike poses. G609–G612
 constrain the silhouette. Joint depth and intermediate poses are inferred,
 and the sculpt retains angular stone plates.
 
