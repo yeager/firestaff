@@ -101,7 +101,9 @@ D2C and D3C and keeping corridor text separate from mirror possessions.
 PC34 maps 7 and 11 show [ordinary floor over closed pits](docs/dm1/DM1_MODERN_ULTRAWIDE.md#closed-pits).
 The CPU and OpenGL checks cover both bands, a strafe onto a cover
 and a return to the same viewpoint after the map 11 pressure plate
-opens four pits. Open pits retain the central view.
+opens four pits. The [map 7 pressure plate](docs/dm1/DM1_MODERN_ULTRAWIDE.md#one-cover-and-one-unmarked-sensor)
+route also verifies a generator firing and the same view before and
+after a single cover opens. Visible openings retain the central view.
 
 ## Modern 32:9 hidden and closed teleporters
 

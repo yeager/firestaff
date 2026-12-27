@@ -72,6 +72,8 @@ central pixels.
 | Map and pose | Blocked square | Band | CPU changes | GL changes | Both |
 | --- | --- | --- | ---: | ---: | ---: |
 | 7 (8,16,N) | (10,15) | Right | 36,074 | 36,117 | 35,969 |
+| 7 (21,16,S) | (21,17) | Left | 14,200 | 14,386 | 14,200 |
+| 7 (20,17,E) | (21,17) | Left | 14,129 | 14,137 | 14,123 |
 | 11 (9,26,N) | (10,26) | Right | 39,200 | 39,200 | 39,200 |
 | 11 (9,27,E) | (10,26) | Left | 39,107 | 39,117 | 39,067 |
 | 11 (9,27,E) | (10,28) | Right | 38,684 | 38,685 | 38,593 |
@@ -85,6 +87,27 @@ side view now falls back. This route uses normal input after placement.
 Separate in-memory negative controls open each cover individually,
 add a footprint or a Thing flag, and simulate a ceiling hole above
 map 7 at map 6 (25,21).
+
+### One cover and one unmarked sensor
+
+F0172 lines 2665–2682 checks the corridor sensor separately from
+the cover. A single bare `0x40` pit can share the side views with one
+unmarked C003 party plate or C006 group generator. Both squares must
+still be clear floor in the current grid. An additional sensor, a
+visible ornament or another Thing on a checked ray restores the
+fitted centre. This check also runs before reusing a cached view.
+
+The map 7 test recruits Chani and places the party at (21,16,S).
+The side rays see the covered pit at (21,17) and generator `0x0cf1`
+at (24,20). Step forward onto the cover to expose both sensor squares
+and suppress the bands. Turn twice to face north. Only the plate
+at (20,17) remains in the side view. Strafe left onto that plate
+(`0x0cf5`) and turn right. The generator has deactivated and group
+`0x10b6` has appeared outside the checked rays. The view at (20,17,E)
+still shows the cover. Back up, then walk forward to the same pose.
+The pit now reads `0x48` and the old scene cannot be reused. All movement
+after placement uses ordinary input. Separate controls change the
+sensor ornament and cached floor class in memory.
 
 ## Teleporters without a visible field
 

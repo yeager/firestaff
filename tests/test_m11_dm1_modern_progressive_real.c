@@ -2553,6 +2553,20 @@ static int lateral_portal_pair_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
+static int lateral_pit_grid(Dm1ModernScene *grid,const struct DungeonDatState_Compat *d,int m)
+{
+    const struct DungeonMapDesc_Compat *map=&d->maps[m];
+    const unsigned char *tiles=d->tiles[m].squareData;
+    dm1_modern_scene_init(grid);
+    for(int j=0;j<map->height;j++)for(int k=0;k<map->width;k++){
+        int cell=tiles[k*map->height+j];
+        int floor=(cell>>5)==DUNGEON_ELEMENT_CORRIDOR || cell==0x40 || cell==0x44;
+        if(!dm1_modern_scene_set_cell(grid,k,j,!floor,0))return 0;
+        grid->sourceClass[j][k]=floor;
+    }
+    return 1;
+}
+
 /* F0172:2628-2650. These bare closed pits have no floor sprite.
  * Use the real F0267 input path to step onto map 11's first cover. */
 static int lateral_pit_check(M11_GameViewState *s,const char *archive,
@@ -2624,13 +2638,7 @@ static int lateral_pit_check(M11_GameViewState *s,const char *archive,
         /* The cached scene stays unchanged while a source pit opens.
          * Even the far end of the row must invalidate both bands. */
         static Dm1ModernScene grid;
-        dm1_modern_scene_init(&grid);
-        for(int j=0;j<map->height;j++)for(int k=0;k<map->width;k++){
-            int cell=tiles[k*map->height+j];
-            int floor=(cell>>5)==DUNGEON_ELEMENT_CORRIDOR || cell==0x40 || cell==0x44;
-            if(!dm1_modern_scene_set_cell(&grid,k,j,!floor,0))return 0;
-            grid.sourceClass[j][k]=floor;
-        }
+        if(!lateral_pit_grid(&grid,d,m))return 0;
         if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
         for(int k=0;k<count;k++){
             pit[k]|=DM1_PIT_MASK_OPEN;
@@ -2671,6 +2679,74 @@ static int lateral_pit_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 closed pits, map 11 strafe and four-cover row\n");
+    return 1;
+}
+
+/* Native map 7 after controlled placement. Entering the C003 plate
+ * starts the C006 generator. Backing off the plate opens the pit. */
+static int lateral_pit_plate_check(M11_GameViewState *s,const char *archive,
+                                    uint8_t *indexed,uint8_t *rgba)
+{
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    if(!M11_GameView_StartDm1(s,archive))return 0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,indexed,112,83,left) || s->candidateMirrorOrdinal!=5 ||
+       !pointer_click(s,indexed,130,115,left) || s->world.party.championCount!=1)return 0;
+    s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=7;
+    s->world.party.mapX=21;s->world.party.mapY=16;s->world.party.direction=2;
+    const struct DungeonDatState_Compat *d=s->world.dungeon;
+    struct DungeonThings_Compat *t=s->world.things;
+    if(!t->sensors || t->sensorCount<=0xf5 ||
+       F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,7,24,20)!=0xcf1 ||
+       F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,7,20,17)!=0xcf5 ||
+       t->sensors[0xf1].sensorType!=6 || t->sensors[0xf5].sensorType!=3 ||
+       t->sensors[0xf1].next!=THING_ENDOFLIST || t->sensors[0xf5].next!=THING_ENDOFLIST ||
+       t->sensors[0xf1].ornamentOrdinal || t->sensors[0xf5].ornamentOrdinal)return 0;
+    const unsigned char *pit=d->tiles[7].squareData+21*d->maps[7].height+17;
+    static Dm1ModernScene grid;
+    if(*pit!=0x40 || !lateral_pit_grid(&grid,d,7))return 0;
+    static const struct { const char *input; int x,z,dir,plate; } route[]={
+        {"",21,16,2,0xcf1},     /* Generator only. */
+        {"5",21,17,2,0},        /* Two separate sensor squares. */
+        {"66",21,17,0,0xcf5},   /* Plate only. */
+        {"16",20,17,1,0xcf5},   /* Spawn outside the side rays. */
+        {"25",20,17,1,0}        /* Identical camera, open pit. */
+    };
+    for(size_t i=0;i<sizeof(route)/sizeof(route[0]);i++){
+        torch_walk(s,route[i].input);
+        M11_GameView_Draw(s,indexed,320,200);
+        int x=route[i].x,z=route[i].z,dir=route[i].dir,plate=route[i].plate;
+        if(s->world.party.mapIndex!=7 || s->world.party.mapX!=x || s->world.party.mapY!=z ||
+           s->world.party.direction!=dir || M11_GameView_GetDm1FloorItemDrawCount() ||
+           *pit!=(i==4?0x48:0x40))return 0;
+        if(i==3 && (t->sensors[0xf1].sensorType!=0 ||
+           t->sensors[0xf1].next!=0x10b6 || M11_GameView_GetFloorOrnamentOrdinal(s,0,0)))return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        if(M11_Dm1ModernLateralSourceVisible(s,&camera)!=!!plate ||
+           M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f)!=!!plate)return 0;
+        if(!plate)continue;
+        int sx=plate==0xcf1?24:20,sz=plate==0xcf1?20:17;
+        grid.sourceClass[sz][sx]=2;
+        int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+        grid.sourceClass[sz][sx]=1;
+        t->sensors[THING_GET_INDEX(plate)].ornamentOrdinal=1;
+        reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+        t->sensors[THING_GET_INDEX(plate)].ornamentOrdinal=0;
+        if(reused)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(x!=21 || z!=17)sideTerrain[0]=(LateralTerrain){DUNGEON_ELEMENT_PIT,21,17,1};
+#endif
+        if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        sideTerrain[0].kind=0;
+#endif
+    }
+    printf("PC34 32:9 closed pit with map 7 plate and generator, native opening\n");
     return 1;
 }
 
@@ -6392,6 +6468,7 @@ int main(void)
            !lateral_teleporter_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_portal_pair_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_pit_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_pit_plate_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_crop_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);

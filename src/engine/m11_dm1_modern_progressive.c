@@ -472,6 +472,15 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
         }
     }
     if(pitCount && (fakeWall>=0 || portals[0]>=0))return 0;
+    if(pitCount && sensorCount){
+        /* PC34 F0172 resolves the cover and the unmarked corridor
+         * independently. Map 7 has one bare 0x40 cover beside a C003
+         * party plate or C006 generator. Recheck both on every frame. */
+        const LateralSensor *plate=sensors;
+        if(pitCount!=1 || tiles[pits[0]]!=0x40 || sensorCount!=1 ||
+           (scene && scene->sourceClass[plate->z][plate->x]!=1))return 0;
+        return !wallMismatch && fitting.thing==THING_NONE && found==THING_NONE;
+    }
     if(fakeWall>=0 && sensorCount){
         /* PC34 DUNGEON.C F0172:2651-2682 resolves each square separately.
          * Require one unmarked plate with a single C003/C006 or a C003

@@ -152,7 +152,8 @@
   in Modern, even when the party has not taken damage.
 
 - Modern DM1 keeps the 32:9 side views across up to four closed
-  pits. Opening a pit restores the fitted central view.
+  pits. A single covered pit can also share the view with an unmarked
+  floor sensor. Opening a visible pit restores the fitted central view.
 
 - Modern DM1 keeps the 32:9 side views across up to two invisible
   teleporters or one closed teleporter with a clear floor.
