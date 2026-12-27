@@ -238,10 +238,12 @@ void dm2_v1_exec_event_step(
             }
             break;
         case 7: {
-            uint8_t category = *p++, entry = *p++, field = *p++;
-            uint8_t alpha = *p++;
+            /* SKWINDOS/dm2bya.cpp:6890-6903 queries category,
+             * field, entry and sign-extends the blit color key. */
+            uint8_t category = *p++, field = *p++, entry = *p++;
+            int8_t transparent_color = (int8_t)*p++;
             if (cb->draw_gdat_image)
-                cb->draw_gdat_image(ctx, category, entry, field, alpha);
+                cb->draw_gdat_image(ctx, category, field, entry, transparent_color);
             break;
         }
         case 8: {

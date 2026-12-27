@@ -1,3 +1,9 @@
+## DOS event image color keys
+
+Opcode 7 now passes the signed transparent-color operand to the image
+callback, preserving -1 for an unkeyed blit. The focused test exercises
+the negative key and source GDAT argument order.
+
 ## DOS hand-panel event ownership
 
 Opcode 9 now consumes its mask without drawing when no source hero

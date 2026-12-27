@@ -74,8 +74,10 @@ typedef struct {
     int (*rotate_click_event)(void *ctx, int redraw);
     /* Return zero when the current UI event must be retried. */
     int (*handle_current_ui_event)(void *ctx);
-    void (*draw_gdat_image)(void *ctx, uint8_t category, uint8_t entry,
-                            uint8_t field, uint8_t alpha);
+    /* Source query order is category, field, entry. The final operand
+     * is a signed transparent color, with -1 meaning no color key. */
+    void (*draw_gdat_image)(void *ctx, uint8_t category, uint8_t field,
+                            uint8_t entry, int8_t transparent_color);
     void (*draw_squad_icon)(void *ctx, uint8_t hero);
     int (*resolve_hero)(void *ctx, uint8_t relative_position);
     /* Resolve v1e0b74-1 or the current 0x74..0x7B hand event.

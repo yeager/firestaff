@@ -364,10 +364,10 @@ static int sequence_ui(void *ctx)
     return !state->blocked;
 }
 
-static void sequence_image(void *ctx, uint8_t category, uint8_t entry,
-                           uint8_t field, uint8_t alpha)
+static void sequence_image(void *ctx, uint8_t category, uint8_t field,
+                           uint8_t entry, int8_t transparent_color)
 {
-    assert(category == 1 && entry == 2 && field == 3 && alpha == 4);
+    assert(category == 1 && field == 2 && entry == 3 && transparent_color == -1);
     sequence_step(ctx);
 }
 
@@ -479,7 +479,7 @@ static void test_exec_event_source_sequence(void)
     DM2_V1_ExecEventCallbacks cb;
     EventSequence state = {0, 0, 0};
     const int8_t code[] = {
-        0x41, 0x44, 0x46, 0x45, 0x47, 1, 2, 3, 4,
+        0x41, 0x44, 0x46, 0x45, 0x47, 1, 2, 3, (int8_t)0xff,
         0x48, 2, 0x49, 8, 0x4a, 0x4b, (int8_t)0x8c, 5
     };
     memset(&cb, 0, sizeof(cb));
