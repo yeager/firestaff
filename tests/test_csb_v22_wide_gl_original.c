@@ -196,6 +196,54 @@ done:
     return ok;
 }
 
+/* A high-resolution-width, short render exercises 4K horizontal motion
+ * precision without allocating a full 4K frame. Static blur must be inert;
+ * a translated projection must still produce a measurable blur. */
+static int check_temporal_precision(const CSB_V22_WideDrawPacket *packet,
+    const uint8_t *atlas, const uint8_t *detail, const float *env)
+{
+    enum { W=3840,H=272 };
+    const size_t size=(size_t)W*H*4u;
+    CSB_V22_GLRenderer renderer={0};
+    uint8_t *reference=malloc(size), *result=malloc(size);
+    float p[16], moved[16];
+    int ok=0;
+    size_t moving=0;
+    if (!reference || !result ||
+        !csb_v22_gl_renderer_create(&renderer,W,H,atlas,CSB_V22_F31_ATLAS_RGBA_BYTES,
+            detail,CSB_V22_F31_ATLAS_RGBA_BYTES,env,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_frame_bridge_projection(W,H,p) ||
+        !csb_v22_gl_renderer_set_temporal_aa(&renderer,1)) goto done;
+    memcpy(moved,p,sizeof(moved));
+    moved[12]+=p[0]*0.08f;
+    for (int move=0;move<2;++move) {
+        if (!csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer,0) ||
+            !csb_v22_gl_renderer_draw_wide(&renderer,packet,p,result,size,W*4) ||
+            !csb_v22_gl_renderer_draw_wide(&renderer,packet,move ? moved : p,
+                                            reference,size,W*4) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer,1) ||
+            !csb_v22_gl_renderer_draw_wide(&renderer,packet,p,result,size,W*4) ||
+            !csb_v22_gl_renderer_draw_wide(&renderer,packet,move ? moved : p,
+                                            result,size,W*4)) goto done;
+        size_t changed=0;
+        for (size_t i=0;i<size;i+=4) if (memcmp(reference+i,result+i,3)) ++changed;
+        if (!move && changed) {
+            fprintf(stderr,"Static 4K-width blur changed %zu pixels\n",changed);
+            goto done;
+        }
+        if (move) moving=changed;
+    }
+    if (moving<20) goto done;
+    printf("F31 temporal precision: stationary unchanged, moving blur %zu pixels\n",moving);
+    ok=1;
+done:
+    csb_v22_gl_renderer_destroy(&renderer);
+    free(reference); free(result);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 448, H = 272, WW = 768, WH = 216 };
@@ -328,6 +376,7 @@ int main(int argc, char **argv)
         !check_off_center_actor(&renderer, &visible, &cells, 1, projection,
             graphics, gs, (const uint8_t (*)[3])palette, panoramic, culled,
             WW, WH)) goto done;
+    if (!check_temporal_precision(&wide,atlas,detail,env)) goto done;
     printf("F31 wide GPU: source-exact %d vertices; panoramic %d vertices, %d walls\n",
            source.vertex_count, wide.vertex_count, wide.wall_count);
     result = 0;

@@ -1,3 +1,15 @@
+## CSB Modern temporal velocity precision
+
+The motion buffer now stores signed UV displacement. History
+reprojection reconstructs the previous UV and velocity blur uses the
+displacement directly. This preserves subpixel precision at wide
+resolutions with the existing half-float buffer.
+
+F31E/J GPU tests at 3840x272 confirmed that stationary blur changes no
+pixels and a translated projection still changes the image. The old
+absolute-UV encoding failed the stationary check. Full 4K interactive
+performance and motion quality remain open.
+
 ## CSB Modern distant non-creature Things
 
 D4 source visibility tables omit floor objects, projectiles and

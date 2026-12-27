@@ -501,7 +501,11 @@ static const char scene_fragment_source[] =
     "vec4 old=previous_view_projection*"
     "vec4(world_pos+previous_world_offset,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
-    "motion=vec4((ndc.xy+previous_jitter)*0.5+0.5,"
+    "vec2 old_uv=(ndc.xy+previous_jitter)*0.5+0.5;"
+    /* Store displacement, not absolute UVs. Half-float absolute UVs
+     * quantize to nearly two pixels at 4K, creating false motion on a
+     * stationary camera. Small displacements retain subpixel precision. */
+    "motion=vec4(old_uv-gl_FragCoord.xy/scene_extent,"
     "ndc.z*0.5+0.5,old.w>0.0&&!ripple_pixel?1.0:0.0);}\n";
 static const char temporal_fragment_source[] =
     "#version 330 core\n"
@@ -510,7 +514,7 @@ static const char temporal_fragment_source[] =
     "uniform float history_weight;\n"
     "void main(){vec3 current=texture(current_hdr,uv).rgb;"
     "vec4 motion=texture(motion_map,uv);"
-    "vec2 old_uv=motion.xy;"
+    "vec2 old_uv=uv+motion.xy;"
     "bool valid=history_weight>0.0&&motion.w>0.999&&"
     "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
     "all(lessThanEqual(old_uv,vec2(1.0)));"
@@ -557,7 +561,7 @@ static const char display_fragment_source[] =
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"
     "vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
-    "vec2 velocity=clamp((sample_uv-motion.xy-jitter_delta_uv)*"
+    "vec2 velocity=clamp((-motion.xy-jitter_delta_uv)*"
     "motion_blur_strength,-8.0*px,8.0*px);"
     "if(length(velocity/px)>0.75){"
     "float center_depth=texture(scene_depth,sample_uv).r;"
