@@ -8,6 +8,14 @@
 
 enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
 
+typedef struct M11_Dm1ModernMummyTrio {
+    const uint8_t *floorMarks; /* Borrowed until the next formation check. */
+    int facing;
+} M11_Dm1ModernMummyTrio;
+
+int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *indexed,
+    M11_Dm1ModernMummyTrio *trio);
+
 /* Choose a bounded integer source scale for the fitted drawable canvas. */
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height);
 /* Bound lateral shading to four samples per source axis. */

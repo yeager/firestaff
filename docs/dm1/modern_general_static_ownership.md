@@ -673,3 +673,58 @@ was 0.36 levels. The extra samples include a forward step from
 The nearby D1R strafe produced no F0115 draws in the measured view.
 There is no D1R mesh claim. The partially occupied group case and
 multiple members behind a teleporter remain open.
+
+### Three Mummies and the floor marking
+
+Two controlled starts on map 1 face Mummy group 6 at (27,20).
+Start a fresh PC34 game at (24,20,E) or (30,20,W). Draw the initial
+view, step forward at ticks 1 and 7, and use ordinary idle ticks
+otherwise. Draw every tick through tick 13. The game advances the
+group, with no edits to its position, direction or health.
+
+| Direction | Tick | Graphic | F0115 visible pixels | F0108 floor pixels |
+| --- | --- | --- | ---: | ---: |
+| East | 0 | G820 | 800 | 40 |
+| East | 1 | G821 | 1665 | 62 |
+| East | 7 and 13 | G613 | 4518 | 211 |
+| West | 0 | Mirrored G820 | 796 | 27 |
+| West | 1 | Mirrored G821 | 1669 | 58 |
+| West | 7 and 13 | G615 | 4186 | 232 |
+
+ReDMCSB DUNVIEW.C F0115 lines 5307–5330 and 5613–5620 describe
+the view selection and C3200 placement. The PC34 host expands
+this group into three copies of the selected graphic. At tick 7,
+the stored group direction is west and the packed ACTIVE value
+is 3. Reading that value as three independent directions turned the
+last two models north, even though all three indexed draws show the
+front or the back. Both Modern presenters now use the group direction
+only when it reproduces the selected bitmap and mirror. The side
+views retain the existing profile orientation rule.
+
+F0145 returns packed cells 27, three distinct occupied cells. The
+first two C3200 anchors share the rear row. The third is nearer.
+Projecting at the quarter-cell centres separates their bodies while
+retaining the source rectangles. The check requires three living
+members, the planned F0128 schedule, matching C3200 positions,
+the actual F0115 writer at every opaque pixel and a room owner at
+every other pixel. It rejects a changed floor mark. F0128 has no D5
+wall pass, so a remote wall sensor or weapon in that row can no
+longer block the verified progressive scene.
+
+The full presenter now restores the captured room underneath all
+three cutouts before calculating the surface lighting. This removes
+the old dark outline beside the narrower side models. Both presenters
+preserve each final blue and black F0108 mark at its indexed colour.
+The original-media regression exercises the game presenter and the
+progressive renderer independently, verifying all 16 output samples
+per mark. The OpenGL callback checks the three model depths, facing
+and complete room coverage. These are native host comparisons from
+controlled starting positions. They do not prove a campaign route
+or a retail DOS replay.
+
+Across the eight game-presenter samples, the indexed image, palette,
+source owner page and projected writer order were byte-identical to
+the baseline at 380708ea854. The largest mean absolute RGB difference
+between CPU and OpenGL was 0.46 levels. This check covers the
+three-member group in the centre lane without a teleporter. It does
+not extend to attack images, other group sizes or field intersections.

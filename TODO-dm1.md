@@ -51,8 +51,11 @@ Check overlapping fields and a multi-member group inside a field.
 [Four Screamers](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
 cover a full group in the centre lane without a teleporter.
 [Side views](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
-cover three recorded draws in both lanes. Verify partially occupied
-groups and a D1R view with actual indexed creature draws.
+cover three recorded draws in both lanes. Verify a D1R view with actual
+indexed creature draws.
+[Three Mummies](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
+cover a partially occupied centre formation and F0108 floor markings.
+Check two-member groups and attack poses separately.
 [Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
 cover one moving Ghost with a fully visible silhouette. Verify views
 where the fields or a foreground wall obstruct the actor.

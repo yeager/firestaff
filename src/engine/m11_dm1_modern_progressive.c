@@ -302,6 +302,7 @@ typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
     int fieldPlate,splitField;
     unsigned short screamerGroup;
+    M11_Dm1ModernMummyTrio trio;
     const uint8_t *plateWriters,*wallOrder;
 } ProgressiveFloorSensor;
 
@@ -427,7 +428,8 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 draw.destinationW==28 && draw.destinationH==36 &&
                 draw.sourceMapX==view->world.party.mapX+3*dx[direction] &&
                 draw.sourceMapY==view->world.party.mapY+3*dy[direction];
-            mummyLane=floorSensor->mummyRear || (planned && drawCount==1 &&
+            mummyLane=floorSensor->mummyRear || (planned && floorSensor->trio.floorMarks) ||
+                (planned && drawCount==1 &&
                 draw.creatureType==10 && ((draw.graphicsId==613 && draw.depthIndex==0) ||
                 (draw.graphicsId==819 && draw.depthIndex==1)));
         }
@@ -537,8 +539,11 @@ static int progressive_source_scope(const M11_GameViewState *view,
              * F0162 (DUNGEON.C:1762 skips sensors) and F0115. PC34
              * G2028[16..18] is -1, so a D4 weapon cannot reach C2500
              * (DUNVIEW.C:373,4811,4923). Keep visiting the chain and
-             * protect all nearer item and door writers as usual. */
-            if(mummyLane && forward==4 && element==DUNGEON_ELEMENT_WALL &&
+             * protect all nearer item and door writers as usual.
+             * F0128 has no D5 pass. A verified three-member formation
+             * also excludes unowned pixels across the whole viewport. */
+            if(mummyLane && (forward==4 || (forward==5 && floorSensor->trio.floorMarks)) &&
+               element==DUNGEON_ELEMENT_WALL &&
                dm1_viewport_3d_f0115_c2500_c2900_row(forward,side)<0 &&
                (type==THING_TYPE_SENSOR || type==THING_TYPE_WEAPON)){
                 if(things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
@@ -782,6 +787,87 @@ static int progressive_field_inscription(const M11_GameViewState *view,
     return count==matched;
 }
 
+/* F0115 projects the same group graphic at each C3200 anchor. The
+ * individual ACTIVE directions can differ during a turn. Require the
+ * selected bitmap and mirror, plus a complete unobstructed group, before
+ * using the stored direction and separate front and back row depths. */
+int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *indexed,
+    M11_Dm1ModernMummyTrio *trio)
+{
+    static uint8_t marks[SOURCE_W*SOURCE_H],owner[SOURCE_W*SOURCE_H];
+    static uint8_t actual[SOURCE_W*SOURCE_H],expected[SOURCE_W*SOURCE_H];
+    static uint8_t projected[64u*82u*4u];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    M11_Dm1CreatureHostPresentationReceipt last={0};
+    if(!trio)return 0;
+    *trio=(M11_Dm1ModernMummyTrio){0};
+    if(!view || !indexed || M11_GameView_GetDm1CreatureDrawCount()!=3 ||
+       M11_GameView_GetDm1CreatureDrawOverflow() || M11_GameView_GetDm1FloorItemDrawCount() ||
+       M11_GameView_GetDm1ProjectileDrawCount() || M11_GameView_GetDm1ProjectileDrawOverflow())return 0;
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&last);
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned index=THING_GET_INDEX(last.groupThing);
+    int direction=view->world.party.direction&3;
+    if(last.depthIndex<0 || last.depthIndex>2)return 0;
+    int depth=last.depthIndex+1;
+    if(!last.valid || last.creatureType!=10 || last.creatureOrdinal!=2 ||
+       THING_GET_TYPE(last.groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
+       things->groupCount<=0 || index>=(unsigned)things->groupCount ||
+       things->groups[index].count!=2 || things->groups[index].creatureType!=10 ||
+       view->world.creatureAICount<0 || view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY ||
+       last.sourceMapIndex!=view->world.party.mapIndex ||
+       last.sourceMapX!=view->world.party.mapX+depth*dx[direction] ||
+       last.sourceMapY!=view->world.party.mapY+depth*dy[direction])return 0;
+    M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+    M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+    if(!schedule.valid || !schedule.planReady || !schedule.sourcePlanDispatched ||
+       !schedule.planDrivenContentLoop)return 0;
+    int facing=things->groups[index].direction,mirror=0;
+    if((depth==1 && last.graphicsId!=613 && last.graphicsId!=615) ||
+       (depth==2 && last.graphicsId!=821) || (depth==3 && last.graphicsId!=820) ||
+       M11_GameView_GetCreatureSpriteForView(10,depth-1,facing,direction,0,&mirror)!=last.graphicsId ||
+       mirror!=last.mirrored)return 0;
+    unsigned cells,occupied=0;
+    if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+        view->world.creatureAICount,view->world.partyMapIndex,last.sourceMapIndex,(int)index,&cells) ||
+       !M11_GameView_CopyDm1ModernPlanes(view,owner,marks,sizeof(marks)) ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,actual,sizeof(actual)))return 0;
+    memset(expected,0,sizeof(expected));
+    for(unsigned j=0;j<3;j++){
+        unsigned cell=1u<<((cells>>(j*2u))&3u),w,h;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        int x,y;
+        if((occupied&cell) || !things->groups[index].health[j] ||
+           !M11_GameView_CopyDm1CreatureDrawProjectedRgba((M11_GameViewState *)view,j,&r,
+                projected,sizeof(projected),&w,&h) ||
+           !r.valid || !r.creatureLane || r.groupThing!=last.groupThing ||
+           r.creatureOrdinal!=(int)j || r.creatureType!=10 || r.sourceMapIndex!=last.sourceMapIndex ||
+           r.sourceMapX!=last.sourceMapX || r.sourceMapY!=last.sourceMapY ||
+           r.depthIndex!=depth-1 || r.graphicsId!=last.graphicsId || r.mirrored!=mirror ||
+           !dm1_viewport_3d_c3200_creature_zone_point(0,depth-1,3,(int)j,&x,&y) ||
+           !w || !h || w>64 || h>82 || r.destinationW!=(int)w || r.destinationH!=(int)h ||
+           r.destinationX<0 || r.destinationX>SOURCE_W-(int)w ||
+           r.destinationY<VIEW_Y || r.destinationY>VIEW_Y+SOURCE_H-(int)h ||
+           r.destinationX!=x-(int)w/2 || r.destinationY!=VIEW_Y+y-(int)h)return 0;
+        occupied|=cell;
+        for(unsigned v=0;v<h;v++)for(unsigned u=0;u<w;u++)
+            if(projected[4u*(v*w+u)+3u])
+                expected[(r.destinationY-VIEW_Y+v)*SOURCE_W+r.destinationX+u]=(uint8_t)(j+1u);
+    }
+    unsigned seen=0;
+    for(unsigned i=0;i<sizeof(actual);i++){
+        if(actual[i]!=expected[i] || (actual[i]!=0)+(owner[i]!=0)!=1 ||
+           (marks[i] && (owner[i]!=2u || marks[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])))
+            return 0;
+        if(actual[i])seen|=1u<<(actual[i]-1u);
+    }
+    if(seen!=7u)return 0;
+    trio->floorMarks=marks;
+    trio->facing=facing;
+    return 1;
+}
+
 /* F0115 draws are numbered from one. The wall order records the
  * number of draws already dispatched when F0104/F0105 wrote here. */
 static int progressive_creature_writer_matches(unsigned ordinal,unsigned count,
@@ -810,6 +896,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     int direction=view->world.party.direction&3;
     memset(bound,0,M11_DM1_CREATURE_DRAW_MAX);
+    M11_Dm1ModernMummyTrio *trio=&floorSensor->trio;
+    if(count==3)M11_Dm1ModernBindMummyTrio(view,indexed,trio);
     if(!count || count>M11_DM1_CREATURE_DRAW_MAX ||
        M11_GameView_GetDm1CreatureDrawOverflow() ||
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
@@ -836,6 +924,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(marked!=floorSensor->fieldPlate)return 0;
         if(marked)floorSensor->plateWriters=marks;
     }
+    if(trio->floorMarks)floorSensor->plateWriters=trio->floorMarks;
     int floorSide=floorSensor->side;
     int floorEdge=floorSide>0?SOURCE_W:-1;
     if(floorSide){
@@ -990,6 +1079,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
         Dm1ModernPrimitive primitive;
         float depth=(float)forward;
+        /* F0115 selects the two back C3200 slots, then the front one. */
+        if(trio->floorMarks)depth+=ordinal<2?0.25f:-0.25f;
         if(floorSensor->screamerGroup){
             static const int graphics[3]={603,799,798};
             int x,y;
@@ -1031,7 +1122,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
         int meshFacing=dm1_modern_creature_draw_facing(draw.creatureType,
-            (directions>>(draw.creatureOrdinal*2))&3u,direction,
+            trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(floorSensor->mummyRear){
             /* F0115:5330 and F0460:917-920 select the D3 back view.
@@ -2243,7 +2334,7 @@ static int progressive_compose(const M11_GameViewState *view,
             int owned=owner[src] || (openFrame && frameOwners[src]) ||
                 (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
                 (itemWriters[src] && itemBound[itemWriters[src]-1u]);
-            if(floorMarks && (floorSensor.forward==3 || floorSensor.fieldPlate) && floorMarks[src])owned=0;
+            if(floorMarks && (floorSensor.forward==3 || floorSensor.plateWriters) && floorMarks[src])owned=0;
             sourceKind[src]=(doorPresented && doorWriters[src])?2u:owned?1u:0u;
             runEnd[src]=(uint8_t)((x+1<SOURCE_W &&
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);

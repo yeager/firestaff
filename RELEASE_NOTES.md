@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Keep the three Mummies on map 1 in separate rows when they turn.
+  Modern DM1 now preserves the blue floor marking beside them and
+  removes the dark outlines left by their original sprites.
+
 - Render the four Screamers in the map 1 corridor in two rows in
   Modern DM1. An inscription on a hidden wall face no longer forces
   the group back to sprites. The Screamers stay in 3D when they

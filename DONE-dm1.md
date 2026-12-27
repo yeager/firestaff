@@ -1,3 +1,9 @@
+## Three Mummies and the floor marking
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
+verified both approaches to group 6, the mirrored side views, the
+turn and every surviving floor mark in both Modern presenters.
+
 ## Four Screamers in the map 1 corridor
 
 [CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)

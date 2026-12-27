@@ -2856,6 +2856,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceCreatureReceipts = 1;
     }
     if (creatureMeshRequested && !sourceCreatureReceipts) return 0;
+    M11_Dm1ModernMummyTrio trio = {0};
+    if (creatureMeshRequested && sourceCreatureCount == 3)
+        M11_Dm1ModernBindMummyTrio(view, indexed, &trio);
     if (sourceProjectileEnabled && strcmp(sourceProjectileEnabled, "1") == 0) {
         size_t used = 0;
         if (!sourceOwnershipEnabled ||
@@ -3764,6 +3767,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     float sourceDepth =
                         (float)((x - view->world.party.mapX) * stepX[facing] +
                                 (z - view->world.party.mapY) * stepZ[facing]);
+                    if (trio.floorMarks) sourceDepth += slot < 2 ? 0.25f : -0.25f;
                     Dm1ModernCamera sourceCamera = {0};
                     Dm1ModernTexture sourceTexture = {
                         sourceCreatureArena + sourceCreatureOffsets[match],
@@ -3814,7 +3818,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 &directions)) return 0;
                         primitive.sourceCreatureMesh = 1u;
                         int meshFacing = dm1_modern_creature_draw_facing(
-                            draw->creatureType, (directions >> (slot * 2)) & 3u, facing,
+                            draw->creatureType, trio.floorMarks ? trio.facing :
+                                (int)((directions >> (slot * 2)) & 3u), facing,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
@@ -4340,7 +4345,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             !getenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE")) {
             static uint8_t slopes[224u*136u*3u],indices[224u*136u],marks[224u*136u];
             uint8_t pigment[256][3],palette[256][3];
+            /* Fill the old cutouts with the captured room before lighting.
+             * The trio check has authenticated all three F0115 draws. */
             if (M11_GameView_CopyDm1ModernPlanes(view,indices,marks,sizeof(indices)) &&
+                (!trio.floorMarks || M11_GameView_RestoreDm1ModernCreatureBackground(
+                    view,7u,0,sourceStaticOwnership,indices,sizeof(indices))) &&
                 dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment) &&
                 M11_Render_CopyIndexedPaletteRgb8(palette) &&
                 dm1_modern_source_luminance_build(sourceStaticLuminance,224u,
@@ -4753,6 +4762,18 @@ ownership_verified:
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
+    /* Keep surviving F0108 writers at their exact palette values. */
+    if (trio.floorMarks) {
+        uint8_t palette[256][3];
+        if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+        for (int i = 0; i < 224 * 136; ++i) {
+            uint8_t color = trio.floorMarks[i];
+            if (!color) continue;
+            for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x)
+                memcpy(composed + (((i / 224 * S + Y + y) * OUT_W + i % 224 * S + X + x) * 4),
+                       palette[color], 3);
+        }
+    }
     /* Diagnostic consumers retain the historical 448 by 272 grid and
      * velocity units. Rendering and temporal history use native pixels. */
     for (int py = 0; py < H / 2; ++py)

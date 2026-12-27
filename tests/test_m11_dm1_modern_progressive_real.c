@@ -100,7 +100,8 @@ static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
-static float observedScreamerDepth[4];
+static float observedScreamerDepth[4],observedTrioX[3];
+static int observedTrioFacing[3],observedTrioGaps;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
 static const uint8_t *checkOrnament;
@@ -228,6 +229,19 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedJitterX=camera->jitterX;observedJitterY=camera->jitterY;
     observedBlur=post->motionBlurStrength;
     memset(observedScreamerDepth,0,sizeof(observedScreamerDepth));
+    memset(observedTrioX,0,sizeof(observedTrioX));
+    observedTrioGaps=0;
+    if(scene->primitiveCount==3 && scene->primitives[0].sourceCreatureType==10){
+        if(!scene->sourceSurfaceOwner || scene->sourceSurfaceOwnerStride!=224)observedTrioGaps=1;
+        else for(int k=0;k<224*136;k++)observedTrioGaps+=!scene->sourceSurfaceOwner[k];
+        for(int j=0;j<3;j++){
+            const Dm1ModernPrimitive *p=&scene->primitives[j];
+            if(p->sourceCreatureMesh && p->sourceCreatureType==10){
+                observedTrioX[j]=p->x-camera->x;
+                observedTrioFacing[j]=p->sourceCreatureFacing;
+            }
+        }
+    }
     observedPreviousPoses=observedPoseMotion=0;
     for(int i=0;i<scene->primitiveCount;i++){
         const Dm1ModernPrimitive *p=&scene->primitives[i];
@@ -1260,6 +1274,93 @@ static int screamer_group_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
        !F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,things,0x0822,THING_ENDOFLIST,1,18,27) ||
        !F0514_DUNGEON_LinkThingToList_Compat(s->world.dungeon,things,0x8822,THING_ENDOFLIST,1,18,27))return 0;
     return M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,1280*800*4,&meshes) && !meshes;
+}
+
+/* Controlled starts on opposite sides of Mummy group 6. The native
+ * timeline turns it between D2 and D1. Test the live presenter and
+ * the independent progressive fallback against the same indexed draw. */
+static int mummy_trio_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int west)
+{
+    static const unsigned samples[2][3]={{211,62,40},{232,58,27}};
+    static const unsigned visible[2][3]={{4518,1665,800},{4186,1669,796}};
+    static uint8_t owner[224*136],actor[224*136],planes[224*136],marks[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=1;
+    s->world.party.mapX=west?30:24;s->world.party.mapY=20;s->world.party.direction=west?3:1;
+    for(int tick=0;tick<=13;tick++){
+        if(tick==1 || tick==7){
+            if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
+        }else if(tick)M11_GameView_AdvanceIdleTick(s);
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=0 && tick!=1 && tick!=7 && tick!=13)continue;
+        int depth=!tick?3:tick==1?2:1;
+        int graphic=depth==3?820:depth==2?821:west?615:613;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid || r.groupThing!=0x1006 || r.graphicsId!=graphic ||
+           r.mirrored!=(west && depth>1) || r.sourceMapX!=27 || r.sourceMapY!=20 ||
+           s->world.party.mapX!=27+(west?depth:-depth) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernPlanes(s,planes,marks,sizeof(marks)))return 0;
+        for(int pass=0;pass<2;pass++){
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+#endif
+            const uint8_t *canvas=rgba;
+            if(!pass){
+                int w,h;
+                memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+                if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+                canvas=M11_Render_GetPresentedRGBA(&w,&h);
+                if(!canvas || w!=1280 || h!=800)return 0;
+            }else{
+                uint64_t meshes=0,items=0;
+                if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items) ||
+                   meshes!=7u || items)return 0;
+            }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+                if(presentSuccess!=before+1 || observedTrioGaps)return 0;
+                for(int j=0;j<3;j++){
+                    float error=observedTrioX[j]*(west?-1:1)-depth-(j<2?0.25f:-0.25f);
+                    if(error>0.0001f || error< -0.0001f || observedTrioFacing[j]!=(depth==1?3:2))return 0;
+                }
+            }
+#endif
+            unsigned seen=0,floor=0;
+            for(int k=0;k<224*136;k++){
+                if((owner[k]!=0)+(actor[k]!=0)!=1 || actor[k]>3)return 0;
+                seen+=actor[k]!=0;
+                if(!marks[k])continue;
+                if(owner[k]!=2 || marks[k]!=indexed[(k/224+33)*320+k%224])return 0;
+                for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+                    const uint8_t *p=canvas+(((k/224+33)*4+y)*1280+(k%224)*4+x)*4;
+                    if(memcmp(p,palette[marks[k]],3))return 0;
+                }
+                floor++;
+            }
+            if(floor!=samples[west][depth-1] || seen!=visible[west][depth-1])return 0;
+            printf("PC34 trio G%d west=%d tick=%d pass=%d actor=%u floor=%u\n",
+                   graphic,west,tick,pass,seen,floor);
+        }
+    }
+    /* A stale mark must invalidate the entire shared formation. */
+    for(int k=0;k<224*136;k++)if(marks[k]){
+        M11_Dm1ModernMummyTrio trio={0};
+        uint8_t *pixel=indexed+(k/224+33)*320+k%224;
+        if(!M11_Dm1ModernBindMummyTrio(s,indexed,&trio))return 0;
+        *pixel^=1;
+        int stale=M11_Dm1ModernBindMummyTrio(s,indexed,&trio);
+        *pixel^=1;
+        return !stale && !trio.floorMarks;
+    }
+    return 0;
 }
 
 /* Native route to Chani, C013 torch and the first G248 grate. Public
@@ -4171,6 +4272,11 @@ int main(void)
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!split_field_check(&view,indexed,rgba,right))goto done;
+    }
+    for(int west=0;west<2;west++){
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive)||!mummy_trio_check(&view,indexed,rgba,west))goto done;
     }
     for(int route=0;route<4;route++){
         M11_GameView_Shutdown(&view);
