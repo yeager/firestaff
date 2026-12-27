@@ -8454,6 +8454,24 @@ if(CSB_V2_SOURCES)
         target_compile_options(firestaff_csb_v2 PRIVATE -Wall -Wextra -O2)
     endif()
     if(BUILD_TESTING)
+        add_executable(test_csb_v22_fmtowns_material_original
+            tests/test_csb_v22_fmtowns_material_original.c)
+        target_include_directories(test_csb_v22_fmtowns_material_original PRIVATE include)
+        target_link_libraries(test_csb_v22_fmtowns_material_original PRIVATE
+            firestaff_csb_v2 firestaff_m10 m)
+        foreach(_edition IN ITEMS E J)
+            if(_edition STREQUAL "E")
+                set(_material_data_dir CDATA)
+            else()
+                set(_material_data_dir CJDATA)
+            endif()
+            add_test(NAME csb_v22_fmtowns_material_original_${_edition}
+                COMMAND test_csb_v22_fmtowns_material_original
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_material_data_dir}/GRAPHICS.DAT"
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP")
+            set_tests_properties(csb_v22_fmtowns_material_original_${_edition}
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;material;real-media")
+        endforeach()
         add_executable(test_csb_v22_wide_floor_object
             tests/test_csb_v22_wide_floor_object.c)
         target_link_libraries(test_csb_v22_wide_floor_object PRIVATE firestaff_csb_v2)

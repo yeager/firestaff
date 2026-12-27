@@ -49,6 +49,11 @@ int main(int argc, char **argv)
         fputs("usage: test original-GRAPHICS.DAT original-CHTW.EXP\n", stderr);
         return 2;
     }
+    for (int i = 1; i <= 2; ++i) {
+        FILE *media = fopen(argv[i], "rb");
+        if (!media) return 77;
+        fclose(media);
+    }
     graphics = read_bounded(argv[1], &graphics_size);
     executable = read_bounded(argv[2], &executable_size);
     pixels = (CSB_V22_MaterialPixel *)malloc(
@@ -310,6 +315,8 @@ int main(int argc, char **argv)
         if (!profile) return 1;
         profile->fmtowns_graphics_bytes = graphics;
         profile->fmtowns_graphics_size = graphics_size;
+        profile->fmtowns_executable_bytes = executable;
+        profile->fmtowns_executable_size = executable_size;
         memcpy(active, palette, sizeof(active));
         if (!csb_v22_live_material_build_f31(profile, active, &live) ||
             memcmp(live->albedo_rgba, atlas,
@@ -367,6 +374,11 @@ int main(int argc, char **argv)
                   stderr);
             return 1;
         }
+        if (memcmp(live->detail_rgba, recolored->detail_rgba,
+                   CSB_V22_F31_ATLAS_RGBA_BYTES) != 0) {
+            fputs("FAIL: palette changed physical detail estimate\n", stderr);
+            return 1;
+        }
         {
             float source_env[CSB_V22_ENV_FLOATS];
             float changed_env[CSB_V22_ENV_FLOATS];
@@ -382,7 +394,20 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        printf("original F31 live palette: changed=%zu alpha-stable\n",
+        csb_v22_live_material_free_f31(recolored);
+        recolored = NULL;
+        if (!csb_v22_fmtowns_base_palette_rgb6(
+                executable, executable_size, 5, light3)) return 1;
+        memcpy(active, light3, sizeof(active));
+        if (!csb_v22_live_material_build_f31(profile, active, &recolored) ||
+            memcmp(live->detail_rgba, recolored->detail_rgba,
+                   CSB_V22_F31_ATLAS_RGBA_BYTES) != 0 ||
+            memcmp(live->albedo_rgba, recolored->albedo_rgba,
+                   CSB_V22_F31_ATLAS_RGBA_BYTES) == 0) {
+            fputs("FAIL: original dark row changed detail or not albedo\n", stderr);
+            return 1;
+        }
+        printf("original F31 live palette: changed=%zu alpha/detail-stable\n",
                changed);
         csb_v22_live_material_free_f31(recolored);
         csb_v22_live_material_free_f31(live);

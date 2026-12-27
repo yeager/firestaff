@@ -13046,3 +13046,18 @@ This covers active-group cells and the facing of half-square creatures.
 The focused runtime suite and controlled original F31E/J group-record
 tests passed. The original tests substitute creature state in memory.
 A live projectile encounter and its full timing remain unverified.
+
+## CSB Modern stable source detail
+
+F31 live albedo follows the active dungeon palette, while Modern normal
+and roughness estimates now use the original G8151 row-zero palette.
+Changing light no longer changes the estimated surface gradients.
+Profiles without a readable original executable retain the previous
+active-palette estimate. A nonzero palette row needs a temporary atlas
+during material construction.
+
+Original F31E/J material tests verify unchanged detail for the actual
+darkest row and an inverted test palette, while albedo changes and source
+transparency stays fixed. The previous builder fails this regression.
+These normals remain artistic estimates from source pixels. Natural
+lighting transitions still need visual review.
