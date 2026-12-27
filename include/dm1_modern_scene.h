@@ -61,6 +61,9 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture albedo;
     Dm1ModernTexture normal;
     Dm1ModernTexture roughnessMap;
+    /* Optional linear map, red channel in [0,255]. When absent the
+     * metallic scalar is used. The map uses the same UVs as the other maps. */
+    Dm1ModernTexture metallicMap;
 } Dm1ModernMaterial;
 
 typedef struct Dm1ModernAtmosphere {
@@ -175,6 +178,12 @@ typedef struct Dm1ModernScene {
     uint8_t sourceItemRoughness[4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
+    /* Explicit authored water ownership. Disabled by default. Only fragments
+     * with this material ID on the horizontal plane receive planar reflection. */
+    int planarWaterEnabled;
+    uint8_t planarWaterMaterialId;
+    float planarWaterHeight;
+    float planarWaterRippleStrength; /* 0 is flat, 1 is a subtle world-anchored ripple. */
     uint8_t ceilingMaterialId;
     uint8_t sourceFlaskStack; /* Restored F0115 floor stack ending in a clear flask. */
     uint8_t sourceCeilingLight; /* Filtered G79 bounce on the built-in ceiling. */

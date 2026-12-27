@@ -12788,3 +12788,10 @@ four G647 through G649 views of groups 0x1084, 0x108a and 0x1089.
 Eight other nearby views did not admit Modern creatures before or
 after this change. G650 was checked against the indexed source and
 rendered in the test scene. G649 still has extra strands in Modern.
+
+## Modern lighting and camera renderer checks
+
+The [Modern lighting notes](docs/design/MODERN_3D_LIGHTING.md) describe
+bounded volumetric scattering, haze, optional metallic maps, opt-in planar
+water and depth of field. Six focused scene, asset, bridge and GL tests
+passed locally. Water ownership and general eye classification remain open.

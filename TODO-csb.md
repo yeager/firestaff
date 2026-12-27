@@ -4321,3 +4321,9 @@ encounters. Door cutouts still use hard source coverage. Actor
 floor shadows use bounded ellipsoids, including elevated bodies. Review
 their silhouettes and flight in natural encounters. Actor shadows on
 walls and physically sampled area-light visibility remain open.
+
+## Modern lighting follow-up
+
+Verify shadow-aware torch scattering in live scenes and measure its cost on
+target GPUs. Planar water and depth of field remain to be integrated.
+See [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

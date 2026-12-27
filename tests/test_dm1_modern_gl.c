@@ -1,4 +1,5 @@
 #include "dm1_modern_gl.h"
+#include "dm1_modern_focus.h"
 #include "dm1_modern_hdri.h"
 
 #include <SDL3/SDL.h>
@@ -91,6 +92,28 @@ int main(void){
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  check_material_anisotropy(&backend,&scene,&camera,&frame);
  {
+  static const uint8_t dielectric[4]={0,0,0,255},metal[4]={255,0,0,255};
+  uint8_t baseline[N*4],mapped[N*4];
+  Dm1ModernMaterial wall=scene.materials[0];
+  scene.materials[0].metallic=0.0f;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,baseline,W*4,1,0,1));
+  scene.materials[0].metallic=1.0f;
+  scene.materials[0].metallicMap=(Dm1ModernTexture){dielectric,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,mapped,W*4,1,0,1));
+  assert(memcmp(baseline,mapped,sizeof(baseline))==0);
+  scene.materials[0].metallicMap=(Dm1ModernTexture){metal,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,mapped,W*4,1,0,1));
+  assert(memcmp(baseline,mapped,sizeof(baseline))!=0);
+  scene.materials[0]=wall;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+ }
+ {
   /* A smooth floor can reflect the visible wall. Pixels belonging to the
    * wall remain untouched, and a reference upload cannot reuse stale depth. */
   Dm1ModernMaterial floor=scene.materials[1],wall=scene.materials[0];
@@ -125,6 +148,58 @@ int main(void){
   scene.materials[1]=floor;scene.materials[0]=wall;
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
+  Dm1ModernPrimitive *p=scene.primitives;
+  float distance=0.0f;
+  int eye=0;
+  assert(!dm1_modern_creature_focus(&scene,&camera,&distance,&eye));
+  memset(p,0,sizeof(*p));
+  p->kind=DM1_MODERN_CREATURE;p->x=camera.x-2.0f;p->z=camera.z;
+  p->width=1.0f;p->height=1.0f;scene.primitiveCount=1;
+  assert(!dm1_modern_creature_focus(&scene,&camera,&distance,&eye));
+  p->x=camera.x+2.0f;p->sourceCreatureType=17;p->sourceCreatureMesh=1;
+  assert(dm1_modern_creature_focus(&scene,&camera,&distance,&eye));
+  assert(eye&&distance>1.0f&&distance<3.0f);
+  scene.primitiveCount=0;memset(p,0,sizeof(*p));
+ }
+ {
+  /* The fixture explicitly assigns the floor to a water plane. Ordinary
+   * scenes remain unchanged until that ownership is supplied. */
+  uint8_t original[N*4],planar[N*4],disabled[N*4],focused[N*4],ripple[N*4];
+  int floorChanged=0,otherChanged=0,focusChanged=0;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,original,W*4,1,0,1));
+  scene.planarWaterEnabled=1;
+  scene.planarWaterMaterialId=scene.floorMaterialId;
+  scene.planarWaterHeight=-0.5f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,planar,W*4,1,0,1));
+  for(int pixel=0;pixel<N;pixel++){
+   int changed=0;
+   for(int c=0;c<3;c++)
+    changed|=abs((int)original[pixel*4+c]-planar[pixel*4+c])>1;
+   if(frame.materialId[pixel]==scene.floorMaterialId)floorChanged+=changed;
+   else otherChanged+=changed;
+  }
+  printf("Modern planar water changed floor %d, other %d pixels\n",
+         floorChanged,otherChanged);
+  assert(floorChanged>10&&otherChanged==0);
+  scene.planarWaterRippleStrength=1.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,ripple,W*4,1,0,1));
+  assert(memcmp(planar,ripple,sizeof(planar))!=0);
+  scene.planarWaterRippleStrength=0.0f;
+  scene.planarWaterEnabled=0;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,disabled,W*4,1,0,1));
+  assert(memcmp(original,disabled,sizeof(original))==0);
+  dm1_modern_gl_set_depth_of_field(&backend,1.0f,6.0f);
+  assert(dm1_modern_gl_present_rgba8(&backend,focused,W*4,1,0,1));
+  for(int pixel=0;pixel<N*4;pixel++)
+   focusChanged+=abs((int)focused[pixel]-disabled[pixel])>1;
+  assert(focusChanged>10);
+  dm1_modern_gl_set_depth_of_field(&backend,0,0);
  }
  {
   /* No shutter segment exists for geometry behind the previous camera.

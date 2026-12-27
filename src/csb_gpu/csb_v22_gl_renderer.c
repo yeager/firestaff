@@ -68,6 +68,7 @@ typedef struct CSB_V22_GLState {
     int width, height;
     int scene_width, scene_height;
     float atmosphere_density;
+    float volumetric_strength;
     int environment_quarter_turn;
     int hdr_lighting;
     float exposure;
@@ -143,7 +144,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask;\n"
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
-    "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
+    "uniform float atmosphere_density,volumetric_strength,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
@@ -206,6 +207,34 @@ static const char scene_fragment_source[] =
     "float penumbra=clamp(torch_shadow_radius*(1.0-t)/b.z,0.001,0.65);"
     "visibility*=smoothstep(1.0-penumbra,1.0+penumbra,distance);"
     "if(visibility<=0.001)return 0.0;}return visibility;}\n"
+    /* Modern-only single scattering. Integrate the eye ray only inside
+     * each torch's finite light volume. Use the same wall, door-mask
+     * and actor visibility tests as surface lighting. */
+    "vec3 torch_scattering(vec3 eye,vec3 point,float distance_to_eye){"
+    "if(atmosphere_density<=0.0||volumetric_strength<=0.0||torch_light_count==0||distance_to_eye<1e-5)"
+    "return vec3(0.0);"
+    "vec3 ray=(point-eye)/distance_to_eye,scatter=vec3(0.0);"
+    "for(int i=0;i<torch_light_count;i++){"
+    "vec3 light=torch_lights[i].xyz,rel=light-eye;"
+    "float along=dot(rel,ray),perp2=max(dot(rel,rel)-along*along,0.0);"
+    "if(perp2>=2.25)continue;"
+    "float half_span=sqrt(2.25-perp2);"
+    "float begin=max(0.0,along-half_span),end=min(distance_to_eye,along+half_span);"
+    "if(end<=begin)continue;"
+    "float step_len=(end-begin)*0.25;"
+    "for(int j=0;j<4;j++){float t=begin+(float(j)+0.5)*step_len;"
+    "vec3 sample_pos=eye+ray*t,to_light=light-sample_pos;"
+    "float d2=dot(to_light,to_light);"
+    "float visibility=torch_visibility(light,sample_pos);"
+    "if(actor_shadow_count>0)visibility*=actor_visibility(light,sample_pos);"
+    "if(visibility<=0.001)continue;"
+    "float fade=1.0-smoothstep(0.81,2.25,d2);"
+    "float cosine=dot(to_light*inversesqrt(max(d2,1e-8)),ray);"
+    "float phase=0.96/(4.0*pi*pow(max(1.04-0.4*cosine,0.01),1.5));"
+    "float extinction=exp(-atmosphere_density*t);"
+    "scatter+=vec3(1.0,0.36,0.08)*torch_lights[i].w*fade*visibility*phase"
+    "*extinction*atmosphere_density*step_len/max(d2,0.04);}}"
+    "return scatter*volumetric_strength;}\n"
     /* GGX direct lighting for the bounded, world-space flame sources. */
     "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
@@ -315,10 +344,12 @@ static const char scene_fragment_source[] =
     "vec2 q=(world_pos.xz-c.xy)/c.zw;"
     "shade=max(shade,1.0-smoothstep(0.35,1.0,dot(q,q)));}}"
     "radiance*=1.0-0.24*shade;}\n"
-    "float distance_to_eye=length(vec3(0.0,0.5,0.0)-world_pos);\n"
+    "vec3 eye=vec3(0.0,0.5,0.0);"
+    "float distance_to_eye=length(eye-world_pos);\n"
     "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
     "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
-    "result=vec4(mix(fog_light,radiance,transmission),1.0);"
+    "result=vec4(mix(fog_light,radiance,transmission)+"
+    "torch_scattering(eye,world_pos,distance_to_eye),1.0);"
     "vec4 old=previous_view_projection*"
     "vec4(world_pos+previous_world_offset,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
@@ -733,6 +764,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->scene_width = (int)ceilf(width * scene_scale);
     state->scene_height = (int)ceilf(height * scene_scale);
     state->exposure = 0.45f;
+    state->volumetric_strength = 1.0f;
     state->bloom_strength = 0.04f;
     state->reflection_blur = 1.0f;
     state->diffuse_ibl_strength = 1.0f;
@@ -1127,6 +1159,18 @@ int csb_v22_gl_renderer_set_atmosphere(
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !isfinite(density) || density < 0.0f || density > 1.0f) return 0;
     state->atmosphere_density = density;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_volumetric_strength(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f) return 0;
+    state->volumetric_strength = strength;
     state->history_valid = 0;
     state->jitter_index = 0;
     return 1;
@@ -1825,6 +1869,9 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
+    glUniform1f(glGetUniformLocation(state->scene_program,
+                                    "volumetric_strength"),
+                state->volumetric_strength);
     glUniform1f(glGetUniformLocation(state->scene_program, "environment_turn"),
                 (float)state->environment_quarter_turn * 0.25f);
     glUniform1i(glGetUniformLocation(state->scene_program, "hdr_lighting"),

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add bounded Modern lighting and atmospheric scattering, optional metallic maps, and DM1 renderer support for planar water and depth of field. Water gameplay binding remains open.
+
 - Enable DM2 forward-step commands with bounded floor sensor handling.
 
 - Select DM2 map-chip mirroring from the projectile object direction.

@@ -6150,3 +6150,11 @@ all retail command rows or saved-map dynamic lighting.
 Verify same-pass door occlusion in matched authentic DOS poses. Complete
 side-cell post-leaf frame masks and missile-only slot ordering. The
 focused synthetic pixel test does not establish full visual parity.
+
+## Modern lighting and camera
+
+DM2 Modern still uses the fallback presentation. Integrate the lighting,
+PBR, planar water, atmospheric depth and camera focus paths only after
+source-owned scene geometry is available. The experimental GPU preview
+does not establish playable Modern coverage. See
+[Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

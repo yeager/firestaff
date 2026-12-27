@@ -43,6 +43,8 @@ int dm1_modern_scene_bind_v22_materials(Dm1ModernScene *scene,
             target->baseColor[channel]=id<6?fallbackColor[id][channel]:0.5f;
         target->roughness=source->roughness;
         target->metallic=source->metallic;
+        /* Rebinding source materials discards any earlier preview pack. */
+        target->metallicMap=(Dm1ModernTexture){0};
         if(id<3){
             target->albedo=(Dm1ModernTexture){scene->proceduralAlbedo[id],
                 DM1_MODERN_SURFACE_TILE_SIZE,DM1_MODERN_SURFACE_TILE_SIZE,

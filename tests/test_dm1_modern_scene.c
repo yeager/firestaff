@@ -273,6 +273,24 @@ int main(void) {
   assert(memcmp(texturedColor,&frame.hdrRgb[i*3],sizeof(texturedColor))!=0);
   scene.materials[3]=textured;
   assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  {
+   /* A linear metallic map replaces the scalar, including a zero value. */
+   static const uint8_t dielectric[4]={0,0,0,255};
+   static const uint8_t metal[4]={255,0,0,255};
+   float dielectricColor[3];
+   scene.materials[3].metallic=0.0f;
+   assert(dm1_modern_scene_render(&scene,&camera,&frame));
+   memcpy(dielectricColor,&frame.hdrRgb[i*3],sizeof(dielectricColor));
+   scene.materials[3].metallic=1.0f;
+   scene.materials[3].metallicMap=(Dm1ModernTexture){dielectric,1,1,4};
+   assert(dm1_modern_scene_render(&scene,&camera,&frame));
+   assert(memcmp(dielectricColor,&frame.hdrRgb[i*3],sizeof(dielectricColor))==0);
+   scene.materials[3].metallicMap=(Dm1ModernTexture){metal,1,1,4};
+   assert(dm1_modern_scene_render(&scene,&camera,&frame));
+   assert(memcmp(dielectricColor,&frame.hdrRgb[i*3],sizeof(dielectricColor))!=0);
+   scene.materials[3]=textured;
+   assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  }
  }
  scratch=calloc(N*3,sizeof(float));baseline=calloc(N*3,sizeof(float));
  assert(scratch&&baseline);

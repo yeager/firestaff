@@ -35,11 +35,17 @@ typedef struct Dm1ModernPbrAdmission {
     Dm1ModernPbrProvenance provenance;
     Dm1ModernPbrMapSpec maps[DM1_MODERN_PBR_MATERIAL_COUNT]
                                  [DM1_MODERN_PBR_CHANNEL_COUNT];
+    /* Optional linear metallic maps, one per material. An all-zero spec
+     * retains the material's scalar metallic value. */
+    Dm1ModernPbrMapSpec metallic[DM1_MODERN_PBR_MATERIAL_COUNT];
 } Dm1ModernPbrAdmission;
 
 typedef struct Dm1ModernPbrAssets {
     uint8_t rgba[DM1_MODERN_PBR_MATERIAL_COUNT][DM1_MODERN_PBR_CHANNEL_COUNT]
                 [DM1_MODERN_PBR_TILE_SIZE*DM1_MODERN_PBR_TILE_SIZE*4];
+    uint8_t metallic[DM1_MODERN_PBR_MATERIAL_COUNT]
+                    [DM1_MODERN_PBR_TILE_SIZE*DM1_MODERN_PBR_TILE_SIZE*4];
+    unsigned metallicMask;
     int admitted;
 } Dm1ModernPbrAssets;
 

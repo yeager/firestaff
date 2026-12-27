@@ -1,5 +1,6 @@
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_modern_gl.h"
+#include "dm1_modern_focus.h"
 
 #include <SDL3/SDL.h>
 #include <stdlib.h>
@@ -186,6 +187,17 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
+ /* The nearest in-view creature supplies the focal plane. This runs only
+  * on the world HDR viewport, before the separately composited interface. */
+ {
+  float focus=0.0f;
+  int verifiedEye=0;
+  if(SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_DOF",true)&&
+     dm1_modern_creature_focus(scene,camera,&focus,&verifiedEye))
+   dm1_modern_gl_set_depth_of_field(&state->backend,focus,
+                                    1.5f*(float)state->width/224.0f);
+  else dm1_modern_gl_set_depth_of_field(&state->backend,0.0f,0.0f);
+ }
  ok=dm1_modern_gl_present_bloom_rgba8(&state->backend,rgba8,strideBytes,
                        exposure,post->bloomStrength,post->bloomThreshold,
                        post->motionBlurStrength,post->contactAoStrength,

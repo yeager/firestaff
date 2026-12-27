@@ -1607,6 +1607,45 @@ int main(int argc, char **argv)
                             if (drawn) printf("CSB solid wall penumbra: changed=%zu\n", penumbra);
                             free(soft);
                         }
+                        /* Isolate volume scattering from surface lighting.
+                         * A wall between the eye and the torch must reduce
+                         * the extra light contributed by the air. */
+                        if (drawn) {
+                            uint8_t *no_scatter = malloc(pixels);
+                            size_t energy[2] = {0, 0};
+                            drawn = no_scatter &&
+                                !csb_v22_gl_renderer_set_volumetric_strength(&fresh, NAN) &&
+                                csb_v22_gl_renderer_set_atmosphere(&fresh, 0.2f);
+                            for (int occluded = 0; drawn && occluded < 2; ++occluded) {
+                                blocked->wall_count = occluded;
+                                blocked->walls[0] = (CSB_V22_DrawWall){
+                                    -100.0f, -0.4f, 100.0f, -0.4f,
+                                    -100.0f, 100.0f};
+                                drawn = csb_v22_gl_renderer_set_volumetric_strength(&fresh, 0.0f) &&
+                                    csb_v22_gl_renderer_draw_with_actors(&fresh,
+                                        blocked, &couatl_draw, 1, view_projection,
+                                        no_scatter, pixels, WIDTH * 4) &&
+                                    csb_v22_gl_renderer_set_volumetric_strength(&fresh, 1.0f) &&
+                                    csb_v22_gl_renderer_draw_with_actors(&fresh,
+                                        blocked, &couatl_draw, 1, view_projection,
+                                        actor_first, pixels, WIDTH * 4);
+                                for (size_t k = 0; drawn && k < pixels; k += 4)
+                                    for (int channel = 0; channel < 3; ++channel)
+                                        energy[occluded] += (size_t)abs(
+                                            (int)actor_first[k + channel] -
+                                            (int)no_scatter[k + channel]);
+                            }
+                            if (!energy[0] || energy[1] >= energy[0]) drawn = 0;
+                            if (drawn) printf("CSB shadow-aware volume: clear=%zu blocked=%zu\n",
+                                              energy[0], energy[1]);
+                            if (!csb_v22_gl_renderer_set_atmosphere(&fresh, 0.0f) ||
+                                !csb_v22_gl_renderer_set_volumetric_strength(&fresh, 1.0f))
+                                drawn = 0;
+                            free(no_scatter);
+                        }
+                        blocked->wall_count = 1;
+                        blocked->walls[0] = (CSB_V22_DrawWall){
+                            0.0f, -1.0f, 100.0f, -1.0f, -100.0f, 100.0f};
                         blocked->walls[0].top = NAN;
                         if (csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
                                 &couatl_draw, 1, view_projection, actor_first,
@@ -1941,7 +1980,9 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
-    if (!csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
+    /* Compare the generic renderer with the Modern viewport's air density. */
+    if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
+        !csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
         !csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile,
