@@ -13984,3 +13984,12 @@ C730/C724/C725 native anchors are projected at the second-square
 front plane. F31E/J GPU tests render the same original door from one
 and two squares away and check wall-set changes in the D2 jamb region.
 D2 button scaling and D3 or lateral door frames remain open.
+
+## CSB Modern volumetric actor shadows
+
+Torch scattering samples now use the same actor visibility proxy as
+direct torch lighting. F31E/J GPU tests hold the original-derived armour
+and controlled light fixed. The corrected scattering produces 5,850
+dimmer pixels in the fixture, while disabling scattering removes the
+difference. The former shader produced no difference. These shadows
+remain bounded ellipsoid approximations.

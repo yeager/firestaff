@@ -142,6 +142,46 @@ int main(int argc, char **argv)
         draw.metallic = 0.65f;
         draw.detail_rgba = detail;
     }
+    /* The source-derived actor proxy must shadow illuminated air as well
+     * as surfaces. The backdrop has a vertical normal, so its direct
+     * surface shading is independent of the floor-only actor shadow. */
+    {
+        int changed_with_scatter = 0, changed_without_scatter = 0;
+        draw.torch_light_position[0] = 0.3f;
+        draw.torch_light_position[1] = 0.5f;
+        draw.torch_light_position[2] = -0.5f;
+        draw.torch_light_intensity = 0.8f;
+        if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.45f)) goto done;
+        for (int scatter = 0; scatter < 2; ++scatter) {
+            if (!csb_v22_gl_renderer_set_volumetric_scattering(&renderer,
+                    scatter ? 2.0f : 0.0f) ||
+                !csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 0) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                    projection, prior, sizeof(prior), W*4) ||
+                !csb_v22_gl_renderer_set_torch_actor_shadows(&renderer, 1) ||
+                !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                    projection, hostile, sizeof(hostile), W*4)) goto done;
+            for (size_t i = 0; i < sizeof(prior); i += 4) {
+                int lit = prior[i] + prior[i+1] + prior[i+2];
+                int shadowed = hostile[i] + hostile[i+1] + hostile[i+2];
+                if (shadowed < lit) {
+                    if (scatter) ++changed_with_scatter;
+                    else ++changed_without_scatter;
+                }
+            }
+        }
+        printf("CSB actor volume shadows: %d with, %d without scattering\n",
+               changed_with_scatter, changed_without_scatter);
+        if (changed_with_scatter <= changed_without_scatter + 20) {
+            fputs("Actor did not shadow volumetric torch light\n", stderr);
+            goto done;
+        }
+        draw.torch_light_intensity = 0;
+        if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_set_volumetric_scattering(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, image, sizeof(image), W*4)) goto done;
+    }
     /* A caller using a zero depth clear must not affect our GL_LESS pass,
      * and its clear value must survive the draw. */
     {

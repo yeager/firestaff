@@ -270,6 +270,10 @@ static const char scene_fragment_source[] =
     "float phase=(1.0-g*g)/(4.0*pi)*inv*inv*inv;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float visibility=torch_visibility(torch_lights[i].xyz,sample_pos);"
+    /* Match surface lighting: a creature between a flame and a
+     * scattering sample also occludes that sample's incident light. */
+    "if(actor_shadow_count>0&&visibility>0.0)"
+    "visibility*=actor_visibility(torch_lights[i].xyz,sample_pos);"
     "integral+=exp(-atmosphere_density*t)*torch_lights[i].w*fade*"
     "visibility*phase*step_length/max(d2,0.04);}}"
     "return vec3(1.0,0.36,0.08)*integral*atmosphere_density*"
