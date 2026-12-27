@@ -16,8 +16,11 @@
 
 - CSB Modern panoramic scenes now show animated, translucent teleporter fields.
 
-- CSB Modern can opt into panoramic 3D presentation with
-  FIRESTAFF_CSB_WIDE_MODERN=1. Unsupported scenes retain source framing.
+- CSB Modern automatically uses panoramic 3D on supported wide displays.
+  Unsupported scenes retain source framing. FIRESTAFF_CSB_WIDE_MODERN=0
+  disables panoramic selection.
+- CSB Modern adds source-selected front-door frames and buttons, continuous
+  floor and ceiling material detail, and actor shadows in torch scattering.
 
 - CSB Modern adds source-guided floor and ceiling relief, clips wall
   ornaments to their physical faces and supports source-selected scent
