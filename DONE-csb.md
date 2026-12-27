@@ -12774,3 +12774,15 @@ A GPU float-framebuffer test compares the production GLSL against the
 Smith equation in double precision for eight roughness and angle pairs.
 F31E/J wide and armour GL probes also pass. This verifies the masking
 term and shader execution, with no measured photographic lighting reference.
+
+## CSB Modern world picking foundation
+
+The standalone picker inverts the supplied camera projection and maps
+display pixel centers to clip-bounded world rays. Horizontal-plane
+intersections can be translated to cardinal source map cells. Invalid
+projections and out-of-bounds inputs are rejected.
+
+The unit test checks 32:9 edges, clipping and invalid inputs. Original
+F31E/J dungeon tests each compare 64 projected floor centers over four
+directions with source coordinate mapping and square reads. Click
+admission and live input routing remain unconnected.

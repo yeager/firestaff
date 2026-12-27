@@ -8139,6 +8139,31 @@ if(BUILD_TESTING)
         target_compile_options(test_csb_v22_dynamic_scale PRIVATE -UNDEBUG)
     endif()
     add_test(NAME csb_v22_dynamic_scale COMMAND test_csb_v22_dynamic_scale)
+    add_executable(test_csb_v22_world_pick
+        tests/test_csb_v22_world_pick.c src/csb/csb_v22_world_pick.c)
+    target_include_directories(test_csb_v22_world_pick PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_world_pick PRIVATE -UNDEBUG)
+    endif()
+    target_link_libraries(test_csb_v22_world_pick PRIVATE m)
+    add_test(NAME csb_v22_world_pick COMMAND test_csb_v22_world_pick)
+    add_executable(test_csb_v22_world_pick_original
+        tests/test_csb_v22_world_pick_original.c src/csb/csb_v22_world_pick.c
+        src/csb/csb_v22_wide_cells.c src/csb/csb_v22_scene_cell.c)
+    target_include_directories(test_csb_v22_world_pick_original PRIVATE include)
+    target_link_libraries(test_csb_v22_world_pick_original PRIVATE firestaff_m10 m)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_pick_data_dir CDATA)
+        else()
+            set(_pick_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_world_pick_original_${_edition}
+            COMMAND test_csb_v22_world_pick_original
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_pick_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_v22_world_pick_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_csb_v22_wide_cells
         tests/test_csb_v22_wide_cells.c src/csb/csb_v22_wide_cells.c)
     target_include_directories(test_csb_v22_wide_cells PRIVATE include)
