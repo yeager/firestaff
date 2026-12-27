@@ -74,6 +74,8 @@
   now casts small shadows beneath its feet in the rear view. The
   Mummy’s shoulders also hide the wall decoration behind them.
 
+- Preserve CSB launcher objects when a wall-sensor effect cannot be queued.
+
 - The first Mummy remains visible when you close the grate on it in
   PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate
   and shows the original cloud when the Mummy dies.

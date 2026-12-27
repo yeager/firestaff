@@ -25,6 +25,7 @@
 #include "csb_v1_runtime_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
+#include "dm1_v1_sensor_trigger_pc34_compat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -2057,6 +2058,114 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
     return found ? 0 : 1;
 }
 
+/* F0165 may reclaim an object before a later wall sensor in the same list.
+ * Exercise the public click path with an original sensor square and a full
+ * timer queue. All modifications stay in the loaded dungeon copy. */
+static int test_original_wall_discard_rollback(const char *path, int full)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    struct DM1_Event_V1 event;
+    int sx = -1, sy = -1, dx = -1, dy = -1, tx = -1, ty = -1;
+    int source_thing = -1, dest_thing = -1, index = -1, head = -1;
+    uint8_t *source, *sensor, *weapon;
+    uint16_t hand = THING_NONE, candidate;
+    memset(&dungeon, 0, sizeof(dungeon));
+    if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) != 0) goto fail;
+    for (int x = 0; x < dungeon.level_widths[0]; ++x) {
+        for (int y = 0; y < dungeon.level_heights[0]; ++y) {
+            int square = csb_v1_dungeon_get_raw_square(&dungeon, 0, x, y);
+            int first = csb_v1_dungeon_get_first_thing(&dungeon, 0, x, y);
+            int type, size;
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                &dungeon, (uint16_t)first, &type, NULL, &size);
+            if (square == 0x20 && tx < 0) { tx = x; ty = y; }
+            if (square < 0 || (square >> 5) != 0 || !r ||
+                type != THING_TYPE_SENSOR || size < 8) continue;
+            if (source_thing < 0) {
+                source_thing = first; sx = x; sy = y;
+            } else if (dest_thing < 0) {
+                int column = x;
+                int cp = 44 + dungeon.level_count * 16 + column * 2;
+                int n = dungeon.raw_data[cp] | (dungeon.raw_data[cp + 1] << 8);
+                for (int py = 0; py < y; ++py)
+                    if (csb_v1_dungeon_get_raw_square(&dungeon, 0, x, py) & 0x10) ++n;
+                head = dungeon.square_first_thing_base + n * 2;
+                dest_thing = first; dx = x; dy = y;
+            }
+        }
+    }
+    if (source_thing < 0 || dest_thing < 0 || tx < 0 || head < 0) goto fail;
+    for (int k = 0; k < dungeon.thing_type_counts[THING_TYPE_WEAPON]; ++k) {
+        uint8_t *r = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, (uint16_t)((THING_TYPE_WEAPON << 10) | k), NULL, NULL, NULL);
+        if (!r) goto fail;
+        if (r[0] == 0xff && r[1] == 0xff) {
+            if (index < 0) index = k;
+            r[0] = 0xfe; r[1] = 0xff;
+        }
+        r[2] |= 0x80u; /* Protect all other weapons from F0165. */
+    }
+    if (index < 0) goto fail;
+    weapon = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        &dungeon, (uint16_t)((THING_TYPE_WEAPON << 10) | index), NULL, NULL, NULL);
+    source = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        &dungeon, (uint16_t)source_thing, NULL, NULL, NULL);
+    sensor = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        &dungeon, (uint16_t)dest_thing, NULL, NULL, NULL);
+    if (!weapon || !source || !sensor) goto fail;
+    weapon[0] = (uint8_t)dest_thing; weapon[1] = (uint8_t)(dest_thing >> 8);
+    weapon[2] = 27; weapon[3] = 0;
+    candidate = (uint16_t)((dest_thing & 0xc000u) | (THING_TYPE_WEAPON << 10) | index);
+    put_le16(dungeon.raw_data, head, candidate);
+    put_le16(source, 0, THING_ENDOFLIST); /* Isolate the source generator cell. */
+    put_le16(source, 2, (uint16_t)((51u << 7) | DM1_SENSOR_WALL_OBJECT_GENERATOR_ROTATE));
+    put_le16(source, 4, 0);
+    put_le16(source, 6, (uint16_t)((tx << 6) | (ty << 11)));
+    put_le16(sensor, 2, (uint16_t)((50u << 7) | DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_SPECIFIC_OBJECT));
+    put_le16(sensor, 4, 0x24u); /* Once-only, reverted SET on removal. */
+    put_le16(sensor, 6, (uint16_t)((tx << 6) | (ty << 11)));
+    dungeon.raw_data[dungeon.level_offsets[0] + tx * dungeon.level_heights[0] + ty] = 6u << 5;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = profile.party_y = 31;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_FAKEWALL;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+    event.b_mapX = (uint8_t)(tx + 1); event.b_mapY = (uint8_t)ty;
+    event.c_effect = DM1_EFFECT_SET;
+    if (dm1v1_event_add(&profile.timeline_queue, &event) < 0) goto fail;
+    if (full) profile.timeline_queue.maxEvents = profile.timeline_queue.eventCount;
+    if (csb_v1_runtime_trigger_wall_ornament_click_ex(
+            &profile, sx, sy, (source_thing >> 14) & 3, &hand) != 1) goto fail;
+    if (!full) {
+        if (hand != (uint16_t)((THING_TYPE_WEAPON << 10) | index) ||
+            csb_v1_dungeon_get_first_thing(&dungeon, 0, dx, dy) != dest_thing ||
+            (sensor[2] | (sensor[3] << 8)) != (50u << 7) ||
+            profile.timeline_queue.eventCount != 2) goto fail;
+        printf("Original wall discard published its sensor effect.\n");
+        csb_v1_dungeon_free(&dungeon);
+        return 0;
+    }
+    if (hand != THING_NONE ||
+        csb_v1_dungeon_get_first_thing(&dungeon, 0, dx, dy) !=
+            candidate ||
+        (weapon[0] | (weapon[1] << 8)) != dest_thing ||
+        (sensor[2] | (sensor[3] << 8)) !=
+            ((50u << 7) | DM1_SENSOR_WALL_ORNAMENT_CLICK_WITH_SPECIFIC_OBJECT) ||
+        profile.timeline_queue.eventCount != 1) goto fail;
+    printf("Original wall discard rollback preserved the source at map 0 (%d,%d).\n", dx, dy);
+    csb_v1_dungeon_free(&dungeon);
+    return 0;
+fail:
+    fprintf(stderr, "Original wall discard rollback failed.\n");
+    csb_v1_dungeon_free(&dungeon);
+    return 1;
+}
+
 /* GROUP.C F0209:1946-1951 ignores all events for a victorious
  * party's archenemy. F0366 still blocks movement into the group. */
 static int test_original_victorious_archenemy(const char *path)
@@ -2133,6 +2242,10 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--original-victorious-archenemy") == 0)
         return test_original_victorious_archenemy(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-wall-discard-success") == 0)
+        return test_original_wall_discard_rollback(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--original-wall-discard-rollback") == 0)
+        return test_original_wall_discard_rollback(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-discard-protected-sensor") == 0)
         return test_original_fixed_drop(argv[2], 6, THING_TYPE_WEAPON);
     if (argc == 3 && strcmp(argv[1], "--original-discard-sensor") == 0)

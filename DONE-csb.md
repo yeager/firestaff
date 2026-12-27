@@ -1,3 +1,15 @@
+## CSB wall-sensor discard rollback
+
+F0276 wall-sensor processing now reports failed remote effect publication
+to the F0165 discard caller. The existing launcher transaction restores
+the object and once-only sensor when the timer queue is full. Wall
+processing still visits the remaining sensors after a publication failure.
+
+Controlled F31E/J public wall-click tests verify rollback with a full queue
+and successful reclamation and publication with room in the queue. The
+full-queue test failed before the change. Natural encounters under timer
+exhaustion remain unverified.
+
 ## CSB launcher discard rollback
 
 F0165 can remove an object and invoke F0276 before F0166 returns a

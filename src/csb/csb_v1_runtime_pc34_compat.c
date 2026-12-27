@@ -879,7 +879,7 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
     int map_x,
     int map_y,
     int add_thing);
-static void csb_v1_runtime_process_object_wall_sensors_at(
+static int csb_v1_runtime_process_object_wall_sensors_at(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint16_t placed_thing,
@@ -17156,9 +17156,8 @@ static int csb_v1_runtime_process_object_floor_sensors_with_party_square_at(
     raw_square = csb_v1_dungeon_get_raw_square(dungeon, level, map_x, map_y);
     if (raw_square < 0) return 1;
     if (((raw_square >> 5) & 0x07) == DM1_SQUARE_WALL) {
-        csb_v1_runtime_process_object_wall_sensors_at(
+        return csb_v1_runtime_process_object_wall_sensors_at(
             profile, dungeon, placed_thing, level, map_x, map_y, add_thing);
-        return 1;
     }
     if (!csb_v1_dungeon_get_thing_record(
             dungeon,
@@ -17360,7 +17359,7 @@ static int csb_v1_runtime_process_object_floor_sensors_at(
         profile, dungeon, placed_thing, level, map_x, map_y, add_thing, -1);
 }
 
-static void csb_v1_runtime_process_object_wall_sensors_at(
+static int csb_v1_runtime_process_object_wall_sensors_at(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint16_t placed_thing,
@@ -17377,28 +17376,29 @@ static void csb_v1_runtime_process_object_wall_sensors_at(
     int thing;
     int guard;
     int pending_local_effect = DM1_EFFECT_NONE;
+    int success = 1;
 
     if (!profile || !dungeon || !dungeon->raw_data ||
         dungeon->square_bytes != 1 || profile->dungeon_handle != dungeon ||
         level < 0 || level >= dungeon->level_count) {
-        return;
+        return 1;
     }
     raw_square = csb_v1_dungeon_get_raw_square(dungeon, level, map_x, map_y);
     if (raw_square < 0 || ((raw_square >> 5) & 0x07) != DM1_SQUARE_WALL) {
-        return;
+        return 1;
     }
     if (!csb_v1_dungeon_get_thing_record(
             dungeon, placed_thing, &placed_thing_type, NULL, NULL) ||
         placed_thing_type <= 4 || placed_thing_type >= 14) {
-        return;
+        return 1;
     }
     object_type = csb_v1_runtime_object_type_from_thing(dungeon, placed_thing);
-    if (object_type < 0) return;
+    if (object_type < 0) return 1;
     cell = csb_v1_teleporter_rotation_thing_cell_pc34_compat(placed_thing);
     first_thing = csb_v1_dungeon_get_first_thing(
         dungeon, level, map_x, map_y);
     if (first_thing < 0 || first_thing == 0xFFFE || first_thing == 0xFFFF) {
-        return;
+        return 1;
     }
 
     /* ReDMCSB MOVESENS.C F0276 lines 1733-1793: an object moved through
@@ -17519,14 +17519,14 @@ static void csb_v1_runtime_process_object_wall_sensors_at(
                 pending_local_effect = local_effect;
             }
         } else {
-            csb_v1_runtime_trigger_remote_sensor_event_after(
-                profile,
-                level,
-                sensor_effect,
-                (int)((target_word >> 6) & 0x1Fu),
-                (int)((target_word >> 11) & 0x1Fu),
-                (int)((target_word >> 4) & 0x03u),
-                (int)((flags_word >> 7) & 0x0Fu));
+            /* F0165 may be reclaiming this object inside a transaction.
+             * Report failed F0272 publication so the caller can restore it. */
+            if (!csb_v1_runtime_trigger_remote_sensor_event_after(
+                    profile, level, sensor_effect,
+                    (int)((target_word >> 6) & 0x1Fu),
+                    (int)((target_word >> 11) & 0x1Fu),
+                    (int)((target_word >> 4) & 0x03u),
+                    (int)((flags_word >> 7) & 0x0Fu))) success = 0;
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
     }
@@ -17535,6 +17535,7 @@ static void csb_v1_runtime_process_object_wall_sensors_at(
         (void)csb_v1_runtime_rotate_wall_cell_sensors(
             dungeon, level, map_x, map_y, cell);
     }
+    return success;
 }
 
 static int csb_v1_runtime_find_wall_cell_object_of_type(
