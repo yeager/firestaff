@@ -13958,3 +13958,10 @@ onto the front frame plane. The F31E/J GPU test checks the button at
 and lintel when the wall set changes. These are source raster planes.
 Side doors, other distances and complete solid-frame geometry remain
 open for separate review.
+
+## CSB Modern carried clubs
+
+C14 wood and stone clubs now use the source F0115 directional selection
+for their existing flight models. F31E/J GPU tests exercise the source
+subtypes in all headings, compare CPU and shared output, and check a
+controlled peripheral flight. Natural-play coverage remains open.

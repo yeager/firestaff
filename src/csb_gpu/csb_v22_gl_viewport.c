@@ -4970,6 +4970,12 @@ static int draw_wide_contents_internal(
                         carried |= (object.subtype_index==5 || object.subtype_index==6 ||
                             (object.subtype_index>=9 && object.subtype_index<=15)) &&
                             floor_graphic==511 && graphic>=477 && graphic<=479;
+                        /* F0115 selects distinct wood and stone club
+                         * images and flip flags for the club flight transform. */
+                        carried |= (object.subtype_index==23 && floor_graphic==542 &&
+                                    graphic>=471 && graphic<=473) ||
+                                   (object.subtype_index==24 && floor_graphic==543 &&
+                                    graphic>=468 && graphic<=470);
                     }
                 }
                 if (scene->cells.cells[ci].depth>3 ||
