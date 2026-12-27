@@ -44,9 +44,10 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==14?19456u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
-  CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
+  CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
   if(t==25||t==26){
    DM1ModernCreatureMaterial eyes;
@@ -443,7 +444,24 @@ int main(void){
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */
-   CHECK(!asset&&a.vertexCount==2803&&a.indexCount==16338);
+   CHECK(!asset&&a.vertexCount==3335&&a.indexCount==19410);
+   CHECK(a.indexCount>DM1_MODERN_CREATURE_MAX_INDICES);
+   /* Both irises sit between the lids at rest. Each retreats behind
+    * its luminous eye as the caster raises the hands in G630. */
+   for(int side=0;side<2;side++){
+    unsigned pupil=2787+side*12,eye=side*42;
+    float open=0,flash=0;
+    for(unsigned j=0;j<12;j++){
+     CHECK(a.vertices[pupil+j].material==2);
+     open+=a.vertices[pupil+j].z;
+     flash+=b.vertices[pupil+j].z;
+    }
+    for(unsigned j=0;j<42;j++){
+     open-=a.vertices[eye+j].z*(12.0f/42.0f);
+     flash-=b.vertices[eye+j].z*(12.0f/42.0f);
+    }
+    CHECK(open>0.1f&&flash< -0.08f);
+   }
    /* G628 exposes the nose in profile. The tip must project beyond
     * both eye slits and the shoulders must overlap a deep hood. */
    float nose=0,hood=0,eye=0;
@@ -471,7 +489,7 @@ int main(void){
     * hands exposes them, and each cast fingertip extends beyond the
     * previous joint, even on the short little finger. */
    unsigned curled=0,spread=0;
-   for(unsigned first=2275;first<2563;first+=36){
+   for(unsigned first=2307;first<2595;first+=36){
     float extension=0;
     for(unsigned j=0;j<36;j++){
      curled+=dm1_modern_vexirk_visibility[0][first+j];
@@ -737,7 +755,12 @@ int main(void){
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   /* Check the Golem club, rising Water Elemental and Dragon fangs
    * above. Their middle vertices can recede during the strike. */
-  if(t!=9&&t!=20&&t!=24)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
+  if(t!=9&&t!=20&&t!=24){
+   /* Keep testing the same Vexirk waist fold. The extra eyelids
+    * and seams put the array midpoint on its front sash instead. */
+   unsigned landmark=t==14?1042+7*50+9:a.vertexCount/2;
+   CHECK(b.vertices[landmark].z>a.vertices[landmark].z);
+  }
   /* Baked contact deltas must preserve the indexed mesh and material slots
    * across gait extrema, including clamped and intermediate attacks. */
   for(int phase=-1;phase<=1;phase++){

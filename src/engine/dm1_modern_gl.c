@@ -2741,7 +2741,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
    const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
    if(asset)mesh=asset->rest;
   }else continue;
-  if(!mesh||mesh->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+  unsigned limit=dm1_modern_creature_index_limit(p->sourceCreatureMesh?p->sourceCreatureType:-1);
+  if(!mesh||mesh->indexCount>limit)return 0;
   /* Imported floor items also expand to triangle streams. Reserve their
    * indices before building the frame, including repeated food items. */
   list.capacity+=(int)mesh->indexCount;

@@ -168,15 +168,15 @@ Other palettes retain the raw red finish until verified separately.
 The nose projects past the sockets in profile. The lifted cheeks,
 tapered jaw and lower lip are inferred beneath the dark hood. The
 grey smile uses 56 points at offset 396. Keep the 40-point sash at
-1643 and the two 30-point inner trails at 2695. The first three
+1643 and the two 30-point inner trails at 3227. The first three
 rings of each trail carry the raw graphic's red streaks (8).
 
 Twelve uneven rings form one continuous robe. The sleeves join the
 shoulders and bunch above each cuff. Six sections per finger let
 the fingertips curl inward and spread apart during the cast.
 Both renderers vary thread spacing across the resting garment and
-perturb its normals and roughness. Bob verified all 31 named parts
-of the 2,803-vertex, 5,446-triangle mesh as closed with positive
+perturb its normals and roughness. Bob verified all 39 named parts
+of the 3,335-vertex, 6,470-triangle mesh as closed with positive
 volume at rest, strike and both gait extremes. The fold depths,
 spark paths and motion between poses are interpretations.
 
@@ -186,6 +186,14 @@ ambient light reaches each surface from nearby triangles within a
 quarter of a model unit. Both renderers blend the two visibility
 tables as the Vexirk raises its hands. This approximates shading
 between the fingers and under the cowl. Eyes and spells stay luminous.
+
+The upper and lower lids frame recessed irises. During G630 the
+irises retreat behind the luminous eyes. The wrist narrows above
+the cuff, just below the thumb joint. Rolled edges follow the cowl
+and both cuffs. These details use 19,410 indices. Only type 14 can
+use the additional space up to 19,456 indices. The shared fixed
+mesh array grows by 6 KiB per instance, with the original 16,384
+limit retained for all other creatures and item imports.
 
 ## Magenta Worm G631–G634
 

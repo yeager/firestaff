@@ -517,7 +517,7 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
   if(!dm1_modern_creature_material(t,part->material,&material))goto fail;
   unsigned base=m->vertexCount;
   if(base+part->vertices>DM1_MODERN_CREATURE_MAX_VERTICES||
-     m->indexCount+part->indices>DM1_MODERN_CREATURE_MAX_INDICES)goto fail;
+     m->indexCount+part->indices>dm1_modern_creature_index_limit(t))goto fail;
   for(unsigned j=0;j<part->vertices;j++){
    const BobPoint *point=bobPoints+model->point+first+j;
    const BobMotion *motion=bobMotions+point->motion;

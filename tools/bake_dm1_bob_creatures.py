@@ -285,7 +285,7 @@ def vexirk_visibility(pose):
         points.extend(vertices)
     xyz = np.asarray(points, dtype=np.float64) / SCALE
     faces = np.vstack(faces)
-    if len(xyz) != 2611:
+    if len(xyz) != 3143:
         raise ValueError("Check Vexirk vertex ranges after changing the Bob scene")
     a, b, c = xyz[faces].transpose(1, 0, 2)
     cross = np.cross(b-a, c-a)
@@ -351,7 +351,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > 16384:
+        if size > 4096 or count > (19456 if path.name.startswith("14-") else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -372,7 +372,7 @@ def bake(directory):
     for i in range(0, len(scales), 32):
         lines.append(" " + ",".join(map(str, scales[i:i + 32])) + ",")
     lines += ["};"]
-    lines += ["const uint8_t dm1_modern_vexirk_visibility[2][2611] = {"]
+    lines += ["const uint8_t dm1_modern_vexirk_visibility[2][3143] = {"]
     for pose in visibility:
         lines.append(" {")
         for i in range(0, len(pose), 32):

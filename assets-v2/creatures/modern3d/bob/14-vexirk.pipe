@@ -6,10 +6,10 @@ def head(k) = k | move(s*0.022,-0.032*h,-0.009*h)
 # Keep the paired eyes first. Their G630 white flash is separate from the arcs.
 # An almond profile tilts up at the outside corner. Bob's local Y
 # follows the curvature of the orbit rather than a flat face plane.
-def eyelid(x,z,w) = [(x,-0.397+0.31*(x-0.09)+0.014*cos(a),
+def eyelid(x,z,w) = [(x,-0.397+0.31*(x-0.09)+0.016*cos(a),
     z+w*sin(a)) for a in linspace(0,2*pi*7/8,8)]
 light_eyes = head(loft([[(0.042,-0.406,1.437)],eyelid(0.055,1.436,0.008),
-    eyelid(0.072,1.438,0.016),eyelid(0.092,1.439,0.018),
+    eyelid(0.072,1.438,0.016),eyelid(0.092,1.439,0.021),
     eyelid(0.113,1.444,0.016),eyelid(0.131,1.45,0.009),
     [(0.145,-0.376,1.456)]]) | mirror("x"))
 # Sculpt the front half of each section independently. Four pairs of
@@ -41,13 +41,13 @@ accent_nose = head(loft([[(0,-0.458,1.321)],nose(1.335,-0.452,0.024,0.031),
     nose(1.349,-0.436,0.049,0.044),nose(1.366,-0.444,0.039,0.06),
     nose(1.384,-0.439,0.03,0.042),nose(1.437,-0.408,0.023,0.032),
     nose(1.479,-0.386,0.025,0.019),[(0,-0.378,1.49)]]))
-accent_grin = head(stem([(-0.109,-0.396,1.269),(-0.068,-0.422,1.246),
+accent_grin = head(stem([(-0.102,-0.398,1.257),(-0.068,-0.422,1.246),
     (-0.027,-0.433,1.232),(0,-0.433,1.225),(0.035,-0.432,1.234),
-    (0.079,-0.417,1.254),(0.11,-0.397,1.274)],[0.003,0.011,0.013,0.011,0.012,0.009,0.003]))
+    (0.079,-0.417,1.254),(0.102,-0.398,1.264)],[0.003,0.011,0.013,0.011,0.012,0.009,0.003]))
 dark_lip = head(tube([(-0.074,-0.411,1.237),(-0.033,-0.426,1.208),
-    (0.024,-0.429,1.21),(0.072,-0.412,1.238)],r=[0.004,0.017,0.016,0.005],segs=6))
-dark_brows = head(tube([(0.023,-0.419,1.458),(0.081,-0.421,1.484),
-    (0.131,-0.395,1.492),(0.18,-0.361,1.468)],r=[0.011,0.028,0.024,0.008],segs=5) | mirror("x"))
+    (0.024,-0.429,1.21),(0.072,-0.412,1.243)],r=[0.004,0.018,0.017,0.005],segs=6))
+dark_brows = head(tube([(0.023,-0.417,1.471),(0.081,-0.419,1.495),
+    (0.131,-0.395,1.492),(0.18,-0.361,1.468)],r=[0.009,0.021,0.023,0.009],segs=5) | mirror("x"))
 # A pulled-back crown with soft compression creases over the nape.
 def hood_r(a,z,r) = r*(1+0.042*sin(5*a+3*z)+0.038*cos(7*a-8*z)+0.027*sin(3*a+17*z))
 def hood_ring(z,r,b) = [(hood_r(a,z,r)*cos(a),b+1.13*hood_r(a,z,r)*sin(a)+0.1*hood_r(a,z,r)*sin(a)*sin(a),
@@ -113,39 +113,76 @@ body_cuff_r = band(-1)
 def lining(d) = cuff(egg(0,-0.012,0,0.154,0.027,0.17),d)
 dark_cuff_l = lining(1)
 dark_cuff_r = lining(-1)
-def hand(k,d) = arm(k | rot(-15+18*h,d*(8+20*h),0) | move(d*(0.276+0.344*h),-0.388-0.024*h,0.717+0.792*h),d)
+def hand(k,d) = arm(k | rot(-15+18*h,d*(10+11*h),0) | move(d*(0.276+0.344*h),-0.375-0.022*h,0.717+0.792*h),d)
 # The pad of the thumb swells into the palm. The opposite edge
 # curves toward the little finger, and the knuckles taper in depth.
 def pad(z,x,w,b,r,k,d) = [(d*(x+w*cos(a)),b+r*sin(a)+k*cos(2*a),
     z-0.009*cos(a)) for a in linspace(0,2*pi*11/12,12)]
-def palm(d) = hand(loft([[(0,0,-0.083)],pad(-0.054,0,0.054,0,0.04,0.002,d),
+def palm(d) = hand(loft([[(0,0,-0.083)],pad(-0.054,0,0.051,0,0.036,0.002,d),
     pad(-0.012,-0.007,0.076,-0.005,0.047,-0.009,d),
-    pad(0.034,-0.004,0.083,-0.003,0.041,-0.012,d),
+    pad(0.034,-0.004,0.079,-0.005,0.034,-0.009,d),
     pad(0.064,0,0.075,0,0.027,-0.005,d),[(0,0,0.084)]]),d)
 accent_hand_l = palm(1)
 accent_hand_r = palm(-1)
-def wrist(d) = arm(stem([(d*(0.294+0.27*h),-0.277,0.74+0.578*h),(d*(0.276+0.315*h),-0.347,0.709+0.726*h),(d*(0.276+0.344*h),-0.391,0.717+0.789*h)],[0.068,0.057,0.059]),d)
+# Flare toward the forearm inside the cuff. The wrist narrows
+# between the sleeve and thumb and ends within the heel of the hand.
+def wrist(d) = arm(stem([(d*(0.294+0.27*h),-0.253,0.746+0.556*h),
+    (d*(0.283+0.294*h),-0.287,0.731+0.622*h),
+    (d*(0.276+0.317*h),-0.322,0.709+0.695*h),
+    (d*(0.274+0.338*h),-0.361,0.697+0.748*h),
+    (d*(0.276+0.344*h),-0.373,0.707+0.779*h)],
+    [0.08,0.066,0.051,0.047,0.034]),d)
 accent_wrist_l = wrist(1)
 accent_wrist_r = wrist(-1)
 # Knuckles sit on a shallow arc. The fingertips spread in the cast
 # while the distal joint curls down over the palm at rest.
 # Make every distal section shorter than its predecessor but keep the
 # centres advancing on the short little finger as well as the long index.
-def reach(j) = 0.227-0.024*abs(j)-0.011*j
+def reach(j) = 0.219-0.027*abs(j)-0.012*j
 def lift(j,z,k) = (1-h)*z+h*k*reach(j)
 def finger(d,j) = hand(tube([(j*0.036,0,0.036),(j*0.04,-0.009,0.077-0.01*abs(j)),
     (j*(0.042+0.014*h),-0.036+0.027*h,lift(j,0.117-0.018*abs(j),0.63)),
     (j*(0.041+0.025*h),-0.066+0.069*h,lift(j,0.111-0.026*abs(j),0.84)),
     (j*(0.039+0.033*h),-0.084+0.088*h,lift(j,0.084-0.027*abs(j)-0.011*j,0.95)),
     (j*(0.039+0.035*h),-0.086+0.086*h,lift(j,0.075-0.027*abs(j)-0.011*j,1))],
-    r=[0.022,0.023,0.019,0.017,0.014,0.006],segs=6),d)
+    r=[0.02,0.02,0.017,0.015,0.013,0.005],segs=6),d)
 accent_index = finger(1,-1.5) | mirror("x")
 accent_middle = finger(1,-0.5) | mirror("x")
 accent_ring = finger(1,0.5) | mirror("x")
 accent_little = finger(1,1.5) | mirror("x")
-accent_thumb = hand(tube([(-0.035,-0.006,-0.023),(-0.072,-0.025,0.008),
-    (-0.085-0.037*h,-0.042,0.039+0.024*h),(-0.08-0.062*h,-0.065,0.058+0.017*h)],
-    r=[0.035,0.031,0.023,0.012],segs=6),1) | mirror("x")
+accent_thumb = hand(tube([(-0.031,-0.005,-0.027),(-0.049,-0.017,-0.011),
+    (-0.065,-0.027,0.011),(-0.078-0.028*h,-0.042,0.036+0.009*h),
+    (-0.074-0.057*h,-0.06,0.051+0.011*h),(-0.066-0.074*h,-0.067,0.057+0.011*h)],
+    r=[0.034,0.033,0.028,0.022,0.018,0.007],segs=6),1) | mirror("x")
+
+# Soft lids meet at the outside corner of the eye. The iris retreats
+# into the surrounding light when the caster raises the hands.
+dark_upper_lids = head(tube([(0.038,-0.404,1.438),(0.061,-0.411,1.454),
+    (0.092,-0.407,1.463),(0.124,-0.398,1.46),(0.154,-0.373,1.451)],
+    r=[0.004,0.008,0.01,0.009,0.003],segs=6) | mirror("x"))
+dark_lower_lids = head(tube([(0.039,-0.406,1.436),(0.059,-0.412,1.423),
+    (0.094,-0.404,1.414),(0.123,-0.393,1.425),(0.155,-0.372,1.45)],
+    r=[0.003,0.008,0.01,0.009,0.002],segs=6) | mirror("x"))
+dark_iris = head(icosphere(1,0) | scale(0.013,0.006,0.017) | move(0.087,-0.414+0.034*h,1.439) | mirror("x"))
+dark_nostrils = head(icosphere(1,0) | scale(0.009,0.005,0.004) | move(0.022,-0.479,1.346) | mirror("x"))
+dark_upper_lip = head(tube([(-0.095,-0.4,1.253),(-0.072,-0.415,1.254),
+    (-0.034,-0.437,1.252),(0,-0.438,1.246),(0.032,-0.437,1.253),
+    (0.068,-0.421,1.258),(0.098,-0.4,1.261)],
+    r=[0.003,0.009,0.012,0.011,0.012,0.01,0.002],segs=6))
+# A narrow turned edge extends down both sides of the hood. A raised
+# seam catches light over the folds above the brow and at the neck.
+body_seam = head(tube([(-0.047,-0.337,1.056),(-0.104,-0.351,1.115),
+    (-0.174,-0.36,1.187),(-0.218,-0.365,1.244),(-0.239,-0.37,1.326),
+    (-0.245,-0.38,1.401),(-0.235,-0.384,1.472),(-0.204,-0.389,1.538),
+    (-0.151,-0.396,1.598),(-0.082,-0.398,1.638),(0,-0.395,1.65),
+    (0.076,-0.398,1.638),(0.146,-0.397,1.599),(0.206,-0.389,1.538),
+    (0.237,-0.384,1.471),(0.244,-0.381,1.4),(0.24,-0.37,1.328),
+    (0.217,-0.366,1.245),(0.175,-0.358,1.185),(0.108,-0.352,1.113),
+    (0.044,-0.338,1.053)],r=0.009,segs=5))
+# Let the rolled wool bunch above the wrist rather than intersect the palm.
+def welt(d) = cuff(torus(1,0.077,segs=14,rings=5) | scale(0.144,0.162,0.133) | rot(90,0,0) | move(0,-0.022,0),d)
+body_welt_l = welt(1)
+body_welt_r = welt(-1)
 
 # At rest these small closed arcs sit inside the robe.
 def spark(k) = k | scale(0.098+0.902*h,0.098+0.902*h,0.098+0.902*h) | move(0,0,0.691*(1-h))

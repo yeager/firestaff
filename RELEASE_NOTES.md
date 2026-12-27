@@ -14,8 +14,9 @@
   Modern restores the wall and floor behind their spell trails.
 
 - Modern DM1 Vexirks curl their fingers and lift their hands from
-  folded sleeves. Shadows soften as the fingers spread. Their casting
-  robes follow the ochre colors seen under torchlight on map 8.
+  folded sleeves. Their eyes turn white as they cast, and the hood
+  has a raised seam around the face. The robes follow the ochre
+  colors seen under torchlight on map 8.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep

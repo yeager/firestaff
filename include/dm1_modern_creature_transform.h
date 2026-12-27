@@ -434,13 +434,23 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* The hood hides most skin color. Let the brow and malar
              * ridges catch warm light above the dark sockets. */
             float light = fmaxf(0.0f, point->nz);
-            mat.baseColor[0] = 0.012f+0.044f*light;
-            mat.baseColor[1] = 0.006f+0.018f*light;
-            mat.baseColor[2] = 0.006f+0.012f*light;
-            mat.roughness = 0.61f;
+            /* Warm the raised cheek and lip while the temples turn
+             * into shadow. Each of the thirteen rings has 20 points. */
+            unsigned row = index > 84 ? (index-85)/20 : 0;
+            float flush = row == 6 || row == 4 ? light : 0.0f;
+            mat.baseColor[0] = 0.015f+0.067f*light+0.026f*flush;
+            mat.baseColor[1] = 0.006f+0.029f*light;
+            mat.baseColor[2] = 0.005f+0.014f*light;
+            mat.roughness = 0.68f-0.12f*light;
         } else if (index >= 346 && index < 396) {
-            float tip = index < 371 ? 0.85f : 0.37f;
-            for (int c=0;c<3;c++) mat.baseColor[c] *= tip;
+            /* Blend the bridge into the surrounding skin. The tip
+             * picks up the yellow spell light at the top of the cast. */
+            float tip = index < 371 ? 1.0f : index < 379 ? 0.6f : 0.08f;
+            float warmth = cast ? 0.68f : 0.045f;
+            mat.baseColor[0] = 0.084f+warmth*tip;
+            mat.baseColor[1] = 0.036f+(cast ? 0.49f : 0.018f)*tip;
+            mat.baseColor[2] = 0.018f+0.007f*tip;
+            mat.roughness = 0.58f-0.13f*tip;
         } else if (index >= 396 && index < 452) {
             /* G627 and G630 keep the seven grey smile pixels (12). */
             for (int c=0;c<3;c++) mat.baseColor[c] = 0.18f;
@@ -466,28 +476,67 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float shade = fmaxf(0.36f, fminf(1.13f,0.82f+8.0f*relief));
             if (!ring) shade *= 0.55f;
             for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
-        } else if (index >= 2275 && index < 2563) {
-            /* Six six-point sections per finger. Tint the flexion creases. */
-            unsigned joint = ((index-2275)/6)%6;
-            if (joint == 1 || joint == 3) {
-                mat.baseColor[0] *= 0.76f;
-                mat.baseColor[1] *= 0.56f;
+        } else if (index >= 2127 && index < 2307) {
+            /* The pad of the thumb shades the heel of each palm.
+             * The advancing knuckles are warmer than the forearm. */
+            float skin = 1.0f;
+            if (index >= 2227) {
+                unsigned ring = ((index-2227)/8)%5;
+                skin = 0.33f+0.15f*ring;
             }
+            mat.baseColor[0] *= skin;
+            mat.baseColor[1] *= skin*0.84f;
+            mat.baseColor[2] *= 0.93f;
+            mat.roughness = 0.63f;
+        } else if (index >= 2307 && index < 2595) {
+            /* Six six-point sections per finger. Tint the flexion creases. */
+            unsigned joint = ((index-2307)/6)%6;
+            if (joint == 1 || joint == 3) {
+                mat.baseColor[0] *= 0.73f;
+                mat.baseColor[1] *= 0.46f;
+            }
+        } else if (index >= 2667 && index < 2787) {
+            /* The upper lid sits in the brow shadow. Light catches the
+             * lower rim and the waterline in both PC34 frontal poses. */
+            float rim = index < 2727 ? 0.6f : 1.0f;
+            mat.baseColor[0] = 0.096f*rim;
+            mat.baseColor[1] = 0.029f*rim;
+            mat.baseColor[2] = 0.018f*rim;
+            mat.roughness = 0.41f;
+        } else if (index >= 2787 && index < 2811) {
+            mat.baseColor[2] = 0.098f;
+            if (!cast) {
+                /* A blue rim around the dark pupil picks up the
+                 * reflected light from the surrounding eye slit. */
+                float edge = 1.0f-fabsf(point->nz);
+                mat.emissive[1] = 0.04f*edge;
+                mat.emissive[2] = 0.26f*edge;
+            }
+            mat.roughness = 0.18f;
+        } else if (index >= 2835 && index < 2877) {
+            mat.baseColor[0] = 0.115f;
+            mat.baseColor[1] = 0.037f;
+            mat.baseColor[2] = 0.029f;
+            mat.roughness = 0.48f;
+        } else if (index >= 2877 && index < 3143) {
+            /* Slightly worn rolled edges, in the same wool as the hood. */
+            for (int c=0;c<3;c++) mat.baseColor[c] *= 1.26f;
+            mat.roughness = 0.76f;
         } else if (cast && index < 84) {
             /* Only the two 42-point eyes flash white. */
             for (int c = 0; c < 3; c++) {
                 mat.baseColor[c] = 1.0f;
                 mat.emissive[c] = 0.74f;
             }
-        } else if (cast && index >= 2695 && index < 2755 &&
-                   (index-2695)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
+        } else if (cast && index >= 3227 && index < 3287 &&
+                   (index-3227)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
             /* Red (8) inside the two blue G630 arcs. Follow the
              * first three six-point rings of each inner trail. */
             mat.baseColor[0] = mat.emissive[0] = 1.0f;
             mat.baseColor[1] = mat.emissive[1] = 0.012f;
             mat.baseColor[2] = mat.emissive[2] = 0.008f;
         }
-        if (index >= 84 && index < 2611) {
+        if (index >= 84 && index < 3143) {
             /* The hood, folded sleeves and hands partly shelter the cloth
              * and skin. Blend their two baked contact fields with the pose. */
             float hit = fminf(1.0f,fmaxf(0.0f,p->creatureAttack));
