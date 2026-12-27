@@ -847,6 +847,21 @@ adjacent helmet and wall, the Trolin, Couatls and the first Mummy.
 Map 11 LIGHT0 and LIGHT5 and the first open door also ran under
 ordinary cellar lighting. The default game lighting is unchanged.
 
+## Modern Trolin stance and skin
+
+The [editable Trolin](assets-v2/creatures/modern3d/bob/README.md#trolin-g635g638)
+uses separate poses for the low G636 grip and raised G637 heel. The
+torso and legs have continuous contours. Bob 1.3.1 verified 35 closed
+parts in each pose. Four sampled poses of the other 26 creatures
+produced byte-identical meshes before and after the bake.
+
+On map 2 at (1,15) south, the projected Modern silhouette overlapped
+the PC34 source mask by 75% for G635, 78% for the controlled G638
+strike and 73% for the controlled G637 turn. Both G636 group profiles
+reached 68% intersection over union at D1. CPU and OpenGL material
+masks differed at most by one pixel at 896×544. The mirrored G865
+D2 profile also composed on both paths.
+
 ## Modern Trolin face and club strike
 
 The new Bob head joins the double crest, brow, eye sockets, nose

@@ -1971,6 +1971,26 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 primitive.y-=0.5f*excess;
                 primitive.previousY=primitive.y;
             }
+        }else if(draw.creatureType==16){
+            /* G0219:1643, F0115:5321–5331 and F0460:907–926.
+             * G636 holds the club low in front of the face. G637
+             * trails it beside the hip. The source selection takes
+             * precedence over a simultaneous ACTIVE attack cue. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==638 || g==868 || g==869);
+            /* The club in G638 approaches the camera. The two
+             * projected endpoints lie about 4 pixels beyond the
+             * rectangle at D1. Compensate at that depth alone. */
+            if(g==638){
+                primitive.height*=66.0f/74.0f;
+                primitive.width*=74.0f/83.0f;
+            }
+            if(g==636 || g==864 || g==865){
+                primitive.sourceTrolinForm=DM1_TROLIN_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==637 || g==866 || g==867)
+                primitive.sourceTrolinForm=DM1_TROLIN_REAR;
         }else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
@@ -2867,6 +2887,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                    old->sourceCreatureFacing!=p->sourceCreatureFacing ||
                    old->sourceMaterializerForm!=p->sourceMaterializerForm ||
                    old->sourceCouatlForm!=p->sourceCouatlForm ||
+                   old->sourceTrolinForm!=p->sourceTrolinForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;

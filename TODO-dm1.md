@@ -177,8 +177,9 @@ Check the same view after picking up an item. The guard currently
 requires all four item draws. Verify other wall fixtures separately.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
-far profile with the original. The motion between source frames and
-the blue and violet skin pattern are artistic interpretations.
+far profile with the original. Map 2 tests control the G637 turn and
+G638 cue. Check the trailing heel and the gap between the face and
+club as an active group turns through the two G636 profiles.
 
 Compare the Vexirk’s hood, hand motion and sparks at distance and
 check the G630 robe under other light levels. Map 8 LIGHT0 single

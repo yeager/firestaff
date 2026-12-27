@@ -107,6 +107,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceItemNeutralLoss; /* D3 G580 neutral albedo reduction, 0..255. */
     int16_t sourceMaskX,sourceMaskY; /* F0115 source rectangle origin in 320x200. */
     uint8_t sourceCouatlForm; /* G623/G626 front, G624 profile or G625 rear. */
+    uint8_t sourceTrolinForm; /* G635/G638 front, G636 profile or G637 rear. */
     Dm1ModernTexture sprite; /* Optional source cutout or billboard art. */
     /* Optional full-viewport RGBA visibility mask for mesh ownership.
      * Alpha zero marks a later source writer. The source sprite silhouette

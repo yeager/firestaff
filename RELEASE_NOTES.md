@@ -327,8 +327,9 @@
   crease at the elbows and tuck into the rolled cuffs as the hands rise.
   The front panels part a little farther at the feet during a cast.
 
-- Modern DM1 Trolins have a continuous ridged forehead, deeper eye
-  sockets and a jaw that opens slightly as the club swings down.
+- Modern DM1 Trolins draw their free arm back in profile and lift a
+  heel when seen from behind. Their mottled skin follows the contours
+  of the chest and legs. The jaw opens slightly as the club swings down.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep

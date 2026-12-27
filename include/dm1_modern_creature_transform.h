@@ -43,6 +43,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     if(!entries[slot].mesh)return NULL;
     float angle=q*(6.28318530718f/PHASES);
     int built=type==13 && form ? dm1_modern_couatl_mesh(form,angle,entries[slot].mesh) :
+        type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
         form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
         dm1_modern_creature_mesh_build_pose(type,angle,(float)strike,entries[slot].mesh);
     if(!built){
@@ -65,7 +66,8 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
 {
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
         p->sourceCreatureType == 19 ? p->sourceMaterializerForm :
-        p->sourceCreatureType == 13 ? p->sourceCouatlForm : 0);
+        p->sourceCreatureType == 13 ? p->sourceCouatlForm :
+        p->sourceCreatureType == 16 ? p->sourceTrolinForm : 0);
 }
 
 /* Fit a directional mesh to the source draw's projected bounds. */
@@ -184,7 +186,8 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
             p->sourceCreatureType == 13 || p->sourceCreatureType == 15 ||
-            p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
+            p->sourceCreatureType == 16 || p->sourceCreatureType == 21 ||
+            p->sourceCreatureType == 23 ||
             p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
@@ -686,20 +689,27 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float violet = 0.5f + 0.5f*wave;
             float green = fminf(1.0f, fmaxf(0.0f, 1.16f - 1.84f*point->v));
             green *= 0.68f + 0.32f*cosf(point->u*1.63f - 19.0f*point->v);
-            /* Green streaks cross the knees and run down the shins
-             * in G635–638. Follow Bob's paired kneecaps, haunches and
-             * tendons, keeping the skin between them blue. */
-            enum { KNEES = 2012, TENDONS = KNEES+4*42, LIDS = TENDONS+2*32 };
-            if (index >= KNEES && index < TENDONS) {
-                float streak = 0.96f - 1.65f*fabsf(point->nx+0.31f*point->ny);
-                green = fmaxf(green, streak);
-            } else if (index >= TENDONS && index < LIDS) {
-                green = 0.88f + 0.12f*wave;
+            /* Two continuous 17-ring legs. The green streaks cross
+             * the kneecaps, then narrow along the raised shin tendons.
+             * Follow each ring so they stay fixed through a stride. */
+            enum { LEGS=1490, LEG=2+17*18 };
+            if (index >= LEGS && index < LEGS+2*LEG) {
+                unsigned i=(index-LEGS)%LEG;
+                if (i && i<LEG-1) {
+                    unsigned ring=(i-1)/18;
+                    float a=6.2831853f*((i-1)%18)/18.0f;
+                    float x=sinf(a)*(index<LEGS+LEG?1.0f:-1.0f);
+                    float tendon=fmaxf(0.0f,1.0f-2.7f*fabsf(x-0.34f));
+                    float knee=fmaxf(0.0f,1.0f-1.42f*fabsf(x+0.07f));
+                    float marking=ring<7?tendon:ring<=10?knee:0.72f*knee;
+                    if(ring<15 && cosf(a)>0.0f)
+                        green=fmaxf(green,marking*(0.89f+0.11f*wave));
+                }
             }
-            mat.baseColor[0] = (1.0f-green)*(0.018f+0.21f*violet);
+            mat.baseColor[0] = (1.0f-green)*(0.012f+0.115f*violet);
             mat.baseColor[1] += green*0.52f;
-            mat.baseColor[2] *= (1.0f-green)*(1.0f-0.59f*violet);
-            mat.roughness += 0.1f*wave;
+            mat.baseColor[2] *= (1.0f-green)*(1.0f-0.39f*violet);
+            mat.roughness += 0.065f*wave;
         } else if (index < 42) {
             mat.baseColor[0] = 0.82f;
         }

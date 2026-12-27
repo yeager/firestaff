@@ -273,7 +273,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==12&&m==3)out->roughness=0.75f;
  if(t==13)out->roughness=m==0?0.52f:m==1?0.62f:m==2?0.36f:0.51f;
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
- if(t==16)out->roughness=m==0?0.48f:m==1?0.81f:0.23f;
+ if(t==16)out->roughness=m==0?0.71f:m==1?0.81f:0.23f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
  if(t==19)out->roughness=m==0?0.34f:m==1?0.24f:m==2?0.62f:0.23f;
  if(t==21)out->roughness=m==0?0.36f:m==1?0.51f:m==2?0.21f:0.19f;
@@ -550,6 +550,14 @@ static int build_pose(int t,float phase,float attack,int form,
   s=form==DM1_COUATL_PROFILE?-1.0f:form==DM1_COUATL_REAR?1.0f:0.0f;
   amount=fabsf(s);
  }
+ /* G636 and G637 show two different positions of both arms.
+  * Use Bob's two side samples for the joints and carry the step
+  * through all four poses. The upper body follows the lead foot. */
+ float stride=0.052f*s;
+ if(t==16){
+  s=form==DM1_TROLIN_PROFILE?-1.0f:form==DM1_TROLIN_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
  unsigned sourceBase=0;
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
@@ -570,6 +578,10 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
+   if(t==16){
+    float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
+    p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
+   }
    if(t==13&&((first>=2183&&first<2623)||first==2782)){
     float hinge=form==DM1_COUATL_FRONT ? -0.042f+0.05f*attack : 0.0f;
     p->y+=wingBeat*fabsf(p->x-hinge);
@@ -755,6 +767,11 @@ fail:
 int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out){
  if(form!=DM1_COUATL_PROFILE&&form!=DM1_COUATL_REAR)return 0;
  return build_pose(13,phase,0.0f,form,out);
+}
+
+int dm1_modern_trolin_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_TROLIN_PROFILE&&form!=DM1_TROLIN_REAR)return 0;
+ return build_pose(16,phase,0.0f,form,out);
 }
 
 int dm1_modern_materializer_mesh(int form,float phase,DM1ModernCreatureMesh *out){

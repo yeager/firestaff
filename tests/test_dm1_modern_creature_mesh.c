@@ -65,7 +65,7 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==13||t==14||t==24||t==25||t==26?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==13||t==14||t==16||t==24||t==25||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
@@ -693,7 +693,7 @@ int main(void){
   }else if(t==16){
    /* G635 to G638. Lower the raised club, lift the free fist and
     * exchange the leading foot without sliding the skin pattern. */
-   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15816);
+   CHECK(!asset&&a.vertexCount==3811&&a.indexCount==22374);
    /* Twenty sections of the continuous face follow the 42 mouth
     * vertices and the chin pole. Both sockets sit behind the brow.
     * The central groove separates the two crests even in G638. */
@@ -710,7 +710,7 @@ int main(void){
    float high=0,low=0,reach=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    if(i<42)CHECK(p->material==2&&fabsf(p->x)<0.05f);
+    if(i<42)CHECK(p->material==2&&fabsf(p->x+0.027f)<0.05f);
     if(p->material==0){
      CHECK(p->u==q->u&&p->v==q->v);
      if(p->x<-0.53f&&q->y>p->y+0.32f)fist++;
@@ -995,9 +995,9 @@ int main(void){
   /* Check the Golem club, Couatl fangs, rising Water Elemental and Dragon
    * above. Their middle vertices can recede during the strike. */
   if(t!=9&&t!=13&&t!=20&&t!=24){
-   /* Keep testing the same Vexirk waist fold. The anatomical face
-    * changes the position of the fold within the vertex array. */
-   unsigned landmark=t==14?1694+7*50+9:a.vertexCount/2;
+   /* Follow the Vexirk waist fold and the Trolin club tip.
+    * The midpoint of the Trolin now falls on the trailing thigh. */
+   unsigned landmark=t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
    CHECK(b.vertices[landmark].z>a.vertices[landmark].z);
   }
   /* Baked contact deltas must preserve the indexed mesh and material slots
@@ -1019,6 +1019,31 @@ int main(void){
      CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
      CHECK(p->y>=0&&p->y<=1.801f);
     }
+   }
+  }
+  if(t==16){
+   /* G636 bends the elbow behind the body. G637 lifts the foot
+    * opposite the club. Both poses keep the same rest-pose UVs. */
+   CHECK(!dm1_modern_trolin_mesh(-1,0,&a));
+   CHECK(!dm1_modern_trolin_mesh(DM1_TROLIN_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_trolin_mesh(DM1_TROLIN_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_trolin_mesh(DM1_TROLIN_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    float sideHand=-1,rearHand=-1;
+    unsigned raised=0;
+    for(unsigned i=0;i<a.vertexCount;i++){
+     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+     CHECK(p->material==q->material);
+     if(!p->material)CHECK(p->u==q->u&&p->v==q->v);
+     if(p->material==1){
+      sideHand=fmaxf(sideHand,p->z);
+      rearHand=fmaxf(rearHand,q->z);
+     }
+     if(p->x<0&&p->y<0.15f&&q->y>p->y+0.18f)raised++;
+    }
+    CHECK(raised>150&&sideHand>rearHand+0.25f);
    }
   }
   if(t==14)for(int phase=-1;phase<=1;phase++){

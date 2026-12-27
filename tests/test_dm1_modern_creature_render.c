@@ -80,6 +80,9 @@ static unsigned render(int type, unsigned facing, float attack)
         dm1_modern_fit_water_elemental(&p, p.x - camera.x);
     }
     if (type == 16) {
+        p.sourceTrolinForm = !(facing&1u) ? DM1_TROLIN_PROFILE :
+                             facing==1 ? DM1_TROLIN_REAR : DM1_TROLIN_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.63f;
         p.height = p.width * ((facing & 1u) && !attack ? 83.0f : 74.0f) / 64.0f;
         p.y = -0.018f;

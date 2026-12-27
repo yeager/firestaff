@@ -356,39 +356,34 @@ the hide. The exact tint and width of each band are inferred.
 
 ## Trolin G635–G638
 
-[16-trolin.pipe](16-trolin.pipe) revises the existing DM1 study. The
-front and rear graphics are 64×83 and the profile and strike are 64×74.
-G635 shows a club raised above a ridged head. G636 looks right before
-mirroring. G638 lowers the grip as the free fist rises and the leading
-foot changes. The path between the two poses is inferred.
+[16-trolin.pipe](16-trolin.pipe) uses four poses from map 2.
+ReDMCSB DUNVIEW.C G0219:1643 identifies the 64×83 front and rear
+frames and 64×74 profile and strike. F0115:5321–5331 chooses the
+side or back before the attack. STARTUP2.C F0460:907–926 allocates
+the corresponding D3 and D2 pairs.
 
-Keep the 42 mouth vertices first so the renderer can distinguish the
-red mouth from the dark pupils and nostrils. The runtime projects a
-blue and violet pattern onto the resting skin and blends it into green
-at the feet. The studio export uses solid colors. Bob verified all
-52 parts as closed volumes at rest, at both gait extremes and on
-contact. The runtime mesh has 2,762 vertices and 5,272 triangles.
-The front projection compensates
-for the nearer club tip and toes in G635.
+| PC34 | Bob setting | Gesture |
+| --- | --- | --- |
+| G635, G862–863 | `s=0;hit=0` | Raise the club above the double crest |
+| G636, G864–865 | `s=-1;hit=0` | Draw the free elbow back and extend the club forward |
+| G637, G866–867 | `s=1;hit=0` | Lower the grip and lift the trailing heel |
+| G638, G868–869 | `s=0;hit=1` | Reach forward as the club swings down |
 
-At close range, the Modern renderers use the same planar skin coordinates
-for shallow relief and color variation. Those coordinates span multiple
-units and must stay unwrapped as the limbs move. The small folds are an
-interpretation of the mottled skin. They fade with distance and leave
-the eyes, mouth and club materials unchanged.
+The native renderer mirrors the whole G636 stance and adds a small
+stride in all four poses. The D1 strike compensates for the closer
+club and toes. Motion between frames and the profile depth are inferred.
 
-All four map 2 views use palette entries 6 and 7 above the feet.
-The placement of the green streaks on the rounded knees and haunches
-and along each shin tendon is inferred. Keep the four 42-vertex
-kneecap and haunch parts together at offset 2012, followed by the two
-32-vertex tendons. The upper eyelids start at offset 2244.
+The chest, abdomen, shoulder blades and spine groove share a continuous
+surface. Each leg runs from the hip to the ankle. At the folded elbow
+the forearm and upper arm overlap as separate solids. Bob 1.3.1 verifies
+35 closed parts with 3,811 vertices and 7,458 triangles in each pose.
+The baker checks the vertex ranges of the red mouth, head, legs and club.
 
-The two crests in G635 and G638 are separated by a narrow groove.
-The 502-point head runs from a chin pole through 20 rings to the
-crown. The sockets, nose, jaw and lips share this surface. Both pupils
-curve around the inner half of each eye. The first 720 points include
-the mouth, head, eyes and pupils. Keep that count when adjusting
-the face so the shin markings stay aligned with the legs.
+The studio export uses solid colors. In game, both renderers combine
+navy, violet and cobalt skin with green knees, shins and toes. Keep
+the planar skin coordinates unwrapped. The fine surface relief and
+the position of each green streak interpret the original mottling.
+The roughness of the hide is 0.71 before local variation.
 
 ## Giant Wasp G639–G642
 

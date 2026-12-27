@@ -445,7 +445,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
              * the Giggler's baked shadow. The 3D caster has its own
              * shadow on the floor, outside material 6. */
             const Dm1ModernPrimitive *p=scene->primitives;
-            if(creatures!=1 || items || scene->primitiveCount!=1)return 0;
+            int pair=creatures==2 && p->sourceCreatureType==16 &&
+                     p->sourceTrolinForm==DM1_TROLIN_PROFILE &&
+                     p[1].sourceCreatureType==16 && p[1].sourceTrolinForm==DM1_TROLIN_PROFILE;
+            if(creatures!=(pair?2:1) || items || scene->primitiveCount!=creatures)return 0;
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
@@ -453,6 +456,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?51:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
                         p->creatureAttack>0.5f?68:58;
+            else if(p->sourceCreatureType==16)
+                minimum=pair?66:p->sourceTrolinForm==DM1_TROLIN_REAR?70:
+                        p->creatureAttack>0.5f?75:73;
             else if(p->sourceCreatureType==19)
                 minimum=p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS?25:
                         p->sourceMaterializerForm==DM1_MATERIALIZER_CORE?30:
@@ -470,7 +476,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             if(!frame->materialId ||
                !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
             for(int i=0;i<896*544;i++){
-                int source=silhouetteWriters[(i/896/4)*224+(i%896)/4]==1;
+                int owner=silhouetteWriters[(i/896/4)*224+(i%896)/4];
+                int source=owner==1 || (pair && owner==2);
                 int meshPixel=ids[i]==6;
                 both+=source&&meshPixel;
                 either+=source||meshPixel;
@@ -7390,7 +7397,13 @@ int main(void)
             .reserved0=0x9f,.creatureType=16,.groupMapIndex=2,.groupMapX=1,.groupMapY=16};
         view.world.creatureAICount=n+1;
         view.attackCueCreatureType=16;
-        for(int strike=0;strike<2;strike++){
+        /* G637 keeps the free hand low and lifts the trailing foot.
+         * Turn only this off-map group via F0148, keeping the raw
+         * record and its decoded direction in sync. */
+        for(int pose=0;pose<3;pose++){
+            int strike=pose==1,rear=pose==2;
+            if(rear && !dm1_v1_dungeon_set_group_directions_f0148_pc34(
+               view.world.things,view.world.creatureAI,n,view.world.partyMapIndex,2,0x9f,2))goto done;
             M11_Dm1CreatureHostPresentationReceipt draw={0};
             uint64_t mask=0;
             unsigned covered=0,raised=0,lowered=0;
@@ -7402,15 +7415,25 @@ int main(void)
             int before=presentSuccess;
 #endif
             if(!draw.valid || draw.groupThing!=0x109f || draw.creatureType!=16 ||
-               draw.graphicsId!=(strike?638:635) || draw.destinationY!=(strike?70:61) ||
+               draw.graphicsId!=(strike?638:rear?637:635) || draw.destinationY!=(strike?70:61) ||
                draw.destinationW!=64 || draw.destinationH!=(strike?74:83) ||
-               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
-               !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            silhouetteWriters=writers;
+#endif
+            if(!M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
                mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            silhouetteWriters=NULL;
             if(gpuTest && presentSuccess!=before+1)goto done;
 #endif
             for(unsigned k=0;k<sizeof(writers);k++)covered+=writers[k]==1;
+            if(rear){
+                if(covered!=2348 || !dm1_v1_dungeon_set_group_directions_f0148_pc34(
+                   view.world.things,view.world.creatureAI,n,view.world.partyMapIndex,2,0x9f,0))goto done;
+                printf("PC34 G637 Trolin rear source=%u\n",covered);
+                continue;
+            }
             for(int y=59;y<111;y++)for(int x=123;x<145;x++){
                 const uint8_t *c=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
                 if(4*c[0]<=5*c[1] || 10*c[1]<=11*c[2])continue;
@@ -7447,8 +7470,17 @@ int main(void)
               view.world.creatureAICount,view.world.partyMapIndex,2,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
            dm1_modern_creature_draw_facing(16,0,dir,depth,draw.graphicsId,draw.mirrored)!=2 ||
-           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+        if(!depth)silhouetteWriters=writers;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
            mask!=3u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
         printf("PC34 G%d Trolin profile verified at D%d mirror=%d\n",draw.graphicsId,1+depth,mirror);
     }
     /* G627-G630 have different frame widths. Verify the painted extents

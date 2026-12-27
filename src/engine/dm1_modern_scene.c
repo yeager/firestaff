@@ -1414,9 +1414,15 @@ static float screamer_detail(float u,float v,int bark,float strike,float *dx,flo
 static float trolin_detail(float u,float v,float *dx,float *dy){
  float a=1.77f*u+2.6f*sinf(6.0f*v+0.36f*u);
  float b=47.0f*v+1.4f*sinf(0.9f*u-19.0f*v);
+ /* Stagger fine pebbles along the folds. Keep the raised centre
+  * smooth and darken the valleys between adjacent patches. */
  float sa=sinf(a),cb=cosf(b);
- *dx=0.15f*cosf(a)*cb;*dy=-0.15f*sa*sinf(b);
- return 0.23f*sa*cb+0.10f*sinf(2.0f*a+b);
+ float row=30.0f*v+0.21f*sa,col=1.61f*u+0.41f*floorf(row)+0.23f*cb;
+ float x=col-floorf(col)-0.5f,y=row-floorf(row)-0.5f;
+ float patch=fmaxf(0.0f,1.0f-4.0f*(x*x+y*y));
+ *dx=0.16f*cosf(a)*cb-0.85f*x*patch;
+ *dy=-0.16f*sa*sinf(b)-0.85f*y*patch;
+ return 0.26f*sa*cb+0.11f*sinf(2.0f*a+b)+0.28f*(patch*patch-0.26f);
 }
 
 /* G584–587 and G653–656. Follow the shell coordinates with shallow

@@ -373,9 +373,9 @@ def bake(directory):
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
-        if path.name.startswith(("13-", "24-", "25-", "26-")):
+        if path.name.startswith(("13-", "16-", "24-", "25-", "26-")):
             # dm1_creature_vertex_material uses these boundaries for
-            # scales, exposed skin, the lips and the embroidered borders.
+            # scales, leg streaks, exposed skin, lips and embroidered borders.
             ranges = {}
             offset = 0
             for name, (vertices, _) in rest.items():
@@ -388,6 +388,10 @@ def bake(directory):
                             "accent_wing_r": (2243, 2303), "accent_vane_la": (2383, 2407),
                             "accent_fin": (2623, 2674), "light_cusps": (2674, 2722),
                             "accent_coverts": (2782, 3258)}
+            elif path.name.startswith("16-"):
+                expected = {"dark_mouth": (0, 42), "body_head": (42, 544),
+                            "body_leg_l": (1490, 1798), "body_leg_r": (1798, 2106),
+                            "accent_club": (3403, 3481)}
             elif path.name.startswith("24-"):
                 expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
                             "body_brow": (1528, 1727), "body_snout": (1727, 1901),
@@ -429,7 +433,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > (24000 if path.name.startswith(("13-", "14-", "24-", "25-", "26-")) else 16384):
+        if size > 4096 or count > (24000 if path.name.startswith(("13-", "14-", "16-", "24-", "25-", "26-")) else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -533,7 +537,7 @@ def color_scene(script, creature):
             elif creature == 15:
                 rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
             elif creature == 16:
-                rough = {"body": 0.48, "accent": 0.81, "dark": 0.23, "light": 0.23}[slot]
+                rough = {"body": 0.71, "accent": 0.81, "dark": 0.23, "light": 0.23}[slot]
                 if line.startswith("dark_mouth "):
                     slot = "red"
                 elif line.startswith(("body_instep_", "body_toe_")):
