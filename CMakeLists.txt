@@ -9931,6 +9931,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb/csb_v22_wide_sdl.c src/csb/csb_v22_wide_hud.c)
         target_include_directories(firestaff_csb_v22_wide_sdl PUBLIC include)
         target_link_libraries(firestaff_csb_v22_wide_sdl PUBLIC SDL3::SDL3)
+        # Manual performance probe, excluded from normal builds and CTest.
+        add_executable(bench_csb_v22_wide_viewport_gl_original EXCLUDE_FROM_ALL
+            tests/bench_csb_v22_wide_viewport_gl_original.c)
+        target_link_libraries(bench_csb_v22_wide_viewport_gl_original PRIVATE
+            firestaff_csb_v22_gpu)
         if(BUILD_TESTING)
             add_executable(test_csb_v22_wall_contact_gl_original
                 tests/test_csb_v22_wall_contact_gl_original.c

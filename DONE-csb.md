@@ -13309,3 +13309,20 @@ frame-time gains on a physical display.
 The cache compares only the three visible HUD source strips. Changes inside
 the source viewport do not trigger uploads. Switching between the two HUD
 layouts invalidates the cache. Tests cover both cases.
+
+## CSB wide GPU viewport performance probe
+
+The opt-in bench_csb_v22_wide_viewport_gl_original target measures the real
+viewport with a controlled corridor and local original assets. Supply
+DUNGEON.DAT, GRAPHICS.DAT, CHTWE.EXP or CHTWJ.EXP, E or J, width, height and
+1–10 samples. Each path warms up once and waits for GL completion per sample.
+It reports submission and completion times and the actual GL renderer.
+
+On the local Mesa 26.2.4 Radeon 9950X3D integrated renderer, five-sample
+shared-texture completion medians were 25.47/27.05 ms at 3840x1080 and
+59.31/65.04 ms at 3840x2160 for E/J. Readback medians were 26.69/24.61 ms
+and 81.14/81.78 ms respectively. The wide scene submitted 258 quads and
+the 16:9 scene 120. Shared submission medians were 0.12–0.27 ms.
+This small, fixed-order, synchronous probe excludes SDL composition and
+gameplay. It does not establish a sustained frame rate or discrete GPU
+performance. The 4K completion times leave further optimization open.
