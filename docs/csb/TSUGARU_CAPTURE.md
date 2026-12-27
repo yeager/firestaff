@@ -250,10 +250,14 @@ This does not test the turn input timing, other locations or Modern shading.
 
 ### Bounded forward-command comparison
 
-Starting at the F31E prison entrance, three forward clicks produced map 0
-positions (9,1), (9,2) and (9,3), facing south. Paused RAM and viewport
+Starting at the F31E prison entrance, ten forward clicks produced map 0
+positions (9,1) through (9,10), facing south. Paused RAM and viewport
 captures agreed with the diagnostic's native indexed output at every
 position. The `--walk-forward OUTPUT STEPS` mode dispatches the runtime
 command queue and rejects any step that does not move one cell forward.
-The regression checks the four raster digests, including the entrance.
+The regression checks eleven raster digests, including the entrance. The
+next two emulator clicks left the party at (9,10), and both captured
+screenshots matched step 10. The probe rejects requests for steps 11 and 12
+without writing output, so the test checks the rejection rather than
+asserting a raster for those blocked requests.
 The diagnostic does not advance the game clock or reproduce input cooldowns.

@@ -13045,10 +13045,11 @@ unexpected direction. It does not simulate M11 input cooldown or advance
 the game clock.
 
 The original-media regression compares runtime positions and native raster
-digests for steps zero through three with the corresponding Tsugaru
-captures at (9,0) through (9,3). The private captures and RAM dumps remain
-outside the repository. This verifies the bounded open corridor and its
-rendered output. Timed input, dynamic encounters and other maps remain open.
+digests for steps zero through ten with the corresponding Tsugaru
+captures at (9,0) through (9,10). Two further emulator clicks leave the
+party at the wall; the diagnostic rejects those blocked routes. The private
+captures and RAM dumps remain outside the repository. Timed input, dynamic
+encounters and other maps remain open.
 
 ## CSB Modern source-calibrated projection
 
