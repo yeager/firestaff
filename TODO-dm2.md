@@ -6060,10 +6060,12 @@ the volume adapter accepts their selected frames and expands their local
 palettes to RGBA. Accepted frames now carry
 pose- and generation-bound copies into the live scene snapshot. The optional
 GPU preview now draws source-derived creature volumes for eligible frames.
-Verify occlusion, animation, mirroring and performance against matched
-original poses for every admitted creature type. Frames with unresolved
-overlays or nearer intersecting walls still fall back to V1. Extend ordered
-composition to these cases before claiming complete live coverage.
+The GPU replays intersecting walls at or ahead of the creature's proven
+traversal pass. Unproven rows retain the V1 scheduler's after-walls fallback
+order. Verify occlusion, animation, mirroring and performance against
+matched original poses for every admitted creature type. Frames with
+unresolved overlays still fall back to V1. Extend ordered composition to
+these cases before claiming complete live coverage.
 
 ## Live creature attacks
 

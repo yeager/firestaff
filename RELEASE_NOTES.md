@@ -8,6 +8,8 @@
   rises into a fan of spray on attack.
 
 - Shape Modern DM1 Screamer roots, stalks and foliage after PC34.
+- Replay source-ordered foreground walls over eligible DM2 Modern GPU
+  creatures and retain the V1 fallback order for unproven rows.
 
 - Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.
 - The experimental DM2 Modern GPU preview draws eligible source-derived

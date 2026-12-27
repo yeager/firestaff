@@ -10026,7 +10026,7 @@ void dm2_v1_render_doors(DM2_V1_ViewportState *s)
 
 static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
                                      const DM2_V1_CreatureRender *c,
-                                     int i)
+                                     int i, int fallback_after_walls)
 {
     uint8_t *vp = s->framebuffer;
     int stride = s->fb_stride;
@@ -10133,6 +10133,10 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
                     if (dm2_v1_indoor_creature_draw_key(
                             s, c, &source_pass, NULL))
                         blit.source_pass = source_pass;
+                    else if (fallback_after_walls)
+                        /* The combined V1 scheduler draws unproven rows
+                         * after all 21 wall traversal passes. */
+                        blit.source_pass = 21;
                     dm2_v1_blit_scaled_material_bitmap_region_ex(
                         s, vp,
                         stride,
@@ -10247,7 +10251,7 @@ void dm2_v1_render_creatures(DM2_V1_ViewportState *s)
     dm2_v1_reset_creature_render_receipts(s);
 
     for (int i = 0; i < plan.creature_count; i++) {
-        (void)dm2_v1_render_creature_row(s, &plan.creatures[i], i);
+        (void)dm2_v1_render_creature_row(s, &plan.creatures[i], i, 0);
     }
 }
 
@@ -10669,7 +10673,8 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         } else if (event->kind == DM2_V1_INDOOR_DRAW_ORDER_CREATURE &&
                    event->plan_index < creature_plan.creature_count) {
             if (dm2_v1_render_creature_row(
-                    s, &creature_plan.creatures[event->plan_index], i) &&
+                    s, &creature_plan.creatures[event->plan_index], i,
+                    !event->source_key_proven) &&
                 event->source_pass >= 0 &&
                 event->source_pass <
                     DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT &&

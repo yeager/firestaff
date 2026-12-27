@@ -4599,10 +4599,12 @@ creature images, including buffer-bound checks.
 The optional Modern GPU viewport draws eligible source-derived creature
 volumes after the wall pass. It binds the accepted frame's source rectangle,
 palette and mirror state and caches up to 32 frame meshes and textures.
-Overlapping walls are admitted only when source draw order places them
-behind the creature. Unsupported overlays retain the V1 presentation.
+Intersecting foreground wall panels are replayed after each creature using
+the V1 traversal pass. Unproven rows retain the scheduler's after-walls
+fallback order. Unsupported overlays retain the V1 presentation.
 
 The focused GPU test passed projection and depth readback and exercised
 the real-media cache. DOS New Game tests admitted an authentic creature
 frame and submitted it to the offscreen GPU. These checks do not establish
 matched DOS visual parity, full occlusion coverage or frame-time targets.
+A controlled keyed wall panel over a DOS creature passed GPU pixel readback.

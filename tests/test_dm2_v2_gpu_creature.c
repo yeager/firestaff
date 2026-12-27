@@ -64,7 +64,13 @@ static int eligible_check(void)
                 &scene, &frame, &ownership, &walls)) return 0;
         scene.creature_blits.blits[0].source_pass = pass;
     }
+    if (!dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
+        return 0;
+    scene.creature_blits.blits[0].source_pass = -1;
     if (dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
+        return 0;
+    scene.creature_blits.blits[0].source_pass = 21;
+    if (!dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
         return 0;
     wall.destination_x = 40;
     ownership.item_gdat_blits = 1;
@@ -84,6 +90,7 @@ static int real_creature_check(SDL_GPUDevice *device, DM2_V2_GPUScene *scene,
     DM2_V2_GPULiveCreatures *cache = NULL;
     DM2_V2_GPUFrameOwner owner = {0};
     DM2_V2_LiveScene live = {0};
+    DM2_V2_LiveWallBatch walls = {0};
     DM2_V2_GPUSceneFrame light = {0};
     uint8_t rgb8[256][3];
     int ok = 0;
@@ -118,13 +125,13 @@ static int real_creature_check(SDL_GPUDevice *device, DM2_V2_GPUScene *scene,
         light.light_color[0] = light.light_color[1] = light.light_color[2] = 1;
         light.roughness_exposure[0] = .7f;
         light.roughness_exposure[1] = 1;
-        if (!dm2_v2_gpu_live_creatures_draw(&cache, &owner, &profile, &live,
+        if (!dm2_v2_gpu_live_creatures_draw(&cache, &owner, &profile, &live, &walls,
                 (const uint8_t (*)[3])rgb8, &light, vs, vs_size, fs, fs_size))
             goto done;
         {
             DM2_V2_GPULiveCreatures *first = cache;
             if (!dm2_v2_gpu_live_creatures_draw(&cache, &owner, &profile,
-                    &live, (const uint8_t (*)[3])rgb8, &light, vs, vs_size,
+                    &live, &walls, (const uint8_t (*)[3])rgb8, &light, vs, vs_size,
                     fs, fs_size) || cache != first) goto done;
         }
         ok = 1;

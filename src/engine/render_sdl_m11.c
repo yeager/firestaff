@@ -1808,7 +1808,7 @@ static int m11_render_queue_dm2_v2_gpu_scene(
                    &frame, &scene->mesh)) return 0;
     if (profile && scene->creature_blits.count &&
         !dm2_v2_gpu_live_creatures_draw(&g_state.dm2CreatureCache,
-            &g_state.dm2PreviewOwner, profile, scene, rgb8, &frame,
+            &g_state.dm2PreviewOwner, profile, scene, walls, rgb8, &frame,
             dm2_v2_creature_vertex_spirv, sizeof(dm2_v2_creature_vertex_spirv),
             dm2_v2_creature_fragment_spirv,
             sizeof(dm2_v2_creature_fragment_spirv))) return 0;

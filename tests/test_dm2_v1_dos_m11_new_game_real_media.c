@@ -1456,9 +1456,64 @@ fail:
 }
 
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
-static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
-    const DM2_V2_LiveScene *live, const uint8_t rgb8[256][3])
+/* Return the number of source-keyed foreground wall pixels crossing a
+ * single creature. When pixels are supplied, verify the GPU replay. */
+static int dos_creature_wall_replay_pixels(const DM2_V2_LiveScene *live,
+    const DM2_V2_LiveWallBatch *walls, const uint8_t *pixels)
 {
+    const DM2_V1_CreatureAssetBlit *b;
+    int count = 0;
+    if (live->creature_blits.count != 1) return 0;
+    b = &live->creature_blits.blits[0];
+    if (b->source_pass < 0) return 0;
+    for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+        const uint8_t *expected = NULL;
+        if (x < b->dst_rect.x || x >= b->dst_rect.x + b->dst_rect.w ||
+            y < b->dst_rect.y || y >= b->dst_rect.y + b->dst_rect.h) continue;
+        for (unsigned j = 0; j < walls->count; ++j) {
+            const DM2_V2_WallMaterialSnapshot *w = walls->panels[j];
+            int sx, sy, pass;
+            const uint8_t *sample;
+            if (!w || !w->destination_width || !w->destination_height) continue;
+            pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(w->skproject_cell);
+            if (pass < b->source_pass || x < w->destination_x ||
+                y < w->destination_y ||
+                x >= w->destination_x + w->destination_width ||
+                y >= w->destination_y + w->destination_height) continue;
+            sx = (x - w->destination_x) * w->source_width / w->destination_width;
+            sy = (y - w->destination_y) * w->source_height / w->destination_height;
+            if (w->mirror_flip & 1) sx = w->source_width - 1 - sx;
+            if (w->mirror_flip & 2) sy = w->source_height - 1 - sy;
+            sx += w->source_x;
+            sy += w->source_y;
+            sample = w->rgba + ((size_t)sy * w->width + sx) * 4;
+            if (sample[3] >= 128) expected = sample;
+        }
+        if (!expected) continue;
+        if (pixels) {
+            const uint8_t *actual = pixels + (y * 224 + x) * 4;
+            for (int c = 0; c < 3; ++c)
+                if (abs((int)actual[c] - (int)expected[c]) > 2) {
+                    fprintf(stderr, "Wall replay mismatch at %d,%d: %u != %u\n",
+                        x, y, actual[c], expected[c]);
+                    return -1;
+                }
+        }
+        ++count;
+    }
+    return count;
+}
+
+static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
+    const DM2_V2_LiveScene *live, const DM2_V2_LiveWallBatch *walls,
+    const uint8_t rgb8[256][3])
+{
+    /* A controlled keyed foreground panel tests replay over the authentic
+     * creature. The dungeon batch is independently checked by eligibility. */
+    uint8_t keyed_rgba[8] = {220, 40, 20, 255, 0, 0, 0, 0};
+    DM2_V2_WallMaterialSnapshot keyed = {0};
+    DM2_V2_LiveWallBatch replay = {0};
+    DM2_V2_LiveScene ordered = *live;
     SDL_GPUDevice *device = NULL;
     SDL_GPUTexture *color = NULL;
     SDL_GPUTransferBuffer *download = NULL;
@@ -1476,11 +1531,37 @@ static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
     SDL_GPUCopyPass *copy;
     SDL_GPURenderPass *pass;
     size_t vs_size = 0, fs_size = 0, cube_size = 0;
+    size_t wall_vs_size = 0, wall_fs_size = 0;
     uint8_t *vs = read_shader(getenv("FIRESTAFF_DM2_CREATURE_VERT_SPV"), &vs_size);
     uint8_t *fs = read_shader(getenv("FIRESTAFF_DM2_SCENE_FRAG_SPV"), &fs_size);
     uint8_t *cube = read_shader(getenv("FIRESTAFF_DM2_SCENE_VERT_SPV"), &cube_size);
+    uint8_t *wall_vs = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_VERT_SPV"), &wall_vs_size);
+    uint8_t *wall_fs = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV"), &wall_fs_size);
     int result = 0;
-    if (!vs || !fs || !cube) goto done;
+    if (!walls || live->creature_blits.count != 1 ||
+        live->creature_blits.blits[0].source_pass < 0) goto done;
+    /* Exercise a proven traversal pass independently of the V1 fallback
+     * ordering used by this particular DB4 creature. */
+    ordered.creature_blits.blits[0].source_pass = 0;
+    keyed.rgba = keyed_rgba;
+    keyed.rgba_size = sizeof(keyed_rgba);
+    keyed.width = keyed.source_width = 2;
+    keyed.height = keyed.source_height = 1;
+    keyed.destination_width = 224;
+    keyed.destination_height = 136;
+    {
+        int cell;
+        for (cell = 0; cell < 256; ++cell) {
+            int pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
+            if (pass >= ordered.creature_blits.blits[0].source_pass) break;
+        }
+        if (cell == 256) goto done;
+        keyed.skproject_cell = (uint8_t)cell;
+    }
+    replay.count = 1;
+    replay.panels[0] = &keyed;
+    if (dos_creature_wall_replay_pixels(&ordered, &replay, NULL) <= 0) goto done;
+    if (!vs || !fs || !cube || !wall_vs || !wall_fs) goto done;
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO) ||
         !(device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL))) {
         result = 77;
@@ -1493,6 +1574,11 @@ static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
     shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
     if (!dm2_v2_gpu_scene_init(&owner.scene, device, 224, 136,
             SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, &shaders)) goto done;
+    dm2_v2_gpu_rgba_cache_init(&owner.wall_cache, device);
+    owner.wall_epoch = 1;
+    if (!dm2_v2_gpu_wall_panel_init(&owner.wall_panel, device,
+            owner.scene.color_format, wall_vs, wall_vs_size,
+            wall_fs, wall_fs_size)) goto done;
     ti.type = SDL_GPU_TEXTURETYPE_2D;
     ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
@@ -1523,7 +1609,9 @@ static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
     light.light_color[0] = light.light_color[1] = light.light_color[2] = 1;
     light.roughness_exposure[0] = .7f;
     light.roughness_exposure[1] = 1;
-    if (!dm2_v2_gpu_live_creatures_draw(&cache, &owner, profile, live,
+    if (!dm2_v2_gpu_live_creatures_draw(&cache, &owner, profile, live, walls,
+            rgb8, &light, vs, vs_size, fs, fs_size) ||
+        !dm2_v2_gpu_live_creatures_draw(&cache, &owner, profile, &ordered, &replay,
             rgb8, &light, vs, vs_size, fs, fs_size)) goto done;
     commands = SDL_AcquireGPUCommandBuffer(device);
     if (!commands || !(copy = SDL_BeginGPUCopyPass(commands))) goto done;
@@ -1542,14 +1630,15 @@ static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
     {
         const uint8_t *pixels = SDL_MapGPUTransferBuffer(device, download, false);
         if (!pixels) goto done;
-        for (int i = 0; i < 224 * 136; ++i)
-            if (pixels[i * 4 + 3]) { result = 1; break; }
+        result = dos_creature_wall_replay_pixels(&ordered, &replay, pixels) > 0;
         SDL_UnmapGPUTransferBuffer(device, download);
     }
 done:
     if (commands) SDL_CancelGPUCommandBuffer(commands);
     if (device) SDL_WaitForGPUIdle(device);
     dm2_v2_gpu_live_creatures_destroy(&cache);
+    dm2_v2_gpu_rgba_cache_clear(&owner.wall_cache);
+    dm2_v2_gpu_wall_panel_destroy(&owner.wall_panel);
     dm2_v2_gpu_scene_destroy(&owner.scene);
     if (fence) SDL_ReleaseGPUFence(device, fence);
     if (download) SDL_ReleaseGPUTransferBuffer(device, download);
@@ -1559,6 +1648,8 @@ done:
     free(vs);
     free(fs);
     free(cube);
+    free(wall_vs);
+    free(wall_fs);
     return result;
 }
 
@@ -1603,11 +1694,14 @@ static int dos_live_creature_scene_check(M11_GameViewState *view,
                             dm2_v2_live_scene_capture(profile, &scene) &&
                             M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
                             dm2_v2_live_wall_batch_capture(&frame, &ownership,
-                                (const uint8_t (*)[3])rgb8, &walls))
+                                (const uint8_t (*)[3])rgb8, &walls)) {
                             if (dm2_v2_gpu_live_creatures_eligible(
-                                    &scene, &frame, &ownership, &walls))
+                                    &scene, &frame, &ownership, &walls) &&
+                                (!gpu || (scene.creature_blits.count == 1 &&
+                                    scene.creature_blits.blits[0].source_pass >= 0)))
                                 found = gpu ? dos_live_creature_gpu_draw(
-                                    profile, &scene, (const uint8_t (*)[3])rgb8) : 1;
+                                    profile, &scene, &walls, (const uint8_t (*)[3])rgb8) : 1;
+                        }
                         dm2_v2_live_wall_batch_destroy(&walls);
                     }
             }
