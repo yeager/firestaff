@@ -1527,8 +1527,7 @@ int main(void)
             fprintf(stderr, "Vexirk skin strike=%d light=%u dark=%u\n",strike,lighter,darker);
             return 1;
         }
-        /* G646 narrows the torso behind the forward sword. Only the
-         * upper plates carry flutes, and only the Wasp eyes have lenses. */
+        /* Only the upper plates carry flutes, and only the Wasp eyes have lenses. */
         unsigned minimum = type == 17 ? 250u : 1000u;
         if (type == 18) minimum = strike ? 250u : 500u;
         if (relief < minimum || (type==14 && (hem<400 || strong<80))) {
@@ -1734,6 +1733,25 @@ int main(void)
                     openWidth = fmaxf(openWidth, fabsf(current->vertices[j].x) * strike);
                 }
                 if (!restWidth || openWidth < restWidth * 1.05f) return 1;
+            }
+            if (type == 18) {
+                /* G643 covers 57 columns and G646 covers 55. The forward
+                 * blade keeps its depth fit without squeezing the guard. */
+                float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
+                    previous.height, type);
+                Dm1ModernPrimitive pose = previous;
+                DM1ModernCreatureVertex v = {.x=1.0f, .z=1.0f, .nx=1.0f, .nz=1.0f};
+                float pos[3], n[3];
+                pose.sourceCreatureMesh = 1;
+                pose.creatureAttack = 1.0f;
+                dm1_creature_transform(&pose, &v, strike, pos, n);
+                float span = pos[0] - pose.x, reach = pos[2] - pose.z;
+                if (span < scale*0.94f || span > scale || fabsf(reach-strike) > 1e-5f ||
+                    fabsf(n[0]*span - n[2]*reach) > 1e-5f) return 1;
+                pose.sourceCreatureMesh = 0;
+                pose.sourceItemMesh = 1;
+                dm1_creature_transform(&pose, &v, strike, pos, n);
+                if (fabsf(pos[0] - pose.x - strike) > 1e-5f) return 1;
             }
             mismatched = *current;
             mismatched.indices[0] ^= 1u;

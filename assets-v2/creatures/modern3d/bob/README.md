@@ -395,13 +395,19 @@ The pauldrons overlap the sleeves. The torso and armet lean into G646
 while the gauntlets follow the grips. The sabatons separate in depth
 for the G644 profile. The study's lights and split skirt are omitted.
 
-The two sword groups retain their earlier reduction budgets, material,
-gait and strike transforms. The helmet crest and boot heights preserve
-the normalization bounds. The sword directions therefore still differ
-from G646, and the forward blade makes the attack silhouette narrow.
-The leg motion and joint angles are inferred. Bob verifies 137 closed
-components in the 2,983-vertex, 5,418-triangle mesh at rest, strike
-and both gait extremes.
+A single shell joins the chest and three overlapping waist plates.
+The rolled edges drop toward the front. The raised winged lozenge and
+six rivets follow the study. The curves and the leg motion are inferred.
+Bob verifies 132 closed components in the 2,983-vertex, 5,438-triangle
+mesh at rest, strike and both gait extremes.
+
+The swords retain their reduction budgets, material, gait and strike
+transforms. The forward blade increases the normalized diameter from
+at most 2.01 in the guard to 3.05 in G646. The renderer uses the larger
+diameter for depth while keeping the shoulders near their guard width.
+The original images span 57 columns in G643 and 55 in G646. The sword
+directions still differ from the artwork, and the raised tip can project
+above the original rectangle.
 
 Keep the cuirass, fauld and armet first in that order. Their 436, 141
 and 278 vertices carry the study's eight flutes in the lighting.

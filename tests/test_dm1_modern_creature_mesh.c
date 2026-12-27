@@ -667,7 +667,12 @@ int main(void){
   }else if(t==18){
    /* The pale G643 plate surrounds a dark visor. In G646 the armet
     * tilts right as the gauntlet follows its forward grip. */
-   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16254);
+   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16314);
+   /* Each rolled plate edge projects past and down over the shell below. */
+   for(int lip=2;lip<=11;lip+=3){
+    const DM1ModernCreatureVertex *edge=a.vertices+16*lip+4;
+    CHECK(edge->x>edge[-16].x+0.017f&&edge->y<edge[-16].y);
+   }
    DM1ModernCreatureMaterial plate,blade;
    CHECK(dm1_modern_creature_material(t,0,&plate)&&dm1_modern_creature_material(t,1,&blade));
    CHECK(plate.baseColor[0]>0.6f&&plate.metallic>0.5f&&plate.roughness>0.33f);

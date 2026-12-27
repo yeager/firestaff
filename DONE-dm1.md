@@ -484,6 +484,16 @@ yellow barbs and a grey needle during the strike. Thirteen map 11
 views and controlled front and strike views at (24,19) facing north
 retained the original ownership masks on CPU and OpenGL.
 
+## Modern Animated Armour cuirass
+
+One shell joins the breastplate to the three rolled waist plates.
+The lunge retains about 95% of the standing width scale, up from 63%.
+All four baked poses keep their previous bounds. On PC34 map 11,
+CPU and OpenGL checks of group 0x1014 kept the indexed frames and
+ownership masks for the controlled G643 guard and G646 strike at
+(9,24) facing north, the G645 rear and the G644 profile at (10,23)
+facing west. The raised sword can still extend above the frame.
+
 ## Modern Animated Armour leg plates
 
 The rear of the thigh plates now shows dark backing and brown trim
@@ -1005,10 +1015,10 @@ materials produced visible changes when admitted.
 
 ## Modern Animated Armour
 
-Bob verified 137 closed components in four poses of the owned DM1 study.
+The initial DM1 study had 137 closed components in four poses.
 The other 26 creatures remained unchanged across nine sampled poses. All
-27 creature tests passed on CPU and OpenGL. The original sword geometry
-and transforms remain unchanged, which narrows the strike compared with G646.
+27 creature tests passed on CPU and OpenGL. The later
+[cuirass update](#modern-animated-armour-cuirass) corrected the narrow strike.
 
 ## Modern Scorpion
 

@@ -169,6 +169,17 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
            (p->sourceCreatureType == 21 || (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 
+/* G643-G646 are all 64 by 89. The guard spans 57 source columns
+ * and the attack still spans 55. The forward sword increases the
+ * normalized bounding diameter from at most 2.01 in the guard to
+ * 3.05 in G646. Let that extra reach affect only the depth fit. */
+static inline float dm1_creature_lateral_scale(const Dm1ModernPrimitive *p, float fit)
+{
+    if (p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureType == 18)
+        return fmaxf(fit, p->width / 2.01f);
+    return fit;
+}
+
 static inline void dm1_creature_transform(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *v,
     float horizontalScale, float position[3], float normal[3])
@@ -213,6 +224,7 @@ static inline void dm1_creature_transform(
         normalY = 0.5735764f*ny - 0.8191520f*normalZ;
         normalZ = 0.8191520f*ny + 0.5735764f*normalZ;
     }
+    horizontalScale = dm1_creature_lateral_scale(p, horizontalScale);
     position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;
     position[1] = p->y + localY;
     position[2] = p->z + horizontalScale * rightZ * vx * lateral + forwardZ * localZ;
