@@ -11996,3 +11996,12 @@ F31E/J GL and F31E Mesa probes matched the source masks and rejected an
 intervening wall. The previous renderer rejected the fixture. Combined
 outer teleporter and inner fields, interleaved objects and exact source
 RNG cadence remain open.
+
+## CSB F31J utility save-disk prompt
+
+The Japanese utility now shows the source G disk-needed OK/Cancel prompt
+when the host save slot is absent. The original UTILJ/font raster test
+passed and rejects a modified source span. The Tsugaru capture matched
+255,992 of 256,000 RGB pixels, with the remaining eight belonging to the
+cursor at the crop edge. Physical floppy insertion remains unmodeled.
+See [the capture evidence](docs/csb/F31_JAPANESE_DISK_PROMPT.md).

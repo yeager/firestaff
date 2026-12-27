@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Show the F31J utility save-disk prompt before the missing-file notice.
+
 - Compact CSB dungeon square lists when the last creature group is removed, preserving later object lookups.
 
 - Compose outer D3 fluxcages before inner teleporters in CSB Modern.
