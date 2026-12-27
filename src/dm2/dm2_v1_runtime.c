@@ -35682,7 +35682,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     where = 0;
     if ((!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
-           request.cmd.action_id != 9 && request.cmd.action_id != 36) ||
+           request.cmd.action_id != 9 && request.cmd.action_id != 11 &&
+           request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&

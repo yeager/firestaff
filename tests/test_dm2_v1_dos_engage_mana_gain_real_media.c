@@ -37,6 +37,24 @@ int main(void)
     REQUIRE(dm2_v1_boot_prepare_sksave_resume_path(&launch, save) &&
             dm2_v1_boot_commit_sksave_resume_session(launch.profile),
             "DOS saved session");
+    /* Retail rows omit WHERE and damage type. The hand dispatcher must
+     * accept these optional fields as zero. */
+    {
+        const int rows[][3] = {{16, 0, 80}, {16, 36, 40}, {21, 43, 30}};
+        const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
+        DM2_V1_CmdstrEntryReceipt field;
+        for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); ++i) {
+            REQUIRE(dm2_v1_query_cmdstr_entry_receipt(loader, rows[i][0],
+                    rows[i][1], 8, 2, &field) && field.found && field.value == 11,
+                    "retail MANA_GAIN action");
+            REQUIRE(dm2_v1_query_cmdstr_entry_receipt(loader, rows[i][0],
+                    rows[i][1], 8, 5, &field) && field.found &&
+                    field.value == rows[i][2], "retail MANA_GAIN delay");
+            REQUIRE(!dm2_v1_query_cmdstr_entry_receipt(loader, rows[i][0],
+                    rows[i][1], 8, 17, &field) || !field.found,
+                    "retail MANA_GAIN has no WHERE");
+        }
+    }
     REQUIRE(dm2_v1_runtime_get_source_mana_gain(&before), "mana owner");
     request.hero_alive = 1;
     request.hero_hp = 1;
