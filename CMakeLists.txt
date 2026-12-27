@@ -8120,7 +8120,9 @@ list(REMOVE_ITEM CSB_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_shapes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v2_vfx_particles.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v2_lighting_dynamic.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_mummy_mesh.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_mummy_mesh.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_wide_sdl.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_wide_present.c")
 add_library(firestaff_mummy_mesh STATIC src/csb/csb_v22_mummy_mesh.c)
 target_include_directories(firestaff_mummy_mesh PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)
@@ -9991,11 +9993,16 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_upscale.c)
         target_include_directories(firestaff_csb_v22_gl_upscale PUBLIC include)
         target_link_libraries(firestaff_csb_v22_gl_upscale PUBLIC OpenGL::GL)
-        # Standalone CSB wide compositor. No live presenter uses it yet.
+        # CSB wide compositor and opt-in live presenter.
         add_library(firestaff_csb_v22_wide_sdl STATIC EXCLUDE_FROM_ALL
-            src/csb/csb_v22_wide_sdl.c src/csb/csb_v22_wide_hud.c)
+            src/csb/csb_v22_wide_sdl.c)
         target_include_directories(firestaff_csb_v22_wide_sdl PUBLIC include)
-        target_link_libraries(firestaff_csb_v22_wide_sdl PUBLIC SDL3::SDL3)
+        target_link_libraries(firestaff_csb_v22_wide_sdl PUBLIC firestaff_csb_v2 SDL3::SDL3)
+        add_library(firestaff_csb_v22_wide_present STATIC EXCLUDE_FROM_ALL
+            src/csb/csb_v22_wide_present.c)
+        target_include_directories(firestaff_csb_v22_wide_present PUBLIC include)
+        target_link_libraries(firestaff_csb_v22_wide_present PUBLIC
+            firestaff_csb_v22_wide_sdl m)
         # Manual performance probe, excluded from normal builds and CTest.
         add_executable(bench_csb_v22_wide_viewport_gl_original EXCLUDE_FROM_ALL
             tests/bench_csb_v22_wide_viewport_gl_original.c)
@@ -10248,6 +10255,30 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 set_tests_properties(csb_v22_wide_viewport_sdl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
+            add_executable(test_csb_v22_wide_present tests/test_csb_v22_wide_present.c)
+            target_link_libraries(test_csb_v22_wide_present PRIVATE
+                firestaff_csb_v22_wide_present)
+            target_compile_options(test_csb_v22_wide_present PRIVATE -UNDEBUG)
+            add_test(NAME csb_v22_wide_present COMMAND test_csb_v22_wide_present)
+            add_executable(test_csb_v22_wide_present_gl_original
+                tests/test_csb_v22_wide_present_gl_original.c)
+            target_link_libraries(test_csb_v22_wide_present_gl_original PRIVATE
+                firestaff_csb_v22_gpu firestaff_csb_v22_wide_present)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_present_data_dir CDATA)
+                else()
+                    set(_present_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_wide_present_gl_original_${_edition}
+                    COMMAND test_csb_v22_wide_present_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_present_data_dir}/DUNGEON.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_present_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
+                    "${_edition}")
+                set_tests_properties(csb_v22_wide_present_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
             add_executable(test_csb_v22_wide_sdl tests/test_csb_v22_wide_sdl.c)
             target_link_libraries(test_csb_v22_wide_sdl PRIVATE
                 firestaff_csb_v22_wide_sdl OpenGL::GL)
@@ -10485,9 +10516,28 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(test_csb_v22_amulet_normals PRIVATE firestaff_csb_v22_gpu m)
             add_test(NAME csb_v22_amulet_normals COMMAND test_csb_v22_amulet_normals)
         endif()
-        target_sources(firestaff_m11 PRIVATE src/engine/m11_csb_v22_present.c)
-        target_link_libraries(firestaff_m11 PRIVATE firestaff_csb_v22_gpu)
+        target_sources(firestaff_m11 PRIVATE src/engine/m11_csb_v22_present.c
+            src/engine/m11_csb_v22_wide.c)
+        target_link_libraries(firestaff_m11 PRIVATE firestaff_csb_v22_gpu
+            firestaff_csb_v22_wide_present)
         target_compile_definitions(firestaff_m11 PRIVATE FIRESTAFF_CSB_V22_GL=1)
+        # Live wide opt-in and source-framed fallback with original media.
+        if(BUILD_TESTING)
+            add_executable(test_m11_csb_v22_wide_original
+                tests/test_m11_csb_v22_wide_original.c src/csb/csb_v1_boot.c)
+            target_include_directories(test_m11_csb_v22_wide_original PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+            target_link_libraries(test_m11_csb_v22_wide_original PRIVATE
+                firestaff_m11 firestaff_csb_v22_gpu)
+            foreach(_edition IN ITEMS en ja)
+                add_test(NAME m11_csb_v22_wide_original_${_edition}
+                    COMMAND test_m11_csb_v22_wide_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso" "${_edition}")
+                set_tests_properties(m11_csb_v22_wide_original_${_edition} PROPERTIES
+                    ENVIRONMENT "FIRESTAFF_CSB_WIDE_MODERN=1;SDL_VIDEODRIVER=offscreen"
+                    SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
+        endif()
         # Capture the M11 presentation boundary without opening a game window.
         # The probe uses original F31 media supplied explicitly at runtime.
         add_executable(firestaff_csb_v22_m11_present_probe EXCLUDE_FROM_ALL

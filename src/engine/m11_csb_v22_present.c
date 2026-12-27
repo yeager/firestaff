@@ -1,5 +1,7 @@
 #include "m11_csb_v22_present.h"
+#include "m11_csb_v22_wide.h"
 #include "csb_v22_gl_frame_bridge.h"
+#include "csb_v1_magic_map_presentation_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include <stdlib.h>
 #include <string.h>
@@ -123,12 +125,36 @@ static int s_csb_v22_level, s_csb_v22_x, s_csb_v22_y, s_csb_v22_dir;
 
 void M11_CsbV22Present_Close(void)
 {
+    M11_CsbV22Wide_Close();
     close_shared();
     csb_v22_gl_presenter_close(&s_csb_v22_presenter);
     s_csb_v22_last_pose_valid = 0;
     s_csb_v22_was_shared = 0;
     s_csb_v22_unavailable_profile = NULL;
     s_csb_v22_unavailable_scale = 0;
+}
+
+/* These source-owned pages and panels can cover the F31 C007 aperture.
+ * Neither 3D presenter composites them. Keep the indexed page intact
+ * until their source presentation owner releases the overlay. */
+static int source_overlay_active(const M11_GameViewState *view,
+                                  const CSB_V1_BootProfile *profile)
+{
+    const CSB_MagicMapPresentation *map=view->csbMagicMapPresentation;
+    return view->graphicsPopupActive || view->dialogOverlayActive ||
+        view->returnToMenuConfirmActive || view->quitGuardActive ||
+        view->csbDiskMenuActive || view->dm1SaveDiskMenuStage ||
+        view->sessionTimerForcedPauseDialogActive ||
+        view->sessionTimerReminderOverlayActive || view->pauseReasons ||
+        view->resting || view->world.partyIsResting ||
+        profile->runtime.csbwin_party_sleeping ||
+        view->candidateMirrorPanelActive || view->candidateMirrorRenameActive ||
+        view->v1InventoryDragActive ||
+        view->v1EyePressActive || view->dm1EyeDelayPending ||
+        view->dm1PressingMouth || view->dm1PressingClosedWall ||
+        view->v1FoodWaterPanelActive || view->v1ObjectDescriptionPanelActive ||
+        view->v1ChampionStatsPanelActive || view->leaderHandObjectPresent ||
+        view->dm1HeldChampionIconOrdinal || (map && map->valid);
 }
 
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
@@ -152,8 +178,9 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         view->csbState.startup_entrance_credits_active ||
         view->csbState.startup_import_utility_state ||
         view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
+        source_overlay_active(view,profile) ||
         view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
-        view->csbFmtownsUtilityJapaneseActive || view->csbDiskMenuActive) {
+        view->csbFmtownsUtilityJapaneseActive) {
         M11_CsbV22Present_Close();
         return 0;
     }
@@ -178,11 +205,24 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         s_csb_v22_dir != runtime->party_dir;
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
-    if (draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
-                    indexed, scale, discontinuity || !s_csb_v22_was_shared,
-                    view->endgameDoNotDrawFluxcages)) {
-        s_csb_v22_was_shared = 1;
-        goto presented;
+    if (M11_CsbV22Wide_Requested()) {
+        close_shared();
+        if (M11_CsbV22Wide_Draw(view,profile,runtime,
+                (const uint8_t (*)[3])page_palette,view->csbFmtownsDungeonRegistersRgb6,
+                indexed,discontinuity || !s_csb_v22_was_shared)) {
+            s_csb_v22_was_shared = 1;
+            goto presented;
+        }
+        /* Unsupported scenes and backends use the existing source-framed
+         * presenter. Avoid reopening a second shared session each frame. */
+    } else {
+        M11_CsbV22Wide_Close();
+        if (draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
+                        indexed, scale, discontinuity || !s_csb_v22_was_shared,
+                        view->endgameDoNotDrawFluxcages)) {
+            s_csb_v22_was_shared = 1;
+            goto presented;
+        }
     }
     discontinuity |= s_csb_v22_was_shared;
     s_csb_v22_was_shared = 0;

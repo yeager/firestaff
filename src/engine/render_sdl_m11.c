@@ -3829,6 +3829,37 @@ int M11_Render_BeginSharedGL(void)
 #endif
 }
 
+struct SDL_Renderer *M11_Render_GetSharedSDLRenderer(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (g_state.initialised && g_state.renderer &&
+        SDL_GL_GetCurrentWindow() == g_state.window && SDL_GL_GetCurrentContext())
+        return g_state.renderer;
+#endif
+    return NULL;
+}
+
+int M11_Render_PresentWideSharedGL(int width, int height,
+    M11_SharedCapture capture, void *context)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    int w, h;
+    if (!capture || g_state.nextViewportTexture || !M11_Render_GetSharedSDLRenderer() ||
+        !SDL_GetRenderOutputSize(g_state.renderer, &w, &h) ||
+        w != width || h != height || !SDL_RenderPresent(g_state.renderer)) return 0;
+    g_state.contentW = width;
+    g_state.contentH = height;
+    g_state.presentedW = width;
+    g_state.presentedH = height;
+    g_state.shared_capture = capture;
+    g_state.shared_context = context;
+    return 1;
+#else
+    (void)width; (void)height; (void)capture; (void)context;
+    return 0;
+#endif
+}
+
 int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
     int viewport_height, int scale, int origin_x, int origin_y,
     const unsigned char *indices, const unsigned char palette[256][3],

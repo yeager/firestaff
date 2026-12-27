@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern can opt into panoramic 3D presentation with
+  FIRESTAFF_CSB_WIDE_MODERN=1. Unsupported scenes retain source framing.
+
 - CSB Modern adds source-guided floor and ceiling relief, clips wall
   ornaments to their physical faces and supports source-selected scent
   footprints on the experimental wide scene path.

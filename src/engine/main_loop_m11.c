@@ -116,6 +116,7 @@
 #include "csb_v1_boot.h"
 #if defined(FIRESTAFF_CSB_V22_GL)
 #include "m11_csb_v22_present.h"
+#include "m11_csb_v22_wide.h"
 #endif
 #include "csb_native_rest_pointer.h"
 #include "m11_csb_amiga_credits_input.h"
@@ -1731,6 +1732,13 @@ static int m11_map_window_pointer_to_game_source(
     int framebufferX;
     int framebufferY;
 
+#if defined(FIRESTAFF_CSB_V22_GL)
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->presentationMode == M12_PRESENTATION_V22_MODERN) {
+        int wide = M11_CsbV22Wide_MapPointer(windowX,windowY,outX,outY);
+        if (wide >= 0) return wide;
+    }
+#endif
     if (!gameView || !outX || !outY ||
         !M11_Render_MapWindowToFramebuffer(windowX, windowY,
                                            &framebufferX, &framebufferY)) {

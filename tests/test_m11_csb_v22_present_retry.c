@@ -1,11 +1,19 @@
 #include "m11_csb_v22_present.h"
 #include "csb_v22_gl_frame_bridge.h"
+#include "csb_v1_magic_map_presentation_pc34_compat.h"
 #include "render_sdl_m11.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/* Wide presentation is independently tested with the real SDL/GL bridge. */
+int M11_CsbV22Wide_Requested(void) { return 0; }
+int M11_CsbV22Wide_Draw(const M11_GameViewState *v, const CSB_V1_BootProfile *p,
+    const CSB_V1_RuntimeProfile *r, const uint8_t a[256][3],
+    const uint8_t b[16][3], const uint8_t *i, int d)
+{ (void)v; (void)p; (void)r; (void)a; (void)b; (void)i; (void)d; return 0; }
+void M11_CsbV22Wide_Close(void) {}
 static int attempts, allow_open, presents, last_scale, presented_width;
 
 /* Mock the SDL host and GPU owner to exercise presentation transitions.
@@ -124,6 +132,47 @@ int main(void)
     view->presentationMode = M12_PRESENTATION_V22_MODERN;
     view->csbBootProfile = profile;
     view->csbFmtownsDungeonPalettesValid = 1;
+    /* Source-owned overlays cover C007. Neither the shared nor the
+     * source-framed 3D presenter may consume these indexed pages. */
+    {
+        CSB_MagicMapPresentation map={0};
+        view->csbMagicMapPresentation=&map;
+        map.valid=1;
+        CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==0);
+        map.valid=0;
+        view->csbMagicMapPresentation=NULL;
+    }
+#define CHECK_OVERLAY(field) do { \
+    view->field=1; \
+    CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==0); \
+    view->field=0; \
+} while (0)
+    CHECK_OVERLAY(graphicsPopupActive);
+    CHECK_OVERLAY(dialogOverlayActive);
+    CHECK_OVERLAY(returnToMenuConfirmActive);
+    CHECK_OVERLAY(quitGuardActive);
+    CHECK_OVERLAY(csbDiskMenuActive);
+    CHECK_OVERLAY(sessionTimerForcedPauseDialogActive);
+    CHECK_OVERLAY(sessionTimerReminderOverlayActive);
+    CHECK_OVERLAY(pauseReasons);
+    CHECK_OVERLAY(resting);
+    CHECK_OVERLAY(world.partyIsResting);
+    CHECK_OVERLAY(candidateMirrorPanelActive);
+    CHECK_OVERLAY(candidateMirrorRenameActive);
+    CHECK_OVERLAY(v1InventoryDragActive);
+    CHECK_OVERLAY(v1EyePressActive);
+    CHECK_OVERLAY(dm1EyeDelayPending);
+    CHECK_OVERLAY(dm1PressingMouth);
+    CHECK_OVERLAY(dm1PressingClosedWall);
+    CHECK_OVERLAY(v1FoodWaterPanelActive);
+    CHECK_OVERLAY(v1ObjectDescriptionPanelActive);
+    CHECK_OVERLAY(v1ChampionStatsPanelActive);
+    CHECK_OVERLAY(leaderHandObjectPresent);
+    CHECK_OVERLAY(dm1HeldChampionIconOrdinal);
+#undef CHECK_OVERLAY
+    profile->runtime.csbwin_party_sleeping=1;
+    CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==0);
+    profile->runtime.csbwin_party_sleeping=0;
     CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 1 && last_scale == 3);
     CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 1);
     view->presentationWidth = 1280;
@@ -165,6 +214,20 @@ int main(void)
     CHECK(M11_CsbV22Present_Draw(view,page) && shared_presents==3);
     M11_CsbV22Present_Close();
     CHECK(shared_closes==1);
+    {
+        CSB_MagicMapPresentation map={0};
+        int before=attempts;
+        view->csbMagicMapPresentation=&map;
+        view->inventoryPanelActive=1; /* ordinary inventory remains supported */
+        CHECK(M11_CsbV22Present_Draw(view,page) && attempts==before+1);
+        map.valid=1;
+        CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==before+1);
+        map.valid=0;
+        CHECK(M11_CsbV22Present_Draw(view,page) && attempts==before+2);
+        view->csbMagicMapPresentation=NULL;
+        view->inventoryPanelActive=0;
+        M11_CsbV22Present_Close();
+    }
     unsetenv("FIRESTAFF_CSB_SHARED_GL");
     free(profile);
     free(view);

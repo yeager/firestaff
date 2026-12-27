@@ -4440,8 +4440,9 @@ creature encounters and floor/ceiling appearance in the active presenter.
 
 ## CSB wide SDL presenter
 
-Connect the standalone compositor after all visible world content is
-supported. Verify live input, capture and presentation on physical displays.
+The opt-in live compositor falls back to source framing for unsupported
+content. Verify natural encounters, overlay transitions and presentation on
+physical displays before enabling it by default.
 
 ## CSB wide floor ornament drawing
 

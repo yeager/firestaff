@@ -1,3 +1,21 @@
+## CSB Modern live panoramic presentation
+
+The opt-in M11 presenter now submits the wide GPU scene through the SDL
+compositor. Set FIRESTAFF_CSB_WIDE_MODERN=1 to request it. The scene
+resolution defaults to 70 percent of drawable size and accepts
+FIRESTAFF_CSB_WIDE_PERCENT values from 50 through 100. Source HUD strips
+retain their anchors and pointer coordinates map back to the source view.
+Unsupported content or backend failures retain source-framed presentation.
+Original mode is unchanged.
+
+Local compositor, SDL wide/4K and retry tests passed. Original F31E/J
+controlled GPU tests passed. A separately compiled live M11 boundary
+test used the existing focused archive and verified 1280x360 capture,
+input, fallback and recovery for both editions. The changed main-loop
+translation unit also compiled. This was not a clean full application
+build or a natural wide playthrough. The live test uses controlled
+original dungeon content. Physical display performance remains open.
+
 ## CSB wall-sensor discard rollback
 
 F0276 wall-sensor processing now reports failed remote effect publication

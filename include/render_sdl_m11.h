@@ -259,6 +259,13 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
     const unsigned char *indices, const unsigned char palette[256][3],
     M11_SharedCapture capture, void *context);
 void M11_Render_ReleaseSharedGL(void);
+/* Borrow the SDL renderer only after BeginSharedGL activated its context.
+ * Wide composition queues into its backbuffer and publishes a lazy capture. */
+struct SDL_Renderer;
+struct SDL_Renderer *M11_Render_GetSharedSDLRenderer(void);
+int M11_Render_PresentWideSharedGL(int width, int height,
+    M11_SharedCapture capture, void *context);
+
 
 unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
 
