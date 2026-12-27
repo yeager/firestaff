@@ -294,3 +294,8 @@ The JP bitmap continuation reacquires its owner from the authenticated
 $4B1C BSR frame. The US $5B62 path validates its distinct low-bank caller
 frame. Native movement and persistent save and reload still require a
 complete strict replay and interactive verification.
+
+The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
+transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
+caller through the shared type routines. Native movement and persistent
+save and reload still require end-to-end verification.
