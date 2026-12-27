@@ -135,6 +135,12 @@ components in the 2,762-vertex, 5,240-triangle runtime mesh at rest,
 at both gait extremes and on contact. The front projection compensates
 for the nearer club tip and toes in G635.
 
+At close range, the Modern renderers use the same planar skin coordinates
+for shallow relief and color variation. Those coordinates span multiple
+units and must stay unwrapped as the limbs move. The small folds are an
+interpretation of the mottled skin. They fade with distance and leave
+the eyes, mouth and club materials unchanged.
+
 ## Giant Wasp G639–G642
 
 [17-giant-wasp.pipe](17-giant-wasp.pipe) uses the [editable DM1 study](../giant-wasp-blender/README.md).

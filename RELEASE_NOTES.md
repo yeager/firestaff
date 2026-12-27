@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the Trolin mottled skin that catches the light as it moves in
+  Modern DM1. The detail fades with distance.
+
 - Give the Screamer raised leaf folds, cyan highlights and furrowed bark
   in Modern DM1. The relief follows its existing animation.
 

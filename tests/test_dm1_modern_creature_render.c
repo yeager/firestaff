@@ -179,7 +179,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            type == 6 && motionMode ? gpuNormals : NULL,
+            (type == 6 || type == 16) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -385,7 +385,7 @@ int main(void)
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (type == 5 || type == 6 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
+            (type == 5 || type == 6 || type == 7 || type == 9 || type == 16 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 18 && view == 3) {
@@ -529,6 +529,37 @@ int main(void)
         fprintf(stderr, "Screamer relief leaves=%u bark=%u cyan=%u\n",
                 relief[0], relief[1], flecks);
         return 1;
+    }
+    /* Skin relief follows both the rest and strike poses while
+     * the detail setting leaves the Trolin silhouette and depth intact. */
+    for (int strike = 0; strike < 2; strike++) {
+        unsigned skin = 0;
+        scene.creatureMeshDetailStrength = 0.0f;
+        if (!render(16, 3, strike)) return 1;
+        memcpy(scaleNormals, normal, sizeof(normal));
+        memcpy(referenceSamples, depth, sizeof(depth));
+        scene.creatureMeshDetailStrength = 0.8f;
+        if (!render(16, 3, strike) || memcmp(referenceSamples, depth, sizeof(depth))) return 1;
+        for (int i = 0; i < N; i++) {
+            if (material[i] != 6) continue;
+            float change = 0;
+            for (int j = 0; j < 3; j++)
+                change += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
+            if (change < 0.07f) continue;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (gpuMaterial[i] != 6) continue;
+            float error = 0;
+            for (int j = 0; j < 3; j++)
+                error += fabsf(normal[3*i+j] - gpuNormals[3*i+j]);
+            if (!(error < 0.06f)) continue;
+#endif
+            const float *c = hdr + 3*i;
+            if (c[2] > 2*c[1] && c[2] > c[0]) skin++;
+        }
+        if (skin < 1000) {
+            fprintf(stderr, "Trolin strike=%d relief skin=%u\n", strike, skin);
+            return 1;
+        }
     }
     /* Couatl scales follow continuous skin UVs and leave other materials alone. */
     scene.creatureMeshDetailStrength = 0.0f;

@@ -12219,3 +12219,17 @@ the new Screamer surface normal, color and depth checks.
 The original-media map 1 (6,24,W) G603 probe retained all 2,014 source
 pixels and byte-identical ownership masks on both renderers. The live
 probe covered the resting view. The attack used the render test scene.
+
+## Modern DM1 Trolin skin
+
+G635 through G638 guide the skin color and pose. Both renderers now
+use the Bob model's rest coordinates for fine skin relief. All 2,762
+rest positions and their gait and strike deltas reproduced from the
+Bob scene. Geometry and club shading are unchanged.
+
+The CPU and OpenGL 27-creature tests passed, including Trolin normals
+at rest and on strike and a CPU depth comparison with relief disabled.
+Original PC34 map 2 probes passed on both renderers for G635 from
+(1,15,S), both G636 profiles and the mirrored G865 distance view.
+The G635 ownership masks matched the previous build byte for byte.
+The strike was checked in the render test scene.

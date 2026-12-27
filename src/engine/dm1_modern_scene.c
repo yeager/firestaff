@@ -1147,6 +1147,16 @@ static float screamer_detail(float u,float v,int bark,float *dx,float *dy,float 
  return 0.57f*cosf(5.3f*tip-1.6f)+0.19f*sinf(13.0f*edge+tip);
 }
 
+/* G635–638. Leave the existing palette gradients under the fine skin
+ * relief. The Bob skin uses planar coordinates without a wrap seam. */
+static float trolin_detail(float u,float v,float *dx,float *dy){
+ float a=1.77f*u+2.6f*sinf(6.0f*v+0.36f*u);
+ float b=47.0f*v+1.4f*sinf(0.9f*u-19.0f*v);
+ float sa=sinf(a),cb=cosf(b);
+ *dx=0.15f*cosf(a)*cb;*dy=-0.15f*sa*sinf(b);
+ return 0.23f*sa*cb+0.10f*sinf(2.0f*a+b);
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1274,7 +1284,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    a=corners;b=corners+1;c=corners+2;
   }
   float au=a->u,bu=b->u,cu=c->u;
-  if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+  int trolin=!p->sourceItemMesh&&p->sourceCreatureType==16&&
+             mesh->vertices[mesh->indices[i]].material==0;
+  if(!asset&&!trolin&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
   int glass=isolatedItem &&
@@ -1297,7 +1309,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||trolin||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1372,7 +1384,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(tree||mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||trolin||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1403,10 +1415,11 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       unit(normal);
      }
     }
-    if((scales||tree)&&distance<3.8f){
+    if((scales||tree||trolin)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
-     float variation=tree?screamer_detail(u*0.125f,v*0.125f,
+     float variation=trolin?trolin_detail(u*0.125f,v*0.125f,&dx,&dy):
+        tree?screamer_detail(u*0.125f,v*0.125f,
                             mesh->vertices[mesh->indices[i]].material==0,&dx,&dy,&fleck):
         creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,u*1.5f,v*1.5f)-1.0f;
      float detailGain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
@@ -1418,9 +1431,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
      mat.roughness=limit(mat.roughness-0.25f*gain,0.04f,1.0f);
      if(scaleFrame){
-      /* Screamer slopes follow the rest-pose UVs. Couatl scales
+      /* Skin and bark slopes follow the rest-pose UVs. Couatl scales
        * use the gradients of the baked height field. */
-      if(!tree){
+      if(scales){
        float q=u*1.5f,r=v*1.5f,step=1.0f/64.0f;
        dx=(creature_contrast(dm1_modern_dragon_scales,64,q+step,r)-
            creature_contrast(dm1_modern_dragon_scales,64,q-step,r))*(128.0f/255.0f);

@@ -443,6 +443,7 @@ static const char fragment_shader[]=
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
+ " bool trolin=vTint< -13.5&&vSpriteLayer>=0.0;\n"
  " bool tree=vTint< -8.5&&vTint> -10.5&&vSpriteLayer>=0.0;\n"
  " if(tree||vTint< -11.5)mapNormal=vec3(0,0,1);\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
@@ -452,12 +453,17 @@ static const char fragment_shader[]=
  " texture(meshDetailMap,vModelPosition.xz*12.0).rgb*w.y+\n"
  " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
  " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
- /* Use the Bob UV frame for Screamer relief and Couatl scales.
+ /* Use posed UVs for Trolin skin, Screamer relief and Couatl scales.
   * Match the primary slopes and secondary colour in screamer_detail. */
- " float treeVariation=0.0,fleck=0.0;\n"
- " if((tree||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ " float surfaceVariation=0.0,fleck=0.0;\n"
+ " if((tree||trolin||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  float dx,dy;\n"
- "  if(!tree){\n"
+ "  if(trolin){\n"
+ "   float u=vUv.x,w=vUv.y;\n"
+ "    float a=1.77*u+2.6*sin(6.0*w+0.36*u),b=47.0*w+1.4*sin(0.9*u-19.0*w);\n"
+ "    float sa=sin(a),cb=cos(b);dx=0.15*cos(a)*cb;dy=-0.15*sa*sin(b);\n"
+ "    surfaceVariation=0.23*sa*cb+0.10*sin(2.0*a+b);}\n"
+ "  else if(!tree){\n"
  "   vec2 q=vUv*12.0,stepUv=vec2(1.0/64.0,0);\n"
  "   dx=texture(meshDetailMap,q+stepUv).a-texture(meshDetailMap,q-stepUv).a;\n"
  "   dy=texture(meshDetailMap,q+stepUv.yx).a-texture(meshDetailMap,q-stepUv.yx).a;\n"
@@ -465,7 +471,7 @@ static const char fragment_shader[]=
  "   float a=vUv.x*6.28318530718;\n"
  "   float ridge=a*63.0+1.9*sin(a*9.0+vUv.y*13.0)+0.6*sin(a*22.0-vUv.y*24.0);\n"
  "   dx=0.32*cos(ridge);dy=0.0;\n"
- "   treeVariation=0.26*sin(ridge)+0.14*sin(2.0*ridge+vUv.y*5.0);\n"
+ "   surfaceVariation=0.26*sin(ridge)+0.14*sin(2.0*ridge+vUv.y*5.0);\n"
  "  }else{\n"
  "   float x=vUv.x*59.0+0.56*sin(vUv.y*61.0+vUv.x*14.0);\n"
  "   float y=vUv.y*45.0+0.52*sin(vUv.x*37.0-vUv.y*18.0);\n"
@@ -473,7 +479,7 @@ static const char fragment_shader[]=
  "   float seed=floor(x)*0.7548777+floor(y)*0.5698403,offset=fract(y)-0.34;\n"
  "   if(fract(seed)<0.31)fleck=max(0.0,1.0-8.0*fold*fold-9.0*offset*offset);\n"
  "   dy=-0.23*sin(5.3*tip-1.6);dx=3.8*fold*dy;\n"
- "   treeVariation=0.57*cos(5.3*tip-1.6)+0.19*sin(13.0*abs(fold)+tip);\n"
+ "   surfaceVariation=0.57*cos(5.3*tip-1.6)+0.19*sin(13.0*abs(fold)+tip);\n"
  "  }\n"
  "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
  "  if(abs(det)>0.00000001){\n"
@@ -486,7 +492,7 @@ static const char fragment_shader[]=
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  /* Mail rings and woven cloth match the CPU surface detail functions. */
  " float mailHeight=0.0,mailGain=0.0,clothThread=0.0;\n"
- " if(vTint< -11.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ " if(!trolin&&vTint< -11.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
  "  if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
  "   clothThread=sa*sb;slope=0.16*vec2(cos(a)*sb,sa*cos(b));}\n"
@@ -523,9 +529,9 @@ static const char fragment_shader[]=
  " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
  "  rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0); }\n"
  /* Match screamer_detail in the CPU renderer. */
- " if(vTint< -7.5&&vTint> -11.5&&vSpriteLayer>=0.0){\n"
+ " if(trolin||(vTint< -7.5&&vTint> -11.5&&vSpriteLayer>=0.0)){\n"
  "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
- "   float variation=tree?treeVariation:texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
+ "   float variation=(tree||trolin)?surfaceVariation:texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
  "   float detailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
  "   float gain=detailGain*variation;base*=1.0+gain;\n"
  "   if(fleck>0.0)base=mix(base,vec3(0,0.70,0.70),detailGain*fleck);\n"
@@ -1802,9 +1808,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * and -11 reads Couatl scales. */
+   * -11 reads Couatl scales and -14 selects Trolin skin. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
+         p->sourceCreatureType==16&&point->material==0?-14.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:
          dm1_creature_stone_surface(p,point->material)?-7.0f:
@@ -1871,7 +1878,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
       triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
    for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;
   for(unsigned k=0;k<3;k++){
-   if(!asset&&hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   if(!asset&&triangle[k].tint!=-14.0f&&hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];
   }
  }
