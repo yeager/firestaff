@@ -1018,10 +1018,10 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   if(floorSlope){
    /* Keep the mineral field, but do not cross G78's joints with a
     * second layout from the generated albedo/normal/roughness maps. */
-   float pigment=0.76f+(r[3]/255.0f-0.5f)*0.36f-0.020f*floorSlope[2];
+   float pigment=0.76f+(r[3]/255.0f-0.5f)*0.90f-0.020f*floorSlope[2];
    for(c=0;c<3;c++)base[c]=m->baseColor[c]*fmaxf(0.2f,pigment);
    rough=limit(m->roughness,0.04f,1.0f);
-   for(c=0;c<2;c++)mapped[c]=(floorSlope[c]-128)/127.0f+(r[c+1]/255.0f-0.5f)*0.30f;
+   for(c=0;c<2;c++)mapped[c]=(floorSlope[c]-128)/127.0f+(r[c+1]/255.0f-0.5f)*0.80f;
    mapped[2]=1.0f;
   }
   if(override&&id!=12u){

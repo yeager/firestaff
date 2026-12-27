@@ -492,7 +492,7 @@ static const char fragment_shader[]=
  " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " if(sourceFloor){vec3 grain=texture(roughnessMaps,vec3(uv,layer)).gba-vec3(0.5);\n"
- "  mapNormal=vec3(floorSlope+grain.xy*0.30,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.36-0.020*joint));}\n"
+ "  mapNormal=vec3(floorSlope+grain.xy*0.80,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.90-0.020*joint));}\n"
  " float stoneFinish=0.0;\n"
  " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
  "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
