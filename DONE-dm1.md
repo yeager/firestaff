@@ -10,6 +10,14 @@ rear sprite samples. Opening door 132 let the pair walk into D3R.
 Each robe retained all 203 indexed samples in darkness and after Tiggy
 cast Um Ful. Six views of two single Vexirks also passed.
 
+## Modern 32:9 side Vexirk pair
+
+The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)
+verified seven CPU and OpenGL views of 0x1049 across both bands. Independent
+renders confirmed that a wall hid all of one member and part of the other
+on updates 11 and 20, then both on update 66. A central draw suppressed
+the right band on the second route.
+
 ## Modern 32:9 side Vexirk
 
 The [map 8 edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#a-lone-vexirk-at-the-western-map-edge)

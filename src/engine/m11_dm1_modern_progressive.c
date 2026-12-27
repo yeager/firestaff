@@ -35,40 +35,63 @@ enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
  * Use G0219:1637,1641 (G613, 64x82 and G627, 64x49) at one cell
  * and rest the feet on the world floor. The side pass has no attack
  * or aspect-shift evidence. */
+static int lateral_creature_pose(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,float x,float z,float fx,float fz,float focal,
+    int type,int facing,int member,float radius,Dm1ModernPrimitive *p)
+{
+    float dx=x-camera->x,dz=z-camera->z;
+    float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    if(depth<0.99f)return 0;
+    /* Signed perpendicular distance to the nearer canvas edge ray.
+     * All walk phases fit a quarter square. Each paired robe fits an eighth.
+     * The scene depth buffer clips the outer edge and foreground walls. */
+    float edge=side<0 ? LATERAL_VIEW_CENTER-LATERAL_CENTER_X :
+                        LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
+    if(fabsf(side)*focal-depth*edge<=radius*sqrtf(focal*focal+edge*edge))return 0;
+    p->kind=DM1_MODERN_CREATURE;p->materialId=6;
+    p->sourceCreatureMesh=1;p->sourceCreatureType=(uint8_t)type;
+    p->sourceCreatureFacing=(uint8_t)facing;
+    p->x=p->previousX=x;p->z=p->previousZ=z;
+    p->width=64.0f/focal;p->height=(type==14?49.0f:82.0f)/focal;
+    p->y=p->previousY=-0.5f+p->height*0.5f;
+    p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f+(float)member;
+    return 1;
+}
+
 static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
-    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
-        view,thing,view->world.party.mapIndex,x,z);
     const struct DungeonThings_Compat *things=view->world.things;
     int index=THING_GET_INDEX(thing);
-    if(!active || active->aspect[0] ||
+    if(!things->groups || index>=things->groupCount ||
        !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
        things->groups[index].next!=THING_ENDOFLIST ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+    int slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
+    if(slot<0)return 0;
+    if(slot){
+        /* F0176 (GROUP.C:86-105) uses absolute cells. The only
+         * verified arrangement is member 0 NE and member 1 NW.
+         * Neither may cross the centre, even behind a wall. */
+        const struct CreatureAIState_Compat *pair=&view->world.creatureAI[slot-1];
+        int packed=view->world.pc34ActiveGroupDirections[slot-1];
+        if(pair->groupCells!=0x01 || pair->aspect[0] || pair->aspect[1] || (packed&~15))return 0;
+        for(int i=0;i<2;i++)
+            if(!lateral_creature_pose(view,camera,thing,x+(i?0.25f:0.75f),z+0.25f,
+                 fx,fz,focal,14,(packed>>(2*i))&3,i,0.125f,p+i))return 0;
+        return 1;
+    }
+    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
+        view,thing,view->world.party.mapIndex,x,z);
+    if(!active || active->aspect[0])return 0;
     /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
      * rig with horizontal scale fixed by the standing height. */
     int type=active->creatureType;
     if(type==10){
         if(!dm1_modern_creature_import(type))return 0;
     }else if(type!=14)return 0;
-    float dx=x+0.5f-camera->x,dz=z+0.5f-camera->z;
-    float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
-    if(depth<0.99f)return 0;
-    /* Signed perpendicular distance to the nearer canvas edge ray.
-     * Every phase of the walking mesh fits within a quarter square.
-     * The scene depth buffer clips the outer edge and foreground walls. */
-    float edge=side<0 ? LATERAL_VIEW_CENTER-LATERAL_CENTER_X :
-                        LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
-    if(fabsf(side)*focal-depth*edge<=0.25f*sqrtf(focal*focal+edge*edge))return 0;
-    p->kind=DM1_MODERN_CREATURE;p->materialId=6;
-    p->sourceCreatureMesh=1;p->sourceCreatureType=(uint8_t)type;
-    p->sourceCreatureFacing=(uint8_t)(active->groupDirection&3);
-    p->x=p->previousX=x+0.5f;p->z=p->previousZ=z+0.5f;
-    p->width=64.0f/focal;p->height=(type==14?49.0f:82.0f)/focal;
-    p->y=p->previousY=-0.5f+p->height*0.5f;
-    p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f;
-    return 1;
+    return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,fx,fz,focal,
+        type,active->groupDirection&3,0,0.25f,p);
 }
 
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
@@ -136,7 +159,7 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     return 0;
 }
 
-/* Walk every side ray. Accept at most one independently reviewed mesh
+/* Walk every side ray. Accept at most one independently reviewed Thing
  * in an ordinary corridor. All other Things and special terrain block
  * the pass, even if an earlier ray already found a supported mesh. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
@@ -199,8 +222,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
                                      const Dm1ModernCamera *camera)
 {
-    Dm1ModernPrimitive mesh={0};
-    return lateral_source_visible_at(view,camera,1,&mesh,NULL);
+    Dm1ModernPrimitive mesh[2]={0};
+    return lateral_source_visible_at(view,camera,1,mesh,NULL);
 }
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
@@ -235,8 +258,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
-    Dm1ModernPrimitive mesh={0};
-    if(!lateral_source_visible_at(view,camera,scale,&mesh,scene))return 0;
+    Dm1ModernPrimitive mesh[2]={0};
+    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return 0;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
     size_t pixels=(size_t)width*(size_t)height;
     if(pixels>rgbaPixels){
@@ -263,15 +286,17 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
     hash=lateral_hash(hash,&scale,sizeof(scale));
-    if(mesh.sourceItemMesh || mesh.sourceCreatureMesh){
-        hash=lateral_hash(hash,&mesh.x,sizeof(mesh.x));
-        hash=lateral_hash(hash,&mesh.z,sizeof(mesh.z));
-        hash=lateral_hash(hash,&mesh.sourceCreatureMesh,sizeof(mesh.sourceCreatureMesh));
-        hash=lateral_hash(hash,&mesh.sourceCreatureType,sizeof(mesh.sourceCreatureType));
-        hash=lateral_hash(hash,&mesh.sourceCreatureFacing,sizeof(mesh.sourceCreatureFacing));
-        hash=lateral_hash(hash,&mesh.creaturePhase,sizeof(mesh.creaturePhase));
-        hash=lateral_hash(hash,&mesh.sourceItemType,sizeof(mesh.sourceItemType));
-        hash=lateral_hash(hash,&mesh.sourceItemSubtype,sizeof(mesh.sourceItemSubtype));
+    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
+    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
+    for(int i=0;i<meshCount;i++){
+        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
+        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
+        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
+        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
+        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
     }
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
@@ -288,8 +313,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
             LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
-        int hasMesh=mesh.sourceItemMesh || mesh.sourceCreatureMesh;
-        if(hasMesh && !dm1_modern_scene_add_primitive(&workspace,&mesh))return 0;
+        for(int i=0;i<meshCount;i++)
+            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return 0;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
@@ -307,7 +332,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
             /* Tonemapping also visits the unused center. Initialize its HDR
              * samples before rendering only the side columns. */
             memset(hdr,0,pixels*3u*sizeof(float));
-            int rendered=hasMesh?
+            int rendered=meshCount?
                 dm1_modern_scene_render(&workspace,&wide,&frame):
                 dm1_modern_scene_render_lateral_at(scene,&side,&frame,
                     LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);

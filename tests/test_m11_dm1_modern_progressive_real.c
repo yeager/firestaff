@@ -25,12 +25,58 @@ static Dm1ModernGlAdapter adapter,lateralAdapter;
 static int lateralCalls,lateralSuccess,lateralFail;
 static int lateralExpected,lateralVerified;
 static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
+static int sidePair,sideHidden,sideClipped;
+
+/* On the reviewed poses the two projected robes are disjoint. Render
+ * each alone to prove that a wall can hide all of one and only a strip
+ * of the other. The counterfactual open grid is a CPU control only. */
+static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    float exposure,const Dm1ModernCamera *reference,Dm1ModernFrame *frame,
+    const uint8_t *base,const uint8_t *pair,unsigned differences,unsigned object)
+{
+    static Dm1ModernScene solo;
+    uint8_t *one=malloc((size_t)width*height*4);
+    unsigned total=0,samples=0;
+    if(!one)exit(1);
+    solo=*scene;
+    solo.primitives[1].sourceCreatureType=10;
+    if(dm1_modern_lateral_mesh(&solo,&solo.primitives[0],width,height))exit(1);
+    solo.primitives[1]=solo.primitives[0];
+    if(dm1_modern_lateral_mesh(&solo,&solo.primitives[0],width,height))exit(1);
+    for(int i=0;i<2;i++){
+        unsigned hit=0,unblocked=0,delta=0;
+        solo=*scene;
+        solo.primitiveCount=1;
+        solo.primitives[0]=scene->primitives[i];
+        if(!dm1_modern_gl_adapter_lateral(user,&solo,camera,revision,width,height,one,exposure) ||
+           !dm1_modern_scene_render(&solo,reference,frame))exit(1);
+        for(int p=0;p<width*height;p++){
+            if(!memcmp(one+4*p,base+4*p,3))continue;
+            if(memcmp(one+4*p,pair+4*p,3))exit(1);
+            delta++;
+        }
+        for(int p=0;p<frame->width*frame->height;p++)hit+=frame->materialId[p]==6;
+        memset(solo.solid,0,sizeof(solo.solid));
+        if(!dm1_modern_scene_render(&solo,reference,frame))exit(1);
+        for(int p=0;p<frame->width*frame->height;p++)unblocked+=frame->materialId[p]==6;
+        fprintf(stderr,"G627 member %d CPU %u/%u GPU %u\n",i,hit,unblocked,delta);
+        int hidden=(sideHidden>>i)&1,clipped=(sideClipped>>i)&1;
+        if(!unblocked || hit>unblocked || (hit<unblocked)!=clipped ||
+           (!hit)!=hidden || (!delta)!=hidden)exit(1);
+        total+=delta;
+        samples+=hit;
+    }
+    free(one);
+    if(total!=differences || samples*(width/712)*(width/712)!=object)exit(1);
+}
+
 static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
     uint8_t *rgba,float exposure)
 {
     ++lateralCalls;
-    if(scene->sourceSurfaceOwner || scene->primitiveCount!=(lateralExpected!=0) ||
+    if(scene->sourceSurfaceOwner || scene->primitiveCount!=(sidePair?2:lateralExpected!=0) ||
        !scene->worldBoundaryWalls)
         return 0;
     if(lateralExpected==525){
@@ -76,9 +122,14 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             int creature=lateralExpected==613?10:lateralExpected==627?14:0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
-                if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=creature ||
-                   !p->sourceCreatureMesh || p->x!=sideX+0.5f || p->z!=sideZ+0.5f ||
-                   p->sourceCreatureFacing!=sideFacing || p->y!=-0.5f+0.5f*p->height)exit(1);
+                for(int i=0;i<scene->primitiveCount;i++,p++){
+                    float x=sideX+(sidePair?(i?0.25f:0.75f):0.5f);
+                    float z=sideZ+(sidePair?0.25f:0.5f);
+                    if(!dm1_modern_lateral_mesh(scene,p,width,height) || p->sourceCreatureType!=creature ||
+                       !p->sourceCreatureMesh || p->x!=x || p->z!=z ||
+                       p->sourceCreatureFacing!=((sideFacing>>(2*i))&3) ||
+                       p->y!=-0.5f+0.5f*p->height)exit(1);
+                }
             }else if(!dm1_modern_lateral_item(scene,p,width,height) ||
                      dm1_item_sprite_index(p->sourceItemType,p->sourceItemSubtype)!=(unsigned)lateralExpected)
                 exit(1);
@@ -96,6 +147,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }
             fprintf(stderr,"G%d side mesh CPU samples=%u GPU changes=%u\n",
                     lateralExpected,object,changed);
+            if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
+                exposure,&reference,&frame,base,rgba,differences,object);
             free(base);
             if(creature && !sideVisible){
                 if(object || differences)exit(1);
@@ -2585,12 +2638,13 @@ static int vexirk_light(M11_GameViewState *s,uint8_t *frame)
 }
 
 /* Controlled party entry only. Native updates move 0x1005 behind
- * a corner and turn 0x104a at the western map edge. */
-/* Side is -1 left, 1 right or 0 hidden. */
-typedef struct LateralPose { int tick,x,z,facing,side; } LateralPose;
+ * a corner and turn 0x104a and the two members of 0x1049.
+ * Side is -1 left, 1 right or 0 hidden. Pair directions are packed
+ * two bits per member. Hidden and clipped are member bit masks. */
+typedef struct LateralPose { int tick,x,z,facing,side,hidden,clipped; } LateralPose;
 typedef struct LateralRoute {
     int map,x,z,dir,thing,type,graphic,height;
-    LateralPose poses[5];
+    LateralPose poses[6];
     int rejectTick,rejectX,rejectZ;
 } LateralRoute;
 
@@ -2598,7 +2652,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                                   uint8_t *frame,uint8_t *rgba,const LateralRoute *route)
 {
     const LateralPose *poses=route->poses;
-    int index=THING_GET_INDEX(route->thing);
+    int index=THING_GET_INDEX(route->thing),pair=route->thing==0x1049;
     static uint8_t center[1280*800*4];
     Dm1ModernCamera camera={0};
     camera.x=route->x+0.5f;camera.z=route->z+0.5f;
@@ -2615,7 +2669,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         float scale=dm1_creature_pose_horizontal_scale(m,64.0f/focal,route->height/focal,route->type);
         if(!(scale>0))return 0;
         for(unsigned v=0;v<m->vertexCount;v++)
-            if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<0.25f))return 0;
+            if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<(pair?0.125f:0.25f)))return 0;
     }
     int ai=0,tick=1;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=index)ai++;
@@ -2632,8 +2686,10 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         M11_GameView_Draw(s,frame,320,200);
         if(F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,
                route->map,poses[k].x,poses[k].z)!=route->thing ||
-           active->creatureType!=route->type || active->groupCells!=0xff || active->aspect[0] ||
-           active->groupDirection!=poses[k].facing || M11_GameView_GetDm1CreatureDrawCount() ||
+           active->creatureType!=route->type || active->groupCells!=(pair?1:0xff) ||
+           active->aspect[0] || (pair && active->aspect[1]) ||
+           s->world.pc34ActiveGroupDirections[ai]!=poses[k].facing ||
+           (active->groupDirection&3)!=(poses[k].facing&3) || M11_GameView_GetDm1CreatureDrawCount() ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
         /* DUNGEON.C F0147:1303-1310. On this tick ACTIVE faces
          * east while the stored GROUP direction still reads south. */
@@ -2647,6 +2703,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         sideLeft=poses[k].side<0;
         sideX=poses[k].x;sideZ=poses[k].z;sideFacing=poses[k].facing;
         sideVisible=poses[k].side!=0;
+        sidePair=pair;sideHidden=poses[k].hidden;sideClipped=poses[k].clipped;
 #endif
         for(int repeat=0;repeat<2;repeat++)
             if(!M11_Dm1ModernProgressiveCompose(s,frame,rgba,sizeof(center)) ||
@@ -2658,9 +2715,9 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
 #endif
         if(!k){
             /* Reject stale ACTIVE ownership, shifted or attacking
-             * poses, a second member or a second Thing on the square. */
+             * poses, an extra member or a second Thing on the square. */
             struct DungeonGroup_Compat *group=&s->world.things->groups[index];
-            if(group->next!=THING_ENDOFLIST || group->count)return 0;
+            if(group->next!=THING_ENDOFLIST || group->count!=pair)return 0;
             s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
             int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
             s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
@@ -2679,9 +2736,23 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
             active->aspect[0]=1;
             accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
             active->aspect[0]=0;
-            group->count=1;
+            if(pair){
+                hp=group->health[1];
+                group->health[1]=0;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                group->health[1]=hp;
+                active->aspect[1]=0x80;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                active->aspect[1]=0;
+                active->groupCells=0;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                active->groupCells=4;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                active->groupCells=1;
+            }
+            group->count++;
             accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
-            group->count=0;
+            group->count--;
             group->next=0x1003;
             accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
             group->next=THING_ENDOFLIST;
@@ -2714,7 +2785,8 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
     M11_GameView_Draw(s,frame,320,200);
     return active->groupMapX==route->rejectX && active->groupMapY==route->rejectZ &&
-        !M11_GameView_GetDm1CreatureDrawCount() && !M11_Dm1ModernLateralSourceVisible(s,&camera);
+        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)pair &&
+        !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
 /* F0115 0x3421, F0176 and PC34 C696 set 0. Party entry only is
@@ -3854,11 +3926,17 @@ int main(void)
         }
         static const LateralRoute routes[]={
             {1,26,17,3,0x1005,10,613,82,
-             {{1,24,13,0,1},{2,24,14,3,0},{20,24,14,0,0},{52,25,15,2,1},{53,25,15,2,1}},
+             {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},
+              {52,25,15,2,1,0,0},{53,25,15,2,1,0,0}},
              72,25,16},
-            {8,1,2,0,0x104a,14,627,49,{{1,0,1,0,-1}},2,0,2},
+            {8,1,2,0,0x104a,14,627,49,{{1,0,1,0,-1,0,0}},2,0,2},
             {8,2,4,3,0x104a,14,627,49,
-             {{1,0,1,0,1},{2,0,1,3,1},{52,0,0,0,1},{61,0,1,1,1},{62,0,1,1,1}},0,0,0}
+             {{1,0,1,0,1,0,0},{2,0,1,3,1,0,0},{52,0,0,0,1,0,0},
+              {61,0,1,1,1,0,0},{62,0,1,1,1,0,0}},0,0,0},
+            {8,3,8,0,0x1049,14,627,49,{{1,5,7,0,1,0,0}},2,4,7},
+            {8,7,4,3,0x1049,14,627,49,
+             {{1,5,7,0,-1,0,0},{11,4,7,2,-1,2,3},{20,4,7,6,-1,2,3},
+              {30,4,8,6,-1,0,1},{54,4,8,7,-1,0,1},{66,4,9,6,0,3,3}},0,0,0}
         };
         for(unsigned n=0;n<sizeof(routes)/sizeof(routes[0]);n++)
             if(!lateral_creature_check(&view,archive,indexed,rgba,&routes[n]))goto done;
@@ -3867,7 +3945,7 @@ int main(void)
         if(!M11_GameView_StartDm1(&view,archive))goto done;
         view.presentationMode=M12_PRESENTATION_V22_MODERN;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        lateralExpected=0;
+        lateralExpected=sidePair=0;
         dm1_modern_backend_register_lateral(NULL,NULL);
         dm1_modern_gl_adapter_destroy(&lateralAdapter);
 #endif

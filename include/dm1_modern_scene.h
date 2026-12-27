@@ -381,21 +381,34 @@ static inline int dm1_modern_flask_rect(const Dm1ModernScene *s,
     return 1;
 }
 
-/* A single reviewed side mesh has no central sprite or mask. Keep
+/* A reviewed side Thing has no central sprite or mask. Keep
  * the exception to the PC34 viewport rule on the lateral target. */
 static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, int width, int height)
 {
     if(!scene->worldBoundaryWalls || scene->sourceSurfaceOwner ||
-       scene->primitiveCount!=1 || p->sourceMummyExtrusion || p->sourceCreatureVolume ||
-       p->sprite.rgba8 || p->sourceVisibility.rgba8 ||
+       scene->primitiveCount<1 || scene->primitiveCount>2 ||
        height<200 || height>800 || height%200 || width!=712*(height/200))return 0;
-    if(p->kind==DM1_MODERN_ITEM)
-        return p->materialId==13 && p->sourceItemMesh && !p->sourceCreatureMesh;
-    return p->kind==DM1_MODERN_CREATURE && p->materialId==6 &&
-        p->sourceCreatureMesh && !p->sourceItemMesh &&
-        (p->sourceCreatureType==10 || p->sourceCreatureType==14) &&
-        p->sourceCreatureFacing<=3 && p->creatureAttack==0.0f;
+    if(scene->primitiveCount==2){
+        /* Only the two Vexirks in the NE and NW quarters of one
+         * square may share this maskless target. */
+        const Dm1ModernPrimitive *a=scene->primitives,*b=a+1;
+        if((p!=a && p!=b) || a->sourceCreatureType!=14 || b->sourceCreatureType!=14 ||
+           a->x!=b->x+0.5f || a->z!=b->z)return 0;
+    }
+    for(int i=0;i<scene->primitiveCount;i++){
+        const Dm1ModernPrimitive *q=scene->primitiveCount==1?p:&scene->primitives[i];
+        if(q->sourceMummyExtrusion || q->sourceCreatureVolume ||
+           q->sprite.rgba8 || q->sourceVisibility.rgba8)return 0;
+        if(q->kind==DM1_MODERN_ITEM)
+            return scene->primitiveCount==1 && q->materialId==13 &&
+                q->sourceItemMesh && !q->sourceCreatureMesh;
+        if(q->kind!=DM1_MODERN_CREATURE || q->materialId!=6 ||
+           !q->sourceCreatureMesh || q->sourceItemMesh ||
+           (q->sourceCreatureType!=10 && q->sourceCreatureType!=14) ||
+           q->sourceCreatureFacing>3 || q->creatureAttack!=0.0f)return 0;
+    }
+    return 1;
 }
 
 static inline int dm1_modern_lateral_item(const Dm1ModernScene *scene,

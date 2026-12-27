@@ -73,31 +73,20 @@ typedef struct M11_Dm1VexirkMember {
     int member,visible,side,cell,facing,mirror,attacking,x,y;
 } M11_Dm1VexirkMember;
 
-/* Zero leaves unrelated poses on their previous path. Negative rejects
- * an inconsistent live owner. A valid but omitted slot has member -1. */
-static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
-    unsigned short thing,int map,int x,int y,int depth,int order,
-    M11_Dm1VexirkMember *out)
+/* F0145/F0147 (DUNGEON.C:1264-1310). Both the source viewport
+ * and the lateral scene require the same live pair. Positive results
+ * are one-based ACTIVE slots, zero is unrelated, negative is stale. */
+static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
+    unsigned short thing,int map,int x,int y)
 {
-    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
-    /* DUNVIEW.C:7523,7691. D1L visits only back-right and front-right.
-     * D1R visits back-left and front-left. D2R and D3R reverse each
-     * row compared with D2L and D3L (DUNVIEW.C:6476,6618,7018,7211). */
-    static const unsigned cellsByLane[2][3]={{0x0032,0x3421,0x0041},{0x3421,0x3421,0x4312}};
-    static const short d2x[2][4]={{4,46,35,-20},{177,224,243,189}};
     const struct DungeonThings_Compat *things=s->world.things;
-    int direction=s->world.party.direction&3;
     int index=THING_GET_INDEX(thing),owner=-1;
-    int side=(x-s->world.party.mapX)*dx[(direction+1)&3]+
-             (y-s->world.party.mapY)*dy[(direction+1)&3];
     if(thing!=0x1049 || map!=8 || s->world.partyMapIndex!=map ||
-       s->world.party.mapIndex!=map || depth<0 || depth>2 ||
-       side < -1 || side > 1 ||
-       (x-s->world.party.mapX)*dx[direction]+(y-s->world.party.mapY)*dy[direction]!=depth+1 ||
+       s->world.party.mapIndex!=map ||
        !things || !things->groups || index>=things->groupCount ||
        things->groups[index].creatureType!=14 || things->groups[index].count!=1)
         return 0;
-    if(order<0 || order>1 || !things->groups[index].health[0] ||
+    if(!things->groups[index].health[0] ||
        !things->groups[index].health[1] ||
        s->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return -1;
     for(int i=0;i<s->world.creatureAICount;i++){
@@ -113,8 +102,35 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
        active->groupMapX!=x || active->groupMapY!=y ||
        (unsigned)active->groupCells>255u ||
        (active->groupDirection!=packed && active->groupDirection!=(packed&3)))return -1;
+    if((active->groupCells&3)==((active->groupCells>>2)&3) ||
+       ((active->aspect[0]|active->aspect[1])&0x3f))return -1;
+    return owner+1;
+}
+
+/* Zero leaves unrelated poses on their previous path. Negative rejects
+ * an inconsistent live owner. A valid but omitted slot has member -1. */
+static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
+    unsigned short thing,int map,int x,int y,int depth,int order,
+    M11_Dm1VexirkMember *out)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    /* DUNVIEW.C:7523,7691. D1L visits only back-right and front-right.
+     * D1R visits back-left and front-left. D2R and D3R reverse each
+     * row compared with D2L and D3L (DUNVIEW.C:6476,6618,7018,7211). */
+    static const unsigned cellsByLane[2][3]={{0x0032,0x3421,0x0041},{0x3421,0x3421,0x4312}};
+    static const short d2x[2][4]={{4,46,35,-20},{177,224,243,189}};
+    int direction=s->world.party.direction&3;
+    int side=(x-s->world.party.mapX)*dx[(direction+1)&3]+
+             (y-s->world.party.mapY)*dy[(direction+1)&3];
+    if(depth<0 || depth>2 || side < -1 || side > 1 ||
+       (x-s->world.party.mapX)*dx[direction]+(y-s->world.party.mapY)*dy[direction]!=depth+1)
+        return 0;
+    int slot=m11_dm1_pc34_vexirk_pair_slot(s,thing,map,x,y);
+    if(slot<=0)return slot;
+    if(order<0 || order>1)return -1;
+    const struct CreatureAIState_Compat *active=&s->world.creatureAI[slot-1];
+    int packed=s->world.pc34ActiveGroupDirections[slot-1];
     int cells[2]={(active->groupCells-direction)&3,((active->groupCells>>2)-direction)&3};
-    if(cells[0]==cells[1] || ((active->aspect[0]|active->aspect[1])&0x3f))return -1;
     int member=-1;
     out->visible=0;
     out->side=side;

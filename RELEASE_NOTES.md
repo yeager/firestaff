@@ -10,8 +10,9 @@
   correct side of the corridor and face the party.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
-  Vexirk beside the main view. Corridor walls hide the creature as it
-  moves around corners. The HUD and pointer controls stay in place.
+  one or two Vexirks beside the main view. The Vexirks turn independently,
+  and corridor walls can hide one while the other remains visible.
+  The HUD and pointer controls stay in place.
 
 - Modern DM1 spends less GPU time on temporal anti-aliasing in local
   RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier

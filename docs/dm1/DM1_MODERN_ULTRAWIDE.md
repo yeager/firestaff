@@ -3,7 +3,8 @@
 The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with at most one reviewed
-floor item or one verified walking Mummy or Vexirk. Additional Things,
+floor item or one verified group. Supported groups are a lone walking
+Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things,
 visible projectiles, doors and special terrain retain the fitted central
 canvas.
 
@@ -101,4 +102,46 @@ compares CPU material coverage with the OpenGL image before and after
 removing the mesh. No change reaches the opposite band or the central
 canvas. An invalid owner, wrong direction, shifted pose, attack, second
 member, second Thing or stale wall grid suppresses the side view.
-Vexirk attacks and pairs in the side bands remain unsupported.
+Vexirk attacks in the side bands remain unsupported.
+
+## Two Vexirks in one side band
+
+The original PC34 map 8 group 0x1049 occupies quarter cells 1 and 0.
+DUNGEON.C F0145 and F0147 lines 1264–1310 read the active cells and
+directions on the party map. GROUP.C F0176 lines 86–105 locate each
+member in its absolute cell. The side pass uses the same owner check
+as the [central pair](modern_progressive_creature_ownership.md#map-8-pair-0x1049).
+It places member 0 in the northeast quarter and member 1 in the
+northwest. Each uses its own two direction bits. Both walk phases,
+positions and facings enter the image cache key.
+
+Each mesh must clear the central canvas by at least an eighth of a
+square, larger than its measured walk radius. Neither member can
+have an attack, flip or shifted pose. Both must be alive. Any other
+cell arrangement, duplicate owner, central creature draw or second
+Thing rejects the side view.
+
+### Independent visibility checks
+
+The test controls the entry position, then uses native idle updates.
+From (7,4,W), the pair moves around a corner in the left band. The
+table gives visible CPU samples for each member at 712×200. The second
+number is the coverage in a separate render with the walls removed.
+The game map stays intact.
+
+| Update | Square | Facings | Member 0 | Member 1 |
+| --- | --- | --- | --- | --- |
+| 1 | (5,7) | North, north | 694 / 694 | 351 / 351 |
+| 11 | (4,7) | South, north | 114 / 215 | 0 / 136 |
+| 20 | (4,7) | South, east | 113 / 210 | 0 / 145 |
+| 30 | (4,8) | South, east | 237 / 257 | 157 / 157 |
+| 54 | (4,8) | West, east | 245 / 249 | 160 / 160 |
+| 66 | (4,9) | South, east | 0 / 14 | 0 / 186 |
+
+From (3,8,N), both members appear on the right at update 1. Update 2
+produces a central F0115 draw and suppresses the bands. For all seven
+side views the GPU test compares each member alone with the pair and
+an empty reference. The projected robes are disjoint in these views.
+Every changed sample of each separate render survived in the pair.
+No changes reached the opposite band or the central canvas. Overlapping
+robes in the side bands remain unverified.
