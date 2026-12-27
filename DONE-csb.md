@@ -1,3 +1,10 @@
+## CSB Modern directional daggers
+
+Wide C14 daggers now use the source direction and the existing 3D
+weapon model. F31E/J controlled GPU tests passed for all four directions,
+an off-center D3 dagger and stale-event rejection. CPU and shared
+presentation agree in these tests. Natural encounters remain open.
+
 ## CSB Modern planar source decals
 
 The optional planar reflection pass now submits source wall and floor

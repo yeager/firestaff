@@ -4784,6 +4784,10 @@ static int draw_wide_contents_internal(
                                     graphic>=474 && graphic<=476) ||
                                    (object.subtype_index==32 && floor_graphic==548 &&
                                     graphic>=480 && graphic<=481);
+                        /* F0115's dagger aspect uses the live projectile
+                         * direction and the existing dagger flight model. */
+                        carried |= object.subtype_index==8 && floor_graphic==516 &&
+                            graphic>=457 && graphic<=459;
                     }
                 }
                 if (scene->cells.cells[ci].depth>3 ||
