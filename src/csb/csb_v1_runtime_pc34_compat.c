@@ -15096,7 +15096,8 @@ finish:
 static int csb_v1_runtime_apply_explosion_group_action(
     CSB_V1_RuntimeProfile *profile,
     const struct CombatAction_Compat *action,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng,
+    int harm_non_material)
 {
     CSB_V1_DungeonData *dungeon;
     uint8_t *thing_record;
@@ -15163,8 +15164,23 @@ static int csb_v1_runtime_apply_explosion_group_action(
                 if (hp == 0) {
                     continue;
                 }
-                damage = base_attack +
-                    F0732_COMBAT_RngRandom_Compat(rng, random_window);
+                if (harm_non_material &&
+                    thing_record[4] == CSB_CREATURE_TYPE_ZYTAZ &&
+                    action->targetMapIndex == profile->current_level) {
+                    const CSB_V1_RuntimeActiveGroupState *active =
+                        csb_v1_runtime_active_group_state_for_thing(
+                            profile, (uint16_t)thing);
+                    /* ReDMCSB PROJEXPL.C F0220:833-844 damages only
+                     * attacking Zytaz on the party map, descending by slot.
+                     * F0190 receives the individual roll directly. */
+                    if (!active || !(active->aspect[i] & 0x80u)) continue;
+                    if (!F0830_EXPLOSION_HarmNonMaterialCreatureAttack_Compat(
+                            action->rawAttackValue, CSB_CREATURE_TYPE_ZYTAZ,
+                            1, active->aspect[i], rng, &damage)) continue;
+                } else {
+                    damage = base_attack +
+                        F0732_COMBAT_RngRandom_Compat(rng, random_window);
+                }
                 /* GROUP.C F0191:965 draws before F0190:826-829 rejects
                  * Defense=255 in the MEDIA720 CSB editions. */
                 if (creature_profile && creature_profile->baseDefense == 255)
@@ -28209,7 +28225,7 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
     }
     if (burst.emittedCombatActionGroupCount > 0) {
         applied = csb_v1_runtime_apply_explosion_group_action(
-            profile, &burst.outActionGroup, &staged_rng);
+            profile, &burst.outActionGroup, &staged_rng, 0);
         if (applied <= 0) {
             csb_v1_runtime_rollback_f0190_death_transaction(
                 profile, profile->dungeon_handle, &transaction);
@@ -29035,7 +29051,9 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
     if (tick_result.emittedCombatActionGroupCount > 0) {
         const struct CombatAction_Compat *action = &tick_result.outActionGroup;
         CSB_V1_F0175GroupThingReceiptPc34 surviving_group;
-        (void)csb_v1_runtime_apply_explosion_group_action(profile, action, &rng);
+        (void)csb_v1_runtime_apply_explosion_group_action(
+            profile, action, &rng,
+            explosion->explosionType == C003_EXPLOSION_HARM_NON_MATERIAL);
         /* PROJEXPL.C F0220:862-864 requests C29 after F0191 when
          * resistance-adjusted poison attack exceeds two and the group
          * survives. F0209 ignores reactions on other maps. */
@@ -29135,7 +29153,7 @@ static int csb_v1_runtime_door_hits_group(
     if (profile->csbwin_random_seed_valid) rng.seed = profile->csbwin_random_seed;
     else F0730_COMBAT_RngInit_Compat(&rng, profile->dungeon_seed ^
         profile->game_time ^ (uint32_t)x ^ ((uint32_t)y << 8) ^ 0xF0241u);
-    (void)csb_v1_runtime_apply_explosion_group_action(profile, &action, &rng);
+    (void)csb_v1_runtime_apply_explosion_group_action(profile, &action, &rng, 0);
     if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
     csb_v1_runtime_schedule_impact_group_reaction(profile, group.group_thing,
         level, x, y, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE);

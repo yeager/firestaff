@@ -14829,6 +14829,64 @@ static void test_csb_f0324_c25_rejected_slots_advance_rng(void)
           "F0324 also draws for the extra dead party slot");
 }
 
+static void test_csb_harm_nonmaterial_zytaz_attacking_slots(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[192];
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot = -1;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[4] = 82;
+    dungeon.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 82, 0xfffeu);
+    test_put_le16(raw, 84, 0xfffeu);
+    raw[86] = CSB_CREATURE_TYPE_ZYTAZ;
+    raw[87] = 0xffu;
+    test_put_le16(raw, 88, 500u);
+    test_put_le16(raw, 90, 500u);
+    test_put_le16(raw, 96, 1u << 5); /* two creatures */
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = profile.party_y = 0;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 29u;
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].aspect[1] = 0x80u;
+
+    memset(&input, 0, sizeof(input));
+    input.explosionType = C003_EXPLOSION_HARM_NON_MATERIAL;
+    input.attack = 96;
+    input.mapIndex = 0;
+    input.mapX = input.mapY = 1;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    CHECK(F0821_EXPLOSION_Create_Compat(&input, &profile.explosions,
+              &slot, &first) && slot >= 0, "Harm Non-Material fixture creates C15");
+    if (slot < 0) return;
+    queue_explosion_advance_event(&profile, &first);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "Harm Non-Material fixture dispatches C25");
+    CHECK(test_get_le16(raw, 88) == 500u &&
+              test_get_le16(raw, 90) > 0u && test_get_le16(raw, 90) < 500u,
+          "F0220 damages only the attacking Zytaz slot on the party map");
+}
+
 static void test_csb_poison_cloud_requests_danger_for_surviving_group(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -23798,8 +23856,78 @@ static int test_original_f0220_door(const char *path)
     return !ok;
 }
 
+/* Exercise the same F0220 branch on a real dungeon's group record.
+ * The group type and aspects are controlled in memory; no media is written. */
+static int test_original_f0220_zytaz(const char *path)
+{
+    CSB_V1_DungeonData d;
+    FILE *media = fopen(path, "rb");
+    int ok = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !ok; ++l)
+        for (int x = 0; x < d.level_widths[l] && !ok; ++x)
+            for (int y = 0; y < d.level_heights[l] && !ok; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                CSB_V1_RuntimeProfile p;
+                struct ExplosionCreateInput_Compat input;
+                struct TimelineEvent_Compat first;
+                int slot = -1;
+                uint8_t *record;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, x, y, &group)) continue;
+                record = d.raw_data + group.group_record_offset;
+                record[4] = CSB_CREATURE_TYPE_ZYTAZ;
+                test_put_le16(record, 6, 500u);
+                test_put_le16(record, 8, 500u);
+                test_put_le16(record, 14,
+                    (uint16_t)((test_get_le16(record, 14) & ~0x60u) | 0x20u));
+                csb_v1_runtime_init(&p, NULL);
+                p.dungeon_handle = &d;
+                p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                p.current_level = l;
+                p.party_x = p.party_y = -1;
+                p.csbwin_random_seed_valid = 1;
+                p.csbwin_random_seed = 29u;
+                p.active_group_state_count = 1;
+                p.active_group_state[0].valid = 1;
+                p.active_group_state[0].group_thing = group.group_thing;
+                p.active_group_state[0].aspect[1] = 0x80u;
+                memset(&input, 0, sizeof(input));
+                input.explosionType = C003_EXPLOSION_HARM_NON_MATERIAL;
+                input.attack = 96;
+                input.mapIndex = l; input.mapX = x; input.mapY = y;
+                input.cell = EXPLOSION_CELL_CENTERED; input.centered = 1;
+                input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+                input.ownerIndex = input.creatorProjectileSlot = -1;
+                if (F0821_EXPLOSION_Create_Compat(&input, &p.explosions, &slot, &first)) {
+                    queue_explosion_advance_event(&p, &first);
+                    ok = csb_v1_runtime_tick_v1(&p) && csb_v1_runtime_tick_v1(&p) &&
+                        test_get_le16(record, 6) == 500u &&
+                        test_get_le16(record, 8) > 0u &&
+                        test_get_le16(record, 8) < 500u;
+                }
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+                /* A failed controlled case must not be hidden by another group. */
+                if (!ok) { csb_v1_dungeon_free(&d); return 1; }
+            }
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("Original CSB group record passes controlled F0220 Zytaz aspect test.");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0220-zytaz") == 0)
+        return test_original_f0220_zytaz(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0220-door") == 0)
         return test_original_f0220_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
@@ -24086,6 +24214,7 @@ int main(int argc, char **argv)
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
     test_csb_f0324_c25_rejected_slots_advance_rng();
+    test_csb_harm_nonmaterial_zytaz_attacking_slots();
     test_csb_poison_cloud_requests_danger_for_surviving_group();
     test_csb_f0321_normal_poison_cloud_rest();
     test_csb_f0321_zero_lightning_does_not_wake();

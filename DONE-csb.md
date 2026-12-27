@@ -13016,3 +13016,15 @@ same UV. Both reduced the controlled frame's RGB sum from 71,013,761 to
 sum includes background and specular light. The matched F31E entrance
 comparison showed a modest row-zero change. Natural torch transitions
 and other palettes still need visual review.
+
+## CSB F0220 Harm Non-Material attacking Zytaz slots
+
+ReDMCSB PROJEXPL.C F0220 lines 833–844 applies individual damage rolls to
+attacking Zytaz slots on the party map. The runtime now checks each active
+slot's attack aspect and uses the F0830 damage calculation. Other groups
+and explosion types retain their existing handling.
+
+The focused runtime regression and controlled original F31E/J dungeon
+group tests passed. The original-media tests substitute the creature type
+and attack aspects in memory. A live Zytaz encounter and complete combat
+timing parity remain unverified.

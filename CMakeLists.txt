@@ -20692,6 +20692,11 @@ if(BUILD_TESTING)
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
         set_tests_properties(csb_f0221_square_types_original_${_edition}
             PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+        add_test(NAME csb_f0220_zytaz_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0220-zytaz
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0220_zytaz_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
     endforeach()
 
     # Test-only TU includes the actual core to reach its existing static boundary.
