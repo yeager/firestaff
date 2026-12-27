@@ -4,6 +4,12 @@ Capture visible D3 stairs and other stair zones, D2 outer
 teleporters, floor ornaments and mixed foreground objects against Tsugaru. The verified D3L2 stair
 was occluded by a nearer wall.
 
+## CSB empty-party group arrival
+
+Verify naturally reached empty-party arrivals and groups with carried
+possessions or fixed drops against the original. The focused original
+dungeon check uses a controlled group without possessions or drops.
+
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.

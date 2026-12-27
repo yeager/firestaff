@@ -4507,8 +4507,11 @@ static int csb_v1_runtime_party_destination_is_blocked(
     }
     if (level < 0 || level >= dungeon->level_count) return 1;
 
-    /* ReDMCSB: CLIKMENU.C F0366 lines 305-310 rejects a destination
-     * occupied by F0175_GROUP_GetThing before F0267 can commit the party. */
+    /* ReDMCSB CLIKMENU.C F0366:283-310 checks geometry even for an
+     * empty party, but skips F0175 group blocking when G0305 is zero.
+     * MOVESENS.C F0267:810-817 then removes a group on arrival. */
+    if (profile->party_state_valid && profile->party_state.ChampionCount == 0)
+        return 0;
     return csb_v1_runtime_square_has_group(dungeon, level, map_x, map_y);
 }
 

@@ -111,6 +111,9 @@
 - Composite mixed outer and inner D3 teleporter fields in CSB Modern
   when the intervening viewport is clear.
 
+- Allow an empty CSB party to enter a creature group square and remove
+  the group on arrival, following the original movement code.
+
 - Keep a lone creature in 3D beside a separate teleporter field in
   Modern DM1 and correct which way the Mummy faces from the side.
 

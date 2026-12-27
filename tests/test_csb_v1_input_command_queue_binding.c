@@ -24,6 +24,7 @@
 
 #include "csb_v1_runtime_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_creature_ai_pc34_compat.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -1537,8 +1538,142 @@ static void test_stair_before_group_collision(void)
     }
 }
 
-int main(void)
+/* CLIKMENU.C F0366:283-310 skips the group test for an empty party.
+ * MOVESENS.C F0267:810-817 removes the group on arrival. */
+static void test_empty_party_group_collision(void)
 {
+    for (int champions = 0; champions <= 1; ++champions) {
+        uint8_t raw[130] = {0};
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_PartyState party;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        memset(&dungeon, 0, sizeof(dungeon));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = dungeon.level_heights[0] = 3;
+        dungeon.level_offsets[0] = 112;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        dungeon.square_first_thing_base = 88;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[4] = 90;
+        dungeon.thing_type_counts[4] = 1;
+        memset(raw + 112, 1u << 5, 9);
+        raw[115] |= 0x10u; /* Corridor immediately north of the party. */
+        put_le16(raw, 88, 4u << 10);
+        put_le16(raw, 90, 0xfffeu);
+        put_le16(raw, 92, 0xfffeu);
+        csb_v1_runtime_init(&profile, NULL);
+        make_party(&party);
+        party.ChampionCount = champions;
+        party.LeaderIndex = champions ? 0 : -1;
+        party.PartyMapX = party.PartyMapY = 1;
+        CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+              "empty-group collision fixture binds party");
+        profile.party_x = profile.party_y = 1;
+        profile.current_level = 0;
+        profile.dungeon_handle = &dungeon;
+        csb_v1_dungeon_set_current_level(0);
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+            &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+        CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0,
+                                                 &result) == 1,
+              "group collision fixture consumes movement");
+        if (champions == 0) {
+            CHECK(result.movement_step_applied && !result.movement_blocked_by_group &&
+                  profile.party_x == 1 && profile.party_y == 0,
+                  "F0366 permits an empty party to enter a group square");
+            CHECK(!(raw[115] & 0x10u) && raw[90] == 0xffu && raw[91] == 0xffu,
+                  "F0267 removes the destination group on arrival");
+        } else {
+            CHECK(!result.movement_step_applied && result.movement_blocked_by_group &&
+                  profile.party_x == 1 && profile.party_y == 1 &&
+                  (raw[115] & 0x10u),
+                  "a recruited party remains blocked by the group");
+        }
+    }
+}
+
+/* Run separately against an original dungeon, without modifying its file.
+ * The selected group has no possessions or fixed drops so the existing
+ * bounded F0267 removal owner can complete the transition. */
+static int test_original_empty_party_group(const char *path)
+{
+    CSB_V1_DungeonData dungeon;
+    int found = 0;
+    memset(&dungeon, 0, sizeof(dungeon));
+    if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0) return 1;
+    for (int level = 0; level < dungeon.level_count && !found; ++level) {
+        for (int x = 0; x < dungeon.level_widths[level] && !found; ++x) {
+            for (int y = 0; y + 1 < dungeon.level_heights[level] && !found; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                const struct CreatureBehaviorProfile_Compat *creature;
+                CSB_V1_RuntimeProfile profile;
+                CSB_V1_PartyState party;
+                CSB_V1_InputCommandRuntimeResult result;
+                struct Dm1V1InputCommandQueuePc34Compat queue;
+                const uint8_t *record;
+                int group_offset;
+                if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y + 1) != 0x20 ||
+                    !csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &dungeon, level, x, y, &group)) continue;
+                record = dungeon.raw_data + group.group_record_offset;
+                creature = CREATURE_GetProfile_Compat(record[4]);
+                if (!creature || (creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
+                    record[0] != 0xfe || record[1] != 0xff ||
+                    record[2] != 0xfe || record[3] != 0xff ||
+                    csb_v1_dungeon_get_first_thing(&dungeon, level, x, y) != group.group_thing)
+                    continue;
+                found = 1;
+                group_offset = group.group_record_offset;
+                csb_v1_runtime_init(&profile, NULL);
+                make_party(&party);
+                party.ChampionCount = 0;
+                party.LeaderIndex = -1;
+                party.PartyMapX = x;
+                party.PartyMapY = y + 1;
+                if (csb_v1_runtime_set_party_state(&profile, &party) != 0) {
+                    csb_v1_dungeon_free(&dungeon);
+                    return 1;
+                }
+                profile.party_x = x;
+                profile.party_y = y + 1;
+                profile.party_dir = CSB_V1_DIR_NORTH;
+                profile.current_level = level;
+                profile.dungeon_handle = &dungeon;
+                csb_v1_dungeon_set_current(&dungeon);
+                csb_v1_dungeon_set_current_level(level);
+                DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                    &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+                if (csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) != 1 ||
+                    !result.movement_step_applied || result.movement_blocked_by_group ||
+                    profile.party_x != x || profile.party_y != y ||
+                    csb_v1_dungeon_get_first_thing(&dungeon, level, x, y) != 0xfffe ||
+                    dungeon.raw_data[group_offset] != 0xff ||
+                    dungeon.raw_data[group_offset + 1] != 0xff) {
+                    fprintf(stderr, "Original empty-party group arrival failed.\n");
+                    csb_v1_dungeon_free(&dungeon);
+                    return 1;
+                }
+                printf("Original empty-party group arrival matched at map %d (%d,%d).\n",
+                       level, x, y);
+            }
+        }
+    }
+    csb_v1_dungeon_free(&dungeon);
+    if (!found) fprintf(stderr, "No supported original group arrival found.\n");
+    return found ? 0 : 1;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "--original-empty-party") == 0)
+        return test_original_empty_party_group(argv[2]);
+    test_empty_party_group_collision();
     test_stair_before_group_collision();
     test_teleporter_return_to_source();
     test_stair_entry_sensor_departure_only();

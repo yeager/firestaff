@@ -34,6 +34,20 @@ A fifth route reached (15,1), direction 0. Its twenty frames matched
 609,280 viewport pixels. The route tool can now render verified poses
 directly from the local save in a private work directory.
 
+## CSB empty-party group arrival
+
+ReDMCSB CLIKMENU.C F0366:283–310 checks square geometry but skips
+group blocking when G0305 is zero. MOVESENS.C F0267:810–817 removes
+the group on arrival. The native movement path now follows that
+distinction, using the existing bounded group-removal transaction.
+
+The focused original-dungeon check passed for F31E and F31J at map 1
+(1,11). It verifies movement and group unlinking and tombstoning in
+memory. The same check failed against the previous implementation.
+The regression fixture also covers a recruited party remaining blocked.
+This controlled setup does not establish a naturally reached encounter,
+or parity for groups carrying possessions or fixed drops.
+
 ## CSB Modern actor torch shadows
 
 Modern derives a bounded ellipsoid from the middle-height vertices of
