@@ -1,3 +1,8 @@
+## CSB Modern temporal review
+
+Inspect disocclusion and distant floor stability during fast turns and
+moving creature encounters. Measure temporal stability on physical displays.
+
 ## CSB Modern wooden stick review
 
 Compare G549 floor and flight views in a natural encounter with Tsugaru.

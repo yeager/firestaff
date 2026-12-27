@@ -1,3 +1,11 @@
+## CSB Modern temporal depth rejection
+
+Temporal reprojection now tightens the depth threshold with distance.
+A GPU helper test checks the bounded, decreasing tolerance. F31E/J wide
+and standard GPU tests passed on default and software GL. These checks
+cover rendering and stationary/moving blur. Natural disocclusion and
+ghosting quality still need visual review.
+
 ## CSB Modern wooden stick
 
 G549 now uses an Astra-authored Bob mesh with a hooked tip and forked

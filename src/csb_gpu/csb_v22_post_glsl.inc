@@ -7,6 +7,11 @@
 "vec2 pixels=velocity*extent;float magnitude=length(pixels);"
 "float limit=8.0*post_pixel_scale(extent.y);"
 "return velocity*min(1.0,limit/max(magnitude,1e-6));}\n"
+/* Perspective depth approaches one with distance. A fixed depth tolerance
+ * admits large world-space changes in the distance. Bound the tolerance
+ * using reciprocal depth and allow a small precision floor. */
+"float post_history_depth_tolerance(float depth){"
+"return clamp((1.0-depth)*0.01,0.00003,0.0025);}\n"
 /* Opposite and orthogonal pairs balance the aperture in both axes.
  * Precomputed offsets avoid per-fragment trigonometry. */
 "vec2 post_bokeh_offset(int i){const vec2 disk[16]=vec2[16]("
