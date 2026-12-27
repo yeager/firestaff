@@ -193,3 +193,47 @@ PC34 light levels. The mean brightness of the 5,381 ceiling samples
 stayed within two levels of the indexed source on CPU and OpenGL.
 These measurements cover the native English application and local
 offscreen checks. They do not establish parity for other editions.
+
+## Live wall transitions
+
+In the Hall at (1,5,S), the distant wall showed the PC34 mortar
+lines over the joints in the Modern stone. The progressive path used
+each source pixel as a light sample. The full presenter instead
+averaged the light over every wall in view, so an unchanged nearby
+wall also changed brightness as the player stepped.
+
+ReDMCSB `DUNVIEW.C` F0104 (3113–3156) and F0105 (3185–3247) select
+the direct and flipped wall blits. The PC34 G2107 wall set starts at
+G93 and includes G107 for the distant front wall. For each of these
+15 graphics, the host now counts opaque writes by palette index
+before drawing ornaments and objects. The final wall writer at each
+point selects that graphic's mean luminance in the active dungeon
+palette. This retains distance shading while the 3D material supplies
+the mortar and grain. The source rectangles and projected 3D corners
+do not line up exactly. A moving average with an eight-pixel radius
+across each continuous wall span softens the transition on both axes.
+
+Both presenters use this light only on wall-owned samples with the
+built-in stone and G78 floor. A stale page or a wall without a
+matching write rejects the entire change before it touches the
+working luminance. Custom textures and explicit wall lighting settings
+retain their previous behavior.
+
+The [native walk](#live-floor-transitions) repeated all 16 poses.
+The left wall patch at viewport x=0–15, y=44–87 previously measured
+92 at (1,3,S) and 99 at (1,5,S). Both now measure 99. In the latter
+view, the mean rendered contrast between palette indices 18 and 28
+at x=65–144, y=50–67 fell from 15 to 4.2 levels. The original
+indexed viewport, ownership and right HUD matched the baseline.
+The largest per-pose mean absolute difference between the CPU and
+OpenGL-enabled runs stayed below 0.91 levels across the walls. Thirteen poses
+used OpenGL and three used CPU fallback.
+
+The final output also changed 14,398 floor pixels by at most one
+level. At (4,3,S), 38 output pixels on the edge of G272 differed by
+up to 18 levels, all immediately adjacent to the relit wall. The
+ceiling output was unchanged. In a separate controlled map 11
+view at (26,13,W), all six PC34 palette settings darkened the wall
+in sequence from 132 to 84 on both renderers. These checks cover
+the English PC34 media and offscreen host. They do not measure torch
+transitions during combat.

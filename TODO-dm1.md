@@ -45,6 +45,8 @@ the original G78 pattern beside the Boots of Speed.
 Extend the [G78/G79 walk](docs/dm1/modern_general_static_ownership.md#live-ceiling-transitions)
 to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
+Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
+at moving ornament edges and during live torch transitions.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

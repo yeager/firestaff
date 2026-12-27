@@ -4343,6 +4343,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                            !getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE")) {
                     dm1_modern_source_ceiling_light(&scene,sourceStaticLuminance);
                 }
+                if (!getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
+                    dm1_modern_source_stone_active(&scene))
+                    scene.sourceStoneLight=M11_GameView_ApplyDm1ModernWallLight(
+                        view,sourceStaticLuminance,sourceStaticOwnership,
+                        sizeof(sourceStaticLuminance),palette);
             }
         }
         {
@@ -4368,6 +4373,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 selected[owner] = dm1_modern_source_feature_requested(
                     view->presentationMode, lumaEnabled, enabled);
                 if (owner == 3 && ceilingBounce) selected[owner] = 1;
+                if (owner == 1 && scene.sourceStoneLight) selected[owner] = 0;
                 if (owner == 2 && scene.sourcePlaneLuminance) selected[owner] = 0;
                 if (owner == 3 && scene.sourceCeilingLight) selected[owner] = 0;
                 any |= selected[owner];

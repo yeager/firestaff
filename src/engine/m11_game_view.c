@@ -2263,6 +2263,8 @@ static struct {
     unsigned int gameTick;
     uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
     uint8_t planes[224u*136u];
+    uint8_t wall[224u*136u];
+    unsigned wallColors[DM1_WALL_SET_COUNT+1][16];
     int havePlanes;
 } s_m11_dm1_modern_static_ownership;
 
@@ -2367,7 +2369,7 @@ static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 }
 
 static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
-    int x, int viewportY)
+    int x, int viewportY, int graphic, uint8_t pixel)
 {
     if (s_m11_dm1_creature_wall_writers.owner == state &&
         x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136) {
@@ -2380,6 +2382,12 @@ static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
         m11_dm1_progressive_clear(state,x,viewportY);
         s_m11_dm1_modern_static_ownership.pixels[
             (size_t)viewportY * 224u + (size_t)x] = 1u;
+        /* ReDMCSB DUNVIEW.C F0104:3113-3156 and F0105:3185-3247.
+         * Count opaque G2107 wall blits before later overlays. The
+         * final wall writer selects a material, even on equal colors. */
+        unsigned face=graphic>=93 && graphic<=107?(unsigned)graphic-92u:0u;
+        s_m11_dm1_modern_static_ownership.wall[viewportY*224+x]=(uint8_t)face;
+        if(face)s_m11_dm1_modern_static_ownership.wallColors[face][pixel&15u]++;
         s_m11_dm1_progressive_door_pixels[
             (size_t)viewportY * 224u + (size_t)x] = 0u;
         if (s_m11_dm1_modern_wall_ornaments.owner == state)
@@ -68205,6 +68213,10 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
          * Save the oriented G78/G79 pair before walls, marks or sprites.
          * This underlay lights the floor and ceiling in the full presenter. */
+        memset(s_m11_dm1_modern_static_ownership.wall,0,
+               sizeof(s_m11_dm1_modern_static_ownership.wall));
+        memset(s_m11_dm1_modern_static_ownership.wallColors,0,
+               sizeof(s_m11_dm1_modern_static_ownership.wallColors));
         s_m11_dm1_modern_static_ownership.havePlanes =
             provider.pc34_pair == 3u && provider.floor_graphic == 78 &&
             m11_dm1_modern_general_static_capture(state);
@@ -68894,8 +68906,8 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
             }
             framebuffer[fbY * fbW + fbX] = pixel;
             if (capture || s_m11_dm1_creature_wall_writers.owner == state)
-                m11_dm1_modern_static_wall_pixel(
-                state, blit->dstX + x, blit->dstY + y);
+                m11_dm1_modern_static_wall_pixel(state, blit->dstX + x,
+                    blit->dstY + y,material.graphic_index,pixel);
         }
     }
     return 1;
@@ -69008,7 +69020,8 @@ static int m11_draw_dm1_wall_blit_with_transparency(const M11_GameViewState* sta
                         (size_t)y * slot->width + (size_t)x] !=
                         (unsigned char)transparentColor)
                     m11_dm1_modern_static_wall_pixel(state, blit->dstX + x,
-                                                      blit->dstY + y);
+                        blit->dstY + y,material.graphic_index,
+                        slot->pixels[(size_t)y * slot->width + (size_t)x]);
     return 1;
 }
 
@@ -69106,8 +69119,8 @@ static int m11_draw_dm1_side_wall_host_receipt(
             }
             framebuffer[fbY * fbW + fbX] = pixel;
             if (capture || s_m11_dm1_creature_wall_writers.owner == state)
-                m11_dm1_modern_static_wall_pixel(
-                state, receipt->dst_x + x, receipt->dst_y + y);
+                m11_dm1_modern_static_wall_pixel(state, receipt->dst_x + x,
+                    receipt->dst_y + y,receipt->material.graphic_index,pixel);
         }
     }
     return 1;
@@ -108356,6 +108369,62 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
             owners[i]=s_m11_dm1_creature_background_owner[i];
             /* The source blit precedes viewport palette banking. */
             indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+        }
+    }
+    return 1;
+}
+
+int M11_GameView_ApplyDm1ModernWallLight(
+    const M11_GameViewState *state,uint8_t *luma,const uint8_t *owner,
+    size_t capacity,const uint8_t palette[256][3])
+{
+    if (!state || !luma || !owner || !palette || capacity<224u*136u ||
+        !m11_dm1_modern_general_static_capture(state) ||
+        !m11_dm1_modern_static_page_current(state) ||
+        !s_m11_dm1_modern_static_ownership.havePlanes) return 0;
+    /* Each G93..G107 graphic supplies its own distance and orientation
+     * tone. Applying each texel would overlay the original mortar on
+     * the world-space masonry. Preserve the active palette instead. */
+    const uint8_t *wall=s_m11_dm1_modern_static_ownership.wall;
+    uint8_t tone[DM1_WALL_SET_COUNT+1]={0};
+    for(unsigned i=0;i<224u*136u;i++)
+        if(owner[i]==1u&&!wall[i])return 0;
+    for(unsigned face=1;face<=DM1_WALL_SET_COUNT;face++){
+        unsigned total=0,count=0;
+        for(unsigned color=0;color<16;color++){
+            unsigned n=s_m11_dm1_modern_static_ownership.wallColors[face][color];
+            const uint8_t *c=palette[16u+color];
+            total+=n*((54u*c[0]+183u*c[1]+19u*c[2]+128u)>>8);
+            count+=n;
+        }
+        if(count)tone[face]=(uint8_t)((total+count/2u)/count);
+    }
+    /* PC34 wall edges and projected 3D corners can differ by several
+     * source pixels. Fade the tone over an eight-pixel radius within
+     * each unbroken wall span, behind any later foreground draws. */
+    uint8_t light[224u*136u];
+    for(unsigned i=0;i<224u*136u;i++)light[i]=tone[wall[i]];
+    for(unsigned axis=0;axis<2;axis++){
+        unsigned step=axis?224u:1u, length=axis?136u:224u;
+        for(unsigned row=0;row<(axis?224u:136u);row++){
+            unsigned base=axis?row:row*224u, sum[225]={0};
+            for(unsigned x=0;x<length;){
+                if(!wall[base+x*step]){x++;continue;}
+                unsigned start=x;
+                sum[start]=0;
+                do {
+                    sum[x+1]=sum[x]+light[base+x*step];
+                    x++;
+                } while(x<length&&wall[base+x*step]);
+                for(unsigned pos=start;pos<x;pos++){
+                    unsigned lo=pos>start+8u?pos-8u:start;
+                    unsigned hi=pos+9u<x?pos+9u:x;
+                    unsigned at=base+pos*step;
+                    unsigned mean=(sum[hi]-sum[lo]+(hi-lo)/2u)/(hi-lo);
+                    if(!axis)light[at]=(uint8_t)mean;
+                    else if(owner[at]==1u)luma[at]=(uint8_t)mean;
+                }
+            }
         }
     }
     return 1;

@@ -233,6 +233,10 @@ int main(void){
   scene.materials[1].albedo.rgba8=scene.materials[0].albedo.rgba8;
   if(dm1_modern_source_floor_active(&scene))return 67;
   scene.materials[1].albedo.rgba8=map;
+  if(dm1_modern_source_stone_active(&scene))return 92;
+  scene.materials[0].albedo.rgba8=scene.proceduralAlbedo[0];
+  if(dm1_modern_source_stone_active(&scene))return 93;
+  scene.materials[0].roughnessMap.rgba8=scene.proceduralSurfaceRoughness[0];
   /* Face east. The two sides of the crack must tilt toward each
    * other (+Z, -Z) without moving the physical wall beneath them. */
   dm1_modern_source_floor_relief(relief,luminance,owner,marks,indices,320,rgb6,1,1.10f);
@@ -281,6 +285,28 @@ int main(void){
       (fabsf(gpuHdr[at*3]-gpuBaseline[at*3])>0.0001f)!=wall)return 78;
 #endif
   }
+  /* A custom wall map must keep its own light. Restoring the built-in
+   * stone lets the full presenter light the same wall as progressive,
+   * without changing the adjacent G78 samples. */
+  const uint8_t *wallMap=scene.materials[0].normal.rgba8;
+  scene.materials[0].normal.rgba8=scene.proceduralNormal[1];
+  if(dm1_modern_source_stone_active(&scene))return 86;
+  scene.materials[0].normal.rgba8=wallMap;
+  if(!dm1_modern_source_stone_active(&scene))return 87;
+  scene.sourceStoneLight=1;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 88;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 89;
+#endif
+  for(int x=210;x<=241;x++){
+   int at=220*W+x;
+   if(material[at]!=(x>=240?0:1)||fabsf(hdr[at*3]-baseline[at*3])>0.0001f)return 90;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[at]!=material[at] ||
+      fabsf(gpuHdr[at*3]-gpuBaseline[at*3])>0.0001f)return 91;
+#endif
+  }
+  scene.sourceStoneLight=0;
   /* A bright dithered G79 strip borders a one-column wall and a
    * black opening. Both filters must stop at the wall. */
   for(int y=0;y<39;y++)for(int x=0;x<224;x++){

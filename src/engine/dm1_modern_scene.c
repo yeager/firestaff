@@ -2208,6 +2208,7 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
                (i%(size_t)frame->width/(unsigned)sourceScale);
      int lightCeiling=ceiling>0.0f&&s->sourceSurfaceOwner[at]==3u;
      if(s->sourceSurfaceOwner[at]&&(s->sourceSurfaceLuminance||
+        (s->sourceStoneLight&&s->sourceSurfaceOwner[at]==1u)||
         s->sourceSurfaceOwner[at]==2u||lightCeiling)){
       uint8_t luminance=luma[at];
       if(s->sourceSmoothSurfaces){
@@ -2295,6 +2296,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  workspace->sourceFloorRelief=NULL;
  workspace->sourcePlaneLuminance=NULL;
  workspace->sourceCeilingLight=0;
+ workspace->sourceStoneLight=0;
  workspace->sourceFlaskStack=0;
  workspace->sourceWallLuminance=0;
  workspace->sourceWallTemporal=0;

@@ -50,6 +50,14 @@ Across the first four Hall views, the near ceiling varied by four
 levels instead of 122. The native walk and six controlled map 11
 light settings were checked on CPU and with OpenGL enabled.
 
+## Modern wall lighting
+
+[PC34 walls](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
+now use the same per-graphic lighting on both presentation paths.
+The 16-pose Hall walk verified the repeated near wall and removal
+of a second grid of mortar lines. Both 164-frame original-media
+checks passed, along with six controlled map 11 light settings.
+
 ## Shadows across Modern floor joints
 
 The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)

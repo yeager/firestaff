@@ -324,7 +324,7 @@ static const char fragment_shader[]=
  "uniform sampler2DArray spriteMaps;\n"
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
- "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive;\n"
+ "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
  "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask; uniform float sourceFloorRoughness;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
@@ -384,7 +384,7 @@ static const char fragment_shader[]=
  " if(owner!=0&&sourceDetailActive==1){\n"
  "  if(sourceSmoothSurfaces==1)surface.g=smoothSource(sourceSurfaceMap,sourceAt,owner,false).g;\n"
  "  sourceDetail=surface.g*(255.0/128.0);}\n"
- " if(owner!=0&&(sourceLuminanceActive==1||(owner==2&&sourceFloorRoughness>0.0)||(owner==3&&sourceCeilingReference>0.0))){\n"
+ " if(owner!=0&&(sourceLuminanceActive==1||(owner==1&&sourceStoneLight==1)||(owner==2&&sourceFloorRoughness>0.0)||(owner==3&&sourceCeilingReference>0.0))){\n"
  "  if(sourceSmoothSurfaces==1)surface=smoothSource(sourceSurfaceMap,sourceAt,owner,false);\n"
  "  if(owner==2&&sourceFloorRoughness>0.0){sourceFloor=true;joint=surface.r*255.0;floorSlope=(surface.ga*255.0-128.0)/127.0;}\n"
  "  sourceLuminance=surface.b;}\n"
@@ -2558,7 +2558,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
      packed[dst+3u]=relief[1];
     }
     if(!scene->sourceSurfaceLuminance&&scene->sourcePlaneLuminance&&
-       (packed[dst]&3u)>=2u)packed[dst+2u]=scene->sourcePlaneLuminance[at];
+       (scene->sourceStoneLight||(packed[dst]&3u)>=2u))packed[dst+2u]=scene->sourcePlaneLuminance[at];
    }
    int rows=136;
    if(scene->sourceSmoothSurfaces){
@@ -2667,6 +2667,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   uniform_integer(g,state->program,"stoneReliefMask",relief);
   uniform_integer(g,state->program,"stoneGrainMask",grain);
  }
+ uniform_integer(g,state->program,"sourceStoneLight",scene->sourceStoneLight);
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
  uniform_integer(g,state->program,"sourceWallLuminance",scene->sourceWallLuminance);

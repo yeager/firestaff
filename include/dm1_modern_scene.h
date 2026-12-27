@@ -144,6 +144,7 @@ typedef struct Dm1ModernScene {
     /* Optional final 224x136 PC34 wall/floor/ceiling owner page. */
     const uint8_t *sourceSurfaceOwner;
     unsigned int sourceSurfaceOwnerStride;
+    uint8_t sourceStoneLight; /* Current F0104/F0105 wall material luminance. */
     /* Optional native 224x136 RGBA wall-ornament page. Alpha marks source
      * ornament pixels; later dynamic geometry still depth-tests normally. */
     const uint8_t *sourceWallOrnamentsRgba;
@@ -210,7 +211,7 @@ typedef struct Dm1ModernScene {
     /* Optional packed 224x136 G78 tangent slopes and joint depth.
      * Three bytes per pixel, flat is (128,128,0). Valid only for the built-in source floor. */
     const uint8_t *sourceFloorRelief;
-    /* Optional owner-stride G78/G79 luminance when the full presenter
+    /* Optional owner-stride G78/G79 and wall light when the full presenter
      * calibrates other materials separately. */
     const uint8_t *sourcePlaneLuminance;
 } Dm1ModernScene;
@@ -225,6 +226,15 @@ static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
         floor->normal.rgba8 && floor->normal.rgba8==s->proceduralNormal[1] &&
         floor->roughnessMap.rgba8 &&
         floor->roughnessMap.rgba8==s->proceduralSurfaceRoughness[1];
+}
+
+static inline int dm1_modern_source_stone_active(const Dm1ModernScene *s)
+{
+    const Dm1ModernMaterial *m=&s->materials[0];
+    return dm1_modern_source_floor_active(s) && m->albedo.rgba8 &&
+        m->albedo.rgba8==s->proceduralAlbedo[0] &&
+        m->normal.rgba8==s->proceduralNormal[0] &&
+        m->roughnessMap.rgba8==s->proceduralSurfaceRoughness[0];
 }
 
 /* The built-in stone face is 0.88 sRGB, about 0.76 in linear light.

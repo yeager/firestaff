@@ -1600,6 +1600,10 @@ static int progressive_compose(const M11_GameViewState *view,
             creatures && floorSensor.side?ornaments:NULL,surface,stride,pigment,
             direction,camera.fieldOfViewRadians);
         scene.sourceFloorRelief=slopes;
+        if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
+           dm1_modern_source_stone_active(&scene))
+            scene.sourceStoneLight=M11_GameView_ApplyDm1ModernWallLight(
+                view,luminance,scene.sourceSurfaceOwner,sizeof(luminance),palette);
         if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA") &&
            !getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE"))
             dm1_modern_source_ceiling_light(&scene,luminance);

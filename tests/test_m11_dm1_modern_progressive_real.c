@@ -1426,16 +1426,32 @@ int main(void)
         static uint8_t first[224*136],planes[224*136],marks[224*136];
         view.world.party.mapIndex=view.world.newPartyMapIndex=0;
         view.world.party.mapX=1;view.world.party.direction=2;
-        int firstCeiling=0;
+        static uint8_t light[224*136];
+        int firstCeiling=0,firstWall=0;
+        if(!M11_Render_CopyIndexedPaletteRgb8(palette))goto done;
         for(int z=3;z<=6;z++){
             int width,height;
             unsigned sum[2]={0},count[2]={0};
             view.world.party.mapY=z;
-            if(z>3 && M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(planes)))goto done;
+            if(z>3 && (M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(planes)) ||
+                M11_GameView_ApplyDm1ModernWallLight(&view,light,owner,sizeof(light),palette)))goto done;
             M11_GameView_Draw(&view,indexed,320,200);
             if(!M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(planes)) ||
                !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))
                 goto done;
+            /* The current wall writer, never an arbitrary owner byte,
+             * must authenticate a sample. Leave all other surfaces alone. */
+            memset(light,7,sizeof(light));
+            if(owner[112]!=3u)goto done;
+            owner[112]=1;
+            if(M11_GameView_ApplyDm1ModernWallLight(&view,light,owner,sizeof(light),palette))
+                goto done;
+            owner[112]=3;
+            for(size_t i=0;i<sizeof(light);i++)if(light[i]!=7u)goto done;
+            if(!M11_GameView_ApplyDm1ModernWallLight(&view,light,owner,sizeof(light),palette))
+                goto done;
+            for(size_t i=0;i<sizeof(light);i++)
+                if(owner[i]!=1u&&light[i]!=7u)goto done;
             if(z==3)memcpy(first,planes,sizeof(first));
             for(int y=0;y<136;y++)for(int x=0;x<224;x++)
                 if(planes[y*224+x]!=first[y*224+(z%2?x:223-x)])goto done;
@@ -1449,6 +1465,41 @@ int main(void)
 #endif
             const uint8_t *canvas=M11_Render_GetPresentedRGBA(&width,&height);
             if(!canvas||width!=1280||height!=800)goto done;
+            /* F0104/F0105 left near wall repeats at y=3 and y=5.
+             * The two presenters formerly differed by seven levels. */
+            unsigned nearWall=0;
+            for(int y=44;y<88;y++)for(int x=0;x<16;x++){
+                int k=y*224+x;
+                if(owner[k]!=1 || light[k]<155 || light[k]>190)goto done;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    const uint8_t *p=canvas+(((y+33)*4+j)*1280+x*4+i)*4;
+                    nearWall+=p[0]+p[1]+p[2];
+                }
+            }
+            int nearMean=(int)(nearWall/(44*16*16*3));
+            printf("PC34 entrance wall y=%d near=%d tone=%u\n",z,nearMean,light[44*224]);
+            if(z==3)firstWall=nearMean;
+            if(z==5){
+                /* The distant front wall has its own darker PC34 tone.
+                 * The old second mortar grid gave a 15-level difference
+                 * between palette groups 18 and 28 beneath the PBR. */
+                unsigned group[2]={0},pixels[2]={0};
+                for(int y=50;y<68;y++)for(int x=65;x<145;x++){
+                    int k=y*224+x;
+                    if(owner[k]!=1 || light[k]+25u>=light[44*224])goto done;
+                    int c=indexed[(y+33)*320+x];
+                    if(c!=18&&c!=28)continue;
+                    for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                        const uint8_t *p=canvas+(((y+33)*4+j)*1280+x*4+i)*4;
+                        group[c==18]+=p[0]+p[1]+p[2];
+                    }
+                    pixels[c==18]++;
+                }
+                if(pixels[0]!=163||pixels[1]!=181)goto done;
+                int contrast=(int)(group[0]/(48*pixels[0]))-(int)(group[1]/(48*pixels[1]));
+                printf("PC34 entrance front wall tone=%u contrast=%d\n",light[60*224+112],contrast);
+                if(abs(nearMean-firstWall)>4 || abs(contrast)>8)goto done;
+            }
             for(int y=150;y<166;y++)for(int x=76;x<148;x++){
                 int k=(y-33)*224+x;
                 if(owner[k]!=2 || marks[k] || planes[k]!=indexed[y*320+x])goto done;

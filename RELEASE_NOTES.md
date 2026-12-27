@@ -49,6 +49,9 @@
 - Smooth the distant floor near the horizon in Modern DM1 and remove
   vertical streaks that appeared on CPU with a stationary camera.
 
+- Remove the extra grid of mortar lines on distant Modern DM1
+  walls and keep nearby stone lighting steadier while walking.
+
 - Keep the Modern DM1 ceiling from flashing between bright and dark
   stone on consecutive steps in the Hall of Champions.
 
