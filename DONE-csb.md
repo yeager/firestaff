@@ -13255,3 +13255,12 @@ GPU texture. Controlled F31E/J scenes matched CPU readback byte for byte
 and rejected a changed palette and missing output. This supplies the world
 texture for the standalone SDL compositor. Live presentation and context
 synchronization remain to be integrated.
+
+## CSB wall ornament world projection
+
+The standalone helper maps F31 C696/F0635 wall anchors onto front and side
+wall planes with source UV orientation and homogeneous interpolation.
+Extra lanes translate the nearest source slot. Synthetic and F31E/J tests
+passed 8,100 native-visible origin comparisons per edition. Native clipping
+is deliberately omitted. GPU wall clipping, occlusion and depth bias remain
+open.

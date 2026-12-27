@@ -4457,3 +4457,8 @@ presenter after the remaining content adapters are connected.
 
 Connect world-projected floor ornament quads to the GPU with homogeneous
 texture sampling, depth bias and wall occlusion. Verify natural scenes.
+
+## CSB wide wall ornament drawing
+
+Connect projected wall decals with wall clipping and depth bias. Verify
+source mirroring and special wall overlays in natural scenes.
