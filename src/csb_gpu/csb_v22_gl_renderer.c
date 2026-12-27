@@ -287,6 +287,7 @@ static const char scene_fragment_source[] =
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);"
     "return (albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl;}\n"
 #include "csb_v22_normal_filter_glsl.inc"
+#include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
 #include "csb_v22_horizontal_relief_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
@@ -349,7 +350,7 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     /* Wall source color is interpolated within its atlas rectangle.
      * The native coverage test above remains unfiltered. */
-    "if(i==2&&source_mask!=0)source=source_linear_tint(albedo_atlas,uv,r);"
+    "if(i>=2&&source_mask!=0)source=source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     "float layer=i<3?float(i):3.0;"
@@ -357,18 +358,9 @@ static const char scene_fragment_source[] =
     "if(i==2){p=vec2(p.y,1.0-p.x)+vec2(0.31,0.17);"
     "gx=vec2(gx.y,-gx.x);gy=vec2(gy.y,-gy.x);}"
     "vec3 stone=textureGrad(shared_color,vec3(p,layer),gx,gy).rgb;"
-    "vec3 weights=vec3(0.2126,0.7152,0.0722);"
-    "float source_luma=dot(source.rgb,weights);"
-    "vec3 tint=mix(vec3(1.0),source.rgb/max(source_luma,0.001),"
-    "smoothstep(0.01,0.08,source_luma));"
-    "float palette_weight=i<3?0.9:0.35;"
-    /* The source atlas is sRGB decoded by GL. Preserve its linear
-     * luminance after tint normalization. 0.344 is the approximate mean
-     * linear luminance of the 16 F31 row-zero registers. Cap the gain so
-     * bright registers retain the existing authored stone brightness. */
-    "albedo=mix(stone,dot(stone,weights)*tint,palette_weight)"
-    "*(i==2&&source_mask!=0?clamp(source_luma/0.32,0.3,1.2):"
-    "min(1.0,source_luma/0.344));"
+    /* The source palette controls the iron hue as well as masonry.
+     * Shared maps retain fine detail and a restrained material tint. */
+    "albedo=shared_material_tint(stone,source.rgb,i,source_mask);"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
     /* The original wall joints define the large-scale relief. The shared

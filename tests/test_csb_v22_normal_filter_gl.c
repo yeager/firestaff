@@ -10,9 +10,12 @@
 
 static const char fragment[] =
     "#version 330 core\n"
-    "uniform float r,l,footprint; uniform int use_mip,mode; uniform sampler2D details; out vec4 color;\n"
+    "uniform float r,l,footprint; uniform int use_mip,mode,layer,masked;"
+    "uniform vec3 stone,source; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
-    "void main(){if(mode!=0){vec3 n=ceiling_filtered_normal(normalize(vec3(0.6,0.0,0.8)),footprint);"
+#include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
+    "void main(){if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
+    "if(mode!=0){vec3 n=ceiling_filtered_normal(normalize(vec3(0.6,0.0,0.8)),footprint);"
     "color=vec4(n*0.5+0.5,1);return;}float n=use_mip!=0?filtered_normal_length(textureLod(details,vec2(0.5),1.0).rgb):l;"
     "color=vec4(filtered_roughness(r,n),n,0,1);}\n";
 static const char vertex[] =
@@ -129,7 +132,25 @@ int main(void)
                 goto cleanup;
         }
     }
-    puts("CSB normal filter GLSL: unit, shortened and bounded normals passed");
+    /* A neutral source iron palette should suppress the warm shared-map
+     * hue, while an unmasked material keeps its authored color. */
+    {
+        const float stone[3]={0.55f,0.28f,0.12f}, source[3]={0.2f,0.2f,0.2f};
+        unsigned char pixels[2][4]={{0}};
+        glUniform1i(glGetUniformLocation(program,"mode"),2);
+        glUniform1i(glGetUniformLocation(program,"layer"),3);
+        glUniform3fv(glGetUniformLocation(program,"stone"),1,stone);
+        glUniform3fv(glGetUniformLocation(program,"source"),1,source);
+        for (int masked=0;masked<2;++masked) {
+            glUniform1i(glGetUniformLocation(program,"masked"),masked);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixels[masked]);
+        }
+        if (glGetError()!=GL_NO_ERROR ||
+            pixels[1][0]-pixels[1][2]>=pixels[0][0]-pixels[0][2] ||
+            pixels[1][0]-pixels[1][2]>12) goto cleanup;
+    }
+    puts("CSB normal filter and source material tint GLSL passed");
     result=0;
 cleanup:
     if (context) {

@@ -1,3 +1,15 @@
+## CSB Modern iron palette
+
+Source door surfaces now use the source palette to tint shared PBR
+detail with the same weighting as masonry. Door color is interpolated
+inside the source atlas rectangle. Unmasked materials retain their
+previous weighting and source alpha still controls cutouts.
+
+The production GLSL test verified that neutral source iron suppresses
+the warm shared-map hue. F31E/J wide GPU tests and the (17,6) east
+source-pose renders passed. The visual review showed less brown iron.
+Material appearance under other lighting remains open.
+
 ## CSB F31 natural door capture
 
 The native viewport probe now exports dungeon color slots consistently.
