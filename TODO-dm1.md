@@ -7,8 +7,10 @@ surface and volume shadows.
 
 ## PC34 Vexirk groups
 
-Verify per-member direction, casting and overlap for the map 8 pair
-0x1049. The single-member 0x103b and 0x104a controls are covered.
+Verify clipped lateral C696 rectangles for the map 8 pair 0x1049,
+including D1R from (4,8,N) before the group moves. The centred tests
+cover zero positional offsets. Check offset poses, mixed actors and
+D3 presentation before extending those guards.
 
 ## Normal-resource campaign continuation
 

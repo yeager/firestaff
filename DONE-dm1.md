@@ -1,3 +1,11 @@
+## PC34 map 8 Vexirk pair
+
+[Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)
+verified independent turns, reflected casts and rear-to-front overlap
+for 0x1049 in seven centred CPU and GL views. The east-facing caster
+covered 728 pixels of the other member. Both single-Vexirk controls
+passed.
+
 ## Modern GL temporal resolve
 
 [Fixed-scale PC34 checks](docs/dm1/modern_display_scaling.md#fixed-scale-temporal-resolve-on-radeonsi)

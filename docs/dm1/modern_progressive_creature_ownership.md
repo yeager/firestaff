@@ -127,5 +127,43 @@ Both full and progressive presentation restore the static background
 beneath the original spell trails. Missing wall or floor light there
 previously left dark square flecks after the mesh replaced the sprite.
 
-These tests use untouched creature records and native idle updates.
-They do not traverse a campaign to map 8 or verify the paired 0x1049.
+### Map 8 pair 0x1049
+
+The two Vexirks start at (5,7) with ACTIVE cells 0x01. The first
+occupies the northeast quarter and the second the northwest. ReDMCSB
+DUNVIEW.C F0115 lines 4826–4830, 5222–5242, 5299 and 5616–5627 and
+GROUP.C F0176 lines 69–105 select the member *in each cell*. Centre
+calls at lines 6813, 7356 and 7925 consume 0x3421 low nibble first,
+visiting view cells 0, 1, 3 and 2. C14 uses set 0 of PC34 C696.
+Its D1C anchors (zones 3240–3243) are (83,106), (141,106), (148,119)
+and (76,119). D2C and D3C start at zones 3225 and 3200.
+
+Each draw uses that member's two packed direction bits and aspect.
+The compatibility direction field sometimes holds only the first
+member's two bits. Both meshes use quarter-cell depth relative to
+the square centre. With both members authenticated, the 3D depth
+test resolves their overlap. The original sprite mask would otherwise
+cut the nearer robe's old outline into the farther mesh.
+
+The original-media test recruits Tiggy through the mirror and controls
+party entry. Native idle updates supply all positive poses. No campaign
+walk or emulator comparison is implied. The indexed Original and Modern
+viewports agree in these cases. The tests reconstruct the final writer
+page from the projected opaque samples and check each visible colour.
+
+| Camera | Tick | Graphics in draw order | Earlier pixels covered |
+| --- | --- | --- | --- |
+| (5,6,S) | 3 | G630 mirrored, G630 | 0 |
+| (5,6,S) | 7 | G627, G630 | 0 |
+| (4,7,E) | 1 | G628 mirrored, G628 mirrored | 404 |
+| (4,7,E) | 2 | G627, G628 mirrored | 482 |
+| (4,7,E) | 5 | G627, G630 | 728 |
+| (4,8,N) | 2 | G629, G628 mirrored (member 1 first) | 0 |
+| (5,5,S) | 1 | G847, G847 | 0 |
+
+The D1 views use the full host presenter. D2 south uses progressive
+composition and rejects changed direction, aspect, invalid cells or
+a missing active slot after the source draw. The GL callback verifies
+both poses, quarter-cell depths, restored backgrounds and masks.
+This scope excludes clipped lateral squares, nonzero positional aspect
+offsets and groups sharing the view with other creatures.

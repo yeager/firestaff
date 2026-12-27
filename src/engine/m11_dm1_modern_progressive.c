@@ -1061,6 +1061,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     }
     if(view->world.creatureAICount<0 ||
        view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
+    unsigned vexirkMembers=0;
     for(unsigned ordinal=0;ordinal<count;ordinal++){
         M11_Dm1CreatureHostPresentationReceipt draw;
         unsigned width=0,height=0,index,directions;
@@ -1209,6 +1210,20 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
+        M11_Dm1VexirkMember member;
+        int vexirkPair=draw.creatureType==14?
+            m11_dm1_pc34_vexirk_draw(view,&draw,(int)ordinal,&member):0;
+        if(vexirkPair<0 || (vexirkPair && (count!=2 || !visible)))goto fail;
+        if(vexirkPair){
+            vexirkMembers++;
+            /* The first robe can disappear behind the second one. Every
+             * opaque sample must belong to this draw or the later member. */
+            for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
+                if(!arena[used+(y*width+x)*4u+3u])continue;
+                unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
+                if(writers[i]<=ordinal || writers[i]>count)goto fail;
+            }
+        }
         if(single && singleFacing<0)goto fail;
         if(pairFirst){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
@@ -1252,6 +1267,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         float depth=(float)forward;
         /* F0115 selects the two back C3200 slots, then the front one. */
         if(trio->floorMarks)depth+=ordinal<2?0.25f:-0.25f;
+        if(vexirkPair)depth+=member.cell<2?0.25f:-0.25f;
         /* F0128 draws the lateral square before the centre. Project
          * its original rectangle at the diagonal square's distance so
          * its legs stay behind the centre face in both views. */
@@ -1299,9 +1315,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        if(single && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
+        if((single || vexirkPair) && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-        int meshFacing=single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
+        int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(floorSensor->mummyRear || floorSensor->mummyWall){
@@ -1394,7 +1410,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
         /* For the pair the checked F0115 selection already resolved
          * side/back precedence and the owning ACTIVE aspect. */
-        if(single && draw.creatureType==14)
+        if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
         else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
@@ -1425,6 +1441,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;
     }
+    if(vexirkMembers && vexirkMembers!=2)goto fail;
     return (int)meshes;
 fail:
     scene->primitiveCount=0;

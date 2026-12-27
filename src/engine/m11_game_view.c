@@ -76656,7 +76656,15 @@ static int m11_draw_creature_sprite_source_anchored(
         return 0;
     }
     const struct CreatureAIState_Compat *active = NULL;
-    if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
+    M11_Dm1VexirkMember pair;
+    int pairMember = creatureType == 14 && m11_dm1_pc34_floor_layout_active(state) &&
+        m11_dm1_pc34_vexirk_member(state,groupThing,sourceMapIndex,sourceMapX,sourceMapY,
+                                   placement->source_depth_index,creatureOrdinal,&pair) > 0;
+    if (pairMember) {
+        creatureOrdinal = pair.member;
+        creatureDir = pair.facing;
+        useAttackPose = pair.attacking;
+    } else if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
         m11_dm1_pc34_floor_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
@@ -76676,7 +76684,8 @@ static int m11_draw_creature_sprite_source_anchored(
                                                  creatureDir,
                                                  state->world.party.direction,
                                                  useAttackPose, &useMirror);
-        if (active) {
+        if (pairMember) useMirror = pair.mirror;
+        else if (active) {
             useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
         }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
@@ -76705,8 +76714,8 @@ static int m11_draw_creature_sprite_source_anchored(
         slot->width == 0 || slot->height == 0) {
         return 0;
     }
-    drawX = M11_VIEWPORT_X + placement->source_anchor_x - (int)slot->width / 2;
-    drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
+    drawX = M11_VIEWPORT_X + (pairMember ? pair.x : placement->source_anchor_x) - (int)slot->width / 2;
+    drawY = M11_VIEWPORT_Y + (pairMember ? pair.y : placement->source_anchor_y) - (int)slot->height;
     if (drawX < M11_VIEWPORT_X || drawY < M11_VIEWPORT_Y ||
         drawX + (int)slot->width > M11_VIEWPORT_X + M11_VIEWPORT_W ||
         drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H) {

@@ -2539,7 +2539,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     unsigned sourceCreatureCount = 0;
     uint64_t sourceCreatureBound = 0;
     int sourceCreatureReceipts = 0;
-    int singleVexirk = 0;
+    unsigned verifiedVexirks = 0;
     unsigned sourceProjectileCount = 0;
     int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
@@ -3831,6 +3831,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         (float)((x - view->world.party.mapX) * stepX[facing] +
                                 (z - view->world.party.mapY) * stepZ[facing]);
                     if (trio.floorMarks) sourceDepth += slot < 2 ? 0.25f : -0.25f;
+                    M11_Dm1VexirkMember member;
+                    int vexirkPair = draw->creatureType == 14 ?
+                        m11_dm1_pc34_vexirk_draw(view, draw, match, &member) : 0;
+                    if (vexirkPair < 0 || (vexirkPair && sourceCreatureCount != 2)) return 0;
+                    if (vexirkPair) sourceDepth += member.cell < 2 ? 0.25f : -0.25f;
                     Dm1ModernCamera sourceCamera = {0};
                     Dm1ModernTexture sourceTexture = {
                         sourceCreatureArena + sourceCreatureOffsets[match],
@@ -3883,9 +3888,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         const struct CreatureAIState_Compat *single =
                             (draw->creatureType == 21 || draw->creatureType == 14) ?
                             m11_dm1_pc34_single_active(view, thing, mapIndex, x, z) : NULL;
-                        if (single && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
+                        if ((single || vexirkPair) && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
-                        int meshFacing = single ? m11_dm1_pc34_single_facing(single, draw, facing) :
+                        int meshFacing = vexirkPair ? member.facing : single ? m11_dm1_pc34_single_facing(single, draw, facing) :
                             dm1_modern_creature_draw_facing(draw->creatureType, trio.floorMarks ? trio.facing :
                                 (int)((directions >> (slot * 2)) & 3u), facing,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
@@ -3911,8 +3916,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 break;
                             }
                         }
-                        if (single && draw->creatureType == 14) {
-                            singleVexirk = sourceCreatureCount == 1;
+                        if ((single || vexirkPair) && draw->creatureType == 14) {
+                            if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);
                         }
                         primitive.creatureDrawSequence = draw->drawSequence;
@@ -4050,7 +4055,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         uint64_t expected = sourceCreatureCount == 64u ? UINT64_MAX :
             sourceCreatureCount == 0u ? 0u :
             (UINT64_C(1) << sourceCreatureCount) - UINT64_C(1);
-        if (sourceCreatureBound != expected) return 0;
+        if (sourceCreatureBound != expected ||
+            (verifiedVexirks && verifiedVexirks != sourceCreatureCount)) return 0;
     }
     if (sourceFloorReceipts) {
         uint64_t expected = sourceFloorCount == 0u ? 0u :
@@ -4428,7 +4434,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
              * robe. Restore the verified actor's original surface, as
              * for the authenticated trio, before filtering wall light. */
             if (M11_GameView_CopyDm1ModernPlanes(view,indices,marks,sizeof(indices)) &&
-                (!(trio.floorMarks || singleVexirk) ||
+                (!(trio.floorMarks || verifiedVexirks) ||
                  M11_GameView_RestoreDm1ModernCreatureBackground(
                     view,sourceCreatureBound,0,sourceStaticOwnership,indices,sizeof(indices))) &&
                 dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment) &&
@@ -4543,6 +4549,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (!p->creatureDrawSequence) return 0;
         for (unsigned j = 0; j < sourceCreatureCount; ++j) {
             const M11_Dm1CreatureHostPresentationReceipt *d = &sourceCreatureDraws[j];
+            /* Both C14 members have an authenticated quarter-cell
+             * depth. Let the nearer mesh hide the far one, without
+             * carving its old indexed silhouette out of the robe. */
+            if (verifiedVexirks == 2 && p->sourceCreatureMesh)
+                continue;
             dm1_modern_source_occlude(mask, p->creatureDrawSequence,
                 d->drawSequence, d->destinationX, d->destinationY,
                 d->destinationW, d->destinationH,
