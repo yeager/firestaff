@@ -16,11 +16,15 @@ int main(void)
     DM2_V1_EngageCommandReceipt receipt;
     uint8_t before, after;
     int ok = 0;
+    FILE *media;
 
 #define REQUIRE(condition, message) do { \
     if (!(condition)) { fputs("FAIL: " message "\n", stderr); goto cleanup; } \
 } while (0)
     if (!archive || !save) return 77;
+    media = fopen(archive, "rb");
+    if (!media) return 77;
+    fclose(media);
     memset(&launch, 0, sizeof(launch));
     memset(&request, 0, sizeof(request));
     REQUIRE(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile,
