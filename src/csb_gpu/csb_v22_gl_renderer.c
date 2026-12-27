@@ -684,10 +684,11 @@ static const char display_fragment_source[] =
      * texel boundaries across GL contexts. */
     "radius=floor(radius*16.0+0.5)/16.0;"
     "if(radius>0.75){vec2 px=1.0/display_extent;"
-    "vec2 taps[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),"
-    "vec2(0.5,0.5),vec2(-0.5,0.5),vec2(0.5,-0.5),vec2(-0.5,-0.5));"
     "vec3 sum=radiance*2.0;float weight=2.0;"
-    "for(int k=0;k<8;k++){vec2 p=sample_uv+taps[k]*px*radius;"
+    "int taps=radius>4.0?16:8;"
+    "for(int k=0;k<16;k++){if(k>=taps)break;"
+    "int index=taps==8&&k>=4?k+8:k;"
+    "vec2 p=sample_uv+post_bokeh_offset(index)*px*radius;"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
     /* Resolve exact texel-edge ties consistently. */
     "float sd=texture(scene_depth,p+px*0.001).r;"

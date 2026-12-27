@@ -1,3 +1,8 @@
+## CSB Modern aperture review
+
+Inspect bright out-of-focus objects and depth boundaries in natural scenes.
+The disk is a bounded approximation and does not model lens aberrations.
+
 ## CSB F0266 occupied-cell follow-up
 
 Verify natural noncentered encounters and lethal outcomes. Mixed and

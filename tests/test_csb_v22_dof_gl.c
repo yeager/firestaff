@@ -11,10 +11,11 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
-    "uniform int post_test;uniform vec2 extent,velocity;\n"
+    "uniform int post_test,sample_index;uniform vec2 extent,velocity;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
 #include "../src/csb_gpu/csb_v22_post_glsl.inc"
-    "void main(){if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
+    "void main(){if(post_test==2){color=vec4(post_bokeh_offset(sample_index),0,1);return;}"
+    "if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
     "color=vec4(v,post_dof_limit(extent.y),1.0);return;}"
     "float d=dof_distance(depth,projection_z);"
     "float f=dof_distance(focus,projection_z);"
@@ -96,6 +97,26 @@ int main(void)
                 fabsf(pixel[1]-y*factor)>1e-6f ||
                 fabsf(pixel[2]-24*scale)>1e-5f) {
                 fprintf(stderr,"Post scale case %u failed\n",i);
+                goto cleanup;
+            }
+        }
+        {
+            float sx=0,sy=0,r2=0,xx=0,yy=0;
+            glUniform1i(glGetUniformLocation(program,"post_test"),2);
+            for (int i=0;i<16;++i) {
+                float pixel[4]={0};
+                glUniform1i(glGetUniformLocation(program,"sample_index"),i);
+                glDrawArrays(GL_TRIANGLES,0,3);
+                glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+                float r=pixel[0]*pixel[0]+pixel[1]*pixel[1];
+                if (glGetError()!=GL_NO_ERROR || !isfinite(r) || r>1.0f)
+                    goto cleanup;
+                sx+=pixel[0]; sy+=pixel[1]; r2+=r;
+                xx+=pixel[0]*pixel[0]; yy+=pixel[1]*pixel[1];
+            }
+            if (fabsf(sx)>1e-5f || fabsf(sy)>1e-5f ||
+                fabsf(r2-8)>1e-4f || fabsf(xx-yy)>1.0f) {
+                fprintf(stderr,"Unbalanced bokeh disk\n");
                 goto cleanup;
             }
         }

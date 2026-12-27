@@ -1,3 +1,11 @@
+## CSB Modern aperture sampling
+
+Depth of field now samples a balanced disk rather than a square pattern.
+The shader uses eight taps for small radii and sixteen above four display
+pixels. GPU checks verify the full disk stays within the aperture and has
+a centered, balanced second moment. F31E/J wide GPU tests passed on
+default and software GL. Natural bokeh appearance still needs review.
+
 ## CSB Modern post scale with dynamic resolution
 
 Post-processing now measures blur and DOF in display pixels even when the

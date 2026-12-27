@@ -7,3 +7,15 @@
 "vec2 pixels=velocity*extent;float magnitude=length(pixels);"
 "float limit=8.0*post_pixel_scale(extent.y);"
 "return velocity*min(1.0,limit/max(magnitude,1e-6));}\n"
+/* Opposite and orthogonal pairs balance the aperture in both axes.
+ * Precomputed offsets avoid per-fragment trigonometry. */
+"vec2 post_bokeh_offset(int i){const vec2 disk[16]=vec2[16]("
+"vec2(0.35355339,0.00000000),vec2(-0.35355339,-0.00000000),"
+"vec2(-0.00000000,0.35355339),vec2(0.00000000,-0.35355339),"
+"vec2(-0.45154438,0.41365164),vec2(0.45154438,-0.41365164),"
+"vec2(-0.41365164,-0.45154438),vec2(0.41365164,0.45154438),"
+"vec2(0.06911610,-0.78754236),vec2(-0.06911610,0.78754236),"
+"vec2(0.78754236,0.06911610),vec2(-0.78754236,-0.06911610),"
+"vec2(0.56914244,0.74234553),vec2(-0.56914244,-0.74234553),"
+"vec2(-0.74234553,0.56914244),vec2(0.74234553,-0.56914244));"
+"return disk[i];}\n"
