@@ -5214,3 +5214,17 @@ with freshly compiled M11 and test objects and reused local libraries.
 It covers portrait switching, inventory transfer/restore and the
 available retail art. Some media and an edible hand candidate were
 unavailable. This incremental run is not a full clean build.
+
+## Empty-hand EQUIP and natural command fields
+
+The PC hand menu now resolves source hero-class commands for an empty
+hand. EQUIP transfers the selected pouch/scabbard possession using
+source slot priority and removal/equip bonuses. The transaction rolls
+back on unsupported bonus or weight ownership. Occupied destinations
+and unowned light effects remain closed.
+
+Retail DOS CMDSTR scans found 32 EQUIP and 24 CONSUME rows without
+field 9. Missing source-zero fields are now accepted for these commands.
+Seeded DOS tests exercise both actual compacted menus and hand transfers.
+A naturally encountered selection and light-bearing equipment remain
+unverified.

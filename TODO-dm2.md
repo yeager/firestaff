@@ -6111,3 +6111,10 @@ replay test does not establish full viewport parity.
 
 Run a clean full-tree DOS M11 regression and verify unavailable platform
 media and poisoned-status overlap when suitable fixtures are present.
+
+## Remaining EQUIP coverage
+
+Bind deferred light ownership for light-bearing equipment and verify
+natural empty-hand menu selection in an original DOS session. The
+bounded EQUIP path rejects occupied destinations and unsupported light
+effects.

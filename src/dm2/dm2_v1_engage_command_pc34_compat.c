@@ -304,10 +304,11 @@ int dm2_v1_engage_command(
         break;
 
     case 16: /* EQUIP — skengage.cpp:426-439 */
-        receipt->equipped = 1;
         if (request->equip_cb) {
-            request->equip_cb(request->equip_ctx,
-                              request->hero_index, request->hand);
+            int result = request->equip_cb(request->equip_ctx,
+                                           request->hero_index, request->hand);
+            if (result < 0) receipt->fail_closed = 1;
+            else receipt->equipped = result > 0;
         } else {
             receipt->fail_closed = 1;
         }

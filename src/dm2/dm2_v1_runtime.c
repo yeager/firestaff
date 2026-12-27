@@ -35662,6 +35662,54 @@ static int dm2_runtime_consume_weight(DM2_V1_RuntimeState *rt,
     return 1;
 }
 
+/* SKULLWIN/c_engage.cpp case 16. The retail command belongs to an
+ * empty hand. Move the first pouch/scabbard possession into that hand,
+ * applying source removal/equip bonuses in order. */
+static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
+{
+    DM2_V1_RuntimeState *rt = ctx;
+    DM2_V1_Hero *hero, before;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_SkprojectPossessionSlotReceipt selected;
+    DM2_V1_ProcessItemBonusReceipt bonus;
+    int16_t slot;
+    uint16_t item;
+    if (!rt || !rt->boot || !rt->source_party_valid ||
+        !rt->session_snapshot_valid || !rt->record_pools_valid ||
+        !rt->record_pools.valid || hero_index < 0 ||
+        hero_index >= rt->source_party.heros_in_party || hand < 0 || hand > 1 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot))) return -1;
+    hero = &rt->source_party.hero[hero_index];
+    if (hero->curHP <= 0 || (uint16_t)hero->item[hand] != 0xffffu) return -1;
+    slot = dm2_v1_skproject_find_pouch_or_scabbard_possession_pos(
+        (const uint16_t *)hero->item, (uint8_t)hand, &selected);
+    if (!selected.valid) return -1;
+    if (slot < 0) return 0;
+    item = (uint16_t)hero->item[slot];
+    if (item == 0xffffu || item == 0xfffeu ||
+        !dm2_v1_record_pool_address(&rt->record_pools, item)) return -1;
+    before = *hero;
+    hero->item[slot] = -1;
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            hero, (int16_t)hero_index, item, slot, -1,
+            &rt->record_pools, loader, &bonus)) goto rollback;
+    item &= 0x3fffu;
+    hero->item[hand] = (int16_t)item;
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            hero, (int16_t)hero_index, item, (int16_t)hand, 1,
+            &rt->record_pools, loader, &bonus) ||
+        !dm2_runtime_consume_weight(rt, hero, loader)) goto rollback;
+    rt->champion_inventory_objects[hero_index][slot] = 0xffffu;
+    rt->champion_inventory_objects[hero_index][hand] = item;
+    dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
+                                             hero_index, hero);
+    return 1;
+
+rollback:
+    *hero = before;
+    return -1;
+}
+
 /* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT immediate potion effects. The source
  * deallocates the potion and allocates an empty DB8 flask in its slot.
  * Keep the pool transaction private until allocation and weight succeed. */
@@ -35818,6 +35866,45 @@ static int dm2_runtime_engage_consume(void *ctx, int hero_index,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_clear_hand_cooldown(int index, int hand)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party || hand < 0 || hand > 1)
+        return 0;
+    rt->source_party.hero[index].handcooldown[hand] = 0;
+    return 1;
+}
+
+int dm2_v1_runtime_test_hand_menu_slot(int hero_index, int hand, int wanted)
+{
+    DM2_V1_HandActionEntry actions[DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS];
+    size_t count = 0;
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_AssetLoader *loader;
+    uint8_t cls1, cls2;
+    uint16_t item;
+    DM2_V1_SkprojectQueryCls1Receipt r1;
+    DM2_V1_SkprojectQueryCls2Receipt r2;
+    if (!rt->boot || !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !dm2_runtime_collect_hand_actions(rt, hero_index, hand, actions, &count))
+        return -1;
+    item = (uint16_t)rt->source_party.hero[hero_index].item[hand];
+    if (item == 0xffffu) {
+        cls1 = DM2_V1_ITEM_HAND_ACTIVABLE_HERO_CLS1;
+        cls2 = (uint8_t)rt->source_party.hero[hero_index].herotype;
+    } else if (!dm2_v1_skproject_query_cls1_from_record_ex(
+                   item, &rt->record_pools, &cls1, &r1) ||
+               !dm2_v1_skproject_query_cls2_from_record(
+                   item, &rt->record_pools, &cls2, &r2)) return -1;
+    for (size_t i = 0; i < count; ++i) {
+        int16_t action = 0;
+        if (dm2_runtime_query_cmd_field(loader, cls1, cls2,
+                actions[i].cmd, 2, &action) && action == wanted) return (int)i;
+    }
+    return -1;
+}
+
 int dm2_v1_runtime_test_seed_consume_heal(int index)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36056,6 +36143,10 @@ int dm2_v1_runtime_engage_command(
         light_before = rt->source_light_level;
     }
 
+    if (patched.cmd.action_id == 17) {
+        patched.equip_cb = dm2_runtime_engage_equip;
+        patched.equip_ctx = rt;
+    }
     if (patched.cmd.action_id == 16) {
         patched.consume_cb = dm2_runtime_engage_consume;
         patched.consume_ctx = rt;
@@ -36190,8 +36281,12 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         return 0;
     }
     item = (uint16_t)hero->item[rt->source_party.curactmode];
-    if (item == 0xffffu ||
-        !dm2_v1_skproject_query_cls1_from_record_ex(
+    if (item == 0xffffu) {
+        /* IS_ITEM_HAND_ACTIVABLE uses the hero GDAT class for an empty
+         * action hand. Retail EQUIP (CMDSTR 17) is defined there. */
+        cls1 = DM2_V1_ITEM_HAND_ACTIVABLE_HERO_CLS1;
+        cls2 = (uint8_t)hero->herotype;
+    } else if (!dm2_v1_skproject_query_cls1_from_record_ex(
             item, &rt->record_pools, &cls1, &cls1_receipt) ||
         !dm2_v1_skproject_query_cls2_from_record(
             item, &rt->record_pools, &cls2, &cls2_receipt)) {
@@ -36244,10 +36339,11 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* Retail speed commands may omit WHERE and damage type. Source queries
      * return zero for absent CMDSTR fields (c_querydb.cpp:344-361). */
     where = 0;
-    if ((!is_wield_action &&
+    if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+        (!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 9 &&
-           request.cmd.action_id != 10 && request.cmd.action_id != 11 && request.cmd.action_id != 16 &&
+           request.cmd.action_id != 10 && request.cmd.action_id != 11 && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
            request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
@@ -36259,7 +36355,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 9 &&
          request.cmd.action_id != 10 && /* STEP_FORWARD, source case 9 */
          request.cmd.action_id != 11 && /* MANA_GAIN, source case 10 */
-         request.cmd.action_id != 16 && /* CONSUME, source case 15 */
+         request.cmd.action_id != 16 && request.cmd.action_id != 17 && /* CONSUME, source case 15 */
          request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
           * PROCEED_LIGHT. The runtime adapter binds the light transaction
@@ -36270,26 +36366,31 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != (DM2_ENGAGE_SET_MINION_DEST + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_RELEASE_MINION + 1) &&
          (!is_create_minion_action && !is_minion_missile_action)) ||
-        !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0,
-                                     &request.cmd.skill_type) ||
-        !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 3,
-                                     &request.cmd.power_base) ||
-        !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 4,
-                                     &request.cmd.power_random) ||
+        (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0,
+                                     &request.cmd.skill_type) &&
+         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+        (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 3,
+                                     &request.cmd.power_base) &&
+         request.cmd.action_id != 16 && request.cmd.action_id != 17) ||
+        (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 4,
+                                     &request.cmd.power_random) &&
+         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
-         request.cmd.action_id != 10 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 10 && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 36) ||
-        !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
-                                     &request.cmd.defense_class) ||
-        !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
-                                     &request.cmd.skill_exp) ||
+        (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
+                                     &request.cmd.defense_class) &&
+         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+        (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
+                                     &request.cmd.skill_exp) &&
+         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
          request.cmd.action_id != 9 && request.cmd.action_id != 10 &&
-         request.cmd.action_id != 11 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 11 && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
@@ -36476,7 +36577,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          * dispatch cannot be accepted by the runtime route. */
         /* Food has already been deallocated and removed from the hand.
          * Do not pass its freed record to the live-item charge owner. */
-        if (consume_charge && !(request.cmd.action_id == 16 &&
+        if (consume_charge && item != 0xffffu &&
+            !(request.cmd.action_id == 16 &&
                                 receipt->consumed &&
                                 ((uint16_t)hero->item[hand] == 0xffffu ||
                                  dm2_v1_record_handle_pool((int16_t)item) == 8))) {
@@ -36560,6 +36662,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     if (!repeated && (request.cmd.action_id == 5 ||
                       request.cmd.action_id == 10 ||
                       request.cmd.action_id == 11 ||
+                      request.cmd.action_id == 16 ||
+                      request.cmd.action_id == 17 ||
                       request.cmd.action_id == 36) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
         if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,

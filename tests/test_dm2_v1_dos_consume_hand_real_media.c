@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
+extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 extern int dm2_v1_runtime_test_seed_consume_heal(int);
 extern int dm2_v1_runtime_test_open_consume_chest(int, int);
 extern int dm2_v1_runtime_test_consume_weight(int, int);
@@ -200,6 +202,53 @@ int main(void)
         REQUIRE(after.weight == before.weight);
         REQUIRE(dm2_v1_runtime_close_open_chest());
     }
+    /* Retail EQUIP belongs to an empty hero hand. Exercise the real
+     * compacted CMDSTR menu and both source possession priorities. */
+    {
+        uint16_t flask;
+        REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
+        flask = (uint16_t)before.item[0];
+        REQUIRE(flask != 0xffffu && flask != water_item);
+        for (int i = 0; i < DM2_NUM_ITEMS; ++i)
+            REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, (uint8_t)i, 0xffffu) == 0);
+        for (int hand = 0; hand < 2; ++hand) {
+            int primary = hand ? 12 : 11;
+            int secondary = hand ? 7 : 6;
+            int menu;
+            REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, (uint8_t)hand, 0xffffu) == 0);
+            REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, (uint8_t)primary, water_item) == 0);
+            REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, (uint8_t)secondary, flask) == 0);
+            REQUIRE(dm2_v1_runtime_activate_action_hand(0, hand));
+            menu = dm2_v1_runtime_test_hand_menu_slot(0, hand, 17);
+            REQUIRE(menu >= 0);
+            REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+            REQUIRE(receipt.equipped && !receipt.fail_closed);
+            REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &after));
+            REQUIRE((uint16_t)after.item[hand] == (water_item & 0x3fffu) &&
+                    after.item[primary] == -1 && (uint16_t)after.item[secondary] == flask);
+            REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, (uint8_t)hand, 0xffffu) == 0);
+            REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, (uint8_t)secondary, 0xffffu) == 0);
+        }
+        request.cmd.action_id = 17;
+        request.item_handle = -1;
+        request.hand = 0;
+        REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt) &&
+                !receipt.equipped && !receipt.fail_closed);
+    }
+    /* The retail CONSUME row omits CMDSTR fields 0, 3..5, 7 and 9.
+     * Execute the real hand menu, including its zero-XP epilogue. */
+    {
+        int menu;
+        REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, water_item) == 0);
+        REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+        REQUIRE(dm2_v1_runtime_activate_action_hand(0, 0));
+        menu = dm2_v1_runtime_test_hand_menu_slot(0, 0, 16);
+        REQUIRE(menu >= 0);
+        REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+        REQUIRE(receipt.consumed && !receipt.fail_closed &&
+                receipt.skill_exp_gained == 0);
+    }
+
     result = 0;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);

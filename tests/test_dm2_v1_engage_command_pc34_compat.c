@@ -562,6 +562,31 @@ static void test_consume_with_callback(void)
     printf("  PASS: consume_with_callback\n");
 }
 
+static int mock_equip_result(void *ctx, int hero, int hand)
+{
+    assert(hero == 2 && hand == 1);
+    return *(int *)ctx;
+}
+
+static void test_equip_callback_results(void)
+{
+    DM2_V1_EngageCommandReceipt receipt;
+    DM2_V1_EngageCommandRequest req = make_request(17);
+    int result = 1;
+    req.hero_index = 2;
+    req.hand = 1;
+    req.equip_cb = mock_equip_result;
+    req.equip_ctx = &result;
+    assert(dm2_v1_engage_command(&req, &receipt) && receipt.equipped);
+    result = 0;
+    assert(dm2_v1_engage_command(&req, &receipt) &&
+           !receipt.equipped && !receipt.fail_closed);
+    result = -1;
+    assert(!dm2_v1_engage_command(&req, &receipt) &&
+           receipt.fail_closed && !receipt.equipped &&
+           !receipt.stamina_cost && !receipt.skill_exp_gained);
+}
+
 static int g_cloud_created;
 
 static int mock_create_cloud(void *ctx, int16_t type, int16_t power,
@@ -737,6 +762,7 @@ int main(void)
     test_cast_missile_with_callback();
     test_attack_with_timer_callback();
     test_consume_with_callback();
+    test_equip_callback_results();
     test_cloud_with_callback();
     test_step_forward_with_callback();
     test_throw_action_with_callback();
