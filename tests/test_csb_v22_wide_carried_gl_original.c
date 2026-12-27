@@ -173,7 +173,7 @@ int main(int argc, char **argv)
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     write16(dungeon.raw_data+record+14,9);
     /* F0115 resolves a carried weapon's direction through the queued
-     * C48/C49 event. Check all headings and both arrow aspects. */
+     * C48/C49 event. Check all headings for arrows, darts and throwing stars. */
     write16(dungeon.raw_data+record+2,5u<<10);
     write16(dungeon.raw_data+record+6,0);
     runtime->timeline_queue.eventCount=1;
@@ -184,7 +184,9 @@ int main(int argc, char **argv)
     event->type=DM1_EVENT_MOVE_PROJECTILE;
     event->b_mapX=0; event->b_mapY=(uint8_t)(14u<<2);
     event->c_cell=(uint8_t)((x&31)|(((y-2)&7)<<5));
-    for (int subtype=27;subtype<=28;++subtype) {
+    const unsigned weapon_types[]={27,28,31,32};
+    for (size_t t=0;t<sizeof(weapon_types)/sizeof(weapon_types[0]);++t) {
+        unsigned subtype=weapon_types[t];
         write16(dungeon.raw_data+record+18,(unsigned)subtype);
         for (unsigned direction=0;direction<4;++direction) {
             event->c_effect=(uint8_t)((((y-2)>>3)&3)|(direction<<2));
@@ -205,7 +207,7 @@ int main(int argc, char **argv)
     event->type=0; /* stale direction must fail closed */
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
-    printf("F31%s C14 arrow headings: both aspects, CPU/shared equal\n",argv[4]);
+    printf("F31%s C14 arrow/dart/star headings: CPU/shared equal\n",argv[4]);
     /* An extra panoramic lane is projected through the same depth buffer. */
     dungeon.raw_data[target]=0x20u;
     int side_x=x+3, side_y=y-3;
@@ -223,7 +225,7 @@ int main(int argc, char **argv)
     printf("F31%s off-center D3 carried C14: %zu changed pixels\n",
         argv[4],extra);
     write16(dungeon.raw_data+record+2,5u<<10);
-    write16(dungeon.raw_data+record+18,27);
+    write16(dungeon.raw_data+record+18,31);
     write16(dungeon.raw_data+record+6,0);
     event->type=DM1_EVENT_MOVE_PROJECTILE;
     event->c_cell=(uint8_t)((side_x&31)|((side_y&7)<<5));
@@ -234,7 +236,7 @@ int main(int argc, char **argv)
     for (size_t i=0;i<sizeof(plain);i+=4)
         arrow_extra+=memcmp(plain+i,decorated+i,3)!=0;
     if (!arrow_extra) FAIL();
-    printf("F31%s off-center D3 arrow: %zu changed pixels\n",argv[4],arrow_extra);
+    printf("F31%s off-center D3 dart: %zu changed pixels\n",argv[4],arrow_extra);
     dungeon.raw_data[dungeon.level_offsets[level]+side_x*dungeon.level_heights[level]+side_y]=0x20u;
     int obstruction=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y-1;
     dungeon.raw_data[obstruction]=0;

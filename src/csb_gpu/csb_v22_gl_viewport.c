@@ -4767,12 +4767,20 @@ static int draw_wide_contents_internal(
                     csb_v1_runtime_object_overlay_info(runtime,slot,&object) &&
                     object.thing_type==5) {
                     int graphic, flags;
+                    int floor_graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        5,object.subtype_index);
                     int lane=thing->lateral < -2 ? -2 :
                         thing->lateral > 2 ? 2 : thing->lateral;
                     if (csb_v22_scene_weapon_projectile_image_lane_pc34(
                             thing,runtime,runtime->party_dir,lane,&graphic,&flags)) {
                         carried=(object.subtype_index==27 || object.subtype_index==28) &&
                             graphic>=454 && graphic<482;
+                        /* F0115 selects the dart and throwing star
+                         * source aspects before their directional models. */
+                        carried |= (object.subtype_index==31 && floor_graphic==547 &&
+                                    graphic>=474 && graphic<=476) ||
+                                   (object.subtype_index==32 && floor_graphic==548 &&
+                                    graphic>=480 && graphic<=481);
                     }
                 }
                 if (scene->cells.cells[ci].depth>3 ||

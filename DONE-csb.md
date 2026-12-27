@@ -1,3 +1,12 @@
+## CSB Modern darts and throwing stars
+
+Wide C14 darts and throwing stars now use the existing source direction
+and weapon models. Other directional weapon classes remain guarded.
+
+F31E/J controlled GPU tests passed for both classes and four directions,
+including an off-center D3 dart and stale-event rejection. CPU and shared
+presentation agree in these tests. Natural encounters remain open.
+
 ## CSB Modern directional arrows
 
 Wide C14 arrows and slayer arrows now select their source direction
