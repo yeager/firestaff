@@ -1563,6 +1563,8 @@ int dm2_v1_runtime_last_timer_post_load_receipt(
  * dm2_v1_runtime_tick; no host-side behavioural substitution. */
 DM2_V1_SourceTimerResult dm2_v1_runtime_enqueue_source_timer(
     const DM2_V1_SourceTimer *timer, uint16_t source_index);
+DM2_V1_SourceTimerResult dm2_v1_runtime_allocate_source_timer(
+    const DM2_V1_SourceTimer *timer, uint16_t *out_source_index);
 /* Copy pending timers and their source slots in dispatch order. Returns the
  * number copied, bounded by capacity. Both output arrays must be supplied. */
 size_t dm2_v1_runtime_copy_source_timers(DM2_V1_SourceTimer *timers,

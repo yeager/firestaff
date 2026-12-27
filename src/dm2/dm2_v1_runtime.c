@@ -17274,6 +17274,13 @@ DM2_V1_SourceTimerResult dm2_v1_runtime_enqueue_source_timer(
                                        source_index);
 }
 
+DM2_V1_SourceTimerResult dm2_v1_runtime_allocate_source_timer(
+    const DM2_V1_SourceTimer *timer, uint16_t *out_source_index)
+{
+    return dm2_v1_source_timer_enqueue_allocated(&g_dm2_runtime.timer_queue,
+                                                  timer, out_source_index, NULL);
+}
+
 size_t dm2_v1_runtime_copy_source_timers(DM2_V1_SourceTimer *timers,
                                          uint16_t *indices, size_t capacity)
 {
@@ -28448,19 +28455,13 @@ static void dm2_runtime_cure_potion_poison(DM2_V1_RuntimeState *rt,
             hero->poison = (int16_t)(hero->poison - amount);
             return;
         }
+        /* DM2_CURE_POISON calls DM2_DELETE_TIMER (c_hero.cpp:2618).
+         * Cancel by ticket to return the exact source slot to the allocator,
+         * including when imported timers share a source index. */
+        if (!dm2_v1_source_timer_cancel(&rt->timer_queue,
+                                         rt->timer_queue.tickets[i])) return;
         amount = (int16_t)(amount - value);
         hero->poison = (int16_t)(hero->poison - value);
-        if (i + 1u < rt->timer_queue.count) {
-            size_t tail = rt->timer_queue.count - i - 1u;
-            memmove(&rt->timer_queue.timers[i], &rt->timer_queue.timers[i + 1u],
-                    tail * sizeof(rt->timer_queue.timers[0]));
-            memmove(&rt->timer_queue.source_indices[i],
-                    &rt->timer_queue.source_indices[i + 1u],
-                    tail * sizeof(rt->timer_queue.source_indices[0]));
-            memmove(&rt->timer_queue.tickets[i], &rt->timer_queue.tickets[i + 1u],
-                    tail * sizeof(rt->timer_queue.tickets[0]));
-        }
-        --rt->timer_queue.count;
         --hero->poisoned;
         if (hero->poisoned == 0 || amount <= 0) return;
     }

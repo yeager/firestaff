@@ -172,6 +172,17 @@ static int check_case(const char *archive, int mode)
                 0, &surviving_slot, &surviving_amount) ||
             surviving_slot != (uint16_t)second_timer_slot ||
             surviving_amount != 2) goto done;
+        {
+            DM2_V1_SourceTimer probe = {0};
+            uint16_t allocated = UINT16_MAX;
+            /* The fully cured first timer was deleted, so the next source
+             * allocation must reuse its slot. No tick is advanced here. */
+            probe.type = DM2_V1_TIMER_UPDATE_WEATHER;
+            probe.ticks_and_map = DM2_V1_SOURCE_TIMER_TICK_MASK;
+            if (dm2_v1_runtime_allocate_source_timer(&probe, &allocated) !=
+                    DM2_V1_SOURCE_TIMER_OK ||
+                allocated != (uint16_t)first_timer_slot) goto done;
+        }
     }
     printf("PASS: in-memory source-kind4 DOS potion became empty flask; poison=%d timers=%d\n",
            after.poison, live_timers);

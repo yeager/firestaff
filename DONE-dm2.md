@@ -4800,3 +4800,13 @@ The DOS real-media pit/door runtime test passed, including the new check
 that a door action adds a previously unused source slot. Reverting just
 the door-action allocation in a temporary build made the check fail.
 This does not establish matched sound timing or every timer producer.
+
+## Poison cure source-slot recycling
+
+The potion cure now cancels the exact queued timer through the source timer
+owner, returning its source slot to the free list as in
+SKULLWIN/c_hero.cpp::DM2_CURE_POISON and c_timer.cpp::DM2_DELETE_TIMER.
+The DOS original-media antidote fixture verifies a surviving poison timer
+and immediate reuse of the deleted slot. A temporary build with the prior
+direct queue compaction fails the reuse check. Natural poison acquisition
+and matched original-executable timing remain unverified.
