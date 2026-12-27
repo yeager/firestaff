@@ -318,7 +318,14 @@ static int progressive_source_scope(const M11_GameViewState *view,
          * slots cannot contribute pixels. Keep D4C and its neighbors
          * guarded even if they have no F0115 object row. */
         int outside=forward>4 || (forward>=2 && abs(side)>2);
+        /* D2L2/D2R2 have no F0115 step in the active F0128 plan.
+         * The outer lane draws wall-side material before the regular
+         * stairs/pit lanes. Neither feature contributed source pixels in
+         * the verified Couatl profiles. */
         if(((floorSensor && element==DUNGEON_ELEMENT_TELEPORTER && outside) ||
+            (floorSensor && forward==2 && abs(side)==2 &&
+             ((element==DUNGEON_ELEMENT_PIT && (square&8u)) ||
+              element==DUNGEON_ELEMENT_STAIRS)) ||
             (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
             M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
@@ -336,6 +343,26 @@ static int progressive_source_scope(const M11_GameViewState *view,
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
             if(type==THING_TYPE_SENSOR){
+                /* ReDMCSB DUNGEON.C F0172 selects sensor wall ornaments.
+                 * The F0107/F0791 writer page protects their actual pixels
+                 * from the static surface pass and from creature geometry. */
+                if(element==DUNGEON_ELEMENT_WALL && floorSensor){
+                    static uint8_t ornaments[224u*136u*4u],owners[224u*136u];
+                    unsigned count=0;
+                    if(!things->sensors || things->sensorCount<=0 ||
+                       index>=(unsigned)things->sensorCount ||
+                       things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
+                       !things->sensors[index].ornamentOrdinal ||
+                       things->sensors[index].ornamentOrdinal>map->wallOrnamentCount ||
+                       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                           view,ornaments,sizeof(ornaments),&count) ||
+                       !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owners,sizeof(owners)))
+                        return 0;
+                    for(unsigned i=0;i<224u*136u;i++)
+                        if(ornaments[4u*i+3u] && owners[i])return 0;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
                  * DUNVIEW.C F0108:3989-3998 uses the native side zones.
                  * Only the creature pass can protect the ornament.

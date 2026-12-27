@@ -10,6 +10,8 @@
 - CSB Modern gives moving door panels shallow 3D sections while
   retaining the original panel masks for torch shadows.
 - Modern DM1 adds scale color and roughness variation to Couatl skin.
+- Show the Modern Couatl mesh in both verified G624 profile orientations.
+
 - Modern DM1 adds scale color, roughness and close-range normal relief to Couatl skin.
 
 - Compose source-bound DM2 doors with GPU creatures in eligible preview frames.

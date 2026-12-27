@@ -11780,3 +11780,11 @@ changing the source silhouette.
 Close Couatl skin now derives a normal perturbation from the scale height
 texture in the surface UV frame. The effect fades with depth and excludes
 UV seams. Focused CPU and OpenGL readbacks verify the scale response.
+
+## Modern Couatl profile admission
+
+Both G624 mirror flags now admit the Couatl mesh in the verified map 4
+poses. Captured F0107/F0791 wall ornaments remain protected source pixels.
+The active F0128 plan excludes the outer D2 pit/stairs floor passes.
+Original-media tests replace those tiles with corridors and confirm identical
+native pixels and ownership, then check CPU and OpenGL mesh presentation.

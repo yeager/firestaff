@@ -2071,12 +2071,21 @@ int main(void)
     dm1_modern_backend_register_present(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&adapter);
 #endif
-    /* Both G624 mirror flags occur on the northbound 0x102a.
-     * These receipts do not assert that a mesh replaced the profile. */
+    /* Both G624 mirror flags occur on the northbound 0x102a. */
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
+        dm1_modern_backend_register_present(present_gpu,&adapter);
+    }
+#endif
     for(int mirror=0;mirror<2;mirror++){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         unsigned directions=0xff;
         int dir=mirror?3:1;
+        uint64_t mask=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
         view.world.party.mapX=mirror?8:6;view.world.party.mapY=23;
         view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
@@ -2086,8 +2095,38 @@ int main(void)
            !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
               view.world.creatureAICount,view.world.partyMapIndex,4,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
-           dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=2)goto done;
+           dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=2 ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
+#endif
+        /* D2L2/D2R2 draw the wall side only. Replacing the outer
+         * pit/stairs with corridor must leave the native frame unchanged. */
+        {
+            static uint8_t plain[320*200],prior[224*136],after[224*136];
+            unsigned stride=view.world.dungeon->maps[4].height;
+            unsigned char *tiles=view.world.dungeon->tiles[4].squareData;
+            unsigned pos=(mirror?6u:8u)*stride+25u;
+            unsigned char saved=tiles[pos];
+            unsigned expected=mirror?DUNGEON_ELEMENT_STAIRS:DUNGEON_ELEMENT_PIT;
+            if((saved>>5)!=expected ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,prior,sizeof(prior)))goto done;
+            tiles[pos]=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_CORRIDOR<<5));
+            M11_GameView_Draw(&view,plain,320,200);
+            int same=!memcmp(indexed,plain,sizeof(plain)) &&
+                M11_GameView_CopyDm1ModernProgressiveOwnership(&view,after,sizeof(after)) &&
+                !memcmp(prior,after,sizeof(prior));
+            tiles[pos]=saved;
+            M11_GameView_Draw(&view,indexed,320,200);
+            if(!same)goto done;
+        }
     }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    dm1_modern_backend_register_materials(NULL,NULL);
+    dm1_modern_backend_register_present(NULL,NULL);
+    dm1_modern_gl_adapter_destroy(&adapter);
+#endif
     /* Weapons remain source pixels even if their source identity is valid. */
     view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
     view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;
