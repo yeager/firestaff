@@ -467,6 +467,14 @@ darkness at rest and on attack, along with the green mouth opening.
 Map 7 group `0x1073` retained its 388 source pixels from (21,14) east
 and (22,15) north on both renderers.
 
+## PC34 Red Dragon facing and strike
+
+The single live Dragon follows the active direction and aspect through
+G665–G668 and their distance derivatives. Side and rear images suppress
+an attack pose. The focused Map 13 Dragon97 check follows two idle ticks
+from a controlled start through the first fireball, then isolates five
+poses without the missile and checks native CPU and OpenGL composition.
+
 ## Modern Red Dragon tongue
 
 The G668 attack fixture checks two lighter grey folds separated by a

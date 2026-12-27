@@ -22,7 +22,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
     if(THING_GET_TYPE(groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
        group>=things->groupCount ||
        (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14 &&
-        things->groups[group].creatureType!=13 &&
+        things->groups[group].creatureType!=13 && things->groups[group].creatureType!=24 &&
         things->groups[group].creatureType!=10) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
@@ -249,6 +249,17 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
        m11_dm1_pc34_single_mirror(active,partyDirection,draw->depthIndex)!=draw->mirrored)
         return -1;
     return facing;
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1651, F0115:5314-5344 and
+ * STARTUP2.C F0460:907-926. Only the selected G668 or its two
+ * derivatives open the jaw. Side and back take precedence. */
+static inline void m11_dm1_pc34_dragon_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw)
+{
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(draw->graphicsId==668 || draw->graphicsId==929 ||
+                               draw->graphicsId==928);
 }
 
 /* F0115 prefers a side or back image even during a cast. The

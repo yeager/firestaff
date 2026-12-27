@@ -172,7 +172,7 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
             p->sourceCreatureType == 15 ||
-            p->sourceCreatureType == 21 ||
+            p->sourceCreatureType == 21 || p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 

@@ -233,6 +233,7 @@ static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
+static int observedDragonFacing,observedDragonMirror,observedDragonAttack;
 static int observedGigglerFacing,observedGigglerMirror;
 static int observedEyeFacing,observedEyeMirror,observedEyeAttack;
 static const uint8_t *silhouetteWriters;
@@ -461,6 +462,14 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedBlur=post->motionBlurStrength;
     memset(observedScreamerDepth,0,sizeof(observedScreamerDepth));
     memset(observedTrioX,0,sizeof(observedTrioX));
+    observedDragonFacing=-1;
+    if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
+       scene->primitives[0].sourceCreatureType==24){
+        const Dm1ModernPrimitive *p=scene->primitives;
+        observedDragonFacing=p->sourceCreatureFacing;
+        observedDragonMirror=dm1_creature_mirrors_stance(p);
+        observedDragonAttack=p->creatureAttack>0.5f;
+    }
     observedGigglerFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        scene->primitives[0].sourceCreatureType==2){
@@ -3200,6 +3209,56 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
        !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
             &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+/* Map 13 Dragon97 has one centred member. First let F0179 latch its
+ * attack, then isolate the four G0219:1651 views without the fireball. */
+static int dragon_pose_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,13,24,8,2))return 0;
+    for(int tick=0;tick<=2;tick++){
+        if(tick && M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid||r.groupThing!=0x1061||r.creatureType!=24||
+           r.graphicsId!=(tick==2?668:665)||r.mirrored!=(tick!=1)||
+           M11_GameView_GetDm1ProjectileDrawCount()!=(unsigned)(tick==2))return 0;
+    }
+    if(!creature_approach(s,archive,indexed,13,24,8,2))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x61)ai++;
+    if(ai==s->world.creatureAICount)return 0;
+    /* Side and rear images suppress the attack even when latched. */
+    static const struct {int facing,aspect,graphic,mirror;} cases[]={
+        {0,0,665,0},{0,0xc0,668,1},{1,0x80,666,1},{2,0x80,667,0},{3,0x80,666,0}
+    };
+    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        int dir=cases[k].facing;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.creatureAI[ai].aspect[0]=(uint8_t)cases[k].aspect;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid||r.groupThing!=0x1061||r.creatureType!=24||r.graphicsId!=cases[k].graphic||
+           r.mirrored!=cases[k].mirror||r.destinationX!=((dir&1)?40:48)||r.destinationY!=58||
+           r.destinationW!=((dir&1)?144:128)||r.destinationH!=94||
+           M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items)||
+           meshes!=1||items)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1||observedDragonFacing!=dir||observedDragonMirror!=r.mirrored||
+            observedDragonAttack!=(r.graphicsId==668)))return 0;
+#endif
+    }
     return 1;
 }
 
@@ -7334,6 +7393,7 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
+    if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
