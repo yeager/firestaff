@@ -389,6 +389,11 @@ int nexus_v1_title_scene_publish_graph(const uint8_t *dgn, size_t dgn_size,
         if (!nexus_v1_scene_directory_entry_address(directory, payload_size,
                 directory_base, nodes[i].mesh_index, &meshes[i])) goto done;
     if (!nexus_v1_title_scene_build_pool(nodes, count, meshes, pool, pool_size, pool_base)) goto done;
+    /* 06012BD0..06012BD6 installs the special first node's callback
+     * after allocation. The literal is in the authenticated retail program. */
+    if (dm[0x2bd0] != 0xd3 || dm[0x2bd6] != 0x1d || dm[0x2bd7] != 0x3b ||
+        memcmp(dm + 0x2cc0, "\x06\x01\x48\x4a", 4)) goto done;
+    memcpy(pool + 44, dm + 0x2cc0, 4);
     memcpy(ram + (directory_base - UINT32_C(0x06000000)), directory, payload_size);
     memcpy(ram + (pool_base - UINT32_C(0x06000000)), pool, pool_size);
     memcpy(ram + (root_base - UINT32_C(0x06000000)), root, sizeof(root));

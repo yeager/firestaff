@@ -382,6 +382,13 @@ int main(int argc, char **argv)
             previous_pixels, sizeof(previous_pixels))) goto done;
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
+        uint32_t first = ((uint32_t)high[0x49b30] << 24) |
+            ((uint32_t)high[0x49b31] << 16) | ((uint32_t)high[0x49b32] << 8) | high[0x49b33];
+        if (first < 0x06000000u || first > 0x060fffccu ||
+            memcmp(high + (first - 0x06000000u) + 44, dm + 0x2cc0, 4)) {
+            fprintf(stderr, "Retail first-node callback differs\n");
+            goto done;
+        }
         memcpy(bootstrap_high, high, sizeof(bootstrap_high));
         if (!title_movement_test(&title, &state) ||
             !nexus_v1_title_session_update_from_work_ram(&title, bootstrap_high,

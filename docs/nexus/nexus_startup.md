@@ -6058,3 +6058,10 @@ The initialization alone does not establish a valid projected title frame.
 python3 -B scripts/verify_nexus_bounds_batch_sh2.py \
   <DM.BIN> <cell-bounds-capture>/wram-hi.bin <native-library> --context-only
 ```
+
+The title graph publishes the first allocated node's callback from the
+retail literal at 06012CC0. The store at 06012BD6 writes it at node offset
+44. The title Ymir capture independently contains 0601484A at that offset
+on the first child of the static root. Other freshly allocated nodes retain
+their initial zero callback. Executing this callback remains a separate
+requirement for native title traversal.
