@@ -12836,3 +12836,20 @@ media probe on map 11 facing west at (24,28), both renderers admitted
 Thing 0x1868 at (124,114) in a 36 × 17 rectangle. The farther view and
 the sampled map 9 views retained the original presentation. Only the
 map 11 close view was visually checked in a live dungeon.
+
+## PC34 G506 elven clothing on Modern floors
+
+The Elven Doublet and Elven Huke use one folded Bob model on C2500
+floors. PC34 armour rows 13 and 14 require matching raw data and
+icons 71 and 87 respectively. Both retain their original inventory
+and cursor icons. The 64 × 16 graphic uses two greens, a dark seam,
+yellow dashes and three red marks.
+
+Bob validated the four material groups and reproduced the 2,195
+vertices and 3,130 triangles. The item identity check and the CPU and
+OpenGL item and robe tests passed. In a controlled original-media probe
+on map 2, the Huke at (19,4) kept its source presentation. A pointer
+pickup and drop at (20,4) moved Thing 0x184b to cell 1 as 0x584b.
+Both renderers accepted four of eight sampled views after the drop.
+The other four retained the original presentation. Only the Huke was
+visually reviewed in the dungeon.

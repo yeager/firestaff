@@ -1,0 +1,28 @@
+# G506. The right edge has four gold stitches. The lower flap carries
+# three red studs. The left end lies open and folds under the garment.
+_body = extrude2d([(-31,-1),(-23,6),(-12,10),(-1,9),(11,11),
+    (21,8),(29,2),(31,-1),(26,-6),(13,-8),(5,-9),(-7,-5),(-21,-6)],0,2.4) | bevel(all,0.93,segs=3)
+def crease(x,y,z,a,b,h,r) = icosphere(1,2) | scale(a,b,h)
+    | rotate(0,0,r) | move(x,y,z)
+_flap = extrude2d([(-11,3),(-4,7),(9,-5),(6,-14),(0,-14)],0,3.8) | bevel(all,1.35,segs=3)
+cloth = join(_body,_flap,
+    crease(-16,3,2.4,15,3.3,1.9,24),
+    crease(-13,0,2.6,13,4.0,2.2,16),
+    crease(7,3,3.1,19,7.3,3.1,-5),
+    crease(10,-1,2.5,18,4.3,2.5,-8),
+    crease(19,1,2.2,12,4.2,2.2,-16),
+    crease(0,-4,3.6,11.8,4.6,2.6,-53))
+    | mat("cloth",color="#169b12",roughness=0.88)
+seam = join(
+    tube([(-30,-0.9,1.9),(-24,4.6,2.38),(-16,8,2.61),(-11,9,2.65)],0.72,segs=8),
+    tube([(-5,4,5.1),(-2,0,6.1),(2,-5,6.2),(7,-8,4.6),(14,-7.2,2.45),
+        (19,-6,2.58),(22,-3,4.29),(27,-2,3.8)],0.59,segs=8),
+    tube([(0.85,-12.68,3.6),(3,-13,4.0),(5.45,-12.9,3.72)],0.52,segs=8))
+    | mat("seam",color="#383322",roughness=0.89)
+def thread(x,y,a,b,c) = tube([(x,y,a),(x+0.35,y-1.5,b),(x+0.7,y-3,c)],0.45,segs=6)
+stitch = join(thread(17,-2.9,4.6,4.39,2.62),thread(19,-1.7,4.7,4.62,3.9),
+    thread(21,-0.5,4.73,4.48,4.17),thread(23,0.1,4.46,4.22,3.95))
+    | mat("stitch",color="#fcda16",roughness=0.68)
+stud = join([icosphere(0.82,1) | move(x,y,z)
+    for (x,y,z) in [(0,-9,5.25),(3,-10,5.55),(1,-12,4.0)]])
+    | mat("stud",color="#c41808",roughness=0.4)

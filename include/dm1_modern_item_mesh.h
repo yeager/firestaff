@@ -11,6 +11,16 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+static inline int dm1_modern_elven_garment_icon(unsigned subtype)
+{
+    return subtype==13?71:subtype==14?87:-1;
+}
+
+static inline int dm1_modern_woven_surface(unsigned subtype,unsigned material)
+{
+    return subtype==5u||subtype==7u||
+           (dm1_modern_elven_garment_icon(subtype)>=0&&material==0);
+}
 #define DM1_MODERN_KEY_HEIGHT_RATIO ((1.0f+3.8f*(0.2f/10.6f))/14.6f)
 /* ReDMCSB DUNGEON.C G0237:188,193,198,203. These armour rows use
  * aspect 52 (G551) with separate F0033 inventory icons. */

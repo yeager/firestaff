@@ -8,11 +8,13 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
+#include "dm1_modern_elven_garment_mesh.inc"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 static const DM1ModernItemImport *build_item(
     const BobItemPoint *vertices,unsigned points,const uint16_t *indices,unsigned count,
-    const DM1ModernCreatureMaterial *finishes,float dx,float dz,float height,
+    const DM1ModernCreatureMaterial *finishes,unsigned materials,
+    float dx,float dz,float height,
     DM1ModernCreatureMesh *mesh,DM1ModernCreatureSurface *surfaces,DM1ModernItemImport *asset)
 {
     if(asset->rest)return asset;
@@ -23,7 +25,7 @@ static const DM1ModernItemImport *build_item(
         const BobItemPoint *v=vertices+i;
         float nx=v->n[0],ny=v->n[1]/sy,nz=v->n[2];
         float len=sqrtf(nx*nx+ny*ny+nz*nz);
-        if(v->mat>=2||!(len>0.0f)||!isfinite(len))return NULL;
+        if(v->mat>=materials||!(len>0.0f)||!isfinite(len))return NULL;
         nx/=len;ny/=len;nz/=len;
         const DM1ModernCreatureMaterial *m=finishes+v->mat;
         mesh->vertices[i]=(DM1ModernCreatureVertex){
@@ -34,7 +36,7 @@ static const DM1ModernItemImport *build_item(
     }
     memcpy(mesh->indices,indices,count*sizeof(*indices));
     mesh->vertexCount=points;mesh->indexCount=count;
-    DM1ModernItemImport candidate={mesh,finishes,surfaces,mesh->indices,2,points};
+    DM1ModernItemImport candidate={mesh,finishes,surfaces,mesh->indices,materials,points};
     if(!dm1_modern_item_import_valid(&candidate))return NULL;
     *asset=candidate;
     return asset;
@@ -50,7 +52,7 @@ const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void)
     static DM1ModernCreatureSurface surfaces[COUNT(rabbit_foot_vertices)];
     static DM1ModernItemImport asset;
     return build_item(rabbit_foot_vertices,COUNT(rabbit_foot_vertices),
-        rabbit_foot_indices,COUNT(rabbit_foot_indices),finishes,
+        rabbit_foot_indices,COUNT(rabbit_foot_indices),finishes,COUNT(finishes),
         0.242513f,-0.317295f,3.193044f,&mesh,surfaces,&asset);
 }
 
@@ -66,7 +68,7 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
     static DM1ModernItemImport asset;
     if(asset.rest)return &asset;
     if(!build_item(magnifier_vertices,COUNT(magnifier_vertices),
-        magnifier_indices,COUNT(magnifier_indices),finishes,
+        magnifier_indices,COUNT(magnifier_indices),finishes,COUNT(finishes),
         -0.082597f,-0.247207f,3.15f,&mesh,surfaces,&asset))return NULL;
     /* The three cyan pixels on the native lens slope up to the right.
      * Tint the surface itself so the streak mirrors with the handle. */
@@ -91,6 +93,31 @@ const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
     static DM1ModernCreatureSurface surfaces[COUNT(leg_plate_vertices)];
     static DM1ModernItemImport asset;
     return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
-        leg_plate_indices,COUNT(leg_plate_indices),finishes,
+        leg_plate_indices,COUNT(leg_plate_indices),finishes,COUNT(finishes),
         -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
+}
+
+const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
+{
+    /* G506 uses green indices 6/7, dark binding, yellow thread and red studs. */
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.006f,0.31f,0.005f},0.88f,0.0f,{0}},
+        {{0.046f,0.035f,0.019f},0.89f,0.0f,{0}},
+        {{0.95f,0.73f,0.009f},0.68f,0.0f,{0}},
+        {{0.58f,0.009f,0.003f},0.40f,0.15f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(elven_garment_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(elven_garment_vertices,COUNT(elven_garment_vertices),
+        elven_garment_indices,COUNT(elven_garment_indices),finishes,COUNT(finishes),
+        -0.083043f,-1.5f,6.784453f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        surfaces[i].u=v->u=0.5f+v->x/64.0f;
+        surfaces[i].v=v->v=0.5f+v->z/25.0f;
+        if(!v->material)surfaces[i].baseColor[1]+=0.12f*(v->y-0.8f);
+    }
+    return &asset;
 }

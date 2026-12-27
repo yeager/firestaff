@@ -1497,7 +1497,9 @@ static int progressive_bind_items(const M11_GameViewState *view,
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
            ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u))||
-            (type==THING_TYPE_ARMOUR&&(subtype==41u||dm1_modern_leg_plate_icon(subtype)>=0))))continue;
+            (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
+                                       subtype==41u||
+                                       dm1_modern_leg_plate_icon(subtype)>=0))))continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
             masks[ordinal][i*4u+2u]=255u;

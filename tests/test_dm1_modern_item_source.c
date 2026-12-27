@@ -297,6 +297,43 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
+ /* The Elven Doublet and Huke use the same G506 floor graphic. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short cloth=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const DM1ModernItemImport *base=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,13);
+  if(!base||!dm1_modern_item_import_valid(base)||base->materialCount!=4)return 1;
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  for(unsigned v=13;v<=14;v++){
+   armour[0].type=v;raw[2]=(unsigned char)v;
+   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,cloth,0)!=(v==13?71:87)||
+      !dm1_modern_item_identity(&things,cloth,506,&type,&sub)||
+      type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_identity(&things,cloth,523,&type,&sub))return 1;
+   raw[2]=(unsigned char)(27-v);
+   if(dm1_modern_item_identity(&things,cloth,506,&type,&sub))return 1;
+   for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=506;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
+    r.sourceZone=2500;r.sourceZoneRow=8;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=3||
+       dm1_modern_item_pose(&p)!=base)return 1;
+    r.assetHeight=15;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
+    if(p.sourceItemMesh)return 1;
+    r.assetHeight=16;r.sourceZone=2548;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,1);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
+  things.armours=NULL;things.armourCount=0;
+ }
  /* Leg Plate, Poleyn of Lyte and Poleyn of Darc share only the floor mesh. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};

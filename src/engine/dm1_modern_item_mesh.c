@@ -52,6 +52,7 @@ const DM1ModernItemImport *dm1_modern_blue_box_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
 const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
+const DM1ModernItemImport *dm1_modern_elven_garment_import(void);
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 int dm1_modern_leg_plate_icon(unsigned subtype)
@@ -73,6 +74,8 @@ void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
 {
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(subtype)>=0)
+        return dm1_modern_elven_garment_import();
     if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(subtype)>=0)
         return dm1_modern_leg_plate_import();
     if(type==THING_TYPE_ARMOUR&&subtype==41)

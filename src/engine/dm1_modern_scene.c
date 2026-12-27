@@ -1610,7 +1610,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
            mesh->vertices[mesh->indices[i]].material==0;
   int cloth=p->sourceItemMesh?
             (p->sourceItemType==THING_TYPE_ARMOUR&&
-             (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u)):robe;
+             dm1_modern_woven_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material)):robe;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int tail=p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==4 &&
            (a->turn>0.0f || b->turn>0.0f || c->turn>0.0f);

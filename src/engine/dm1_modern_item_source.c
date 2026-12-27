@@ -35,6 +35,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* The Elven Doublet and Huke have distinct F0033 icons. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(sub)>=0){
+        int icon=dm1_modern_elven_garment_icon(sub);
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
     /* F0033 selects the two G523 robe-body inventory icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==5u||sub==7u)){
         int icon=sub==5u?67:68;
@@ -255,6 +261,15 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         dm1_modern_fit_floor_leg_plate(p);
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(subtype)>=0){
+        if(item->sourceZone!=2500||item->graphicsId!=506||
+           item->assetWidth!=64||item->assetHeight!=16){
+            p->sourceItemMesh=0;
+            return;
+        }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }

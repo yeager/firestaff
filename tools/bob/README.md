@@ -39,3 +39,17 @@ The two steel pieces each reach the local floor to within 0.00002 Bob
 units. The upper piece crosses the lower one with under 0.0001 units of
 clearance. If the profile or rotations change, recompute the XZ center,
 diameter, steel span and height in the floor import and fit functions.
+
+## PC34 G506 elven clothing
+
+The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.
+Its lower flap, red spots and yellow dashes along the right edge differ
+from the shared CSB G523 robe. The Bob model interprets the spots as
+studs and the dashes as stitches. Only the green fabric uses the woven
+surface shader. The fold heights and seams are inferred from one view.
+
+```sh
+python3 -B tools/bob/export_dm1_elven_garment.py \
+    --work-dir .codex-scratch/elven-garment \
+    --output src/engine/dm1_modern_elven_garment_mesh.inc
+```
