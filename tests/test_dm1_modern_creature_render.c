@@ -349,6 +349,21 @@ static int golem_clasp(void)
     return 0;
 }
 
+/* G601. Sample below the carapace to isolate the leg outlines. */
+static int ruster_legs(const float *pixels, const uint16_t *ids)
+{
+    unsigned cyan=0,rust=0;
+    for (int i=(H/2+60)*W;i<N;i++) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6) continue;
+        if (c[1]>2.0f*c[0] && c[2]>2.0f*c[0] && c[2]>0.01f) cyan++;
+        if (c[0]>2.0f*c[1] && c[0]>2.0f*c[2] && c[0]>0.01f) rust++;
+    }
+    if (cyan>=80 && rust>=60) return 1;
+    fprintf(stderr,"G601 legs cyan=%u rust=%u\n",cyan,rust);
+    return 0;
+}
+
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 {
     unsigned count = 0;
@@ -550,6 +565,12 @@ int main(void)
             scene.creatureMeshDetailStrength = 0.8f;
         }
         if (!render(type, facing[view], view == 3)) return 1;
+        if (type == 5 && view == 1) {
+            if (!ruster_legs(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!ruster_legs(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
         if (type == 18 && view == 3) {
             scene.specularEnvironment = NULL;
             scene.environment = (Dm1ModernEnvironment){0};

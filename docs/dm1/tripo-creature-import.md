@@ -193,6 +193,12 @@ at rest, at both stride extremes and on attack. The mottling on the
 sides and back reuses the frontal sample patch. Fine texture and the
 individual joints are interpretations of G600 through G602.
 
+On map 8, G600 maps all 455 samples of index 9 to cyan (4).
+G600–602 show the color along the rust legs and tail. Modern estimates
+the edge from the angle between the camera ray and the posed Bob normal.
+The knee plates and spurs keep the sampled relief and use a rust center.
+The gold claws, blue fork and overlapping back scales retain their colors.
+
 ## Rockpile (ID 7)
 
 The existing PC34-guided Tripo export of G605 has 4,500 triangles and

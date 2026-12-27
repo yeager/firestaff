@@ -1810,7 +1810,7 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
 
 /* Authored geometry owns the silhouette. The independent full-screen
  * visibility mask only excludes later source writers. */
-static int append_creature_mesh(const Dm1ModernScene *scene,
+static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
     const Dm1ModernPrimitive *p, float layer, VertexList *list,const GlState *state)
 {
  const DM1ModernCreatureMesh *mesh,*prior=NULL;
@@ -1946,6 +1946,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
     float color[3];
     dm1_creature_surface_color(p,asset->rest->vertices+index,surface,color);
+    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
+     dm1_ruster_rim(index,camera,triangle[k].x,triangle[k].y,triangle[k].z,normal,color);
     triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];
     triangle[k].u=surface->u;triangle[k].v=surface->v;
     triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
@@ -2026,7 +2028,7 @@ static int build_primitives(const Dm1ModernScene *scene,
   if(p->sourceCreatureMesh||p->sourceItemMesh){
    layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
-      !append_creature_mesh(scene,p,layer,list,state))return 0;
+      !append_creature_mesh(scene,camera,p,layer,list,state))return 0;
    add_caster(state,scene,list,start);
    continue;
   }

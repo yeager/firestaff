@@ -7,6 +7,14 @@ no visible eyes. CPU and OpenGL tests cover both views and the attack
 without incident light. All 1,170 Bob vertices and pose deltas matched
 the existing bake.
 
+## Modern Ruster leg and tail colors
+
+Four controlled PC34 directions for map 8 group 0x104c from (23,11)
+kept identical ownership masks on CPU and OpenGL. The G601 profile test
+samples the lower legs below the knee plates. The previous renderer had
+zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
+deltas across the two stride extremes.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

@@ -544,6 +544,34 @@ static inline void dm1_creature_surface_color(
     }
 }
 
+/* On map 8, G600–602 outline the rust limbs and tail in cyan
+ * (9 maps to 4). Bob's knee plates and spurs share the shell atlas.
+ * Give them rust centers and roll the cyan onto grazing surfaces. */
+static inline void dm1_ruster_rim(unsigned index, const Dm1ModernCamera *camera,
+    float x, float y, float z, const float normal[3], float color[3])
+{
+    enum { LEGS=1368, CLAWS=1764, TAIL=2276, FORK=2388, KNEES=2436,
+           PLATES=2580, GLINTS=2724 };
+    int plate=index>=PLATES && index<GLINTS;
+    if (!((index>=LEGS && index<CLAWS) || (index>=TAIL && index<FORK) ||
+          (index>=KNEES && index<GLINTS))) return;
+    x-=camera->x;
+    z-=camera->z;
+    float dot=x*normal[0]+y*normal[1]+z*normal[2];
+    float cosine2=dot*dot/fmaxf(0.0001f,x*x+y*y+z*z);
+    float rim=fmaxf(0.0f,1.0f-3.5f*cosine2);
+    rim*=rim;
+    if (plate) {
+        float tone=0.72f+color[1];
+        color[0]=0.282f*tone;
+        color[1]=0.061f*tone;
+        color[2]=0.006f*tone;
+    }
+    color[0]*=1.0f-rim;
+    color[1]+=(0.62f-color[1])*rim;
+    color[2]+=(0.69f-color[2])*rim;
+}
+
 static inline void dm1_creature_surface_normal(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureMesh *mesh,
     const DM1ModernCreatureSurface *surface, float horizontalScale, float normal[3])

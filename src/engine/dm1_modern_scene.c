@@ -1529,6 +1529,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(asset->corners!=asset->rest->indices)
      dm1_creature_surface_normal(p,mesh,surface,scale,corners[k].normal);
     dm1_creature_surface_color(p,asset->rest->vertices+mesh->indices[i+k],surface,corners[k].color);
+    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
+     dm1_ruster_rim(mesh->indices[i+k],camera,corners[k].world[0],corners[k].world[1],
+                    corners[k].world[2],corners[k].normal,corners[k].color);
     corners[k].u=surface->u;corners[k].v=surface->v;
     corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
    }
