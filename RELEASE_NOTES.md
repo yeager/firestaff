@@ -81,6 +81,9 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Restore the Oitu’s pale claw tips and the yellow barbs and grey
+  needle visible when it strikes in Modern DM1.
+
 - Show the dark backing and brown fastenings behind Animated Armour’s
   leg plates in Modern DM1.
 

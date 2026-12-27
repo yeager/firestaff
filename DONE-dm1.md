@@ -211,6 +211,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Oitu claws and needle
+
+Both Modern renderers show pale claw tips in G653 and G656, with
+yellow barbs and a grey needle during the strike. Thirteen map 11
+views and controlled front and strike views at (24,19) facing north
+retained the original ownership masks on CPU and OpenGL.
+
 ## Modern Animated Armour leg plates
 
 The rear of the thigh plates now shows dark backing and brown trim

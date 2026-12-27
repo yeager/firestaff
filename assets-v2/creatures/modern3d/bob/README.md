@@ -307,6 +307,13 @@ in the 2,710-vertex, 5,176-triangle runtime mesh at rest, at both gait
 extremes and on contact. The front and rear projections compensate for
 the depth of the nearer knee and foot. Some spines overlap in profile.
 
+G653 and G656 have white points (15) along the claws. The last ring
+of each five-ring hook and four-ring fang carries this finish. Keep
+the hooks at offset 1900, the fangs at 1980 and the needle at 2158.
+G656 adds seven yellow pixels (11) over the eyes and a grey needle
+tip (12 and 1). The renderer places yellow on the four upper spines
+starting at offset 998. The highlight sizes and timing are inferred.
+
 ## Demon G657–G660
 
 [22-demon.pipe](22-demon.pipe) revises the existing DM1 Bob study.

@@ -540,6 +540,27 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] *= 0.38f + 0.62f*amber;
         mat.baseColor[1] *= 0.06f + 0.94f*amber;
         mat.roughness += 0.08f*grain;
+        if (index >= 998 && index < 1094 && (index-998)%24 >= 16) {
+            /* Yellow (11) appears on the upper barbs only during G656. */
+            float flash = p->creatureAttack*p->creatureAttack;
+            mat.baseColor[0] += flash*(1.0f-mat.baseColor[0]);
+            mat.baseColor[1] += flash*(0.91f-mat.baseColor[1]);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 21 &&
+        !p->sourceItemMesh && point->material == 2) {
+        /* G653 and G656 put pale points on the paired claws. Bob
+         * uses five rings per hook and four per inner fang. */
+        int hook = index >= 1900 && index < 1980 && (index-1900)%40 >= 32;
+        int fang = index >= 1980 && index < 2044 && (index-1980)%32 >= 24;
+        if (hook || fang) {
+            mat = materials[3];
+        } else if (index >= 2158 && index < 2182) {
+            /* The extended G656 needle ends in grey (12 and 1). */
+            float grey = index >= 2174 ? 0.19f : 0.067f;
+            for (int c = 0; c < 3; c++)
+                mat.baseColor[c] += p->creatureAttack*(grey-mat.baseColor[c]);
+        }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 22 &&
         !p->sourceItemMesh && point->material == 2) {

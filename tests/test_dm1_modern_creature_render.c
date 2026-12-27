@@ -578,6 +578,31 @@ static int armour_legs(const float *pixels, const uint16_t *ids, int rear)
     return 0;
 }
 
+/* G656 adds yellow points high above the dark claws, and a
+ * grey needle below them. The pale claw tips persist from G653. */
+static int oitu_points(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned claws[2]={0},barbs[2]={0},needle=0;
+    for (int i=0; i<N; ++i) {
+        if (ids[i]!=6) continue;
+        const float *c=pixels+3*i;
+        int x=i%W-W/2, y=i/W;
+        if (y<110 && c[1]>0.6f*c[0] && c[1]>3*c[2] && c[1]>0.012f)
+            ++barbs[x>=0];
+        if (c[0]>0.042f && c[1]>0.045f && c[2]>0.045f &&
+            c[0]<1.6f*c[2] && c[2]<2*c[0]) {
+            if (y>=130 && y<200 && (x<-20 || x>20)) ++claws[x>=0];
+            if (y>=193 && y<236 && x>=-5 && x<=5) ++needle;
+        }
+    }
+    if (claws[0]>=12 && claws[1]>=12 &&
+        (strike ? barbs[0]>=5 && barbs[1]>=5 && needle>=8 :
+                  !barbs[0] && !barbs[1] && !needle)) return 1;
+    fprintf(stderr, "Oitu strike=%d claws %u/%u barbs %u/%u needle %u\n",
+            strike,claws[0],claws[1],barbs[0],barbs[1],needle);
+    return 0;
+}
+
 /* G657 and G660 show pale claw tips on both feet. Only G660
  * has a pair of white fangs against the dark mouth. */
 static int demon_ivory(const float *pixels, const uint16_t *ids, int strike)
@@ -1016,6 +1041,10 @@ int main(void)
 #endif
         }
         if (type == 21 && (view == 0 || view == 3)) {
+            if (!oitu_points(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!oitu_points(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
             /* The extended needle is the only low central silhouette.
              * The claws and all six legs stay outside this strip. */
             unsigned needle = 0;
