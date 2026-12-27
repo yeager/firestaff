@@ -9400,6 +9400,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_wooden_shield.c
             src/csb_gpu/csb_v22_gl_iron_helmet.c
             src/csb_gpu/csb_v22_gl_closed_helmet.c
+            src/csb_gpu/csb_v22_gl_jeweled_crown.c
             src/csb_gpu/csb_v22_gl_boots.c
             src/csb_gpu/csb_v22_gl_mail_aketon.c
             src/csb_gpu/csb_v22_gl_plate_cuirass.c
@@ -9436,6 +9437,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_wooden_shield.c
                 src/csb_gpu/csb_v22_gl_iron_helmet.c
                 src/csb_gpu/csb_v22_gl_closed_helmet.c
+                src/csb_gpu/csb_v22_gl_jeweled_crown.c
                 src/csb_gpu/csb_v22_gl_boots.c
                 src/csb_gpu/csb_v22_gl_mail_aketon.c
                 src/csb_gpu/csb_v22_gl_plate_cuirass.c

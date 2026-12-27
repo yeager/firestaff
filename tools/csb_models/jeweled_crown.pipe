@@ -1,0 +1,12 @@
+# F31 G0209 G552, jeweled circlet, 23 by 14 native pixels.
+_band = torus(8.8,0.9,segs=24,rings=8) | scale(1,0.84,2.4) | move(0,0,2.1)
+# A narrow rim leaves the center open.
+_inner = torus(8.4,0.8,segs=24,rings=6) | scale(1,0.84,1) | move(0,0,0.6)
+gold = join(_band,_inner) | mat("gold",color="#c5a14a",metallic=0.8)
+_top = torus(9.2,0.65,segs=24,rings=6) | scale(1,0.84,1) | move(0,0,4)
+def setting(i) = icosphere(1,1) | scale(1.7,1.7,1.2)
+    | move(8.8*cos(2*pi*i/6),7.4*sin(2*pi*i/6),4.3)
+trim = join(_top,[setting(i) for i in range(6)]) | mat("trim",color="#e2be69",metallic=0.85)
+def jewel(i) = icosphere(1,0) | scale(1.15,1.15,1.45)
+    | move(8.8*cos(2*pi*i/6),7.4*sin(2*pi*i/6),5.0)
+ruby = join([jewel(i) for i in range(6)]) | mat("ruby",color="#c92718")

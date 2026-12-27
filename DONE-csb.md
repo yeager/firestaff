@@ -11317,3 +11317,16 @@ editions, while the F31 memory captures verify the actual F31 data.
 Both F31 memory checks passed. A changed native index in a temporary
 mapper was rejected. Focused geometry and original-media tests passed.
 This does not establish pixel identity across different platforms.
+
+## CSB Modern jeweled crowns
+
+F31 G552 is shared by C06 subtypes 23 and 24. Modern renders a Bob
+circlet with an open center, gold rim, settings and faceted red jewels.
+The floor and projectile paths share the geometry and palette materials.
+
+The geometry test and repeated Bob export passed. English and Japanese
+hardware and Mesa floor sweeps passed, with identical controlled renders
+for the two subtypes. The hardware viewport changed 639 pixels.
+AddressSanitizer rejected an injected construction failure cleanly.
+The source establishes the shared aspect. The setting and jewel depth
+remain interpretations, and natural encounters and flight need review.
