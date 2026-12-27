@@ -1,10 +1,11 @@
-/* Live LOAD_GDAT_INTERFACE subtype-16 same-map path. The fixture seeds
+/* Live LOAD_GDAT_INTERFACE subtype-16 paths. The fixture seeds
  * in-memory text records; the DOS archive and save remain untouched. */
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 extern void dm2_v1_runtime_test_hand_skill_exp(int, int);
 extern int dm2_v1_runtime_test_interface_fixture(int);
@@ -12,7 +13,7 @@ extern int dm2_v1_runtime_test_interface_window(int);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
-int main(void)
+int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
     DM2_V1_BootStartupLaunch launch = {0};
@@ -80,6 +81,42 @@ int main(void)
     REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
     REQUIRE(!receipt.interface_loaded && !receipt.fail_closed);
     REQUIRE(dm2_v1_runtime_test_interface_window(-1) == 1);
+    if (argc > 1) {
+        int old_map, old_x, old_y, old_dir, map, px, py, dir;
+        (void)argv;
+        REQUIRE(dm2_v1_runtime_get_party_pose(&old_map, &old_x, &old_y, &old_dir));
+        REQUIRE(old_map == 0);
+        if (strcmp(argv[1], "blocked") == 0) {
+            REQUIRE(dm2_v1_runtime_test_interface_fixture(3));
+            REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+            REQUIRE(!dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+            REQUIRE(receipt.fail_closed && !receipt.interface_loaded);
+            REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
+            REQUIRE(map == old_map && px == old_x && py == old_y && dir == old_dir);
+            puts("PASS: unbound destination actuator rejects without movement");
+            ok = 1;
+            goto done;
+        }
+        REQUIRE(dm2_v1_runtime_test_interface_fixture(2));
+        REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+        REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+        REQUIRE(receipt.interface_loaded && !receipt.fail_closed);
+        REQUIRE(dm2_v1_runtime_get_party_pose(&map, &px, &py, &dir));
+        REQUIRE(map > 0 && dir == old_dir);
+        {
+            int link = dm2_v1_dungeon_get_first_thing(dungeon, map, px, py);
+            const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)link);
+            unsigned word;
+            REQUIRE(link != -1 && record);
+            word = pools->source_words_big_endian
+                ? ((unsigned)record[2] << 8) | record[3]
+                : ((unsigned)record[3] << 8) | record[2];
+            REQUIRE((word & 7u) == 3u && ((word >> 11) & 31u) == 15u);
+        }
+        puts("PASS: seeded cross-map interface floor transition");
+        ok = 1;
+        goto done;
+    }
     x = dm2_v1_runtime_get_party_x();
     y = dm2_v1_runtime_get_party_y();
     REQUIRE(dm2_v1_runtime_test_interface_fixture(1));

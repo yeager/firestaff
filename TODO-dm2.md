@@ -6132,11 +6132,10 @@ boundaries are covered.
 
 ## Remaining LOAD_GDAT_INTERFACE ownership
 
-Bind cross-map destinations and resumed mutable-map ownership after
-verifying their source transactions. Subtype-15 flag clearing is covered
-by a seeded DOS test. Verify
-a naturally encountered interface command in DOS play. The seeded
-same-map test does not establish those paths.
+Verify interface transitions on actuator-bearing squares and resumed
+mutable-map ownership. Subtype-15 flag clearing and subtype-16 plain-floor
+cross-map movement are covered by seeded DOS tests. Verify a naturally
+encountered interface command in DOS play.
 
 ## Remaining SET_MINION_DESTINATION verification
 

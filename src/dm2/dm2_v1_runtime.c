@@ -36055,16 +36055,29 @@ int dm2_v1_runtime_test_interface_fixture(int place)
          * test-session copy; no serialized media is modified. */
         DM2_V1_RecordPool *pool = &rt->record_pools.pools[2];
         int index = pool->record_count;
+        int extra = place == 3 ? 3 : 2;
         int16_t marker, target;
         uint8_t *a, *b, *grown;
         if (!pool->bytes || pool->record_size < 4 || index < 0 ||
-            index + 2 > 1024 || pool->extension_count) return 0;
-        grown = realloc(pool->bytes, (size_t)(index + 2) * pool->record_size);
+            index + extra > 1024 || pool->extension_count) return 0;
+        grown = realloc(pool->bytes, (size_t)(index + extra) * pool->record_size);
         if (!grown) return 0;
         pool->bytes = grown;
         memset(grown + (size_t)index * pool->record_size, 0,
-               (size_t)2 * pool->record_size);
-        pool->record_count += 2;
+               (size_t)extra * pool->record_size);
+        pool->record_count += extra;
+        if (place >= 2) {
+            /* Isolate the first-match search from retail destinations. */
+            for (int i = 0; i < index; ++i) {
+                uint8_t *record = dm2_v1_record_pool_address_mut(
+                    &rt->record_pools, (int16_t)((2 << 10) | i));
+                uint16_t word;
+                if (!record) return 0;
+                word = dm2_runtime_record_rd16(rt, record + 2);
+                if ((word & 6u) == 2u && ((word >> 11) & 31u) == 15u)
+                    dm2_runtime_record_wr16(rt, record + 2, word & ~1u);
+            }
+        }
         marker = (int16_t)((2 << 10) | index);
         target = (int16_t)((2 << 10) | (index + 1));
         a = dm2_v1_record_pool_address_mut(&rt->record_pools, marker);
@@ -36074,6 +36087,28 @@ int dm2_v1_runtime_test_interface_fixture(int place)
         dm2_runtime_record_wr16(rt, a + 2, (uint16_t)((16u << 11) | 2u));
         dm2_runtime_record_wr16(rt, b, 0xfffeu);
         dm2_runtime_record_wr16(rt, b + 2, (uint16_t)((15u << 11) | 3u));
+        if (place == 3) {
+            int16_t handle = (int16_t)((2 << 10) | (index + 2));
+            uint8_t *other = dm2_v1_record_pool_address_mut(&rt->record_pools, handle);
+            if (!other) return 0;
+            dm2_runtime_record_wr16(rt, b, (uint16_t)handle);
+            dm2_runtime_record_wr16(rt, other, 0xfffeu);
+            dm2_runtime_record_wr16(rt, other + 2, (uint16_t)((4u << 11) | 2u));
+        }
+        if (place >= 2) {
+            for (int map = 1; map < dungeon->level_count; ++map)
+                for (int x = 0; x < dungeon->level_widths[map]; ++x)
+                    for (int y = 0; y < dungeon->level_heights[map]; ++y) {
+                        if (dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) != -1 ||
+                            !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools, map, x, y))
+                            continue;
+                        if (dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, map,
+                                x, y, (uint16_t)target) != 0) return 0;
+                        return dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, 0,
+                            game->party_x, game->party_y, (uint16_t)marker) == 0;
+                    }
+            return 0;
+        }
         for (int x = 0; x < dungeon->level_widths[0]; ++x)
             for (int y = 0; y < dungeon->level_heights[0]; ++y) {
                 if ((x == game->party_x && y == game->party_y) ||
@@ -36346,9 +36381,17 @@ static int dm2_runtime_interface_plain_floor(
     if (link == -1) return 1; /* Unmarked empty square. */
     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
         int16_t next;
+        const uint8_t *record;
+        uint16_t word;
         if (n >= 1024 || (((uint16_t)link >> 10) & 15u) != 2u ||
+            !(record = dm2_v1_record_pool_address(pools, (int16_t)link)) ||
             !dm2_v1_record_pool_next_link(pools, (int16_t)link, &next))
             return 0;
+        word = dm2_runtime_record_rd16(&g_dm2_runtime, record + 2);
+        /* Other DB2 actuators can fire during R_3CE7D party removal or
+         * placement. Only interface markers are admitted here. */
+        if ((word & 6u) == 2u && ((word >> 11) & 31u) != 15u &&
+            ((word >> 11) & 31u) != 16u) return 0;
         link = next;
     }
     return 1;
@@ -36424,17 +36467,28 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         }
     }
     if (target_map < 0) return 0;
-    if (target_map != game->current_level ||
-        !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
-            target_map, game->party_x, game->party_y) ||
+    if (!dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
+            game->current_level, game->party_x, game->party_y) ||
         !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
             target_map, tx, ty)) return -1;
     memset(&move, 0, sizeof(move));
     if (!dm2_v1_move_record_to(&rt->record_pools, dungeon, &rt->timer_queue,
             (int16_t)0xffff, (int16_t)game->party_x, (int16_t)game->party_y,
             (int16_t)tx, (int16_t)ty, (int16_t)game->party_dir,
-            target_map, rt->tick_count, &move) || !move.valid ||
+            game->current_level, rt->tick_count, &move) || !move.valid ||
             !move.is_party_move || move.fail_closed) return -1;
+    /* SKWINDOS/dm2bya.cpp:3397-3426 (R_3BF83) removes the party,
+     * loads the destination map, then places it and rotates to the existing
+     * facing. Restrict both squares to interface-marker floors so no unbound
+     * actuator or creature movement is skipped. */
+    if (target_map != game->current_level) {
+        dm2_runtime_cancel_pending_on_party_map_change(rt, target_map);
+        game->current_level = target_map;
+        rt->dungeon_level = target_map;
+        game->outdoor = dm2_v1_dungeon_is_outdoor(dungeon, target_map);
+        rt->outdoor = game->outdoor;
+        rt->view_dir = game->party_dir;
+    }
     game->party_x = tx;
     game->party_y = ty;
     dm2_runtime_refresh_map_transition_context(rt);

@@ -21942,6 +21942,18 @@ endif()
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;engage;real-media;seeded")
+    add_test(NAME dm2_v1_dos_interface_cross_map_real_media
+        COMMAND test_dm2_v1_dos_engage_interface_real_media cross-map)
+    set_tests_properties(dm2_v1_dos_interface_cross_map_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
+    add_test(NAME dm2_v1_dos_interface_blocked_real_media
+        COMMAND test_dm2_v1_dos_engage_interface_real_media blocked)
+    set_tests_properties(dm2_v1_dos_interface_blocked_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;engage;real-media;seeded")
 
     add_executable(test_dm2_v1_dos_interface_clear_targets_real_media
         tests/test_dm2_v1_dos_interface_clear_targets_real_media.c

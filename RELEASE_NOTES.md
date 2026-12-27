@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Support DM2 DOS interface travel between text-only floors on different maps.
+
 - DM2 DOS healing potions can now clear hero injuries using the source random stream.
 
 - Add bounded Modern lighting and atmospheric scattering, optional metallic maps, and DM1 renderer support for planar water and depth of field. Water gameplay binding remains open.

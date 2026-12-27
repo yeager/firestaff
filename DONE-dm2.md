@@ -5324,3 +5324,11 @@ healing. Its random stream is committed only after flask replacement and
 weight accounting succeed. The seeded DOS original-media test verifies a
 four-draw recovery and the resulting RNG state. Natural use and the other
 platforms remain unverified.
+
+## DOS cross-map interface floors
+
+The subtype-16 hand command now loads the destination map for floors
+containing only interface markers or inert records, following SKWINDOS `dm2bya.cpp` R_3BF83 and
+`dm2bye.cpp` R_3D93B. A seeded original-media DOS test verifies the map
+change and retained facing. Other actuator-bearing squares, resumed mutable-map
+ownership and natural command discovery remain unverified.
