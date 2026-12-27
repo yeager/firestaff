@@ -261,3 +261,14 @@ screenshots matched step 10. The probe rejects requests for steps 11 and 12
 without writing output, so the test checks the rejection rather than
 asserting a raster for those blocked requests.
 The diagnostic does not advance the game clock or reproduce input cooldowns.
+
+## F31E front-door pose at (17,6) east
+
+The captured natural Tsugaru route reached map 0 position (17,6) facing
+east. Cropping the 2x viewport to (0,106)-(448,378) and reducing it to
+224x136 matched the canonical indexed capture at all 30,464 pixels.
+The Modern 1920x1080 pose was reviewed against the same capture. The
+jamb joints and button broadly align, while the central boss, rounded
+rivets, brown background and stronger shading remain Modern
+interpretations. This comparison does not establish pixel parity for
+Modern. Keep the captures outside the repository.
