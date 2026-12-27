@@ -66,6 +66,8 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
 /* Install from a completed owned platform bootstrap. The platform supplies
  * RAM, VDP1 VRAM, VDP2 memory, shadow registers and the scene raster.
  * The caller supplies the remaining hardware facts and traversal depth bounds.
+ * A NULL depth derives bounds from a staged retail scene walk. This path
+ * requires the title callback to be idle. It does not establish pixel parity.
  * The installed session owns its copies and may outlive the bootstrap. */
 int nexus_v1_title_session_install_from_bootstrap(
     const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,

@@ -29,6 +29,15 @@ static int observe_bounds_callback(void *context, uint8_t *ram, size_t size,
     return 1;
 }
 
+static int title_session_test_signed_bounds(const uint8_t *minimum, const uint8_t *maximum)
+{
+    uint32_t a = ((uint32_t)minimum[0] << 24) | ((uint32_t)minimum[1] << 16) |
+        ((uint32_t)minimum[2] << 8) | minimum[3];
+    uint32_t b = ((uint32_t)maximum[0] << 24) | ((uint32_t)maximum[1] << 16) |
+        ((uint32_t)maximum[2] << 8) | maximum[3];
+    return (a ^ UINT32_C(0x80000000)) < (b ^ UINT32_C(0x80000000));
+}
+
 static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size_t dm_size,
     const int32_t parent[12])
 {
@@ -467,6 +476,25 @@ int main(int argc, char **argv)
         if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent)) {
             fprintf(stderr, "Retail title bounds walk differs\n");
             goto done;
+        }
+        {
+            Nexus_TitleScreen derived = {0};
+            derived.retail_menu_source_bytes = title.retail_menu_source_bytes;
+            derived.retail_menu_source_region = title.retail_menu_source_region;
+            derived.retail_menu_source_size = title.retail_menu_source_size;
+            derived.retail_menu_nbg0_bitmap = title.retail_menu_nbg0_bitmap;
+            derived.retail_title_cg = title.retail_title_cg;
+            derived.retail_title_cg_size = title.retail_title_cg_size;
+            int installed = nexus_v1_title_session_install_from_bootstrap(boot, &derived,
+                dgn, sizeof(dgn), dm, sizeof(dm), 0, 0x060c8000, 0x060ff200,
+                NULL, &hw, parent, parent, &state, capacity);
+            if (installed) {
+                const uint8_t *work = derived.scene_binding->scene->work_ram_high;
+                installed = work && !memcmp(work + 0x970c8, work + 0x96880, 4) &&
+                    title_session_test_signed_bounds(work + 0x970c8, work + 0x970cc);
+            }
+            nexus_v1_title_session_clear(&derived);
+            if (!installed) { fprintf(stderr, "Derived title bounds failed\n"); goto done; }
         }
         uint32_t first = ((uint32_t)high[0x49b30] << 24) |
             ((uint32_t)high[0x49b31] << 16) | ((uint32_t)high[0x49b32] << 8) | high[0x49b33];

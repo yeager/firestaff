@@ -8,6 +8,7 @@
 #include "nexus_v1_engine.h"
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_depth_bucket.h"
+#include "nexus_v1_scene_bounds_walk.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
@@ -1388,12 +1389,13 @@ static int title_session_install_bootstrap(Nexus_TitleScreen *title,
 {
     Nexus_V1_TitleSceneHardware bound;
     Nexus_V1_TitleSceneState scene_state;
+    Nexus_V1_TitleDepthBounds derived;
     int32_t direction[3];
     uint8_t *ram = NULL, *vram = NULL;
     int ok = 0;
     if (!title || !dgn || !dm || !ram_seed || ram_size != 0x100000u ||
-        !vram_seed || vram_size != 0x80000u || !depth ||
-        depth->minimum > depth->maximum || !hardware ||
+        !vram_seed || vram_size != 0x80000u || (!depth && !(use_platform && low_seed)) ||
+        (depth && depth->minimum > depth->maximum) || !hardware ||
         !camera_parent || !scene_parent || !state) return 0;
     ram = malloc(ram_size);
     vram = malloc(vram_size);
@@ -1439,6 +1441,27 @@ static int title_session_install_bootstrap(Nexus_TitleScreen *title,
     if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180u, 32, 1,
             (uint16_t)(((unsigned)ram[0x95234] << 8) | ram[0x95235]),
             vram, vram_size)) goto done;
+    if (!depth) {
+        uint8_t *walk = malloc(ram_size);
+        size_t processed = 0;
+        uint32_t minimum, maximum;
+        if (!walk) goto done;
+        memcpy(walk, ram, ram_size);
+        if (!nexus_v1_scene_depth_begin(walk, ram_size, 1) ||
+            !nexus_v1_scene_bounds_render_frame(walk, ram_size, 1, dm, dm_size,
+                UINT32_C(0x06049b10), camera_parent, scene_parent,
+                nexus_v1_scene_bounds_title_callback_idle, NULL, &processed) || !processed) {
+            free(walk);
+            goto done;
+        }
+        minimum = title_session_read_long(walk + 0x970c0);
+        maximum = title_session_read_long(walk + 0x970c4);
+        free(walk);
+        derived.minimum = minimum <= INT32_MAX ? (int32_t)minimum : -1 - (int32_t)(UINT32_MAX - minimum);
+        derived.maximum = maximum <= INT32_MAX ? (int32_t)maximum : -1 - (int32_t)(UINT32_MAX - maximum);
+        if (derived.minimum > derived.maximum) goto done;
+        depth = &derived;
+    }
     /* The traversal supplies these endpoints before the renderer context
      * is published at 06089968..06089A40. */
     if (!nexus_v1_scene_depth_store_endpoints(ram, ram_size, 1,
@@ -1534,7 +1557,7 @@ int nexus_v1_title_session_install_from_bootstrap_engine(
     uint8_t *dgn;
     size_t dm_size;
     int dgn_size = 0, ok;
-    if (!title || !engine || !depth || !hardware || !camera_parent ||
+    if (!title || !engine || !hardware || !camera_parent ||
         !scene_parent || !state || !nexus_v1_platform_bootstrap_view(boot, &view)) return 0;
     dm = nexus_v1_engine_scene_dm(engine, &dm_size);
     if (!dm) return 0;

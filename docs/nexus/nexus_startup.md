@@ -5802,6 +5802,10 @@ scene's depth accumulator to be initialized. The platform test compares
 the complete RAM image with the individual operations and checks rollback
 for an invalid root. The test uses a provisional depth context and does not
 establish title pixel parity.
+The platform bootstrap session accepts a NULL depth argument to derive
+its bounds from a staged walk of the initialized retail title graph.
+The active callback path is rejected. The existing session compositor
+still consumes the resulting bounds and does not render these packets.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal
