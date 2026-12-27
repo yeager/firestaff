@@ -1,4 +1,5 @@
 #include "dm2_v1_potion_stamina_pc34.h"
+#include <limits.h>
 
 /* SKULLWIN/c_hero.cpp::DM2_PLAYER_CONSUME_OBJECT, potion decoding
  * and case 5. Keep the source integer division order. */
@@ -65,5 +66,30 @@ int dm2_v1_potion_mana_apply_pc34(uint16_t item, uint16_t potion_word,
         mana -= (mana - prior) / 2;
     }
     hero->curMP = (int16_t)mana;
+    return 1;
+}
+
+/* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT case 8, no bodyflag path.
+ * The preliminary quotient is shared with the stamina potion. Final HP
+ * clamping occurs at L_fin2 after the source replaces the flask. */
+int dm2_v1_potion_heal_apply_pc34(uint16_t item, uint16_t potion_word,
+                                   DM2_V1_Hero *hero)
+{
+    int power, divisor, quotient, hp;
+    if (!hero || hero->curHP <= 0 || hero->maxHP <= 0 || hero->bodyflag != 0 ||
+        item == 0xffffu || item == 0xfffeu || ((item >> 10) & 15u) != 8u ||
+        ((potion_word >> 8) & 0x7fu) != 14u)
+        return 0;
+    power = potion_word & 0xffu;
+    if (power >= 35) return 0;
+    divisor = 32 - (7 * (power + 1) + 7) / 8;
+    if (divisor <= 0) return 0;
+    quotient = ((511 - power) / divisor) / 2;
+    if (quotient <= 0) return 0;
+    hp = (int)hero->curHP + hero->maxHP / quotient;
+    /* The source writes the signed word before L_fin2 clamps it. */
+    if (hp > INT16_MAX) return 0;
+    if (hp > hero->maxHP) hp = hero->maxHP;
+    hero->curHP = (int16_t)hp;
     return 1;
 }

@@ -35681,6 +35681,7 @@ static int dm2_runtime_consume_supported_potion(
         (!dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_mana_apply_pc34(item, word, &effect) &&
+         !dm2_v1_potion_heal_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_water_apply_pc34(item, word, &effect)) ||
         !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
         return -1;
@@ -35817,6 +35818,20 @@ static int dm2_runtime_engage_consume(void *ctx, int hero_index,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_seed_consume_heal(int index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_Hero *hero;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party) return 0;
+    hero = &rt->source_party.hero[index];
+    if (hero->maxHP < 2) return 0;
+    hero->curHP = hero->maxHP / 2;
+    hero->bodyflag = 0;
+    dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, index, hero);
+    return 1;
+}
+
 int dm2_v1_runtime_test_open_consume_chest(int index, int hand)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

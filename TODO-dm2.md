@@ -6100,7 +6100,8 @@ Verify natural DOS poison acquisition and timing, including recruitment and simu
 ## Remaining CONSUME and door ordering coverage
 
 Bind remaining potion effects and their timer/status owners. Kinds 0–3,
-5, 7 and 9 now have bounded PC hand transactions. Verify natural hand selection, open-chest weight
+5, 7, 8 and 9 now have bounded PC hand transactions. Kind 8 still
+requires a separate injury and RNG path for injured heroes. Verify natural hand selection, open-chest weight
 accounting and command timing against the DOS executable.
 
 Extend door/object ordering to proven same-pass source masks and

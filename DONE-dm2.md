@@ -5192,3 +5192,11 @@ candidate is capped at 900 before excess mana is reduced. The focused
 test covers normal and over-maximum mana and the cap. The seeded DOS
 hand test passes for all seven supported kinds. Abnormal mana values
 and a zero source divisor remain rejected.
+
+## Bounded healing potion
+
+Kind 8 applies the source HP gain for heroes with no body injuries,
+with the source quotient and maximum-HP clamp. The seeded DOS hand
+test checks healing and flask replacement. Injured heroes and powers
+outside the bounded range remain unavailable until the injury and RNG
+path is bound.

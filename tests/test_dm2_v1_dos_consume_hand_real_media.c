@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern int dm2_v1_runtime_test_seed_consume_heal(int);
 extern int dm2_v1_runtime_test_open_consume_chest(int, int);
 extern int dm2_v1_runtime_test_consume_weight(int, int);
 extern int dm2_v1_runtime_test_copy_consume_hero(int, DM2_V1_Hero *);
@@ -102,8 +103,8 @@ int main(void)
         REQUIRE((after.heroflag & 0x7800) == 0x7800);
     }
     /* Seed each supported immediate potion and verify flask replacement. */
-    for (int ordinal = 0; ordinal < 7; ++ordinal) {
-        static const int kinds[] = {0, 1, 2, 3, 5, 7, 9};
+    for (int ordinal = 0; ordinal < 8; ++ordinal) {
+        static const int kinds[] = {0, 1, 2, 3, 5, 7, 8, 9};
         int kind = kinds[ordinal];
         uint16_t potion = 0xffffu, word = 0;
         for (int i = 0; i < 1024 && potion == 0xffffu; ++i) {
@@ -119,23 +120,26 @@ int main(void)
             (void)dm2_v1_query_gdat_entry_data_index(loader, c1, c2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 3, &food);
             w = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
             if (!food && ((w >> 8) & 0x7fu) == (unsigned)(kind + 6) &&
-                (kind == 5 ? (w & 0xffu) < 35u : (w & 0xffu) != 35u)) { potion = item; word = w; }
+                (kind == 5 || kind == 8 ? (w & 0xffu) < 35u : (w & 0xffu) != 35u)) { potion = item; word = w; }
         }
         REQUIRE(potion != 0xffffu);
+        if (kind == 8) REQUIRE(dm2_v1_runtime_test_seed_consume_heal(0));
         REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, potion) == 0);
         REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
         after = before;
         REQUIRE(kind < 4 ? dm2_v1_potion_ability_apply_pc34(potion, word, &after)
                          : kind == 5 ? dm2_v1_potion_stamina_apply_pc34(potion, word, &after)
                          : kind == 7 ? dm2_v1_potion_mana_apply_pc34(potion, word, &after)
+                         : kind == 8 ? dm2_v1_potion_heal_apply_pc34(potion, word, &after)
                                      : dm2_v1_potion_water_apply_pc34(potion, word, &after));
         request.item_handle = (int16_t)potion;
         REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt));
         REQUIRE(receipt.consumed && !receipt.fail_closed);
         REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
         REQUIRE(before.curStamina == after.curStamina && before.water == after.water &&
-                before.curMP == after.curMP);
+                before.curMP == after.curMP && before.curHP == after.curHP);
         REQUIRE(memcmp(before.ability, after.ability, sizeof(before.ability)) == 0);
+        if (kind == 8) REQUIRE(before.curHP > 0 && before.curHP == after.curHP);
         {
             uint16_t flask = (uint16_t)before.item[0];
             uint8_t cls2;

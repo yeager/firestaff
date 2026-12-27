@@ -24,6 +24,11 @@ int dm2_v1_potion_water_apply_pc34(uint16_t item, uint16_t potion_word,
 int dm2_v1_potion_mana_apply_pc34(uint16_t item, uint16_t potion_word,
                                    DM2_V1_Hero *hero);
 
+/* SKULLWIN kind 8 with no body injuries. Injured heroes require the
+ * source RNG owner and are rejected without mutation. */
+int dm2_v1_potion_heal_apply_pc34(uint16_t item, uint16_t potion_word,
+                                   DM2_V1_Hero *hero);
+
 #ifdef __cplusplus
 }
 #endif

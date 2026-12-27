@@ -10447,3 +10447,4 @@ through $D1F6. Interactive native movement remains under verification.
 - DM2: preserve DOS inventory return input where the host sound icon overlaps it.
 - DM2: bind bounded ability and water potion effects to the hand-flask transaction.
 - DM2: add the bounded mana-potion effect to the hand-flask transaction.
+- DM2: support bounded healing potions for heroes without body injuries.
