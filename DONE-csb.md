@@ -13073,3 +13073,15 @@ in the controlled runtime regression.
 The focused runtime suite and F31E/J dungeon-record tests passed. The
 original-media test rearranges records in memory. An interactive alcove
 pickup and its timing remain open.
+
+## CSB wide effect and object placement
+
+The standalone wide placement adapter covers C07 scrolls, C09 chests,
+C14 projectiles and ordinary C15 explosions. Central cells retain F0115
+admission. Extra cells use quarter-square positions and the nearest
+source depth's explosion scale. D0C patterns and special explosions are
+rejected.
+
+Synthetic and original F31E/J tests passed, including controlled placements
+at authentic Thing positions. These tests substitute Thing types in memory.
+Projectile aspect selection, wall occlusion and live GPU integration remain open.
