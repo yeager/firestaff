@@ -4983,7 +4983,11 @@ static int draw_wide_contents_internal(
                         (object.thing_type==10 && object.subtype_index>=9 &&
                          object.subtype_index<=23 &&
                          graphic==(object.subtype_index<=16 ? 517 : 561)) ||
-                        (object.thing_type==5 && object.subtype_index==7 && graphic==538);
+                        (object.thing_type==5 &&
+                         ((object.subtype_index==7 && graphic==538) ||
+                          (object.subtype_index==25 && graphic==513) ||
+                          ((object.subtype_index==26 || object.subtype_index==44) &&
+                           graphic==544)));
                 }
                 if (!fixed && !carried && ((slot >> 10) & 15)==5 &&
                     csb_v1_runtime_object_overlay_info(runtime,slot,&object) &&

@@ -14200,3 +14200,9 @@ completion medians were 123.79 ms native and 95.59 ms at 70 percent
 at 7680x2160, over three samples. At 1920x1080 five-sample medians
 were 8.86 ms and 5.42 ms. These include GPU completion and exclude
 SDL composition. Sustained performance remains unverified.
+
+## CSB Modern flying bows
+
+F31E/J GPU fixtures verified source-selected bow, crossbow and Speedbow
+objects in flight, including the source fallback for a zero projectile
+ordinal. CPU and shared output matched. Natural throws remain open.

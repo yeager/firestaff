@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern panoramic scenes now show flying bows and crossbows.
 - CSB Modern panoramic scenes now show the source-selected Inquisitor projectile.
 - CSB Modern adds beveled masonry to the nearest centered G87/G91 door frame.
 - CSB Modern panoramic scenes now admit both source-selected flying axe variants.

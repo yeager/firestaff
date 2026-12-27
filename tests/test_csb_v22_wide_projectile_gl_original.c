@@ -194,6 +194,29 @@ int main(int argc, char **argv)
                 argv[4],subtype,dir,pixels);
         }
     }
+    /* F0142/G0238 gives bow, crossbow and Speedbow no projectile aspect.
+     * F0115 draws their G0209 object aspects instead, without a
+     * direction lookup. The event index is deliberately invalid. */
+    write16(dungeon.raw_data+record+6,0xffffu);
+    const int bows[]={25,26,44};
+    for (size_t bow=0;bow<sizeof(bows)/sizeof(bows[0]);++bow) {
+        int subtype=bows[bow];
+        write16(dungeon.raw_data+record+10,(unsigned)subtype);
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        size_t pixels=0;
+        for (size_t i=0;i<sizeof(plain);i+=4)
+            pixels+=memcmp(plain+i,decorated+i,3)!=0;
+        if (pixels<5) FAIL();
+        texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,palette,projection,&shared_quads);
+        if (!texture || shared_quads!=quads) FAIL();
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+        if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+        printf("F31%s carried bow type %d: %zu pixels, CPU/shared equal\n",
+            argv[4],subtype,pixels);
+    }
     write16(dungeon.raw_data+record+2,0xff82u); /* directional lightning */
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
