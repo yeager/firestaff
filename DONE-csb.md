@@ -11207,3 +11207,18 @@ instruction comparisons also passed.
 The source establishes the shared bitmap selection. The modeled
 depth and relief are interpretations. Natural encounters and the
 projectile appearance still need visual review.
+
+## CSB Modern articulated plate gauntlets
+
+F31 G521 is shared by C06 subtypes 40, 45, 50 and 55 according to the
+verified ReDMCSB tables. The authored Bob pair has cuffs, palms, fingers,
+thumbs and raised knuckles. Floor and projectile rendering share the
+geometry and palette-based steel and trim materials.
+
+The geometry test and repeatable Bob export passed. English and Japanese
+original-media sweeps passed on hardware and Mesa, with identical renders
+for all four subtypes. The controlled viewport changed 1,078 hardware
+pixels. AddressSanitizer rejected an injected construction failure
+cleanly. The original bitmap establishes the shared aspect, while
+finger articulation and thickness are modeled interpretations. Natural
+encounters and projectile appearance remain to be reviewed.
