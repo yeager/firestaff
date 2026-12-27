@@ -35,3 +35,11 @@ corrected 640x400 raster matched 255,992 of 256,000 RGB pixels after OK,
 with only the eight pointer pixels differing. The focused original-media
 test checks the indexed raster hash for both dialogs. The M11 handoff
 test covers the input transitions, but requires the integrated build.
+
+Tsugaru captures paused approximately 60 ms after pressing OK and Cancel
+show the selected button inverted. F7072 calls F7248/F0698 on the
+selected box, and F7244 waits five vertical blanks before restoring the
+dialog. Both reconstructed highlighted surfaces matched all 256,000 RGB
+pixels in those captures. M11 now holds the selection for five VBlanks
+and ignores additional clicks during the wait. The focused test checks
+both highlighted indexed rasters and rejects invalid choices.

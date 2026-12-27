@@ -7607,7 +7607,16 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
-                  view.csbFmtownsUtilityCsbDialogStage == 1,
+                  view.csbFmtownsUtilityCsbDialogStage == 20,
+              "F31J disk OK inverts the selected box");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilityCsbDialogStage == 20,
+              "F31J disk OK ignores input during its five VBlanks");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsUtilityCsbDialogStage == 1,
               "F31J disk OK opens the missing-file dialog");
         result = M11_GameView_HandlePointerButton(
             &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -7617,6 +7626,11 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 21,
+              "F31J disk cancel inverts the selected box");
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(
                   view.csbFmtownsUtilityGameSourceDialogActive &&
                   view.csbFmtownsUtilityCsbDialogStage == 0,
               "F31J disk cancel returns to the source chooser");
@@ -7624,6 +7638,8 @@ int main(int argc, char **argv)
             &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
         (void)M11_GameView_HandlePointerButton(
             &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
         result = M11_GameView_HandlePointerButton(
             &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&

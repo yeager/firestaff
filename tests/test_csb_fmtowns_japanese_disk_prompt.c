@@ -66,6 +66,21 @@ int main(int argc, char **argv)
         fprintf(stderr, "unexpected prompt raster %08x\n", (unsigned)hash);
         goto done;
     }
+    for (int cancel = 0; cancel <= 1; ++cancel) {
+        static const uint32_t expected[] = {0xdf655b3du, 0x39f59c3du};
+        hash = 2166136261u;
+        if (!csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+                pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, cancel))
+            goto done;
+        for (size_t i = 0; i < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS; ++i)
+            hash = (hash ^ pixels[i]) * 16777619u;
+        if (hash != expected[cancel] ||
+            !csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+                pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, cancel))
+            goto done;
+    }
+    if (csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+            pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, 2)) goto done;
     {
         CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
         if (!csb_v1_fmtowns_utility_missing_csb_open(&handoff, &missing) ||
