@@ -4765,12 +4765,20 @@ static int append_wide_front_door_frames(
                                          first+cell->depth,cell->depth==1 ? 727 : 725,
                                          1,cell->depth,draws,count);
         if (count<0) return -1;
-        /* D2 button scaling has a separate source path. */
-        if (cell->depth!=1 || !(record[2]&0x40)) continue;
+        /* F0110:4159-4210 uses native G453 at D1 and F0675
+         * C21_SCALE_ with G0199 at D2. F0129 uses 6.6 centered
+         * sampling (BLTSHRNK.C:1129-1143,150-196). C1952/C1953
+         * independently anchor the resulting bitmap. */
+        if (!(record[2]&0x40)) continue;
+        int depth=cell->depth, width=depth==1 ? 8 : 5;
+        int height=depth==1 ? 9 : 6, zone=depth==1 ? 1953 : 1952;
+        int cache_key=depth==1 ? 453 : 10453;
         if (!profile->fmtowns_layout696_bytes || count>=CSB_V22_GL_MAX_WALL_DECALS ||
             !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
-                profile->fmtowns_layout696_size,1953,8,9,0,0,&sx,&sy)) return -1;
-        if (state->wall_graphic[count]!=453) {
+                profile->fmtowns_layout696_size,zone,width,height,0,0,&sx,&sy)) return -1;
+        if (state->wall_graphic[count]!=cache_key) {
+            /* F31 G0199 (DUNVIEW.C:1043) is a direct nibble map. */
+            static const uint8_t d2_palette[16]={0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
             state->wall_graphic[count]=0;
             if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,453,
                     indices,sizeof(indices),&receipt) ||
@@ -4779,35 +4787,39 @@ static int append_wide_front_door_frames(
             if (!state->wall_rgba[count])
                 state->wall_rgba[count]=malloc(CSB_V22_FLOOR_DECAL_PIXELS*4u);
             if (!state->wall_rgba[count]) return -1;
-            for (int p=0;p<72;++p) {
-                unsigned index=indices[p];
-                uint8_t *rgba=state->wall_rgba[count]+p*4;
+            for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+                int ix=x,iy=y;
+                if (depth==2) {
+                    const int dx=(8<<6)/width, dy=(9<<6)/height;
+                    ix=((dx>>1)+x*dx)>>6;
+                    iy=((dy>>1)+y*dy)>>6;
+                }
+                unsigned index=indices[iy*8+ix];
+                uint8_t *rgba=state->wall_rgba[count]+(y*width+x)*4;
                 if (index>=16) return -1;
+                if (depth==2) index=d2_palette[index];
                 for (int c=0;c<3;++c) {
                     if (palette[index][c]>63) return -1;
                     rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
                 }
                 rgba[3]=index==10 ? 0 : 255;
             }
-            state->wall_graphic[count]=453;
-            state->wall_width[count]=8; state->wall_height[count]=9;
+            state->wall_graphic[count]=cache_key;
+            state->wall_width[count]=width; state->wall_height[count]=height;
         }
         CSB_V22_WallOrnamentWorld *world=&state->wall_world[count];
         CSB_V22_WallClippedOrnament *clip=&state->wall_clips[count];
         memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
-        world->source_slot=14; world->zone_index=1953;
-        world->width=8; world->height=9; world->normal[2]=1;
+        world->source_slot=14; world->zone_index=zone;
+        world->width=width; world->height=height; world->normal[2]=1;
         clip->count=4; clip->normal[2]=1;
-        /* F0124 draws the button after the D1C jambs and before
-         * F0111 draws the recessed panel. Mount it on the near face
-         * of the square's frame, not on the panel's center plane.
-         * The offset separates the button from the frame surface. */
-        const float z=-0.5f+0.002f;
+        /* Mount on the near face of the frame, ahead of the recessed panel. */
+        const float z=0.5f-(float)depth+0.002f;
         const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
         for (int v=0;v<4;++v) {
             int right=v==1 || v==2, bottom=v>=2;
-            float nx=2.0f*(float)(sx+(right?8:0))/224.0f-1.0f;
-            float ny=1.0f-2.0f*(float)(sy+(bottom?9:0))/136.0f;
+            float nx=2.0f*(float)(sx+(right?width:0))/224.0f-1.0f;
+            float ny=1.0f-2.0f*(float)(sy+(bottom?height:0))/136.0f;
             world->position[v][0]=nx*w/(160.0f/224.0f);
             world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
                 (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
@@ -4819,7 +4831,8 @@ static int append_wide_front_door_frames(
             clip->vertex[v].q=w;
         }
         draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
-        draws[count].rgba_size=72u*4u; draws[count].width=8; draws[count].height=9;
+        draws[count].rgba_size=(size_t)width*height*4u;
+        draws[count].width=width; draws[count].height=height;
         ++count;
     }
     return count;

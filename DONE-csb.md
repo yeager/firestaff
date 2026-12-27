@@ -14015,3 +14015,11 @@ fixture also passed with the updated renderer. The four-square detail scale
 is a Modern art choice. The 1920x1080 pose was inspected locally and still
 shows source tint and strong grazing-angle floor detail. Full visual parity
 and hardware performance remain unverified.
+
+## CSB Modern second-square door buttons
+
+F0110 selects the C21 scaled button with G0199 palette changes for D2C.
+The wide renderer derives its 5x6 image from original G453 and places it
+at C1952 on the front plane. F31E/J GPU tests show 62 changed pixels at
+the expected button bounds and identical CPU/shared output. Other button
+distances and side views remain open.

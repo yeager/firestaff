@@ -180,6 +180,41 @@ int main(int argc, char **argv)
     printf("F31%s D2C source jamb region: %d changed pixels\n",argv[4],d2_changed);
     if (d2_changed<80) FAIL();
     dungeon.map_wall_set[0]=saved_set;
+    /* At D2 F0110 shrinks G453 with C21 and G0199, then
+     * F0791 places the 5x6 result in C1952. */
+    dungeon.raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !csb_v1_media720_f0635_object_origin(layout,layout_size,1952,5,6,0,0,
+                                             &sx,&sy)) FAIL();
+    changed=0; minx=W; miny=H; maxx=maxy=-1;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        int delta=0;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)plain[i+c]-(int)decorated[i+c]);
+            if (v>delta) delta=v;
+        }
+        if (delta<20) continue;
+        ++changed;
+        if (x<minx) minx=x;
+        if (x>maxx) maxx=x;
+        if (y<miny) miny=y;
+        if (y>maxy) maxy=y;
+    }
+    printf("F31%s D2C button: %zu pixels, bounds %d,%d..%d,%d; zone %d,%d\n",
+           argv[4],changed,minx,miny,maxx,maxy,sx,sy);
+    expected_x=(int)(W*0.5+(sx-112)*(double)H/136.0);
+    expected_y=(int)(sy*(double)H/136.0);
+    if (changed<25 || abs(minx-expected_x)>3 || abs(miny-expected_y)>3 ||
+        maxx-minx>9 || maxy-miny>11) FAIL();
+    dungeon.raw_data[off]|=0x40;
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);
