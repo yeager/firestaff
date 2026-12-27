@@ -167,7 +167,7 @@ static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
 static int observedGigglerFacing,observedGigglerMirror;
 static int observedEyeFacing,observedEyeMirror,observedEyeAttack;
-static const uint8_t *eyeWriters;
+static const uint8_t *silhouetteWriters;
 static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
 static int observedPair,pairOccluded,pairFacing[2],pairCast[2],pairFlip[2];
 static float pairDepth[2],pairX[2],singleZ;
@@ -250,7 +250,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour || eyeWriters){
+    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour || silhouetteWriters){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -261,20 +261,27 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             creaturePixels+=ids[i]==6u;
             itemPixels+=ids[i]==13u;
         }
-        if(eyeWriters){
-            /* G594/G595 show 53 columns at the iris centre. The old
-             * narrow globe covered only 69–73% of the silhouette union. */
+        if(silhouetteWriters){
+            /* Compare the complete projected source mask, including
+             * the Giggler's baked shadow. The 3D caster has its own
+             * shadow on the floor, outside material 6. */
+            const Dm1ModernPrimitive *p=scene->primitives;
+            if(creatures!=1 || items || scene->primitiveCount!=1)return 0;
+            unsigned minimum=80;
+            if(p->sourceCreatureType==2)
+                minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType!=3)return 0;
             unsigned both=0,either=0,different=0;
-            if(creatures!=1 || items || !frame->materialId ||
+            if(!frame->materialId ||
                !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
             for(int i=0;i<896*544;i++){
-                int source=eyeWriters[(i/896/4)*224+(i%896)/4]==1;
-                int eye=ids[i]==6;
-                both+=source&&eye;
-                either+=source||eye;
-                different+=eye!=(frame->materialId[i]==6);
+                int source=silhouetteWriters[(i/896/4)*224+(i%896)/4]==1;
+                int meshPixel=ids[i]==6;
+                both+=source&&meshPixel;
+                either+=source||meshPixel;
+                different+=meshPixel!=(frame->materialId[i]==6);
             }
-            return both && 5*both>=4*either && different<=8;
+            return both && 100*both>=minimum*either && different<=8;
         }
         if(checkFloorArmour){
             const Dm1ModernPrimitive *p=scene->primitives;
@@ -3151,10 +3158,16 @@ static int giggler_turn_check(M11_GameViewState *s,const char *archive,
            s->world.things->groups[0x4e].direction!=(side?1:tick?2:0))return 0;
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        uint8_t writers[224*136];
+        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        silhouetteWriters=writers;
         int before=presentSuccess;
 #endif
-        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items)||
-           meshes!=1||items)return 0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+#endif
+        if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
            (presentSuccess!=before+1||observedGigglerFacing!=(side?3:tick?2:0)||
@@ -3185,11 +3198,11 @@ static int wizard_eye_check(M11_GameViewState *s,const char *archive,
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
-        eyeWriters=writers;
+        silhouetteWriters=writers;
 #endif
         int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        eyeWriters=NULL;
+        silhouetteWriters=NULL;
 #endif
         if(!ok||meshes!=1||items)return 0;
         unsigned opaque=0;

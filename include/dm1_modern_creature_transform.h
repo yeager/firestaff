@@ -136,8 +136,12 @@ static inline float dm1_creature_pose_horizontal_scale(
      * The common height preserves its longer body and tail in both. */
     if (type == 5 && dm1_modern_creature_import(type))
         return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
-    /* Keep the shoulders at the same scale as the G590 hand and G612
-     * grip move forward. The G639-G642 Wasp likewise fills the frame
+    /* G590–G592 share a 48x48 frame. The raised hand reaches 1.00
+     * forward while either heel reaches 0.99 behind. Fit that stride
+     * with a small margin instead of using the narrower arm span. */
+    if (type == 2 && dm1_modern_creature_import(type)) return width / 2.03f;
+    /* Keep the shoulders at the same scale as the G612 grip moves
+     * forward. The G639-G642 Wasp likewise fills the frame
      * with its wings, even when the tips sweep back in depth. */
     if (type == 2 || type == 9 || type == 17) {
         float halfWidth = 0.0f;

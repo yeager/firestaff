@@ -165,7 +165,7 @@ int main(void){
   for(unsigned i=0;i<a.indexCount;i++)CHECK(a.indices[i]<a.vertexCount);
   if(asset){
    unsigned blueArm=0,greenLeg=0,redBody=0;
-   unsigned whiteEyes=0,brownRear=0;
+   unsigned whiteEyes[2]={0},brownRear=0;
    float redMin=1,redMax=0,roughMin=1,roughMax=0,metalMax=0;
    CHECK(asset->rest->vertexCount==a.vertexCount&&asset->rest->indexCount==a.indexCount);
    for(unsigned i=0;i<a.indexCount;i++){
@@ -182,7 +182,12 @@ int main(void){
     if(t==2){
      const DM1ModernCreatureVertex *p=asset->rest->vertices+a.indices[i];
      const float *c=sample->baseColor;
-     if(p->z>0.5f&&fabsf(p->y-1.405f)<0.064f&&c[0]>0.65f&&c[1]>0.6f)whiteEyes++;
+     /* Both G590 eyes sit below the raised wrist and reflect light
+      * more sharply than the surrounding brown skin. */
+     if(p->z>0.5f&&fabsf(p->y-1.23f)<0.064f&&c[0]>0.65f&&c[1]>0.6f){
+      CHECK(sample->roughness>0.18f&&sample->roughness<0.35f);
+      whiteEyes[p->x>0]++;
+     }
      if(p->z<-0.35f&&fabsf(p->x)<0.2f&&c[0]>c[2]*2)brownRear++;
      if(fabsf(p->x)>0.55f&&c[2]>0.15f&&c[2]>c[0]*2)blueArm++;
      if(p->y<0.5f&&c[1]>0.15f&&c[1]>c[0]*2)greenLeg++;
@@ -194,7 +199,7 @@ int main(void){
    }
    if(t==2){
     CHECK(blueArm>100&&greenLeg>100&&redBody>100&&roughMax-roughMin>0.05f);
-    CHECK(whiteEyes>5&&brownRear>100);
+    CHECK(whiteEyes[0]>5&&whiteEyes[1]>5&&brownRear>100);
    }
    if(t==10)CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f&&metalMax>0.1f);
   }
@@ -954,8 +959,8 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(p->x<-.65f&&p->y>1.5f&&p->z>.78f)++hand;
     if(p->x>.68f&&p->y>1.46f&&p->z<-.36f)++elbow;
-    if(p->y<.08f&&q->y>p->y+.18f&&p->z>q->z+.53f)++feet[0];
-    if(q->y<.08f&&p->y>q->y+.18f&&q->z>p->z+.53f)++feet[1];
+    if(p->y<.08f&&q->y>p->y+.24f&&p->z>q->z+.61f)++feet[0];
+    if(q->y<.08f&&p->y>q->y+.24f&&q->z>p->z+.61f)++feet[1];
    }
    CHECK(hand>12&&elbow>4&&feet[0]>25&&feet[1]>25);
   }

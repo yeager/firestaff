@@ -340,6 +340,21 @@ samples the lower legs below the knee plates. The previous renderer had
 zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
 deltas across the two stride extremes.
 
+## Modern Giggler stride
+
+Bob 1.3.1 verified the 5,346-triangle Giggler as watertight at rest,
+in both strides and on attack. The independent shoulder, knee and
+ankle guides now carry the asymmetric reach and running pose. Both
+white eyes reflect light more sharply beneath the lowered brow.
+
+With the turn correction held constant, the original and Modern
+silhouettes on map 9 overlapped by 43.2% from behind, 36.7% in
+profile and 47.7% from the front. Before the refit they overlapped
+by 41.7%, 27.1% and 38.1%. These figures measure intersection over
+union at entry and after three and eight idle ticks. They include
+the painted PC34 shadow in the source mask. Modern casts a separate
+shadow. CPU and GL differed by at most one creature sample at 896×544.
+
 ## Modern Giggler turns
 
 On map 9 at (7,7) looking north, group `0x104e` turned from G592

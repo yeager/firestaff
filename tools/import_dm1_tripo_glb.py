@@ -485,7 +485,7 @@ def correct_giggler(data, indices, seams):
 
 
 def tint_realistic_giggler(data, indices, seams):
-    """Match PC34 G590–592 accents without changing Tripo anatomy or PBR."""
+    """Match PC34 G590–592 limb colors and the bright whites of the eyes."""
     x, y, z = data[:, :3].T
 
     def smooth(low, high, value):
@@ -499,7 +499,7 @@ def tint_realistic_giggler(data, indices, seams):
     arms = 1 - (1-hand)*(1-upper)
     legs = (1-smooth(.59, .82, y)) * smooth(.1, .24, abs(x)) * (1-arms) * smooth(-.56, -.27, z)
 
-    def paint(ids, colors):
+    def paint(ids, colors, roughness):
         # Modulate the accents with linear luminance to keep skin detail.
         tone = np.clip(colors @ np.array([.2126, .7152, .0722]) / .055, .15, 3)[:, None]
         for mask, color in [(arms, [.009, .12, .31]), (legs, [.027, .16, .012])]:
@@ -507,13 +507,14 @@ def tint_realistic_giggler(data, indices, seams):
             colors[:] = colors*(1-amount) + amount*np.array(color)*tone
         eyes = ((z[ids] > .5) & (abs(x[ids]) < .25) & (abs(y[ids]-1.405) < .064) &
                 (colors[:, 1] > .17))
-        colors[eyes] = colors[eyes, 0:1] * np.array([2.0, 1.9, 1.65])
+        colors[eyes] = colors[eyes, 0:1] * np.array([2.21, 2.16, 1.97])
+        roughness[eyes] = .182+.16*roughness[eyes]
         np.clip(colors, 0, 1, out=colors)
 
-    paint(np.arange(len(data)), data[:, 10:13])
+    paint(np.arange(len(data)), data[:, 10:13], data[:, 8])
     if seams:
         samples = np.stack([sample for _, sample in seams])
-        paint(np.array([indices[corner] for corner, _ in seams]), samples[:, 4:7])
+        paint(np.array([indices[corner] for corner, _ in seams]), samples[:, 4:7], samples[:, 2])
         for (_, sample), adjusted in zip(seams, samples):
             sample[:] = adjusted
 
@@ -653,7 +654,7 @@ def pose_giggler(data, indices, seams):
         steps = {}
         for name, part, _, motion in bob_detail_parts("02-giggler.pipe", (phase, 0)):
             guides[name] = part[:, :3].mean(axis=0)
-            if name.endswith("_toe"):
+            if name.endswith(("_ankle", "_knee")):
                 steps[name] = motion.mean(axis=0)
         feet.append(steps)
 
@@ -674,17 +675,24 @@ def pose_giggler(data, indices, seams):
             t = np.clip((p-a)@(b-a)/np.dot(b-a, b-a), 0, 1)
             return c + (p-a)@rotation + t[:, None]*(d-c-(b-a)@rotation)
 
-        upper = bone(shoulder, elbow, shoulder, q)
+        upper = bone(shoulder, elbow, guides[prefix+"shoulder"]*mirror, q)
         forearm = bone(elbow, wrist, q, w)
         palm = bone(wrist, hand, w, h)
         f = ramp(.955, .788, y)[:, None]
         g = ramp(.62, .44, y)[:, None]
         limb = upper*(1-f) + forearm*f*(1-g) + palm*g
-        weight = (arms*ramp(.28, .513, p[:, 0]))[:, None]
+        weight = (arms*ramp(.28, .481, p[:, 0]))[:, None]
         return (p + weight*(limb-p))*mirror
 
     rest = np.where((x > 0)[:, None], lift(1, "right_"), lift(-1, "left_"))
-    rest[:, 1] -= .16*ramp(1.09, 1.78, y)*~arms
+    # G590's brow lies below the raised wrist. Give the head and
+    # shoulders more of the frame without stretching the ears.
+    chest = ramp(.59, 1.184, y)*(1-arms*ramp(.28, .51, abs(x)))
+    rest[:, 1] -= .147*chest + .124*ramp(1.09, 1.78, y)*~arms
+    rest[:, 0] += .092*x*chest*ramp(.45, .2, abs(x))
+    rest[:, 2] -= .061*ramp(.69, 1.15, y)*chest
+    rest[:, 0] *= 1-.22*ramp(.64, .37, y)*legs
+
     rest[:, 1] *= 1.8/rest[:, 1].max()
     # Relax the repaired knuckles and elbow transitions without softening
     # the face, clothing, or tips of the ears.
@@ -698,12 +706,29 @@ def pose_giggler(data, indices, seams):
         rest[foot, 1] -= ramp(.35, .08, y[foot])*rest[foot, 1].min()
     data[:, :3] = rest
     normal = area_normals(rest, faces)
+    # The left and right guides share one rest profile in the YZ
+    # plane. Blend along the shin as well as by height so the bent
+    # calf keeps its cross section, with the toes following the heel.
+    knee = guides["left_knee"][1:]
+    ankle = guides["left_ankle"][1:]
+    shin = ankle-knee
+    u = (rest[:, 1:]-knee)@shin/(shin@shin)
+    w = np.maximum(ramp(.369, .144, y), ramp(0, 1, u)*ramp(.44, .31, y))
+    dy, dz = (rest[:, 1:]-ankle).T
     motion = []
     for step in feet:
-        offset = np.where((x > 0)[:, None], step["right_toe"], step["left_toe"])
-        offset *= (legs*ramp(.57, .094, y))[:, None]
+        offset = np.where((x > 0)[:, None], step["right_ankle"], step["left_ankle"])
+        bend = np.where((x > 0)[:, None], step["right_knee"], step["left_knee"])
+        # Follow part of the shin rotation at the ankle to keep the heel
+        # above the toes when the foot kicks back in G591.
+        aim = shin+(offset-bend)[:, 1:]
+        angle = .635*np.arctan2(shin[0]*aim[:, 1]-shin[1]*aim[:, 0], aim@shin)
+        c, s = np.cos(angle), np.sin(angle)
+        turn = np.column_stack(((c-1)*dy-s*dz, s*dy+(c-1)*dz))
+        offset[:, 1:] += turn*(offset[:, 2]<0)[:, None]
+        offset = (bend+w[:, None]*(offset-bend))*(legs*ramp(.615, .396, y))[:, None]
         delta = np.rint(offset*8192).astype(int)
-        require(delta[:, 1].min() == 0, "Giggler stride below floor")
+        require(abs((rest[:, 1]+delta[:, 1]/8192).min()) < 1e-4, "Giggler stride lost floor contact")
         posed = area_normals(rest + delta/8192, faces)
         motion.extend((delta, np.rint((posed-normal)*8192).astype(int)))
     deltas = np.column_stack(motion)
