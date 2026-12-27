@@ -8,6 +8,7 @@
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_actor_detail.h"
 #include "csb_v22_brdf_lut.h"
+#include "csb_v22_render_extent.h"
 
 #include <math.h>
 
@@ -689,10 +690,11 @@ int csb_v22_gl_renderer_create_scaled(
     GLint host_draw_fbo, host_read_fbo;
     GLint host_unpack_alignment, host_unpack_row_length;
     GLint host_unpack_skip_rows, host_unpack_skip_pixels, host_unpack_buffer;
+    GLint max_texture_size = 0;
     const uint8_t empty_actor[4] = {0,0,0,0};
     const uint8_t flat_detail[4] = {128,128,255,230};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
-        width < 1 || height < 1 || width > 4096 || height > 4096 ||
+        !csb_v22_render_extent_valid(width, height) ||
         !isfinite(scene_scale) || scene_scale < 0.5f || scene_scale > 1.0f ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
         !detail_rgba || detail_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -704,6 +706,8 @@ int csb_v22_gl_renderer_create_scaled(
             environment_rgb, environment_count, prefiltered,
             CSB_V22_ENV_PREFILTER_FLOATS) ||
         !csb_v22_brdf_lut_build(brdf_lut, CSB_V22_BRDF_LUT_FLOATS)) return 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_size);
+    if (width > max_texture_size || height > max_texture_size) return 0;
     state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     renderer->state = state;

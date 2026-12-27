@@ -1,5 +1,6 @@
 #include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
+#include "csb_v22_render_extent.h"
 
 #include <SDL3/SDL.h>
 
@@ -59,7 +60,7 @@ int csb_v22_gl_session_open(
     int major, minor, profile_mask;
     int opened;
     if (!session || session->state || !profile || !active_palette_rgb6 ||
-        width < 1 || height < 1 || width > 4096 || height > 4096 ||
+        !csb_v22_render_extent_valid(width, height) ||
         !SDL_WasInit(SDL_INIT_VIDEO) ||
         !SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &major) ||
         !SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor) ||
