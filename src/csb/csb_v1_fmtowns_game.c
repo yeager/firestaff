@@ -3063,6 +3063,32 @@ int csb_v1_fmtowns_utility_vitals_open(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_japanese_disk_prompt_open(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    CSB_V1_FmtownsUtilityJapaneseDiskPrompt *out)
+{
+    /* CEDTDATA.C G2242 @.G diskneeded and G7061. The P3 offsets
+     * refer to UTILJ's message template and OK/CANCEL string. */
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11c18u,
+            out->message, sizeof(out->message)) ||
+        !csb_v1_fmtowns_utility_read_span(handoff,
+            handoff->p3_load_image_offset + 0x11670u,
+            out->choices, sizeof(out->choices)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out->message, sizeof(out->message)) != 0x495c3642u ||
+        csb_v1_fmtowns_game_bytes_fnv1a(out->choices, sizeof(out->choices)) != 0x31889430u) {
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    out->source_fnv1a = 0x495c3642u ^ 0x31889430u;
+    out->valid = 1;
+    return 1;
+}
+
 int csb_v1_fmtowns_utility_japanese_file_dialog_open(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *out_receipt)

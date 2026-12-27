@@ -865,6 +865,36 @@ int csb_v1_fmtowns_utility_render_japanese_editor(
     return 1;
 }
 
+int csb_v1_fmtowns_utility_render_japanese_disk_prompt(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityJapaneseDiskPrompt *prompt,
+    uint8_t *pixels, size_t pixel_capacity)
+{
+    uint8_t message[sizeof(prompt->message)];
+    uint8_t *device;
+    if (!handoff || !handoff->valid || !handoff->static_art_verified ||
+        handoff->language != CSB_FMTOWNS_SWITCH_JAPANESE ||
+        !prompt || !prompt->valid || !pixels ||
+        pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
+        !fmtowns_bios_host_current_pc34()) return 0;
+    /* F7246 substitutes F7136's drive path into %DEVICE%.
+     * G2282_[1] is A:\\ for the shared save drive. */
+    memcpy(message, prompt->message, sizeof(message));
+    if (!memchr(message, 0, sizeof(message))) return 0;
+    device = (uint8_t *)strstr((char *)message, "%DEVICE%");
+    if (!device) return 0;
+    memcpy(device, "A:\\", 3);
+    memmove(device + 3, device + 8,
+            sizeof(message) - (size_t)(device - message) - 8u);
+    if (prompt->choices[4] != '\n' || prompt->choices[10] != 0u) return 0;
+    memset(pixels, C00_BLACK, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+    c06_japanese_source_box((C06_Box){124,511,96,299}, -2,
+                            C15_WHITE, C12_DARKEST_GRAY, pixels);
+    return c06_japanese_dialog_title(message, sizeof(message), 11, pixels) &&
+        c06_japanese_button((C06_Box){160,297,252,287}, prompt->choices, 4, pixels) &&
+        c06_japanese_button((C06_Box){330,475,252,287}, prompt->choices + 5, 5, pixels);
+}
+
 int csb_v1_fmtowns_utility_render_japanese_file_dialog(
     const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
     const CSB_V1_FmtownsUtilityJapaneseFileDialogReceipt *dialog,

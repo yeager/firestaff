@@ -22165,6 +22165,16 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
             return drawn;
         }
         if (state->csbFmtownsUtilityCsbDialogStage) {
+            if (state->csbFmtownsUtilityCsbDialogStage == 19) {
+                CSB_V1_FmtownsUtilityJapaneseDiskPrompt prompt;
+                return state->csbFmtownsUtilityJapanesePixels &&
+                    csb_v1_fmtowns_utility_japanese_disk_prompt_open(
+                        &state->csbFmtownsUtilityHandoffReceipt, &prompt) &&
+                    csb_v1_fmtowns_utility_render_japanese_disk_prompt(
+                        &state->csbFmtownsUtilityHandoffReceipt, &prompt,
+                        state->csbFmtownsUtilityJapanesePixels,
+                        CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
+            }
             if (state->csbFmtownsUtilityCsbDialogStage >= 2) {
                 CSB_V1_FmtownsUtilityLoadStatusReceipt status;
                 return state->csbFmtownsUtilityJapanesePixels &&
@@ -23136,6 +23146,21 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         if (!japanese) { x *= 2; y = 256; }
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
             return M11_GAME_INPUT_REDRAW;
+        if (japanese && state->csbFmtownsUtilityCsbDialogStage == 19) {
+            /* F7244 case 0: OK retries the open after the disk prompt;
+             * CANCEL returns to the source selector. */
+            if (y < 252 || y > 287) return M11_GAME_INPUT_REDRAW;
+            if (x >= 330 && x <= 475) {
+                state->csbFmtownsUtilityCsbDialogStage = 0;
+                state->csbFmtownsUtilityGameSourceDialogActive = 1;
+            } else if (x >= 160 && x <= 297) {
+                state->csbFmtownsUtilityCsbDialogStage =
+                    m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+                    FSP_FileExists(path) ? 2 : 1;
+            } else return M11_GAME_INPUT_REDRAW;
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
         if (state->csbFmtownsUtilityCsbDialogStage == 2 ||
             state->csbFmtownsUtilityCsbDialogStage >= 4)
             return M11_GAME_INPUT_IGNORED;
@@ -23196,11 +23221,11 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 char path[FSP_PATH_MAX];
                 if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
                     !FSP_FileExists(path)) {
-                    /* F7051 selects M742. A failed F7296 open returns 4;
-                     * F7243/F7247 select the C file-not-found message
-                     * and RETRY/CANCEL, with no synthetic disk prompt. */
+                    /* F7051 selects M742. With no save medium available,
+                     * F7244 presents the G disk-needed OK/CANCEL prompt
+                     * before F7243's file-not-found retry dialog. */
                     state->csbFmtownsUtilityGameSourceDialogActive = 0;
-                    state->csbFmtownsUtilityCsbDialogStage = 1;
+                    state->csbFmtownsUtilityCsbDialogStage = 19;
                     if (!m11_csb_redraw_fmtowns_utility(state)) {
                         state->csbFmtownsUtilityCsbDialogStage = 0;
                         state->csbFmtownsUtilityGameSourceDialogActive = 1;

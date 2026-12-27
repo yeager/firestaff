@@ -245,6 +245,10 @@ int csb_v1_fmtowns_utility_render_japanese_missing_csb(
     const CSB_V1_FmtownsUtilityMissingCsbReceipt *missing,
     uint8_t *pixels, size_t pixel_capacity,
     CSB_V1_FmtownsUtilityRenderReceipt *out_receipt);
+int csb_v1_fmtowns_utility_render_japanese_disk_prompt(
+    const CSB_V1_FmtownsUtilityHandoffReceipt *handoff,
+    const CSB_V1_FmtownsUtilityJapaneseDiskPrompt *prompt,
+    uint8_t *pixels, size_t pixel_capacity);
 
 /* After the CSB branch C06 waits for its selected native game-save medium in
  * drive A:.  This is intentionally a distinct modal: it must not fall

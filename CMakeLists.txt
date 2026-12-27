@@ -64738,6 +64738,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_source_boxes.c")
     set_tests_properties(csb_fmtowns_source_boxes PROPERTIES LABELS "csb;fmtowns;utility")
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_japanese_disk_prompt.c")
+    add_executable(test_csb_fmtowns_japanese_disk_prompt
+        tests/test_csb_fmtowns_japanese_disk_prompt.c)
+    target_include_directories(test_csb_fmtowns_japanese_disk_prompt PRIVATE include)
+    target_link_libraries(test_csb_fmtowns_japanese_disk_prompt PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_fmtowns_japanese_disk_prompt
+             COMMAND test_csb_fmtowns_japanese_disk_prompt)
+    set_tests_properties(csb_fmtowns_japanese_disk_prompt PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;japanese;real_data;presentation")
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_resume_dialog.c")
     add_executable(test_csb_v1_fmtowns_resume_dialog
         tests/test_csb_v1_fmtowns_resume_dialog.c
