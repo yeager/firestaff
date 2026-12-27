@@ -5159,3 +5159,12 @@ stairs are visible. After a proven object pass, strictly nearer doors
 are replayed with wall occlusion respected. The focused pixel test
 checks transparent walls, nearer and farther doors, and foreground
 objects. Same-pass ordering and matched DOS overlap captures remain open.
+
+## Bounded stamina potion
+
+The PC CONSUME owner now admits DB8 kind 5 stamina potions with
+powers 0–34, following the SKULLWIN integer arithmetic. It replaces
+the consumed potion with an empty flask and refreshes the selected hand
+and weight. Allocation or synchronization failure rolls back the
+transaction. The focused arithmetic test and seeded DOS hand test pass.
+Other potion kinds and out-of-range powers remain unavailable.

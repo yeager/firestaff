@@ -10443,3 +10443,4 @@ through $D1F6. Interactive native movement remains under verification.
 - DM2: bind PC food and charged-water consumption and replay strictly
   nearer door pixels over source-ordered objects. Potion effects and
   same-pass door ordering remain under verification.
+- DM2: support bounded stamina-potion consumption and empty-flask replacement.

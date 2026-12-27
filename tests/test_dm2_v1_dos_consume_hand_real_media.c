@@ -5,6 +5,7 @@
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_item_ops_pc34_compat.h"
+#include "dm2_v1_potion_stamina_pc34.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -98,6 +99,44 @@ int main(void)
         REQUIRE(after.curHP <= after.maxHP && after.curStamina <= after.maxStamina);
         REQUIRE((after.heroflag & 0x7800) == 0x7800);
     }
+    /* Seed a retail stamina potion and verify the replacement empty flask. */
+    {
+        uint16_t potion = 0xffffu, word = 0;
+        for (int i = 0; i < 1024 && potion == 0xffffu; ++i) {
+            uint16_t item = (uint16_t)((8 << 10) | i), food = 0, w;
+            uint8_t c1, c2;
+            const uint8_t *record = dm2_v1_record_pool_address(pools, item);
+            DM2_V1_SkprojectQueryCls1Receipt r1;
+            DM2_V1_SkprojectQueryCls2Receipt r2;
+            if (!record || !dm2_v1_dungeon_get_thing_record(dungeon, item, NULL, NULL, NULL) ||
+                !dm2_v1_skproject_query_cls1_from_record_ex(item, pools, &c1, &r1) || !r1.valid ||
+                !dm2_v1_skproject_query_cls2_from_record(item, pools, &c2, &r2) || !r2.valid)
+                continue;
+            (void)dm2_v1_query_gdat_entry_data_index(loader, c1, c2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 3, &food);
+            w = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            if (!food && ((w >> 8) & 0x7fu) == 11u &&
+                (w & 0xffu) < 35u) { potion = item; word = w; }
+        }
+        REQUIRE(potion != 0xffffu);
+        REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, potion) == 0);
+        REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
+        after = before;
+        REQUIRE(dm2_v1_potion_stamina_apply_pc34(potion, word, &after));
+        request.item_handle = (int16_t)potion;
+        REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt));
+        REQUIRE(receipt.consumed && !receipt.fail_closed);
+        REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
+        REQUIRE(before.curStamina == after.curStamina);
+        {
+            uint16_t flask = (uint16_t)before.item[0];
+            uint8_t cls2;
+            DM2_V1_SkprojectQueryCls2Receipt r;
+            REQUIRE(dm2_v1_record_handle_pool((int16_t)flask) == 8);
+            REQUIRE(dm2_v1_skproject_query_cls2_from_record(flask, pools, &cls2, &r) &&
+                    r.valid && cls2 == 0x14u);
+        }
+    }
+
     /* The selected action hand may hold an open chest. The source weight
      * pass adds its detached/linked contents only for that selected hand. */
     {

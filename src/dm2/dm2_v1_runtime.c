@@ -28,6 +28,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_perform_move.h"
 #include "dm2_v1_party.h"
+#include "dm2_v1_potion_stamina_pc34.h"
 #include "dm2_v1_wound_source.h"
 #include "dm2_v1_pressure_plate.h"
 #include "dm2_v1_push_pull_pending.h"
@@ -35660,6 +35661,53 @@ static int dm2_runtime_consume_weight(DM2_V1_RuntimeState *rt,
     return 1;
 }
 
+/* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT kind 5. The source
+ * deallocates the potion and allocates an empty DB8 flask in its slot.
+ * Keep the pool transaction private until allocation and weight succeed. */
+static int dm2_runtime_consume_stamina_potion(
+    DM2_V1_RuntimeState *rt, DM2_V1_Hero *hero, int hero_index, int hand,
+    uint16_t item, uint16_t word, uint8_t *raw,
+    const DM2_V1_AssetLoader *loader, DM2_V1_DungeonData *dungeon)
+{
+    DM2_V1_RecordPoolSet backup = {0};
+    DM2_V1_Hero before = *hero, effect = *hero;
+    uint16_t flask;
+    const uint8_t *old_record, *new_record;
+    uint8_t *raw_flask;
+    int size = dm2_v1_record_pool_record_size(8);
+
+    if (size <= 0 ||
+        !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) ||
+        !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
+        return -1;
+    *hero = effect;
+    if (!dm2_v1_record_pool_dealloc_record(&rt->record_pools, item))
+        goto rollback;
+    flask = (uint16_t)dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 8u);
+    if (flask == 0xffffu ||
+        !dm2_v1_record_pool_set_itemtype(&rt->record_pools, flask, 0x14u))
+        goto rollback;
+    hero->item[hand] = (int16_t)flask;
+    if (!dm2_runtime_consume_weight(rt, hero, loader)) goto rollback;
+    old_record = dm2_v1_record_pool_address(&rt->record_pools, item);
+    new_record = dm2_v1_record_pool_address(&rt->record_pools, flask);
+    if (!old_record || !new_record) goto rollback;
+    raw_flask = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, flask, NULL, NULL, NULL);
+    if (!raw_flask) goto rollback;
+    memcpy(raw, old_record, (size_t)size);
+    memcpy(raw_flask, new_record, (size_t)size);
+    rt->champion_inventory_objects[hero_index][hand] = flask;
+    dm2_v1_record_pool_set_free(&backup);
+    return 1;
+
+rollback:
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = backup;
+    *hero = before;
+    return -1;
+}
+
 /* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT, bounded to food and
  * charged water. Potion effects require separate timer and status owners. */
 static int dm2_runtime_engage_consume(void *ctx, int hero_index,
@@ -35720,8 +35768,15 @@ static int dm2_runtime_engage_consume(void *ctx, int hero_index,
         }
         memcpy(raw, record, (size_t)size);
         rt->champion_inventory_objects[hero_index][hand] = 0xffffu;
+    } else if (type == 8) {
+        /* PLAYER_CONSUME_OBJECT tests food first. DB8 has no supported
+         * ADD_ITEM_CHARGE representation, so the water test cannot consume
+         * it even if GDAT word 0 has bit 0 set. */
+        w2 = dm2_runtime_record_rd16(rt, record + 2u);
+        if (dm2_runtime_consume_stamina_potion(
+                rt, hero, hero_index, hand, item, w2, raw, loader, dungeon) < 0)
+            return -1;
     } else {
-        /* Potions are intentionally left to the potion owner. */
         if ((type != 5 && type != 6 && type != 10) ||
             !dm2_v1_query_gdat_entry_data_index(
                 loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
@@ -36404,7 +36459,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          * Do not pass its freed record to the live-item charge owner. */
         if (consume_charge && !(request.cmd.action_id == 16 &&
                                 receipt->consumed &&
-                                (uint16_t)hero->item[hand] == 0xffffu)) {
+                                ((uint16_t)hero->item[hand] == 0xffffu ||
+                                 dm2_v1_record_handle_pool((int16_t)item) == 8))) {
             if (!dm2_runtime_consume_hand_command_charge(
                     rt, active_hero, hand, item, cls1, cls2,
                     charge_type, &depleted)) {

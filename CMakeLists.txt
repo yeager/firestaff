@@ -8379,6 +8379,7 @@ if(DM2_SOURCES)
     add_library(firestaff_dm2_runtime_weather_fixture OBJECT
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10434,6 +10435,7 @@ add_executable(firestaff_dm2_v2_phase3_hud_overlay_probe
     src/dm2/dm2_v2_smooth_movement.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10515,6 +10517,7 @@ add_executable(firestaff_dm2_v2_hud_runtime_probe
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10594,6 +10597,7 @@ add_executable(firestaff_dm2_v2_touch_runtime_probe
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10673,6 +10677,7 @@ add_executable(firestaff_dm2_v2_lighting_runtime_probe
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10869,6 +10874,7 @@ add_executable(firestaff_dm2_v2_m11_game_loop_wireup_probe
     src/dm2/dm2_v2_runtime.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10955,6 +10961,7 @@ add_executable(firestaff_dm2_v2_verification_suite_probe
     src/dm2/dm2_v2_runtime.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11036,6 +11043,7 @@ add_executable(firestaff_dm2_v2_smooth_movement_probe
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11801,6 +11809,7 @@ add_executable(firestaff_dm2_v22_viewport_swap_wireup_probe
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v1_runtime.c
     src/dm2/dm2_v1_party_floor_sensor.c
+    src/dm2/dm2_v1_potion_stamina_pc34.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -23028,6 +23037,7 @@ endif()
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -23119,6 +23129,7 @@ endif()
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -23210,6 +23221,7 @@ endif()
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24751,6 +24763,7 @@ endif()
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24827,6 +24840,7 @@ endif()
         src/dm2/dm2_v1_record_pool_pc34_compat.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24901,6 +24915,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24988,6 +25003,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25075,6 +25091,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25162,6 +25179,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25249,6 +25267,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25338,6 +25357,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25427,6 +25447,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25526,6 +25547,7 @@ endif()
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -27406,6 +27428,19 @@ endif()
     add_test(NAME dm2_v1_engage_confuse_command
         COMMAND test_dm2_v1_engage_confuse_command)
 
+    add_executable(test_dm2_v1_potion_stamina_pc34
+        tests/test_dm2_v1_potion_stamina_pc34.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c)
+    target_include_directories(test_dm2_v1_potion_stamina_pc34 PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_potion_stamina_pc34 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_potion_stamina_pc34 PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_potion_stamina_pc34
+        COMMAND test_dm2_v1_potion_stamina_pc34)
+
     add_executable(test_dm2_v1_engage_consume_command
         tests/test_dm2_v1_engage_consume_command.c)
     target_include_directories(test_dm2_v1_engage_consume_command PRIVATE
@@ -28356,6 +28391,7 @@ endif()
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_stat_bridge.c
         # The stat bridge calls the three-stat GDAT bar-colour helper.  Keep
         # its implementation in this standalone probe as well as its header;
@@ -28951,6 +28987,7 @@ endif()
         src/dm2/dm2_v2_phase_gate.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -63465,6 +63502,7 @@ if(FALSE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_runtime_stati
         tests/test_dm2_v1_runtime_static_scene_receipt.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -63681,6 +63719,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_scene_light_control.c"
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
         src/dm2/dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_potion_stamina_pc34.c
         src/dm2/dm2_v1_champion_stat_bridge.c
         src/dm2/dm2_v1_champion_hud_helpers.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
