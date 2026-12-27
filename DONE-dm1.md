@@ -1,3 +1,11 @@
+## Modern copper and gold coins
+
+PC34 G503 copper and gold coins reuse the CSB radial body with distinct
+finishes, embossed rims and milled edges. Raw inventory icons and source
+subtypes are checked before selecting the model. Bob, focused CPU/OpenGL
+tests and the integrated 164-frame PC34 regression passed. Silver G582
+retains its source presentation.
+
 ## Modern rolled parchment and waterskin
 
 PC34 G500 scrolls use an authored rolled-parchment mesh with curved paper
