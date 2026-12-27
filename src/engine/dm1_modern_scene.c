@@ -4,6 +4,7 @@
 #include "dm1_modern_longitude.h"
 #include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
+#include "dm1_modern_mail_detail.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1273,13 +1274,15 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
               (p->sourceCreatureType==13&&
                dm1_creature_uv_continuous(13,au,a->v,bu,b->v,cu,c->v)))&&
              mesh->vertices[mesh->indices[i]].material==0;
+  int mail=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
+           (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u);
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if(scales&&p->sourceCreatureType==13){
+  if((scales&&p->sourceCreatureType==13)||mail){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1354,8 +1357,23 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
+    if(mail)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
+    if(mail&&distance<3.8f){
+     float dx,dy,h=dm1_mail_ring_detail(u*0.125f,v*0.125f,&dx,&dy);
+     float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
+     float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
+     for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*(-0.46f+0.46f*h);
+     mat.roughness=limit(mat.roughness+gain*(0.10f-0.18f*h),0.04f,1.0f);
+     if(scaleFrame){
+      float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
+      for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
+      unit(t);unit(b);
+      for(int k=0;k<3;k++)normal[k]-=(t[k]*dx+b[k]*dy)*gain;
+      unit(normal);
+     }
+    }
     if((scales||tree)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float variation=tree?screamer_detail(u*0.125f,v*0.125f,

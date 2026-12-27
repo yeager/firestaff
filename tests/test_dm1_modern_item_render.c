@@ -10,13 +10,18 @@
 #include <SDL3/SDL.h>
 #endif
 enum { W=448,H=272,N=W*H };
+#ifdef DM1_ITEM_MAIL_TEST
+#include "dm1_modern_mail_detail.h"
+static unsigned mailSubtype=32;
+static float mailSaved[N*3];
+#endif
 #ifdef DM1_ITEM_GREAVES_TEST
 static unsigned greavesSubtype=46;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
 #endif
-#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST)
+#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -118,7 +123,9 @@ static int render(int clipped,unsigned *coverage)
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
-#ifdef DM1_ITEM_GREAVES_TEST
+#ifdef DM1_ITEM_MAIL_TEST
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=mailSubtype;p.sourceItemFacing=3;
+#elif defined(DM1_ITEM_GREAVES_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=greavesSubtype;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_CUIRASS_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=cuirassSubtype;p.sourceItemFacing=3;
@@ -141,6 +148,9 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_GREAVES_TEST
  p.height=p.width*(25.0f/64.0f);
 #endif
+#ifdef DM1_ITEM_MAIL_TEST
+ p.height=p.width*(21.0f/59.0f);
+#endif
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
  if(clipped==1)dm1_modern_source_occlude(mask,10,11,112,33,112,136,occluder);
@@ -152,15 +162,30 @@ static int render(int clipped,unsigned *coverage)
  if(clipped==4)p.sprite=(Dm1ModernTexture){transparent,224,136,224*4};
  if(clipped==3){p.sourceItemMesh=0;p.sourceItemSubtype=6;}
  dm1_modern_scene_init(&scene);
+#ifdef DM1_ITEM_MAIL_TEST
+ scene.creatureMeshDetailStrength=0.8f;
+#endif
  if(clipped==2&&!dm1_modern_scene_set_cell(&scene,6,6,1,0))return 0;
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
+#ifdef DM1_ITEM_MAIL_TEST
+ if(!clipped){
+  memcpy(mailSaved,hdr,sizeof(mailSaved));
+  scene.creatureMeshDetailStrength=0.0f;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 0;
+  unsigned changed=0;
+  for(int i=0;i<N;i++)if(material[i]==13&&fabsf(mailSaved[i*3]-hdr[i*3])>0.001f)changed++;
+  if(changed<50)return 0;
+  scene.creatureMeshDetailStrength=0.8f;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 0;
+ }
+#endif
  *coverage=0;
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
   int i=y*W+x;
   if(material[i]!=13)continue;
   if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST)
+#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST)
   float n2=0;
   for(int c=0;c<3;c++)n2+=normal[3*i+c]*normal[3*i+c];
   if(!isfinite(n2)||n2<0.9f||n2>1.1f)return 0;
@@ -174,6 +199,18 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_RENDER_GL
  Dm1ModernFrame gpu={W,H,hdr,depth,NULL,NULL,gpuMaterial};
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+#ifdef DM1_ITEM_MAIL_TEST
+ if(!clipped){
+  memcpy(mailSaved,hdr,sizeof(mailSaved));
+  scene.creatureMeshDetailStrength=0.0f;
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+  unsigned changed=0;
+  for(int i=0;i<N;i++)if(gpuMaterial[i]==13&&fabsf(mailSaved[i*3]-hdr[i*3])>0.001f)changed++;
+  if(changed<50)return 0;
+  scene.creatureMeshDetailStrength=0.8f;
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+ }
+#endif
  unsigned difference=0;
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
   int i=y*W+x;
@@ -255,6 +292,25 @@ int main(void)
   potionSubtype=20;
   if(!render(0,&smooth)||smooth!=full)return 1;
   potionSubtype=16;
+ }
+#endif
+#if defined(DM1_ITEM_MAIL_TEST)
+ {
+  const DM1ModernItemImport *iron=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,32);
+  const DM1ModernItemImport *mithral=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,34);
+  float dx,dy,h0,h1;
+  unsigned baseline,variant;
+  if(!iron||!mithral||iron->rest!=mithral->rest||iron->surfaces==mithral->surfaces||
+     iron->materialCount!=1||mithral->materials[0].metallic<iron->materials[0].metallic||
+     mithral->materials[0].baseColor[0]<=iron->materials[0].baseColor[0]||
+     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,33))return 1;
+  h0=dm1_mail_ring_detail(0,0,&dx,&dy);
+  h1=dm1_mail_ring_detail(0.32f/28.0f,0,&dx,&dy);
+  if(!isfinite(dx)||!isfinite(dy)||h1<h0+0.2f)return 1;
+  if(!render(0,&baseline))return 1;
+  mailSubtype=34;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  mailSubtype=32;
  }
 #endif
 #if defined(DM1_ITEM_GREAVES_TEST)
@@ -342,6 +398,8 @@ int main(void)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
     dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
     dm1_modern_item_import(THING_TYPE_POTION,21)||
+#elif defined(DM1_ITEM_MAIL_TEST)
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,32))||
 #elif defined(DM1_ITEM_GREAVES_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,46))||
 #elif defined(DM1_ITEM_CUIRASS_TEST)

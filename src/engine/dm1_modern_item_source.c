@@ -33,6 +33,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* F0033 selects the Mail Aketon and Mithral Aketon icons. */
+    if(type==THING_TYPE_ARMOUR&&(sub==32u||sub==34u)){
+        int icon=sub==32u?75:76;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
     /* F0033 selects the two magical G555 greave icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==46u||sub==51u)){
         int icon=sub==46u?117:118;
@@ -124,6 +130,12 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* G518 is a flattened 59x21 mail shirt. */
+    if(type==THING_TYPE_ARMOUR&&(subtype==32u||subtype==34u)&&
+       item->graphicsId==518&&item->assetWidth==59&&item->assetHeight==21){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* G555 is a flattened 64x25 pair of greaves. */
     if(type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u)&&
        item->graphicsId==555&&item->assetWidth==64&&item->assetHeight==25){

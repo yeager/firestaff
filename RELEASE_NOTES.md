@@ -2,6 +2,7 @@
 
 - Smooth adjoining leather and plate armor surfaces in Modern DM1 while
   preserving sharp seams and material boundaries.
+- Render the source-backed Mail Aketon and Mithral Aketon with ring relief.
 
 - Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
   drawing for split and lifting panels.
