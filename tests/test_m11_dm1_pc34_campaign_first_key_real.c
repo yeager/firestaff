@@ -5964,6 +5964,25 @@ int main(void)
         "recover the original Arena chest key before leaving the main Arena");
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_CHEESE_ONLY")) {
+        int foodBefore = state.world.party.champions[2].food;
+        REQUIRE(normal && strcmp(normal, "1") == 0 &&
+            chain_has(&state, 7, 2, 11, 0x2888u) && dm1cavern_owners(&state, 0x2888u) == 1 &&
+            dm1fd_walk_to_square(&state, 7, 2, 11) &&
+            M11_GameView_HandleInput(&state, M12_MENU_INPUT_PICKUP_ITEM) != M11_GAME_INPUT_IGNORED &&
+            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2888u &&
+            dm1west_eat_cursor(&state, frame, 0x2888u, 2) &&
+            state.world.party.champions[2].food > foodBefore &&
+            dm1cavern_owners(&state, 0x2888u) == 0 && dm1iron_party_alive(&state),
+            "ordinary pickup and eating consume the original map7 Cheese for WUUF");
+        fprintf(stderr, "Map7 normal Cheese WUUF food%d->%d HP%u T%u\n",
+            foodBefore, state.world.party.champions[2].food,
+            state.world.party.champions[2].hp.current, state.world.gameTick);
+        puts("PASS normal-resource PC34 map7 original Cheese");
+        M11_GameView_Shutdown(&state);
+        return 0;
+    }
+
     REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
         "open the original Arena shortcut with the recovered Skeleton Key");
     {
