@@ -4396,3 +4396,9 @@ Repeat the natural F31J route in docs/csb/TSUGARU_CAPTURE.md after the
 attack material change. Compare front and attack poses, simultaneous
 instances and the red arcs with matched original captures. The focused
 GL check uses controlled geometry and does not establish live parity.
+
+## CSB closed teleporter movement
+
+Compare a naturally reached group moving onto a closed teleporter
+against the original. Open teleporters and mixed destination lists
+remain outside the bounded F0225 path.

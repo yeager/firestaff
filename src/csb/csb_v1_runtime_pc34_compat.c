@@ -45024,6 +45024,21 @@ static int csb_v1_runtime_f0225_plain_door(
         csb_v1_runtime_read_u16(record) == THING_ENDOFLIST;
 }
 
+/* PROJEXPL.C F0223 accepts teleporter squares. MOVESENS.C F0267
+ * 475-477 stops the teleport chain when the open bit is clear. Admit
+ * only the isolated C01 case so the ordinary group link is sufficient. */
+static int csb_v1_runtime_f0225_closed_teleporter(
+    const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    int type, size;
+    const uint8_t *record;
+    if (thing < 0 || thing == THING_ENDOFLIST || thing == THING_NONE) return 0;
+    record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
+    return record && type == THING_TYPE_TELEPORTER && size >= 4 &&
+        csb_v1_runtime_read_u16(record) == THING_ENDOFLIST;
+}
+
 /* F0267 links the group through F0276, which handles C001/C002/C007 floor
  * sensors after the link. Restrict this path to one sensor and an
  * otherwise isolated source group. Only the directly supported C10
@@ -45154,10 +45169,14 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         int plain_door = square_type == 4 && (square & 0x10) &&
             csb_v1_runtime_f0225_plain_door(d, profile->current_level, nx, ny) &&
             !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
+        int closed_teleporter = square_type == 5 && !(square & 0x08) &&
+            (!(square & 0x10) ||
+             csb_v1_runtime_f0225_closed_teleporter(d, profile->current_level, nx, ny)) &&
+            !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
         int floor_sensor = ordinary && (square & 0x10) &&
             csb_v1_runtime_f0225_floor_sensor(
                 d, profile->current_level, x, y, nx, ny, group);
-        if ((!ordinary && !plain_door) ||
+        if ((!ordinary && !plain_door && !closed_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {

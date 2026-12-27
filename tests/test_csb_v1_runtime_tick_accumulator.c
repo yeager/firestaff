@@ -26,6 +26,7 @@
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "csb_v1_teleporter_rotation_runtime_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_dungeon_world_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_runtime_dynamics_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
@@ -21154,6 +21155,12 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
         test_put_le16(raw, 100, 0xfffe); /* C00 door */
         test_put_le16(raw, 68, 0x0000); /* destination C00 */
     }
+    if (target_square == 0xb0) {
+        d->square_first_thing_count = 3;
+        d->thing_data_bases[1] = 100; d->thing_type_counts[1] = 1;
+        test_put_le16(raw, 68, 0x0400); /* closed C01 teleporter */
+        test_put_le16(raw, 100, 0xfffe);
+    }
     if (target_square == 0x30) {
         d->square_first_thing_count = 3;
         d->thing_data_bases[3] = 100; d->thing_type_counts[3] = 1;
@@ -21175,7 +21182,8 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     }
     test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
     test_put_le16(raw, 66, 0x1000);
-    if ((target_square >> 5) != 4 && target_square != 0x30) test_put_le16(raw, 68, 0xffff);
+    if ((target_square >> 5) != 4 && target_square != 0x30 &&
+        target_square != 0xb0) test_put_le16(raw, 68, 0xffff);
     test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 84, 0x0207);
     csb_v1_dungeon_set_current(d);
@@ -21202,6 +21210,11 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
               test_get_le16(raw, 100) == 0x1000 &&
               test_get_le16(raw, 70) == 0xfffe,
               "F0267 retains the C00 door before the relocated C04");
+    } else if (target_square == 0xb0) {
+        CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0400 &&
+              test_get_le16(raw, 100) == 0x1000 &&
+              test_get_le16(raw, 70) == 0xfffe,
+              "F0267 links Chaos behind a closed C01 without teleporting");
     } else if (target_square == 0x30) {
         int sensor_events = 0;
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0c00 &&
@@ -23194,8 +23207,75 @@ static int test_original_f0221_square_types(const char *path)
     return !found || failed_case;
 }
 
+/* F0223 admits a teleporter square even when its open bit is clear.
+ * Move an original C04 beside an original C01 in a private dungeon copy. */
+/* F0223 admits a closed teleporter. Use an original group and
+ * corridor, changing only the destination square type in memory. */
+static int test_original_f0225_closed_teleporter(const char *path)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    CSB_V1_RuntimeProfile p;
+    int level = -1, tx = -1, ty = -1, ok;
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) goto fail;
+    for (int l = 0; l < d.level_count && level < 0; ++l) {
+        int gx = -1, gy = -1;
+        for (int x = 2; x < d.level_widths[l] && tx < 0; ++x)
+            for (int y = 0; y < d.level_heights[l]; ++y)
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xf0) == 0x20 &&
+                    (csb_v1_dungeon_get_raw_square(&d, l, x-1, y) & 0xf0) == 0x20 &&
+                    (csb_v1_dungeon_get_raw_square(&d, l, x-2, y) & 0xf0) == 0x20) {
+                    tx = x; ty = y; break;
+                }
+        for (int x = 0; x < d.level_widths[l] && gx < 0; ++x)
+            for (int y = 0; y < d.level_heights[l]; ++y)
+                if (csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, l, x, y, &group)) {
+                    gx = x; gy = y; break;
+                }
+        if (tx >= 0 && gx >= 0) {
+            level = l;
+            csb_v1_dungeon_set_current(&d);
+            csb_v1_dungeon_set_current_level(level);
+            if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
+                    level, gx, gy, level, tx-1, ty) != 0) goto fail_current;
+        } else tx = ty = -1;
+    }
+    if (level < 0) goto fail;
+    d.raw_data[group.group_record_offset + 4] = 23;
+    d.raw_data[d.level_offsets[level] + tx * d.level_heights[level] + ty] = 0xa0;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.dungeon_handle = &d; p.current_level = level;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_x = tx - 2; p.party_y = ty; p.party_dir = 1;
+    p.game_time = 100; p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    seed_test_active_group_target(&p, group.group_thing, tx - 1, ty, tx - 2, ty, 1);
+    p.active_group_state[0].map_index = level;
+    ok = csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
+        csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
+        csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) < 0 &&
+        p.csbwin_random_seed == 0x63856519u;
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    csb_v1_dungeon_unload();
+    if (ok) printf("Original F0225 closed square matched at map %d (%d,%d).\n", level, tx, ty);
+    return !ok;
+fail_current:
+    csb_v1_dungeon_unload();
+    return 1;
+fail:
+    csb_v1_dungeon_free(&d);
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
+        return test_original_f0225_closed_teleporter(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
         return test_original_f0221_square_types(argv[2]);
     test_csb_mirror_transfer_confirmation();
@@ -23298,6 +23378,7 @@ int main(int argc, char **argv)
     test_csb_f0225_chaos_square(0x30, -2);
     test_csb_f0225_chaos_square(0x30, -3);
     test_csb_f0225_chaos_square(0x20, 0); /* corridor */
+    test_csb_f0225_chaos_square(0xb0, 0); /* closed teleporter */
     test_csb_f0225_chaos_square(0x40, 0); /* closed pit */
     test_csb_f0225_chaos_square(0x49, 0); /* open but imaginary pit */
     test_csb_f0225_chaos_square(0x48, 0); /* open pit: C23 levitates */

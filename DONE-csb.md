@@ -12498,3 +12498,18 @@ The graphics test passed 495 checks with both original editions and
 decoded 673 images per edition. The M11 handoff expectation was updated
 to the same source mapping. A rebuilt native application capture remains
 unverified. The Amiga action compositor keeps its separate mapping.
+
+## CSB F0225 closed teleporter destinations
+
+PROJEXPL.C F0223 admits teleporter squares and MOVESENS.C F0267
+475–477 stops the teleport chain when the open bit is clear. F0225
+now admits a closed teleporter square with no things or an isolated
+C01 teleporter, provided the moving group has no source projectile.
+Open teleporters and mixed lists remain guarded.
+
+The tick regression covers an isolated C01. The original F31E/J dungeon
+checks move an original C04 to a corridor whose destination square
+is changed to a closed teleporter in memory. Both editions pass, and
+the previous implementation rejects the move. The original-media
+case has an empty destination list and does not establish a natural
+closed-teleporter encounter.
