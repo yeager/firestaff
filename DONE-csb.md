@@ -11383,3 +11383,16 @@ The boulder changed 665 English and 664 Japanese viewport pixels.
 An injected construction failure was rejected cleanly under AddressSanitizer.
 The fracture geometry is an interpretation. Natural encounters and
 projectile appearance still need visual review.
+
+## CSB Modern compass
+
+F31 G533 is the 16 by 7 pixel C10 subtype 0 compass aspect. Modern
+uses a Bob-authored brass case, inset dial and raised needle. The floor and
+projectile paths share the geometry and palette-derived material.
+
+Geometry checks, repeatable export and original English and Japanese
+dimension checks passed. Hardware and Mesa controlled viewport sweeps
+passed for all 180 objects, with 287 English and 286 Japanese pixels
+changed for the compass. Injected construction failure was rejected
+cleanly under AddressSanitizer. Dial markings and depth are interpretations.
+Natural encounters and projectile appearance remain open for visual review.

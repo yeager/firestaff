@@ -6678,6 +6678,16 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 10 && subtype == 0) {
+                    size_t compass_changed = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        compass_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 533 || compass_changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_COMPASS_CAPTURE"), second))
+                        goto cleanup;
+                    printf("CSB V2.2 F31 compass viewport: changed=%zu\n", compass_changed);
+                }
                 if (type == 10 && subtype == 25) {
                     size_t boulder_changed = 0;
                     for (i = 0; i < pixels; i += 4u)

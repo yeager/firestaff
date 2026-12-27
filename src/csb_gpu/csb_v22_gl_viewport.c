@@ -31,6 +31,7 @@
 #include "csb_v22_jeweled_crown.h"
 #include "csb_v22_golden_halter.h"
 #include "csb_v22_boulder.h"
+#include "csb_v22_compass.h"
 #include "csb_v22_leather_sandals.h"
 #include "csb_v22_upright_boots.h"
 #include "csb_v22_plate_cuirass.h"
@@ -161,6 +162,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t leather_sandals_texture_id;
     uint8_t leather_sandals_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t leather_sandals_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *compass_template;
+    int compass_vertex_count, compass_texture_valid;
+    uint64_t compass_texture_id;
+    uint8_t compass_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t compass_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *boulder_template;
     int boulder_vertex_count, boulder_texture_valid;
     uint64_t boulder_texture_id;
@@ -314,6 +320,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->white_boots_template);
     free(state->upright_boots_template);
     free(state->leather_sandals_template);
+    free(state->compass_template);
     free(state->boulder_template);
     free(state->golden_halter_template);
     free(state->jeweled_crown_template);
@@ -625,6 +632,43 @@ static int prepare_leather_sandals(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 4u;
+    return 1;
+}
+
+static int prepare_compass(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->compass_template) {
+        state->compass_template = malloc(capacity * sizeof(float));
+        if (!state->compass_template ||
+            !csb_v22_compass_build(state->compass_template, capacity,
+                &state->compass_vertex_count)) {
+            free(state->compass_template);
+            state->compass_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->compass_texture_valid) {
+        if (!csb_v22_compass_textures(palette, state->compass_color,
+                state->compass_detail, sizeof(state->compass_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->compass_texture_id = state->next_texture_id;
+        state->compass_texture_valid = 1;
+    }
+    place_small_object(packet, state->compass_template,
+        state->compass_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x434f4d50) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->compass_color;
+    draw->detail_rgba = state->compass_detail;
+    draw->rgba_size = sizeof(state->compass_color);
+    draw->detail_size = sizeof(state->compass_detail);
+    draw->texture_id = state->compass_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 5u;
     return 1;
 }
 
@@ -1714,6 +1758,7 @@ static int prepare_scene_actors(
         state->wooden_shield_texture_valid = 0;
         memset(state->upright_boots_texture_valid, 0, sizeof(state->upright_boots_texture_valid));
         state->leather_sandals_texture_valid = 0;
+        state->compass_texture_valid = 0;
         state->boulder_texture_valid = 0;
         state->golden_halter_texture_valid = 0;
         state->jeweled_crown_texture_valid = 0;
@@ -2066,6 +2111,16 @@ static int prepare_scene_actors(
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].metallic = 0.0f;
                 draws[count].metallic_bands = 7u;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 10 && group->object_subtype == 0 &&
+                native_graphic == 533) {
+                if (!prepare_compass(state, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -2451,6 +2506,16 @@ static int prepare_scene_actors(
                     if (!prepare_amulet_or_skin(state, object.subtype_index == 1,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 10 && object.subtype_index == 0 &&
+                    native_graphic == 533) {
+                    if (!prepare_compass(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;
