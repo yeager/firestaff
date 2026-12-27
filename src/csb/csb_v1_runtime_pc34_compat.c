@@ -15573,6 +15573,14 @@ static void csb_v1_runtime_schedule_impact_group_reaction(
         profile, group_thing);
     if (!group_record || !active_group) return;
 
+    /* GROUP.C F0209 returns for the archenemy after victory on the
+     * party map, before converting a direct request to a timeline event. */
+    if (level == profile->current_level && profile->victory) {
+        const struct CreatureBehaviorProfile_Compat *creature =
+            CREATURE_GetProfile_Compat((int)group_record[4]);
+        if (creature && (creature->attributes & DM1_ATTR_ARCHENEMY)) return;
+    }
+
     /* GROUP.C F0209 checks FreezeLifeTicks before converting a direct
      * negative C29/C30 request into a queued reaction. Only an archenemy
      * is immune to the freeze. Queued events have a separate retry path. */

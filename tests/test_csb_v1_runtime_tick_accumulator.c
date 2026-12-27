@@ -21363,12 +21363,12 @@ static void test_f0224_c24_native_lifecycle(void)
     }
 }
 
-static void test_f0224_c29_chaos_reaction(void)
+static void test_f0224_c29_chaos_reaction(int won)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
     uint8_t raw[176];
-    int reactions = 0;
+    int reactions = 0, cages = 0;
     memset(&dungeon, 0, sizeof(dungeon));
     memset(raw, 0, sizeof(raw));
     dungeon.level_count = 1;
@@ -21396,6 +21396,7 @@ static void test_f0224_c29_chaos_reaction(void)
     profile.variant_id = CSB_V1_VARIANT_ST20_EN;
     profile.dungeon_handle = &dungeon;
     profile.game_time = 50;
+    profile.victory = won;
     seed_test_active_group_target(&profile, 4u << 10, 2, 2, 2, 2, 0);
     profile.active_group_state[0].last_move_time = 50;
     CHECK(csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 2, 1) &&
@@ -21405,11 +21406,13 @@ static void test_f0224_c29_chaos_reaction(void)
     for (int i = 0; i < profile.timeline_queue.eventCount; ++i) {
         const struct DM1_Event_V1 *e =
             &profile.timeline_queue.events[profile.timeline_queue.timeline[i]];
+        if (e->type == DM1_EVENT_REMOVE_FLUXCAGE) ++cages;
         if (e->type == DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
             e->b_mapX == 2 && e->b_mapY == 2 && e->priority == 243 &&
             DM1_MAP_TIME_TIME(e->map_time) == 53) ++reactions;
     }
-    CHECK(reactions == 1, "F0224 requests source-timed C29 only on the third cage");
+    CHECK(cages == 3 && reactions == (won ? 0 : 1),
+          "F0224 keeps C24 cages but suppresses Chaos C29 after victory");
 }
 
 /* F0225 picks east first with seed 6; F0267 moves the native C04,
@@ -23621,8 +23624,9 @@ static int test_original_f0221_square_types(const char *path)
                 if (!clear) continue;
                 found = 1;
                 d.raw_data[group.group_record_offset + 4] = 23;
-                for (int excluded = 0; excluded <= 3; ++excluded) {
-                    if (excluded == 2) continue;
+                for (int case_index = 0; case_index < 6; ++case_index) {
+                    int excluded = (int[]){0, 1, 3}[case_index % 3];
+                    int won = case_index / 3;
                     CSB_V1_RuntimeProfile p;
                     int reactions = 0, ok = 1;
                     /* Restore the loaded original bytes for each case. */
@@ -23635,6 +23639,7 @@ static int test_original_f0221_square_types(const char *path)
                     p.dungeon_handle = &copy;
                     p.current_level = l;
                     p.game_time = 50;
+                    p.victory = won;
                     seed_test_active_group_target(&p, group.group_thing, x, y, x, y, 0);
                     p.active_group_state[0].map_index = l;
                     p.active_group_state[0].last_move_time = 50;
@@ -23649,7 +23654,7 @@ static int test_original_f0221_square_types(const char *path)
                     for (int i = 0; i < p.timeline_queue.eventCount; ++i)
                         if (p.timeline_queue.events[p.timeline_queue.timeline[i]].type ==
                             DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) ++reactions;
-                    if (!ok || reactions != (excluded == 1 ? 1 : 0)) failed_case = 1;
+                    if (!ok || reactions != (excluded == 1 && !won ? 1 : 0)) failed_case = 1;
                     p.dungeon_handle = NULL; /* The fixture owns the copy. */
                     csb_v1_runtime_cleanup(&p);
                     free(copy.raw_data);
@@ -24216,7 +24221,8 @@ int main(int argc, char **argv)
     test_csb_f0207_attack_any_champion();
     test_csb_c72_signed_shield_expiry();
     test_f0224_c24_native_lifecycle();
-    test_f0224_c29_chaos_reaction();
+    test_f0224_c29_chaos_reaction(0);
+    test_f0224_c29_chaos_reaction(1);
     test_native_scent_word_bit_order();
     test_csb_f0304_throw_experience();
     test_csb_f0330_c11_lifecycle();

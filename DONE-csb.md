@@ -14282,3 +14282,14 @@ east, (14,8) south and (14,9) south matched Tsugaru at 152,320
 logical pixels. The original-media route viewport regression checks
 their raster digests using camera overrides. This does not verify
 movement timing or Modern shading.
+
+## CSB Chaos reaction after victory
+
+The direct group-reaction scheduler now follows ReDMCSB GROUP.C F0209
+by suppressing the archenemy reaction on the party map after victory.
+The local tick regression checks C24 cage lifetime and C29 reactions
+before and after victory. The F31E/J original-dungeon fixtures also pass
+with controlled Chaos substitutions and both victory states.
+
+These checks do not establish a naturally reachable post-victory cast
+or an emulator-matched Chaos encounter.

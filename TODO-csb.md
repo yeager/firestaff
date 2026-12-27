@@ -31,8 +31,8 @@ into original UTILJ text.
 ## CSB archenemy victory verification
 
 Compare the natural Chaos encounter and victory transition against the
-original. The controlled original-dungeon test verifies only the C31
-reaction guard after victory.
+original. Controlled tests cover C29 and C31 reaction guards after
+victory, including substituted groups in F31E/J dungeon data.
 
 ## CSB F31 outer-square verification
 

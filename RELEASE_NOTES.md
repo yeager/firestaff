@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB suppresses direct Chaos group reactions after victory on the party map.
 - CSB Modern adds a raised switch and recessed surround to front-door buttons.
 - CSB Modern adds source-fitted iron relief to closed front grates.
 - CSB Modern avoids unused floor tint samples in the outer panorama.
