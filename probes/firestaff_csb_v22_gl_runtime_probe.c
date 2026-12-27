@@ -15,6 +15,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_source_horizontal.h"
 #include "csb_v22_gl_session.h"
 #include "csb_v22_gl_frame_bridge.h"
 #include "csb_v22_source_projection.h"
@@ -3482,7 +3483,12 @@ int main(int argc, char **argv)
             memcmp(saved, second, pixels) != 0) goto cleanup;
         puts("CSB actor texture identities: reuse and revision verified.");
     }
-    if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
+    /* Match the viewport's source-selected horizontal orientation when
+     * comparing its output with the independently driven renderer. */
+    if (!csb_v22_gl_renderer_set_horizontal_source_flip(&renderer,
+            csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
+                                           runtime->party_dir)) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
         !csb_v22_gl_renderer_draw_with_actors(&renderer, &packet, group_draws,
             active_actor_count, view_projection, second, pixels, WIDTH * 4))
         goto cleanup;

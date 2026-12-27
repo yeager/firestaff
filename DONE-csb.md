@@ -13225,3 +13225,10 @@ lanes and supplies homogeneous texture coordinates. Synthetic and F31E/J
 tests passed 125 native-visible F0635 comparisons per edition, all eleven
 slots and nine variants, plus bounded extra lanes. The GL decal pass,
 clipping and occlusion remain unverified.
+
+## CSB floor and ceiling integration smoke
+
+The full Modern GL original-media probe now sets the reference renderer's
+horizontal orientation to the same source pose as the viewport. Both F31E/J
+smoke tests pass, including the viewport/reference equality checks. The
+previous fixture compared different orientations after the parity fix.
