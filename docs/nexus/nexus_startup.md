@@ -6115,3 +6115,21 @@ the individual operations and checks that callback rejection preserves RAM.
 python3 -B scripts/verify_nexus_bounds_batch_sh2.py \
   <DM.BIN> <cell-bounds-capture>/wram-hi.bin <native-library> --render-walk-only
 ```
+
+### Scene packet order
+
+`nexus_v1_scene_bucket_sequence` reads the two worker bucket tables and
+returns high work RAM packet addresses in the order used by the retail
+linker at `0608D678`. It validates the packet counts and rejects cycles,
+duplicate indices and out-of-range links. It leaves the source links
+unchanged and does not submit VDP1 commands.
+
+The title platform test checks the sequence against the staged retail
+scene walk. The SH-2 verifier compares the order with the original linker
+for 26 controlled bucket layouts using the pinned retail program and Ymir
+snapshot. These layouts exercise the linker and do not represent captured
+game frames.
+
+```sh
+python3 -B scripts/verify_nexus_scene_bucket_sequence_sh2.py <DM.BIN> <wram-hi.bin> <native-library>
+```

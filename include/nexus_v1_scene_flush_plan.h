@@ -42,4 +42,12 @@ int nexus_v1_scene_flush_plan(const Nexus_V1_SceneFlushInput *input,
 int nexus_v1_scene_flush_apply(const Nexus_V1_SceneFlushInput *input,
     uint8_t *vram, size_t size, Nexus_V1_SceneFlushPlan *output);
 
+/* Read the packet order consumed by the two-worker bucket linker at
+ * 0608D678. Packet addresses refer to high work RAM. The two bucket tables
+ * and packet counts are read from the published scene pool state.
+ * Query with output == NULL and capacity == 0. Failure leaves output and
+ * count unchanged. This does not rewrite links or submit packets. */
+int nexus_v1_scene_bucket_sequence(const uint8_t *ram, size_t size, int verified,
+    uint32_t *output, size_t capacity, size_t *count);
+
 #endif

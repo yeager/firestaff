@@ -1,4 +1,6 @@
 #include "nexus_v1_scene_flush_plan.h"
+#include <stdlib.h>
+#include <string.h>
 
 static void flush_word(uint8_t *p, uint16_t value)
 {
@@ -56,4 +58,76 @@ int nexus_v1_scene_flush_apply(const Nexus_V1_SceneFlushInput *in,
     flush_word(vram + marker, plan.end_marker);
     *out = plan;
     return 1;
+}
+
+static uint16_t sequence_word(const uint8_t *p)
+{
+    return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
+}
+
+static uint32_t sequence_long(const uint8_t *p)
+{
+    return ((uint32_t)sequence_word(p) << 16) | sequence_word(p + 2);
+}
+
+static int sequence_span(uint32_t address, size_t bytes, unsigned alignment, size_t *offset)
+{
+    if (address < UINT32_C(0x06000000) || address >= UINT32_C(0x06100000) ||
+        address % alignment || bytes > UINT32_C(0x06100000) - address) return 0;
+    *offset = address - UINT32_C(0x06000000);
+    return 1;
+}
+
+int nexus_v1_scene_bucket_sequence(const uint8_t *ram, size_t size, int verified,
+    uint32_t *output, size_t capacity, size_t *count)
+{
+    size_t tables[2], packets[2], counts[2], buckets, total, used = 0;
+    uint8_t *seen = NULL;
+    uint32_t *ordered = NULL;
+    int ok = 0;
+    if (!verified || !ram || size != 0x100000u || !count || (!output && capacity)) return 0;
+    buckets = sequence_long(ram + 0x951bc);
+    counts[0] = sequence_long(ram + 0x951dc);
+    counts[1] = sequence_long(ram + 0x951e8);
+    if (!buckets || buckets > 32768u || counts[0] > INT16_MAX || counts[1] > INT16_MAX)
+        return 0;
+    total = counts[0] + counts[1];
+    if ((output && capacity < total) ||
+        !sequence_span(sequence_long(ram + 0x951d4), buckets * 4u, 2, &tables[0]) ||
+        !sequence_span(sequence_long(ram + 0x951e0), buckets * 4u, 2, &tables[1]) ||
+        !sequence_span(sequence_long(ram + 0x951d8), counts[0] * 32u, 4, &packets[0]) ||
+        !sequence_span(sequence_long(ram + 0x951e4), counts[1] * 32u, 4, &packets[1]))
+        return 0;
+    seen = calloc(total ? total : 1u, 1);
+    ordered = malloc((total ? total : 1u) * sizeof(*ordered));
+    if (!seen || !ordered) goto done;
+    /* 0608D678 visits buckets in ascending order. Within a bucket the
+     * first worker's chain precedes the second worker's chain. */
+    for (size_t bucket = 0; bucket < buckets; ++bucket) {
+        for (size_t worker = 0; worker < 2; ++worker) {
+            const uint8_t *entry = ram + tables[worker] + bucket * 4u;
+            uint16_t head = sequence_word(entry), tail = sequence_word(entry + 2);
+            if (head == UINT16_MAX) continue;
+            if (head >= counts[worker] || tail >= counts[worker]) goto done;
+            for (size_t index = head;;) {
+                size_t mark, packet;
+                if (index >= counts[worker] || used >= total) goto done;
+                mark = (worker ? counts[0] : 0u) + index;
+                packet = packets[worker] + index * 32u;
+                if (seen[mark]) goto done;
+                seen[mark] = 1;
+                ordered[used++] = UINT32_C(0x06000000) + (uint32_t)packet;
+                if (index == tail) break;
+                index = sequence_word(ram + packet + 2u);
+            }
+        }
+    }
+    if (used != total) goto done;
+    if (output && total) memcpy(output, ordered, total * sizeof(*output));
+    *count = total;
+    ok = 1;
+done:
+    free(ordered);
+    free(seen);
+    return ok;
 }

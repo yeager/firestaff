@@ -10,6 +10,7 @@
 #include "nexus_v1_saturn_position.h"
 #include "nexus_v1_scene_bounds_walk.h"
 #include "nexus_v1_scene_camera.h"
+#include "nexus_v1_scene_flush_plan.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -98,6 +99,18 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
             break;
         }
         goto done;
+    }
+    {
+        size_t packets = 0;
+        uint32_t *order = NULL;
+        if (!nexus_v1_scene_bucket_sequence(scene, 0x100000u, 1, NULL, 0, &packets) ||
+            !packets || !(order = malloc(packets * sizeof(*order))) ||
+            !nexus_v1_scene_bucket_sequence(scene, 0x100000u, 1, order, packets, &packets)) {
+            free(order);
+            fprintf(stderr, "Retail title bucket sequence failed\n");
+            goto done;
+        }
+        free(order);
     }
     ok = 1;
 done:
