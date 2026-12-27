@@ -5,6 +5,8 @@
 - Add source-bound braided rope and compass models to Modern DM1.
 - Add the source-bound magical box and preserve PC34 Modern portrait and
   control layers when no reviewed HUD pack is installed.
+- Present the front Mummy in eligible PC34 scenes with non-drawing D4 wall
+  records while retaining source item ownership.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.

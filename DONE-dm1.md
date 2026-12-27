@@ -11923,3 +11923,10 @@ PC34 Modern preserves opaque front mirror and portrait writes and retains
 native controls when no reviewed HUD pack is installed. Original-media
 progressive CPU/OpenGL checks cover 164 frames. Other objects still require
 source-bound geometry or retain native presentation.
+
+## Modern front Mummy
+
+PC34 G613 can use the authored front Mummy when remote D4 wall records do
+not contribute drawable pixels. The guard checks the source scheduler and
+record types. Focused CPU/OpenGL tests preserve floor-item writers. A live
+no-pack session confirmed the mesh and native controls at map 1 (6,0,S).
