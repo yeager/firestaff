@@ -7,6 +7,7 @@
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 
 static struct {
@@ -24,7 +25,13 @@ static struct {
 int M11_CsbV22Wide_Requested(void)
 {
     const char *v=getenv("FIRESTAFF_CSB_WIDE_MODERN");
-    return v && !strcmp(v,"1");
+    int ww,wh,w,h;
+    if (v && *v) return !strcmp(v,"1");
+    /* Modern selects the panoramic world automatically on supported
+     * drawable aspects. Original mode never calls this presenter. */
+    return M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h) &&
+        w>0 && h>0 && (int64_t)w*5 >= (int64_t)h*8 &&
+        (int64_t)w*9 <= (int64_t)h*32;
 }
 
 void M11_CsbV22Wide_Close(void)

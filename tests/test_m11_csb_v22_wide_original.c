@@ -1,4 +1,4 @@
-/* Exercise the live M11 opt-in with original F31 media and SDL OpenGL. */
+/* Exercise automatic Modern panorama selection with original F31 media. */
 #include "m11_csb_v22_present.h"
 #include "m11_csb_v22_wide.h"
 #include "render_sdl_m11.h"
@@ -75,6 +75,12 @@ int main(int argc, char **argv)
         M11_Render_InitWithWindowMode(1280,360,1,M11_WINDOW_MODE_WINDOWED)!=M11_RENDER_OK) {
         result=77; goto done;
     }
+    CHECK(SDL_setenv_unsafe("FIRESTAFF_CSB_WIDE_MODERN","0",1)==0);
+    CHECK(!M11_CsbV22Wide_Requested());
+    CHECK(SDL_setenv_unsafe("FIRESTAFF_CSB_WIDE_MODERN","1",1)==0);
+    CHECK(M11_CsbV22Wide_Requested());
+    CHECK(SDL_unsetenv_unsafe("FIRESTAFF_CSB_WIDE_MODERN")==0);
+    CHECK(M11_CsbV22Wide_Requested());
     CHECK(csb_v1_boot_startup_launch_alloc_with_variant_pc34(
         argv[1],NULL,NULL,NULL,NULL,variant,&launch));
     CHECK(launch.profile && csb_v22_fmtowns_base_palette_rgb6(
@@ -156,6 +162,14 @@ int main(int argc, char **argv)
                                 page,(const uint8_t (*)[3])palette));
         }
     }
+    CHECK(M11_Render_SetWindowSize(640,480)==M11_RENDER_OK);
+    CHECK(!M11_CsbV22Wide_Requested());
+    CHECK(M11_CsbV22Present_Draw(view,page));
+    CHECK(M11_CsbV22Wide_MapPointer(320,240,&x,&y)==-1);
+    CHECK(M11_Render_SetWindowSize(1280,360)==M11_RENDER_OK);
+    CHECK(M11_CsbV22Wide_Requested());
+    CHECK(M11_CsbV22Present_Draw(view,page));
+    CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
     printf("F31%s live wide SDL: resize, HUD/world capture, input and fallback OK\n",argv[2]);
     result=0;
 done:

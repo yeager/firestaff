@@ -14023,3 +14023,16 @@ The wide renderer derives its 5x6 image from original G453 and places it
 at C1952 on the front plane. F31E/J GPU tests show 62 changed pixels at
 the expected button bounds and identical CPU/shared output. Other button
 distances and side views remain open.
+
+## CSB Modern automatic panoramic selection
+
+Modern now requests the wide presenter automatically on drawable
+aspects from 16:10 through 32:9. Original mode retains its native
+presentation. FIRESTAFF_CSB_WIDE_MODERN=0 disables the automatic
+selection and 1 explicitly requests it. Unsupported scenes retain the
+existing source-framed fallback.
+
+The live F31E/J SDL tests exercised selection without an override,
+explicit overrides, wide resize and capture, 4:3 fallback, and return
+to the panoramic presenter. Physical 4K performance and a complete
+natural playthrough remain unverified.
