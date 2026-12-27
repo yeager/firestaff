@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show fine grain and mottling on the Skeleton’s exposed bones at
+  close range in Modern DM1.
+
 - Give the Giant Scorpion shallow ridges and pits on its amber shell,
   pincers and tail plates in Modern DM1.
 

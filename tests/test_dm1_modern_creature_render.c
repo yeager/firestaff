@@ -29,6 +29,16 @@ static int motionMode, transparentSource;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
+static const int surfaces[] = {0, 12, 14, 15, 16, 17, 21, 22};
+
+static int checks_surface_normals(int type)
+{
+    if (type == 6) return 1;
+    for (unsigned i = 0; i < sizeof(surfaces)/sizeof(*surfaces); ++i)
+        if (type == surfaces[i]) return 1;
+    return 0;
+}
+
 static unsigned render(int type, unsigned facing, float attack)
 {
     Dm1ModernCamera camera = {0};
@@ -179,7 +189,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            (type == 0 || type == 6 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22) && motionMode ? gpuNormals : NULL,
+            checks_surface_normals(type) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -385,21 +395,14 @@ int main(void)
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (type == 0 || type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22 || type == 24) ? 0.8f : 0.0f;
+            (checks_surface_normals(type) || type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
-        if (!render(type, facing[view], view == 3)) return 1;
-        if (type == 18 && view == 3) {
-            scene.specularEnvironment = NULL;
-            scene.environment = (Dm1ModernEnvironment){0};
-            dm1_modern_specular_environment_destroy(&specular);
-        }
-        if (type == 0 && (view == 0 || view == 3)) {
-            unsigned span = creature_span(material);
-            if (span < 230 || span > 340) return 1;
-        }
         if (type == 12 && view == 1) {
-            /* The G620 profile exercises the diffuse lookup at the north
-             * pole. Check that the finite HDR checks covered that facet. */
+            /* G620 has a vertical facet before the bone grain perturbs
+             * it. Keep the exact north pole probe and then render the
+             * detailed profile for the CPU and GL contrast check. */
+            scene.creatureMeshDetailStrength = 0.0f;
+            if (!render(type, facing[view], 0)) return 1;
             unsigned poles = 0;
             for (int i = 0; i < N; ++i) {
                 if (material[i] != 6 || normal[i*3] != 0.0f ||
@@ -413,6 +416,17 @@ int main(void)
                 fprintf(stderr, "Skeleton profile missed the vertical normal probe\n");
                 return 1;
             }
+            scene.creatureMeshDetailStrength = 0.8f;
+        }
+        if (!render(type, facing[view], view == 3)) return 1;
+        if (type == 18 && view == 3) {
+            scene.specularEnvironment = NULL;
+            scene.environment = (Dm1ModernEnvironment){0};
+            dm1_modern_specular_environment_destroy(&specular);
+        }
+        if (type == 0 && (view == 0 || view == 3)) {
+            unsigned span = creature_span(material);
+            if (span < 230 || span > 340) return 1;
         }
         /* G626 opens the jaw and exposes the broad red tongue. */
         if (type == 13 && (view == 0 || view == 3)) {
@@ -530,9 +544,8 @@ int main(void)
                 relief[0], relief[1], flecks);
         return 1;
     }
-    /* Eye, robe, skin and shell relief follow the rest and attack poses while
+    /* Surface details follow the rest and attack poses while
      * the detail setting leaves silhouette and depth intact. */
-    const int surfaces[] = {0, 14, 15, 16, 17, 21, 22};
     for (unsigned model = 0; model < sizeof(surfaces)/sizeof(*surfaces); ++model)
     for (int strike = 0; strike < 2; strike++) {
         int type = surfaces[model];
@@ -557,7 +570,8 @@ int main(void)
             if (!(error < 0.06f)) continue;
 #endif
             const float *c = hdr + 3*i;
-            if (type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
+            if (type == 12 ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
+                type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
                 type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
                              (c[0] > c[1] && c[1] >= c[2])) relief++;

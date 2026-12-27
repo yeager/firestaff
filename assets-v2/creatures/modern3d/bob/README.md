@@ -75,6 +75,11 @@ non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
 can disappear at distance. The four graphics guide the pose and colors.
 The joint angles and intermediate gait are inferred.
 
+The study GLB omits Blender's procedural grain. Both Modern renderers
+approximate the aged bone finish with shallow pores and mottling in
+rest coordinates. Only the bone material receives this finish. The
+sockets, falchion and shield retain their existing surfaces.
+
 ## Couatl G623–G626
 
 [13-couatl.pipe](13-couatl.pipe) reposes the existing DM1 Bob model

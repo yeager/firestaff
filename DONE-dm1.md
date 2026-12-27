@@ -12348,3 +12348,17 @@ retained 4,049 owner pixels each. The G585 profiles (7,17,E) and
 on CPU and OpenGL. Four other nearby views did not admit Modern
 creatures before or after this change. The strike was tested in the
 render scene.
+
+## Modern DM1 Skeleton bone
+
+Bob reproduced all 3,048 vertices and motion deltas. Mesh, CPU and
+OpenGL creature tests passed. G620 now exercises the exact vertical
+normal with detail off and the profile contrast with detail on.
+The bone coordinates stay fixed during G622.
+
+The original map 9 G621 views (3,12,N) and (3,18,N) kept 1,306
+and 4,364 owner pixels. G620 (2,17,E) retained 4,399. All three
+masks matched the previous build byte for byte. A map 7 profile at
+(2,27,W) also rendered on both backends. Other adjacent probes
+included views that did not admit Modern creatures. The front and
+attack were checked in the render scene.

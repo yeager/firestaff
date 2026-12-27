@@ -526,6 +526,12 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=0.5f+(0.53f*rest->x+0.27f*rest->z)/BOB_SCALE;
    p->v=0.11f+(0.48f*rest->y-0.17f*rest->z)/BOB_SCALE;
+  }else if(t==12&&p->material==0){
+   /* G619–622. Bone grain follows the undeformed skull, ribs and
+    * limbs. Oblique axes keep it visible on the sides of the skull. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   p->u=(rest->x+0.73f*rest->z)/BOB_SCALE;
+   p->v=(rest->y-0.37f*rest->z)/BOB_SCALE;
   }else if(t==14&&p->material==0){
    /* G627–630. Wrap the weave around the hood and flared robe in
     * the resting Bob pose so the sleeves retain it during casting. */

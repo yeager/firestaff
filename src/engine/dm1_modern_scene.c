@@ -1249,6 +1249,17 @@ static float wasp_detail(float u,float v,float *dx,float *dy){
  return 0.20f-1.5f*(a*a+b*b);
 }
 
+/* The Skeleton study's GLB omits the procedural bone finish.
+ * Vary the ivory under shallow pores and fine longitudinal grain. */
+static float bone_detail(float u,float v,float *dx,float *dy){
+ float a=59.0f*u+1.6f*sinf(31.0f*v),b=44.0f*v+1.4f*cosf(27.0f*u);
+ float x=2.3f*a+0.9f*sinf(4.0f*b),y=2.8f*b+1.2f*sinf(3.0f*a);
+ float sx=sinf(x),sy=sinf(y),pore=fmaxf(0.0f,sx*sy-0.38f);
+ *dx=0.25f*pore*cosf(x)*sy+0.145f*cosf(3.0f*a+b);
+ *dy=0.25f*pore*sx*cosf(y)+0.10f*cosf(a-b);
+ return -0.07f+0.17f*sinf(a)*cosf(b)+0.07f*sinf(3.0f*a+b)-0.58f*pore*pore;
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1391,7 +1402,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   int chitin=!p->sourceItemMesh&&p->kind==DM1_MODERN_CREATURE&&
              (dm1_modern_scorpion_shell(p->sourceCreatureType,mesh->indices[i])||
               (p->sourceCreatureType==21&&mesh->vertices[mesh->indices[i]].material==0));
-  int streaks=chitin||(!p->sourceItemMesh&&p->sourceCreatureType==16&&
+  int bone=!p->sourceItemMesh&&p->sourceCreatureType==12&&
+           mesh->vertices[mesh->indices[i]].material==0;
+  int streaks=chitin||bone||(!p->sourceItemMesh&&p->sourceCreatureType==16&&
              mesh->vertices[mesh->indices[i]].material==0);
   int worm=!p->sourceItemMesh&&p->sourceCreatureType==15&&
            mesh->indices[i]<DM1_MODERN_WORM_HIDE_VERTICES;
@@ -1534,7 +1547,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
      float variation;
-     if(eye)
+     if(bone)
+      variation=bone_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(eye)
       variation=wasp_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(worm)
       variation=worm_detail(u*0.125f,v*0.125f,&dx,&dy);

@@ -372,6 +372,7 @@ int main(void){
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(p->material==0){
+     CHECK(p->u==q->u&&p->v==q->v);
      if(p->y>0.99f&&p->y<1.07f&&fabsf(p->x)<0.06f)spine++;
      if(p->y>1.74f&&fabsf(p->x)>0.05f)dome++;
      if(p->x<0&&p->y<0.15f&&q->z<p->z-0.10f)heel++;

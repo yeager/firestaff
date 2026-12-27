@@ -463,7 +463,14 @@ static const char fragment_shader[]=
  " float surfaceVariation=0.0,fleck=0.0;\n"
  " if((tree||streaks||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  float dx,dy;\n"
- "  if(streaks&&vTint< -17.5){\n"
+ "  if(streaks&&vTint< -18.5){\n"
+ "   float a=59.0*vUv.x+1.6*sin(31.0*vUv.y),b=44.0*vUv.y+1.4*cos(27.0*vUv.x);\n"
+ "   float x=2.3*a+0.9*sin(4.0*b),y=2.8*b+1.2*sin(3.0*a);\n"
+ "   float sx=sin(x),sy=sin(y),pore=max(0.0,sx*sy-0.38);\n"
+ "   dx=0.25*pore*cos(x)*sy+0.145*cos(3.0*a+b);\n"
+ "   dy=0.25*pore*sx*cos(y)+0.10*cos(a-b);\n"
+ "   surfaceVariation=-0.07+0.17*sin(a)*cos(b)+0.07*sin(3.0*a+b)-0.58*pore*pore;\n"
+ "  }else if(streaks&&vTint< -17.5){\n"
  "   vec2 q=vUv*vec2(20.0,10.0),pitch=vec2(1.0,1.7320508);\n"
  "   vec2 a=(fract(q+0.5)-0.5)*pitch,b=(fract(q)-0.5)*pitch;\n"
  "   if(dot(b,b)<dot(a,a))a=b;\n"
@@ -1849,9 +1856,11 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
    * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin,
-   * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes. */
+   * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
+   * and -19 Skeleton bone. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
+         p->sourceCreatureType==12&&point->material==0?-19.0f:
          p->sourceCreatureType==14&&point->material==0?-13.0f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
@@ -1925,7 +1934,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
       triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
    for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;
   for(unsigned k=0;k<3;k++){
-   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
+   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&triangle[k].tint!=-19.0f&&
       hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];
   }
