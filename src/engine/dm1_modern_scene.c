@@ -1719,7 +1719,14 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     if(cloth&&distance<3.8f){
-     float dx,dy,thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
+     float dx,dy,thread;
+     if(robe){
+      /* Match the fine irregular nap in the GL Vexirk shader. */
+      float a=68.32964f*u+1.6f*sinf(4.712389f*u+2.7f*v);
+      float b=21.5f*v+1.2f*cosf(5.497787f*u-1.6f*v);
+      thread=sinf(a)*sinf(b);
+      dx=0.089f*cosf(a)*sinf(b);dy=0.089f*sinf(a)*cosf(b);
+     }else thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*(-0.046f+0.046f*thread);

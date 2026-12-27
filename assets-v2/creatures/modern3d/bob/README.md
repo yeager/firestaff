@@ -160,26 +160,25 @@ they change from blue to white during the cast.
 
 G627 uses dark brown (3) for the fold below the hood and lighter
 brown (5) for the cloth. G630 changes these to ochre (5) and red
-(8). The 40-point sash at offset 1615 carries the central fold.
-The seven trailing pleats at offset 1272 use a softer version of
-the same shading. The contrast is inferred from the source frames
-before distance shading. At D1 on map 8, G629 uses one brown.
+(8) in the raw graphic. Two map 8 LIGHT0 casts instead project
+indices 3 and 5. The renderers identify the pair of browns in the
+projected 64×56 cutout and keep the streaks blue in those casts.
+Other palettes retain the raw red finish until verified separately.
 
-The game changes the robe from brown to red and the hands to yellow.
-The runtime keeps the smile grey like the seven pixels at index 12
-in G627 and G630. Keep the 40 smile vertices at offset 270 and the
-two 30-vertex inner trails at offset 2697. The red streaks (8) in
-G630 follow the first three rings of each inner trail. Their length
-is inferred. Bob’s studio view uses the resting palette and shares
-the hand finish with the smile. The arcs and folds simplify the source
-art, and motion between poses is inferred. Bob verified 55 closed
-components in the 2,805-vertex, 5,398-triangle mesh at rest, strike
-and both gait extremes.
+The nose projects past the sockets in profile. The lifted cheeks,
+tapered jaw and lower lip are inferred beneath the dark hood. The
+grey smile uses 56 points at offset 396. Keep the 40-point sash at
+1643 and the two 30-point inner trails at 2703. The first three
+rings of each trail carry the raw graphic's red streaks (8).
 
-The Modern renderers wrap the same weave used by robe items around
-the Vexirk's hood, sleeves and robe. Resting coordinates keep the
-threads attached during the cast. Thread spacing is inferred. Only
-the body material receives cloth relief.
+Twelve uneven rings form one continuous robe. The sleeves join the
+shoulders and bunch above each cuff. Six sections per finger let
+the fingertips curl inward and spread apart during the cast.
+Both renderers vary thread spacing across the resting garment and
+perturb its normals and roughness. Bob verified all 31 named parts
+of the 2,811-vertex, 5,454-triangle mesh as closed with positive
+volume at rest, strike and both gait extremes. The fold depths,
+spark paths and motion between poses are interpretations.
 
 ## Magenta Worm G631–G634
 

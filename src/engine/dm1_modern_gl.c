@@ -577,7 +577,11 @@ static const char fragment_shader[]=
  " float mailHeight=0.0,mailGain=0.0,clothThread=0.0;\n"
  " if(!streaks&&vTint< -11.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
- "  if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
+ "  if(vTint< -13.125){vec2 q=vUv*8.0;\n"
+ "   float a=68.32964*q.x+1.6*sin(4.712389*q.x+2.7*q.y);\n"
+ "   float b=21.5*q.y+1.2*cos(5.497787*q.x-1.6*q.y);\n"
+ "   clothThread=sin(a)*sin(b);slope=0.089*vec2(cos(a)*sin(b),sin(a)*cos(b));}\n"
+ "  else if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
  "   clothThread=sa*sb;slope=0.16*vec2(cos(a)*sb,sa*cos(b));}\n"
  "  else for(int j=0;j<2;j++){vec2 d=fract(vUv*vec2(28,10)+0.5*float(j)+0.5)-0.5;\n"
  "   float r=sqrt(d.x*d.x+1.35*d.y*d.y),z=(r-0.32)/0.09,h=exp(-z*z);\n"
@@ -1957,7 +1961,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin,
+   * -11 reads Couatl scales, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
    * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
@@ -1965,7 +1969,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==6&&point->material!=3?
           (point->material==0?-10.0f:-9.0f+0.25f*fminf(1.0f,fmaxf(0.0f,p->creatureAttack))):
          p->sourceCreatureType==12&&point->material==0?-19.0f:
-         p->sourceCreatureType==14&&point->material==0?-13.0f:
+         p->sourceCreatureType==14&&point->material==0?-13.25f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:

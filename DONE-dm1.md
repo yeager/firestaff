@@ -4,6 +4,15 @@
 verified both G628 profiles, the G627 turn and both G630 cast reflections
 with original media on CPU and OpenGL.
 
+## The Vexirk’s robe and casting hands
+
+The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+has a continuous folded robe, a shaped face and articulated fingers.
+The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
+G630 under torchlight. The projected casts kept their ochre robes
+and blue arcs. In the G629 pair view both renderers preserved source
+ownership and measured robe widths of 31 and 33 native columns.
+
 ## Picking up flasks beside the Oitus
 
 [PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)

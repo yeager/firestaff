@@ -96,9 +96,10 @@ Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and
 the blue and violet skin pattern are artistic interpretations.
 
-Verify the Vexirk’s G630 cast during live combat and compare its hood,
-hand motion and sparks at distance. Several map 8 views still use the
-original sprite fallback.
+Compare the Vexirk’s hood, hand motion and sparks at distance and
+check the G630 robe under other light levels. Map 8 LIGHT0 single
+casts are covered. Several map 8 views still use the original sprite
+fallback.
 
 Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
 animated rim at distance and compare the opaque spray with the original

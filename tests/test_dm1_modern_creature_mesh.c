@@ -443,7 +443,30 @@ int main(void){
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */
-   CHECK(!asset&&a.vertexCount==2805&&a.indexCount==16194);
+   CHECK(!asset&&a.vertexCount==2811&&a.indexCount==16362);
+   /* G628 exposes the nose in profile. The tip must project beyond
+    * both eye slits and the shoulders must overlap a deep hood. */
+   float nose=0,hood=0,eye=0;
+   for(unsigned i=0;i<760;i++){
+    float z=a.vertices[i].z;
+    if(i<84)eye=fmaxf(eye,z);
+    if(i>=346&&i<396)nose=fmaxf(nose,z);
+    if(i>=524)hood=fminf(hood,z);
+   }
+   CHECK(nose>eye+0.07f&&hood< -0.37f);
+   /* Each draped ring wraps all the way around the torso, with
+    * deep troughs at the flared hem and an unbroken closing edge. */
+   for(unsigned ring=0;ring<12;ring++){
+    const DM1ModernCreatureVertex *v=a.vertices+1042+ring*50;
+    float low=1,high=0;
+    for(unsigned j=0;j<50;j++){
+     unsigned k=(j+1)%50;
+     float r=hypotf(v[j].x,v[j].z/0.92f);
+     CHECK(v[j].material==0&&hypotf(v[j].x-v[k].x,v[j].z-v[k].z)<0.19f);
+     low=fminf(low,r);high=fmaxf(high,r);
+    }
+    CHECK(high-low>(ring<4?0.10f:0.034f));
+   }
    unsigned hands[2]={0},arcs[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;

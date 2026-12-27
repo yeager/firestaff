@@ -488,6 +488,35 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* LIGHT0 G630 on map 8. The projected palette is brown even when
+ * the base art has a red robe. A partial cutout must not opt in. */
+static int vexirk_projected_palette(void)
+{
+    uint8_t rgba[64*56*4]={0};
+    Dm1ModernPrimitive p={0};
+    DM1ModernCreatureMaterial slots[4];
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=14;
+    p.sourceCreatureMesh=1;
+    p.creatureAttack=1;
+    p.sprite=(Dm1ModernTexture){rgba,64,56,256};
+    for (int x=28;x<36;x++) {
+        int dark=x==28 || x==32 || x==33;
+        uint8_t *c=rgba+(39*64+x)*4;
+        c[0]=dark?109:146;
+        c[1]=dark?36:73;
+        c[3]=255;
+    }
+    for (int slot=0;slot<4;slot++)
+        if (!dm1_creature_pose_material(&p,slot,slots+slot)) return 0;
+    DM1ModernCreatureVertex arc={0};
+    arc.material=3;
+    DM1ModernCreatureMaterial inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,2703);
+    if (slots[0].baseColor[0]>0.4f || inner.emissive[2]<0.8f) return 0;
+    rgba[(39*64+32)*4+3]=0;
+    return dm1_creature_pose_material(&p,0,slots) && slots[0].baseColor[0]>0.8f;
+}
+
 /* G627 has blue eyes in the center of the face. The two blue
  * arcs with red streaks and the white eyes appear only on G630.
  * The smile stays grey below the nose in both views. */
@@ -998,6 +1027,7 @@ int main(void)
         dm1_modern_longitude(-0.0f, -0.0f) != 0.5f ||
         fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
         fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
+    if (!vexirk_projected_palette()) return 1;
     memset(mask, 255, sizeof(mask));
     dm1_modern_scene_init(&scene);
     for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
