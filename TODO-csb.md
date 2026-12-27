@@ -4408,3 +4408,10 @@ remain outside the bounded F0225 path.
 Connect the standalone wide visible packets to GPU submission. Add Thing
 admission and screen-space HUD composition before enabling a wider
 aperture in the runtime.
+
+## CSB Modern full-display HUD integration
+
+Connect the wide HUD layout to the wide world renderer and route HUD
+and world input through their respective coordinate transforms. Verify
+actual F31E/J frames and interaction at source size, 4K and 32:9 before
+enabling the wide presenter.

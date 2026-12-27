@@ -8186,6 +8186,14 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_DUNGEON_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/DUNGEON.DAT")
     endforeach()
+    add_executable(test_csb_v22_wide_hud
+        tests/test_csb_v22_wide_hud.c src/csb/csb_v22_wide_hud.c)
+    target_include_directories(test_csb_v22_wide_hud PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_wide_hud PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME csb_v22_wide_hud COMMAND test_csb_v22_wide_hud)
+
     add_executable(test_csb_v22_wide_visible_packet
         tests/test_csb_v22_wide_visible_packet.c src/csb/csb_v22_wide_visible_packet.c
         src/csb/csb_v22_wide_visibility.c src/csb/csb_v22_wide_draw_packet.c

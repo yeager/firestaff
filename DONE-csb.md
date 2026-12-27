@@ -12732,3 +12732,15 @@ types. F31E/J source aspect checks used the Giant Scorpion side image
 (item 585) and checked 16,332 transformed vertices. The old transform
 failed the orientation assertion. Tripo and Bob creature transforms
 remain a separate review.
+
+## CSB Modern wide HUD layout foundation
+
+The proposed full-display compositor preserves the F31 C007 source
+aperture at (0,31) or (0,33), scales the top and bottom strips by display
+height and anchors the source right panel to the right edge. HUD hit
+testing uses the same sampling as the RGBA compositor.
+
+The focused test checks both origins at source size and 2:1, padded
+strides, untouched world pixels, invalid inputs and 4K/32:9 layout bounds.
+This is a standalone foundation. The active presenter and world picking
+still use their existing source-framed coordinates.

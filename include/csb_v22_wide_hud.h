@@ -1,0 +1,36 @@
+#ifndef FIRESTAFF_CSB_V22_WIDE_HUD_H
+#define FIRESTAFF_CSB_V22_WIDE_HUD_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct CSB_V22_HudRect {
+    int x, y, width, height;
+} CSB_V22_HudRect;
+
+typedef struct CSB_V22_WideHud {
+    int width, height;
+    /* Source and destination rectangles for the top, bottom and right HUD. */
+    CSB_V22_HudRect source[3], destination[3];
+} CSB_V22_WideHud;
+
+/* Layout for the F31 Modern full-screen world proposal. Source page
+ * coordinates remain 320x200 with the C007 aperture at (0,31) or (0,33).
+ * HUD strips retain their height-relative scale and the right panel is
+ * anchored to the display edge. This does not change the active presenter. */
+int csb_v22_wide_hud_layout(int width, int height, int viewport_y,
+                            CSB_V22_WideHud *output);
+
+/* Translate only HUD pixels to original logical coordinates. A world pixel
+ * has no HUD hit. Outputs remain unchanged on a miss. */
+int csb_v22_wide_hud_hit(const CSB_V22_WideHud *layout, int x, int y,
+                         int *source_x, int *source_y);
+
+/* Overlay the three source HUD strips onto an already rendered RGBA world.
+ * Source and destination must not alias. Strides are in bytes. */
+int csb_v22_wide_hud_composite(const CSB_V22_WideHud *layout,
+                               const uint8_t *source, size_t source_size,
+                               int source_stride, uint8_t *destination,
+                               size_t destination_size, int destination_stride);
+
+#endif
