@@ -258,6 +258,9 @@ per sample. Each retained its exact indexed foreground.
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
 kept portal 3 visible beside the approaching Mummy and verified
 its turn from G821 to G613. Synthetic overlaps retained source art.
+Under default cellar lighting, both renderers matched the direction of
+the outstretched arms in both G821 poses. Reversed, frozen and missing
+meshes failed the paired pose test.
 
 ## Visible portal fields
 

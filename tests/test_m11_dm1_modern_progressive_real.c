@@ -973,6 +973,7 @@ static int mixed_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
     struct DungeonThings_Compat *things=s->world.things;
     uint8_t *portal=&s->world.dungeon->tiles[1].squareData[
         30*s->world.dungeon->maps[1].height+3];
+    uint16_t firstLight[2][45][32];
     int oldX=27,oldY=2;
     if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
     for(int pose=0;pose<5;pose++){
@@ -1025,11 +1026,34 @@ static int mixed_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
                r.graphicsId,field,overlap,(unsigned)creatures);
         if(field<150 || (pose<3?overlap!=0:overlap==0))return 0;
         if(pose<2){
-            /* G821's extended arms point right unless F0115 mirrors it. */
-            int reach[2]={0};
-            for(int side=0;side<2;side++)for(int y=190;y<235;y++)for(int x=388;x<420;x++)
-                reach[side]+=rgba[((y+132)*1280+x+88*side)*4]>20;
-            if(reach[1-pose]<100 || reach[pose]>20)return 0;
+            /* G821 reaches right, then left. F0337 and the cellar HDRI
+             * dim the bandages, so compare both poses at the same pixel.
+             * Keep the field out of both windows and verify the original
+             * F0115 silhouette independently of the rendered mesh. */
+            for(int side=0;side<2;side++){
+                int source=0,reach=0,opposite=0;
+                for(int y=0;y<45;y++)for(int x=0;x<32;x++){
+                    int px=388+88*side+x,py=190+y;
+                    int at=(py/4+33)*320+px/4;
+                    if(indexed[at]!=plain[at])return 0;
+                    source+=reference[py/4*224+px/4]!=0;
+                    const uint8_t *rgb=rgba+((py+132)*1280+px)*4;
+                    int light=rgb[0]+rgb[1]+rgb[2];
+                    if(!pose)firstLight[side][y][x]=(uint16_t)light;
+                    else{
+                        int delta=light-firstLight[side][y][x];
+                        if(side)delta=-delta;
+                        /* More than two code values per channel on average. */
+                        reach += delta > 6;
+                        opposite += delta < -6;
+                    }
+                }
+                if(source!=(side==pose?32:784))return 0;
+                if(pose){
+                    printf("PC34 G821 side=%d reach=%d opposite=%d\n",side,reach,opposite);
+                    if(reach<100 || opposite>20)return 0;
+                }
+            }
         }
     }
     /* Controlled return through portal 4. Group 3 faces away in D1C,

@@ -366,6 +366,26 @@ covered 2 side-view pixels and 178 central pixels. Both retained
 the original art. This approach covers the left field. The
 [return route](#returning-through-portal-4) below covers the right field.
 
+The G821 arm test compares the two poses under the default cellar
+lighting. In a local control, switching only the environment back to
+the synthetic atrium with F0337 enabled gave 194 and 222 CPU samples
+with red above 20 on the extended side. OpenGL gave 196 and 221.
+Under the cellar those counts fell to 32 and 50 on CPU and 35 and 50
+on OpenGL. The separate fixed atrium used for material tests disables
+F0337 and both windows exceeded 20 at all 1,440 samples.
+
+The test also checks the original mask in both 32×45 windows.
+At 4× scale the G821 reference covers 784 samples on the
+extended side and 32 behind the Mummy. The counts switch sides with
+the mirror. No F0113 change may enter either window. For each pixel,
+compare the RGB sum in the extended pose with the opposite pose.
+At least 100 samples must gain more than six levels across RGB, and at
+most 20 may lose that much. CPU gave 217 and 154 gains for left and
+right. OpenGL gave 218 and 153. Both gave zero losses. Separate local
+controls reversed the mesh, held it facing one way or moved it off
+camera while leaving the source poses intact. Both renderers rejected
+all three controls.
+
 A separate local control moved portal 3 to the opposite side of the
 corridor in memory. An additional wall sensor then contributed 94
 unclassified pixels in the first G821 view, so the mesh stayed off.
