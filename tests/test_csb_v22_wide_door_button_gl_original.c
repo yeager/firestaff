@@ -367,14 +367,15 @@ int main(int argc, char **argv)
     }
     printf("F31%s D1C transparent colour max delta: %d\n",argv[4],halo);
     if (halo>1) FAIL();
-    /* Set two is the flat control. G248 adds 60 five-quad pieces. */
+    /* G257 has 18 faceted flares, G248 has 60 five-quad pieces. */
+    const GLuint ra_triangles=18u*13u*2u;
     dungeon.map_door_set0[0]=3;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives)) FAIL();
     dungeon.map_door_set0[0]=0;
     printf("F31%s D1C G248 vs set three primitives: %u/%u\n",
            argv[4],frame_primitives,flat_primitives);
-    if (frame_primitives!=flat_primitives+60u*5u*2u) FAIL();
+    if (frame_primitives+ra_triangles!=flat_primitives+60u*5u*2u) FAIL();
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives) || frame_primitives!=flat_primitives ||
         memcmp(decorated,plain,sizeof(plain))) FAIL();
@@ -738,12 +739,44 @@ int main(int argc, char **argv)
     printf("F31%s G251 mean vertical second difference: %.2f\n",
            argv[4],(double)curvature/samples);
     if (curvature>5*samples) FAIL();
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,257,
+            decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
+        part.pixel_fnv1a!=0x50e161fcu) FAIL();
     dungeon.map_door_set1[0]=3;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives)) FAIL();
     printf("F31%s D1C G251 vs set three primitives: %u/%u\n",
            argv[4],frame_primitives,flat_primitives);
-    if (frame_primitives!=flat_primitives+6u*9u*2u) FAIL();
+    if (frame_primitives+ra_triangles!=flat_primitives+6u*9u*2u) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(plain,shared,sizeof(shared))) FAIL();
+    /* Invert the D1C panel projection at pixel centers. G257 contains
+     * only yellow (11) and holes (10). The top track and edge shadows
+     * can obscure a few bright pixels, but holes must stay clear. */
+    int rays=0,lit=0,spill=0;
+    double ra_w=projection[15]-0.98*projection[11];
+    for (int y=0;y<H;++y) {
+        double height=((1.0-(2*y+1.0)/H)*ra_w+
+                       0.98*projection[9]-projection[13])/projection[5];
+        double row=(1.0-height)*87.0+0.5;
+        /* Exact texel boundaries may round either way on the GPU. */
+        if (fabs(row-round(row))<0.001) continue;
+        int v=(int)floor(row);
+        if (v<0 || v>=88) continue;
+        for (int x=285;x<419;++x) {
+            int u=(int)floor(((x+0.5-W*0.5)*136.0/H/86.0+0.5)*95.0+0.5);
+            int k=4*(y*W+x);
+            int yellow=plain[k]>plain[k+2]+55 && plain[k+1]>plain[k+2]+55;
+            if (decoded[v*96+u]==11) { ++rays; lit+=yellow; }
+            else spill+=yellow;
+        }
+    }
+    printf("F31%s G257 visible rays: %d/%d, spill: %d\n",argv[4],lit,rays,spill);
+    if (rays<1900 || lit*100<rays*95 || spill>0) FAIL();
     /* Controlled map set substitution. F31E/J start with sets 0 and 1. */
     dungeon.map_door_set1[0]=2;
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,254,
@@ -753,7 +786,7 @@ int main(int argc, char **argv)
                     &quads,&frame_primitives)) FAIL();
     printf("F31%s D1C G254 vs set three primitives: %u/%u\n",
            argv[4],frame_primitives,flat_primitives);
-    if (frame_primitives!=flat_primitives+(20u+44u)*9u*2u) FAIL();
+    if (frame_primitives+ra_triangles!=flat_primitives+(20u+44u)*9u*2u) FAIL();
     texture=csb_v22_gl_viewport_draw_wide_contents_shared(
         &viewport,&profile,runtime,palette,projection,&shared_quads);
     if (!texture || shared_quads!=quads) FAIL();

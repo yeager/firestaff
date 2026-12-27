@@ -4,6 +4,11 @@ Resolve F0266 projectile impacts during Chaos relocation, including source
 and adjacent destination checks. The native guard leaves these actions
 unpublished until the impact transaction can be applied.
 
+## CSB Modern Ra door review
+
+Compare natural set-three encounters with Tsugaru. Review animated flips,
+moving leaves and destruction. Static G257 relief covers closed fronts.
+
 ## CSB Modern round shield review
 
 Compare G553 in a natural encounter with Tsugaru, especially the rim

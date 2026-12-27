@@ -91,6 +91,8 @@ typedef struct { unsigned short index[4]; float normal[3]; } DoorReliefFace;
 #include "csb_v22_iron_grate.inc"
 #include "csb_v22_timber_door.inc"
 #include "csb_v22_riveted_door.inc"
+#include "csb_v22_ra_door.inc"
+_Static_assert(sizeof(ra_faces) <= sizeof(riveted_faces), "Door vertex capacity");
 _Static_assert(sizeof(grate_faces) <= sizeof(riveted_faces), "Door vertex capacity");
 _Static_assert(sizeof(timber_faces) <= sizeof(riveted_faces), "Door vertex capacity");
 enum { DOOR_VERTEX_COUNT = 6 * (sizeof(riveted_faces) / sizeof(*riveted_faces)) };
@@ -400,8 +402,13 @@ static const char scene_fragment_source[] =
      * per-face normals. Keep the native alpha test above for cutouts. */
     /* G254 has four inset panels and bright fasteners. The shared door
      * knocker would cover the center joint. Use the authored normals. */
-    "vec4 tr=shared_rects[5];vec4 rr=shared_rects[6];"
-    "if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,rr.xy))&&"
+    "vec4 tr=shared_rects[5];vec4 rr=shared_rects[6];vec4 ra=shared_rects[7];"
+    /* G257 uses only the gold highlight and transparent cutout indices. */
+    "if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,ra.xy))&&"
+    "all(lessThanEqual(uv,ra.zw))){"
+    "albedo=texelFetch(albedo_atlas,ivec2(uv*vec2(textureSize(albedo_atlas,0))),0).rgb;"
+    "detail=vec4(0.5,0.5,1.0,0.23);metal=0.0;emission=0.20;}"
+    "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,rr.xy))&&"
     "all(lessThanEqual(uv,rr.zw))){"
     "riveted_material(uv,rr,uv_dx,uv_dy,albedo,detail);metal=0.64;}"
     "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
@@ -2131,13 +2138,21 @@ static const float native_riveted[4] = {
     (CSB_V22_F31_RIVETED_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
 };
 
+static const float native_ra[4] = {
+    (CSB_V22_F31_RA_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_RA_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
+    (CSB_V22_F31_RA_X + 95.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_RA_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
+};
+
 /* ReDMCSB DUNVIEW.C F0096:2651-2658 and F0111:4247-4260 select
- * G248, G251 and G254 by map set and door type. Only complete closed front
+ * G248, G251, G254 and G257 by map set and door type. Only complete closed front
  * panels receive relief. The source plane alone casts the shadow. */
 static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
 {
     const float *grate = state->shared_ready ? state->shared_rects[3] : native_grate;
     const float *timber = state->shared_ready ? state->shared_rects[5] : native_timber;
+    const float *ra = state->shared_ready ? state->shared_rects[7] : native_ra;
     const float *riveted = state->shared_ready ? state->shared_rects[6] : native_riveted;
     for (int i = 0; i + 6 <= packet->vertex_count; i += 6) {
         const float *a = packet->vertices + i * CSB_V22_DRAW_VERTEX_FLOATS;
@@ -2148,7 +2163,12 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
         const DoorReliefFace *faces;
         size_t count;
         const float *rect;
-        if (a[3] == riveted[0] && a[4] == riveted[1]) {
+        if (a[3] == ra[0] && a[4] == ra[1]) {
+            rect = ra;
+            points = ra_points;
+            faces = ra_faces;
+            count = sizeof(ra_faces)/sizeof(*faces);
+        } else if (a[3] == riveted[0] && a[4] == riveted[1]) {
             rect = riveted;
             points = riveted_points;
             faces = riveted_faces;
@@ -2801,6 +2821,8 @@ static int draw_internal(
                      1, native_timber);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[6]"),
                      1, native_riveted);
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[7]"),
+                     1, native_ra);
     }
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),

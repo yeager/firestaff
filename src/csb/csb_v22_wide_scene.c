@@ -28,7 +28,7 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
         CSB_V22_MeshQuad *quad = &scene->mesh.quads[i];
         if ((quad->surface != CSB_V22_MESH_DOOR &&
              quad->surface != CSB_V22_MESH_DOOR_DESTROYED) ||
-             (quad->door_set < 0 || quad->door_set > 2))
+             (quad->door_set < 0 || quad->door_set > 3))
             continue;
         const CSB_V22_WideCell *cell = &scene->cells.cells[quad->source_square];
         if (cell->depth < 1 || cell->depth > 3 || cell->lateral != 0 ||

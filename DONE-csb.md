@@ -1,3 +1,14 @@
+## CSB Modern Ra door
+
+Closed front set-three panels use 18 faceted highlights fitted to the
+dense G257 streaks. The original index-10 cutouts remain authoritative.
+Bob verified closed solids and four byte-identical repeat exports.
+
+F31E/J GPU tests selected set three in memory at (19,2). G257 decoded
+identically in both editions. Relief adds 468 triangles and the test
+checked 2,026 streak samples. Shared output matched readback on default
+and software GL. Natural encounters and animated flips remain open.
+
 ## CSB Modern round shield
 
 G553 now has its own Bob-authored disc, forged rim and twin grips.

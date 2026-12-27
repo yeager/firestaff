@@ -1,0 +1,12 @@
+# F31 G257. Fit a ridged kite to each dense knot on the diagonal streaks.
+# Bitmap coordinates, y downward. Use an asymmetric crest.
+def kite(x,y,s,z) = [(x-2.7*s,y+1.6*s,z),(x-0.8*s,y-1.6*s,z),
+                     (x+2.2*s,y-2.3*s,z),(x+1.4*s,y+1.8*s,z)]
+def flare(x,y) = loft([kite(x,y,1,-0.1),kite(x,y,1,0.12),
+                       kite(x,y,0.88,0.52),kite(x,y,0.47,1.24),
+                       kite(x,y,0.14,1.53)])
+flares = join([flare(3,9),flare(24,30),flare(30,8),flare(45,12),
+               flare(56,20),flare(75,14),flare(79,26),flare(92,26),
+               flare(9,34),flare(12,48),flare(22,45),flare(34,57),
+               flare(51,54),flare(90,53),flare(19,76),flare(50,75),
+               flare(69,68),flare(88,75)]) | mat("flares",color="#ffff00")
