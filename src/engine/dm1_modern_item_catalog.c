@@ -8,6 +8,9 @@
 #include <math.h>
 #include <stdlib.h>
 
+/* Shared CSB body with DM1-specific surface detailing. */
+const DM1ModernItemImport *dm1_modern_waterskin_import(void);
+
 /* ReDMCSB DUNGEON.C G0237:89-98,103 and DUNVIEW.C G0209:1426,1504.
  * Both editions use one long-neck silhouette for the liquid and empty
  * flasks. Fit the shared mesh to the PC34 shoulder at row 9 and rim at
@@ -114,6 +117,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
     if(type==THING_TYPE_CONTAINER&&subtype==0u)return &dm1_tripo_item_9_00_import;
     /* PC34 gems C26..C28 and food C29..C36 have distinct source graphics. */
     if(type==THING_TYPE_JUNK){
+        if(subtype==1u)return dm1_modern_waterskin_import();
         switch(subtype){
         case 26: return &dm1_gem_26_import;
         case 27: return &dm1_gem_27_import;

@@ -81103,6 +81103,8 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_creature_mesh.c
     src/engine/dm1_modern_item_mesh.c
     src/engine/dm1_modern_item_catalog.c
+    src/engine/dm1_modern_waterskin.c
+    src/csb_gpu/csb_v22_gl_waterskin.c
     src/csb_gpu/csb_v22_gl_potion.c)
 target_include_directories(firestaff_dm1_modern_creature_mesh PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -81169,6 +81171,21 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
         add_test(NAME dm1_modern_scroll_render_gl COMMAND test_dm1_modern_scroll_render_gl)
         set_tests_properties(dm1_modern_scroll_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    add_executable(test_dm1_modern_waterskin_render
+        tests/test_dm1_modern_waterskin_render.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_waterskin_render PRIVATE
+        firestaff_dm1_modern_creature_mesh firestaff_m11)
+    add_test(NAME dm1_modern_waterskin_render COMMAND test_dm1_modern_waterskin_render)
+    if(TARGET firestaff_dm1_modern_gl)
+        add_executable(test_dm1_modern_waterskin_render_gl
+            tests/test_dm1_modern_waterskin_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_waterskin_render_gl PRIVATE
+            DM1_WATERSKIN_RENDER_GL=1)
+        target_link_libraries(test_dm1_modern_waterskin_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
+        add_test(NAME dm1_modern_waterskin_render_gl COMMAND test_dm1_modern_waterskin_render_gl)
+        set_tests_properties(dm1_modern_waterskin_render_gl PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(test_dm1_modern_gem_render
         tests/test_dm1_modern_gem_render.c src/engine/dm1_modern_scene.c)

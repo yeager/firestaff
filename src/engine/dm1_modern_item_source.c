@@ -1,6 +1,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "m11_game_view.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     unsigned short thing,int graphic,unsigned *outType,unsigned *outSubtype)
@@ -28,6 +29,14 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         sub=t->junks[i].type;break;
     default:return 0;
     }
+    /* The waterskin's inventory icon changes with the raw charge bits,
+     * while its floor graphic remains G505. F0141/F0033 own both decisions.
+     * Reject a stale decoded mirror before selecting the shared mesh. */
+    if(type==THING_TYPE_JUNK&&sub==1u){
+        int icon=dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0);
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=1||
+           (icon!=8&&icon!=9))return 0;
+    }
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected||expected!=(unsigned)graphic)return 0;
     *outType=type;*outSubtype=sub;return 1;
@@ -46,6 +55,19 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G505's last two columns and last row are cast shadow. F0129
+     * scales the complete 40x13 bitmap; keep the source mask unchanged. */
+    if(type==THING_TYPE_JUNK&&subtype==1u&&item->graphicsId==505&&
+       item->assetWidth==40&&item->assetHeight==13){
+        static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+        float side=p->width*(item->sourceMirrored?1.0f:-1.0f)/40.0f;
+        p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
+        p->y+=0.5f*p->height/13.0f;
+        p->width*=38.0f/40.0f;p->height*=12.0f/13.0f;
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+        return;
+    }
 
     /* F0129 scales G500's 39x8 bitmap as a whole. Its rightward
      * cast shadow occupies seven columns and the bottom row. The rolled

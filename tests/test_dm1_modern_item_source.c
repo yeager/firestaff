@@ -1,6 +1,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "m11_game_view.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include <stdio.h>
 #include <math.h>
@@ -57,6 +58,46 @@ int main(void)
   p=(Dm1ModernPrimitive){0};p.width=39;p.height=8;r.assetWidth=38;
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_SCROLL,0,d);
   if(p.width!=39||p.height!=8||p.x!=0||p.y!=0||p.z!=0)return 1;
+ }
+ /* F0033 selects inventory icon 8 when empty and 9 when charged.
+  * F0115 still selects G505 for every charge count. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0,0,1,0};
+  unsigned short water=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;junk[0].type=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  for(unsigned charge=0;charge<4;charge++){
+   raw[3]=(unsigned char)(charge<<6);
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,water,0)!=(charge?9:8)||
+      dm1_item_sprite_index(THING_TYPE_JUNK,1)!=505||
+      !dm1_modern_item_identity(&things,water,505,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=1||
+      !dm1_modern_item_import_checked(type,sub)||
+      dm1_modern_item_identity(&things,water,514,&type,&sub))return 1;
+  }
+  raw[2]=2;
+  if(dm1_modern_item_identity(&things,water,505,&type,&sub))return 1;
+  raw[2]=1;things.rawThingData[THING_TYPE_JUNK]=NULL;
+  if(dm1_modern_item_identity(&things,water,505,&type,&sub))return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  r.graphicsId=505;r.assetWidth=40;r.assetHeight=13;r.sourceMirrored=mirror;
+  r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+  p.width=40;p.height=13;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
+  float shift=mirror?1.0f:-1.0f;
+  if(fabsf(p.width-38)>0.00001f||fabsf(p.height-12)>0.00001f||p.y!=0.5f||
+     p.x!=(d==0?shift:d==2?-shift:0)||p.z!=(d==1?shift:d==3?-shift:0)||
+     p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
+     p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
+     p.sourceItemFacing!=((d+2)&3))return 1;
+  p=(Dm1ModernPrimitive){0};p.width=40;p.height=13;r.assetHeight=12;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
+  if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
  /* F0129 scales the complete sprite. A mirrored projection swaps the
   * shadow side, while the mask stays in full source coordinates. */
