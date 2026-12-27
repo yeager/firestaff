@@ -37,6 +37,8 @@
   delay. You can still step sideways while the projectile travels.
 - Ordinary thrown objects in the centre corridor now start at full size
   and shrink with each half-step, matching the DOS silk shirt throw.
+  Stepping left keeps the shirt at the correct size and position as it
+  enters from the right edge.
 - Floor objects two or three squares straight ahead use the DOS pile
   positions. A shirt landing on corridor text in the Hall of Champions
   stays visible in both Original and Modern.

@@ -16,7 +16,8 @@ aspects, interleaved or overlapping shots and native save timelines. Reproduce t
 The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 covers player casts at D0C through D3C and D1R through D3R.
 Check the movement lock after firing a bow or using a magic item.
-Check right D3C and side-corridor G523 throws. Verify odd-cell pile
+Check G523 throws in the left corridor and other thrown object aspects.
+Verify progressive ownership of the flying shirt. Verify odd-cell pile
 shifts for the near pickup targets and side lanes. Check the Hall
 corridor text and nearby mirror payload before admitting the 3D shirt.
 Review kinetic scaling for other materials and CSB.

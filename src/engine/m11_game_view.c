@@ -63125,9 +63125,13 @@ static int m11_draw_thrown_object_projectile_sprite(
             plan.draw_w, plan.draw_h, plan.use_mirror);
     }
     int depth = m11_pc34_projectile_depth(sourceZoneRow);
+    /* F0115:5668-5686,5896-5900. G2028 selects the side-specific
+     * C2900 anchor, while G2027 keeps the same physical depth. The
+     * 64-pixel G523 reaches into D2R even from C2930 at x=236. */
     if (s_m11_dm1_projectile_draws.owner == state &&
-        m11_dm1_english_input_identity(state) && viewLane == 0 && depth >= 0 &&
-        dm1_viewport_3d_f0115_c2500_c2900_row(depth, 0) == sourceZoneRow) {
+        m11_dm1_english_input_identity(state) && depth >= 0 &&
+        (viewLane == 0 || (viewLane == 1 && gfxIndex == 523)) &&
+        dm1_viewport_3d_f0115_c2500_c2900_row(depth, viewLane) == sourceZoneRow) {
         /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
          * G2030/G2031 use physical depth and the near/far half-cell
          * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */

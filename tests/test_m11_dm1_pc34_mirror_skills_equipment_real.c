@@ -201,8 +201,8 @@ static int hall_shirt_draw(M11_GameViewState *s, int right, unsigned step)
         { 8, 27, 441, 420, 0xbc5e3d76u, 0x466e6ec6u},
         { 8, 21, 267, 254, 0xfb04a19cu, 0x2eaa7172u},
         { 5, 18, 202, 194, 0x88d31626u, 0xe6de6546u},
-        { 5, 14, 123, 109, 0x87973f95u, 0u},
-        { 0, 12,  92,  81, 0x541e6aeeu, 0u}
+        { 5, 14, 123, 109, 0x87973f95u, 0xb3b3d092u},
+        { 0, 12,  92,  81, 0x541e6aeeu, 0xf1f54908u}
     };
     if (step >= sizeof(shots) / sizeof(shots[0])) return 0;
     uint32_t hash = right ? shots[step].rightHash : shots[step].leftHash;
@@ -278,6 +278,64 @@ static int hall_throw_shirt(M11_GameViewState *s, int right)
             s->world.things->projectiles[0].slot == 0x9827 &&
             s->world.projectiles.entries[0].cell == (right ? 3 : 2),
             "throw CHANI's silk shirt along the corridor");
+    return 1;
+done:
+    return 0;
+}
+
+/* DOSBox-X Hall at (14,3,S) then (15,3,S) after a left strafe.
+ * F0115:5668-5686,5896-5900 uses C2900 even when a wide G523 still
+ * reaches the screen from a cell that entirely clips a G482 spell. */
+static int hall_shirt_corridor(M11_GameViewState *s, const char *archive, int modern)
+{
+    static const struct {
+        unsigned row, scale, opaque, changed;
+        uint32_t hash;
+    } side[2][5] = {
+        {{10,27,290,281,0x04777c3du}, {10,21,267,254,0x0d02836cu},
+         { 7,18,202,194,0x5b9401e8u}, { 7,14,123,109,0xc6bdc0c2u},
+         { 2,12, 92, 81,0xe6e22137u}},
+        {{0}, {0}, {7,18,23,22,0x1bdd1e38u}, {7,14,102,89,0x3912fa76u},
+         {2,12,92,81,0x2a7ec3d5u}}
+    };
+    for (int lane = 0; lane < 3; ++lane) {
+        int right = lane != 1;
+        REQUIRE(hall_spell_entry(s, archive, 0) && hall_lift_shirt(s),
+                "prepare a Hall shirt throw");
+        if (modern) s->presentationMode = M12_PRESENTATION_V22_MODERN;
+        /* Use the recorded centre throw's seed in every lane to hold
+         * flight duration constant. The strafe consumes the first step. */
+        s->world.masterRng.seed = 0x4fe388f2u;
+        REQUIRE(click(s, right ? 142 : 80, right ? 70 : 60) &&
+                s->world.masterRng.seed == 0xd4c73897u &&
+                s->world.projectiles.entries[0].kineticEnergy == 46 &&
+                hall_shirt_draw(s, right, 0), "match the G523 launch");
+        if (lane)
+            REQUIRE(M11_GameView_HandleInput(s, M12_MENU_INPUT_STRAFE_LEFT) !=
+                    M11_GAME_INPUT_IGNORED && s->world.party.mapX == 15 &&
+                    s->world.party.mapY == 3, "strafe into the adjacent corridor");
+        for (int step = 1; step <= 5; ++step) {
+            if (!lane || step > 1) idle(s, 1);
+            const struct ProjectileInstance_Compat *live = &s->world.projectiles.entries[0];
+            REQUIRE(live->reserved3 && live->mapX == 14 && live->mapY == 4 + (step - 1) / 2 &&
+                    live->cell == (step & 1 ? 1 - right : 2 + right),
+                    "the shirt stays in its original flight lane");
+            if (!lane) {
+                REQUIRE(hall_shirt_draw(s, 1, step), "match right throw through D3C");
+            } else if (lane == 2 && step <= 2) {
+                /* DUNVIEW.C:7691 passes 0x0041 for D1R. */
+                M11_GameView_Draw(s, frame, 320, 200);
+                REQUIRE(!M11_GameView_GetDm1ProjectileDrawCount() &&
+                        !M11_GameView_GetDm1ProjectileDrawOverflow(),
+                        "D1R excludes both outer cells");
+            } else {
+                int i = lane - 1, k = step - 1;
+                REQUIRE(hall_projectile_draw(s, 523, side[i][k].row, side[i][k].changed,
+                        side[i][k].hash, side[i][k].opaque, side[i][k].scale),
+                        "match the clipped Hall shirt position and palette");
+            }
+        }
+    }
     return 1;
 done:
     return 0;
@@ -1038,6 +1096,9 @@ int main(void)
         REQUIRE(hall_shirt_draw(&state, 0, step),
                 "left throw matches DOS through both halves of D2C");
     }
+    for (int modern = 0; modern <= 1; ++modern)
+        REQUIRE(hall_shirt_corridor(&state, archive, modern),
+                "check the right half of D3C and both flight cells in the side corridor");
     for (int modern = 0; modern <= 1; ++modern)
         for (int mouse = 0; mouse <= 1; ++mouse) {
             REQUIRE(hall_projectile_wait(&state, archive, modern, mouse, 0),

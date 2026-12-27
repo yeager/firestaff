@@ -256,15 +256,16 @@ edge sampling. It now shares F0675 centred sampling with spells.
 | D1C near | 54×13 | 27 | 441 | 420 | bc5e3d76 | 466e6ec6 |
 | D1C far | 42×10 | 21 | 267 | 254 | fb04a19c | 2eaa7172 |
 | D2C near | 36×9 | 18 | 202 | 194 | 88d31626 | e6de6546 |
-| D2C far | 28×7 | 14 | 123 | 109 | 87973f95 | party moved |
-| D3C near | 24×6 | 12 | 92 | 81 | 541e6aee | party moved |
+| D2C far | 28×7 | 14 | 123 | 109 | 87973f95 | b3b3d092 |
+| D3C near | 24×6 | 12 | 92 | 81 | 541e6aee | f1f54908 |
 
-All ten visible deltas matched in position and RGB. Opaque counts
+All twelve visible deltas matched in position and RGB. Opaque counts
 come from M11. Black folds over the black corridor are indistinguishable
 from the background in DOSBox-X. A separate local comparison composited
 the projected RGBA over the clean DOS viewport and found no differing
-pixels in any of the ten views. The D3C sample comes from the third
-throw in the timing check below.
+pixels in any of the twelve views. The left D3C sample comes from the
+third throw in the timing check below. The right D2C far and D3C
+samples come from the stationary throw described next.
 
 The first-monster test also checks G523 at map 1 (6,0,S). It waits
 for tick 447 with ordinary idle ticks if the first hit landed earlier.
@@ -275,6 +276,51 @@ host kept the full HUD unchanged. F0115 line 4923 hides Thing 0xdc1d
 in relative cell 1 at D3C. The check confirms the item remains on
 (6,3) and never appears in the draw. This map 1 test uses original
 media in M11. The retail DOS captures are from the Hall only.
+
+## Silk shirt seen from the adjacent corridor
+
+With CHANI in the front left at (14,3,S), throw right at (142,70)
+and remain still. The fifth right throw after repeated pickups in
+one DOSBox-X session reached D3C. The bracketing snapshots showed
+G0349 changing from 4fe388f2 to d4c73897. The three draws were
+14, 14 and 24. M11 launched at energy 46. The earlier attempts
+stopped at D2C. Captures used the same private retail installation
+and 640 × 400 Xvfb setup as the rune shots.
+
+For a separate comparison strafe left to (15,3,S) and take a clean
+capture, then return to (14,3,S). Throw through the left cell (80,60)
+or the right cell (142,70) and immediately strafe left. The longest
+inner throw used a 110 ms press, an 85 ms gap and a 165 ms press on
+the arrow at (246,157). The outer throw used 70, 50 and 120 ms.
+Use the same empty side view for both. The table gives the clipped
+M11 image and the DOSBox-X RGB changes against that view. Each row
+matched after composing the indexed source image over the clean capture.
+
+| Throw | Lane | Origin | Size | Scale | Opaque | Changed | FNV |
+|---|---|---|---|---:|---:|---:|---|
+| Left | D1R near | (193,68) | 31×13 | 27 | 290 | 281 | 04777c3d |
+| Left | D1R far | (176,71) | 42×10 | 21 | 267 | 254 | 0d02836c |
+| Left | D2R near | (165,72) | 36×9 | 18 | 202 | 194 | 5b9401e8 |
+| Left | D2R far | (157,74) | 28×7 | 14 | 123 | 109 | c6bdc0c2 |
+| Left | D3R near | (150,75) | 24×6 | 12 | 92 | 81 | e6e22137 |
+| Right | D2R near | (218,72) | 6×9 | 18 | 23 | 22 | 1bdd1e38 |
+| Right | D2R far | (204,74) | 20×7 | 14 | 102 | 89 | 3912fa76 |
+| Right | D3R near | (188,75) | 24×6 | 12 | 92 | 81 | 2a7ec3d5 |
+
+DUNVIEW.C line 7691 excludes the outer D1R cells. The outer throw
+showed an unchanged viewport after moving until D2R. C2930 centres
+at x=236. At scale 18 the 64-pixel shirt starts at x=218 and six
+columns are visible. A G482 fireball in that cell is entirely clipped.
+M11 previously used compatibility scaling and reported x=222 with an
+unclipped width of 28. The English PC34 path now uses G2027 physical
+depth for G523 while retaining the right-lane C2900 row from G2028.
+
+The Hall regression fixes the recorded stationary seed for all three
+throws to reach the last visible half-cell. It verifies live C14 cells,
+both hidden updates, opaque counts, positions and RGB in Original and
+Modern indexed draws. This isolates projection. The DOS side throws
+had independent random states. The progressive scene display is a
+separate check.
 
 ## Matched throw timing
 
@@ -374,5 +420,5 @@ These tests do not establish left-lane, high-energy, explosion or
 creature-cast edge parity. The Modern CPU/GL checks and the surrounding
 wall, party, HUD and creature rendering are separate. The movement
 change targets English PC34 rune spells and throws. Bows and magical item
-actions require their own movement checks. Verify the right D3C cell,
-side corridors and other object aspects against separate retail throws.
+actions require their own movement checks. Verify the left corridor and other object aspects against separate
+retail throws.
