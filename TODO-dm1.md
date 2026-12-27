@@ -22,9 +22,7 @@ Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
 Check the Oitu’s G656 strike during live combat. Floor items on map 11
-at (22,13) east and (26,13) west still use PC34 artwork. Review wall
-corners under temporal jitter, especially where one source column
-straddles two physical wall faces.
+at (22,13) east and (26,13) west still use PC34 artwork.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

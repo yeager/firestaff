@@ -378,11 +378,15 @@ static const char fragment_shader[]=
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
  " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
  " uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);\n"
- /* The extra row stores the wall plane for each native column. Continue
-  * its UVs along this sample's ray when F0104 owns the floor or ceiling. */
- " if(sourceSmoothSurfaces==1){vec2 plane=round(texelFetch(sourceSurfaceMap,ivec2(pixel.x,136),0).rg*255.0);\n"
- " bool axisX=plane.x==1.0;float stepAxis=axisX?d.x:d.y;\n"
- " if(plane.x>0.0&&abs(stepAxis)>0.00001){float t=((axisX?cameraXZ.x:cameraXZ.y)-plane.y)/stepAxis;\n"
+ /* F0104 can cover a horizontal face. The rows after the 136 source
+  * rows select a jittered wall plane per output column. Sample pass 2
+  * uses the left and right rays stored in the green and blue channels. */
+ " if(sourceSmoothSurfaces==1){int col=int(gl_FragCoord.x),tap=0;\n"
+ " if(samplePass==2){tap=1+(col&1);col/=2;}\n"
+ " vec3 planes=texelFetch(sourceSurfaceMap,ivec2(col%224,136+col/224),0).rgb;\n"
+ " int id=int(round(planes[tap]*255.0));bool axisX=id<64;float stepAxis=axisX?d.x:d.y;\n"
+ " if(id!=0&&abs(stepAxis)>0.00001){float plane=float((id&63)-1);\n"
+ " float t=((axisX?cameraXZ.x:cameraXZ.y)-plane)/stepAxis;\n"
  " if(t>=1.0&&t*vDepth<=64.0){n=axisX?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
  " uv=vec2(axisX?cameraXZ.y-t*d.y:cameraXZ.x-t*d.x,t*vWorldPosition.y+0.5);}}}}}\n"
  " else if(owner==2||owner==3){sourceMaterial=owner==2?1.0:7.0;\n"
@@ -2354,7 +2358,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
   if(scene->sourceSurfaceLuminance||scene->sourceWallBevel||scene->sourceSmoothSurfaces){
-   uint8_t packed[224u*137u*4u];
+   uint8_t packed[224u*(136u+DM1_MODERN_SOURCE_MAX_SCALE)*4u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){
     size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
     size_t dst=((size_t)row*224u+col)*4u;
@@ -2363,10 +2367,14 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     packed[dst+2u]=scene->sourceSurfaceLuminance?scene->sourceSurfaceLuminance[at]:0u;
     packed[dst+3u]=scene->sourceWallBevel?scene->sourceWallBevel[dst/4u]:255u;
    }
-   if(scene->sourceSmoothSurfaces)
-    dm1_modern_source_wall_columns(scene,camera,packed+224u*136u*4u);
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,scene->sourceSmoothSurfaces?137:136,
-                 0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+   int rows=136;
+   if(scene->sourceSmoothSurfaces){
+    const size_t offset=224u*136u*4u;
+    if(!dm1_modern_source_wall_columns(scene,camera,state->width,state->supersample,
+        packed+offset,sizeof(packed)-offset))goto finish;
+    rows+=state->width/224;
+   }
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,rows,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
   }else if(scene->sourceSurfaceDetail){
    uint8_t packed[224u*136u*2u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){

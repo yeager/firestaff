@@ -264,6 +264,72 @@ int main(void){
    }
   }
  }
+ /* A ray grazing (8,7) hits either the red x=8 wall or the green
+  * x=9 wall. Adding the adjacent cell switches the latter hit to a
+  * perpendicular z=7 face. The corner moves within a PC34 column. */
+ {
+  scene.sourceSurfaceLuminance=NULL;
+  memset(owner,1,sizeof(owner));
+  camera.z=camera.previousZ=6.498f;
+  float focal=W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f));
+  if(!dm1_modern_scene_set_cell(&scene,9,7,1,0))return 47;
+  for(int side=0;side<2;side++){
+   if(!dm1_modern_scene_set_cell(&scene,7,7,side,0))return 48;
+   for(unsigned phase=0;phase<8;phase++){
+    dm1_modern_camera_advance_jitter(&camera,phase);
+    float corner=W*0.5f+(7.0f-camera.z)*focal/2.5f+camera.jitterX;
+    if(!dm1_modern_scene_render(&scene,&camera,&frame))return 49;
+    /* Exercise the largest source scale without allocating its full
+     * render targets. A single missing output byte must fail closed. */
+    enum { wide=DM1_MODERN_SOURCE_MAX_SCALE*224 };
+    static uint8_t columns[wide*4];
+    if(dm1_modern_source_wall_columns(&scene,&camera,wide,1,columns,sizeof(columns)-1)||
+       !dm1_modern_source_wall_columns(&scene,&camera,wide,1,columns,sizeof(columns)))return 59;
+    float edge=wide*0.5f+(7.0f-camera.z)*(focal*wide/W)/2.5f+camera.jitterX;
+    for(int col=(int)edge-1;col<=(int)edge+1;col++)for(int tap=0;tap<3;tap++){
+     float u=col+(tap==0?0.5f:tap==1?0.25f:0.75f);
+     unsigned expected=u<edge?1+8:side?65+7:1+9;
+     if(columns[col*4+tap]!=expected)return 60;
+    }
+    int factors=1;
+#ifdef DM1_SMOOTH_SURFACES_GL
+    factors=2;
+#endif
+    for(int factor=1;factor<=factors;factor++){
+#ifdef DM1_SMOOTH_SURFACES_GL
+     if(!dm1_modern_gl_set_supersampling(&gl,factor)||
+        !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 50;
+#endif
+     for(int half=0;half<2;half++)for(int x=294;x<301;x++){
+      int at=(half?H/2+100:H/2-101)*W+x;
+      int front=x+0.5f<corner;
+      if(material[at]!=0||!isfinite(depth[at]))return 51;
+      if(side){
+       if(normal[at*3+(front?0:2)]> -0.8f)return 52;
+      }else{
+       float r=hdr[at*3],g=hdr[at*3+1];
+       if(!isfinite(r)||!isfinite(g)||(front?r<=g:g<=r))return 53;
+      }
+#ifdef DM1_SMOOTH_SURFACES_GL
+      if(gpuMaterial[at]!=0||!isfinite(gpuDepth[at])||
+         fabsf(gpuDepth[at]-depth[at])>0.001f)return 54;
+      if(side){
+       if(gpuNormal[at*3+(front?0:2)]> -0.8f)return 55;
+      }else{
+       float r=gpuHdr[at*3],g=gpuHdr[at*3+1];
+       if(!isfinite(r)||!isfinite(g))return 56;
+       /* At 2x, the quarter-pixel taps can fall on opposite faces.
+        * Only HDR color is averaged. Center depth and normal persist. */
+       if(factor==2&&fabsf(x+0.5f-corner)<0.25f){
+        if(fminf(r,g)<0.5f*fmaxf(r,g))return 57;
+       }else if(front?r<=g:g<=r)return 58;
+      }
+#endif
+     }
+    }
+   }
+  }
+ }
 #ifdef DM1_SMOOTH_SURFACES_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();

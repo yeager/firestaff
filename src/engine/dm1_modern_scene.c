@@ -1050,24 +1050,35 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
  return 1.0e30f;
 }
 
-void dm1_modern_source_wall_columns(const Dm1ModernScene *s,
-    const Dm1ModernCamera *camera,uint8_t columns[224*4]){
- if(!columns)return;
- memset(columns,0,224*4);
- if(!s||!camera)return;
+int dm1_modern_source_wall_columns(const Dm1ModernScene *s,
+    const Dm1ModernCamera *camera,int width,int supersample,
+    uint8_t *columns,size_t capacity){
+ if(!s||!camera||!columns||width<1||width>DM1_MODERN_SOURCE_MAX_SCALE*224||
+    capacity<(size_t)width*4u)return 0;
  float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
  float plane=tanf(camera->fieldOfViewRadians*0.5f);
- for(int col=0;col<224;col++){
-  float sx=((col+0.5f)/112.0f-1.0f)*plane;
-  float x,z,n[3],doorLocal;
-  unsigned material;
-  int isDoor;
-  float distance=wall_hit(s,camera->x,camera->z,fx-fz*sx,fz+fx*sx,
-      fabsf(fx)>=fabsf(fz),&x,&z,n,&material,&isDoor,&doorLocal);
-  if(distance<=0.0f||distance>64.0f||isDoor)continue;
-  columns[col*4]=n[0]!=0.0f?1:2;
-  columns[col*4+1]=(uint8_t)lroundf(n[0]!=0.0f?x:z);
+ memset(columns,0,(size_t)width*4u);
+ /* Match render_columns and the GL jitter clip. The high-resolution
+  * pass doubles both the sample count and the jitter in pixel units.
+  * A single PC34 column can straddle two different wall faces. */
+ for(int pass=0;pass<=(supersample!=0);pass++){
+  int samples=width*(pass+1);
+  float jitter=camera->jitterX*(pass+1);
+  for(int col=0;col<samples;col++){
+   float sx=(2.0f*(col+0.5f-jitter)/samples-1.0f)*plane;
+   float x,z,n[3],doorLocal;
+   unsigned material;
+   int isDoor;
+   float distance=wall_hit(s,camera->x,camera->z,fx-fz*sx,fz+fx*sx,
+       fabsf(fx)>=fabsf(fz),&x,&z,n,&material,&isDoor,&doorLocal);
+   if(distance<=0.0f||distance>64.0f||isDoor)continue;
+   /* Zero denotes no wall. Grid coordinates 0..32 fit in six
+    * bits after adding one. Bit 6 selects the Z plane. */
+   int slot=pass?(col/2)*4+1+(col&1):col*4;
+   columns[slot]=(uint8_t)(n[0]!=0.0f?1+lroundf(x):65+lroundf(z));
+  }
  }
+ return 1;
 }
 
 static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z,

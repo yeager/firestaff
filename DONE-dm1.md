@@ -96,15 +96,22 @@ Original PC34 map 11 at (22,13) east and (26,13) west exposed two
 texture issues. The F0104 side walls continue above and below the
 projected geometry. Both renderers now extend the wall texture along
 the view ray while keeping the nearer depth for occlusion. OpenGL
-stores the nearest wall plane for each native column in one extra
-texture row. CPU rays use the individual sample’s plane.
+uses the CPU ray traversal at each jittered output column. The
+supersampled pass has independent rays at both quarter-pixel offsets.
 
 The F0098 floor starts at viewport row 39, above the 3D horizon at 68.
 The floor now fades from physical shading at D4 to captured luminance
 at the far clip. Both views match the original dark floor band. The
 upper and lower side wall samples averaged 72–75 red on both renderers.
 Two-color tests verified the projected wall pattern and the original
-ground and ceiling depths. These checks cover fixed views.
+ground and ceiling depths.
+
+A stepped wall and a perpendicular corner exposed a wrong OpenGL
+face during six of eight jitter phases at 448×272. All phases now
+pass on CPU and OpenGL, including the optional 2× color samples.
+The largest 12× column buffer also passed a direct ray check.
+The 164-frame PC34 regression passed on both renderers with local
+dependency archives.
 
 ## Overlapping Oitu profiles on map 11
 

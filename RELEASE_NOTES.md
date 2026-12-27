@@ -50,7 +50,8 @@
   Modern DM1 map. This removes a blue-grey strip on map 11.
 
 - Remove stretched stonework at the upper and lower edges of Modern DM1
-  side walls and restore the dark floor in the distance.
+  side walls and restore the dark floor in the distance. OpenGL tracks
+  wall corners as the camera shifts between antialiasing samples.
 
 - Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
   forked feet and extending sting. Both profile views in the map 11

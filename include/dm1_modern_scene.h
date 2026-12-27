@@ -1,6 +1,7 @@
 #ifndef DM1_MODERN_SCENE_H
 #define DM1_MODERN_SCENE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -226,18 +227,20 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 
-/* Nearest non-door wall in each PC34 column. Each RGBA8 entry holds
- * the plane axis (0 absent, 1 X, 2 Z), its grid coordinate and two zeros.
- * This only extends the surface mapping beyond a physical wall edge. */
-void dm1_modern_source_wall_columns(const Dm1ModernScene *scene,
-    const Dm1ModernCamera *camera, uint8_t columns[224 * 4]);
+/* One RGBA8 entry per output column. R selects the wall plane at the
+ * jittered center. G and B select its two horizontal supersamples. */
+int dm1_modern_source_wall_columns(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, int width, int supersample,
+    uint8_t *columns, size_t capacity);
+
+#define DM1_MODERN_SOURCE_MAX_SCALE 12
 
 /* Ownership, visibility and detail stay on the PC34 224x136 page.
  * Each texel maps to an even square of 2 to 12 native samples per side.
  * Return zero for unsupported dimensions, including mismatched axes. */
 static inline int dm1_modern_source_pixel_scale(int width, int height)
 {
-    if (width < 2 * 224 || width > 12 * 224 || width % (2 * 224)) return 0;
+    if (width < 2 * 224 || width > DM1_MODERN_SOURCE_MAX_SCALE * 224 || width % (2 * 224)) return 0;
     int scale = width / 224;
     return height == scale * 136 ? scale : 0;
 }
