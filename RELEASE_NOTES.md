@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct source-word item-type replacement in the SKProject compatibility
+  helper for both byte orders.
+
 - Correct item-type replacement in DM2 record pools, including big-endian
   words, and use it for water-spring flask conversion.
 

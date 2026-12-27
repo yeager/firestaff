@@ -1,3 +1,9 @@
+## Source item-type helper
+
+The SKProject compatibility setter now also replaces item-type bits in
+source word order. Its focused helper test covers both byte orders for
+DB5, DB6, DB8, DB9 and DB10. The previous helper fails the new checks.
+
 ## Item type replacement
 
 The shared record-pool setter now replaces the type bits in source word order
