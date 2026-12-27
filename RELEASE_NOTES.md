@@ -5,6 +5,8 @@
 
 - Adapt CSB Modern scene resolution under sustained load on large
   viewports while preserving the output page and HUD.
+- Model DM1 rolled parchment and reuse the detailed CSB waterskin in Modern.
+
 - Add bounded screen-space floor reflections to Modern DM1, with HDR lighting as the fallback.
 
 - Add optional beveled PBR volumes for partially open and closed DM2 door panels in the experimental GPU preview.

@@ -1,3 +1,12 @@
+## Modern rolled parchment and waterskin
+
+PC34 G500 scrolls use an authored rolled-parchment mesh with curved paper
+and brown curled ends. G505 waterskins reuse the shared CSB body with
+DM1 source binding, sewn seams and cap rings. Bob exports and focused CPU
+and OpenGL tests passed. The integrated 164-frame PC34 regression passed.
+Waterskin inventory icons retain the original charge-dependent graphics.
+The models interpret the native silhouettes and palette.
+
 ## Modern screen-space floor reflections
 
 The OpenGL presentation traces bounded half-resolution floor reflections
