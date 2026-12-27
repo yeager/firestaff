@@ -11901,3 +11901,12 @@ with the following inscription lines. The focused test uses the original
 F31J M653 font and a synthetic narrow plaque. Both new checks fail on
 the previous raster. A matching shipped plaque and emulator framebuffer
 comparison remain unverified. See [the evidence](docs/csb/f31j-inscription-wrap.md).
+
+## CSB FM Towns switch-menu capture
+
+The optional source-renderer comparison matched all 64,000 logical pixels
+of the Japanese Tsugaru menu with the third button drawn. The original
+SWITCHTW test passed 402/402 assertions. Comparing the unselected page
+against the same capture produced 1,038 mismatches. The capture stays
+local. See [the comparison procedure](docs/csb/TSUGARU_SWITCH_CAPTURE.md).
+Other menu states and timing remain unverified.

@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 static int passed;
 static int failed;
@@ -29,6 +33,45 @@ static uint8_t *read_file(const char *path, size_t *out_size)
     fclose(file);
     *out_size = (size_t)length;
     return bytes;
+}
+
+/* Emit a source-rendered frame for the optional external capture comparison.
+ * The capture and executable remain local and are never included in the tree. */
+static int dump_frame(const char *path, const char *language, const char *button)
+{
+    CSB_V1_FmtownsSwitchReceipt receipt;
+    CSB_V1_FmtownsSwitchLanguage lang;
+    uint8_t pixels[CSB_FMTOWNS_SWITCH_PIXELS], rgb[256][3];
+    uint8_t *bytes;
+    size_t size, i;
+    int ok;
+    if (strcmp(language, "ja") == 0) lang = CSB_FMTOWNS_SWITCH_JAPANESE;
+    else if (strcmp(language, "en") == 0) lang = CSB_FMTOWNS_SWITCH_ENGLISH;
+    else return 2;
+    if (strcmp(button, "none") != 0 &&
+        !(strlen(button) == 1u && button[0] >= '0' && button[0] <= '3')) return 2;
+#ifdef _WIN32
+    /* PPM output must preserve every byte when redirected to a pipe. */
+    if (_setmode(_fileno(stdout), _O_BINARY) == -1) return 2;
+#endif
+    bytes = read_file(path, &size);
+    if (!bytes) return 2;
+    ok = csb_v1_fmtowns_switch_parse(bytes, size, &receipt) &&
+         csb_v1_fmtowns_switch_compose_page(bytes, size, &receipt, lang,
+                                             pixels, sizeof(pixels));
+    if (ok && strcmp(button, "none") != 0)
+        ok = csb_v1_fmtowns_switch_draw_button(bytes, size, &receipt, lang,
+                                               (unsigned)(button[0] - '0'),
+                                               pixels, sizeof(pixels));
+    if (ok) {
+        csb_v1_fmtowns_switch_palette_rgb8(receipt.palette, rgb);
+        if (printf("P6\n320 200\n255\n") < 0) ok = 0;
+        for (i = 0; ok && i < sizeof(pixels); ++i)
+            if (fwrite(rgb[pixels[i]], 1u, 3u, stdout) != 3u) ok = 0;
+        if (fflush(stdout) != 0) ok = 0;
+    }
+    free(bytes);
+    return ok ? 0 : 2;
 }
 
 static void test_switch_palette(void)
@@ -136,6 +179,8 @@ int main(int argc, char **argv)
     size_t index;
     int packed_launch = 0;
 
+    if (argc == 5 && strcmp(argv[1], "--dump-frame") == 0)
+        return dump_frame(argv[2], argv[3], argv[4]);
     test_switch_palette();
     test_switch_vblank_clock();
     test_switch_input_boundaries();
