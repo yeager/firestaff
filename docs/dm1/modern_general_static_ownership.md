@@ -533,3 +533,45 @@ off, both renderers preserved the earlier indexed viewport, owner
 page, palette and field pixels. The largest mean absolute RGB
 difference between backends was 0.74 levels. At tick 153 OpenGL
 reused all three poses. At tick 157 a step cut history.
+
+### Ghost between two separate fields
+
+Start a fresh PC34 game with a controlled camera on map 7 at
+(15,19,S) or (16,19,S). Step forward once and advance the native
+timeline. Neither route changes a creature, portal or sensor. Ghost 66
+moves from (15,22) to the row in front of the party. From the first
+column, portals 94 and 93 occupy D2L2 and D2R. From the second column
+they occupy D2L and D2R2.
+
+ReDMCSB DUNVIEW.C F0678/F0679 and F0128 visit the outer D2 lanes
+before the inner ones. The PC34 F0113 plans place the outer shimmer
+in eight columns and the opposite shimmer in 78 columns. Both must
+leave visible writers and both teleporter lists must end immediately
+after the portal. The projected actor must fit between those zones.
+Check the entire F0115 alpha mask against the final creature writers
+and require a single owner at every viewport pixel. The D3 side
+sensor selects ornament 4 but no F0108 samples survive. Any visible
+plate, clipped actor or field over a creature blocks this path.
+
+| Party x | Tick | Graphic | Actor pixels | D2 side field | D2 outer field |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 15 | 1 | G807 | 186 | 510 | 35 |
+| 15 | 3 | G607 | 388 | 503 | 38 |
+| 16 | 1 | G807 | 186 | 96 | 38 |
+| 16 | 17 | G607 | 388 | 100 | 37 |
+
+The original-media regression compares all 16 output samples for each
+field pixel with the indexed EPX result in CPU and OpenGL mode. A
+negative control clears each portal's visibility bit in turn after
+the draw and checks that the renderer falls back to native artwork.
+These checks exercise public movement and idle updates from controlled
+positions. They do not establish an uninterrupted campaign route.
+
+A separate replay through the game presenter sampled ticks 1, 3
+and 17 at both positions. Compared with e0698f88383, the indexed
+frame, palette, ownership and every visible field sample remained
+byte-identical on each backend. At x=16 on tick 3 the Ghost is out
+of view and the full viewport also matched. Mean absolute RGB
+differences between CPU and OpenGL peaked at 0.52 levels across
+the six viewports. On tick 17 at x=16 the model faces east with
+the moving group, while PC34 still uses its G607 front sprite.

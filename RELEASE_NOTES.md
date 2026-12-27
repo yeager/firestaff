@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show the approaching Ghost in 3D between the two map 7 teleporters
+  in Modern DM1 while preserving the original shimmer on both sides.
+
 - Keep up to three moving Ghosts in 3D behind the teleporter shimmer
   on map 7 in Modern DM1. The nearer wall hides the far Ghost’s
   eyes and wisps where it blocks the view.

@@ -1064,6 +1064,79 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
     return 1;
 }
 
+/* Controlled map 7 starting positions. Step forward into two separate
+ * D2 fields, then let the native timeline bring Ghost 66 closer. */
+static int split_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int east)
+{
+    static uint8_t owner[224*136],actor[224*136],field[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=7;
+    s->world.party.mapX=15+east;s->world.party.mapY=19;s->world.party.direction=2;
+    if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED ||
+       s->world.party.mapY!=20 || s->world.party.mapX!=15+east)return 0;
+    for(int tick=1;tick<=(east?17:3);tick++){
+        if(tick>1)M11_GameView_AdvanceIdleTick(s);
+        if(tick>11 && (tick-1)%4)continue;
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[7],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=1 && tick!=(east?17:3))continue;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid || r.groupThing!=0x1042 || r.graphicsId!=(tick==1?807:607) ||
+           r.sourceMapX!=(tick==1?15:15+east) || r.sourceMapY!=(tick==1?22:21) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernFieldBackground(s,field,sizeof(field)))return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items) ||
+           meshes!=1 || items)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        int side=0,outer=0,visible=0,green=0;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            int k=y*224+x;
+            if((field[k]!=0)+(actor[k]!=0)+(owner[k]!=0)!=1 ||
+               actor[k]>1 || (field[k]>>6))return 0;
+            visible+=actor[k];
+            if(field[k]){
+                int column=east?x:223-x;
+                if(column<78 && y>=19 && y<=92)side++;
+                else if(column>=216 && y>=24 && y<=75)outer++;
+                else return 0;
+            }
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                const uint8_t *p=rgba+(((y+33)*4+j)*1280+x*4+i)*4;
+                if(field[k]){
+                    unsigned color=expected_source(indexed,owner,x,y,i/2,j/2);
+                    if(memcmp(p,palette[color],3))return 0;
+                }else if(p[1]>90 && p[1]>2*p[0] && p[1]>2*p[2])green++;
+            }
+        }
+        printf("PC34 split G%d east=%d tick=%d side=%d outer=%d mesh=%d\n",
+               r.graphicsId,east,tick,side,outer,green);
+        if(visible!=(tick==1?186:388) || side<50 || outer<10 || green<100)return 0;
+    }
+    /* Reject a stale draw when either portal has since gone dark. */
+    for(int x=14;x<=17;x+=3){
+        uint8_t *tile=s->world.dungeon->tiles[7].squareData+x*s->world.dungeon->maps[7].height+22;
+        uint8_t saved=*tile;
+        uint64_t meshes=0,items=0;
+        *tile=(uint8_t)(saved&~DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34);
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+        *tile=saved;
+        if(!ok || meshes || items)return 0;
+    }
+    return 1;
+}
+
 /* Native route to Chani, C013 torch and the first G248 grate. Public
  * movement and clicks only. No injected position, object, light or tick. */
 static void torch_walk(M11_GameViewState *s,const char *keys)
@@ -3970,6 +4043,9 @@ int main(void)
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!lateral_field_check(&view,indexed,rgba,right))goto done;
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive)||!split_field_check(&view,indexed,rgba,right))goto done;
     }
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);

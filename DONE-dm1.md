@@ -1,3 +1,9 @@
+## Ghost between separate teleporter fields
+
+[Map 7 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
+verified G807 and G607 on both approaches between portals 93 and 94,
+including every visible field sample and fallback after a portal change.
+
 ## Third Ghost and wall clipping
 
 [Original-media checks](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)

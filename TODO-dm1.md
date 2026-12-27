@@ -47,7 +47,10 @@ to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
 at moving ornament edges and in encounters beyond the first Mummy.
-Check separate field zones and groups with multiple members.
+Check overlapping fields and groups with multiple members.
+[Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
+cover one moving Ghost with a fully visible silhouette. Verify views
+where the fields or a foreground wall obstruct the actor.
 [Two map 7 Ghosts](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
 cover lateral approaches and two single-member groups at one field.
 [The third Ghost](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
