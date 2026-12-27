@@ -4431,3 +4431,9 @@ Compare the source-projected floor/ceiling tint and solid-wall contact
 shading in matched natural F31E/J scenes. Wide views use mirrored source
 extension. Review contact radius and performance on physical 4K/32:9
 hardware. The original-media GPU checks cover sampling and geometry only.
+
+## CSB wide creature composition
+
+Extend the opt-in GPU path beyond plain corridors and walls as source-backed
+ornament, effect and object adapters become compositable. Verify natural
+creature encounters and floor/ceiling appearance in the active presenter.

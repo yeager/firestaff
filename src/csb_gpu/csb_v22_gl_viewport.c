@@ -2,6 +2,8 @@
 #include "csb_v22_gl_viewport.h"
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_wide_scene.h"
+#include "csb_v22_wide_creature.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -124,6 +126,7 @@ typedef struct CSB_V22_GLViewportState {
         CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS];
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
+    CSB_V22_WideScene *wide_scene;
     float *tripo_templates[16];
     uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
@@ -328,6 +331,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         csb_v22_live_material_free_f31(
             state->material_cache[slot].material);
     free(state->actor_packets);
+    free(state->wide_scene);
     for (slot = 0; slot < 16; ++slot) free(state->tripo_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT * 8; ++slot)
         free(state->shared_templates[slot]);
@@ -2010,11 +2014,46 @@ static int prepare_potion_actor(
     return 1;
 }
 
+/* Wide candidates retain their source view ID where one exists. Extra
+ * candidates use the same live group owner and quarter-cell placement. */
+static int viewport_creature_visible(
+    const CSB_V22_SceneThing *group, int direction, int member,
+    const CSB_V22_WideThings *wide, const CSB_V22_WideCells *cells,
+    int index, int *visible)
+{
+    if (wide) {
+        CSB_V22_WideCreaturePlacement placement;
+        if (!csb_v22_wide_creature_placement(wide, index, cells, direction,
+                                             member, &placement)) return 0;
+        *visible = placement.visible;
+        return 1;
+    }
+    return csb_v22_scene_creature_in_f0115_order_pc34(
+        group, direction, member, visible);
+}
+
+static int viewport_creature_position(
+    const CSB_V22_SceneThing *group, int direction, int member,
+    const CSB_V22_WideThings *wide, const CSB_V22_WideCells *cells,
+    int index, float *x, float *z)
+{
+    if (wide) {
+        CSB_V22_WideCreaturePlacement placement;
+        if (!csb_v22_wide_creature_placement(wide, index, cells, direction,
+                                             member, &placement)) return 0;
+        *x = placement.x;
+        *z = placement.z;
+        return 1;
+    }
+    return csb_v22_scene_creature_position_pc34(group, direction, member, x, z);
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
     const uint8_t active_palette_rgb6[16][3],
     const CSB_V22_SceneThings *things,
+    const CSB_V22_WideThings *wide, const CSB_V22_WideCells *cells,
     CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS])
 {
     CSB_V22_SceneThings resolved;
@@ -2023,9 +2062,11 @@ static int prepare_scene_actors(
     size_t graphics_size;
     int pile_ordinals[CSB_V22_SCENE_SNAPSHOT_CELLS][4] = {{0}};
     int item, count = 0;
-    if (!state || !profile || !runtime || !things || !draws ||
-        !csb_v22_scene_things_resolve_active_groups_pc34(
-            runtime, things, &resolved)) return -1;
+    if (!state || !profile || !runtime || !draws ||
+        (wide ? (!cells || wide->count < 0 ||
+                 wide->count > CSB_V22_WIDE_MAX_THINGS) :
+         (!things || !csb_v22_scene_things_resolve_active_groups_pc34(
+             runtime, things, &resolved)))) return -1;
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
@@ -2081,8 +2122,9 @@ static int prepare_scene_actors(
         state->actor_cache_valid = 1;
     }
     memcpy(palette, active_palette_rgb6, sizeof(palette[0]) * 16u);
-    for (item = 0; item < resolved.count; ++item) {
-        const CSB_V22_SceneThing *group = &resolved.items[item];
+    for (item = 0; item < (wide ? wide->count : resolved.count); ++item) {
+        const CSB_V22_SceneThing *group = wide ? &wide->items[item] :
+                                                &resolved.items[item];
         int member;
         if (group->type >= 5 && group->type <= 10) {
             int native_graphic, slot;
@@ -3352,8 +3394,8 @@ static int prepare_scene_actors(
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
             uint8_t *rgba;
-            if (!csb_v22_scene_creature_in_f0115_order_pc34(
-                    group, runtime->party_dir, member, &visible)) return -1;
+            if (!viewport_creature_visible(group, runtime->party_dir, member,
+                    wide, cells, item, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (csb_v22_shared_creature_index(group->creature_type) >= 0) {
@@ -3530,9 +3572,8 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (!csb_v22_scene_creature_position_pc34(
-                        group, runtime->party_dir, member, &actor_x, &actor_z))
-                    return -1;
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
                 vertex_count = state->shared_vertex_count[pose];
                 if (!state->tripo_world[count])
                     state->tripo_world[count] = (float *)malloc(
@@ -3650,9 +3691,8 @@ static int prepare_scene_actors(
                         state->tripo_texture_valid = 1;
                     }
                 }
-                if (!csb_v22_scene_creature_position_pc34(
-                        group, runtime->party_dir, member, &actor_x, &actor_z))
-                    return -1;
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
                 pose = golem * 8 + delta * 2 + attack;
                 floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                 if (!state->tripo_templates[pose]) {
@@ -3768,8 +3808,8 @@ static int prepare_scene_actors(
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;
                 }
-                if (!csb_v22_scene_creature_position_pc34(
-                        group, runtime->party_dir, member, &actor_x, &actor_z) ||
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z) ||
                     !csb_v22_actor_packet_from_mummy(
                         &cached->mesh, actor_x, actor_z,
                         &state->actor_packets[count])) return -1;
@@ -4099,8 +4139,8 @@ static int prepare_scene_actors(
             }
             width = cached->width;
             height = cached->height;
-            if (!csb_v22_scene_creature_position_pc34(
-                    group, runtime->party_dir, member, &actor_x, &actor_z) ||
+            if (!viewport_creature_position(group, runtime->party_dir, member,
+                    wide, cells, item, &actor_x, &actor_z) ||
                 !csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
@@ -4119,6 +4159,82 @@ static int prepare_scene_actors(
         }
     }
     return count;
+}
+
+int csb_v22_gl_viewport_draw_wide_creatures(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads)
+{
+    CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
+    CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS];
+    const CSB_V22_ViewportMaterialCacheEntry *material;
+    const uint8_t *graphics;
+    size_t graphics_size;
+    int count, level;
+    static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
+    if (!state || !state->healthy || state->shared_output || !profile ||
+        !runtime || !runtime->dungeon_handle || !active_palette_rgb6 ||
+        !view_projection || !output_rgba || !out_quads) return 0;
+    level = runtime->current_level;
+    if (level < 0 || level >= runtime->dungeon_handle->level_count ||
+        runtime->dungeon_view_palette_index >= 6) return 0;
+    material = &state->material_cache[state->material_cache_current];
+    graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    if (!material->material || material->graphics != graphics ||
+        material->graphics_size != graphics_size ||
+        memcmp(material->palette_rgb6, active_palette_rgb6,
+               sizeof(material->palette_rgb6))) return 0;
+    if (!state->wide_scene)
+        state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
+    if (!state->wide_scene || !csb_v22_wide_scene_prepare(runtime,
+            state->width, state->height, material->material->rects,
+            state->wide_scene)) return 0;
+    {
+        const CSB_V22_WideScene *scene = state->wide_scene;
+        /* The standalone visibility proof assumes the original eye. Keep
+         * full geometry until it is calibrated for the supplied projection. */
+        if (scene->unresolved_groups ||
+            !csb_v22_wide_draw_packet_build(&scene->mesh, material->material->rects,
+                &state->wide_scene->packet)) return 0;
+        /* Until the wide ornament and effect adapters are composited, only
+         * plain walls and corridors can form a complete frame. Bit 4 on a
+         * corridor marks its Thing chain. Low bits on these squares select
+         * source ornaments. Random ornaments need their own source plan. */
+        for (int i = 0; i < scene->cells.count; ++i) {
+            int raw = scene->cells.cells[i].raw_square;
+            if ((raw >> 5) == 0) {
+                if (raw != 0 ||
+                    runtime->dungeon_handle->map_random_wall_ornament_count[level] != 0)
+                    return 0;
+            } else if ((raw >> 5) == 1) {
+                if ((raw & 15) ||
+                    runtime->dungeon_handle->map_random_floor_ornament_count[level] != 0)
+                    return 0;
+            } else return 0;
+        }
+        /* Reject every unsupported Thing, including occluded candidates.
+         * The geometry-only occlusion proof does not cover effects. */
+        for (int i = 0; i < scene->things.count; ++i)
+            if (scene->things.items[i].type != 4 ||
+                !scene->things.items[i].active_group_resolved) return 0;
+        count = scene->things.count ? prepare_scene_actors(state, profile, runtime,
+            active_palette_rgb6, NULL, &scene->things, &scene->cells, draws) : 0;
+        if (count < 0 ||
+            !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
+                light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
+            !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
+                state->hdr_active ? runtime->party_dir : 0)) return 0;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&state->renderer,
+                &scene->packet, draws, count, view_projection, output_rgba,
+                output_size, output_stride)) return 0;
+        *out_quads = scene->packet.vertex_count / 6;
+    }
+    return 1;
 }
 
 int csb_v22_gl_viewport_draw(
@@ -4274,7 +4390,7 @@ int csb_v22_gl_viewport_draw(
     }
     actor_count = drawable_things.count ? prepare_scene_actors(
         state, profile, runtime, active_palette_rgb6, &drawable_things,
-        actor_draws) : 0;
+        NULL, NULL, actor_draws) : 0;
     if (actor_count < 0) return reject_frame(state);
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
      * F0128:2750-2814 draws the current source square view. Do not retain

@@ -10655,3 +10655,6 @@ through $D1F6. Interactive native movement remains under verification.
   27-creature PC34 roster. Runtime visual verification remains in progress.
 - Modern DM1 creature geometry now has connected joints, more varied
   silhouettes and an optional strike pose.
+
+- CSB has an experimental panoramic GPU path for resolved creature groups
+  in plain corridors. The gameplay presenter remains unchanged.

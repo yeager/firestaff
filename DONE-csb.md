@@ -13147,3 +13147,17 @@ toward the adjacent corridor.
 
 The check covers source command effects and native viewport output. It
 does not reproduce input cooldowns, game ticks or dynamic encounters.
+
+## CSB wide creature GPU submission
+
+An opt-in GPU path submits resolved live creature groups with the same
+source-backed actor assets and depth buffer as the wide dungeon geometry.
+It accepts plain wall and corridor scenes only and rejects unsupported
+content, changed palettes and shared output. It does not activate the
+gameplay presenter.
+
+F31E/J GPU tests passed with controlled live group owners and off-aperture
+attack changes. The existing wide geometry GPU tests also passed. Separate
+original-atlas tests confirmed distinct floor and ceiling regions for all
+93 quads of each kind. Horizontal tint GPU tests and the local scene mesh
+test passed. These checks do not establish natural live panoramic parity.
