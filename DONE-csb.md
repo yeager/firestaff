@@ -13028,3 +13028,11 @@ The focused runtime regression and controlled original F31E/J dungeon
 group tests passed. The original-media tests substitute the creature type
 and attack aspects in memory. A live Zytaz encounter and complete combat
 timing parity remain unverified.
+
+## CSB F31E entrance headings
+
+The new-game viewport regression covers all four headings at map 0,
+position (9, 0). The four original exports matched the corresponding
+Tsugaru captures across 121,856 logical pixels with no nonuniform 2× blocks.
+The test locks the native raster digests and verifies no-overwrite behavior.
+It does not establish input timing or Modern rendering parity.

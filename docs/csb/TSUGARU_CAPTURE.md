@@ -234,3 +234,16 @@ The tested capture had zero differing pixels across 30,464 native pixels
 and zero nonuniform scaled blocks. Keep captures and RAM dumps private.
 This checks the original indexed viewport at the entrance. Modern shading
 and later gameplay states require separate comparisons.
+
+## F31E new-game four-heading check
+
+The paused entrance and three right turns retain map 0 position (9, 0).
+Their RAM direction words are 2, 3, 0 and 1 at offset 0x90306.
+Each native export was compared with its matching Tsugaru screenshot
+using the F31E origin and 2× scale. All four had zero differences across
+121,856 logical pixels and zero nonuniform scaled blocks.
+
+The registered original-media test checks the four native raster digests
+and output-file protection. It uses camera overrides at the new-game pose.
+The private captures and RAM dumps are not included in the repository.
+This does not test the turn input timing, other locations or Modern shading.

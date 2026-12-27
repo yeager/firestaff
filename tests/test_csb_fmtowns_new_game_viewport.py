@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the F31E new-game viewport against its verified native raster digest."""
+"""Check all F31E new-game headings against verified native raster digests."""
 
 import hashlib
 import os
@@ -15,24 +15,33 @@ def main():
     if not data or not Path(data).exists():
         print("SKIP: original FM Towns media not available")
         return 77
-    # The expected raster was compared against a Tsugaru F31E capture at
-    # the source new-game pose, using the original executable's palette.
-    expected = "dd987d665e8f519fd71a2e30a3f9876d5468892de870d5473af8a34805421642"
+    # Each source pose was compared against its matching paused F31E
+    # Tsugaru capture. The captures and RAM dumps remain private.
+    expected = {
+        2: "dd987d665e8f519fd71a2e30a3f9876d5468892de870d5473af8a34805421642",
+        3: "653d2d4afe6979be03db579b09940f395ac3d4c51a1f4a69849d0d189a7f19d5",
+        0: "91ff6ddd3639bc76c6c82a78de63a63674b5822dc864432ff0db4275fea17474",
+        1: "666d3a2c14f142a1c5bdc07d72c813e1a7686d67d3097e9bd64e0b480ebcaee0",
+    }
     with tempfile.TemporaryDirectory(dir=work_dir) as directory:
-        output = Path(directory) / "viewport.raw"
-        command = [probe, "en", data, "--new-game", str(output)]
-        run = subprocess.run(command, capture_output=True, text=True, check=True)
-        raster = output.read_bytes()
-        if run.stdout.strip() != "level=0 x=9 y=0 direction=2":
-            raise AssertionError(f"Unexpected new-game pose: {run.stdout!r}")
-        if len(raster) != 224 * 136 or any(pixel > 15 for pixel in raster):
-            raise AssertionError("Invalid indexed viewport")
-        if hashlib.sha256(raster).hexdigest() != expected:
-            raise AssertionError("F31E new-game raster changed")
-        # Export must never overwrite an existing file.
-        retry = subprocess.run(command, capture_output=True)
-        if retry.returncode == 0 or output.read_bytes() != raster:
-            raise AssertionError("Existing output was not protected")
+        for direction, digest in expected.items():
+            output = Path(directory) / f"viewport-{direction}.raw"
+            command = [probe, "en", data, "--new-game", str(output)]
+            # Keep the default launch pose under test as well as the turns.
+            if direction != 2:
+                command.extend(["9", "0", str(direction)])
+            run = subprocess.run(command, capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if run.stdout.strip() != f"level=0 x=9 y=0 direction={direction}":
+                raise AssertionError(f"Unexpected new-game pose: {run.stdout!r}")
+            if len(raster) != 224 * 136 or any(pixel > 15 for pixel in raster):
+                raise AssertionError("Invalid indexed viewport")
+            if hashlib.sha256(raster).hexdigest() != digest:
+                raise AssertionError(f"F31E direction {direction} raster changed")
+            # Export must never overwrite an existing file.
+            retry = subprocess.run(command, capture_output=True)
+            if retry.returncode == 0 or output.read_bytes() != raster:
+                raise AssertionError("Existing output was not protected")
         # A missing save must still use the authenticated save path.
         missing = Path(directory) / "missing.raw"
         invalid = subprocess.run(
@@ -41,7 +50,7 @@ def main():
         )
         if invalid.returncode == 0 or missing.exists():
             raise AssertionError("Missing save was accepted")
-    print("F31E new-game pose and 30464 indexed pixels verified")
+    print("F31E new-game four headings and 121856 indexed pixels verified")
     return 0
 
 
