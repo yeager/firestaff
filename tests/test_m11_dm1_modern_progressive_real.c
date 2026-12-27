@@ -860,11 +860,11 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     if(!M11_Dm1ModernProgressiveComposeWithObjects(s,before,rgba,1280*800*4,
             &creatures,&items)||creatures||items!=1)return 0;
     /* F0115 G2030[0] projects both drops at 27/32 scale. The overlap
-     * includes the second shadow at (153,138). The adjacent first
-     * shadow at (154,136) is clear of both 3D silhouettes. */
+     * includes the second shadow at (152,139). The adjacent first
+     * shadow at (153,137) is clear of both 3D silhouettes. */
     uint8_t floor[4][16];
     for(int j=0;j<4;j++)
-        memcpy(floor[j],rgba+((136*4+j)*1280+154*4)*4,16);
+        memcpy(floor[j],rgba+((137*4+j)*1280+153*4)*4,16);
     for(int n=0;n<2;n++){
         int slot=CHAMPION_SLOT_BACKPACK_1+n;
         if(!pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
@@ -905,10 +905,10 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
         overlap++;
         if(x>=10)shadows++;
     }
-    if(writers[(138-33)*224+153]!=3||writers[(136-33)*224+154]!=2||
-       backdrop[(136-33)*224+154]!=2||under[(136-33)*224+154]!=before[136*320+154])return 0;
+    if(writers[(139-33)*224+152]!=3||writers[(137-33)*224+153]!=2||
+       backdrop[(137-33)*224+153]!=2||under[(137-33)*224+153]!=before[137*320+153])return 0;
     for(int j=0;j<4;j++)for(int i=0;i<16;i++)
-        difference+=abs(rgba[((136*4+j)*1280+154*4)*4+i]-floor[j][i]);
+        difference+=abs(rgba[((137*4+j)*1280+153*4)*4+i]-floor[j][i]);
     printf("PC34 flask overlap %u, shadows %u, 4x4 floor difference %d\n",
            overlap,shadows,difference);
     return overlap==38 && shadows==4 && difference<=48;
@@ -1517,6 +1517,39 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
+    /* Unmodified map 11, C06[109]. The DOS diagnostic drop uses the
+     * same D1C cell, C2500 row and scale. COORD.C F0635:2355-2357
+     * puts the bottom row at y=130, including the transparent edge. */
+    {
+        static uint8_t owners[224*136];
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        uint8_t sprite[42*16*4];
+        unsigned w,h,opaque=0;
+        uint64_t creatures=0,items=0;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=11;
+        view.world.party.mapX=29;view.world.party.mapY=29;view.world.party.direction=2;
+        M11_GameView_Draw(&view,indexed,320,200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=renderCalls;
+#endif
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&r,sprite,sizeof(sprite),&w,&h)||
+           !r.floorItemLane||r.sourceThing!=0x986d||r.graphicsId!=555||r.sourceCell!=2||
+           r.sourceZone!=2500||r.sourceZoneRow!=8||r.sourceScaleUnits!=21||
+           r.destinationX!=63||r.destinationY!=115||w!=42||h!=16||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,owners,sizeof(owners))||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items)||creatures||items!=1)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && renderCalls!=before+1)goto done;
+#endif
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            int u=x-r.destinationX,v=y+33-r.destinationY;
+            int keyed=u>=0&&u<42&&v>=0&&v<16&&sprite[(v*42+u)*4+3]!=0;
+            if(owners[y*224+x]!=keyed)goto done;
+            opaque+=keyed;
+        }
+        if(opaque!=394)goto done;
+    }
     /* DUNGEON.C G0237:89-98,103. The original Ku Potion and empty
      * flask share their outline. A black cast shadow spans columns
      * 12..15 and should uncover floor instead of shading the mesh. */
@@ -1537,7 +1570,7 @@ int main(void)
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&r,p,sizeof(p),&w,&h) ||
            r.sourceThing!=(empty?0x2004:0xe013) || r.graphicsId!=graphic ||
            w!=13 || h!=15 || r.sourceScaleUnits!=27 || r.transparentColor!=10 || r.sourceMirrored ||
-           r.destinationX!=(empty?72:146) || r.destinationY!=130 ||
+           r.destinationX!=(empty?71:145) || r.destinationY!=131 ||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
            !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
@@ -1703,7 +1736,7 @@ int main(void)
         }
         printf("PC34 G654 mirror=%d opaque=%u protected=%u shell=%u rows=%d..%d fork=%u edge=%d\n",
                mirror,covered,protected,shell,top,bottom,foot,edge);
-        if(covered!=2552 || protected!=(mirror?97u:0u) || shell<1300 ||
+        if(covered!=2552 || protected!=(mirror?95u:0u) || shell<1300 ||
            top<69 || top>73 || bottom<149 || bottom>153 || foot<20 || edge<59 || edge>63)goto done;
         if(mirror){
             /* The D5R2 wall sensors are outside F0128. A changed
@@ -1767,7 +1800,7 @@ int main(void)
      * with the projection, including the fully hidden G901. */
     for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
         static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
-        static const unsigned itemPixels[3][2]={{300,173},{330,369},{403,166}};
+        static const unsigned itemPixels[3][2]={{307,173},{330,369},{416,166}};
         static const unsigned group[3][2][3]={
             {{0x10ad,0x10ac},{0x10ae,0x10af}},
             {{0x1087,0x10af},{0x1087,0x10ac}},
@@ -2440,7 +2473,8 @@ int main(void)
             floors+=underOwner[i]==2;
         }
         if(receipt.graphicsId!=525 || receipt.sourceScaleUnits!=21 || width!=19 || height!=10 ||
-           walls!=81 || floors!=48 || owned!=16)goto done;
+           receipt.destinationX!=74 || receipt.destinationY!=121 ||
+           walls!=62 || floors!=64 || owned!=19)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             int beforeRender=renderCalls,beforePresent=presentSuccess;

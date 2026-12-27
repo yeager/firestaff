@@ -120,8 +120,10 @@ static int expected_xp(unsigned char nibble)
 }
 /* ReDMCSB DUNVIEW.C G2027/G2028:372-373, F0115:4807-4811,
  * 5004-5007,5030-5039. Use CHANI's real sandals. The same D1 item
- * must keep its scale when the party steps sideways. */
-static int sandals_draw(M11_GameViewState *s, int row, int scale, int w, int h)
+ * must keep its scale when the party steps sideways. The untrimmed
+ * type 7 origins include transparent edges (COORD.C:2355-2357). */
+static int sandals_draw(M11_GameViewState *s, int row, int scale, int w, int h,
+                        int x, int y)
 {
     M11_Dm1FloorItemHostPresentationReceipt r;
     M11_GameView_Draw(s, frame, 320, 200);
@@ -129,7 +131,7 @@ static int sandals_draw(M11_GameViewState *s, int row, int scale, int w, int h)
     return M11_GameView_GetDm1FloorItemDrawCount() == 1 && r.valid &&
         r.floorItemLane && r.graphicsId == 554 && (r.sourceThing & 0x3fff) == 0x1828 &&
         r.sourceZone == 2500 && r.sourceZoneRow == row &&
-        r.assetWidth == 44 && r.assetHeight == 16 &&
+        r.assetWidth == 44 && r.assetHeight == 16 && r.destinationX == x && r.destinationY == y &&
         r.sourceScaleUnits == scale && r.destinationW == w && r.destinationH == h;
 }
 
@@ -610,17 +612,17 @@ int main(void)
             M11_GAME_INPUT_IGNORED && !state.inventoryPanelActive,
             "return to the Hall");
     M11_GameView_HandlePointerButtonRelease(&state, 112, 83, M11_DM1_MOUSE_MASK_RIGHT);
-    REQUIRE(click(&state, 120, 133) && sandals_draw(&state, 8, 27, 37, 13) &&
-            input(&state, M12_MENU_INPUT_STRAFE_RIGHT) && sandals_draw(&state, 9, 27, 37, 13) &&
-            input(&state, M12_MENU_INPUT_STRAFE_LEFT) && sandals_draw(&state, 8, 27, 37, 13),
+    REQUIRE(click(&state, 120, 133) && sandals_draw(&state, 8, 27, 37, 13, 133, 133) &&
+            input(&state, M12_MENU_INPUT_STRAFE_RIGHT) && sandals_draw(&state, 9, 27, 37, 13, -12, 132) &&
+            input(&state, M12_MENU_INPUT_STRAFE_LEFT) && sandals_draw(&state, 8, 27, 37, 13, 133, 133),
             "near D1C and D1L use G2030[0] including the clipped left lane");
     REQUIRE(click(&state, 151, 139) && input(&state, M12_MENU_INPUT_UP) &&
             input(&state, M12_MENU_INPUT_UP) && click(&state, 78, 157) &&
-            sandals_draw(&state, 11, 32, 44, 16), "D0C keeps the native bitmap");
-    REQUIRE(input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 8, 21, 29, 10) &&
-            input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 5, 14, 19, 7) &&
+            sandals_draw(&state, 11, 32, 44, 16, 46, 148), "D0C keeps the native bitmap");
+    REQUIRE(input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 8, 21, 29, 10, 69, 121) &&
+            input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 5, 14, 19, 7, 85, 104) &&
             input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_STRAFE_LEFT) &&
-            sandals_draw(&state, 10, 21, 29, 10),
+            sandals_draw(&state, 10, 21, 29, 10, 186, 121),
             "far D1C and D1R use G2030[1], D2C uses G2030[3]");
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");

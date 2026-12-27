@@ -67203,6 +67203,13 @@ static int m11_dm1_authenticated_viewport_source_active(void)
     return 1;
 }
 
+static int m11_dm1_pc34_floor_layout_active(const M11_GameViewState* state)
+{
+    return state == g_drawState && m11_dm1_authenticated_viewport_source_active() &&
+        (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
 /* Forward declarations for asset-backed rendering helpers */
 static int m11_draw_door_frame_asset(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
@@ -67543,10 +67550,8 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
              * G2030 scale with the same view square. The zero-based
              * center pane index would give D1C the full D0C bitmap. */
             int objectDepth = depthIndex;
-            if (m11_dm1_authenticated_viewport_source_active() &&
-                cell->relSide == 0 && cell->relForward >= 1 && cell->relForward <= 3 &&
-                (strcmp(g_drawState->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-                 strcmp(g_drawState->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0))
+            if (cell->relSide == 0 && cell->relForward >= 1 && cell->relForward <= 3 &&
+                m11_dm1_pc34_floor_layout_active(g_drawState))
                 objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
@@ -75313,6 +75318,20 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                                    x, y, w, h,
                                    (int)slot->width, (int)slot->height)) {
         return 0;
+    }
+
+    /* I34E/I34M C2500. DUNVIEW.C F0115:5109 calls F0791:3423,
+     * then COORD.C F0635:2355-2357 anchors type 7 at the inclusive
+     * bottom row and subtracts ceil(width/2). Adjust the shared plan
+     * before drawing, publishing hitboxes or recording pixel owners. */
+    if (publishFloorItemHostReceipt && usesF0791Blit && sourceZone == -1 &&
+        effectiveSourceZoneRow >= 0 && effectiveSourceZoneRow < 12 &&
+        x >= M11_VIEWPORT_X && y >= M11_VIEWPORT_Y &&
+        m11_dm1_pc34_floor_layout_active(state) &&
+        dm1_viewport_3d_c2500_object_raw_zone_point(
+            effectiveSourceZoneRow, relativeCell, NULL, NULL)) {
+        plan.draw_x -= plan.draw_w & 1;
+        ++plan.draw_y;
     }
 
     if (csb_native_graphic >= 0 && state->csbBootProfile &&

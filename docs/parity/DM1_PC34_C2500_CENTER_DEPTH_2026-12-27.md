@@ -50,13 +50,13 @@ The projected near D1C bitmap is 37×13, including its transparent
 edge. Its changed footprint spans 36×13. The far D1C and D1R changed
 footprints both span 29×10.
 
-## Limits
+## Limits of the initial scale correction
 
 This verifies the scale independently of the object origin. For comparison
 only, shifting the M11 change mask down one pixel at D0, and left one
 and down one elsewhere, gives identical D0 and D1 masks and RGB values
 after clipping to the viewport. D2C still differs at six mask pixels.
-The runtime does not apply these shifts. The English capture does not
+The initial scale correction left these shifts unapplied. The English capture does not
 establish independent I34M pixel parity or a complete campaign run.
 
 The original-media regression walks to CHANI, uses her real sandals,
@@ -66,7 +66,7 @@ pickup hitboxes, shadow restoration, and floor ownership behind creatures.
 The existing G555 metal greaves can still appear suspended near a wall.
 Changing center scale alone cannot align both plates to the floor plane.
 
-## Verification
+## Initial scale verification
 
 The original-media mirror and equipment test passed after the change
 and failed at near D1C/D1L when linked with the previous draw code.
@@ -76,3 +76,76 @@ passed with 91,859 source pixels, 54,072 EPX samples, 5 mesh frames,
 and 19,344 mesh pixels. The two dropped flasks had 38 overlapping
 source pixels including 4 shadow samples. The restored 4×4 floor block
 at (154,136) had zero color difference on both backends.
+
+## C2500 bitmap origin
+
+ReDMCSB `DUNVIEW.C` F0115 line 5109 calls F0791, which uses F0635
+at line 3423. `COORD.C` F0635 lines 2355–2357 resolve a type 7 anchor
+with `left = x - ((width + 1) >> 1)` and `top = y - (height - 1)`.
+The existing plan used half the width rounded down and subtracted the
+full height. For authenticated I34E/I34M C2500 floor draws, M11 now
+moves the plan left one pixel for odd widths and down one for all
+heights. This precedes the blit, hitbox and writer receipts. The
+shared planner, non-PC34 editions, C2548 and fallback panes are unchanged.
+
+The same six G554 Hall poses now match DOSBox-X across the entire
+224×136 RGB viewport in all six occupied and six empty frames. The D2C
+difference also disappeared. Shifting a change mask from the older
+build could not account for an object pixel matching its new background.
+
+## Separate G555 diagnostic
+
+The Hall has no natural Greave of Darc acquisition on this route.
+A separate local copy ran the same DOS program (DM.EXE MD5
+`a7d61d6127cca1b5068110f531b988b8`) and graphics. The only two changed
+bytes in the private DUNGEON.DAT were the subtype bytes at zero-based
+offsets 19170 and 19446, swapping C06[40] and C06[109] with their
+high bits preserved. The installed file retained MD5
+`766450c940651fc021c92fe5d0d0b3a6`. The diagnostic copy had MD5
+`09a0dc7658ab8c4965d01e06925bc77c`. A local M11 harness booted the
+original archive and made the equivalent in-memory swap before walking
+the Hall. No edited game data is needed by the committed tests.
+
+Repeating the route with G555 and taking the D0C item back at (82,158)
+gave the following results. Bounds include only pixels whose RGB changed
+between the empty and occupied views. Both full RGB viewports matched
+at every pose.
+
+| Hall diagnostic | Changed bounds, inclusive | Changed pixels | M11 origin | Bitmap |
+|---|---|---:|---|---|
+| D0C | (36,139)–(99,163) | 751 | (36,139) | 64×25 |
+| D1C near | (125,125)–(178,145) | 509 | (125,125) | 54×21 |
+| D1L near | (0,126)–(33,144) | 359 | (−20,124) | 54×21 |
+| D1C far | (63,115)–(104,130) | 309 | (63,115) | 42×16 |
+| D1R far | (180,115)–(221,130) | 312 | (180,115) | 42×16 |
+| D2C far | (81,100)–(108,110) | 149 | (81,100) | 28×11 |
+
+The unmodified archive has G555 Thing 0x986d at map 11 (29,30).
+The regression selects (29,29) facing south and checks the same D1C
+far origin and 394 opaque projected pixels. This count includes
+same-color writes. The DOS test used a constructed Hall setup and
+does not establish a campaign route to map 11 or I34M parity.
+
+At map 11 the wall ends just above screen row 126 in the item region.
+The retail Hall bitmap shows overlapping angled plates. Both Modern
+backends present two parallel pieces and the upper one still ends
+around row 122. The verified one-pixel adjustment cannot ground both
+pieces. Neither a per-item offset nor a speculative mesh rotation
+is applied.
+
+For the Oitu comparisons, subtracting static and creature owners from
+the reprojected floor masks predicted every remaining item writer in
+the eight profile and mixed views. The mirrored single profile now
+has 95 visible item pixels (211 minus 116). Map 2 G525 still covers
+145 opaque samples, with 62 above wall and 64 above floor behind the
+mummies and 19 visible.
+
+The 164-frame CPU and OpenGL suites passed with 91,859 source pixels,
+54,072 EPX samples, 5 mesh frames and 19,344 mesh pixels apiece. The
+restored 4×4 block at (153,137) had zero color difference after the
+two flask drops. The original-media CHANI test passed and failed at D1
+when linked with the prior draw code. Hall scroll and orientation,
+floor sensor, F0115 apple, floor and alcove receipt, F0108 and pit
+checks passed. The separate Vi altar test failed at death-drop pickup
+both before and after the origin correction in this retained-archive
+build. This test remains unresolved.
