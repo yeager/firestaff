@@ -10445,3 +10445,4 @@ through $D1F6. Interactive native movement remains under verification.
   same-pass door ordering remain under verification.
 - DM2: support bounded stamina-potion consumption and empty-flask replacement.
 - DM2: preserve DOS inventory return input where the host sound icon overlaps it.
+- DM2: bind bounded ability and water potion effects to the hand-flask transaction.

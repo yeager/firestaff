@@ -5176,3 +5176,11 @@ host sound dialog. The RAW4 sound icon overlaps the source return
 control, so its drawing rectangle cannot serve as the entire hit
 region. The host dialog remains accessible from unclaimed icon pixels.
 The focused DOS options test passes with the updated click selection.
+
+## Ability and water potions
+
+The shared PC flask transaction now admits potion kinds 0–3 and 9.
+The ability effects use SKULLWIN's source ability indices and
+diminishing returns. Water adds 0x640 up to 0x800. The seeded DOS
+hand test verifies all six supported kinds, including stamina, and
+checks the replacement flask. Focused effect tests pass.

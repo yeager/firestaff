@@ -29,6 +29,7 @@
 #include "dm2_v1_perform_move.h"
 #include "dm2_v1_party.h"
 #include "dm2_v1_potion_stamina_pc34.h"
+#include "dm2_v1_potion_ability_pc34.h"
 #include "dm2_v1_wound_source.h"
 #include "dm2_v1_pressure_plate.h"
 #include "dm2_v1_push_pull_pending.h"
@@ -35661,10 +35662,10 @@ static int dm2_runtime_consume_weight(DM2_V1_RuntimeState *rt,
     return 1;
 }
 
-/* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT kind 5. The source
+/* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT immediate potion effects. The source
  * deallocates the potion and allocates an empty DB8 flask in its slot.
  * Keep the pool transaction private until allocation and weight succeed. */
-static int dm2_runtime_consume_stamina_potion(
+static int dm2_runtime_consume_supported_potion(
     DM2_V1_RuntimeState *rt, DM2_V1_Hero *hero, int hero_index, int hand,
     uint16_t item, uint16_t word, uint8_t *raw,
     const DM2_V1_AssetLoader *loader, DM2_V1_DungeonData *dungeon)
@@ -35677,7 +35678,9 @@ static int dm2_runtime_consume_stamina_potion(
     int size = dm2_v1_record_pool_record_size(8);
 
     if (size <= 0 ||
-        !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) ||
+        (!dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
+         !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
+         !dm2_v1_potion_water_apply_pc34(item, word, &effect)) ||
         !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
         return -1;
     *hero = effect;
@@ -35773,7 +35776,7 @@ static int dm2_runtime_engage_consume(void *ctx, int hero_index,
          * ADD_ITEM_CHARGE representation, so the water test cannot consume
          * it even if GDAT word 0 has bit 0 set. */
         w2 = dm2_runtime_record_rd16(rt, record + 2u);
-        if (dm2_runtime_consume_stamina_potion(
+        if (dm2_runtime_consume_supported_potion(
                 rt, hero, hero_index, hand, item, w2, raw, loader, dungeon) < 0)
             return -1;
     } else {

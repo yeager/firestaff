@@ -25,6 +25,15 @@ int main(void)
     assert(!dm2_v1_potion_stamina_apply_pc34(0xffff, 0x0b00, &hero));
     assert(!dm2_v1_potion_stamina_apply_pc34(0x2001, 0x0b00, NULL));
     assert(memcmp(&hero, &before, sizeof(hero)) == 0);
+    hero.water = 100;
+    assert(dm2_v1_potion_water_apply_pc34(0x2001, 0x0f00, &hero));
+    assert(hero.water == 1700);
+    assert(dm2_v1_potion_water_apply_pc34(0x2001, 0x0f01, &hero));
+    assert(hero.water == 0x800);
+    before = hero;
+    assert(!dm2_v1_potion_water_apply_pc34(0x2001, 0x0f23, &hero));
+    assert(!dm2_v1_potion_water_apply_pc34(0x2001, 0x0b00, &hero));
+    assert(memcmp(&hero, &before, sizeof(hero)) == 0);
     hero.curHP = 0;
     assert(!dm2_v1_potion_stamina_apply_pc34(0x2001, 0x0b00, &hero));
     return 0;

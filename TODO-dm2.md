@@ -6099,8 +6099,8 @@ Verify natural DOS poison acquisition and timing, including recruitment and simu
 
 ## Remaining CONSUME and door ordering coverage
 
-Bind remaining potion effects and their timer/status owners. The bounded
-kind 5 stamina path is now covered for powers 0–34. Verify natural hand selection, open-chest weight
+Bind remaining potion effects and their timer/status owners. Kinds 0–3,
+5 and 9 now have bounded PC hand transactions. Verify natural hand selection, open-chest weight
 accounting and command timing against the DOS executable.
 
 Extend door/object ordering to proven same-pass source masks and
