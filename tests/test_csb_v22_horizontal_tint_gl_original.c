@@ -18,7 +18,10 @@ static const char fragment[] =
     "uniform int flipped,filtered,relief_test;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
-    "void main(){if(relief_test!=0){"
+    "void main(){if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+    "float v=(filtered==5?horizontal_filtered_tint(atlas,p,floor_rect,1.0):"
+    "horizontal_floor_tint(atlas,p,floor_rect)).r;color=vec4(vec3(v),1);return;}"
+    "if(relief_test!=0){"
     "vec3 p=vec3(gl_FragCoord.x*0.01*(flipped!=0?-1.0:1.0),0,gl_FragCoord.y*0.01);"
     "vec3 n=vec3(0,relief_test==2?-1.0:1.0,0);"
     "float h=relief_test==3?40.0*p.x+30.0*p.z:2.0*p.x+3.0*p.z;"
@@ -252,7 +255,34 @@ int main(int argc,char **argv)
             goto done;
         }
     }
-    puts("F31 horizontal tint: original sampling, filtered floor and ceiling, both orientations and wide reflection passed");
+    /* A high-contrast inset rectangle exposes edge errors that the
+     * relatively smooth source raster can conceal. */
+    {
+        unsigned char pattern[100];
+        for (int y=0;y<10;++y) for (int x=0;x<10;++x)
+            pattern[y*10+x]=(unsigned char)(((x*13+y*7+x*y*3)&4)?255:0);
+        glBindTexture(GL_TEXTURE_2D,source);
+        glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_R8,10,10,0,GL_RED,GL_UNSIGNED_BYTE,pattern);
+        glPixelStorei(GL_UNPACK_ALIGNMENT,4);
+        glUniform4f(glGetUniformLocation(program,"floor_rect"),0.15f,0.15f,0.85f,0.85f);
+        for (int mode=5;mode<=6;++mode) {
+            glUniform1i(glGetUniformLocation(program,"filtered"),mode);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,768,216,GL_RGBA,GL_UNSIGNED_BYTE,
+                         mode==5 ? reference_pixels : result_pixels);
+        }
+        int delta=0;
+        for (int i=0;i<768*216*4;++i) {
+            int d=abs((int)reference_pixels[i]-result_pixels[i]);
+            if (d>delta) delta=d;
+        }
+        if (glGetError()!=GL_NO_ERROR || delta>2) {
+            fprintf(stderr,"Inset floor filter error: %d\\n",delta);
+            goto done;
+        }
+    }
+    puts("F31 horizontal tint: source and inset filter comparisons passed");
     result=0;
 done:
     if (context) {
