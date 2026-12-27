@@ -34,8 +34,8 @@ static inline float dm1_modern_skin_detail(float u,float v,float *dx,float *dy){
     float a=dm1_skin_noise(u*74.0f,v*74.0f,&ax,&ay);
     float b=dm1_skin_noise(u*153.0f+17.0f,v*153.0f+31.0f,&bx,&by);
     float c=dm1_skin_noise(u*23.0f+9.0f,v*23.0f+4.0f,&cx,&cy);
-    *dx=0.045f*ax+0.022f*bx;
-    *dy=0.045f*ay+0.022f*by;
+    *dx=0.018f*ax+0.008f*bx;
+    *dy=0.018f*ay+0.008f*by;
     return 0.35f*a+0.15f*b+0.30f*c;
 }
 #endif

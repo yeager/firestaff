@@ -611,7 +611,7 @@ static const char fragment_shader[]=
  "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
  "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
  "  float c=skinNoise(vUv*23.0+vec2(9,4),dc);\n"
- "  skinVariation=0.35*a+0.15*b+0.30*c;vec2 slope=0.045*da+0.022*db;\n"
+ "  skinVariation=0.35*a+0.15*b+0.30*c;vec2 slope=0.018*da+0.008*db;\n"
  "  skinGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
  "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
  "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
