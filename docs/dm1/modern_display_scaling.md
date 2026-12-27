@@ -1,5 +1,25 @@
 # Modern DM1 display scaling
 
+## RadeonSI offscreen check, 2026-12-27
+
+The authenticated PC34 map 7 pose at `(30,20,S)` was tested on a Ryzen 9
+9950X3D RadeonSI integrated GPU. Eight warm host draw, presentation and input
+probe samples gave these medians. The measurements exclude simulation and
+physical display scanout.
+
+| Drawable | Scene target | Median |
+|---|---|---:|
+| 3840×2160 | 2688×1632 | 106.39 ms |
+| 3840×2160, adaptive minimum | 1344×816 | 52.27 ms |
+| 3840×1080, 32:9 | 1344×816 | 26.35 ms |
+
+The adaptive 4K run stepped through all four scene targets over 54 frames.
+Sampled mouse and touch positions mapped correctly at both sizes, including
+the viewport and HUD edges. Both horizontal bars rejected input. The resize
+suite passed on private X11 and SDL dummy; SDL offscreen failed its window
+restore check. These measurements do not establish 60 fps or physical
+32:9 monitor behavior.
+
 The Modern DM1 canvas retains its authored proportions when the 32:9
 preference is selected. Rendering and pointer mapping use the same fitted
 central rectangle, including on high-density displays. The saved display
