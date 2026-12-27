@@ -499,6 +499,17 @@ int main(void){
     }
     CHECK(high-low>(ring<4?0.10f:0.034f));
    }
+   /* G627 leaves a small notch between the two front panels. In
+    * G630 the hem lifts farther, while the sides keep their footing. */
+   const DM1ModernCreatureVertex *hem=a.vertices+1694+36;
+   const DM1ModernCreatureVertex *cast=b.vertices+1694+36;
+   for(unsigned side=0;side<2;side++){
+    unsigned inner=1+side,outer=3*side;
+    float lift=hem[inner].y-hem[outer].y;
+    CHECK(lift>0.015f&&lift<0.04f);
+    CHECK(cast[inner].y-cast[outer].y>lift+0.015f);
+    CHECK(hem[outer].z>hem[inner].z+0.025f&&cast[outer].z>cast[inner].z+0.025f);
+   }
    /* Both connected hands emerge from the gathered cuffs. The
     * fingertips curl towards the palm at rest and extend in G630. */
    for(unsigned side=0;side<2;side++){

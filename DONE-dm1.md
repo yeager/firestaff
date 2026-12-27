@@ -124,6 +124,13 @@ either revised sleeve at 21 cast weights across three gait samples.
 The mesh test checks cuff spacing at rest, halfway through the cast
 and with both hands raised. All four baked pose bounds are unchanged.
 
+G627 and G630 now show a small opening at the foot of the robe.
+The central fold turns underneath the hem and the opening grows
+during the cast. The mesh test checks the depth and lift on both
+sides of the opening. The four baked poses keep their previous
+bounds. CPU and OpenGL captures covered the front, profiles and
+both casting directions under torchlight on map 8.
+
 ## Picking up flasks beside the Oitus
 
 [PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)

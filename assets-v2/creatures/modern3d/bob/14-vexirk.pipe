@@ -62,15 +62,27 @@ def bias(a,z) = a+0.096*sin(3*a+6*z)+0.071*cos(2*a-8*z)+0.041*s*(1-z)
 def fall(a,z) = 0.62*cos(8*bias(a,z))+0.37*sin(13*a+5*z)+0.3*sin(5*a-12*z)
 def rr(a,z,r,w) = r+w*fall(a,z)+0.009*cos(3*a+12*z)
 def ridge(a,z) = 0.015*sin(5*a+2*z)+0.01*cos(7*a-6*z)+0.009*s*cos(a)
-def drape(z,r,w) = [(rr(a,z,r,w)*cos(a),0.92*rr(a,z,r,w)*sin(a),
-    z+ridge(a,z)) for a in linspace(0,2*pi*49/50,50)]
+# The two flared panels part at the foot in G627 and open further
+# in G630. Turn their inner edges under as they rise to the waist.
+def opening(a,z) = max(0,min(1,2-12*abs(a-1.5*pi)))*max(0,min(1,6*(1.15-z)))
+def spread(z) = max(0,1-4*z)
+def front(a,z,r,w) = rr(a,z,r,w)-opening(a,z)*(0.035+(0.031+0.026*h)*spread(z))
+def drape(z,r,w) = [(front(a,z,r,w)*cos(a),0.92*front(a,z,r,w)*sin(a),
+    z+ridge(a,z)+opening(a,z)*(0.038+0.047*h)*spread(z)) for a in linspace(0,2*pi*49/50,50)]
 body_robe = sway(loft([[(0,0,0.045)],
     drape(0.06,0.477,0.066),drape(0.088,0.488,0.069),drape(0.137,0.467,0.07),
     drape(0.221,0.437,0.061),drape(0.355,0.38,0.058),drape(0.51,0.34,0.052),
     drape(0.651,0.311,0.044),drape(0.775,0.291,0.038),drape(0.877,0.337,0.039),
     drape(1.003,0.378,0.046),drape(1.12,0.379,0.024),drape(1.219,0.325,0.024),
     [(0,0,1.33)]]))
-body_sash = sway(stem([(-0.046,-0.453,0.062),(-0.015,-0.365,0.398),(0.024,-0.31,0.693),(-0.014,-0.321,0.977),(0.212,-0.317,1.267)],[0.021,0.037,0.047,0.047,0.031]))
+# The front overlap curls under at the foot and widens at the waist.
+def lap(x,y,z,w,tilt) = [(x+w*dx+min(0,tilt)*(dy+0.016)*1.44,y+dy,z-0.07*w*dx+tilt*dy) for dx,dy in [
+    (-1,0.008),(-0.88,-0.009),(-0.33,-0.019),(0.80,-0.015),
+    (1,-0.005),(0.96,0.017),(0.5,0.051),(-0.67,0.051)]]
+def pleat(x,y,z,w) = lap(x,y,z,w,0.04)
+body_sash = sway(loft([lap(0,-0.396,0.105,0.016,-1),
+    pleat(-0.009,-0.38,0.345,0.039),pleat(0.01,-0.291,0.65,0.044),
+    pleat(-0.017,-0.331,0.971,0.045),pleat(0.202,-0.318,1.261,0.031)]))
 
 # The elbows swing out and the cuffs follow the wrists. Fingers uncurl
 # from the front of the robe to spread above the head in G630.

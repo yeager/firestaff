@@ -56,7 +56,8 @@
   the finger creases stay shaded. The robes retain the ochre colors seen
   under torchlight on map 8. The hood folds back over the brow
   and temples and gathers at the nape. The sleeves crease at the
-  elbows and tuck into the rolled cuffs as the hands rise.
+  elbows and tuck into the rolled cuffs as the hands rise. The front
+  panels of the robe part a little farther at the feet during a cast.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep
