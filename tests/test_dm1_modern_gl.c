@@ -114,6 +114,22 @@ int main(void){
   scene.waterTimeSeconds=1.0f;
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
   for(int p=0;p<N*3;p++)animated+=fabsf(frame.hdrRgb[p]-first[p])>0.0001f;
+  {
+   Dm1ModernMaterial wall=scene.materials[0];
+   float waterBefore[N*3];int reflectedWall=0;
+   memcpy(waterBefore,frame.hdrRgb,sizeof(waterBefore));
+   scene.materials[0].baseColor[0]*=4.0f;
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   for(int p=0;p<N;p++)if(frame.materialId[p]==scene.floorMaterialId){
+    float delta=0;
+    for(int c=0;c<3;c++)delta+=fabsf(frame.hdrRgb[3*p+c]-waterBefore[3*p+c]);
+    reflectedWall+=delta>0.0001f;
+   }
+   assert(reflectedWall>10);
+   scene.materials[0]=wall;
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  }
   printf("Planar water changed %d floor, %d other, %d animated channels\n",changed,other,animated);
   assert(changed>10&&other==0&&animated>10&&cpuChanged>10);
   memset(scene.planarWater,0,sizeof(scene.planarWater));
