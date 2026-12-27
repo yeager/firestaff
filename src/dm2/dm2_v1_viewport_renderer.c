@@ -10581,15 +10581,35 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
+static void dm2_v1_replay_missile_occluders(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects, const DM2_V1_StairDoorReplay *door_replay,
+    int pass, int slot)
+{
+    /* DRAW_STATIC_OBJECT draws a flying item at its position even when
+     * no floor item or creature owns that display slot. Replay here on
+     * every missile draw, including creature lookback draws. */
+    dm2_v1_replay_same_pass_door_before_static(s, door_replay, pass, slot);
+    dm2_v1_replay_stair_doors(s, door_replay, pass);
+    dm2_v1_replay_nearer_walls_with_doors(
+        s, replay, pre_objects, pass, 0, door_replay);
+}
+
 /* SKW_DRAW_STATIC_OBJECT (SKWINDOS/dm2byf.cpp:1980-1993)
  * invokes DRAW_FLYING_ITEM again after a successful creature draw. Run the
  * source material selection again for each call rather than reusing pixels. */
 static void dm2_v1_render_live_missile_event(
     DM2_V1_ViewportState *s, const DM2_V1_IndoorLiveMissileEvent *missile,
     const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay,
     int *partial)
 {
     DM2_V1_IndoorLiveMissilePicstPlan picst;
+    /* DRAW_STATIC_OBJECT applies the door masks to flying items as well
+     * as to floor items and creatures. DRAW_DOOR_TILE(0) returns early. */
+    if (!dm2_v1_player_door_static_slot_admitted(
+            s, missile->source_pass, missile->display_index))
+        return;
     if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile, &picst) ||
         !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
         *partial = 1;
@@ -10597,14 +10617,15 @@ static void dm2_v1_render_live_missile_event(
     }
     s->last_indoor_live_missile_picst_plan = picst;
     ++s->asset_indoor_live_missile_picst_drawn_count;
-    dm2_v1_replay_nearer_walls(s, replay, pre_objects,
-                               missile->source_pass, 0);
+    dm2_v1_replay_missile_occluders(s, replay, pre_objects, door_replay,
+        missile->source_pass, missile->display_index);
 }
 
 static void dm2_v1_render_creature_missile_replay(
     DM2_V1_ViewportState *s, const DM2_V1_IndoorLiveMissilePlan *missiles,
     int pass, int slot, const DM2_V1_WallReplayPlan *replay,
-    const uint8_t *pre_objects, int *partial)
+    const uint8_t *pre_objects, const DM2_V1_StairDoorReplay *door_replay,
+    int *partial)
 {
     /* The source subtracts seven from an unsigned slot index. For slots
      * 0–6 the subtraction wraps and the replay loop does not execute. */
@@ -10619,7 +10640,7 @@ static void dm2_v1_render_creature_missile_replay(
             missile->display_index >= first_slot &&
             missile->display_index < slot)
             dm2_v1_render_live_missile_event(s, missile, replay, pre_objects,
-                                             partial);
+                                             door_replay, partial);
     }
 }
 
@@ -10629,6 +10650,7 @@ static void dm2_v1_render_current_missiles_through(
     const DM2_V1_IndoorLiveMissileDrawPlan *draws,
     int *cursor, int pass, int slot,
     const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    const DM2_V1_StairDoorReplay *door_replay,
     int *partial)
 {
     if (!s || !missiles || !draws || !cursor || !partial) return;
@@ -10647,7 +10669,7 @@ static void dm2_v1_render_current_missiles_through(
         }
         missile = &missiles->events[draw->missile_event_index];
         dm2_v1_render_live_missile_event(s, missile, replay, pre_objects,
-                                         partial);
+                                         door_replay, partial);
     }
 }
 
@@ -10765,7 +10787,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 &current_missile_draws, &current_missile_cursor,
                 next_teleporter_pass,
                 DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
-                replay, pre_objects, &current_missile_partial);
+                replay, pre_objects, door_replay, &current_missile_partial);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
                 dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                            next_teleporter_pass, 0);
@@ -10799,7 +10821,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 if (event->source_key_proven && current_missile_draws.valid)
                     dm2_v1_render_creature_missile_replay(
                         s, &live_missile_plan, event->source_pass,
-                        event->display_index, replay, pre_objects,
+                        event->display_index, replay, pre_objects, door_replay,
                         &current_missile_partial);
             }
         }
@@ -10811,7 +10833,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             dm2_v1_render_current_missiles_through(s, &live_missile_plan,
                 &current_missile_draws, &current_missile_cursor,
                 event->source_pass, event->display_index,
-                replay, pre_objects, &current_missile_partial);
+                replay, pre_objects, door_replay, &current_missile_partial);
         if (event->source_key_proven)
             dm2_v1_replay_same_pass_door_before_static(
                 s, door_replay, event->source_pass, event->display_index);
@@ -10833,7 +10855,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                 &current_missile_draws, &current_missile_cursor,
                 next_teleporter_pass,
                 DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
-                replay, pre_objects, &current_missile_partial);
+                replay, pre_objects, door_replay, &current_missile_partial);
             if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
                 dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                            next_teleporter_pass, 0);
@@ -10847,7 +10869,7 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
             &current_missile_draws, &current_missile_cursor,
             next_teleporter_pass,
             DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT,
-            replay, pre_objects, &current_missile_partial);
+            replay, pre_objects, door_replay, &current_missile_partial);
         if (dm2_v1_render_source_teleporters_at_pass(s, next_teleporter_pass))
             dm2_v1_replay_nearer_walls(s, replay, pre_objects,
                                        next_teleporter_pass, 0);

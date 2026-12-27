@@ -95,6 +95,25 @@ int main(void)
         dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, 20, 1);
         assert(frame[0] == 40);
     }
+    /* A missile can occupy a slot with no item/creature event. Its
+     * raster must obey both same-pass and strictly nearer door masks. */
+    {
+        int pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(3);
+        memset(frame, 90, sizeof(frame));
+        memset(passes, 0, sizeof(passes));
+        viewport.squares[DM2_SQ_D1C].flags = DM2_SQF_HAS_DOOR;
+        passes[0] = (uint8_t)(pass + 1);
+        passes[1] = (uint8_t)(pass + 2);
+        door_pixels[0] = 40;
+        door_pixels[1] = 41;
+        dm2_v1_replay_missile_occluders(&viewport, NULL, NULL, &doors,
+                                        pass, 1);
+        assert(frame[0] == 40 && frame[1] == 41);
+        memset(frame, 90, sizeof(frame));
+        dm2_v1_replay_missile_occluders(&viewport, NULL, NULL, &doors,
+                                        pass, 10);
+        assert(frame[0] == 90 && frame[1] == 41);
+    }
     puts("PASS: DM2 nearer door/wall pixel replay");
     return 0;
 }

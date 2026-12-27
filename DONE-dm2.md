@@ -5300,3 +5300,10 @@ Same-pass static objects replay the captured door surface for source
 pre-door slots. Focused pixel and door scene-control tests pass in the
 local build. Source side-frame masks and missile-only ordering remain
 incomplete.
+
+## Missile-only door occlusion
+
+The indoor missile path now applies the source door slot mask and
+nearer wall/door replay even when no item or creature owns the slot.
+The focused door pixel regression and local executable build pass.
+Matched DOS scene captures remain outstanding.
