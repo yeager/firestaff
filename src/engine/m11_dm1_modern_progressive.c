@@ -1457,6 +1457,39 @@ static int progressive_compose(const M11_GameViewState *view,
             mask[i*4u+3u]=admitted?255u:0u;
         }
     }
+    /* F0124:7887-7892 draws G091 across the lintel and G087 twice,
+     * mirrored on the right. Use the undimmed source palette as pigment
+     * for the existing wall material. Lighting is applied by the scene.
+     * Keep the door outside the admitted creature and item masks. */
+    static uint8_t frameOwners[SOURCE_W*SOURCE_H],framePaint[SOURCE_W*SOURCE_H*4];
+    static uint8_t frameBevel[SOURCE_W*SOURCE_H];
+    int openFrame=M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+        view,frameOwners,sizeof(frameOwners));
+    if(openFrame){
+        uint8_t pigment[256][3];
+        openFrame=dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment);
+        memset(framePaint,0,sizeof(framePaint));
+        memset(frameBevel,255,sizeof(frameBevel));
+        for(unsigned i=0;openFrame && i<SOURCE_W*SOURCE_H;i++)if(frameOwners[i]){
+            unsigned color=16u|(frameOwners[i]&15u);
+            if(owner[i] || color!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]){
+                openFrame=0;
+                break;
+            }
+            for(int c=0;c<3;c++)
+                framePaint[i*4+c]=(uint8_t)((pigment[color][c]*255u+31u)/63u);
+            framePaint[i*4+3]=255;
+            /* Neutral slopes in the existing wall fitting codes.
+             * The button uses metal (4+4*16), the jambs and lintel
+             * use matte stone (144+4+4*9), without projecting the
+             * masonry joints of the corridor behind them. */
+            frameBevel[i]=frameOwners[i]>=32u?68u:184u;
+        }
+        if(openFrame){
+            scene.sourceWallOrnamentsRgba=framePaint;
+            scene.sourceWallBevel=frameBevel;
+        }
+    }
     uint64_t ownership=UINT64_C(1469598103934665603);
     int taa=0,temporalCut=1;
     if(live){
@@ -1473,6 +1506,7 @@ static int progressive_compose(const M11_GameViewState *view,
         ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
         ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
         ownership=lateral_hash(ownership,poseKeys,sizeof(poseKeys));
+        if(openFrame)ownership=lateral_hash(ownership,frameOwners,sizeof(frameOwners));
         temporalCut=progressive_temporal_prepare(view,&camera,&scene,poseKeys,
             SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);
         fx.motionJitterX=camera.jitterX-camera.previousJitterX;
@@ -1603,7 +1637,7 @@ static int progressive_compose(const M11_GameViewState *view,
         size_t row=(size_t)y*SOURCE_W;
         for(int x=SOURCE_W-1;x>=0;x--){
             size_t src=row+(unsigned)x;
-            int owned=owner[src] ||
+            int owned=owner[src] || (openFrame && frameOwners[src]) ||
                 (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
                 (itemWriters[src] && itemBound[itemWriters[src]-1u]);
             if(creatures && floorSensor.forward==3 && ornaments[src])owned=0;

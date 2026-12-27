@@ -3862,6 +3862,11 @@ int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
 /* Final opaque F0111 panel writes in the current source viewport. */
 int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Open D1C final writers. High nibble 1 denotes F0104/F0105 G091/G087,
+ * 2 denotes F0110 G315. Low nibble is the native color. Zero excludes
+ * transparent holes and later unrelated draws. */
+int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* Current intact F0038 inventory draw in PC34 source box order.
  * Champion slots occupy 8..37 and open chest contents 38..45. */
 int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,

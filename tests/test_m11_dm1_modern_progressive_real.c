@@ -527,6 +527,41 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     return 1;
 }
 
+/* F0124 draws G091, G087, mirrored G087, then F0110 G315.
+ * Replay their keyed footprints independently for the open first door. */
+static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,const uint8_t *rgba)
+{
+    static uint8_t expected[224*136],actual[224*136];
+    const DM1_WallFrame *button=dm1_v1_viewport_get_native_pc34_door_button_frame(
+        1,DM1_VIEW_DOOR_BUTTON_D1C);
+    if(!button || !M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+        view,actual,sizeof(actual)))return 0;
+    memset(expected,0,sizeof(expected));
+    const int blits[][5]={{91,61,12,102,4},{87,44,13,25,94},{87,155,13,25,94},
+                          {315,button->left_x,button->top_y,16,19}};
+    for(int part=0;part<4;part++){
+        const int *b=blits[part];
+        const M11_AssetSlot *slot=M11_AssetLoader_Load(&view->assetLoader,b[0]);
+        if(!slot || !slot->pixels || slot->width!=b[3] || slot->height!=b[4])return 0;
+        for(int y=0;y<b[4];y++)for(int x=0;x<b[3];x++){
+            unsigned pixel=slot->pixels[y*b[3]+(part==2?b[3]-1-x:x)];
+            if(pixel!=10)expected[(y+b[2])*224+x+b[1]]=(part==3?32u:16u)|pixel;
+        }
+    }
+    unsigned lit=0,green=0,mask=0,keys=0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        unsigned at=y*224+x;
+        if(expected[at]!=actual[at])return 0;
+        if(!actual[at])continue;
+        if((16u|(actual[at]&15u))!=indexed[(y+33)*320+x])return 0;
+        const uint8_t *p=rgba+(((y+33)*4+2)*1280+x*4+2)*4;
+        if(actual[at]>=32u){++keys;green+=p[1]>p[0]+40;}
+        else{++mask;lit+=p[0]>75;}
+    }
+    printf("PC34 open frame pixels=%u button=%u lit=%u green=%u\n",mask,keys,lit,green);
+    return mask==4916 && keys==60 && lit>3000 && green>=4;
+}
+
 static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int button)
 {
     M11_GameView_Draw(s,frame,320,200);
@@ -2481,6 +2516,9 @@ int main(void)
            M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
            !M11_Render_CopyIndexedPaletteRgb8(palette) ||
            !pointer_click(&view,indexed,167,81,left))goto done;
+        /* The preceding click drew the closed door. It has no open frame. */
+        if(M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+            &view,doorWriters,sizeof(doorWriters)))goto done;
         unsigned seen=0;
         for(int i=0;i<48 && seen<2;i++){
             if(M11_GameView_AdvanceIdleTick(&view)==M11_GAME_INPUT_IGNORED)goto done;
@@ -2502,6 +2540,7 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
 #endif
+            if(!open_mummy_frame(&view,indexed,rgba))goto done;
             unsigned covered=0,protected=0,bright=0;
             for(int y=0;y<136;y++)for(int x=0;x<224;x++){
                 int at=y*224+x;
@@ -2535,6 +2574,18 @@ int main(void)
             ++seen;
         }
         if(seen!=2)goto done;
+        /* A later untracked color change invalidates the entire frame.
+         * The fallback must display the changed native pixel. */
+        {
+            int x=52,y=18,offset=(y+33)*320+x;
+            uint8_t saved=indexed[offset];
+            indexed[offset]=31;
+            int ok=M11_Dm1ModernProgressiveCompose(&view,indexed,rgba,sizeof(rgba)) &&
+                !memcmp(rgba+((y+33)*4*1280+x*4)*4,
+                    palette[expected_source(indexed,owner,x,y,0,0)],3);
+            indexed[offset]=saved;
+            if(!ok || saved==31)goto done;
+        }
         /* F0162 skips D4C sensors but must still reach a valid weapon.
          * A truncated weapon table cannot authorize the replacement. */
         struct DungeonThings_Compat *things=view.world.things;

@@ -2299,16 +2299,24 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
 }
 
 
-/* Keep separately drawn F0110 buttons on the original source lane.
- * The bounding rectangle is conservative, including transparent holes. */
+/* Keep the conservative F0110 exclusion unless a native D1C button
+ * covers an authenticated open frame. C10 then preserves the frame. */
 static void m11_dm1_progressive_button_rect(const M11_GameViewState *state,
-    int x,int y,int width,int height)
+    int x,int y,int width,int height,const M11_AssetSlot *native)
 {
     if(s_m11_dm1_modern_static_ownership.owner!=state)return;
     for(int py=y;py<y+height;py++)for(int px=x;px<x+width;px++){
         if(px<0 || px>=224 || py<0 || py>=136)continue;
+        size_t at=(size_t)py*224u+(unsigned)px;
+        uint8_t tag=1u;
+        if(native && native->graphicIndex==315u && native->width==width && native->height==height &&
+           s_m11_dm1_progressive_overlay_pixels[at]>=16u){
+            unsigned pixel=native->pixels[(py-y)*width+px-x];
+            if(pixel==10u)continue;
+            if(pixel<16u)tag=(uint8_t)(32u|pixel);
+        }
         m11_dm1_progressive_clear(state,px,py);
-        s_m11_dm1_progressive_overlay_pixels[(size_t)py*224u+(unsigned)px]=1u;
+        s_m11_dm1_progressive_overlay_pixels[at]=tag;
     }
 }
 
@@ -69188,16 +69196,16 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
 
 enum { M11_DM1_FLIP_FULL_BITMAP = 4 };
 
-static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
+static int m11_draw_dm1_zone_blit_tracked(const M11_GameViewState* state,
                                              unsigned char* framebuffer,
                                              int fbW,
                                              int fbH,
                                              const M11_DM1ZoneBlit* blit,
                                              int transparentColor,
-                                             int flipMask) {
+                                             int flipMask, int openFrame) {
     const M11_AssetSlot* slot;
     int y;
-    if (!flipMask) {
+    if (!flipMask && !openFrame) {
         return m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, blit, transparentColor);
     }
     if (!state || !state->assetsAvailable || !blit || !framebuffer) {
@@ -69247,9 +69255,28 @@ static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
             framebuffer[fbY * fbW + fbX] = pixel;
             m11_dm1_modern_static_object_pixel(state, blit->dstX + x,
                                                 blit->dstY + y);
+            /* F0104/F0105 write only opaque texels. Keep the final
+             * banked color alongside the button exclusion (value 1).
+             * Later object, panel and F0110 writes clear this tag. */
+            if (openFrame && s_m11_dm1_modern_static_ownership.owner == state &&
+                pixel < 16 && (unsigned)(blit->dstX+x) < 224u &&
+                (unsigned)(blit->dstY+y) < 136u)
+                s_m11_dm1_progressive_overlay_pixels[(blit->dstY+y)*224+blit->dstX+x] =
+                    (uint8_t)(16u | pixel);
         }
     }
     return 1;
+}
+
+static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
+                                             unsigned char* framebuffer,
+                                             int fbW,
+                                             int fbH,
+                                             const M11_DM1ZoneBlit* blit,
+                                             int transparentColor,
+                                             int flipMask) {
+    return m11_draw_dm1_zone_blit_tracked(state, framebuffer, fbW, fbH,
+                                           blit, transparentColor, flipMask, 0);
 }
 
 static int m11_draw_dm1_field_zone(M11_GameViewState* state,
@@ -73551,10 +73578,13 @@ static int m11_draw_dm1_center_door_material_receipt(
          * C727. F0118/F0121 mirror their right frame likewise. The right
          * frame is the final frame blit; panel flip remains independent. */
         int frameFlip = nativePc34 && i == receipt->frameCount - 1;
-        if (!m11_draw_dm1_zone_blit_maybe_flip(
+        int openFrame = nativePc34 && s_m11_dm1_modern_static_ownership.owner == state &&
+            receipt->depthIndex == 0 &&
+            receipt->doorState == 0 && i < receipt->frameCount;
+        if (!m11_draw_dm1_zone_blit_tracked(
                 state, framebuffer, fbW, fbH, &blit, 10,
                 i >= receipt->frameCount ? receipt->panelFlipMask :
-                frameFlip)) {
+                frameFlip, openFrame)) {
             return 0;
         }
         s_m11_dm1_door_host_presentation_receipt.graphicsId[drawn] =
@@ -74041,7 +74071,7 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                     dstW, dstH, 10, paletteMap);
             }
             m11_dm1_progressive_button_rect(state,frame->left_x,frame->top_y,
-                                             dstW,dstH);
+                                             dstW,dstH,viewIndex==DM1_VIEW_DOOR_BUTTON_D1C?slot:NULL);
         }
     }
 }
@@ -108215,6 +108245,23 @@ int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
        !m11_dm1_modern_static_page_current(state) ||
        s_m11_dm1_progressive_item_invalid)return 0;
     memcpy(pixels,s_m11_dm1_progressive_door_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    const M11_Dm1DoorHostPresentationReceipt *r=&s_m11_dm1_door_host_presentation_receipt;
+    if(!state || !pixels || capacity<224u*136u || !r->valid || r->depthIndex ||
+       r->doorState || r->panelVisible || r->frameCount!=3 || r->blitCount!=3 ||
+       r->graphicsId[0]!=91 || r->graphicsId[1]!=87 || r->graphicsId[2]!=87 ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        pixels[i]=tag>=16u?tag:0;
+    }
     return 1;
 }
 
