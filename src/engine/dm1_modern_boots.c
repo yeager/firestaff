@@ -30,6 +30,33 @@ static DM1ModernCreatureMesh meshes[FOOTWEAR_SHAPES];
 static DM1ModernCreatureSurface surfaces[FOOTWEAR_VARIANTS][DM1_MODERN_CREATURE_MAX_VERTICES];
 static DM1ModernItemImport assets[FOOTWEAR_VARIANTS];
 
+/* Smooth adjoining leather faces while retaining the sharp sole and trim
+ * edges. The CSB export contains face normals and duplicated corners. */
+static void smooth_footwear(DM1ModernCreatureMesh *mesh,unsigned count)
+{
+    static float normals[RAW_POINTS][3];
+    for(unsigned i=0;i<count;i++){
+        const DM1ModernCreatureVertex *a=&mesh->vertices[i];
+        float x=0,y=0,z=0;
+        for(unsigned j=0;j<count;j++){
+            const DM1ModernCreatureVertex *b=&mesh->vertices[j];
+            float dot=a->nx*b->nx+a->ny*b->ny+a->nz*b->nz;
+            if(a->material!=b->material || dot<0.72f ||
+               fabsf(a->x-b->x)>0.000001f || fabsf(a->y-b->y)>0.000001f ||
+               fabsf(a->z-b->z)>0.000001f)continue;
+            x+=b->nx;y+=b->ny;z+=b->nz;
+        }
+        float len=sqrtf(x*x+y*y+z*z);
+        if(len>0){normals[i][0]=x/len;normals[i][1]=y/len;normals[i][2]=z/len;}
+        else {normals[i][0]=a->nx;normals[i][1]=a->ny;normals[i][2]=a->nz;}
+    }
+    for(unsigned i=0;i<count;i++){
+        mesh->vertices[i].nx=normals[i][0];
+        mesh->vertices[i].ny=normals[i][1];
+        mesh->vertices[i].nz=normals[i][2];
+    }
+}
+
 const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype)
 {
     /* G507 leather, G528 suede, G556 elven, G580 speed, G554 sandals.
@@ -76,6 +103,7 @@ const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype)
                 nx/len,ny/len,nz/len,p[3],p[4],0.7f,(uint8_t)mat};
             mesh->indices[i]=(uint16_t)i;
         }
+        smooth_footwear(mesh,(unsigned)count);
         mesh->vertexCount=(unsigned)count;
         mesh->indexCount=(unsigned)count;
     }
