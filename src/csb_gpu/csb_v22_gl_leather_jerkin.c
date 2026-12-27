@@ -41,7 +41,7 @@ int csb_v22_leather_jerkin_build(float *vertices, size_t capacity, int *vertex_c
     return 1;
 }
 
-int csb_v22_leather_jerkin_textures(const uint8_t palette[16][3],
+static int jerkin_textures(int green, const uint8_t palette[16][3],
     uint8_t *color, uint8_t *detail, size_t capacity)
 {
     if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
@@ -55,8 +55,9 @@ int csb_v22_leather_jerkin_textures(const uint8_t palette[16][3],
                       sinf(y*1.72f + sinf(x*0.73f));
         float shade = 0.88f + 0.09f*grain;
         for (int c = 0; c < 3; ++c) {
-            float value = trim ? palette[10][c] :
-                0.75f*palette[5][c] + 0.25f*palette[10][c];
+            float value = green ? (trim ? palette[7][c] :
+                0.75f*palette[6][c] + 0.25f*palette[7][c]) :
+                (trim ? palette[10][c] : 0.75f*palette[5][c] + 0.25f*palette[10][c]);
             color[i+c] = (uint8_t)(value*255.0f/63.0f*shade+0.5f);
         }
         color[i+3] = 255;
@@ -66,4 +67,16 @@ int csb_v22_leather_jerkin_textures(const uint8_t palette[16][3],
         detail[i+3] = (uint8_t)((trim ? 120 : 180) + 10*grain);
     }
     return 1;
+}
+
+int csb_v22_leather_jerkin_textures(const uint8_t palette[16][3],
+    uint8_t *color, uint8_t *detail, size_t capacity)
+{
+    return jerkin_textures(0, palette, color, detail, capacity);
+}
+
+int csb_v22_elven_doublet_textures(const uint8_t palette[16][3],
+    uint8_t *color, uint8_t *detail, size_t capacity)
+{
+    return jerkin_textures(1, palette, color, detail, capacity);
 }

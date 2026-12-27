@@ -92,6 +92,25 @@ static int check_edition(const char *graphics_path, const char *executable_path)
     printf("original F31 chest: %dx%d opaque=%zu transparent=%zu\n",
            width, height, opaque, transparent);
     {
+        uint8_t leather[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+        int leather_width, leather_height, green_pixels = 0;
+        if (!csb_v22_fmtowns_floor_object_build(graphics, graphics_size,
+                palette, 6, 0, leather, sizeof(leather), &leather_width, &leather_height) ||
+            !csb_v22_fmtowns_floor_object_build(graphics, graphics_size,
+                palette, 6, 13, rgba, sizeof(rgba), &width, &height) ||
+            width != 64 || height != 16 || width != leather_width ||
+            height != leather_height ||
+            csb_v1_viewport_f0115_first_object_native_graphic_pc34(6, 13) != 506)
+            goto cleanup;
+        for (i = 0; i < (size_t)width*height; ++i) {
+            if (leather[4*i+3] != rgba[4*i+3]) goto cleanup;
+            if (rgba[4*i+3] && rgba[4*i+1] > rgba[4*i] &&
+                rgba[4*i+1] > rgba[4*i+2]) ++green_pixels;
+        }
+        if (!green_pixels) goto cleanup;
+        printf("original F31 leather/elf: equal alpha, green pixels=%d\n", green_pixels);
+    }
+    {
         static const int family_count[11] = {
             0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53
         };

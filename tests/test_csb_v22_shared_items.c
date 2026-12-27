@@ -585,6 +585,13 @@ int main(void)
     assert(jerkin_bands == 3u);
     assert(!csb_v22_leather_jerkin_textures(palette, color, detail, 1));
     assert(csb_v22_leather_jerkin_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    palette[6][0] = 0; palette[6][1] = 36; palette[6][2] = 0;
+    palette[7][0] = 0; palette[7][1] = 54; palette[7][2] = 0;
+    assert(!csb_v22_elven_doublet_textures(palette, color, detail, 1));
+    assert(csb_v22_elven_doublet_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    assert(color[1] > color[0] && color[1] > color[2]);
     assert(!csb_v22_woven_robe_build(front, 1, &n));
     assert(csb_v22_woven_robe_build(front, capacity, &n) && n > 1000 && n <= 6144);
     unsigned robe_bands = 0;

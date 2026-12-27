@@ -11277,3 +11277,17 @@ subtypes produced identical controlled renders, with 1,442 changed
 hardware pixels. AddressSanitizer rejected an injected model failure
 cleanly. The folded depth and weave are interpretations of the source
 aspect. Natural encounters and flight still need visual review.
+
+## CSB Modern elven doublets
+
+F31 G506 is used by C06 subtypes 13 and 14. Original-media decoding
+confirmed that G506 and the leather jerkin G522 have identical alpha
+masks at 64 by 16, with green pixels in G506. Modern now reuses the
+jerkin mesh and selects a separate green palette texture and cache entry.
+
+The local geometry and original-media decoding tests passed. English
+and Japanese floor sweeps passed on hardware and Mesa, with identical
+controlled renders for both elven subtypes. The hardware viewport
+changed 1,291 pixels. The shared geometry construction failure path
+was already checked under AddressSanitizer for the jerkin. Natural
+encounters and projectile appearance remain open for visual review.
