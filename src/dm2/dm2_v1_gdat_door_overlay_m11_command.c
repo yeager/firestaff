@@ -893,6 +893,49 @@ static int add_material(const DM2_V1_AssetLoader *loader,
         command->selection_hash = hash_u32(command->selection_hash,
                                            command->mirror_flip);
     }
+    if (kind != DM2_V1_GDAT_DOOR_PANEL) {
+        /* V1's full-rectangle door blits use the frame/button rectangle
+         * or the selected panel rectangle for ornate/destroyed overlays.
+         * Side jambs already carry their independently queried RAW4 crop. */
+        command->color_key = 10u; /* DM2_COLOR_TRANSPARENT in V1 */
+        if (kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+            kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
+            DM2_V1_ViewportRect rect = kind == DM2_V1_GDAT_DOOR_FRAME
+                ? door->frame_rect : kind == DM2_V1_GDAT_DOOR_BUTTON
+                ? door->button_rect : door->panel_rect;
+            if (kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+                kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK) {
+                for (int j = plan->command_count - 1; j >= 0; --j) {
+                    const DM2_V1_GdatDoorOverlayM11Command *panel = &plan->commands[j];
+                    if (panel->view_square != door->view_square) break;
+                    if (panel->kind == DM2_V1_GDAT_DOOR_PANEL &&
+                        panel->rect_width && panel->rect_height)
+                        rect = (DM2_V1_ViewportRect){panel->rect_x, panel->rect_y,
+                            panel->rect_width, panel->rect_height};
+                }
+            }
+            if (rect.x >= INT16_MIN && rect.x <= INT16_MAX &&
+                rect.y >= INT16_MIN && rect.y <= INT16_MAX &&
+                rect.w > 0 && rect.w <= UINT16_MAX &&
+                rect.h > 0 && rect.h <= UINT16_MAX) {
+                command->source_x = command->source_y = 0u;
+                command->source_width = command->width;
+                command->source_height = command->height;
+                command->rect_x = (int16_t)rect.x;
+                command->rect_y = (int16_t)rect.y;
+                command->rect_width = (uint16_t)rect.w;
+                command->rect_height = (uint16_t)rect.h;
+                command->geometry_hash = hash_u32(command->selection_hash,
+                    (uint32_t)(uint16_t)command->rect_x);
+                command->geometry_hash = hash_u32(command->geometry_hash,
+                    (uint32_t)(uint16_t)command->rect_y);
+                command->geometry_hash = hash_u32(command->geometry_hash,
+                    ((uint32_t)command->rect_width << 16) | command->rect_height);
+                command->selection_hash = hash_u32(command->selection_hash,
+                                                   command->geometry_hash);
+            }
+        }
+    }
     return command->material_source_bytes != NULL &&
            command->material_source_byte_count != 0u &&
            command->material_receipt_hash != 0u &&

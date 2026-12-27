@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the experimental DM2 GPU preview with source-bound door display passes and visibility clipping. Unsupported compositions retain V1 presentation.
+
 - Adapt Modern DM1 GPU scene resolution under sustained load while
   preserving the displayed canvas, controls and HUD. Set
   `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to retain full scene quality.

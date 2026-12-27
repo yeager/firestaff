@@ -1,4 +1,5 @@
 #include "dm2_v2_gpu_live_creatures.h"
+#include "dm2_v2_live_door_batch.h"
 #include "dm2_v2_gpu_creature.h"
 #include "dm2_v2_gpu_rgba_material.h"
 #include "dm2_v22_creature_volume.h"
@@ -32,11 +33,12 @@ static int overlaps_wall(const DM2_V1_ViewportRect *r,
         r->y + r->h > w->destination_y;
 }
 
-int dm2_v2_gpu_live_creatures_eligible(const DM2_V2_LiveScene *scene,
+int dm2_v2_gpu_live_scene_eligible_with_doors(const DM2_V2_LiveScene *scene,
     const DM2_V1_ViewportM11FrameReceipt *frame,
     const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
-    const DM2_V2_LiveWallBatch *walls)
+    const DM2_V2_LiveWallBatch *walls, const DM2_V2_LiveDoorBatch *doors)
 {
+    uint16_t door_mask = 0;
     if (!scene || !frame || !ownership || !walls || !frame->valid ||
         !ownership->valid || !frame->frame_generation ||
         scene->creature_blits.generation != frame->frame_generation ||
@@ -44,16 +46,32 @@ int dm2_v2_gpu_live_creatures_eligible(const DM2_V2_LiveScene *scene,
         scene->creature_blits.count != ownership->creature_gdat_blits ||
         scene->creature_blits.count < 0 ||
         scene->creature_blits.count > DM2_MAX_CREATURES_PER_SQ) return 0;
-    if (!scene->creature_blits.count) return !frame->creature_material_plan_required;
-    if (!frame->creature_material_plan_required ||
-        !frame->creature_material_plan_consumed ||
-        ownership->is_outdoor || scene->mesh.unresolved_mask ||
+    if (doors) {
+        if (!doors->count || doors->generation != frame->frame_generation ||
+            doors->plan_hash != frame->door_material_plan_hash ||
+            !frame->door_material_plan_consumed ||
+            doors->count != (unsigned)frame->door_material_plan_command_count ||
+            scene->creature_blits.count || !scene->doors.count ||
+            scene->doors.count > DM2_V2_SCENE_CELL_COUNT) return 0;
+        for (unsigned i = 0; i < scene->doors.count; ++i) {
+            unsigned cell = scene->doors.doors[i].cell_index;
+            if (cell >= DM2_V2_SCENE_CELL_COUNT) return 0;
+            door_mask |= (uint16_t)(1u << cell);
+        }
+    }
+    /* Unsupported source passes apply even without visible creatures. */
+    if (ownership->is_outdoor || (scene->mesh.unresolved_mask & ~door_mask) ||
+        (!doors && (scene->doors.count || ownership->door_gdat_blits)) ||
+        scene->doors.unresolved_mask || scene->doors.record_unresolved_mask ||
+        scene->doors.gfx_unresolved_mask || scene->doors.panel_image_unresolved_mask ||
         ownership->wall_ornament_material_required_mask ||
-        ownership->door_gdat_blits ||
         ownership->item_gdat_blits || ownership->projectile_gdat_blits ||
         ownership->live_missile_picst_gdat_blits ||
         ownership->source_teleporter_effect_gdat_blits ||
         walls->count > DM2_V2_LIVE_WALL_BATCH_MAX) return 0;
+    if (!scene->creature_blits.count) return !frame->creature_material_plan_required;
+    if (!frame->creature_material_plan_required ||
+        !frame->creature_material_plan_consumed) return 0;
     for (int i = 0; i < scene->creature_blits.count; ++i) {
         const DM2_V1_CreatureAssetBlit *b = &scene->creature_blits.blits[i];
         if (b->dst_rect.w <= 0 || b->dst_rect.h <= 0 ||
@@ -75,6 +93,15 @@ int dm2_v2_gpu_live_creatures_eligible(const DM2_V2_LiveScene *scene,
         }
     }
     return 1;
+}
+
+int dm2_v2_gpu_live_creatures_eligible(const DM2_V2_LiveScene *scene,
+    const DM2_V1_ViewportM11FrameReceipt *frame,
+    const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
+    const DM2_V2_LiveWallBatch *walls)
+{
+    return dm2_v2_gpu_live_scene_eligible_with_doors(
+        scene, frame, ownership, walls, NULL);
 }
 
 void dm2_v2_gpu_live_creatures_destroy(DM2_V2_GPULiveCreatures **cache)

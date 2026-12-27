@@ -689,6 +689,11 @@ DM2_V1_RuntimeDoorPanelCopy *
 dm2_v1_runtime_copy_last_door_panel_command(
     const DM2_V1_ViewportM11FrameReceipt *expected_frame,
     unsigned command_index);
+/* Copy any consumed door overlay command in the same accepted frame. */
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_overlay_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index);
 void dm2_v1_runtime_free_door_panel_copy(
     DM2_V1_RuntimeDoorPanelCopy *copy);
 /* Copy a wall panel only when its cell was consumed by the expected accepted

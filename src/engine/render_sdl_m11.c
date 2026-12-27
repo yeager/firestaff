@@ -41,6 +41,7 @@
 #include "dm2_v2_wall_panel_embedded.h"
 #include "dm2_v2_creature_embedded.h"
 #include "dm2_v2_gpu_live_creatures.h"
+#include "dm2_v2_live_door_batch.h"
 #endif
 
 /* When the logical resolution is larger than this, fall back to a
@@ -1737,9 +1738,11 @@ void M11_Render_ClearNextViewportTexture(void)
     memset(&g_state.nextViewportRect, 0, sizeof(g_state.nextViewportRect));
 }
 
+struct DM2_V2_LiveDoorBatch;
 static int m11_render_queue_dm2_v2_gpu_scene(
     const struct DM2_V2_LiveScene *scene,
     const struct DM2_V2_LiveWallBatch *walls,
+    const struct DM2_V2_LiveDoorBatch *doors,
     DM2_V1_BootProfile *profile, const uint8_t rgb8[256][3])
 {
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
@@ -1806,6 +1809,8 @@ static int m11_render_queue_dm2_v2_gpu_scene(
                 sizeof(dm2_v2_wall_panel_fragment_spirv))) return 0;
     } else if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
                    &frame, &scene->mesh)) return 0;
+    if (doors && !dm2_v2_gpu_draw_door_batch(&g_state.dm2PreviewOwner, doors))
+        return 0;
     if (profile && scene->creature_blits.count &&
         !dm2_v2_gpu_live_creatures_draw(&g_state.dm2CreatureCache,
             &g_state.dm2PreviewOwner, profile, scene, walls, rgb8, &frame,
@@ -1826,6 +1831,7 @@ static int m11_render_queue_dm2_v2_gpu_scene(
 #else
     (void)scene;
     (void)walls;
+    (void)doors;
     (void)profile;
     (void)rgb8;
     return 0;
@@ -1834,14 +1840,14 @@ static int m11_render_queue_dm2_v2_gpu_scene(
 
 int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
 {
-    return m11_render_queue_dm2_v2_gpu_scene(scene, NULL, NULL, NULL);
+    return m11_render_queue_dm2_v2_gpu_scene(scene, NULL, NULL, NULL, NULL);
 }
 
 int M11_Render_QueueDm2V2GpuSceneWithWalls(
     const struct DM2_V2_LiveScene *scene,
     const struct DM2_V2_LiveWallBatch *walls)
 {
-    return walls ? m11_render_queue_dm2_v2_gpu_scene(scene, walls, NULL, NULL) : 0;
+    return walls ? m11_render_queue_dm2_v2_gpu_scene(scene, walls, NULL, NULL, NULL) : 0;
 }
 
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
@@ -1850,15 +1856,27 @@ int M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
     DM2_V1_BootProfile *profile,
     const DM2_V1_ViewportM11FrameReceipt *frame,
     const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
-    const uint8_t rgb8[256][3])
+    const uint8_t rgb8[256][3], const uint8_t *viewport, size_t stride)
 {
+    DM2_V2_LiveDoorBatch doors = {0};
+    int result;
     if (!g_state.initialised || !scene ||
         !dm2_v2_live_wall_batch_cache_capture(
             &g_state.dm2WallCache, frame, ownership, rgb8, NULL)) return 0;
-    if (!profile || !dm2_v2_gpu_live_creatures_eligible(
-            scene, frame, ownership, &g_state.dm2WallCache.batch)) return 0;
-    return m11_render_queue_dm2_v2_gpu_scene(
-        scene, &g_state.dm2WallCache.batch, profile, rgb8);
+    if (!profile) return 0;
+    if (scene->doors.count &&
+        (ownership->gdat_scene_colorkey > 255u ||
+         !dm2_v2_live_door_batch_capture(frame,
+            (uint8_t)ownership->gdat_scene_colorkey, rgb8, viewport, stride, &doors))) return 0;
+    if (!dm2_v2_gpu_live_scene_eligible_with_doors(scene, frame, ownership,
+            &g_state.dm2WallCache.batch, doors.count ? &doors : NULL)) {
+        dm2_v2_live_door_batch_destroy(&doors);
+        return 0;
+    }
+    result = m11_render_queue_dm2_v2_gpu_scene(scene, &g_state.dm2WallCache.batch,
+        doors.count ? &doors : NULL, profile, rgb8);
+    dm2_v2_live_door_batch_destroy(&doors);
+    return result;
 }
 
 void M11_Render_ClearDm2V2LiveWallCache(void)

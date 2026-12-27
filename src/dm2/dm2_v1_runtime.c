@@ -23224,7 +23224,7 @@ int dm2_v1_runtime_last_m11_frame_receipt(
 }
 
 DM2_V1_RuntimeDoorPanelCopy *
-dm2_v1_runtime_copy_last_door_panel_command(
+dm2_v1_runtime_copy_last_door_overlay_command(
     const DM2_V1_ViewportM11FrameReceipt *expected_frame,
     unsigned command_index)
 {
@@ -23252,7 +23252,8 @@ dm2_v1_runtime_copy_last_door_panel_command(
             expected_frame->door_material_plan_command_count ||
         command_index >= plan->command_count) return NULL;
     command = &plan->commands[command_index];
-    if (command->kind != DM2_V1_GDAT_DOOR_PANEL || !command->pixels ||
+    if (command->kind < DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+        command->kind > DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT || !command->pixels ||
         !command->decoded_hash || !command->palette_hash ||
         !command->width || !command->height || command->width > 1024u ||
         command->height > 1024u || !command->source_width ||
@@ -23275,6 +23276,19 @@ dm2_v1_runtime_copy_last_door_panel_command(
     copy->command.pixels = copy->pixels;
     copy->command.material_source_bytes = NULL;
     copy->command.material_source_byte_count = 0u;
+    return copy;
+}
+
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame, unsigned command_index)
+{
+    DM2_V1_RuntimeDoorPanelCopy *copy =
+        dm2_v1_runtime_copy_last_door_overlay_command(expected_frame, command_index);
+    if (copy && copy->command.kind != DM2_V1_GDAT_DOOR_PANEL) {
+        free(copy);
+        return NULL;
+    }
     return copy;
 }
 

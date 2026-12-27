@@ -5044,7 +5044,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         DM2_V1_ViewportM11FrameReceipt source_frame = {0};
         DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
         uint8_t rgb8[256][3];
-        int queued = dm2_v2_live_scene_capture(
+        int queued = presented_frame && dm2_v2_live_scene_capture(
                 (const DM2_V1_BootProfile *)gameView->dm2BootProfile,
                 &scene) &&
             dm2_v1_runtime_last_m11_frame_receipt(&source_frame) &&
@@ -5052,7 +5052,8 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
             M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
                 &scene, (DM2_V1_BootProfile *)gameView->dm2BootProfile,
-                &source_frame, &ownership, rgb8);
+                &source_frame, &ownership, rgb8, presented_frame + 40 * M11_FB_WIDTH,
+                M11_FB_WIDTH);
         if (!queued) M11_Render_ClearDm2V2LiveWallCache();
     } else {
         M11_Render_ClearDm2V2LiveWallCache();

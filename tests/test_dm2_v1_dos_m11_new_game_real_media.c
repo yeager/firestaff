@@ -27,6 +27,7 @@
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
 #include "dm2_v2_gpu_live_creatures.h"
+#include "dm2_v2_live_door_batch.h"
 #include "dm2_v2_gpu_wall_material.h"
 #include "dm2_v2_gpu_wall_panel.h"
 #include "dm2_v2_gpu_panel_readback.h"
@@ -893,6 +894,119 @@ restore:
  * (19,11). The V1 renderer consumes its four-command GDAT door plan in an
  * accepted frame, so the V2 intake must copy panel pixels before V1 rebuilds
  * that plan. SKProject SKWINDOS/dm2byh.cpp:3011-3139 DRAW_DOOR owns it. */
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+static int dos_live_door_batch_readback(const DM2_V2_LiveDoorBatch *batch,
+    const uint8_t *framebuffer, const uint8_t rgb8[256][3])
+{
+    enum { W = 224, H = 136 };
+    DM2_V2_GPUFrameOwner owner = {0};
+    SDL_GPUDevice *device = NULL;
+    SDL_GPUCommandBuffer *commands = NULL;
+    SDL_GPUTransferBuffer *download = NULL;
+    SDL_GPUFence *fence = NULL;
+    SDL_GPUTextureCreateInfo ti = {0};
+    SDL_GPUTransferBufferCreateInfo bi = {0};
+    SDL_GPUColorTargetInfo target = {0};
+    SDL_GPUTextureRegion region = {0};
+    SDL_GPUTextureTransferInfo transfer = {0};
+    SDL_GPUCopyPass *copy;
+    SDL_GPURenderPass *pass;
+    size_t vs_size = 0, fs_size = 0;
+    uint8_t *vs = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_VERT_SPV"), &vs_size);
+    uint8_t *fs = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV"), &fs_size);
+    uint8_t expected[W * H * 4] = {0};
+    int ok = 0, covered = 0;
+    if (!vs || !fs || !SDL_InitSubSystem(SDL_INIT_VIDEO) ||
+        !(device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL)))
+        goto done;
+    owner.device = device;
+    owner.scene.width = W;
+    owner.scene.height = H;
+    owner.presentation_scale = 1;
+    owner.wall_epoch = 1;
+    dm2_v2_gpu_rgba_cache_init(&owner.wall_cache, device);
+    if (!dm2_v2_gpu_wall_panel_init(&owner.wall_panel, device,
+            SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, vs, vs_size, fs, fs_size))
+        goto done;
+    ti.type = SDL_GPU_TEXTURETYPE_2D;
+    ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    ti.width = W; ti.height = H;
+    ti.layer_count_or_depth = ti.num_levels = 1;
+    ti.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    owner.color = SDL_CreateGPUTexture(device, &ti);
+    bi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    bi.size = sizeof(expected);
+    download = SDL_CreateGPUTransferBuffer(device, &bi);
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!owner.color || !download || !commands) goto done;
+    target.texture = owner.color;
+    target.load_op = SDL_GPU_LOADOP_CLEAR;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    target.clear_color = (SDL_FColor){0, 0, 0, 1};
+    pass = SDL_BeginGPURenderPass(commands, &target, 1, NULL);
+    if (!pass) goto done;
+    SDL_EndGPURenderPass(pass);
+    if (!SDL_SubmitGPUCommandBuffer(commands)) { commands = NULL; goto done; }
+    commands = NULL;
+    if (!dm2_v2_gpu_draw_door_batch(&owner, batch)) goto done;
+    for (unsigned i = 0; i < batch->count; ++i) {
+        const DM2_V2_WallMaterialSnapshot *s = batch->panels[i];
+        for (unsigned y = 0; y < s->destination_height; ++y)
+            for (unsigned x = 0; x < s->destination_width; ++x) {
+                unsigned sx = x * s->source_width / s->destination_width;
+                unsigned sy = y * s->source_height / s->destination_height;
+                const uint8_t *src;
+                if (s->mirror_flip & 1u) sx = s->source_width - 1u - sx;
+                if (s->mirror_flip & 2u) sy = s->source_height - 1u - sy;
+                src = s->rgba + ((size_t)(s->source_y + sy) * s->width +
+                                  s->source_x + sx) * 4u;
+                if (!src[3]) continue;
+                memcpy(expected + ((s->destination_y + y) * W +
+                    s->destination_x + x) * 4u, src, 4u);
+                ++covered;
+            }
+    }
+    for (int p = 0; p < W * H; ++p) {
+        if (expected[p * 4 + 3] && memcmp(expected + p * 4,
+            rgb8[framebuffer[(p / W + 40) * M11_FB_WIDTH + p % W]], 3u))
+            goto done;
+    }
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!commands || !(copy = SDL_BeginGPUCopyPass(commands))) goto done;
+    region.texture = owner.color; region.w = W; region.h = H; region.d = 1;
+    transfer.transfer_buffer = download;
+    transfer.pixels_per_row = W; transfer.rows_per_layer = H;
+    SDL_DownloadFromGPUTexture(copy, &region, &transfer);
+    SDL_EndGPUCopyPass(copy);
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    commands = NULL;
+    if (!fence || !SDL_WaitForGPUFences(device, true, &fence, 1)) goto done;
+    {
+        const uint8_t *actual = SDL_MapGPUTransferBuffer(device, download, false);
+        if (!actual) goto done;
+        ok = covered > 0;
+        for (int p = 0; p < W * H && ok; ++p)
+            for (int c = 0; c < 3; ++c)
+                if (abs((int)actual[p * 4 + c] - expected[p * 4 + c]) > 2)
+                    ok = 0;
+        SDL_UnmapGPUTransferBuffer(device, download);
+    }
+done:
+    if (commands) SDL_CancelGPUCommandBuffer(commands);
+    if (device) SDL_WaitForGPUIdle(device);
+    if (fence) SDL_ReleaseGPUFence(device, fence);
+    if (download) SDL_ReleaseGPUTransferBuffer(device, download);
+    dm2_v2_gpu_rgba_cache_clear(&owner.wall_cache);
+    dm2_v2_gpu_wall_panel_destroy(&owner.wall_panel);
+    if (owner.color) SDL_ReleaseGPUTexture(device, owner.color);
+    if (device) SDL_DestroyGPUDevice(device);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    free(vs); free(fs);
+    return ok;
+}
+#endif
+
 static int dos_new_game_v2_same_frame_door_material_check(
     M11_GameViewState *view, int sample_gpu)
 {
@@ -904,10 +1018,17 @@ static int dos_new_game_v2_same_frame_door_material_check(
     DM2_V1_ViewportM11FrameReceipt receipt = {0}, stale;
     DM2_V1_RuntimeDoorPanelCopy *copy = NULL;
     DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    DM2_V2_LiveDoorBatch batch = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+#endif
     DM2_V2_LiveScene scene;
     const DM2_V2_SceneDoor *target = NULL;
     DM2_V2_SceneDoorPanelPose panel_pose;
     uint8_t rgb8[256][3], framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    uint8_t accepted_frame[M11_FB_WIDTH * M11_FB_HEIGHT];
+#endif
     int saved_map, saved_x, saved_y, saved_dir, ok = 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
     (void)sample_gpu;
@@ -982,6 +1103,19 @@ static int dos_new_game_v2_same_frame_door_material_check(
         snapshot->rect_width != copy->command.rect_width ||
         snapshot->rect_height != copy->command.rect_height)
         goto restore;
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (sample_gpu == 2 &&
+        (!dm2_v1_runtime_last_frame_ownership(&ownership) ||
+         ownership.gdat_scene_colorkey > 255u ||
+         !dm2_v2_live_door_batch_capture(&receipt,
+             (uint8_t)ownership.gdat_scene_colorkey, rgb8,
+             framebuffer + 40 * M11_FB_WIDTH, M11_FB_WIDTH, &batch) ||
+         batch.count != (unsigned)receipt.door_material_plan_command_count))
+        goto restore;
+#endif
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (sample_gpu == 2) memcpy(accepted_frame, framebuffer, sizeof(accepted_frame));
+#endif
     /* A repeated pose can have the same plan and palette hashes. An old
      * receipt must still be rejected after the next runtime frame. */
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
@@ -1012,7 +1146,8 @@ restore:
                copy->command.pixels != copy->pixels ||
                snapshot->rgba_size == 0u)) ok = 0;
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
-    if (ok && sample_gpu) {
+    if (ok && sample_gpu == 2) ok = dos_live_door_batch_readback(&batch, accepted_frame, rgb8);
+    if (ok && sample_gpu == 1) {
         SDL_GPUDevice *device = NULL;
         SDL_GPUTexture *material = NULL;
         if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -1033,6 +1168,7 @@ restore:
         if (material) SDL_ReleaseGPUTexture(device, material);
         if (device) SDL_DestroyGPUDevice(device);
     }
+    dm2_v2_live_door_batch_destroy(&batch);
 #endif
     dm2_v2_door_material_snapshot_free(snapshot);
     dm2_v1_runtime_free_door_panel_copy(copy);
@@ -7804,8 +7940,10 @@ int main(int argc, char **argv)
     }
     if (argc == 2 &&
         (strcmp(argv[1], "--v2-live-door-only") == 0 ||
-         strcmp(argv[1], "--v2-live-door-gpu-only") == 0)) {
-        int sample_gpu = strcmp(argv[1], "--v2-live-door-gpu-only") == 0;
+         strcmp(argv[1], "--v2-live-door-gpu-only") == 0 ||
+         strcmp(argv[1], "--v2-live-door-batch-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-door-batch-only") == 0 ? 2 :
+            strcmp(argv[1], "--v2-live-door-gpu-only") == 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
         if (sample_gpu) {
             M11_GameView_Shutdown(&view);

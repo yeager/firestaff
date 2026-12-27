@@ -8679,6 +8679,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_creature.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_creatures.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_doors.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_frame_owner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_rgba_material.c"
@@ -8719,6 +8720,7 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
         src/dm2/dm2_v2_gpu_scene.c
         src/dm2/dm2_v2_gpu_creature.c
         src/dm2/dm2_v2_gpu_live_creatures.c
+        src/dm2/dm2_v2_gpu_live_doors.c
         src/dm2/dm2_v2_gpu_frame_owner.c
         src/dm2/dm2_v2_gpu_door_material.c
         src/dm2/dm2_v2_gpu_rgba_material.c
@@ -21332,6 +21334,13 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
             LABELS "dm2;gpu;door;sampled;live-frame;dos;offscreen;real-media;in-memory;skip-safe")
+        add_test(NAME dm2_v2_live_door_batch_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-door-batch-only)
+        set_tests_properties(dm2_v2_live_door_batch_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;gpu;door;batch;live-frame;dos;offscreen;real-media;skip-safe")
         add_test(NAME dm2_v2_live_gpu_wall_sampled_dos_real_media
             COMMAND test_dm2_v1_dos_m11_new_game_real_media
                     --v2-live-wall-sampled-only)

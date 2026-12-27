@@ -1,0 +1,22 @@
+#ifndef FIRESTAFF_DM2_V2_LIVE_DOOR_BATCH_H
+#define FIRESTAFF_DM2_V2_LIVE_DOOR_BATCH_H
+
+#include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v1_runtime.h"
+
+typedef struct DM2_V2_LiveDoorBatch {
+    uint64_t generation;
+    uint32_t plan_hash;
+    unsigned count;
+    DM2_V2_WallMaterialSnapshot *panels[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
+} DM2_V2_LiveDoorBatch;
+
+/* Owns source-display panels in V1 painter order. Failure leaves out empty. */
+int dm2_v2_live_door_batch_capture(const DM2_V1_ViewportM11FrameReceipt *frame,
+    uint8_t scene_colorkey, const uint8_t rgb8[256][3],
+    const uint8_t *viewport, size_t stride, DM2_V2_LiveDoorBatch *out);
+void dm2_v2_live_door_batch_destroy(DM2_V2_LiveDoorBatch *batch);
+int dm2_v2_gpu_draw_door_batch(DM2_V2_GPUFrameOwner *owner,
+    const DM2_V2_LiveDoorBatch *batch);
+
+#endif

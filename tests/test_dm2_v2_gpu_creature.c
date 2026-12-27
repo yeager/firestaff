@@ -81,6 +81,42 @@ static int eligible_check(void)
     return !dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls);
 }
 
+static int overlay_guard_check(void)
+{
+    DM2_V2_LiveScene scene = {0};
+    DM2_V1_ViewportM11FrameReceipt frame = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V2_LiveWallBatch walls = {0};
+    int *counts[] = {
+        &ownership.door_gdat_blits, &ownership.item_gdat_blits,
+        &ownership.projectile_gdat_blits,
+        &ownership.live_missile_picst_gdat_blits,
+        &ownership.source_teleporter_effect_gdat_blits,
+        &ownership.is_outdoor
+    };
+    frame.valid = ownership.valid = 1;
+    frame.frame_generation = walls.frame_generation =
+        scene.creature_blits.generation = 1;
+    if (!dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
+        return 0;
+    for (size_t i = 0; i < sizeof(counts) / sizeof(counts[0]); ++i) {
+        *counts[i] = 1;
+        if (dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
+            return 0;
+        *counts[i] = 0;
+    }
+    ownership.wall_ornament_material_required_mask = 1;
+    if (dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
+        return 0;
+    ownership.wall_ornament_material_required_mask = 0;
+    scene.mesh.unresolved_mask = 1;
+    if (dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls))
+        return 0;
+    scene.mesh.unresolved_mask = 0;
+    scene.doors.count = 1;
+    return !dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls);
+}
+
 static int real_creature_check(SDL_GPUDevice *device, DM2_V2_GPUScene *scene,
     SDL_GPUTexture *color, const void *vs, size_t vs_size,
     const void *fs, size_t fs_size)
@@ -173,7 +209,7 @@ int main(int argc, char **argv)
     const uint8_t *pixels;
     int result = 1;
     if (argc > 2 || (argc == 2 && strcmp(argv[1], "--real-media"))) goto done;
-    if (!vs || !fs || !cube || !eligible_check()) goto done;
+    if (!vs || !fs || !cube || !eligible_check() || !overlay_guard_check()) goto done;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !(device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL))) {
         result = 77;

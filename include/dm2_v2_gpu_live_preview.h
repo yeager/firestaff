@@ -11,7 +11,7 @@ int M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
     DM2_V1_BootProfile *profile,
     const DM2_V1_ViewportM11FrameReceipt *frame,
     const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
-    const uint8_t rgb8[256][3]);
+    const uint8_t rgb8[256][3], const uint8_t *viewport, size_t stride);
 void M11_Render_ClearDm2V2LiveWallCache(void);
 
 #endif
