@@ -1636,6 +1636,8 @@ typedef struct {
     int resolved, pending, injury, hp_before, hp_after, body_before, body_after;
     int sleeping_after, timer_after, pending_after, injury_after, armor_word;
 } DM2_V1_WoundRuntimeTestReceipt;
+/* Destructive fixture: seeds pending wounds and clears the current session. */
+int dm2_v1_runtime_test_new_game_pending_reset(void);
 int dm2_v1_runtime_test_live_wound(int hero_index, int16_t damage,
     uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out);
 int dm2_v1_runtime_test_wound(int16_t damage, uint16_t body_mask,

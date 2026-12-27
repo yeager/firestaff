@@ -70,6 +70,11 @@ int main(void)
     }
     printf("PASS: authentic DOS equipped slot %d wound resolved for %d HP; poison tick applied\n",
            slot, receipt.resolved);
+    if (!dm2_v1_runtime_test_new_game_pending_reset()) {
+        fputs("New-game pending wound reset failed\n", stderr);
+        goto done;
+    }
+    puts("PASS: new game clears previous pending wounds and option bits");
     result = 0;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);

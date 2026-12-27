@@ -17474,6 +17474,22 @@ static int dm2_runtime_build_weather_slot_raw(
  *
  * Source: skproject/SKULLWIN/c_weather.cpp v1e14xx globals. */
 #if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+int dm2_v1_runtime_test_new_game_pending_reset(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    for (int i = 0; i < DM2_MAX_HEROES; ++i) {
+        rt->source_pending_hero_damage[i] = (int16_t)(i + 1);
+        rt->source_pending_hero_injury[i] = 1u;
+    }
+    rt->source_charsheet_option_bits = 0x0fu;
+    dm2_v1_runtime_clear_new_game_party_state();
+    for (int i = 0; i < DM2_MAX_HEROES; ++i)
+        if (rt->source_pending_hero_damage[i] ||
+            rt->source_pending_hero_injury[i]) return 0;
+    return rt->source_charsheet_option_bits == 0 &&
+           !rt->source_party_valid && !rt->session_snapshot_valid;
+}
+
 int dm2_v1_runtime_test_live_wound(int index, int16_t damage,
     uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out)
 {
@@ -31666,11 +31682,16 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
            sizeof(g_dm2_runtime.source_movement));
     g_dm2_runtime.source_movement_valid = 0;
     g_dm2_runtime.source_v1e0976 = 0;
+    g_dm2_runtime.source_charsheet_option_bits = 0;
     g_dm2_runtime.source_sleeping = 0;
     memset(g_dm2_runtime.source_skill_level_up_flash, 0,
            sizeof(g_dm2_runtime.source_skill_level_up_flash));
     memset(&g_dm2_runtime.source_party, 0,
            sizeof(g_dm2_runtime.source_party));
+    /* Pending v1e0bb0 wounds belong to the previous party, just like
+     * their injury masks. GAME_LOAD may subsequently restore new values. */
+    memset(g_dm2_runtime.source_pending_hero_damage, 0,
+           sizeof(g_dm2_runtime.source_pending_hero_damage));
     memset(g_dm2_runtime.source_pending_hero_injury, 0,
            sizeof(g_dm2_runtime.source_pending_hero_injury));
     g_dm2_runtime.source_party_valid = 0;

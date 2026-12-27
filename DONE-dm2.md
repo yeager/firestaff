@@ -1,3 +1,10 @@
+## New-game pending damage reset
+
+The new-dungeon reset clears the previous party's pending v1e0bb0
+damage and character-sheet option bits alongside the injury masks.
+The DOS wound fixture now seeds all four pending slots and verifies
+the reset clears them before another session is loaded.
+
 ## DOS event image color keys
 
 Opcode 7 now passes the signed transparent-color operand to the image
