@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Restore the F31J utility disk prompt on retry and center its Cancel label.
+
 - Show the F31J utility save-disk prompt before the missing-file notice.
 
 - Compact CSB dungeon square lists when the last creature group is removed, preserving later object lookups.

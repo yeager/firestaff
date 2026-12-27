@@ -12032,3 +12032,12 @@ passed and rejects a modified source span. The Tsugaru capture matched
 255,992 of 256,000 RGB pixels, with the remaining eight belonging to the
 cursor at the crop edge. Physical floppy insertion remains unmodeled.
 See [the capture evidence](docs/csb/F31_JAPANESE_DISK_PROMPT.md).
+
+## CSB F31J utility disk prompt retry
+
+Retry now returns to the disk prompt, and the Cancel label is centered
+using its bounded source text length. Tsugaru confirmed the OK, Retry
+and Cancel transitions. Both original-media raster checks passed.
+The missing-file capture matches 255,992/256,000 RGB pixels, with only
+the cursor differing. The integrated M11 handoff test sources compiled,
+but the complete handoff test was not run against a clean build.
