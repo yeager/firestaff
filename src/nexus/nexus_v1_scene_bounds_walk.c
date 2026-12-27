@@ -5,6 +5,43 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    Nexus_V1_ScenePacketOrigin *items;
+    size_t capacity, count;
+} BoundsOrigins;
+
+static uint32_t bounds_long(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+        ((uint32_t)p[2] << 8) | p[3];
+}
+
+static int bounds_submit_node(uint8_t *ram, size_t size, uint32_t scene_node,
+    uint32_t processing_node, unsigned vertices, BoundsOrigins *origins)
+{
+    Nexus_V1_LiveNodeSubmission submission;
+    if (!origins)
+        return nexus_v1_scene_node_submit_staged(ram, size, 1, processing_node,
+            vertices, &submission);
+    if (processing_node < UINT32_C(0x06000000) ||
+        processing_node > UINT32_C(0x060ffff0)) return 0;
+    size_t node = processing_node - UINT32_C(0x06000000);
+    uint32_t count = bounds_long(ram + node), faces = bounds_long(ram + node + 4);
+    if (count > 0x100000u / 12u) return 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        Nexus_V1_LiveFaceSubmission face;
+        if (!nexus_v1_scene_face_submit_staged(ram, size, 1, processing_node, i,
+                vertices, &face)) return 0;
+        if (face.submitted) {
+            if (origins->count >= origins->capacity) return 0;
+            Nexus_V1_ScenePacketOrigin entry = {scene_node, processing_node, i,
+                faces + i * 12u, face.command_address, face.bucket};
+            origins->items[origins->count++] = entry;
+        }
+    }
+    return 1;
+}
+
 int nexus_v1_scene_bounds_title_callback_idle(void *context, uint8_t *ram,
     size_t size, const Nexus_V1_SceneBoundsDispatch *dispatch)
 {
@@ -70,7 +107,7 @@ int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
 
 static int bounds_walk_node(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
-    void *context, int render_faces)
+    void *context, int render_faces, BoundsOrigins *origins)
 {
     Nexus_V1_SceneBoundsTraversal traversal;
     Nexus_V1_SceneBoundsDispatch dispatch;
@@ -92,7 +129,6 @@ static int bounds_walk_node(uint8_t *ram, size_t size, int verified,
         goto done;
     if (render_faces) {
         Nexus_V1_SceneBoundsBatch batch;
-        Nexus_V1_LiveNodeSubmission submission;
         size_t mesh;
         unsigned vertices;
         if (node->mesh_address < UINT32_C(0x06000000) ||
@@ -100,10 +136,9 @@ static int bounds_walk_node(uint8_t *ram, size_t size, int verified,
             !nexus_v1_scene_bounds_register_face_work(staged, size, 1, &batch)) goto done;
         mesh = node->mesh_address - UINT32_C(0x06000000);
         vertices = ((unsigned)staged[mesh + 2] << 8) | staged[mesh + 3];
-        if (!nexus_v1_scene_node_submit_staged(staged, size, 1, batch.direct_node,
-                vertices, &submission) ||
-            !nexus_v1_scene_node_submit_staged(staged, size, 1, batch.callback_node,
-                vertices, &submission)) goto done;
+        if (!bounds_submit_node(staged, size, node->address, batch.direct_node, vertices, origins) ||
+            !bounds_submit_node(staged, size, node->address, batch.callback_node, vertices, origins))
+            goto done;
     }
     if (!nexus_v1_scene_bounds_face_dispatch(staged, size, 1, &traversal, &dispatch) ||
         (dispatch.invoke && (!call || !call(context, staged, size, &dispatch))) ||
@@ -119,19 +154,19 @@ int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
     void *context)
 {
-    return bounds_walk_node(ram, size, verified, node, call, context, 0);
+    return bounds_walk_node(ram, size, verified, node, call, context, 0, NULL);
 }
 
 int nexus_v1_scene_bounds_walk_node_render(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
     void *context)
 {
-    return bounds_walk_node(ram, size, verified, node, call, context, 1);
+    return bounds_walk_node(ram, size, verified, node, call, context, 1, NULL);
 }
 
-int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
+static int bounds_walk_render(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *nodes, size_t count,
-    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed)
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed, BoundsOrigins *origins)
 {
     uint8_t *staged;
     size_t rendered = 0;
@@ -142,7 +177,7 @@ int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
     memcpy(staged, ram, size);
     for (size_t i = 0; i < count; ++i) {
         if (!nodes[i].mesh_address) continue;
-        if (!nexus_v1_scene_bounds_walk_node_render(staged, size, 1, &nodes[i], call, context)) {
+        if (!bounds_walk_node(staged, size, 1, &nodes[i], call, context, 1, origins)) {
             free(staged);
             return 0;
         }
@@ -158,10 +193,17 @@ int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
     return 1;
 }
 
-int nexus_v1_scene_bounds_render_frame(uint8_t *ram, size_t size, int verified,
+int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *nodes, size_t count,
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed)
+{
+    return bounds_walk_render(ram, size, verified, nodes, count, call, context, processed, NULL);
+}
+
+static int bounds_render_frame(uint8_t *ram, size_t size, int verified,
     const uint8_t *dm, size_t dm_size, uint32_t root,
     const int32_t camera_parent[12], const int32_t scene_parent[12],
-    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed)
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed, BoundsOrigins *origins)
 {
     Nexus_V1_SceneTransform *nodes = NULL;
     uint8_t *staged = NULL;
@@ -184,13 +226,42 @@ int nexus_v1_scene_bounds_render_frame(uint8_t *ram, size_t size, int verified,
         count > 4096u || !(nodes = malloc(count * sizeof(*nodes))) ||
         !nexus_v1_scene_node_transforms(staged, size, UINT32_C(0x06000000), root,
             dm, dm_size, scene_parent, nodes, count, &count) ||
-        !nexus_v1_scene_bounds_walk_render(staged, size, 1, nodes, count,
-            call, context, &rendered)) goto done;
+        !bounds_walk_render(staged, size, 1, nodes, count,
+            call, context, &rendered, origins)) goto done;
     memcpy(ram, staged, size);
     *processed = rendered;
     ok = 1;
 done:
     free(nodes);
     free(staged);
+    return ok;
+}
+
+int nexus_v1_scene_bounds_render_frame(uint8_t *ram, size_t size, int verified,
+    const uint8_t *dm, size_t dm_size, uint32_t root,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed)
+{
+    return bounds_render_frame(ram, size, verified, dm, dm_size, root, camera_parent,
+        scene_parent, call, context, processed, NULL);
+}
+
+int nexus_v1_scene_bounds_render_frame_recorded(uint8_t *ram, size_t size, int verified,
+    const uint8_t *dm, size_t dm_size, uint32_t root,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed,
+    Nexus_V1_ScenePacketOrigin *origins, size_t capacity, size_t *origin_count)
+{
+    BoundsOrigins ledger = {NULL, capacity, 0};
+    if (!origins || !origin_count || capacity > 65534u) return 0;
+    ledger.items = malloc((capacity ? capacity : 1u) * sizeof(*origins));
+    if (!ledger.items) return 0;
+    int ok = bounds_render_frame(ram, size, verified, dm, dm_size, root, camera_parent,
+        scene_parent, call, context, processed, &ledger);
+    if (ok) {
+        memcpy(origins, ledger.items, ledger.count * sizeof(*origins));
+        *origin_count = ledger.count;
+    }
+    free(ledger.items);
     return ok;
 }

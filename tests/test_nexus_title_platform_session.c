@@ -75,6 +75,54 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
         fprintf(stderr, "Retail bounds frame setup failed\n");
         goto done;
     }
+    {
+        Nexus_V1_ScenePacketOrigin *origins = malloc(16384u * sizeof(*origins));
+        size_t origin_count = 0, recorded_count = 0, recorded_calls = 0;
+        if (!origins) goto done;
+        memcpy(ordered, scene, 0x100000u);
+        if (nexus_v1_scene_bounds_render_frame_recorded(ordered, 0x100000u, 1, dm,
+                dm_size, 0x06049b10u, parent, parent, observe_bounds_callback,
+                &recorded_calls, &recorded_count, origins, 0, &origin_count) ||
+            memcmp(ordered, scene, 0x100000u) || origin_count || recorded_count ||
+            !nexus_v1_scene_bounds_render_frame_recorded(ordered, 0x100000u, 1, dm,
+                dm_size, 0x06049b10u, parent, parent, observe_bounds_callback,
+                &recorded_calls, &recorded_count, origins, 16384u, &origin_count) ||
+            !origin_count || recorded_count != frame_count || memcmp(ordered, frame, 0x100000u)) {
+            free(origins);
+            fprintf(stderr, "Retail title packet origin recording failed\n");
+            goto done;
+        }
+        {
+            size_t packets = 0;
+            uint32_t *addresses = NULL;
+            if (!nexus_v1_scene_bucket_sequence(ordered, 0x100000u, 1, NULL, 0, &packets) ||
+                packets != origin_count || !(addresses = malloc(packets * sizeof(*addresses))) ||
+                !nexus_v1_scene_bucket_sequence(ordered, 0x100000u, 1, addresses, packets, &packets)) {
+                free(addresses);
+                free(origins);
+                goto done;
+            }
+            for (size_t i = 0; i < packets; ++i) {
+                size_t matches = 0;
+                for (size_t j = 0; j < origin_count; ++j)
+                    matches += addresses[i] == origins[j].command_address;
+                if (matches != 1) {
+                    free(addresses);
+                    free(origins);
+                    goto done;
+                }
+            }
+            free(addresses);
+        }
+        for (size_t i = 0; i < origin_count; ++i) {
+            if (origins[i].face_address < 0x06000000u || origins[i].face_address > 0x060ffff4u ||
+                origins[i].command_address < 0x06000000u || origins[i].command_address > 0x060fffe0u) {
+                free(origins);
+                goto done;
+            }
+        }
+        free(origins);
+    }
     /* A provisional context exercises the graph and packet work. It does
      * not establish the original frame's depth bounds or pixel parity. */
     if (!nexus_v1_scene_context_finalize(scene, 0x100000u, 1)) goto done;

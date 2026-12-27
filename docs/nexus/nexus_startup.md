@@ -6161,3 +6161,15 @@ The physical pool order is preserved and the link words select execution order.
 This is a host replay of the command layout. The hardware transfer mechanism,
 framebuffer scheduling and final list termination remain separate. The focused
 unit test checks placement and rejection without modifying either image.
+
+### Live packet origins
+
+`nexus_v1_scene_bounds_render_frame_recorded` runs the same frame walk while
+recording the scene node, processing node, face index and address, packet address
+and bucket for every submitted face. The ledger is published with the RAM
+image only on success. A capacity failure leaves the image and outputs intact.
+
+The retail title integration test compares the recorded and unrecorded RAM
+images and checks that every packet in the linked bucket sequence has exactly
+one origin. These addresses describe live work RAM. Resolving them to unique
+DGN face and material owners remains a separate verification step.

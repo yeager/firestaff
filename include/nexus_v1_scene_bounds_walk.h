@@ -65,4 +65,19 @@ int nexus_v1_scene_bounds_render_frame(uint8_t *ram, size_t size, int verified,
     const int32_t camera_parent[12], const int32_t scene_parent[12],
     Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed);
 
+typedef struct {
+    uint32_t scene_node, processing_node, face_index, face_address;
+    uint32_t command_address, bucket;
+} Nexus_V1_ScenePacketOrigin;
+
+/* Render the same frame while retaining the source face for each emitted
+ * packet in allocation order. The ledger describes live work-RAM ownership,
+ * and does not establish a DGN asset join. Failure leaves RAM and outputs
+ * unchanged. Capacity bounds the number of submitted faces. */
+int nexus_v1_scene_bounds_render_frame_recorded(uint8_t *ram, size_t size, int verified,
+    const uint8_t *dm, size_t dm_size, uint32_t root,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed,
+    Nexus_V1_ScenePacketOrigin *origins, size_t capacity, size_t *origin_count);
+
 #endif
