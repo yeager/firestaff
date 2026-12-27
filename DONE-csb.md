@@ -13136,3 +13136,14 @@ Invalid and outside hits leave the output unchanged.
 The focused geometry test covers both F31 HUD offsets, boundary pixels,
 4K and 32:9 layouts, projection round trips and malformed inputs. The
 adapter is not yet connected to M11 input or the active wide presenter.
+
+## CSB mixed F31E command routes
+
+The viewport diagnostic can dispatch bounded forward, backward, lateral
+and quarter-turn commands through the runtime queue. A command that fails
+to make the requested change is rejected. Seven mixed-route poses match
+Tsugaru captures after reaching the entrance corridor wall and turning
+toward the adjacent corridor.
+
+The check covers source command effects and native viewport output. It
+does not reproduce input cooldowns, game ticks or dynamic encounters.

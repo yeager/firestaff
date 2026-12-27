@@ -145,6 +145,34 @@ static int parse_coordinate(const char *text, int maximum)
     return text[0] && !*end && value >= 0 && value <= maximum ? (int)value : -1;
 }
 
+/* Dispatch a bounded source command without advancing the game clock.
+ * Reject turns or steps that hand off to another level or do not perform
+ * the requested one-cell/one-quarter-turn change. */
+static int dispatch_probe_command(CSB_V1_RuntimeProfile *runtime, char command)
+{
+    static const int dx[] = {0, 1, 0, -1};
+    static const int dy[] = {-1, 0, 1, 0};
+    int x = runtime->party_x, y = runtime->party_y;
+    int dir = runtime->party_dir, level = runtime->current_level;
+    int code, expected_dir = dir;
+    if (dir < 0 || dir > 3) return 0;
+    switch (command) {
+    case 'F': code = DM1_V1_COMMAND_MOVE_FORWARD; x += dx[dir]; y += dy[dir]; break;
+    case 'B': code = DM1_V1_COMMAND_MOVE_BACKWARD; x -= dx[dir]; y -= dy[dir]; break;
+    case 'l': code = DM1_V1_COMMAND_MOVE_LEFT;
+        x += dx[(dir + 3) & 3]; y += dy[(dir + 3) & 3]; break;
+    case 'r': code = DM1_V1_COMMAND_MOVE_RIGHT;
+        x += dx[(dir + 1) & 3]; y += dy[(dir + 1) & 3]; break;
+    case 'L': code = DM1_V1_COMMAND_TURN_LEFT; expected_dir = (dir + 3) & 3; break;
+    case 'R': code = DM1_V1_COMMAND_TURN_RIGHT; expected_dir = (dir + 1) & 3; break;
+    default: return 0;
+    }
+    return csb_v1_runtime_enqueue_input_command(runtime, code, 267, 133) == 1 &&
+        csb_v1_runtime_process_one_input_command(runtime, 0, 0, 0) == 1 &&
+        runtime->current_level == level && runtime->party_dir == expected_dir &&
+        runtime->party_x == x && runtime->party_y == y;
+}
+
 int main(int argc, char **argv)
 {
     CSB_V1_BootStartupLaunch_PC34 launch = {0};
@@ -161,10 +189,10 @@ int main(int argc, char **argv)
     int vx, vy, result = 1;
     FILE *output = NULL;
     if ((argc != 5 && argc != 6 && argc != 8) ||
-        (argc == 6 && strcmp(argv[3], "--walk-forward")) ||
-        (argc != 6 && !strcmp(argv[3], "--walk-forward")) ||
+        (argc == 6 && strcmp(argv[3], "--walk-forward") && strcmp(argv[3], "--route")) ||
+        (argc != 6 && (!strcmp(argv[3], "--walk-forward") || !strcmp(argv[3], "--route"))) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward OUTPUT [X Y DIR|STEPS]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR|STEPS|FLRBlr]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -178,6 +206,7 @@ int main(int argc, char **argv)
      * dungeon. Only saved games need the additional authenticated handoff. */
     if (strcmp(argv[3], "--new-game") != 0 &&
         strcmp(argv[3], "--walk-forward") != 0 &&
+        strcmp(argv[3], "--route") != 0 &&
         (!csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
          !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
          !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
@@ -185,23 +214,18 @@ int main(int argc, char **argv)
     dungeon = profile->runtime.dungeon_handle;
     if (!dungeon) goto done;
     if (argc == 6) {
-        int steps = parse_coordinate(argv[5], 32);
-        if (strcmp(argv[3], "--walk-forward") || steps < 0) goto done;
-        for (int step = 0; step < steps; ++step) {
-            static const int dx[] = {0, 1, 0, -1};
-            static const int dy[] = {-1, 0, 1, 0};
-            int x = profile->runtime.party_x, y = profile->runtime.party_y;
-            int dir = profile->runtime.party_dir, level = profile->runtime.current_level;
-            if (dir < 0 || dir > 3) goto done;
-            if (csb_v1_runtime_enqueue_input_command(
-                    &profile->runtime, DM1_V1_COMMAND_MOVE_FORWARD, 267, 133) != 1 ||
-                csb_v1_runtime_process_one_input_command(&profile->runtime, 0, 0, 0) != 1 ||
-                profile->runtime.current_level != level || profile->runtime.party_dir != dir ||
-                profile->runtime.party_x != x + dx[dir] ||
-                profile->runtime.party_y != y + dy[dir])
-                goto done;
+        if (!strcmp(argv[3], "--walk-forward")) {
+            int steps = parse_coordinate(argv[5], 32);
+            if (steps < 0) goto done;
+            for (int step = 0; step < steps; ++step)
+                if (!dispatch_probe_command(&profile->runtime, 'F')) goto done;
+        } else {
+            size_t length = strlen(argv[5]);
+            if (!length || length > 32 || strspn(argv[5], "FLRBlr") != length) goto done;
+            for (size_t step = 0; step < length; ++step)
+                if (!dispatch_probe_command(&profile->runtime, argv[5][step])) goto done;
         }
-    } else if (!strcmp(argv[3], "--walk-forward")) goto done;
+    }
     if (argc == 8) {
         int x = parse_coordinate(argv[5], dungeon->level_widths[profile->runtime.current_level] - 1);
         int y = parse_coordinate(argv[6], dungeon->level_heights[profile->runtime.current_level] - 1);
