@@ -10738,18 +10738,50 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
         return 0;
     }
     if (csb_v1_runtime_group_destination_has_party_or_group(
-            profile,
-            target_level,
-            target_x,
-            target_y)) {
-        csb_v1_runtime_schedule_move_group_event(
-            profile,
-            group_thing,
-            target_level,
-            target_x,
-            target_y,
-            record->eventType == DM1_EVENT_MOVE_GROUP_AUDIBLE);
-        return 1;
+            profile, target_level, target_x, target_y)) {
+        int thing_type = -1;
+        int thing_size = 0;
+        uint8_t *group_record = csb_v1_runtime_mutable_thing_record(
+            dungeon, group_thing, &thing_type, &thing_size);
+        int roll = -1;
+        /* ReDMCSB TIMELINE.C F0252:1537-1565 (CHANGE2_07).
+         * Lord Chaos gets one 1/4 chance to try a cardinal neighbor.
+         * The event retains its original coordinates if it must be queued.
+         * PROJEXPL.C F0223 admits corridor, teleporter, pit and door.
+         * Leave unsupported blocked terrain on the existing retry path. */
+        if (group_record && thing_type == THING_TYPE_GROUP &&
+            thing_size >= 16 && group_record[4] == 23 &&
+            profile->csbwin_random_seed_valid) {
+            roll = csb_v1_runtime_main_random_mask(profile, 3);
+            if (roll == 0) {
+                static const int dx[4] = {-1, 1, 0, 0};
+                static const int dy[4] = {0, 0, -1, 1};
+                int direction = csb_v1_runtime_main_random_mask(profile, 3);
+                int x = target_x + dx[direction];
+                int y = target_y + dy[direction];
+                int square = csb_v1_dungeon_get_raw_square(
+                    dungeon, target_level, x, y);
+                int type = square < 0 ? -1 : (square >> 5) & 7;
+                if (dungeon->square_bytes == 1 &&
+                    (type == 1 || type == 2 || type == 4 || type == 5) &&
+                    !csb_v1_runtime_group_destination_is_blocked(
+                        dungeon, target_level, x, y) &&
+                    !csb_v1_runtime_group_destination_has_party_or_group(
+                        profile, target_level, x, y)) {
+                    target_x = x;
+                    target_y = y;
+                } else {
+                    roll = 1;
+                }
+            }
+        }
+        if (roll != 0) {
+            csb_v1_runtime_schedule_move_group_event(
+                profile, group_thing, record->mapIndex, record->mapX,
+                record->mapY,
+                record->eventType == DM1_EVENT_MOVE_GROUP_AUDIBLE);
+            return 1;
+        }
     }
     {
         int thing_type = -1;
@@ -10836,7 +10868,7 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
                 1);
         }
     }
-    return 1;
+    return 2;
 }
 
 int csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
@@ -10849,7 +10881,6 @@ int csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
     CSB_V1_DungeonData *dungeon;
     uint8_t *raw_snapshot = NULL;
     uint16_t group_thing;
-    int destination_busy;
     int status;
 
     if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
@@ -10904,10 +10935,6 @@ int csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
     receipt.raw_dungeon_fnv1a_before = csb_v1_runtime_fnv1a32(
         dungeon->raw_data, (size_t)dungeon->raw_size);
     receipt.timeline_dispatch_count_before = profile->timeline_dispatch_count;
-    destination_busy = csb_v1_runtime_group_destination_has_party_or_group(
-        profile, receipt.move.target_map_index, receipt.move.target_map_x,
-        receipt.move.target_map_y);
-
     status = csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
         profile, record);
     if (status < 0) {
@@ -10923,7 +10950,7 @@ int csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
     }
 
     receipt.valid = 1;
-    receipt.committed = status > 0 && !destination_busy;
+    receipt.committed = status == 2;
     receipt.retry_scheduled = status > 0 && !receipt.committed;
     receipt.group_destroyed_by_consequence = status > 0 &&
         !csb_v1_runtime_find_group_thing_location(

@@ -21950,6 +21950,69 @@ static void test_f0276_object_local_rotation(void)
     }
 }
 
+/* TIMELINE.C F0252:1537-1565 CHANGE2_07 and PROJEXPL.C F0223.
+ * A blocked Lord Chaos may try one adjacent square, using two RNG draws.
+ * A failed attempt reschedules the original event coordinates. */
+static void test_f0252_lord_chaos_adjacent_retry(void)
+{
+    int scenario;
+    for (scenario = 0; scenario < 3; ++scenario) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
+        struct DM1_DispatchRecord_V1 record;
+        uint8_t raw[256];
+        uint32_t expected_seed = 13u * UINT32_C(0xbb40e62d) + 11u;
+        uint32_t second_seed = expected_seed * UINT32_C(0xbb40e62d) + 11u;
+
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        profile.current_level = 1;
+        profile.party_x = 2;
+        profile.party_y = 1;
+        profile.csbwin_random_seed = 13u; /* first draw 0, second draw 2 (north) */
+        raw[128] = scenario == 2 ? 2u : 23u;
+        raw[129] = 0u; /* One live creature in cell 0. */
+        /* C60 owns a detached C04. Reserve empty source-format lists for
+         * both candidate squares, so the existing list writer can link it. */
+        raw[9 + real_format_square_offset(1, 1)] &= (uint8_t)~0x10u;
+        raw[9 + real_format_square_offset(2, 1)] = (1u << 5) | 0x10u;
+        raw[9 + real_format_square_offset(2, 0)] =
+            (uint8_t)((scenario == 1 ? 0u : (1u << 5)) | 0x10u);
+        test_put_le16(raw, 120, THING_ENDOFLIST);
+        test_put_le16(raw, 122, THING_ENDOFLIST);
+        memset(&record, 0, sizeof(record));
+        record.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
+        record.mapIndex = 1;
+        record.mapX = 2;
+        record.mapY = 1;
+        record.cell = 0;
+        record.effect = (4u << 10) >> 8;
+        CHECK(csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
+                  &profile, &record, &receipt),
+              "F0252 accepts the blocked destination transaction");
+        if (scenario == 0) {
+            CHECK(receipt.committed && !receipt.retry_scheduled,
+                  "Lord Chaos commits the open adjacent retry");
+            CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 0) ==
+                      (4u << 10),
+                  "Lord Chaos arrives north of the blocked target");
+        } else {
+            CHECK(!receipt.committed && receipt.retry_scheduled,
+                  "Blocked neighbor or non-Chaos retains the original retry");
+            CHECK(count_queued_event_type(&profile, DM1_EVENT_MOVE_GROUP_SILENT) == 1,
+                  "Exactly one original C60 retry remains");
+            {
+                int index = find_queued_event_type(&profile, DM1_EVENT_MOVE_GROUP_SILENT);
+                CHECK(index >= 0 && profile.timeline_queue.events[index].b_mapX == 2 &&
+                          profile.timeline_queue.events[index].b_mapY == 1,
+                      "C60 retains the original target");
+            }
+        }
+        CHECK(profile.csbwin_random_seed == (scenario == 2 ? 13u : second_seed),
+              "Only Lord Chaos consumes the two source random draws");
+    }
+}
+
 static void test_f0276_group_local_rotation(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -23352,6 +23415,7 @@ int main(int argc, char **argv)
     test_f0274_chest_possession_sensor();
     test_f0276_floor_object_party_occupancy();
     test_f0276_group_floor_object_occupancy();
+    test_f0252_lord_chaos_adjacent_retry();
     test_f0276_group_local_rotation();
     test_f0276_object_local_rotation();
     test_wall_f0272_remote_flags();

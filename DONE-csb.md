@@ -12666,3 +12666,15 @@ Invalid input and mask overflow leave the output unchanged.
 The unit test covers capacity and validation. Each original F31E/J
 test packed 517 wall entries across poses and checked exact masked UV
 preservation. The active renderer still uses its source-framed layout.
+
+## CSB Lord Chaos adjacent move retry
+
+TIMELINE.C F0252:1537–1565 gives Lord Chaos a one-in-four chance
+to try a cardinal neighbor when the requested destination is occupied.
+The bounded runtime uses the seeded source random sequence and retains
+the original event coordinates when the retry is scheduled. Unsupported
+terrain retains the existing retry behavior.
+
+The tick suite covers successful and rejected controlled attempts.
+F31E/J closed-square smoke checks pass, with no natural Chaos encounter
+verified by these tests.
