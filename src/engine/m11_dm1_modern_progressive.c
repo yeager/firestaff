@@ -1144,11 +1144,13 @@ static int progressive_compose(const M11_GameViewState *view,
         indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor,poseKeys);
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
+    unsigned itemMeshes=0;
     if(progressive_source_scope(view,dungeon,map,tiles,NULL))
-        progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
+        itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
                                itemWriters,itemBound);
-    int isolatedItem=itemBound[0] && progressive_single_item();
-    if(creatures || isolatedItem){
+    int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
+        !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
+    if(creatures || allItems){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
@@ -1160,9 +1162,9 @@ static int progressive_compose(const M11_GameViewState *view,
         memcpy(backdrop,owner,sizeof(backdrop));
         for(unsigned y=0;y<SOURCE_H;y++)
             memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
-        if(isolatedItem){
-            if(!M11_GameView_RestoreDm1ModernSingleItemBackground(
-                view,backdrop,indices,sizeof(backdrop)))return 0;
+        if(allItems){
+            if(!M11_GameView_RestoreDm1ModernItemBackground(
+                view,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         }else if(!M11_GameView_RestoreDm1ModernCreatureBackground(
             view,admitted,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         scene.sourceSurfaceOwner=backdrop;

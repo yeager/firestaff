@@ -108142,21 +108142,25 @@ int M11_GameView_CopyDm1ModernProgressiveItemOwners(
     return 1;
 }
 
-int M11_GameView_RestoreDm1ModernSingleItemBackground(
-    const M11_GameViewState *state,uint8_t *owners,uint8_t *indices,size_t capacity)
+int M11_GameView_RestoreDm1ModernItemBackground(
+    const M11_GameViewState *state,uint64_t admittedItems,
+    uint8_t *owners,uint8_t *indices,size_t capacity)
 {
     if(!state || !owners || !indices || capacity<224u*136u ||
        !m11_dm1_modern_general_static_capture(state) ||
        !m11_dm1_modern_static_page_current(state) ||
-       s_m11_dm1_progressive_item_invalid || s_m11_dm1_floor_item_draw_count!=1 ||
+       s_m11_dm1_progressive_item_invalid || !s_m11_dm1_floor_item_draw_count ||
+       s_m11_dm1_floor_item_draw_count>=M11_DM1_FLOOR_ITEM_DRAW_MAX ||
+       admittedItems!=((UINT64_C(1)<<s_m11_dm1_floor_item_draw_count)-1u) ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())
         return 0;
-    /* ReDMCSB DUNVIEW.C F0115:5109. Match the first item's saved
-     * pre-blit samples to its actual final opaque writes. Restoring
-     * the floor here removes the sprite shadow from the light map. */
+    /* ReDMCSB DUNVIEW.C F0115:5109. The first opaque item blocks later
+     * pre-blit captures at that pixel. Its saved floor index also applies
+     * to a later final writer only when the entire stack is admitted. */
     for(size_t i=0;i<224u*136u;i++){
-        if(s_m11_dm1_progressive_item_pixels[i]!=1 ||
-           s_m11_dm1_creature_background_item[i]!=1 ||
+        unsigned first=s_m11_dm1_creature_background_item[i];
+        unsigned last=s_m11_dm1_progressive_item_pixels[i];
+        if(!first || first>last || last>s_m11_dm1_floor_item_draw_count ||
            s_m11_dm1_progressive_creature_pixels[i] ||
            s_m11_dm1_progressive_overlay_pixels[i] ||
            s_m11_dm1_progressive_door_pixels[i] ||

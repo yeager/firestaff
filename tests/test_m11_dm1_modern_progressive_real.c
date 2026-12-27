@@ -524,6 +524,138 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     return 1;
 }
 
+static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int button)
+{
+    M11_GameView_Draw(s,frame,320,200);
+    int result=M11_GameView_HandlePointerButton(s,x,y,button);
+    M11_GameView_HandlePointerButtonRelease(s,x,y,button);
+    return result!=M11_GAME_INPUT_IGNORED;
+}
+
+static int backpack_click(M11_GameViewState *s,uint8_t *frame,int slot)
+{
+    int box=M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(slot),x,y,w,h;
+    return box>=0 && M11_GameView_GetV1InventorySourceSlotBoxZone(box,&x,&y,&w,&h) &&
+           pointer_click(s,frame,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT);
+}
+
+/* Controlled approaches, actual mirror recruitment and F0003 handoffs.
+ * DUNVIEW.C F0115:5109-5113 supplies the hit rectangles. CLIKVIEW.C
+ * F0373:78-130 and F0374:131-188 handle pickup and drop. No inventory
+ * or floor links are staged. */
+static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t base[640*400*4],before[320*200],under[224*136],backdrop[224*136];
+    static uint8_t writers[224*136],images[2][16*18*4];
+    M11_Dm1FloorItemHostPresentationReceipt r[2];
+    const unsigned short ids[]={0xe013,0x2004,0xa027};
+    const int graphics[]={501,579,567},left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
+    uint64_t creatures=0,items=0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1||
+       memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+    struct ChampionState_Compat *champ=&s->world.party.champions[0];
+    for(int n=0;n<3;n++){
+        int map=n==0?4:n==1?3:7,slot=CHAMPION_SLOT_BACKPACK_1+n;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=map;
+        s->world.party.mapX=n==0?8:n==1?2:30;
+        s->world.party.mapY=n==0?3:n==1?18:20;
+        s->world.party.direction=n==2?2:1;
+        uint8_t palette[256][3];
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||
+           s->world.partyMapIndex!=map||s->world.newPartyMapIndex!=-1||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+               M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[map],palette)||
+           M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        unsigned w,h;
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,
+            &creatures,&items)||creatures||items!=(n==2?3u:1u)||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,n==2,&r[0],images[0],
+               sizeof(images[0]),&w,&h)||r[0].sourceThing!=ids[n]||
+           r[0].graphicsId!=graphics[n]||
+           !pointer_click(s,frame,r[0].destinationX+6,r[0].destinationY+11,left)||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=ids[n]||
+           !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
+           champ->inventory[slot]!=THING_NONE||!backpack_click(s,frame,slot)||
+           champ->inventory[slot]!=ids[n]||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
+        int x,y,changed=0;
+        unsigned type,sub;
+        M11_GameView_Draw(s,frame,320,200);
+        if(M11_GameView_Dm1ModernInventoryIcon(s,frame,slot,&x,&y,&type,&sub))return 0;
+        M11_GameView_HandlePointerMove(s,219,140);
+        M11_GameView_Draw(s,frame,320,200);
+        if(!M11_GameView_Dm1ModernInventoryIcon(s,frame,slot,&x,&y,&type,&sub)||
+           type!=THING_TYPE_POTION||dm1_item_sprite_index(type,sub)!=graphics[n]||
+           !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
+        for(int j=4*y;j<4*y+64;j++)for(int i=4*x;i<4*x+64;i++)
+            changed+=memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4)!=0;
+        if(changed<128||!pointer_click(s,frame,112,83,right)||s->inventoryPanelActive)return 0;
+        printf("PC34 G%d pickup to slot %d changed %d samples\n",graphics[n],slot,changed);
+    }
+    /* Leave one red flask on map 7. Drop both long-neck flasks into
+     * the same near cell, above the static floor saved here. */
+    M11_GameView_Draw(s,before,320,200);
+    if(!M11_Dm1ModernProgressiveComposeWithObjects(s,before,rgba,1280*800*4,
+            &creatures,&items)||creatures||items!=1)return 0;
+    /* At (153,135) both keyed sprites write, but neither 3D bottle
+     * covers the floor. Retain its 4x4 color samples for comparison. */
+    uint8_t floor[4][16];
+    for(int j=0;j<4;j++)
+        memcpy(floor[j],rgba+((135*4+j)*1280+153*4)*4,16);
+    for(int n=0;n<2;n++){
+        int slot=CHAMPION_SLOT_BACKPACK_1+n;
+        if(!pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
+           !backpack_click(s,frame,slot)||champ->inventory[slot]!=THING_NONE||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=ids[n]||
+           !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive||
+           !pointer_click(s,frame,120,133,left)||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
+    }
+    M11_GameView_Draw(s,frame,320,200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int previous=presentSuccess;
+#endif
+    if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,
+            &creatures,&items)||creatures||items!=7||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers))||
+       M11_GameView_RestoreDm1ModernItemBackground(s,5,backdrop,under,sizeof(under))||
+       !M11_GameView_RestoreDm1ModernItemBackground(s,items,backdrop,under,sizeof(under)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&presentSuccess!=previous+1)return 0;
+#endif
+    for(int n=0;n<2;n++){
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,1+n,&r[n],images[n],
+             sizeof(images[n]),&w,&h)||w!=16||h!=18||r[n].graphicsId!=graphics[n]||
+           (r[n].sourceThing&0x3fff)!=(ids[n]&0x3fff))return 0;
+    }
+    unsigned overlap=0,shadows=0;
+    int difference=-1;
+    for(int y=0;y<18;y++)for(int x=0;x<16;x++){
+        int px=r[1].destinationX+x,py=r[1].destinationY+y;
+        int u=px-r[0].destinationX,v=py-r[0].destinationY;
+        if(u<0||u>=16||v<0||v>=18||!images[0][(16*v+u)*4+3]||
+           !images[1][(16*y+x)*4+3])continue;
+        int at=(py-33)*224+px;
+        if(writers[at]!=3||backdrop[at]!=2||under[at]!=before[py*320+px])return 0;
+        overlap++;
+        if(x>=12)shadows++;
+        if(px==153 && py==135){
+            difference=0;
+            for(int j=0;j<4;j++)for(int i=0;i<16;i++)
+                difference+=abs(rgba[((py*4+j)*1280+px*4)*4+i]-floor[j][i]);
+        }
+    }
+    printf("PC34 flask overlap %u, shadows %u, 4x4 floor difference %d\n",
+           overlap,shadows,difference);
+    return overlap==56 && shadows==7 && difference>=0 && difference<=48;
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -881,8 +1013,8 @@ int main(void)
         const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,graphic);
         if(!asset||!asset->pixels||asset->width!=16||asset->height!=18)goto done;
         memset(backdrop,0,sizeof(backdrop));memset(under,0,sizeof(under));
-        if(!M11_GameView_RestoreDm1ModernSingleItemBackground(
-            &view,backdrop,under,sizeof(backdrop)))goto done;
+        if(!M11_GameView_RestoreDm1ModernItemBackground(
+            &view,items,backdrop,under,sizeof(backdrop)))goto done;
         unsigned shadow=0,blue=0,grey=0,cap=0;
         for(unsigned i=0;i<224u*136u;i++){
             if(!itemWriters[i] && (backdrop[i]||under[i]))goto done;
@@ -1914,6 +2046,17 @@ int main(void)
              &creatures,&items) || items) goto done;
     }
     if(!inventory_check(&view,indexed,rgba)||!chest_check(&view,indexed,rgba))goto done;
+    /* Start afresh after the controlled inventory tests above. */
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
+        dm1_modern_backend_register_present(present_gpu,&adapter);
+    }
+#endif
+    if(!flask_pickup_check(&view,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);

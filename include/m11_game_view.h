@@ -3877,10 +3877,11 @@ int M11_GameView_CopyDm1ModernProgressiveItemOwners(
  * Other writers clear the entry. Requires the same current source frame. */
 int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
-/* For one admitted floor draw without creatures, restore the bare
- * static pixels behind its opaque writes on packed 224x136 copies. */
-int M11_GameView_RestoreDm1ModernSingleItemBackground(
-    const M11_GameViewState *state,uint8_t *owners,uint8_t *indices,size_t capacity);
+/* When every floor draw is admitted and no creature is present, restore
+ * the original static pixels under the stack on packed 224x136 copies. */
+int M11_GameView_RestoreDm1ModernItemBackground(
+    const M11_GameViewState *state,uint64_t admittedItems,
+    uint8_t *owners,uint8_t *indices,size_t capacity);
 /* Restore captured pre-blit surfaces only beneath admitted final creature
  * writers. A covered item must also be admitted. Both in/out arrays are
  * packed 224x136 working copies. */

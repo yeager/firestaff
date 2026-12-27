@@ -63,11 +63,23 @@ scale. The filled flask has a polished blue body and the empty flask has
 pale grey glass. Both finishes are opaque. No Tripo generation is needed.
 
 The PC34 checks face east on map 4 at (8, 3) for the Ku potion 0xe013
-and on map 3 at (2, 18) for the empty flask 0x2004. For a single item
-without creatures, the compositor uses the static floor indices saved
-before F0115 line 5109 to light the floor under the old sprite and its
-shadow. The original final writer mask and pointer targets stay intact.
-The first chest also shows an empty flask 0x2003 in C544.
+and on map 3 at (2, 18) for the empty flask 0x2004. The first chest
+also shows an empty flask 0x2003 in C544.
+
+For a floor stack without creatures, every visible draw must have an
+admitted model and every draw must remain at least partly visible.
+The compositor restores static indices captured before the first
+opaque F0115 write at each pixel. This removes old shadows from floor
+lighting while retaining the final writer mask and pointer targets.
+A missing model or fully obscured draw disables this restoration.
+
+The PC34 input check recruits TIGGY at her mirror and uses controlled
+map approaches. It clicks G501, G579 and G567 on the floor, opens the
+inventory with the right button and places each item in a backpack slot.
+After two drops at (120, 133) on map 7 the two long-neck flasks share
+56 opaque source pixels, including seven shadow pixels. The check compares
+the saved floor color with the original indexed frame and compares the
+4×4 rendered floor patch at (153, 135) before and after the drops.
 
 ## Green and red flasks
 

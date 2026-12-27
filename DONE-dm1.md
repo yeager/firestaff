@@ -105,6 +105,15 @@ CPU and OpenGL map 12 probes preserved 206 D1 and 374 D2 side-floor
 pixels. The other 26 creature meshes remained unchanged. The gait is
 inferred and the arm tips are thicker than the source silhouette.
 
+## Modern flask pickup and stacked shadows
+
+Recruited TIGGY through her mirror and used normal pointer input to pick up
+G501, G579 and G567 at controlled map approaches. The three backpack slots
+showed the correct meshes once the pointer moved away. Two drops onto the
+same map 7 cell produced 56 overlapping opaque pixels. CPU and OpenGL
+restored the original floor indices for all 56, including seven shadow
+pixels. Restoration requires models for every draw and no creature writes.
+
 ## Modern long-neck flasks
 
 Matched PC34 G501 and G579 to the shared CSB F31 flask profile.
