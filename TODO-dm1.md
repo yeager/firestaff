@@ -1,9 +1,9 @@
-## Normal-resource map8 continuation
+## Normal-resource campaign continuation
 
-The bounded Door97 and scroll checkpoint passes. The later route still
-stops before Door98 when the live group blocks the approach and the party
-cannot pay the planned Vi spell. Resolve the route and finite mana allocation
-with native inputs before claiming map9 or full campaign completion.
+The direct native stair route reaches map9 without collecting the Green Gem.
+Continue from that separate checkpoint and verify a complete campaign using
+ordinary inputs and finite resources. The gem-bearing route remains a
+distinct profile.
 
 ## Modern 3D presentation
 

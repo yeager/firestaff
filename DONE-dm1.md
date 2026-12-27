@@ -1,3 +1,10 @@
+## Normal-resource direct map9 arrival
+
+The original-media direct-stair profile reaches map9 at (12,0,S), tick
+33063, with HP 21/72/4. It uses native rest and a third WUUF-funded Ya.
+The Green Gem is uncollected in this profile. This establishes arrival,
+with the rest of the campaign still open.
+
 ## Modern copper and gold coins
 
 PC34 G503 copper and gold coins reuse the CSB radial body with distinct
