@@ -13161,3 +13161,11 @@ attack changes. The existing wide geometry GPU tests also passed. Separate
 original-atlas tests confirmed distinct floor and ceiling regions for all
 93 quads of each kind. Horizontal tint GPU tests and the local scene mesh
 test passed. These checks do not establish natural live panoramic parity.
+
+## CSB wide SDL composition
+
+The standalone compositor queues a full drawable world texture and three
+source HUD strips. It supports lazy capture and validates renderer geometry
+and source layout. SDL/OpenGL tests matched the CPU compositor pixel for
+pixel at 803x401, 1920x540 and 3840x2160, including capture invalidation
+and producer texture ownership. The game loop does not yet use this path.

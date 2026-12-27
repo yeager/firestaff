@@ -9840,6 +9840,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             SDL3::SDL3 OpenGL::GL m)
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
+        # Standalone CSB wide compositor. No live presenter uses it yet.
+        add_library(firestaff_csb_v22_wide_sdl STATIC EXCLUDE_FROM_ALL
+            src/csb/csb_v22_wide_sdl.c src/csb/csb_v22_wide_hud.c)
+        target_include_directories(firestaff_csb_v22_wide_sdl PUBLIC include)
+        target_link_libraries(firestaff_csb_v22_wide_sdl PUBLIC SDL3::SDL3)
         if(BUILD_TESTING)
             add_executable(test_csb_v22_wall_contact_gl_original
                 tests/test_csb_v22_wall_contact_gl_original.c
@@ -9893,6 +9898,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(test_csb_v22_normal_filter_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_normal_filter_gl COMMAND test_csb_v22_normal_filter_gl)
             set_tests_properties(csb_v22_normal_filter_gl PROPERTIES SKIP_RETURN_CODE 77)
+            add_executable(test_csb_v22_wide_sdl tests/test_csb_v22_wide_sdl.c)
+            target_link_libraries(test_csb_v22_wide_sdl PRIVATE
+                firestaff_csb_v22_wide_sdl OpenGL::GL)
+            add_test(NAME csb_v22_wide_sdl COMMAND test_csb_v22_wide_sdl)
+            add_test(NAME csb_v22_wide_sdl_ultrawide COMMAND test_csb_v22_wide_sdl --wide)
+            add_test(NAME csb_v22_wide_sdl_4k COMMAND test_csb_v22_wide_sdl --4k)
+            set_tests_properties(csb_v22_wide_sdl csb_v22_wide_sdl_ultrawide
+                csb_v22_wide_sdl_4k PROPERTIES SKIP_RETURN_CODE 77)
             # Exercise the SDL compositor without linking the whole game.
             add_executable(test_csb_v22_shared_m11 tests/test_csb_v22_shared_m11.c)
             target_include_directories(test_csb_v22_shared_m11 PRIVATE

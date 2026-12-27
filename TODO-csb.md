@@ -4437,3 +4437,8 @@ hardware. The original-media GPU checks cover sampling and geometry only.
 Extend the opt-in GPU path beyond plain corridors and walls as source-backed
 ornament, effect and object adapters become compositable. Verify natural
 creature encounters and floor/ceiling appearance in the active presenter.
+
+## CSB wide SDL presenter
+
+Connect the standalone compositor after all visible world content is
+supported. Verify live input, capture and presentation on physical displays.
