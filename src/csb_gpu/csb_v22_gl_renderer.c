@@ -143,7 +143,19 @@ static const char scene_fragment_source[] =
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
+    "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
     "const float pi=3.14159265359;\n"
+    /* GGX direct lighting for the bounded, world-space flame sources. */
+    "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
+    "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
+    "vec3 h=normalize(l+v);float nh=max(dot(n,h),0.0),vh=clamp(dot(v,h),0.0,1.0);"
+    "float a=rough*rough,a2=a*a,denom=nh*nh*(a2-1.0)+1.0;"
+    "float d=a2/(pi*denom*denom),k=(rough+1.0)*(rough+1.0)/8.0;"
+    "float g=(nl/(nl*(1.0-k)+k))*(nv/(nv*(1.0-k)+k));"
+    "vec3 f0=mix(vec3(0.04),albedo,metal);"
+    "vec3 f=f0+(vec3(1.0)-f0)*pow(1.0-vh,5.0);"
+    "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);"
+    "return (albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl;}\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
@@ -212,6 +224,14 @@ static const char scene_fragment_source[] =
     "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl*intensity;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
+    /* Smooth finite range avoids a visible boundary as torches move.
+     * The minimum distance bounds the inverse-square singularity. */
+    "for(int i=0;i<torch_light_count;i++){"
+    "vec3 delta=torch_lights[i].xyz-world_pos;float d2=dot(delta,delta);"
+    "if(d2<2.25&&d2>1e-8){float fade=1.0-smoothstep(0.81,2.25,d2);"
+    "float power=torch_lights[i].w*fade/max(d2,0.04);"
+    "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
+    "*vec3(1.0,0.36,0.08)*power;}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*5.0*reflection_blur).rgb;\n"
@@ -1246,7 +1266,9 @@ static int draw_internal(
     int row, i, actor_index;
     int actor_order[CSB_V22_GL_MAX_ACTORS];
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
+    float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     int contact_count = 0;
+    int torch_light_count = 0;
     int keyed = actor_count > 0;
     uint64_t signature = UINT64_C(14695981039346656037);
     float jitter[2] = {0.0f, 0.0f};
@@ -1290,6 +1312,8 @@ static int draw_internal(
             actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
             actor->emissive_bands > 15u || !isfinite(actor->emissive_strength) ||
             actor->emissive_strength < 0 || actor->emissive_strength > 16 ||
+            !isfinite(actor->torch_light_intensity) ||
+            actor->torch_light_intensity < 0 || actor->torch_light_intensity > 4 ||
             (actor->detail_rgba && actor->detail_size < (size_t)actor->width * actor->height * 4u) ||
             !csb_v22_actor_texture_size_valid(actor->width, actor->height) ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
@@ -1297,6 +1321,14 @@ static int draw_internal(
             actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
             !csb_v22_actor_packet_vertices(actor->packet))
             return 0;
+        for (i = 0; i < 3; ++i)
+            if (!isfinite(actor->torch_light_position[i])) return 0;
+        if (actor->torch_light_intensity > 0) {
+            memcpy(&torch_lights[torch_light_count * 4],
+                   actor->torch_light_position, 3 * sizeof(float));
+            torch_lights[torch_light_count * 4 + 3] = actor->torch_light_intensity;
+            ++torch_light_count;
+        }
         for (i = 0; i < actor->packet->vertex_count *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
             if (!isfinite(csb_v22_actor_packet_vertices(actor->packet)[i])) return 0;
@@ -1354,6 +1386,10 @@ static int draw_internal(
                                    sizeof(actor->emissive_bands));
             signature = hash_bytes(signature, &actor->emissive_strength,
                                    sizeof(actor->emissive_strength));
+            signature = hash_bytes(signature, actor->torch_light_position,
+                                   sizeof(actor->torch_light_position));
+            signature = hash_bytes(signature, &actor->torch_light_intensity,
+                                   sizeof(actor->torch_light_intensity));
             signature = hash_bytes(signature, &actor->texture_id, sizeof(actor->texture_id));
             if (!actor->texture_id) {
                 size_t bytes = (size_t)actor->width * actor->height * 4u;
@@ -1485,6 +1521,11 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "emissive_bands"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"), 0);
+    glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
+                torch_light_count);
+    if (torch_light_count)
+        glUniform4fv(glGetUniformLocation(state->scene_program, "torch_lights"),
+                     torch_light_count, torch_lights);
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      11, &state->shared_rects[0][0]);

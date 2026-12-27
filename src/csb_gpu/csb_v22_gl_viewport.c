@@ -165,6 +165,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t leather_sandals_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t leather_sandals_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *torch_template[2];
+    float torch_flame_center[3];
     int torch_vertex_count[2], torch_texture_valid;
     uint64_t torch_texture_id;
     uint8_t torch_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -679,6 +680,7 @@ static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
             state->torch_template[lit] = NULL;
             return 0;
         }
+        if (lit) csb_v22_torch_flame_center(state->torch_flame_center);
     }
     if (!state->torch_texture_valid) {
         if (!csb_v22_torch_textures(palette, state->torch_color,
@@ -701,6 +703,17 @@ static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
     draw->metallic_bands = 0;
     draw->emissive_bands = lit ? 4u : 0u;
     draw->emissive_strength = lit ? 2.5f : 0.0f;
+    if (lit) {
+        const float *flame = state->torch_flame_center;
+        draw->torch_light_position[0] = x + flame[0];
+        draw->torch_light_position[1] = flying ?
+            0.5f + 0.8191520f*flame[1] - 0.5735764f*flame[2] : flame[1];
+        draw->torch_light_position[2] = z + (flying ?
+            0.5735764f*flame[1] + 0.8191520f*flame[2] : flame[2]);
+        /* Modern illumination is an artistic interpretation of the source
+         * lit flag. It never changes the game's light or palette state. */
+        draw->torch_light_intensity = 0.65f;
+    }
     return 1;
 }
 

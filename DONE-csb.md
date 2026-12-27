@@ -11480,3 +11480,20 @@ and clearing it restored the frame exactly. Both injected construction
 failures were rejected cleanly under AddressSanitizer. Flame shape and
 intensity are interpretations. Natural flight and close-up lighting remain
 open for visual review.
+
+## CSB Modern local torch lighting
+
+The source lit flag now also enables a world-space Modern point light
+at the center of the authored flame bounds. The light follows the same
+floor or projectile transform as the torch mesh. It uses bounded
+inverse-square attenuation, a smooth 1.5-unit cutoff and the scene's
+GGX material response. Its warm spectrum and intensity are artistic
+calibration values. The original palette and gameplay lighting are unchanged.
+
+The shared-item and original floor-object tests passed. English and
+Japanese original-media GL sweeps passed on radeonsi and Mesa software
+rendering. A controlled light test changed over 245,000 scene pixels
+outside the actor's unlit footprint; invalid intensity was rejected.
+Toggling the original torch flag changed the viewport and restoring the
+flag restored the frame exactly. The lights have no shadow maps, so
+occlusion through nearby walls and close-up visual calibration remain open.

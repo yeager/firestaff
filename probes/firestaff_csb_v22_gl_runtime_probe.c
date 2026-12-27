@@ -1205,6 +1205,46 @@ int main(int argc, char **argv)
                                  changed_bands);
         }
         if (actor_ok) {
+            CSB_V22_GLRenderer fresh = {0};
+            size_t lit_scene_pixels = 0;
+            couatl_draw.metallic_bands = 0;
+            couatl_draw.emissive_bands = 0;
+            int drawn = csb_v22_gl_renderer_create(
+                &fresh, WIDTH, HEIGHT,
+                material->albedo_rgba, sizeof(material->albedo_rgba),
+                material->detail_rgba, sizeof(material->detail_rgba),
+                environment, CSB_V22_ENV_FLOATS) &&
+                csb_v22_gl_renderer_draw(&fresh, &packet, view_projection,
+                                         second, pixels, WIDTH * 4) &&
+                csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                    &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+            if (drawn) {
+                couatl_draw.torch_light_position[1] = 0.45f;
+                couatl_draw.torch_light_position[2] = -0.8f;
+                couatl_draw.torch_light_intensity = 0.65f;
+                drawn = csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                    &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                for (size_t k = 0; drawn && k < pixels; k += 4)
+                    if (!memcmp(actor_first+k, second+k, 3) &&
+                        memcmp(actor_first+k, actor_second+k, 3)) ++lit_scene_pixels;
+                couatl_draw.torch_light_intensity = NAN;
+                if (csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4))
+                    drawn = 0;
+            }
+            csb_v22_gl_renderer_destroy(&fresh);
+            couatl_draw.torch_light_intensity = 0;
+            memset(couatl_draw.torch_light_position, 0,
+                   sizeof(couatl_draw.torch_light_position));
+            if (!drawn || lit_scene_pixels < 100u) {
+                fprintf(stderr, "local torch light test drawn=%d scene_pixels=%zu\n",
+                        drawn, lit_scene_pixels);
+                actor_ok = 0;
+            }
+            if (actor_ok) printf("CSB V2.2 local torch light: scene_pixels=%zu invalid=rejected\n",
+                                 lit_scene_pixels);
+        }
+        if (actor_ok) {
             couatl_draw.metallic_bands = 0;
             for (step = 0; step < 2; ++step) {
                 CSB_V22_GLRenderer fresh = {0};
@@ -6866,6 +6906,8 @@ int main(int argc, char **argv)
                         lit_changed += memcmp(first+i, second+i, 3u) != 0;
                     expanded[old_size + 3] &= 0x7fu;
                     if (lit_changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_TORCH_LIT_CAPTURE"), second) ||
+                        !write_capture(getenv("FIRESTAFF_CSB_TORCH_UNLIT_CAPTURE"), first) ||
                         !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                             initial_palette, view_projection, second, pixels,
                             WIDTH*4, &viewport_quads) ||

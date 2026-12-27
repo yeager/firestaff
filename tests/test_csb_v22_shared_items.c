@@ -654,6 +654,12 @@ int main(void)
     unsigned torch_bands = 0;
     for (int i = 0; i < n; ++i) torch_bands |= 1u << (unsigned)(front[i*8+3]*4);
     assert(torch_bands == 7u);
+    float flame_center[3];
+    csb_v22_torch_flame_center(flame_center);
+    assert(flame_center[0] > 22.0f*0.9f/82.0f &&
+           flame_center[0] < 32.1f*0.9f/82.0f);
+    assert(fabsf(flame_center[1] - 2.4f*0.9f/82.0f) < 0.0001f);
+    assert(fabsf(flame_center[2]) < 0.0001f);
     assert(!csb_v22_torch_textures(palette, color, detail, 1));
     assert(csb_v22_torch_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_firestaff_build(front, 1, &n));

@@ -53,6 +53,29 @@ int csb_v22_torch_lit_build(float *vertices, size_t capacity, int *vertex_count)
     return torch_build(1, vertices, capacity, vertex_count);
 }
 
+void csb_v22_torch_flame_center(float position[3])
+{
+    float low[3] = {INFINITY, INFINITY, INFINITY};
+    float high[3] = {-INFINITY, -INFINITY, -INFINITY};
+    if (!position) return;
+    for (size_t i = 0; i < sizeof(torch_faces)/sizeof(torch_faces[0]); ++i) {
+        if (torch_faces[i].material != 2) continue;
+        const unsigned short indices[] = {
+            torch_faces[i].a, torch_faces[i].b, torch_faces[i].c
+        };
+        for (int j = 0; j < 3; ++j) {
+            TorchPoint p = torch_points[indices[j]];
+            float coordinates[] = {p.x, p.y, p.z};
+            for (int axis = 0; axis < 3; ++axis) {
+                low[axis] = fminf(low[axis], coordinates[axis]);
+                high[axis] = fmaxf(high[axis], coordinates[axis]);
+            }
+        }
+    }
+    for (int axis = 0; axis < 3; ++axis)
+        position[axis] = (low[axis] + high[axis]) * (0.5f * 0.9f / 82.0f);
+}
+
 int csb_v22_torch_textures(const uint8_t palette[16][3],
     uint8_t *color, uint8_t *detail, size_t capacity)
 {

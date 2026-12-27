@@ -33,6 +33,10 @@ typedef struct CSB_V22_GLActorDraw {
      * Strength is linear HDR radiance relative to the albedo. */
     unsigned emissive_bands;
     float emissive_strength;
+    /* Optional Modern point light in world coordinates. Zero intensity
+     * disables it. The bounded light has a warm spectrum and finite range. */
+    float torch_light_position[3];
+    float torch_light_intensity;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
