@@ -12856,3 +12856,16 @@ The local test covers orientations and split states. F31E/J each compare
 48 controlled states across eight actual off-center door poses with the
 wide mesh and central geometry. Ornaments, buttons and live animation
 interpolation remain outside this adapter.
+
+## CSB Modern wide scene preparation
+
+A reusable caller-owned workspace now prepares the source snapshot, wide
+cells, door-aware mesh, camera-visible packet and Thing candidates from
+the current F31 runtime. It retains all shadow segments. Live groups
+are resolved from the runtime owner where possible. Unresolved groups
+are counted and remain marked for the caller to handle.
+
+F31E/J tests compare the assembled packet with the individual builders
+at 16:9 and 32:9 in four directions. They verify unchanged runtime
+state, controlled live-group resolution and rejection of invalid
+aspects. The workspace is not connected to the active presenter.

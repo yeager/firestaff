@@ -8139,6 +8139,20 @@ if(BUILD_TESTING)
         target_compile_options(test_csb_v22_dynamic_scale PRIVATE -UNDEBUG)
     endif()
     add_test(NAME csb_v22_dynamic_scale COMMAND test_csb_v22_dynamic_scale)
+    add_executable(test_csb_v22_wide_scene tests/test_csb_v22_wide_scene.c)
+    target_link_libraries(test_csb_v22_wide_scene PRIVATE firestaff_csb_v2)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_scene_data_dir CDATA)
+        else()
+            set(_scene_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_scene_original_${_edition}
+            COMMAND test_csb_v22_wide_scene
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_scene_data_dir}/DUNGEON.DAT" ${_edition})
+        set_tests_properties(csb_v22_wide_scene_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_csb_v22_world_pick
         tests/test_csb_v22_world_pick.c src/csb/csb_v22_world_pick.c)
     target_include_directories(test_csb_v22_world_pick PRIVATE include)
