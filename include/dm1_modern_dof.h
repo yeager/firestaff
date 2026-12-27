@@ -52,7 +52,15 @@ static inline float dm1_modern_dof_focus(const Dm1ModernScene *scene,
         if(!isfinite(depth)||!isfinite(side)||depth<0.25f||fabsf(side)>depth*plane||
            !dm1_modern_dof_visible(scene,camera->x,camera->z,dx,dz))continue;
         float score=fabsf(side)/depth+0.015f*depth;
-        if(score<best){best=score;focus=depth;}
+        if(score<best){
+            best=score;focus=depth;
+            /* PC34 cutouts project onto a depth plane whose lower edge can
+             * sit above the world floor. Keep the floor at the visible feet
+             * in focus too, with a bound for distant or truncated sprites. */
+            float bottom=p->y-0.5f*p->height;
+            if(p->sourceCreatureMesh&&p->sprite.rgba8&&isfinite(bottom)&&bottom<0.0f)
+                focus=fmaxf(depth,fminf(2.0f*depth,0.5f*depth/-bottom));
+        }
     }
     return focus;
 }

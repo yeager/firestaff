@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
+
 - Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
 
 - The Wizard Eye in Modern DM1 now shows its iris from every direction.

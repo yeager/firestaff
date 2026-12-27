@@ -1,3 +1,12 @@
+## Modern source-creature focus
+
+Autofocus considers the projected lower edge of a source creature when
+estimating the floor distance beneath its feet. The adjustment is bounded
+to twice the creature's forward distance. The focus unit test covers flat,
+truncated and non-source primitives. Native Mummy CPU and OpenGL captures
+showed less blur on the floor beneath the feet. The CPU reference measured
+a 3.019 to 0.039 pixel blur radius at the sampled floor point.
+
 ## Modern source texture uploads
 
 The OpenGL renderer retains bounded copies of the packed source surface and
