@@ -963,13 +963,19 @@ static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
  }
 }
 
+/* Charlie sheen with a bounded Neubelt visibility term for rough wool. */
+static float wool_sheen(float nl,float nv,float nh){
+ float d=(2.0f+1.0f/0.75f)*powf(fmaxf(0.0001f,1.0f-nh*nh),0.5f/0.75f)/
+         (2.0f*3.14159265f);
+ return 0.12f*d/(4.0f*fmaxf(nl+nv-nl*nv,0.05f));
+}
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],const float receiver[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive,
-                  const uint8_t *floorSlope){
+                  const uint8_t *floorSlope,int wool){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  int stone=!override&&m->albedo.rgba8&&
     ((id==0u&&m->albedo.rgba8==s->proceduralAlbedo[0])||
@@ -1091,10 +1097,13 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float fresnel=f0+(1.0f-f0)*powf(1.0f-vdoth,5.0f);
   float spec=d*g*fresnel/(4.0f*ndotv*ndotl+0.0001f);
   float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*sunlight;
+  if(wool)direct+=base[c]*wool_sheen(ndotl,ndotv,ndoth)*s->lightColor[c]*
+                  s->lightIntensity*ndotl*sunlight;
   float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
       envSpecular[c]*(filteredSpecular?
           f0*environmentBrdf[0]+environmentBrdf[1]:
           fresnel*(1.0f-rough));
+  if(wool)ambient+=envDiffuse[c]*base[c]*0.035f*powf(1.0f-ndotv,3.0f);
   float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
   float pointSpecular=0.0f;
   if(pointFactor>0.0f){
@@ -1108,6 +1117,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float pointSpecularFactor=pointD*pointG*pointF/
       (4.0f*ndotv*pointNl+0.0001f);
   pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
+  if(wool)pointSpecular+=base[c]*wool_sheen(pointNl,ndotv,pointNh)*
+                            s->pointLightColor[c]*pointFactor;
   }
   float ceilingBounce=id==7u?
       base[c]*(s->sourceCeilingLight?1.0f:fmaxf(0.0f,s->sourceCeilingBounce)):0.0f;
@@ -1840,7 +1851,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
    }
    shade(s,p->materialId,normal,view,position,position,u,v,distance,
-         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL);
+         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,robe);
    dm1_modern_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
@@ -1926,7 +1937,7 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
     float centre[3]={p->x,p->y,p->z};
     float position[3]={p->x-forwardZ*localX,p->y+(0.5f-v)*p->height,p->z+forwardX*localX};
     shade(scene,p->materialId,facing,view,centre,position,u,v,distance,
-          pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL);
+          pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL,0);
     dm1_modern_air_shade(scene,camera,position,p->materialId,pointShadow,color);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
@@ -2168,7 +2179,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      override=&wallMaterial;
     }
     shade(s,material,wet?waterNormal:n,view,position,position,u,v,distance,pointShadowValues,
-          ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope);
+          ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope,0);
     if(wet){
      /* Trace the reflected direction against the static dungeon. The GPU
       * mirror pass additionally includes posed geometry. */
@@ -2193,7 +2204,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
       for(int c=0;c<3;c++)refView[c]=-ray[c];
       shade(s,hitMaterial,wallN,refView,hit,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
             fabsf(wallN[1])>0.5f?hitZ:hitY+0.5f,distance+hitDistance,
-            pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL);
+            pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL,0);
       fresnel=0.02f+0.98f*powf(1.0f-limit(dot(view,waterNormal),0,1),5.0f);
       for(int c=0;c<3;c++)color[c]=color[c]*(1-fresnel)+refColor[c]*fresnel;
      }
@@ -2524,7 +2535,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    view[2]=camera->z-position[2];unit(view);
    shade(s,15,normal,view,position,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
-         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL);
+         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL,0);
    dm1_modern_air_shade(s,camera,position,15,pointShadowValues,color);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
