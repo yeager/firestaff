@@ -2494,6 +2494,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernEnvironment atriumEnvironment;
     static Dm1ModernSpecularEnvironment atriumSpecular;
     static int atriumAttempted, atriumReady, atriumSpecularReady;
+    static float cellarPixels[DM1_MODERN_ATRIUM_FLOATS];
+    static Dm1ModernEnvironment cellarEnvironment;
+    static Dm1ModernSpecularEnvironment cellarSpecular;
+    static int cellarAttempted, cellarReady, cellarSpecularReady;
     static char previewPbrManifest[FSP_PATH_MAX];
     static char previewHdriManifest[FSP_PATH_MAX];
     static int previewAttempted, previewLoaded, previousPreviewBound;
@@ -3362,9 +3366,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.primitiveContactShadowStrength = 0.6f;
     /* Subtle tiled normal and roughness detail on volumetric creatures. */
     scene.creatureMeshDetailStrength = 0.8f;
-    /* The built-in synthetic environment is shared by CPU and GPU.
-     * Preview bundles can replace it below. */
-    if (!atriumAttempted) {
+    /* Modern uses a CC0 cellar capture. The older presentation retains its
+     * synthetic environment. Preview bundles can replace either below. */
+    if (view->presentationMode == M12_PRESENTATION_V22_MODERN && !cellarAttempted) {
+        cellarAttempted = 1;
+        cellarReady = dm1_modern_hdri_make_cellar(cellarPixels,
+            DM1_MODERN_ATRIUM_FLOATS, &cellarEnvironment);
+        if (cellarReady)
+            cellarSpecularReady = dm1_modern_specular_environment_build(
+                &cellarSpecular, &cellarEnvironment, scene.environmentColor);
+    } else if (view->presentationMode != M12_PRESENTATION_V22_MODERN && !atriumAttempted) {
         atriumAttempted = 1;
         atriumReady = dm1_modern_hdri_make_atrium(atriumPixels,
             DM1_MODERN_ATRIUM_FLOATS, &atriumEnvironment);
@@ -3372,7 +3383,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             atriumSpecularReady = dm1_modern_specular_environment_build(
                 &atriumSpecular, &atriumEnvironment, scene.environmentColor);
     }
-    if (atriumReady) {
+    if (view->presentationMode == M12_PRESENTATION_V22_MODERN && cellarReady) {
+        scene.environment = cellarEnvironment;
+        if (cellarSpecularReady) scene.specularEnvironment = &cellarSpecular;
+    } else if (view->presentationMode != M12_PRESENTATION_V22_MODERN && atriumReady) {
         scene.environment = atriumEnvironment;
         if (atriumSpecularReady) scene.specularEnvironment = &atriumSpecular;
     }

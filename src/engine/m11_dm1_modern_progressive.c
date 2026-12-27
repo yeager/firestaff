@@ -2386,8 +2386,8 @@ static int progressive_compose(const M11_GameViewState *view,
     if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
         getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
-    static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
-    static Dm1ModernEnvironment atrium;
+    static float cellarPixels[DM1_MODERN_ATRIUM_FLOATS];
+    static Dm1ModernEnvironment cellar;
     static Dm1ModernSpecularEnvironment specular;
     static int environmentAttempted, environmentReady, specularReady;
     Dm1ModernCamera camera = {0};
@@ -2414,14 +2414,14 @@ static int progressive_compose(const M11_GameViewState *view,
     scene.creatureMeshDetailStrength=0.8f;
     if(!environmentAttempted){
         environmentAttempted=1;
-        environmentReady=dm1_modern_hdri_make_atrium(atriumPixels,
-            DM1_MODERN_ATRIUM_FLOATS,&atrium);
+        environmentReady=dm1_modern_hdri_make_cellar(cellarPixels,
+            DM1_MODERN_ATRIUM_FLOATS,&cellar);
         if(environmentReady)
             specularReady=dm1_modern_specular_environment_build(
-                &specular,&atrium,scene.environmentColor);
+                &specular,&cellar,scene.environmentColor);
     }
     if(environmentReady){
-        scene.environment=atrium;
+        scene.environment=cellar;
         if(specularReady)scene.specularEnvironment=&specular;
     }
     for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){

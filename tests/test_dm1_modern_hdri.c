@@ -30,6 +30,18 @@ int main(int argc,char **argv){
    maximumError=fmaxf(maximumError,fabsf(pixels[i]-owner.linearRgb[i]));
   if(maximumError>0.00001f)return 28;
   printf("Built-in atrium versus authored PFM max error %.8f\n",maximumError);
+  if(dm1_modern_hdri_make_cellar(NULL,DM1_MODERN_ATRIUM_FLOATS,&builtin)||
+     dm1_modern_hdri_make_cellar(pixels,DM1_MODERN_ATRIUM_FLOATS-1,&builtin)||
+     !dm1_modern_hdri_make_cellar(pixels,DM1_MODERN_ATRIUM_FLOATS,&builtin))return 29;
+  {
+   float low=100.0f,high=0.0f;
+   for(int i=0;i<DM1_MODERN_ATRIUM_FLOATS;i++){
+    if(!isfinite(pixels[i])||pixels[i]<0.0f||pixels[i]>16.0f)return 30;
+    low=fminf(low,pixels[i]);high=fmaxf(high,pixels[i]);
+   }
+   if(high<1.0f||high-low<0.5f||builtin.width!=128||builtin.height!=64)return 31;
+   printf("Built-in cellar radiance range %.5f to %.5f\n",low,high);
+  }
  }
  /* The admitted image must change the shared CPU scene reflection response. */
  {
