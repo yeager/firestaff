@@ -381,18 +381,26 @@ static inline int dm1_modern_flask_rect(const Dm1ModernScene *s,
     return 1;
 }
 
-/* A side-band item is world geometry without a central sprite or mask.
- * Keep the exception to the PC34 viewport rule confined to the separate
- * lateral target. */
+/* A single reviewed side mesh has no central sprite or mask. Keep
+ * the exception to the PC34 viewport rule on the lateral target. */
+static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernPrimitive *p, int width, int height)
+{
+    if(!scene->worldBoundaryWalls || scene->sourceSurfaceOwner ||
+       scene->primitiveCount!=1 || p->sourceMummyExtrusion || p->sourceCreatureVolume ||
+       p->sprite.rgba8 || p->sourceVisibility.rgba8 ||
+       height<200 || height>800 || height%200 || width!=712*(height/200))return 0;
+    if(p->kind==DM1_MODERN_ITEM)
+        return p->materialId==13 && p->sourceItemMesh && !p->sourceCreatureMesh;
+    return p->kind==DM1_MODERN_CREATURE && p->materialId==6 &&
+        p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureType==10 &&
+        p->sourceCreatureFacing<=3 && p->creatureAttack==0.0f;
+}
+
 static inline int dm1_modern_lateral_item(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, int width, int height)
 {
-    return scene->worldBoundaryWalls && !scene->sourceSurfaceOwner &&
-        scene->primitiveCount==1 && p->kind==DM1_MODERN_ITEM &&
-        p->materialId==13 && p->sourceItemMesh && !p->sourceCreatureMesh &&
-        !p->sourceMummyExtrusion && !p->sourceCreatureVolume &&
-        !p->sprite.rgba8 && !p->sourceVisibility.rgba8 &&
-        height>=200 && height<=800 && height%200==0 && width==712*(height/200);
+    return p->kind==DM1_MODERN_ITEM && dm1_modern_lateral_mesh(scene,p,width,height);
 }
 
 /* Frame velocities and camera jitter are expressed in native output pixels. */

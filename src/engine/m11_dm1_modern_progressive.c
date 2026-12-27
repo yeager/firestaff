@@ -30,11 +30,46 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
        LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
 
+/* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
+ * centred creature. No source sprite exists beyond the PC34 viewport.
+ * Use G0219:1637 (G613, 64x82) at one cell and rest its feet on the
+ * world floor. The side pass has no attack or aspect-shift evidence. */
+static int lateral_mummy(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
+{
+    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
+        view,thing,view->world.party.mapIndex,x,z);
+    const struct DungeonThings_Compat *things=view->world.things;
+    int index=THING_GET_INDEX(thing);
+    if(!active || active->creatureType!=10 || active->aspect[0] ||
+       !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
+       things->groups[index].next!=THING_ENDOFLIST ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow() ||
+       !dm1_modern_creature_import(10))return 0;
+    float dx=x+0.5f-camera->x,dz=z+0.5f-camera->z;
+    float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    if(depth<0.99f)return 0;
+    /* Signed perpendicular distance to the nearer canvas edge ray.
+     * Every phase of the walking mesh fits within a quarter square.
+     * The scene depth buffer clips the outer edge and foreground walls. */
+    float edge=side<0 ? LATERAL_VIEW_CENTER-LATERAL_CENTER_X :
+                        LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
+    if(fabsf(side)*focal-depth*edge<=0.25f*sqrtf(focal*focal+edge*edge))return 0;
+    p->kind=DM1_MODERN_CREATURE;p->materialId=6;
+    p->sourceCreatureMesh=1;p->sourceCreatureType=10;
+    p->sourceCreatureFacing=(uint8_t)(active->groupDirection&3);
+    p->x=p->previousX=x+0.5f;p->z=p->previousZ=z+0.5f;
+    p->width=64.0f/focal;p->height=82.0f/focal;
+    p->y=p->previousY=-0.5f+p->height*0.5f;
+    p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f;
+    return 1;
+}
+
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
  * no F0115 screen rectangles. Use the center of the original quarter
  * square and size the reviewed mesh from its native PC34 graphic at
  * one cell distance. Keep it entirely outside the central canvas. */
-static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
     static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
@@ -55,6 +90,8 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
        fabsf(fx-cosf(heading))>0.00001f || fabsf(fz-sinf(heading))>0.00001f ||
        camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
        fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
+    if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
+        return lateral_mummy(view,camera,thing,x,z,fx,fz,focal,p);
     for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
         if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
                                       &type,&subtype))continue;
@@ -93,14 +130,15 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
     return 0;
 }
 
-/* Walk every side ray. Accept at most one independently reviewed item
+/* Walk every side ray. Accept at most one independently reviewed mesh
  * in an ordinary corridor. All other Things and special terrain block
- * the pass, even if an earlier ray already found a supported item. */
+ * the pass, even if an earlier ray already found a supported mesh. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
-    const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *item)
+    const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
+    const Dm1ModernScene *scene)
 {
     unsigned short found=THING_NONE;
-    int itemX=0,itemZ=0;
+    int meshX=0,meshZ=0,wallMismatch=0;
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -111,7 +149,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     int mapIndex=view->world.party.mapIndex;
     const struct DungeonMapDesc_Compat *map=&d->maps[mapIndex];
     const unsigned char *tiles=d->tiles[mapIndex].squareData;
-    if(!tiles||map->width<1||map->height<1||!isfinite(camera->x)||!isfinite(camera->z)||
+    if(!tiles||map->width>DM1_MODERN_GRID_SIZE||map->height>DM1_MODERN_GRID_SIZE||
+       map->width<1||map->height<1||!isfinite(camera->x)||!isfinite(camera->z)||
        camera->x<0||camera->z<0||camera->x>=map->width||camera->z>=map->height||
        !isfinite(camera->yawRadians)||!isfinite(camera->fieldOfViewRadians)||
        camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
@@ -131,15 +170,16 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(x<0||z<0||x>=map->width||z>=map->height)break;
             unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
             if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
+            if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
                 if(found==THING_NONE){
                     if(element!=DUNGEON_ELEMENT_CORRIDOR ||
-                       !lateral_item(view,camera,thing,x,z,fx,fz,focal,item) ||
+                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh) ||
                        F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
                         return 0;
-                    found=thing;itemX=x;itemZ=z;
-                }else if(found!=thing || itemX!=x || itemZ!=z)return 0;
+                    found=thing;meshX=x;meshZ=z;
+                }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
             }
             if(element==DUNGEON_ELEMENT_WALL)break;
             if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
@@ -147,14 +187,14 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    return 1;
+    return !mesh->sourceCreatureMesh || !wallMismatch;
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
                                      const Dm1ModernCamera *camera)
 {
-    Dm1ModernPrimitive item={0};
-    return lateral_source_visible_at(view,camera,1,&item);
+    Dm1ModernPrimitive mesh={0};
+    return lateral_source_visible_at(view,camera,1,&mesh,NULL);
 }
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
@@ -189,8 +229,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
-    Dm1ModernPrimitive item={0};
-    if(!lateral_source_visible_at(view,camera,scale,&item))return 0;
+    Dm1ModernPrimitive mesh={0};
+    if(!lateral_source_visible_at(view,camera,scale,&mesh,scene))return 0;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
     size_t pixels=(size_t)width*(size_t)height;
     if(pixels>rgbaPixels){
@@ -202,6 +242,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
+    HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
     HASH_FIELD(pointLightPosition);HASH_FIELD(pointLightColor);
@@ -216,11 +257,14 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
     hash=lateral_hash(hash,&scale,sizeof(scale));
-    if(item.sourceItemMesh){
-        hash=lateral_hash(hash,&item.x,sizeof(item.x));
-        hash=lateral_hash(hash,&item.z,sizeof(item.z));
-        hash=lateral_hash(hash,&item.sourceItemType,sizeof(item.sourceItemType));
-        hash=lateral_hash(hash,&item.sourceItemSubtype,sizeof(item.sourceItemSubtype));
+    if(mesh.sourceItemMesh || mesh.sourceCreatureMesh){
+        hash=lateral_hash(hash,&mesh.x,sizeof(mesh.x));
+        hash=lateral_hash(hash,&mesh.z,sizeof(mesh.z));
+        hash=lateral_hash(hash,&mesh.sourceCreatureMesh,sizeof(mesh.sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh.sourceCreatureFacing,sizeof(mesh.sourceCreatureFacing));
+        hash=lateral_hash(hash,&mesh.creaturePhase,sizeof(mesh.creaturePhase));
+        hash=lateral_hash(hash,&mesh.sourceItemType,sizeof(mesh.sourceItemType));
+        hash=lateral_hash(hash,&mesh.sourceItemSubtype,sizeof(mesh.sourceItemSubtype));
     }
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
@@ -237,7 +281,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
             LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
-        if(item.sourceItemMesh && !dm1_modern_scene_add_primitive(&workspace,&item))return 0;
+        int hasMesh=mesh.sourceItemMesh || mesh.sourceCreatureMesh;
+        if(hasMesh && !dm1_modern_scene_add_primitive(&workspace,&mesh))return 0;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
@@ -255,7 +300,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
             /* Tonemapping also visits the unused center. Initialize its HDR
              * samples before rendering only the side columns. */
             memset(hdr,0,pixels*3u*sizeof(float));
-            int rendered=item.sourceItemMesh?
+            int rendered=hasMesh?
                 dm1_modern_scene_render(&workspace,&wide,&frame):
                 dm1_modern_scene_render_lateral_at(scene,&side,&frame,
                     LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);

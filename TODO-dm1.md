@@ -11,6 +11,12 @@ Verify partial occlusion in D3R, nonzero positional aspect offsets and
 other groups sharing the frame. The map 8 tests cover a fully hidden
 right lane at (4,10,N) and an unobstructed pair at (7,16,N).
 
+## Modern 32:9 side creatures
+
+Verify a left-side Mummy approach and attack poses. Check additional
+species and multiple Things against native movement and wall depth.
+The current single-Mummy check covers a right-side corner on map 1.
+
 ## Normal-resource campaign continuation
 
 The direct native stair route reaches map9 without collecting the Green Gem.

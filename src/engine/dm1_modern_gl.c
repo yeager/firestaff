@@ -1505,7 +1505,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
       scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
-     !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
+     !dm1_modern_lateral_mesh(scene,&scene->primitives[i],state->width,state->height))return 0;
  /* Keep the upload scratch tile off small application stacks. */
  surface=(uint8_t *)malloc(SIDE*SIDE*4);
  if(!surface)return 0;
@@ -1989,7 +1989,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  float scale;
  int ok=0;
- if(!dm1_modern_lateral_item(scene,p,state->width,state->height) &&
+ if(!dm1_modern_lateral_mesh(scene,p,state->width,state->height) &&
     (!p->sprite.rgba8||
     (p->sourceVisibility.rgba8&&
      (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
@@ -2752,7 +2752,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
       scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
-     !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
+     !dm1_modern_lateral_mesh(scene,&scene->primitives[i],state->width,state->height))return 0;
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
  if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance||

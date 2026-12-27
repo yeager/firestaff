@@ -1475,7 +1475,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  CreatureCpuVertex *vertices=NULL;
  float scale;
  int result=0,sourceScale=source_pixel_scale(frame);
- if(!dm1_modern_lateral_item(scene,p,frame->width,frame->height) &&
+ if(!dm1_modern_lateral_mesh(scene,p,frame->width,frame->height) &&
     (!sourceScale||!p->sprite.rgba8||
     (p->sourceVisibility.rgba8&&
      (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
@@ -2440,7 +2440,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  if(!isfinite(wide.fieldOfViewRadians)||wide.fieldOfViewRadians>=3.0f)return 0;
  /* The PC34 pages and primitive masks are screen-space data for the
   * central source view. They cannot establish visibility in lateral rays.
-  * A caller may bind an independently verified item after this reset. */
+  * A caller may bind one independently verified mesh after this reset. */
  *workspace=*scene;
  workspace->worldBoundaryWalls=1;
  workspace->sourceSurfaceOwner=NULL;

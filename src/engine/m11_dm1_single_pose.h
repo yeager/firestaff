@@ -9,7 +9,7 @@
 
 /* ReDMCSB DUNGEON.C F0147:1303-1310 uses ACTIVE_GROUP directions
  * on the party map. DUNVIEW.C F0115:5222,5242-5244,5299,5321-5344
- * selects the individual direction and aspect. A centred single Oitu or Vexirk
+ * selects the individual direction and aspect. A centred single creature
  * has member zero. Require a unique live owner and the matching packed
  * direction, including on the tick a turn precedes the GROUP mirror. */
 static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
@@ -21,7 +21,8 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
     int group=THING_GET_INDEX(groupThing);
     if(THING_GET_TYPE(groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
        group>=things->groupCount ||
-       (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14) ||
+       (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14 &&
+        things->groups[group].creatureType!=10) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
        state->world.creatureAICount<1 ||

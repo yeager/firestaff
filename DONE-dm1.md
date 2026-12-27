@@ -10,6 +10,14 @@ rear sprite samples. Opening door 132 let the pair walk into D3R.
 Each robe retained all 203 indexed samples in darkness and after Tiggy
 cast Um Ful. Six views of two single Vexirks also passed.
 
+## Modern 32:9 side Mummy
+
+The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-regression)
+verified one live walking Mummy with CPU and OpenGL. The wall hid every
+sample on updates 2 and 20. The mesh returned on update 52, and the
+central canvas and HUD stayed byte-identical. Cache reuse, changing walk
+phase, stale records and forced CPU fallback passed.
+
 ## Modern GL temporal resolve
 
 [Fixed-scale PC34 checks](docs/dm1/modern_display_scaling.md#fixed-scale-temporal-resolve-on-radeonsi)
