@@ -1872,9 +1872,10 @@ static int draw_internal(
         !packet || !packet->vertices || packet->vertex_count < 1 ||
         packet->vertex_count > packet->max_vertices || packet->wall_count < 0 ||
         packet->wall_count > packet->max_walls || (packet->wall_count && !packet->walls) ||
-        !view_projection || !output_rgba ||
-        output_stride < state->width * 4 ||
-        output_size < (size_t)output_stride * state->height ||
+        !view_projection ||
+        (!state->shared_output && (!output_rgba ||
+         output_stride < state->width * 4 ||
+         output_size < (size_t)output_stride * state->height)) ||
         actor_count < 0 || actor_count > CSB_V22_GL_MAX_ACTORS ||
         (actor_count && !actors)) return 0;
     /* The display pass writes top-down pixels into GL's bottom-up readback
@@ -2658,6 +2659,25 @@ int csb_v22_gl_renderer_draw_wide_with_actors(
     };
     return draw_internal(renderer, &submission, actors, actor_count,
                          projection, rgba, size, stride);
+}
+
+unsigned int csb_v22_gl_renderer_draw_wide_shared(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float projection[16])
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    int previous_shared, drawn;
+    if (!state || !packet) return 0;
+    /* Use the same display target and scene pass as the CPU-output API.
+     * Shared output skips glReadPixels and needs no staging allocation.
+     * Restore the caller's persistent output policy even on rejection. */
+    previous_shared = state->shared_output;
+    state->shared_output = 1;
+    drawn = csb_v22_gl_renderer_draw_wide_with_actors(
+        renderer, packet, actors, actor_count, projection, NULL, 0, 0);
+    state->shared_output = previous_shared;
+    return drawn ? state->display_color : 0;
 }
 
 int csb_v22_gl_renderer_draw_wide(

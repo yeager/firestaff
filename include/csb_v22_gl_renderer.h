@@ -237,6 +237,18 @@ int csb_v22_gl_renderer_draw_wide_with_actors(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
 
+/* Draw the same wide scene directly into the renderer's display texture.
+ * The renderer must have been created at the full drawable extent and
+ * projection must match that extent. Returns a borrowed RGBA8 GL_TEXTURE_2D
+ * in SDL display orientation, or zero on failure. No CPU readback occurs.
+ * The texture remains owned by the renderer until destruction. The caller
+ * owns context sharing and GPU synchronization before consuming or reusing
+ * it. This call leaves the persistent shared-output setting unchanged. */
+unsigned int csb_v22_gl_renderer_draw_wide_shared(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float projection[16]);
+
 /* Number of actor aspect uploads after creation; repeated source images use
  * the renderer's bounded, exact-byte GPU texture cache. */
 uint64_t csb_v22_gl_renderer_actor_upload_count(

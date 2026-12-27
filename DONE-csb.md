@@ -13208,3 +13208,11 @@ per-cell pile cycle. Controlled F31E/J GPU tests show a potion on a source
 cell and a non-potion object in an extra lateral cell. Standalone potion
 placement tests cover extra lanes. An extra-lane potion was occluded in
 the attempted GPU fixture, so visible extra-lane potion parity remains open.
+
+## CSB wide shared GPU texture
+
+The wide renderer can now return its borrowed display texture without
+readback, restoring the previous output policy afterward. Synthetic and
+original F31E/J GPU tests matched the CPU readback byte for byte at 640x180
+and checked invalid input. Context sharing and synchronization remain caller
+responsibilities. The gameplay presenter is still disconnected.
