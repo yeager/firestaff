@@ -11,6 +11,8 @@
 #include "csb_v22_wide_floor_footprints.h"
 #include "csb_v22_floor_ornament_world.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v22_inscription_world.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -55,6 +57,8 @@
 #include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v22_inscription_world.h"
+#include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -149,6 +153,11 @@ typedef struct CSB_V22_GLViewportState {
     const uint8_t *wall_graphics;
     size_t wall_graphics_size;
     uint8_t wall_palette[16][3];
+    CSB_V22_InscriptionWorld inscription_world;
+    uint8_t inscription_font[65536];
+    size_t inscription_font_size;
+    int inscription_font_width, inscription_plaque_width, inscription_font_variant;
+
     const uint8_t *floor_graphics;
     size_t floor_graphics_size;
     uint8_t floor_palette[16][3];
@@ -4360,6 +4369,7 @@ static int prepare_wide_wall_decals(
         state->wall_graphics_size != graphics_size ||
         memcmp(state->wall_palette, palette, sizeof(state->wall_palette))) {
         memset(state->wall_graphic, 0, sizeof(state->wall_graphic));
+        state->inscription_font_variant = 0;
         state->wall_graphics = graphics;
         state->wall_graphics_size = graphics_size;
         memcpy(state->wall_palette, palette, sizeof(state->wall_palette));
@@ -4387,7 +4397,88 @@ static int prepare_wide_wall_decals(
             if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
             ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
                 (void *)runtime, cell->map_x, cell->map_y, slot, NULL);
-            if (ordinal < 0) return -1;
+            if (ordinal < 0) {
+                /* F0107 renders readable text only on D1C's front face.
+                 * Side plaques and Japanese glyphs requiring an external
+                 * EGB provider remain on the native fallback. */
+                CSB_V1_FmtownsItemDecodeReceipt font_receipt;
+                CSB_V22_InscriptionWorld *inscription = &state->inscription_world;
+                CSB_V22_WallOrnamentWorld *world;
+                int width, height;
+                if (slot != DM1_V1_VIEW_WALL_D1C_FRONT_PC34 ||
+                    face != CSB_V22_WALL_ORNAMENT_FRONT || cell->depth != 1 ||
+                    runtime != &profile->runtime ||
+                    count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics) return -1;
+                if (state->inscription_font_variant != (int)profile->variant_id) {
+                    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                                258, state->inscription_font, sizeof(state->inscription_font),
+                                &font_receipt) || font_receipt.height != 8) return -1;
+                        state->inscription_font_width = font_receipt.width;
+                        state->inscription_font_size = (size_t)font_receipt.width * 8u;
+                        state->inscription_plaque_width = 0;
+                    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                                260, indices, sizeof(indices), &font_receipt)) return -1;
+                        state->inscription_plaque_width = font_receipt.width;
+                        if (!csb_v1_fmtowns_graphics_copy_raw_item(graphics, graphics_size,
+                                695, state->inscription_font, sizeof(state->inscription_font),
+                                &font_receipt) || !font_receipt.valid ||
+                            font_receipt.stream_byte_count != 768u) return -1;
+                        state->inscription_font_size = 768u;
+                        state->inscription_font_width = 0;
+                    } else return -1;
+                    state->inscription_font_variant = (int)profile->variant_id;
+                }
+                if (!csb_v22_inscription_world_build(profile, cell,
+                        state->inscription_font, state->inscription_font_size,
+                        state->inscription_font_width, state->inscription_plaque_width,
+                        NULL, NULL, inscription)) return -1;
+                width = inscription->right - inscription->left;
+                height = inscription->bottom - inscription->top;
+                if (width <= 0 || height <= 0 ||
+                    (size_t)width * height > CSB_V22_FLOOR_DECAL_PIXELS) return -1;
+                if (!state->wall_rgba[count])
+                    state->wall_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                if (!state->wall_rgba[count]) return -1;
+                state->wall_graphic[count] = 0;
+                for (int py = 0; py < height; ++py) for (int px = 0; px < width; ++px) {
+                    unsigned index = inscription->pixels[
+                        (inscription->top + py) * 224 + inscription->left + px];
+                    uint8_t *rgba = state->wall_rgba[count] + ((size_t)py * width + px) * 4u;
+                    if (index == CSB_V22_INSCRIPTION_CLEAR) {
+                        memset(rgba, 0, 4);
+                        continue;
+                    }
+                    if (index >= 16) return -1;
+                    for (int c = 0; c < 3; ++c) {
+                        if (palette[index][c] > 63) return -1;
+                        rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                    }
+                    rgba[3] = 255;
+                }
+                world = &state->wall_world[count];
+                memset(world, 0, sizeof(*world));
+                world->source_slot = slot;
+                world->width = width; world->height = height;
+                world->normal[2] = 1.0f;
+                for (int corner = 0; corner < 4; ++corner) {
+                    memcpy(world->position[corner], inscription->position[corner],
+                           sizeof(world->position[corner]));
+                    world->q[corner] = inscription->q[corner];
+                    world->uv[corner][0] = (float)(corner == 1 || corner == 2);
+                    world->uv[corner][1] = (float)(corner >= 2);
+                }
+                if (!csb_v22_wall_ornament_clip(world, cell, face,
+                        &state->wall_clips[count])) return -1;
+                if (!state->wall_clips[count].count) continue;
+                draws[count].world = world;
+                draws[count].rgba = state->wall_rgba[count];
+                draws[count].rgba_size = (size_t)width * height * 4u;
+                draws[count].width = width; draws[count].height = height;
+                ++count;
+                continue;
+            }
             if (!ordinal) continue;
             global = ordinal - 1;
             if (global < 4 || global == 35 || global >= 60) return -1;

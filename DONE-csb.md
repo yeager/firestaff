@@ -13498,3 +13498,15 @@ imaginary open pits, three teleporter states and open fake walls. They
 check CPU/shared equality and reject closed fake walls in the floor pass.
 The previous admission rejected even a closed pit. Natural overlaps and
 live panoramic presentation remain open.
+
+## CSB Modern front-wall inscriptions
+
+The experimental wide wall pass now renders source-selected D1C front text
+from the F31 font and C696 placement. It clips the projected text to the
+physical face. Unsupported Japanese glyphs and side plaques retain fallback.
+
+Controlled original-media F31E/J GL tests passed with 323 and 282 changed
+pixels respectively. CPU and shared output matched. The test injects a text
+Thing into a source dungeon and checks separate-runtime rejection. Native
+Japanese EGB glyph provision, unreadable plaques and natural encounters
+remain open.
