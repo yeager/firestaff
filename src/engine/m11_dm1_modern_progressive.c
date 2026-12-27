@@ -305,6 +305,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawCount() ||
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
+    int wallOrnamentsVerified=0;
     for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
         int vx=x-view->world.party.mapX,vy=y-view->world.party.mapY;
         int forward=vx*dx[direction]+vy*dy[direction];
@@ -353,13 +354,17 @@ static int progressive_source_scope(const M11_GameViewState *view,
                        index>=(unsigned)things->sensorCount ||
                        things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
                        !things->sensors[index].ornamentOrdinal ||
-                       things->sensors[index].ornamentOrdinal>map->wallOrnamentCount ||
-                       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
-                           view,ornaments,sizeof(ornaments),&count) ||
-                       !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owners,sizeof(owners)))
+                       things->sensors[index].ornamentOrdinal>map->wallOrnamentCount)
                         return 0;
-                    for(unsigned i=0;i<224u*136u;i++)
-                        if(ornaments[4u*i+3u] && owners[i])return 0;
+                    if(!wallOrnamentsVerified){
+                        if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                               view,ornaments,sizeof(ornaments),&count) ||
+                           !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owners,sizeof(owners)))
+                            return 0;
+                        for(unsigned i=0;i<224u*136u;i++)
+                            if(ornaments[4u*i+3u] && owners[i])return 0;
+                        wallOrnamentsVerified=1;
+                    }
                     thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
                     continue;
                 }
