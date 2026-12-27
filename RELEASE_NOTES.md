@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
+  drawing for split and lifting panels.
+
 - Launch source-bound Modern directly for authenticated PC34 English graphics;
   retain reviewed-pack admission for other editions.
 - Add source-bound braided rope and compass models to Modern DM1.

@@ -53,3 +53,52 @@ int dm2_v2_scene_door_panel_pose(const DM2_V2_SceneDoor *door,
     out->height = 1.0f;
     return 1;
 }
+
+int dm2_v2_scene_door_leaf_poses(const DM2_V2_SceneDoor *door,
+    DM2_V2_SceneDoorLeaves *out)
+{
+    float open, visible;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!door || !out || !door->record_source_bound ||
+        !door->gfx_source_bound || door->right < -1 || door->right > 1 ||
+        door->forward < 0 || door->forward > 3 || door->opening_dir > 1u ||
+        door->state > 5u ||
+        door->open_pct != dm2_v1_creature_door_open_pct_from_state(door->state))
+        return 0;
+    if (door->state == 0u || door->state == 5u) return 1;
+    if (!door->panel_image_source_bound) return 0;
+
+    /* DRAW_DOOR splits state 1..3 into right and left image halves when
+     * DoorOpeningDir is zero. The other direction uses a vertical crop.
+     * These unit-cell dimensions are a presentation convention. The source
+     * RAW4 rectangles remain the authority for indexed display projection. */
+    open = (float)door->open_pct / 100.0f;
+    visible = 1.0f - open;
+    if (door->opening_dir == 0u && door->state < 4u) {
+        out->count = 2;
+        for (unsigned i = 0; i < 2; ++i) {
+            DM2_V2_SceneDoorLeaf *leaf = &out->leaves[i];
+            leaf->center[0] = (float)door->right +
+                (i ? 1.0f : -1.0f) * (1.0f + open) * 0.25f;
+            leaf->center[2] = (float)door->forward;
+            leaf->width = visible * 0.5f;
+            leaf->height = 1.0f;
+            leaf->uv[0] = i ? 0.5f : open * 0.5f;
+            leaf->uv[1] = 0.0f;
+            leaf->uv[2] = i ? 1.0f - open * 0.5f : 0.5f;
+            leaf->uv[3] = 1.0f;
+        }
+    } else {
+        DM2_V2_SceneDoorLeaf *leaf = &out->leaves[0];
+        out->count = 1;
+        leaf->center[0] = (float)door->right;
+        leaf->center[1] = -open * 0.5f;
+        leaf->center[2] = (float)door->forward;
+        leaf->width = 1.0f;
+        leaf->height = visible;
+        leaf->uv[0] = 0.0f;
+        leaf->uv[1] = open;
+        leaf->uv[2] = leaf->uv[3] = 1.0f;
+    }
+    return 1;
+}

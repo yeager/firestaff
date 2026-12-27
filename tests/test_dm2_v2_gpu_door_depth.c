@@ -48,8 +48,8 @@ int main(void)
     };
     uint8_t source_pixels[4] = {2, 1, 1, 1};
     uint8_t rgb8[256][3] = {{0}};
-    uint8_t center_samples[3][4] = {{0}}, corner_samples[3][4] = {{0}};
-    uint8_t keyed_samples[3][4] = {{0}};
+    uint8_t center_samples[7][4] = {{0}}, corner_samples[7][4] = {{0}};
+    uint8_t keyed_samples[7][4] = {{0}}, lower_samples[7][4] = {{0}};
     DM2_V1_GdatDoorOverlayM11Command source = {0};
     DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
     DM2_V2_GPUScene scene = {0};
@@ -160,7 +160,7 @@ int main(void)
         invalid.forward = 4;
         if (dm2_v2_scene_door_panel_pose(&invalid, &pose)) goto done;
     }
-    for (int case_index = 0; case_index < 3; ++case_index) {
+    for (int case_index = 0; case_index < 7; ++case_index) {
         SDL_GPUCommandBuffer *commands = SDL_AcquireGPUCommandBuffer(device);
         SDL_GPUCopyPass *pass = NULL;
         SDL_GPUFence *fence = NULL;
@@ -168,7 +168,7 @@ int main(void)
         SDL_GPUTextureTransferInfo destination = {0};
         const uint8_t *mapped;
         int submitted = 0;
-        door.forward = case_index == 1 ? 2 : 0;
+        door.forward = (case_index == 1 || case_index == 5) ? 2 : 0;
         if (case_index == 1 && commands) {
             uint8_t variant_rgba[16];
             DM2_V2_DoorMaterialSnapshot variant = *snapshot;
@@ -204,9 +204,23 @@ int main(void)
         if (!commands || !dm2_v2_scene_door_panel_pose(&door, &pose) ||
             !dm2_v2_gpu_scene_draw_mesh(&scene, commands,
                 color, &frame, &mesh)) goto case_fail;
-        if (case_index && !dm2_v2_gpu_door_panel_draw(&panel, commands,
+        if ((case_index == 1 || case_index == 2) &&
+            !dm2_v2_gpu_door_panel_draw(&panel, commands,
                 color, scene.depth, material, snapshot, matrix, pose.center,
                 pose.width, pose.height, SDL_GPU_LOADOP_LOAD)) goto case_fail;
+        if (case_index >= 3) {
+            DM2_V2_SceneDoorLeaves leaves;
+            door.state = case_index >= 5 ? 4u : 2u;
+            door.open_pct = case_index >= 5 ? 0u : 50u;
+            door.opening_dir = (uint8_t)(case_index == 4);
+            if (!dm2_v2_scene_door_leaf_poses(&door, &leaves)) goto case_fail;
+            for (unsigned i = 0; i < leaves.count; ++i)
+                if (!dm2_v2_gpu_door_leaf_draw(&panel, commands, color,
+                        scene.depth, material, snapshot, matrix,
+                        &leaves.leaves[i])) goto case_fail;
+            door.state = 4u;
+            door.open_pct = 0u;
+        }
         pass = SDL_BeginGPUCopyPass(commands);
         if (!pass) goto case_fail;
         region.texture = color;
@@ -229,6 +243,7 @@ int main(void)
                4);
         memcpy(corner_samples[case_index], mapped + (20 * W + 44) * 4, 4);
         memcpy(keyed_samples[case_index], mapped + (28 * W + 28) * 4, 4);
+        memcpy(lower_samples[case_index], mapped + (40 * W + 32) * 4, 4);
         SDL_UnmapGPUTransferBuffer(device, download);
         SDL_ReleaseGPUFence(device, fence);
         continue;
@@ -244,7 +259,14 @@ case_fail:
         memcmp(corner_samples[0], corner_samples[1], 3) == 0 ||
         memcmp(center_samples[0], center_samples[2], 3) == 0 ||
         memcmp(keyed_samples[0], keyed_samples[1], 3) != 0 ||
-        memcmp(keyed_samples[0], keyed_samples[2], 3) != 0) {
+        memcmp(keyed_samples[0], keyed_samples[2], 3) != 0 ||
+        memcmp(center_samples[0], center_samples[3], 3) != 0 ||
+        memcmp(corner_samples[0], corner_samples[3], 3) == 0 ||
+        memcmp(corner_samples[0], corner_samples[4], 3) != 0 ||
+        memcmp(lower_samples[0], lower_samples[4], 3) == 0 ||
+        memcmp(center_samples[0], center_samples[5], 3) != 0 ||
+        memcmp(center_samples[2], center_samples[6], 3) != 0 ||
+        memcmp(keyed_samples[2], keyed_samples[6], 3) != 0) {
         fprintf(stderr, "FAIL: depth samples base=%u,%u,%u behind=%u,%u,%u "
             "front=%u,%u,%u corner=%u,%u,%u\n",
             center_samples[0][0], center_samples[0][1], center_samples[0][2],

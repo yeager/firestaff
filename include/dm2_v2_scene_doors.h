@@ -57,6 +57,25 @@ typedef struct DM2_V2_SceneDoorPanelPose {
 int dm2_v2_scene_door_panel_pose(const DM2_V2_SceneDoor *door,
     DM2_V2_SceneDoorPanelPose *out);
 
+/* Provisional unit-cell leaves clipped to the doorway. UVs refer to the
+ * complete closed panel, in top-left image coordinates. */
+typedef struct DM2_V2_SceneDoorLeaf {
+    float center[3];
+    float width, height;
+    float uv[4]; /* left, top, right, bottom */
+} DM2_V2_SceneDoorLeaf;
+
+typedef struct DM2_V2_SceneDoorLeaves {
+    unsigned count;
+    DM2_V2_SceneDoorLeaf leaves[2];
+} DM2_V2_SceneDoorLeaves;
+
+/* Source direction 0 splits horizontally, 1 lifts vertically. The source
+ * states advance in quarters. Open and destroyed doors have no leaves.
+ * Returns zero when the source identity or state is unresolved. */
+int dm2_v2_scene_door_leaf_poses(const DM2_V2_SceneDoor *door,
+    DM2_V2_SceneDoorLeaves *out);
+
 /* Only source type-4 cells with live states 0..5 become door receipts.
  * This does not resolve door geometry, assets, controls, or record overlays. */
 int dm2_v2_scene_capture_doors(const DM2_V2_SceneCells *cells,

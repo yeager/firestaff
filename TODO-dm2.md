@@ -1,5 +1,10 @@
 ## DM2 Modern door composition
 
+The world-leaf adapter and depth-tested GPU panel pass cover provisional
+horizontal splits and vertical lifts. Integrate them with the live compositor
+after verifying source-image reprojection and door dimensions against matched
+DOS poses. Physical frames and continuous motion remain open.
+
 The experimental GPU preview supports source-bound doors and creatures
 together in eligible indoor frames. Partial and closed panels have an optional
 beveled PBR volume using the source projection and visibility mask. Continue with

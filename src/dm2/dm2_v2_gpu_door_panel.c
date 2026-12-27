@@ -79,12 +79,12 @@ void dm2_v2_gpu_door_panel_destroy(DM2_V2_GPUDoorPanel *panel)
     memset(panel, 0, sizeof(*panel));
 }
 
-int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
+static int door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
     SDL_GPUTexture *depth,
     SDL_GPUTexture *material, const DM2_V2_DoorMaterialSnapshot *snapshot,
     const float view_projection[16], const float center[3],
-    float width, float height, SDL_GPULoadOp load_op)
+    float width, float height, SDL_GPULoadOp load_op, const float *leaf_uv)
 {
     SDL_GPUColorTargetInfo target = {0};
     SDL_GPUDepthStencilTargetInfo depth_target = {0};
@@ -112,6 +112,17 @@ int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
         snapshot->width;
     uniforms[27] = (float)(snapshot->source_y + snapshot->source_height) /
         snapshot->height;
+    if (leaf_uv) {
+        float u0 = uniforms[24], v0 = uniforms[25];
+        float du = uniforms[26] - u0, dv = uniforms[27] - v0;
+        if (!(leaf_uv[0] >= 0.0f && leaf_uv[1] >= 0.0f &&
+              leaf_uv[2] <= 1.0f && leaf_uv[3] <= 1.0f &&
+              leaf_uv[0] < leaf_uv[2] && leaf_uv[1] < leaf_uv[3])) return 0;
+        uniforms[24] = u0 + du * leaf_uv[0];
+        uniforms[25] = v0 + dv * leaf_uv[1];
+        uniforms[26] = u0 + du * leaf_uv[2];
+        uniforms[27] = v0 + dv * leaf_uv[3];
+    }
     target.texture = color;
     target.load_op = load_op;
     target.store_op = SDL_GPU_STOREOP_STORE;
@@ -134,4 +145,31 @@ int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     SDL_DrawGPUPrimitives(pass, 6u, 1u, 0u, 0u);
     SDL_EndGPURenderPass(pass);
     return 1;
+}
+
+int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    SDL_GPUTexture *depth, SDL_GPUTexture *material,
+    const DM2_V2_DoorMaterialSnapshot *snapshot,
+    const float view_projection[16], const float center[3],
+    float width, float height, SDL_GPULoadOp load_op)
+{
+    return door_panel_draw(panel, commands, color, depth, material, snapshot,
+        view_projection, center, width, height, load_op, NULL);
+}
+
+int dm2_v2_gpu_door_leaf_draw(DM2_V2_GPUDoorPanel *panel,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    SDL_GPUTexture *depth, SDL_GPUTexture *material,
+    const DM2_V2_DoorMaterialSnapshot *snapshot,
+    const float view_projection[16], const DM2_V2_SceneDoorLeaf *leaf)
+{
+    if (!depth || !leaf || !(leaf->width > 0.0f && leaf->width <= 1.0f &&
+        leaf->height > 0.0f && leaf->height <= 1.0f) ||
+        !(leaf->center[0] >= -1.5f && leaf->center[0] <= 1.5f &&
+          leaf->center[1] >= -0.5f && leaf->center[1] <= 0.5f &&
+          leaf->center[2] >= 0.0f && leaf->center[2] <= 3.0f)) return 0;
+    return door_panel_draw(panel, commands, color, depth, material, snapshot,
+        view_projection, leaf->center, leaf->width, leaf->height,
+        SDL_GPU_LOADOP_LOAD, leaf->uv);
 }

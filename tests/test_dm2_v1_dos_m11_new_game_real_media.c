@@ -1119,6 +1119,52 @@ restore:
 }
 #endif
 
+/* Exercise the provisional unit-cell adapter from a mounted door identity.
+ * The intermediate states are test overrides, not a recorded DOS animation. */
+static int dos_door_leaf_pose_check(const DM2_V2_SceneDoor *source)
+{
+    const unsigned pct[6] = {100u, 75u, 50u, 25u, 0u, 100u};
+    DM2_V2_SceneDoor door;
+    DM2_V2_SceneDoorLeaves leaves;
+    if (!source) return 0;
+    for (unsigned direction = 0; direction < 2; ++direction)
+        for (unsigned state = 0; state < 6; ++state) {
+            float open = pct[state] * 0.01f;
+            door = *source;
+            door.state = (uint8_t)state;
+            door.open_pct = (uint8_t)pct[state];
+            door.opening_dir = (uint8_t)direction;
+            if (!dm2_v2_scene_door_leaf_poses(&door, &leaves)) return 0;
+            if (state == 0 || state == 5) {
+                if (leaves.count) return 0;
+            } else if (direction == 0 && state < 4) {
+                if (leaves.count != 2 ||
+                    leaves.leaves[0].width != (1.0f - open) * 0.5f ||
+                    leaves.leaves[1].width != leaves.leaves[0].width ||
+                    leaves.leaves[0].center[0] != door.right - (1.0f + open) * 0.25f ||
+                    leaves.leaves[1].center[0] != door.right + (1.0f + open) * 0.25f ||
+                    leaves.leaves[0].uv[0] != open * 0.5f ||
+                    leaves.leaves[1].uv[2] != 1.0f - open * 0.5f)
+                    return 0;
+            } else {
+                if (leaves.count != 1 || leaves.leaves[0].width != 1.0f ||
+                    leaves.leaves[0].height != 1.0f - open ||
+                    leaves.leaves[0].center[1] != -open * 0.5f ||
+                    leaves.leaves[0].center[2] != door.forward ||
+                    leaves.leaves[0].uv[1] != open) return 0;
+            }
+        }
+    door = *source;
+    door.panel_image_source_bound = 0;
+    if (dm2_v2_scene_door_leaf_poses(&door, &leaves)) return 0;
+    door = *source;
+    door.open_pct ^= 1u;
+    if (dm2_v2_scene_door_leaf_poses(&door, &leaves)) return 0;
+    door = *source;
+    door.record_source_bound = 0;
+    return !dm2_v2_scene_door_leaf_poses(&door, &leaves);
+}
+
 static int dos_new_game_v2_same_frame_door_material_check(
     M11_GameViewState *view, int sample_gpu)
 {
@@ -1163,6 +1209,7 @@ static int dos_new_game_v2_same_frame_door_material_check(
             scene.doors.doors[i].forward == 1)
             target = &scene.doors.doors[i];
     if (!target || !target->panel_image_source_bound ||
+        !dos_door_leaf_pose_check(target) ||
         !dm2_v2_scene_door_panel_pose(target, &panel_pose) ||
         panel_pose.center[0] != 0.0f || panel_pose.center[2] != 1.0f ||
         panel_pose.width != 1.0f || panel_pose.height != 1.0f)

@@ -1,3 +1,14 @@
+## Experimental DM2 world door leaves
+
+The scene adapter now derives provisional unit-cell leaves for horizontal
+splits and vertical lifts from source-bound door states. The GPU panel pass
+accepts their world centers and normalized image crops and tests against
+scene depth. The offscreen depth fixture checks both opening directions,
+front/rear occlusion and keyed pixels. A mounted DOS door identity is also
+checked with state overrides. The live preview still uses its source-projected
+door compositor. World dimensions, source image reprojection and continuous
+motion need matched original-executable evidence before live adoption.
+
 ## Experimental DM2 door panel volume
 
 The opt-in GPU preview can render partially open and closed door panels as beveled, extruded
