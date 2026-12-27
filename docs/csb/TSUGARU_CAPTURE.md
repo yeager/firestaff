@@ -272,3 +272,18 @@ jamb joints and button broadly align, while the central boss, rounded
 rivets, brown background and stronger shading remain Modern
 interpretations. This comparison does not establish pixel parity for
 Modern. Keep the captures outside the repository.
+
+## F31E corridor poses beyond the prison entrance
+
+From the entrance at (9,0) facing south, move forward six squares,
+turn left, move forward three, turn right, move forward one, turn
+left, move forward two, turn right, then move forward two. Paused
+RAM at offset 0x90306 verified (12,6) east, (12,7) south, (14,7)
+east, (14,8) south and (14,9) south.
+
+The F31E native exports matched the Tsugaru screen captures at all
+152,320 logical pixels, with zero nonuniform scaled blocks. The
+registered route viewport test retains the five raster digests and
+recreates the poses using camera overrides. It does not replay the
+movement timing or establish Modern shading parity. Captures and RAM
+dumps remain private.

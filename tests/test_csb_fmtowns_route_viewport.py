@@ -46,13 +46,31 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "b913ddbf611fc0a82553be55316138a56147ec83e2871054eea24d1f341cf354"):
             raise AssertionError("F31E natural door viewport changed")
+        # These poses were reached with normal F31E movement in Tsugaru.
+        # Each indexed raster matched all 30,464 native pixels in its capture.
+        # Camera overrides reproduce the poses without replaying input timing.
+        captured_poses = (
+            ((12, 6, 1), "d0f16c11d200b6f3f768547cf1adfc5fcca6eec71d6a6a90b6a9fb9611c18da8"),
+            ((12, 7, 2), "ae60d8b691e2b69234387cee81684fb48ba47d6469e79d9f02413797992d46a5"),
+            ((14, 7, 1), "d26ee45af29a030cb0d3fc131b1bb93aaa8bd2c418516182bc9306982a328169"),
+            ((14, 8, 2), "2400511959dac008b307345e58f469936bda3a876e0be757d8880bcc82798fd0"),
+            ((14, 9, 2), "65f5b0e6e24d97b2c165738e4bbca2511efd0be6e4ce2038342b806e131cc842"),
+        )
+        for i, (pose, digest) in enumerate(captured_poses):
+            output = Path(directory) / f"captured-{i}.raw"
+            subprocess.run([probe, "en", data, "--new-game", str(output),
+                            *map(str, pose)], capture_output=True, check=True)
+            raster = output.read_bytes()
+            if (len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31E captured pose {pose} changed")
         output = Path(directory) / "invalid.raw"
         for route in ("F" * 11, "F" * 33, "X"):
             run = subprocess.run([probe, "en", data, "--route", str(output), route],
                                  capture_output=True)
             if run.returncode == 0 or output.exists():
                 raise AssertionError("Invalid or blocked route was accepted")
-    print("F31E mixed runtime commands match seven Tsugaru viewports")
+    print("F31E mixed commands and six natural poses match Tsugaru viewports")
     return 0
 
 

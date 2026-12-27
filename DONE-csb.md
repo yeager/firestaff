@@ -14274,3 +14274,11 @@ Two strict exports produced byte-identical geometry. The original-media
 F31E/J GPU test verified the G453 digest, 42 triangles per button, visible
 bounds and the existing shared-output comparisons. The D1C pose at
 (17,6) east is natural. The lateral approaches were opened in memory.
+
+## CSB F31E corridor capture comparison
+
+Five naturally reached poses at (12,6) east, (12,7) south, (14,7)
+east, (14,8) south and (14,9) south matched Tsugaru at 152,320
+logical pixels. The original-media route viewport regression checks
+their raster digests using camera overrides. This does not verify
+movement timing or Modern shading.
