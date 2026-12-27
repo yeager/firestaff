@@ -14772,6 +14772,8 @@ if(BUILD_TESTING)
     target_link_libraries(test_m11_dm1_modern_progressive_real PRIVATE firestaff_m11)
     add_test(NAME m11_dm1_modern_progressive_real
         COMMAND test_m11_dm1_modern_progressive_real)
+    add_test(NAME m11_dm1_modern_display_scales
+        COMMAND test_m11_dm1_modern_progressive_real --display-scales)
     set_tests_properties(m11_dm1_modern_progressive_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"

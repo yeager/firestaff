@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Modern DM1 can render ultrawide side views at higher GPU resolutions,
+  with a bounded software fallback when large targets are unavailable.
+
 - Support DM2 DOS interface travel between interface-marker floors on different maps.
 
 - DM2 DOS healing potions can now clear hero injuries using the source random stream.

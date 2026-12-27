@@ -1,5 +1,21 @@
 # Modern 3D lighting and camera
 
+## Display targets
+
+Modern targets 4K UHD (3840×2160) and aspect ratios through 32:9. The DM1
+progressive canvas supports a 12× source scale. Its ultrawide side pass can
+use the same height scale with OpenGL and falls back to a bounded 4×
+software pass when allocation or presentation fails. The side pass may
+request an 8544×2400 intermediate texture at the highest scale, so hardware
+texture limits can trigger the fallback. Measure frame times and memory on
+target GPUs before claiming native 4K ultrawide performance. DM2 Modern
+still lacks the full scene integration described below.
+
+The display-scale unit check and OpenGL smoke test pass locally. The broader
+DM1 progressive media test fails at its torch-combat brightness check on this
+integration, including with the display changes removed. Native 4K/32:9
+performance and the large-target fallback still need hardware verification.
+
 ## Implemented paths
 
 DM1 Modern uses bounded four-sample point-light and directional sunlight

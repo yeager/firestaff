@@ -4124,18 +4124,21 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
     return count==visible[row-1][mirror];
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     if(M11_Dm1ModernLateralScaleForHeight(0)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(200)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(201)!=2 ||
        M11_Dm1ModernLateralScaleForHeight(450)!=3 ||
-       M11_Dm1ModernLateralScaleForHeight(1080)!=4 ||
-       M11_Dm1ModernLateralScaleForHeight(2160)!=4 ||
+       M11_Dm1ModernLateralScaleForHeight(800)!=4 ||
+       M11_Dm1ModernLateralScaleForHeight(1080)!=6 ||
+       M11_Dm1ModernLateralScaleForHeight(1440)!=8 ||
+       M11_Dm1ModernLateralScaleForHeight(2160)!=12 ||
        M11_Dm1ModernProgressiveScaleForSize(1280,800)!=4 ||
        M11_Dm1ModernProgressiveScaleForSize(1920,1080)!=6 ||
        M11_Dm1ModernProgressiveScaleForSize(3456,2160)!=12)return 1;
+    if(argc==2 && !strcmp(argv[1],"--display-scales"))return 0;
     struct stat st;
     static M11_GameViewState view;
     static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136],writers[224*136],itemWriters[224*136],doorWriters[224*136];

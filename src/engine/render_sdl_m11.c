@@ -1971,7 +1971,7 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
                                    int centerX,int centerWidth,uint64_t revision)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-    if (!rgba || width <= 0 || width > 8192 || height <= 0 ||
+    if (!rgba || width <= 0 || width > 8544 || height <= 0 ||
         height > 4096 || centerX <= 0 ||
         centerWidth <= 0 || centerX > width - centerWidth ||
         centerX + centerWidth >= width || !M11_Render_Dm1LateralRequested())

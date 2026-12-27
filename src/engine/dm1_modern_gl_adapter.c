@@ -208,8 +208,8 @@ int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
  Dm1ModernPostFx post={0};
  Dm1ModernFrame frame={0};
  int ok;
- if(!adapter||!scene||!camera||!rgba||width<1||width>2848||
-    height<1||height>800)return 0;
+ if(!adapter||!scene||!camera||!rgba||width<1||width>8544||
+    height<1||height>2400)return 0;
  frame.width=width;frame.height=height;
  ok=dm1_modern_gl_adapter_render(adapter,scene,camera,revision,&frame)&&
     dm1_modern_gl_adapter_present(adapter,scene,camera,rgba,width*4,

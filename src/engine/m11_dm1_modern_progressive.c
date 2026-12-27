@@ -29,7 +29,7 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
 
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
-       LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
+       LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=12, LATERAL_CPU_MAX_SCALE=4 };
 
 /* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
  * centred creature. No source sprite exists beyond the PC34 viewport.
@@ -229,9 +229,9 @@ int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
 {
-    if(height<=LATERAL_H)return 1;
-    if(height<=LATERAL_H*2)return 2;
-    if(height<=LATERAL_H*3)return 3;
+    const int scales[]={1,2,3,4,6,8,10,12};
+    for(unsigned i=0;i<sizeof(scales)/sizeof(scales[0]);i++)
+        if(height<=LATERAL_H*scales[i])return scales[i];
     return LATERAL_MAX_SCALE;
 }
 
@@ -242,8 +242,9 @@ static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
     return hash;
 }
 
-int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
-    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+static int queue_lateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure,
+    int allowHighResolution)
 {
     static Dm1ModernScene workspace;
     static float *storage;
@@ -252,6 +253,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     static size_t storagePixels,rgbaPixels;
     static uint64_t cached;
     static int valid;
+    static int failedHighWidth,failedHighHeight;
     Dm1ModernCamera side;
     int ww,wh,dw,dh;
     if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
@@ -259,6 +261,11 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
+    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    if((!allowHighResolution || !gpuRequested ||
+        (dw==failedHighWidth && dh==failedHighHeight)) && scale>LATERAL_CPU_MAX_SCALE)
+        scale=LATERAL_CPU_MAX_SCALE;
     Dm1ModernPrimitive mesh[2]={0};
     if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return 0;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
@@ -299,8 +306,6 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
         hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
     }
-    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
-        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
     hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
     if(!valid||hash!=cached){
         side=*camera;
@@ -321,6 +326,11 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
         int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
         if(!gpu){
+            /* Keep software rendering bounded when a large GPU target fails. */
+            if(scale>LATERAL_CPU_MAX_SCALE){
+                failedHighWidth=dw;failedHighHeight=dh;
+                return queue_lateral(view,scene,camera,exposure,0);
+            }
             if(pixels>storagePixels){
                 float *next=(float *)malloc(pixels*9u*sizeof(float));
                 uint16_t *nextIds=(uint16_t *)malloc(pixels*sizeof(*ids));
@@ -342,8 +352,19 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         }
         cached=hash;valid=1;
     }
-    return M11_Render_QueueDm1LateralRGBA(rgba,width,height,
+    int queued=M11_Render_QueueDm1LateralRGBA(rgba,width,height,
                                          LATERAL_CENTER_X*scale,320*scale,hash);
+    if(!queued && scale>LATERAL_CPU_MAX_SCALE){
+        failedHighWidth=dw;failedHighHeight=dh;
+        return queue_lateral(view,scene,camera,exposure,0);
+    }
+    return queued;
+}
+
+int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+{
+    return queue_lateral(view,scene,camera,exposure,1);
 }
 
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height)

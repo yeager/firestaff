@@ -38,8 +38,8 @@ original-media verification through supported containers or loose files.
 
 ## 3D authoring
 
-Use Tripo Studio for 3D monster and object modeling. Use GPT-6.3 Astra
-for modeling review and Bob (https://github.com/Bndrwe/bob) for local
+Use GPT-6.3 Astra for all 3D modeling and modeling review. Use Tripo Studio
+for 3D monster and object modeling and Bob (https://github.com/Bndrwe/bob) for local
 geometry editing and validation. Keep editable sources and verify exports
 before integrating them. Report unavailable tools or unfinished exports.
 Spend at most 90 Tripo credits per asset, including paid edits. Check the
