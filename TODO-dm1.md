@@ -59,8 +59,9 @@ one layer of same-pixel transmission for verified floor stacks.
 Check residual sprite shadows where a floor item is fully obscured,
 lacks a model or overlaps other items in a creature view.
 
-Verify the Couatl’s G626 bite during live combat. Both G624 mirror
-profiles now admit the mesh in the verified map 4 poses.
+Extend the [live Couatl G626 bite](docs/dm1/modern_couatl_bite.md)
+checks to other formations and compare attack timing with retail.
+Both G624 mirror profiles admit the mesh in the verified map 4 poses.
 
 Check other creature types against the member-specific F0115
 direction, attack and flip rules. The [Oitu checks](docs/dm1/tripo-item-import.md#oitu-reflection)

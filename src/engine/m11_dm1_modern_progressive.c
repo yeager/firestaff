@@ -1405,7 +1405,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
-        const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14)?
+        const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14 ||
+                                                     draw.creatureType==13)?
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
@@ -1621,6 +1622,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
          * side/back precedence and the owning ACTIVE aspect. */
         if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
+        else if(single && draw.creatureType==13)
+            /* F0115 prefers side/back views even while the ACTIVE aspect
+             * is attacking. Pose the bite only for its selected bitmap. */
+            primitive.creatureAttack=(float)(draw.graphicsId==626 ||
+                draw.graphicsId==844 || draw.graphicsId==845);
         else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];

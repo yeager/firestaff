@@ -22,6 +22,7 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
     if(THING_GET_TYPE(groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
        group>=things->groupCount ||
        (things->groups[group].creatureType!=21 && things->groups[group].creatureType!=14 &&
+        things->groups[group].creatureType!=13 &&
         things->groups[group].creatureType!=10) ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||

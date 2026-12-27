@@ -76809,7 +76809,8 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureOrdinal = pair.member;
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
-    } else if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
+    } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13) &&
+        creatureOrdinal == 0 &&
         m11_dm1_pc34_floor_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
@@ -76817,7 +76818,7 @@ static int m11_draw_creature_sprite_source_anchored(
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if (creatureType == 14 && state->attackCueTimer > 0 &&
+        else if ((creatureType == 14 || creatureType == 13) && state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
                state->attackCueCreatureType == creatureType) {

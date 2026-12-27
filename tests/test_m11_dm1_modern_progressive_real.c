@@ -2625,6 +2625,59 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
     return 1;
 }
 
+/* The live map 4 Couatl turns and attacks without a host damage cue.
+ * F0115:5330-5331 selects its attack bitmap from ACTIVE's aspect. */
+static int couatl_bite_check(M11_GameViewState *s,const char *archive,
+                             uint8_t *indexed,uint8_t *rgba)
+{
+    unsigned bites=0,controls=0;
+    if(!creature_approach(s,archive,indexed,4,7,24,0))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int gpu=getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")!=NULL;
+    if(gpu){
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
+        dm1_modern_backend_register_present(present_gpu,&adapter);
+    }
+#endif
+    int ok=0;
+    for(int tick=0;tick<64;tick++){
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(draw.valid&&draw.creatureType==13&&draw.groupThing==0x102a){
+            int active=-1;
+            for(int i=0;i<s->world.creatureAICount;i++){
+                const struct CreatureAIState_Compat *a=&s->world.creatureAI[i];
+                if(a->reserved0==42&&a->groupMapIndex==4)active=a->aspect[0];
+            }
+            if(draw.graphicsId==626){
+                uint64_t mask=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                int before=presentSuccess;
+#endif
+                if(active<0 || !(active&0x80) || s->attackCueTimer ||
+                   !M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,
+                       M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4,&mask) ||
+                   mask!=1u)goto finished;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                if(gpu&&presentSuccess!=before+1)goto finished;
+#endif
+                if(++bites==3){ok=controls!=0;break;}
+            }else if(active>=0)controls++;
+        }
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+    }
+finished:
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(gpu){
+        dm1_modern_backend_register_materials(NULL,NULL);
+        dm1_modern_backend_register_present(NULL,NULL);
+        dm1_modern_gl_adapter_destroy(&adapter);
+    }
+#endif
+    return ok;
+}
+
 static int vexirk_light(M11_GameViewState *s,uint8_t *frame)
 {
     /* Tiggy pays for Um Ful through the rune panel. */
@@ -6384,6 +6437,7 @@ int main(void)
     if(!vexirk_pair_check(&view,archive,indexed,rgba))goto done;
     if(!vexirk_lateral_check(&view,archive,indexed,rgba))goto done;
     if(!oitu_pickup_check(&view,archive,indexed,rgba))goto done;
+    if(!couatl_bite_check(&view,archive,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);
