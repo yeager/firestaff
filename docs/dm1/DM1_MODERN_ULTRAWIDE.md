@@ -4,10 +4,39 @@ The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
-fake wall or up to two unmarked floor sensors. Supported groups are a
-lone walking Mummy, a lone Vexirk and the map 8 Vexirk
-pair. Additional Things, visible projectiles, doors and special terrain
+fake wall, one teleporter without a field or up to two unmarked floor
+sensors. Supported groups are a lone walking Mummy, a lone Vexirk and
+the map 8 Vexirk pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
+
+## Teleporters without a visible field
+
+ReDMCSB `DUNGEON.C` F0172 lines 2684–2689 shows a corridor when
+either the teleporter’s open flag or its visible flag is clear. The
+jump to T0172029 skips random floor decorations but allows footprints.
+The side pass accepts the two measured square values below with a
+single teleporter record. A visible field, a following Thing in either
+the compact or decoded chain, a footprint or the camera on that square
+keeps the fitted central view.
+
+The test compares each original corridor against a copy of the scene
+with a wall blocking that square. The counts measure changed samples
+at matching ray centres on a 712 × 200 CPU image and a 2136 × 600
+OpenGL image. Changes stayed in the expected band. The 1280 × 800
+central canvas was byte-identical with and without side views.
+
+| Map and pose | Teleporter | Square | Side | CPU | OpenGL | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (18,22,N) | 0x412 | 0xb8 | Left | 14122 | 14131 | 14088 |
+| 2 (2,4,N) | 0x418 | 0xb8 | Right | 38786 | 38782 | 38680 |
+| 3 (23,16,N) | 0x46a | 0xb4 | Left | 14161 | 14156 | 14130 |
+| 9 (7,9,N) | 0x472 | 0xb8 | Right | 39199 | 39199 | 39199 |
+
+From these controlled starts the original movement commands still
+follow `MOVESENS.C` F0267 lines 476–535. A right strafe on map 2
+turns the party east on (3,4). The same command on map 9 moves the
+party to (14,12), facing north. A forward step on maps 1 and 3
+enters the adjacent square without moving the party elsewhere.
 
 ## Closed fake walls
 

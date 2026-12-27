@@ -87,6 +87,12 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 hidden and closed teleporters
+
+Four PC34 views show [ordinary floor across a teleporter](docs/dm1/DM1_MODERN_ULTRAWIDE.md#teleporters-without-a-visible-field).
+The CPU and OpenGL checks compare each path with an obstructed copy
+and verify the original map 2 rotation and map 9 destination.
+
 ## Modern 32:9 closed fake walls
 
 The side views stop at one [bare closed fake wall](docs/dm1/DM1_MODERN_ULTRAWIDE.md#closed-fake-walls).

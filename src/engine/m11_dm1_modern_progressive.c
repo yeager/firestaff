@@ -244,6 +244,37 @@ static const struct DungeonSensor_Compat *lateral_sensor(const M11_GameViewState
     return sensor;
 }
 
+/* F0172:2716-2719 can mark both corridors and teleporters. */
+static int lateral_no_footprints(const M11_GameViewState *view,int x,int z,
+    unsigned char square)
+{
+    int first=view->world.magic.firstScentIndex,last=view->world.magic.lastScentIndex;
+    const DM1_V1_NeedsScentListPc34Compat *scents=&view->championScents;
+    return scents->count<=DM1_V1_NEEDS_SCENT_CAPACITY &&
+        first>=0 && first<=last && last<=scents->count &&
+        !dm1_v1_floor_footprints_visible_pc34(scents,view->world.party.mapIndex,
+                                              x,z,square,first,last);
+}
+
+/* PC34 DUNGEON.C F0172:2684-2689 shows a corridor unless both
+ * teleporter flags are set. T0172029 skips random floor decorations.
+ * A following sensor, item or group can still add a visible writer. */
+static int lateral_bare_teleporter(const M11_GameViewState *view,unsigned short thing,
+    int x,int z,unsigned char square)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int index=THING_GET_INDEX(thing);
+    if(!(square&DUNGEON_SQUARE_MASK_THING_LIST) || (square&3u) ||
+       !(square&(DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34|DM1_FIELD_TELEPORTER_OPEN_MASK_PC34)) ||
+       dm1_v1_field_square_is_visible_open_pc34(square) ||
+       THING_GET_TYPE(thing)!=THING_TYPE_TELEPORTER ||
+       !things->teleporters || index>=things->teleporterCount ||
+       !things->rawThingData[THING_TYPE_TELEPORTER] || index>=things->thingCounts[THING_TYPE_TELEPORTER] ||
+       things->teleporters[index].next!=THING_ENDOFLIST ||
+       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)return 0;
+    return lateral_no_footprints(view,x,z,square);
+}
+
 /* PC34 DUNGEON.C F0172:2665-2682 walks through sensors before F0115.
  * Only accept an unmarked C003 party sensor or C006 group generator.
  * TIMELINE.C F0245:964-974 can add a GROUP. Reject any such successor
@@ -264,12 +295,7 @@ static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short
     }
     /* Ordinal zero suppresses even a random floor mark. F0108:3959-3962
      * has no bitmap unless F0172:2716-2719 added visible footprints. */
-    int first=view->world.magic.firstScentIndex,last=view->world.magic.lastScentIndex;
-    const DM1_V1_NeedsScentListPc34Compat *scents=&view->championScents;
-    return scents->count<=DM1_V1_NEEDS_SCENT_CAPACITY &&
-        first>=0 && first<=last && last<=scents->count &&
-        !dm1_v1_floor_footprints_visible_pc34(scents,view->world.party.mapIndex,
-                                              x,z,square,first,last);
+    return lateral_no_footprints(view,x,z,square);
 }
 
 /* F0172:2568-2621 assigns a wall fitting to THING_GET_CELL only.
@@ -293,13 +319,13 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 }
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
- * wall fitting, one closed fake wall or up to two unmarked floor sensors. */
+ * wall fitting, one bare special square or up to two unmarked floor sensors. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene)
 {
     unsigned short found=THING_NONE;
-    int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
+    int meshX=0,meshZ=0,wallMismatch=0,specialSquare=-1;
     LateralSensor sensors[2];
     int sensorCount=0;
     LateralSensor fitting={0,0,THING_NONE};
@@ -339,17 +365,26 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                 /* PC34 DUNGEON.C F0172:2651-2664 jumps to line 2566
                  * after the random ornament selection. Even an imaginary
                  * wall draws as solid stone when seen from outside. */
-                if(fakeWall<0){
+                if(specialSquare<0){
                     if(!step || (square&(DUNGEON_SQUARE_MASK_THING_LIST|2u)) ||
                        !DM1_V1_Viewport_SquareIsWallLikePc34Compat(square) ||
                        !lateral_pc34_pose(view,camera,fx,fz))return 0;
-                    fakeWall=index;
-                }else if(fakeWall!=index)return 0;
+                    specialSquare=index;
+                }else if(specialSquare!=index)return 0;
                 element=DUNGEON_ELEMENT_WALL;
+            }
+            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+            if(element==DUNGEON_ELEMENT_TELEPORTER){
+                if(specialSquare<0){
+                    if(!step || !lateral_pc34_pose(view,camera,fx,fz) ||
+                       !lateral_bare_teleporter(view,thing,x,z,square))return 0;
+                    specialSquare=index;
+                }else if(specialSquare!=index)return 0;
+                element=DUNGEON_ELEMENT_CORRIDOR;
+                thing=THING_ENDOFLIST;
             }
             if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
             if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
-            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
                 if(element==DUNGEON_ELEMENT_WALL){
                     if(fitting.thing==THING_NONE){
@@ -376,7 +411,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    if(fakeWall>=0)
+    if(specialSquare>=0)
         return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
         !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);
