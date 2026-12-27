@@ -92,13 +92,25 @@ int main(void){
  }
  {
   static Dm1ModernScene scene;
-  Dm1ModernCamera camera={0};Dm1ModernPostFx fx={0};
+  Dm1ModernCamera camera={.x=0.5f,.z=0.5f,.fieldOfViewRadians=1.10f};
+  Dm1ModernPostFx fx={0};
   scene.primitiveCount=3;
   scene.primitives[0]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,.x=4,.z=3};
-  scene.primitives[1]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,.x=5,.z=0};
+  scene.primitives[1]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,.x=5.5f,.z=0.5f};
   scene.primitives[2]=(Dm1ModernPrimitive){.kind=DM1_MODERN_ITEM,.x=1,.z=0};
   dm1_modern_dof_configure(&fx,&scene,&camera,NULL);
   CHECK(fx.dofFocusDistance==5.0f&&fx.dofAperture>0.0f);
+  scene.solid[0][3]=1;
+  dm1_modern_dof_configure(&fx,&scene,&camera,NULL);
+  CHECK(fx.dofFocusDistance==0.0f&&fx.dofAperture==0.0f);
+  /* A side-on source door exposes the corridor, a front door blocks it. */
+  scene.sourceClass[0][3]=4;scene.sourceDoor[0][3].present=1;
+  scene.sourceDoor[0][3].rawSquare=0x08;
+  dm1_modern_dof_configure(&fx,&scene,&camera,NULL);
+  CHECK(fx.dofFocusDistance==5.0f);
+  scene.sourceDoor[0][3].rawSquare=0;
+  dm1_modern_dof_configure(&fx,&scene,&camera,NULL);
+  CHECK(fx.dofFocusDistance==0.0f);
   dm1_modern_dof_configure(&fx,&scene,&camera,"0");
   CHECK(fx.dofAperture==0.0f);
   scene.primitiveCount=1;

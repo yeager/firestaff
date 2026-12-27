@@ -2212,6 +2212,8 @@ static struct {
     struct {
         M11_Dm1ProjectileHostPresentationReceipt receipt;
         unsigned int offset, width, height;
+        unsigned short spell;
+        int cell, direction;
     } draws[M11_DM1_PROJECTILE_DRAW_MAX];
     unsigned char indexed[M11_DM1_PROJECTILE_DRAW_ARENA_BYTES];
 } s_m11_dm1_projectile_draws;
@@ -35310,6 +35312,20 @@ static int m11_csb_fmtowns_spell_table_lookup(
     return 0;
 }
 
+/* CHAMPION.C F0326:2065-2069 and F0328:2189-2193 set G0311/G0312
+ * even if F0212 finds no slot. F0380 (COMMAND.C:2096) reads these same
+ * values. Publish the world gate before GAMELOOP.C:150-155 consumes
+ * the launch tick in both clocks. */
+static void m11_publish_projectile_movement_delay_pc34(M11_GameViewState* state)
+{
+    if (!m11_dm1_english_input_identity(state) ||
+        state->world.projectileDisabledMovementTicks != 4) return;
+    state->dm1V1MovementPipeline.projectileDisabledMovementTicks =
+        state->world.projectileDisabledMovementTicks;
+    state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection =
+        state->world.lastProjectileDisabledMovementDirection;
+}
+
 int M11_GameView_CastSpell(M11_GameViewState* state) {
     if (m11_native_input_blocked(state)) return 0;
     DM1_V1_SpellPanelStatePc34 panel =
@@ -35810,6 +35826,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if (F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
                 &state->world, &input, &state->lastTickResult, &sourceContext, &castRuntimeContext) != ORCH_FAIL) {
             liveTickAccepted = 1;
+            if (sourceContext.pc34ProgramAdmitted)
+                m11_publish_projectile_movement_delay_pc34(state);
             /* MENU.C F0412:1861-1870 requests ICON only when the actual
              * successful projectile cast changes this champion's facing. */
             if(champ->direction!=beforeCastDirection)m11_c71_refresh_icon(state,casterIndex);
@@ -49396,6 +49414,12 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                 m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
         }
     }
+    /* CLIKMENU.C F0366:345-346 clears G0311 after a successful step
+     * in another direction. Keep the world copy in step with F0380. */
+    if (beforePipeline.projectileDisabledMovementTicks &&
+        state->lastDm1V1MovementPipelineResult.core.stepApplied &&
+        m11_dm1_english_input_identity(state))
+        state->world.projectileDisabledMovementTicks = 0;
     /* CLIKMENU.C:317-323 restores StopWaiting=FALSE for blocked moves;
      * COMMAND.C's cooldown gate never dispatches F0366. Only a genuine
      * input-wait timeout may end those still-open input phases. */
@@ -62411,18 +62435,86 @@ static int m11_fluxcage_field_source_bound(
         &state->world.explosions, mapIndex, mapX, mapY);
 }
 
+/* DUNGEON.C F0142:1178-1201. These two C14 Slot values denote
+ * explosion aspects and bypass F0140 object weight. Bind the real
+ * decoded and raw C14, moving event and dungeon cell before selecting
+ * G0210. Missing or stale owners cannot create a spell from a subtype. */
+static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
+    const struct ProjectileInstance_Compat *live)
+{
+    const struct GameWorld_Compat *world = &state->world;
+    const struct DungeonThings_Compat *things = world->things;
+    int i = live->slotIndex;
+    if (s_m11_dm1_projectile_draws.owner != state ||
+        (live->reserved1 != DM1_PROJECTILE_THING_FIREBALL &&
+         live->reserved1 != DM1_PROJECTILE_THING_HARM_NON_MATERIAL) ||
+        live->projectileSubtype != (live->reserved1 & 255) ||
+        !live->reserved3 || i < 0 || i >= PROJECTILE_LIST_CAPACITY ||
+        i >= world->projectiles.count || live != &world->projectiles.entries[i] ||
+        live->mapIndex != world->party.mapIndex || (unsigned)live->cell > 3u ||
+        (unsigned)live->direction > 3u || !world->dungeon ||
+        !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
+        things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
+        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return 0;
+    /* DUNVIEW.C F0115:5668-5686, D1R:7691 (0x0041), D2R:7211 (0x4312).
+     * C2930 centres at x=236. Even G482 at full energy starts at x=227
+     * (G0215[3]=18), so cell 2 never reaches the 224-pixel viewport. */
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    int facing = world->party.direction & 3;
+    int x = live->mapX - world->party.mapX, y = live->mapY - world->party.mapY;
+    int forward = x * dx[facing] + y * dy[facing];
+    int side = y * dx[facing] - x * dy[facing];
+    int cell = (live->cell - facing) & 3;
+    if (forward < 0 || forward > 3 || side < 0 || side > 1) return 0;
+    if (forward == 0 && (side || cell >= 2)) return 0;
+    if (forward == 3 && cell < 2) return 0;
+    if (side && forward == 1 && cell != 0 && cell != 3) return 0;
+    if (side && forward == 2 && cell == 2) return 0;
+    const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
+    if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
+        owner->attack != live->attack) return 0;
+    struct TimelineEvent_Compat event;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        struct DM1_Event_V1 source;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,
+                 owner->eventIndex, &source, &event)) return 0;
+    } else {
+        if (owner->eventIndex >= world->timeline.count) return 0;
+        event = world->timeline.events[owner->eventIndex];
+    }
+    unsigned short expected = (unsigned short)((live->cell << 14) |
+        (THING_TYPE_PROJECTILE << 10) | i);
+    if (event.kind != TIMELINE_EVENT_PROJECTILE_MOVE || event.aux0 != i ||
+        event.aux1 != expected || event.aux3 != live->projectileSubtype ||
+        event.aux2 != (live->firstMoveGraceFlag ? DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS :
+                                                   DM1_EVENT_MOVE_PROJECTILE) ||
+        event.mapIndex != live->mapIndex || event.mapX != live->mapX ||
+        event.mapY != live->mapY || event.cell != live->cell ||
+        event.fireAtTick != (uint32_t)live->scheduledAtTick) return 0;
+    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, things, live->mapIndex, live->mapX, live->mapY);
+    int found = 0;
+    for (int n = 0; n < 64 && thing != THING_NONE && thing != THING_ENDOFLIST; ++n) {
+        if (thing == expected) found++;
+        thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+    }
+    return found == 1 && thing == THING_ENDOFLIST;
+}
+
 static int m11_admit_live_object_projectile(const void* owner,
     const struct ProjectileInstance_Compat* projectile)
 {
     const M11_GameViewState* state = (const M11_GameViewState*)owner;
     DM1_ProjectileMaterialResolutionPc34 material;
     const M11_AssetSlot* slot;
-    int type, subtype, ordinal, flags;
+    int type = -1, subtype = -1, ordinal = 0, flags;
     if (!state || !projectile || !state->assetsAvailable ||
-        !m11_is_dm1_source_kind(state->sourceKind) ||
-        !m11_projectile_associated_thing_material(state,
-            (unsigned short)projectile->reserved1, &type, &subtype, &ordinal) ||
-        !dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
+        !m11_is_dm1_source_kind(state->sourceKind)) return 0;
+    if (THING_GET_TYPE(projectile->reserved1) == THING_TYPE_EXPLOSION) {
+        if (!m11_dm1_live_spell_slot(state, projectile)) return 0;
+    } else if (!m11_projectile_associated_thing_material(state,
+            (unsigned short)projectile->reserved1, &type, &subtype, &ordinal)) return 0;
+    if (!dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
             type, subtype, ordinal, &material) || !material.valid) return 0;
     if (m11_is_dm1_media009(state)) {
         /* F0142's non-negative aspect is shared G0237 semantics, but
@@ -62544,7 +62636,11 @@ static int m11_build_dm1_viewport_materialization_decision(
             hasAssociatedThing =
                 outDecision->liveRenderableProjectileAssociatedThings[projectileIndex] != THING_NONE &&
                 outDecision->liveRenderableProjectileAssociatedThings[projectileIndex] != THING_ENDOFLIST;
-            associatedThingResolved = m11_projectile_associated_thing_material(
+            /* The live admission above authenticated the magic token. Its
+             * subtype selects G0210 without a carried inventory record. */
+            associatedThingResolved =
+                THING_GET_TYPE(outDecision->liveRenderableProjectileAssociatedThings[projectileIndex]) == THING_TYPE_EXPLOSION ||
+                m11_projectile_associated_thing_material(
                 state, outDecision->liveRenderableProjectileAssociatedThings[projectileIndex],
                 &thingType, &thingSubtype, &weaponProjectileAspectOrdinal);
             if ((hasAssociatedThing && !associatedThingResolved) ||
@@ -62823,6 +62919,17 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
         ++s_m11_dm1_cross_lane_draw_sequence;
     s_m11_dm1_projectile_draws.draws[ordinal].receipt =
         s_m11_dm1_projectile_host_presentation_receipt;
+    int slot = s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot;
+    s_m11_dm1_projectile_draws.draws[ordinal].spell = 0;
+    if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
+        const struct ProjectileInstance_Compat *live = &state->world.projectiles.entries[slot];
+        if (live->reserved1 == DM1_PROJECTILE_THING_FIREBALL ||
+            live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL) {
+            s_m11_dm1_projectile_draws.draws[ordinal].spell = (unsigned short)live->reserved1;
+            s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
+            s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
+        }
+    }
     s_m11_dm1_projectile_draws.draws[ordinal].offset =
         s_m11_dm1_projectile_draws.used;
     s_m11_dm1_projectile_draws.draws[ordinal].width = width;
@@ -62830,6 +62937,79 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
     memcpy(s_m11_dm1_projectile_draws.indexed + s_m11_dm1_projectile_draws.used,
            s_m11_dm1_projectile_projected.indexed, bytes);
     s_m11_dm1_projectile_draws.used += bytes;
+}
+
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807. Only the registered centre and
+ * right-hand C2900 rows are admitted by the current spell path. */
+static int m11_pc34_projectile_depth(int row)
+{
+    static const signed char depths[] = {3, -1, 3, -1, -1, 2, -1, 2, 1, -1, 1, 0};
+    return (unsigned)row < sizeof(depths) ? depths[row] : -1;
+}
+
+/* G2027 physical depth and G2028 C2900 row are distinct. Spells and
+ * objects share F0675/F0791 sampling, with separate scale and palette
+ * selection in DUNVIEW.C F0115. Preserve this exact raster for Modern. */
+static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int scale, int mirror, const uint8_t *palette,
+    DM1_ProjectileSpriteBlitPlan *plan)
+{
+    int zx, zy;
+    if (!frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
+        !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
+    /* F0675 uses M078 on the native pixel dimensions. C696 type 7
+     * anchors the last row, centred with half width rounded up
+     * (COORD.C:2355-2357). F0791 then clips the resulting bitmap. */
+    int width = ((int)slot->width * scale + (scale >> 1)) >> 5;
+    int h = ((int)slot->height * scale + (scale >> 1)) >> 5;
+    int x = zx - ((width + 1) >> 1), y = M11_VIEWPORT_Y + zy - h + 1;
+    if (x < 0 || x >= M11_VIEWPORT_W || y < M11_VIEWPORT_Y || width < 1 ||
+        h < 1 || h > M11_VIEWPORT_H || y + h > M11_VIEWPORT_Y + M11_VIEWPORT_H)
+        return 0;
+    if (x + width > M11_VIEWPORT_W) width = M11_VIEWPORT_W - x;
+    uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
+    s_m11_dm1_projectile_projected.owner = NULL;
+    memset(pixels, 255, (size_t)width * h);
+    if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+            pixels, width, h, width, 0, 0, width, h, slot->pixels,
+            slot->width, slot->height, slot->width, 0, 0, scale, scale,
+            10, mirror, palette)) return 0;
+    for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
+        uint8_t color = pixels[v * width + u];
+        if (color != 255u) frame[(y + v) * stride + x + u] = color;
+    }
+    s_m11_dm1_projectile_projected.owner = state;
+    s_m11_dm1_projectile_projected.width = (unsigned)width;
+    s_m11_dm1_projectile_projected.height = (unsigned)h;
+    plan->draw_x = x;
+    plan->draw_y = y;
+    plan->draw_w = width;
+    plan->draw_h = h;
+    plan->scale_units = scale;
+    plan->flip_flags = mirror;
+    return 1;
+}
+
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807,5713-5721. G2027 supplies
+ * physical depth, while G2028 selects the C2900 row. BASE.C:1640-1649
+ * takes the larger of 96 and energy+1. Keep the compatibility renderer
+ * for other materials and editions. */
+static int m11_draw_pc34_spell(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
+{
+    int depth = m11_pc34_projectile_depth(row);
+    if (depth < 0 || (unsigned)cell > 3u || (unsigned)energy > 255u) return 0;
+    int scale = dm1_v1_projectile_scale_units(depth, cell);
+    scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
+    if (scale < 2) scale = 2;
+    /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
+     * indices 4 and 5. F0129 uses centred 6.6 sampling. */
+    int scaleIndex = 2 * depth - (cell >> 1);
+    const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
+    return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
+        row, cell, scale, 0, palette, plan);
 }
 
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
@@ -62862,6 +63042,15 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
      * with dimensions but no pixel payload is not source material. */
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
+    if (!csb_local && s_m11_dm1_projectile_draws.owner == state &&
+        ((gfxIndex == 482 && projectileAspectIndex == DM1_PROJ_ASPECT_FIREBALL) ||
+         (gfxIndex == 483 && projectileAspectIndex == DM1_PROJ_ASPECT_DEFAULT))) {
+        if (flipFlags || !m11_draw_pc34_spell(state, slot, framebuffer,
+                framebufferWidth, framebufferHeight, sourceZoneRow, relativeCell,
+                kineticEnergy, &plan)) return 0;
+        effectiveTransparentColor = 10;
+        goto record_projectile;
+    }
     if (!dm1_v1_projectile_sprite_blit_plan_for_energy(
             &plan,
             gfxIndex,
@@ -62923,6 +63112,7 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
     }
     m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
         plan.draw_h, plan.flip_flags, effectiveTransparentColor);
+record_projectile:
     /* ReDMCSB DUNVIEW.C F0115:5645-5683 materializes M613 projectile
      * bitmaps in the C2900 lane after its source-zone/flip plan resolves. */
     if (m11_is_dm1_source_kind(state->sourceKind)) {
@@ -62990,19 +63180,47 @@ static int m11_draw_thrown_object_projectile_sprite(
             (int)slot->height, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h, plan.use_mirror);
     }
-    if (plan.use_mirror) {
-        M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
-                                         framebufferHeight, plan.draw_x,
-                                         plan.draw_y, plan.draw_w, plan.draw_h,
-                                         plan.transparent_color);
+    int depth = m11_pc34_projectile_depth(sourceZoneRow);
+    /* F0115:5668-5686,5896-5900. G2028 selects the side-specific
+     * C2900 anchor, while G2027 keeps the same physical depth. The
+     * 64-pixel G523 reaches into D2R even from C2930 at x=236. */
+    if (s_m11_dm1_projectile_draws.owner == state &&
+        m11_dm1_english_input_identity(state) && depth >= 0 &&
+        (viewLane == 0 || (viewLane == 1 && gfxIndex == 523)) &&
+        dm1_viewport_3d_f0115_c2500_c2900_row(depth, viewLane) == sourceZoneRow) {
+        /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
+         * G2030/G2031 use physical depth and the near/far half-cell
+         * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */
+        if ((!depth && relativeCell >= 2) || (depth == 3 && relativeCell < 2)) return 0;
+        int index = depth ? 2 * depth - 1 - (relativeCell >> 1) : -1;
+        int scale = depth ? dm1_viewport_3d_object_source_scale_units(index) : 32;
+        int paletteIndex = (index + 1) >> 1;
+        const uint8_t *palette = paletteIndex == 1 ? DM1_FloorOrnPalette_D2 :
+                                 paletteIndex == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+        DM1_ProjectileSpriteBlitPlan raster;
+        if (!m11_draw_pc34_projectile_raster(state, slot, framebuffer, framebufferWidth,
+                framebufferHeight, sourceZoneRow, relativeCell, scale, plan.use_mirror,
+                palette, &raster)) return 0;
+        plan.draw_x = raster.draw_x;
+        plan.draw_y = raster.draw_y;
+        plan.draw_w = raster.draw_w;
+        plan.draw_h = raster.draw_h;
+        s_m11_dm1_projectile_host_presentation_receipt.scaleUnits = scale;
     } else {
-        M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
-                                   framebufferHeight, plan.draw_x, plan.draw_y,
-                                   plan.draw_w, plan.draw_h,
-                                   plan.transparent_color);
+        if (plan.use_mirror) {
+            M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
+                                             framebufferHeight, plan.draw_x,
+                                             plan.draw_y, plan.draw_w, plan.draw_h,
+                                             plan.transparent_color);
+        } else {
+            M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
+                                       framebufferHeight, plan.draw_x, plan.draw_y,
+                                       plan.draw_w, plan.draw_h,
+                                       plan.transparent_color);
+        }
+        m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
+            plan.draw_h, plan.use_mirror ? 1 : 0, plan.transparent_color);
     }
-    m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
-        plan.draw_h, plan.use_mirror ? 1 : 0, plan.transparent_color);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_projectile_host_presentation_receipt.valid = 1;
         s_m11_dm1_projectile_host_presentation_receipt.projectileLane = 1;
@@ -67640,22 +67858,33 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
              * G2030 scale with the same view square. The zero-based
              * center pane index would give D1C the full D0C bitmap. */
             int objectDepth = depthIndex;
-            if (cell->relSide == 0 && cell->relForward >= 1 && cell->relForward <= 3 &&
-                m11_dm1_pc34_floor_layout_active(g_drawState))
-                objectDepth = cell->relForward;
+            int pc34Center = cell->relSide == 0 && cell->relForward >= 1 &&
+                cell->relForward <= 3 && m11_dm1_pc34_floor_layout_active(g_drawState);
+            if (pc34Center) objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
                     (sourceOrderedPass &&
                      !m11_dm1_f0115_order_includes_cell(
                          f0115CellOrder, cell->floorItemCells[ii]))) continue;
                 if (g_drawState) {
+                    int pile = ii;
+                    /* DUNVIEW.C F0115:4826-4837,5077-5090. Distant C2500
+                     * objects start at shift 8 in odd absolute cells. Only
+                     * preceding objects in the same cell move the pile.
+                     * Leave the separate near pickup routes unchanged. */
+                    if (pc34Center && objectDepth >= 2) {
+                        pile = (THING_GET_CELL(cell->floorItemThings[ii]) & 1) << 3;
+                        for (int previous = 0; previous < ii; ++previous)
+                            if (cell->floorItemCells[previous] == cell->floorItemCells[ii])
+                                ++pile;
+                    }
                     /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
                      * missing PC34 aspect/material deliberately draws nothing. */
                     (void)m11_draw_dm1_f0115_floor_item_sprite(
                         g_drawState, framebuffer, framebufferWidth, framebufferHeight,
                         faceX + 2, faceY + 2, faceW - 4, faceH - 4,
                         cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                        cell->floorItemCells[ii], ii, objectDepth, sourceZoneRow,
+                        cell->floorItemCells[ii], pile, objectDepth, sourceZoneRow,
                         cell->floorItemThings[ii], cell->mapX, cell->mapY);
                 }
             }
@@ -76721,7 +76950,8 @@ static int m11_draw_creature_sprite_source_anchored(
         creatureOrdinal = pair.member;
         creatureDir = pair.facing;
         useAttackPose = pair.attacking;
-    } else if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
+    } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13) &&
+        creatureOrdinal == 0 &&
         m11_dm1_pc34_floor_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
@@ -76729,7 +76959,7 @@ static int m11_draw_creature_sprite_source_anchored(
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
-        else if (creatureType == 14 && state->attackCueTimer > 0 &&
+        else if ((creatureType == 14 || creatureType == 13) && state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
                state->attackCueCreatureType == creatureType) {
@@ -81468,6 +81698,8 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         throwPlan.projectileDisabledMovementTicks;
     state->world.lastProjectileDisabledMovementDirection =
         throwPlan.lastProjectileDisabledMovementDirection;
+    /* The English program also uses F0328 on compact timelines. */
+    m11_publish_projectile_movement_delay_pc34(state);
     return 1;
 }
 
@@ -109507,6 +109739,20 @@ int M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
         s_m11_dm1_projectile_draws.partyY != state->world.party.mapY ||
         s_m11_dm1_projectile_draws.direction != state->world.party.direction ||
         s_m11_dm1_projectile_draws.gameTick != state->world.gameTick) return 0;
+    if (s_m11_dm1_projectile_draws.draws[ordinal].spell) {
+        const M11_Dm1ProjectileHostPresentationReceipt *draw =
+            &s_m11_dm1_projectile_draws.draws[ordinal].receipt;
+        if (draw->sourceProjectileSlot < 0 ||
+            draw->sourceProjectileSlot >= PROJECTILE_LIST_CAPACITY) return 0;
+        const struct ProjectileInstance_Compat *live =
+            &state->world.projectiles.entries[draw->sourceProjectileSlot];
+        if (live->reserved1 != s_m11_dm1_projectile_draws.draws[ordinal].spell ||
+            live->cell != s_m11_dm1_projectile_draws.draws[ordinal].cell ||
+            live->direction != s_m11_dm1_projectile_draws.draws[ordinal].direction ||
+            live->mapX != draw->sourceMapX || live->mapY != draw->sourceMapY ||
+            live->kineticEnergy != draw->kineticEnergy ||
+            !m11_dm1_live_spell_slot(state, live)) return 0;
+    }
     width = s_m11_dm1_projectile_draws.draws[ordinal].width;
     height = s_m11_dm1_projectile_draws.draws[ordinal].height;
     offset = s_m11_dm1_projectile_draws.draws[ordinal].offset;

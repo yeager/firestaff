@@ -40,6 +40,24 @@ units. The upper piece crosses the lower one with under 0.0001 units of
 clearance. If the profile or rotations change, recompute the XZ center,
 diameter, steel span and height in the floor import and fit functions.
 
+## PC34 G555 greave fastenings
+
+[The leather pieces](dm1_greave_strap.pipe) use the
+[supported floor pose](../../docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#supported-v-arrangement).
+The four brown runs in the 42 × 16 image guide their placement. Their
+thickness, folds and attachment points are inferred. Positive X points
+right, negative Y towards the viewer and positive Z up from the floor.
+
+```sh
+python3 -B tools/bob/export_dm1_leg_plate.py --greave-strap \
+    --work-dir .codex-scratch/greave-strap \
+    --output src/engine/dm1_modern_greave_strap.inc
+```
+
+All four pieces meet the steel and stay above its support plane. If
+either steel matrix changes, check the attachments and both centroids
+again. Only the DM1 floor import adds this leather to the shared plate.
+
 ## PC34 G506 elven clothing
 
 The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.

@@ -8,15 +8,20 @@
 #include <math.h>
 #include <string.h>
 
-static const DM1ModernCreatureMaterial finishes[3][2]={
+typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
+#include "dm1_modern_greave_strap.inc"
+
+#define LEATHER {{0.23f,0.055f,0.012f},0.76f,0.02f,{0}}
+static const DM1ModernCreatureMaterial finishes[3][3]={
     {{{0.60f,0.65f,0.70f},0.26f,0.88f,{0}},
-     {{0.77f,0.80f,0.83f},0.22f,0.91f,{0}}},
+     {{0.77f,0.80f,0.83f},0.22f,0.91f,{0}},LEATHER},
     {{{0.12f,0.15f,0.20f},0.39f,0.82f,{0}},
-     {{0.29f,0.33f,0.40f},0.30f,0.86f,{0}}},
+     {{0.29f,0.33f,0.40f},0.30f,0.86f,{0}},LEATHER},
     /* Match ordinary Torso Plate steel on the floor only. */
     {{{0.34f,0.39f,0.46f},0.34f,0.85f,{0}},
-     {{0.58f,0.63f,0.69f},0.27f,0.89f,{0}}}
+     {{0.58f,0.63f,0.69f},0.27f,0.89f,{0}},LEATHER}
 };
+#undef LEATHER
 static float raw[DM1_MODERN_CREATURE_MAX_VERTICES*8u];
 static DM1ModernCreatureMesh mesh;
 static DM1ModernCreatureSurface surfaces[2][DM1_MODERN_CREATURE_MAX_VERTICES];
@@ -111,9 +116,29 @@ static int build_floor_pose(void)
     if(!(height>0&&radius>0))return 0;
     floorMesh.vertexCount=floorMesh.indexCount=(unsigned)count;
     dm1_modern_item_smooth_normals(&floorMesh,0.82f);
+    /* Only the DM1 floor image shows the brown leather. Keep the two
+     * independent steel supports and apply one fit to the whole assembly. */
+    const unsigned points=sizeof(greave_strap_vertices)/sizeof(greave_strap_vertices[0]);
+    const unsigned corners=sizeof(greave_strap_indices)/sizeof(greave_strap_indices[0]);
+    if(points>DM1_MODERN_CREATURE_MAX_VERTICES-count ||
+       corners>DM1_MODERN_CREATURE_MAX_INDICES-count)goto fail;
+    for(unsigned i=0;i<points;i++){
+        const BobItemPoint *v=greave_strap_vertices+i;
+        if(v->mat!=2||!(v->p[1]>0&&v->p[1]<height))goto fail;
+        radius=fmaxf(radius,hypotf(v->p[0],v->p[2]));
+        floorMesh.vertices[count+i]=(DM1ModernCreatureVertex){
+            v->p[0],v->p[1],v->p[2],v->n[0],v->n[1],v->n[2],
+            0,0,finishes[0][2].roughness,v->mat};
+    }
+    for(unsigned i=0;i<corners;i++){
+        if(greave_strap_indices[i]>=points)goto fail;
+        floorMesh.indices[count+i]=(uint16_t)(count+greave_strap_indices[i]);
+    }
+    floorMesh.vertexCount+=points;
+    floorMesh.indexCount+=corners;
     /* Undo the renderer's vertical normalization for positions and
      * inverse-transposed normals. The resulting world scale is uniform. */
-    for(int i=0;i<count;i++){
+    for(unsigned i=0;i<floorMesh.vertexCount;i++){
         DM1ModernCreatureVertex *v=floorMesh.vertices+i;
         v->y*=1.8f/height;
         v->ny*=height/1.8f;
@@ -122,6 +147,9 @@ static int build_floor_pose(void)
     }
     floorHeight=height;floorDiameter=2*radius;
     return 1;
+fail:
+    floorMesh.indexCount=floorMesh.vertexCount=0;
+    return 0;
 }
 
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype)
@@ -139,7 +167,7 @@ const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype)
             {m->baseColor[0],m->baseColor[1],m->baseColor[2]},{v->nx,v->ny,v->nz}};
     }
     DM1ModernItemImport asset={&floorMesh,finishes[variant],floorSurfaces[variant],
-        floorMesh.indices,2,floorMesh.vertexCount};
+        floorMesh.indices,3,floorMesh.vertexCount};
     if(!dm1_modern_item_import_valid(&asset))return NULL;
     floorAssets[variant]=asset;
     return &floorAssets[variant];

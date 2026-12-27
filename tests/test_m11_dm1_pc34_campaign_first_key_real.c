@@ -5854,9 +5854,15 @@ int main(void)
         "normal-resource public Boulder storage and chest transfer keep unique original owners");
     int normalStorageOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_STORAGE_ONLY") != NULL;
     int normalGhostOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_GHOST_ONLY") != NULL;
+    const int map8ArrivalOnly=getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY")!=NULL;
     if (normal && strcmp(normal, "1") == 0 && !normalStorageOnly && !normalGhostOnly) {
         REQUIRE(dm1m6_eat_near_stair_food_real(&state, frame),
             "two source-owned map6 rations feed IAIDO through public pickup and mouth input");
+        if(map8ArrivalOnly){
+            REQUIRE(dm1fd_prepare_ya(&state,frame,1)&&dm1fd_drink_ya(&state,frame,1)&&
+                dm1prisoner_prepare_potion(&state,frame,1)&&dm1cavern_drink_ready_vi(&state,frame,0),
+                "native map6 recipe pays for IAIDO stamina and CHANI healing");
+        }else
         for(int dose=0;dose<2&&state.world.party.champions[2].mana.current>=4;dose++){
             int recipient=state.world.party.champions[0].hp.current<24?0:
                           state.world.party.champions[2].hp.current<24?2:-1;
@@ -5869,6 +5875,11 @@ int main(void)
         }
         REQUIRE(dm1m6_rest_after_food_real(&state),
             "bounded native REST phases restore stamina and mana with the original party alive");
+        if(map8ArrivalOnly){
+            for(int h=0;h<3;h+=2)if(state.world.party.champions[2].mana.current>=4)
+                REQUIRE(dm1prisoner_prepare_potion(&state,frame,1)&&dm1cavern_drink_ready_vi(&state,frame,h),
+                    "native paid post-rest Vi restores the wounded champion");
+        }
         if(state.world.party.champions[2].hp.current<24 &&
            state.world.party.champions[2].mana.current>=4) {
             unsigned hp=state.world.party.champions[2].hp.current;
@@ -5962,6 +5973,22 @@ int main(void)
     }
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");
+    if(map8ArrivalOnly){
+        int from=-1,to=-1;
+        for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++){
+            if(from<0&&state.world.party.champions[1].inventory[i]!=THING_NONE)from=i;
+            if(to<0&&state.world.party.champions[2].inventory[i]==THING_NONE)to=i;
+        }
+        REQUIRE(from>=0&&to>=0&&dm1heal_open_inventory(&state,frame,1)&&
+            dm1heal_click_slot(&state,frame,from)&&dm1heal_open_inventory(&state,frame,2)&&
+            dm1heal_click_slot(&state,frame,to)&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state)==THING_NONE&&
+            dm1heal_close_inventory(&state,frame,2)&&
+            dm1prisoner_emergency_iaido_stamina(&state,frame,UINT32_MAX)&&
+            dm1fd_drink_ya(&state,frame,2),
+            "ordinary inventory and paid Ya prepare the map7 west approach");
+    }
+
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_CHEESE_ONLY")) {
@@ -5983,8 +6010,20 @@ int main(void)
         return 0;
     }
 
+
     REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
         "open the original Arena shortcut with the recovered Skeleton Key");
+    if(map8ArrivalOnly){
+        REQUIRE(dm1_pc34_floor_descend_real(&state,7)&&state.world.party.mapIndex==8&&
+            dm1iron_party_alive(&state)&&dm1cavern_owners(&state,0x2015)==1,
+            "native map8 arrival preserves all three champions and the original flask");
+        fprintf(stderr,"Map8 native arrival %d,%d,d%d T%u HP%u/%u/%u\n",
+            state.world.party.mapX,state.world.party.mapY,state.world.party.direction,state.world.gameTick,
+            state.world.party.champions[0].hp.current,state.world.party.champions[1].hp.current,
+            state.world.party.champions[2].hp.current);
+        puts("PASS normal-resource PC34 map8 arrival");
+        M11_GameView_Shutdown(&state);return 0;
+    }
     {
         int action = -1, stairX = -1, stairY = -1;
         if (dm1fd_plan_down_stair(&state, 7, 8, &action, &stairX, &stairY, 0))

@@ -129,9 +129,12 @@ natural drop. The native input test continued through burnout.
 
 A separate controlled map 11 view at (26,13,W) checks G654, G580
 and G78 in the unlit room. Geometry tests that count specific colors
-use `FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT=0` to hold the room light
-fixed. The torch cycle, dark-room samples and bright-floor comparison
-run with ordinary lighting. The original-media suite also repeats
+use `FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT=test-atrium` to reproduce
+the fixed atrium used to calibrate their absolute color thresholds.
+The progressive renderer caches that environment separately from
+the castle cellar. A value of `0` still disables F0337 in the cellar.
+The torch cycle, dark-room samples and bright-floor comparison run
+with ordinary cellar lighting. The original-media suite also repeats
 the open first door and overlapping G579/G501 glass checks under
 both fixed and ordinary lighting. Through the empty flask, all 16
 samples of the blue potion stayed below 32 in the blue channel in

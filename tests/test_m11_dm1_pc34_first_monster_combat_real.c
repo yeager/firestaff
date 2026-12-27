@@ -527,6 +527,8 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     stage = 22;
     if (!dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
     stage = 3;
+    unsigned shirtPixels = strict == 2 && scene->primitives[1].sprite.width == 64 ?
+                           638u * 4u : 441u * 4u;
     if(strict==2&&getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_GPU_PROBE")){
         unsigned pixels=0,wrong=0;
         for(int i=0;i<N;i++)if(frame.materialId[i]==15u){
@@ -535,7 +537,7 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
                    fabsf(frame.velocityXy[i*2u+1u])>0.03f;
         }
         printf("PUBLIC_PROJECTILE_MOTION_GL pixels=%u wrong=%u\n",pixels,wrong);
-        if(pixels!=1752u||wrong)goto done;
+        if(pixels!=shirtPixels||wrong)goto done;
     }
     for (int i = 0; i < N; ++i) {
         uint16_t id = frame.materialId[i];
@@ -620,8 +622,8 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
         scene->primitives[0].sourceMummyExtrusion)
         printf("T447 Mummy mesh depth_changed=%u normal_changed=%u\n",
                meshDepthChanged, meshNormalChanged);
-    ok = !nonfinite && (strict != 2 || (counts[0] == 438u * 4u &&
-        counts[1] == 240u && counts[2] == 16u &&
+    ok = !nonfinite && (strict != 2 || (counts[0] == shirtPixels &&
+        counts[1] == 240u && counts[2] == 0u &&
         counts[3] == 1880u * 4u && !mismatches)) &&
         (strict != 1 || (counts[0] == 4916u * 4u && counts[1] == 240u &&
         counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches)) &&
@@ -2644,6 +2646,24 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
     return 1;
 }
 
+/* Match main_loop_m11.c's material and velocity diagnostics at the
+ * lower-right sample of each 2x2 block. Verify the entire HUD separately. */
+static size_t projectile_host_sample(int x, int y)
+{
+    return ((size_t)(y * 2 + 1) * 1280u + x * 2 + 1) * 4u;
+}
+
+static unsigned projectile_hud_changes(const uint8_t *host, const uint8_t *epx)
+{
+    unsigned changed = 0;
+    for (int y = 0; y < 800; ++y)
+        for (int x = 0; x < 1280; ++x)
+            if (x >= 896 || y < 132 || y >= 676)
+                changed += memcmp(host + ((size_t)y * 1280u + x) * 4u,
+                    epx + ((size_t)(y / 2) * 640u + x / 2) * 4u, 4u) != 0;
+    return changed;
+}
+
 static int verify_public_projectile_modern_scene(
     M11_GameViewState* state, const unsigned char* classic,
     const M11_Dm1ProjectileHostPresentationReceipt* projectile,
@@ -2653,7 +2673,6 @@ static int verify_public_projectile_modern_scene(
     enum { W = 448, H = 272, CW = 64, CH = 82 };
     unsigned char creatureRgba[CW * CH * 4u];
     unsigned char buttonRgba[16u * 19u * 4u];
-    unsigned char itemRgba[17u * 3u * 4u];
     uint8_t rgb[256][3];
     M11_Dm1CreatureHostPresentationReceipt creature = {0};
     M11_Dm1FloorItemHostPresentationReceipt item = {0};
@@ -2663,24 +2682,24 @@ static int verify_public_projectile_modern_scene(
         (int)projectileW * 4};
     Dm1ModernTexture creatureTexture = {creatureRgba, CW, CH, CW * 4};
     Dm1ModernTexture buttonTexture = {buttonRgba, 16, 19, 16 * 4};
-    Dm1ModernTexture itemTexture = {itemRgba, 17, 3, 17 * 4};
     Dm1ModernCamera camera = {0};
     Dm1ModernPrimitive projectilePrimitive = {0}, creaturePrimitive = {0};
-    Dm1ModernPrimitive buttonPrimitive = {0}, itemPrimitive = {0};
+    Dm1ModernPrimitive buttonPrimitive = {0};
     Dm1ModernScene* scene = NULL;
     Dm1ModernFrame modern = {0};
     unsigned char* tonemapped = NULL;
-    unsigned int cw = 0, ch = 0, iw = 0, ih = 0;
+    unsigned int cw = 0, ch = 0;
     unsigned int sourceOpaque = 0, sourceMatching = 0;
     unsigned int modernOpaque = 0, maskMismatch = 0, creatureMismatch = 0;
     unsigned int postToneMismatch = 0, overlap = 0;
     unsigned int buttonOpaque = 0, buttonMismatch = 0;
-    unsigned int itemOpaque = 0, itemMismatch = 0;
+    unsigned int itemOpaque = 0;
     unsigned long long colorError = 0;
     clock_t start;
     int x, y, ok = 0;
     if (!state || !classic || !projectile || !projectileRgba ||
-        projectileW != 54u || projectileH != 13u ||
+        !((projectileW == 64u && projectileH == 16u) ||
+          (projectileW == 54u && projectileH == 13u)) ||
         !M11_Render_CopyIndexedPaletteRgb8(rgb)) return 0;
     M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
@@ -2690,13 +2709,15 @@ static int verify_public_projectile_modern_scene(
         creature.destinationH != CH ||
         !M11_GameView_CopyDm1CreatureProjectedRgba(state, creatureRgba,
             sizeof(creatureRgba), &cw, &ch) || cw != CW || ch != CH ||
-        !item.valid || item.sourceThing != 0xdc1du ||
-        item.graphicsId != 500 || item.destinationX != 110 ||
-        item.destinationY != 99 || item.destinationW != 17 ||
-        item.destinationH != 3 ||
-        !M11_GameView_CopyDm1FloorItemProjectedRgba(state, itemRgba,
-            sizeof(itemRgba), &iw, &ih) || iw != 17u || ih != 3u)
-        return 0;
+        item.valid) return 0;
+    /* DUNVIEW.C:4923 excludes the far half of D3C. The scroll is still
+     * on (6,3), but its absolute cell 3 is relative cell 1 facing south. */
+    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        state->world.dungeon, state->world.things, 1, 6, 3);
+    for (int n = 0; n < 64 && thing != THING_NONE && thing != THING_ENDOFLIST &&
+         thing != 0xdc1du; ++n)
+        thing = F0512_DUNGEON_GetThingNext_Compat(state->world.things, thing);
+    if (thing != 0xdc1du) return 0;
     buttonAsset = M11_AssetLoader_Load(&state->assetLoader, 315);
     if (!buttonAsset || buttonAsset->width != 16 ||
         buttonAsset->height != 19 || !buttonAsset->pixels) return 0;
@@ -2735,12 +2756,7 @@ static int verify_public_projectile_modern_scene(
     projectilePrimitive.kind = DM1_MODERN_ITEM;
     projectilePrimitive.materialId = 15;
     if (!dm1_modern_scene_add_primitive(scene, &projectilePrimitive)) goto done;
-    if (!dm1_modern_source_creature_from_pc34_rect(&camera, 3.0f,
-            110, 99, 17, 3, 0, &itemTexture, &itemPrimitive)) goto done;
-    itemPrimitive.kind = DM1_MODERN_ITEM;
-    itemPrimitive.materialId = 13;
-    if (!dm1_modern_scene_add_primitive(scene, &itemPrimitive) ||
-        !dm1_modern_source_creature_from_pc34_rect(&camera, 0.501f,
+    if (!dm1_modern_source_creature_from_pc34_rect(&camera, 0.501f,
             163, 71, 16, 19, 0, &buttonTexture, &buttonPrimitive)) goto done;
     buttonPrimitive.kind = DM1_MODERN_ITEM;
     buttonPrimitive.materialId = 14;
@@ -2775,18 +2791,12 @@ static int verify_public_projectile_modern_scene(
         overlap += projectileAlpha && creatureAlpha;
         {
             int bx = x / 2 - 163, by = y / 2 + 33 - 71;
-            int ix = x / 2 - 110, iy = y / 2 + 33 - 99;
             int buttonAlpha = bx >= 0 && bx < 16 && by >= 0 && by < 19 &&
                 buttonRgba[((size_t)by * 16u + bx) * 4u + 3u] != 0;
-            int itemAlpha = ix >= 0 && ix < 17 && iy >= 0 && iy < 3 &&
-                itemRgba[((size_t)iy * 17u + ix) * 4u + 3u] != 0;
-            int expectedItem = itemAlpha && !creatureAlpha && !projectileAlpha;
             buttonOpaque += modern.materialId[(size_t)y * W + x] == 14;
             buttonMismatch += buttonAlpha !=
                 (modern.materialId[(size_t)y * W + x] == 14);
             itemOpaque += modern.materialId[(size_t)y * W + x] == 13;
-            itemMismatch += expectedItem !=
-                (modern.materialId[(size_t)y * W + x] == 13);
         }
         if (projectileAlpha) {
             size_t source = ((size_t)py * projectileW + px) * 4u;
@@ -2811,21 +2821,21 @@ static int verify_public_projectile_modern_scene(
         if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
     printf("PUBLIC_PROJECTILE_MODERN source=%u/%u modern=%u expected=%u "
            "mask_mismatch=%u creature_mismatch=%u overlap=%u "
-           "button=%u/%u item=%u/%u "
+           "button=%u/%u item=%u "
            "tone_rgb_mae=%.3f post_tone_mismatch=%u warm_cpu_ms=%.3f\n",
            sourceMatching, sourceOpaque, modernOpaque, sourceOpaque,
            maskMismatch, creatureMismatch, overlap,
-           buttonOpaque, buttonMismatch, itemOpaque, itemMismatch,
+           buttonOpaque, buttonMismatch, itemOpaque,
            sourceOpaque ? (double)colorError / (sourceOpaque * 3u) : 0.0,
            postToneMismatch,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
-    ok = sourceOpaque == 438u * 4u && sourceMatching == sourceOpaque &&
+    ok = sourceOpaque == (projectileW == 64u ? 638u : 441u) * 4u && sourceMatching == sourceOpaque &&
         modernOpaque == sourceOpaque && !maskMismatch && !creatureMismatch &&
         !postToneMismatch && buttonOpaque == 240u && !buttonMismatch &&
-        itemOpaque == 16u && !itemMismatch;
+        itemOpaque == 0u;
     if(ok&&getenv("FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_PROBE")){
-        unsigned long long error[2][2][2]={{{0}}};
-        unsigned channels[2][2]={{0}};
+        unsigned long long error[2][2]={{0}};
+        unsigned channels[2]={0};
         int backends=1;
 #ifdef FIRESTAFF_T447_GL
         Dm1ModernGl spriteGl={0};
@@ -2846,7 +2856,6 @@ static int verify_public_projectile_modern_scene(
         for(int backend=0;backend<backends&&ok;backend++)
         for(int pass=0;pass<2&&ok;pass++){
             scene->primitives[1].sourceSpriteLuminance=(uint8_t)pass;
-            scene->primitives[2].sourceSpriteLuminance=(uint8_t)pass;
             int rendered;
 #ifdef FIRESTAFF_T447_GL
             rendered=backend?dm1_modern_gl_render(&spriteGl,scene,&camera,&modern):
@@ -2858,35 +2867,28 @@ static int verify_public_projectile_modern_scene(
                !dm1_modern_tonemap_rgba8(&modern,tonemapped,W*4,1.0f)){ok=0;break;}
             for(int y=0;y<H;y++)for(int x=0;x<W;x++){
                 size_t at=(size_t)y*W+x;
-                int id=modern.materialId[at],sx,sy,sw,sh,lane;
+                int id=modern.materialId[at],sx,sy,sw,sh;
                 const uint8_t *source;
                 if(id==15){
-                    lane=0;sx=x/2-projectile->destinationX;
+                    sx=x/2-projectile->destinationX;
                     sy=y/2+33-projectile->destinationY;
                     sw=(int)projectileW;sh=(int)projectileH;source=projectileRgba;
-                }else if(id==13){
-                    lane=1;sx=x/2-item.destinationX;sy=y/2+33-item.destinationY;
-                    sw=17;sh=3;source=itemRgba;
                 }else continue;
                 if(sx<0||sy<0||sx>=sw||sy>=sh){ok=0;break;}
                 size_t src=((size_t)sy*sw+sx)*4u;
                 if(!source[src+3u]){ok=0;break;}
                 for(int c=0;c<3;c++)
-                    error[backend][lane][pass]+=(unsigned)abs((int)tonemapped[at*4u+c]-source[src+c]);
-                if(!pass)channels[backend][lane]+=3;
+                    error[backend][pass]+=(unsigned)abs((int)tonemapped[at*4u+c]-source[src+c]);
+                if(!pass)channels[backend]+=3;
             }
         }
         for(int backend=0;backend<backends;backend++){
-            printf("PUBLIC_SPRITE_LUMINANCE backend=%s projectile=%.3f->%.3f floor=%.3f->%.3f "
-                   "channels=%u,%u\n",backend?"GL":"CPU",
-                   channels[backend][0]?(double)error[backend][0][0]/channels[backend][0]:0,
-                   channels[backend][0]?(double)error[backend][0][1]/channels[backend][0]:0,
-                   channels[backend][1]?(double)error[backend][1][0]/channels[backend][1]:0,
-                   channels[backend][1]?(double)error[backend][1][1]/channels[backend][1]:0,
-                   channels[backend][0],channels[backend][1]);
-            ok=ok&&channels[backend][0]&&channels[backend][1]&&
-               error[backend][0][1]<error[backend][0][0]&&
-               error[backend][1][1]<error[backend][1][0];
+            printf("PUBLIC_SPRITE_LUMINANCE backend=%s projectile=%.3f->%.3f channels=%u\n",
+                   backend?"GL":"CPU",
+                   channels[backend]?(double)error[backend][0]/channels[backend]:0,
+                   channels[backend]?(double)error[backend][1]/channels[backend]:0,
+                   channels[backend]);
+            ok=ok&&channels[backend]&&error[backend][1]<error[backend][0];
         }
 #ifdef FIRESTAFF_T447_GL
         if(spriteGl.state)dm1_modern_gl_destroy(&spriteGl);
@@ -3676,6 +3678,13 @@ int main(void)
         return ok ? 0 : 1;
     }
     if (projectileProbe) {
+        /* Natural damage can arrive before this fixed presentation sample.
+         * Use normal idle updates, preserving the group's actual pose. */
+        while (state.world.gameTick < 447u && !state.partyDead && !state.world.partyDead) {
+            uint32_t before = state.world.gameTick;
+            audited_idle_tick(&state, &eventAudit);
+            if (state.world.gameTick != before + 1u) return 1;
+        }
         unsigned char projectileFrame[320u * 200u];
         unsigned char staticBefore[224u * 136u];
         unsigned char staticAfter[224u * 136u];
@@ -3798,15 +3807,15 @@ int main(void)
                     projectileReceipt.sourceProjectileSlot == 0 &&
                     projectileReceipt.objectMaterial == 1 &&
                     projectileReceipt.graphicsId == 523 &&
-                    projectileReceipt.destinationX == 39 &&
-                    projectileReceipt.destinationY == 68 &&
-                    projectileReceipt.destinationW == 54 &&
-                    projectileReceipt.destinationH == 13 &&
+                    projectileReceipt.destinationX == 34 &&
+                    projectileReceipt.destinationY == 65 &&
+                    projectileReceipt.destinationW == 64 &&
+                    projectileReceipt.destinationH == 16 &&
                     projectileReceipt.transparentColor == 10 &&
                     projectileReceipt.flipFlags == 0 && copied &&
-                    width == 54u && height == 13u &&
-                    opaque == 438u && matching == opaque &&
-                    checksum == 0xa74b609bu && rgbaChecksum == 0x8801222eu;
+                    width == 64u && height == 16u &&
+                    opaque == 638u && matching == opaque &&
+                    checksum == 0xa74b609bu && rgbaChecksum == 0x2e270053u;
                 printf("PUBLIC_PROJECTILE_ART owner=%d:%d,%d slot=%d object=%d "
                        "flip=%d transparent=%d copied=%d size=(%u,%u) "
                        "opaque=%u matching=%u palette16=%08x rgba=%08x\n",
@@ -3858,7 +3867,7 @@ int main(void)
                             448u * 272u);
                     presented = M11_Render_GetPresentedRGBA(&presentedW, &presentedH);
                     projectileOk = projectileOk && presented &&
-                        presentedW == 640 && presentedH == 400 &&
+                        presentedW == 1280 && presentedH == 800 &&
                         state.world.gameTick == tickBefore &&
                         state.world.projectiles.entries[0].reserved3 &&
                         (unsigned short)state.world.projectiles.entries[0].reserved1 == thingBefore;
@@ -3867,22 +3876,17 @@ int main(void)
                             int sx = xx / 2 - projectileReceipt.destinationX;
                             int sy = yy / 2 + 33 - projectileReceipt.destinationY;
                             int expected = sx >= 0 && sy >= 0 &&
-                                sx < 54 && sy < 13 &&
-                                rgba[((size_t)sy * 54u + (size_t)sx) * 4u + 3u] != 0;
+                                sx < 64 && sy < 16 &&
+                                rgba[((size_t)sy * 64u + (size_t)sx) * 4u + 3u] != 0;
                             int actual = hostIds[(size_t)yy * 448u + (size_t)xx] == 15u;
                             hostOpaque += actual;
                             hostMismatch += actual != expected;
                         }
-                    if (projectileOk) for (int yy = 0; yy < 400; ++yy)
-                        for (int xx = 0; xx < 640; ++xx)
-                            if (xx >= 448 || yy < 66 || yy >= 338) {
-                                size_t at = ((size_t)yy * 640u + (size_t)xx) * 4u;
-                                outsideChanged += memcmp(presented + at,
-                                    classicExpanded + at, 4u) != 0;
-                            }
+                    if (projectileOk)
+                        outsideChanged = projectile_hud_changes(presented, classicExpanded);
                     printf("PUBLIC_PROJECTILE_HOST modern=%u expected=%u mismatch=%u outside=%u\n",
-                           hostOpaque, 438u * 4u, hostMismatch, outsideChanged);
-                    projectileOk = projectileOk && hostOpaque == 438u * 4u &&
+                           hostOpaque, 638u * 4u, hostMismatch, outsideChanged);
+                    projectileOk = projectileOk && hostOpaque == 638u * 4u &&
                         !hostMismatch && !outsideChanged;
                     state.presentationMode = oldMode;
                 }
@@ -3951,8 +3955,8 @@ int main(void)
                             if (!page || memcmp(staticBefore, owner449,
                                     sizeof(owner449)) != 0 || !copy ||
                                 rw != 54u || rh != 13u ||
-                                hash != 0x8801222eu || final449 != 438u ||
-                                opaque449 != 438u || !next.valid ||
+                                hash != 0xd4fa3552u || final449 != 441u ||
+                                opaque449 != 441u || !next.valid ||
                                 !next.projectileLane || next.sourceMapIndex != 1 ||
                                 next.sourceMapX != 6 || next.sourceMapY != 1 ||
                                 next.sourceProjectileSlot != 0 ||
@@ -3998,7 +4002,7 @@ int main(void)
                                         448u * 272u);
                                 presented449 = M11_Render_GetPresentedRGBA(&presentW, &presentH);
                                 hostOk = hostOk && presented449 &&
-                                    presentW == 640 && presentH == 400 &&
+                                    presentW == 1280 && presentH == 800 &&
                                     state.world.gameTick == tick449 &&
                                     state.world.projectiles.entries[0].reserved3 &&
                                     (unsigned short)state.world.projectiles.entries[0].reserved1 == 0x9827u;
@@ -4013,13 +4017,8 @@ int main(void)
                                         count449 += actual;
                                         mismatch449 += expected != actual;
                                     }
-                                if (hostOk) for (int yy = 0; yy < 400; ++yy)
-                                    for (int xx = 0; xx < 640; ++xx)
-                                        if (xx >= 448 || yy < 66 || yy >= 338) {
-                                            size_t at = ((size_t)yy * 640u + (size_t)xx) * 4u;
-                                            outside449 += memcmp(presented449 + at,
-                                                classic449 + at, 4u) != 0;
-                                        }
+                                if (hostOk)
+                                    outside449 = projectile_hud_changes(presented449, classic449);
                                 printf("PUBLIC_PROJECTILE_NEXT_HOST valid=%d mask=%u mismatch=%u outside=%u\n",
                                     hostOk, count449, mismatch449, outside449);
                                 if(hostOk&&getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_TAA_PROBE")){
@@ -4029,16 +4028,16 @@ int main(void)
                                         int sy=y/2+33-next.destinationY;
                                         int oldX=x/2-projectileReceipt.destinationX;
                                         int newX=x/2-next.destinationX;
-                                        if(sy<0||sy>=13)continue;
-                                        int oldOwned=oldX>=0&&oldX<54&&rgba449[
-                                            ((size_t)sy*54u+oldX)*4u+3u];
-                                        int newOwned=newX>=0&&newX<54&&rgba449[
+                                        int oldY=y/2+33-projectileReceipt.destinationY;
+                                        int oldOwned=oldY>=0&&oldY<16&&oldX>=0&&oldX<64&&rgba[
+                                            ((size_t)oldY*64u+oldX)*4u+3u];
+                                        int newOwned=sy>=0&&sy<13&&newX>=0&&newX<54&&rgba449[
                                             ((size_t)sy*54u+newX)*4u+3u];
                                         if(!oldOwned&&!newOwned)continue;
                                         size_t at=((size_t)(y+66)*640u+x)*4u;
                                         int lane=newOwned?(oldOwned?0:1):2;
                                         for(int c=0;c<3;c++){
-                                            unsigned delta=(unsigned)abs((int)presented449[at+c]-classic449[at+c]);
+                                            unsigned delta=(unsigned)abs((int)presented449[projectile_host_sample(x,y+66)+c]-classic449[at+c]);
                                             error+=delta;laneError[lane]+=delta;
                                         }
                                         laneChannels[lane]+=3;
@@ -4066,7 +4065,8 @@ int main(void)
                                         if(!hostOk)break;
                                         for(size_t p=0;p<448u*272u;p++)if(ids449[p]==15u){
                                             vx[pass]+=motion[p*2u];vy[pass]+=motion[p*2u+1u];
-                                            error[pass]+=fabsf(motion[p*2u]-(pass?0.0f:20.0f))+
+                                            /* The new C2900 size invalidates rigid-motion history. */
+                                            error[pass]+=fabsf(motion[p*2u])+
                                                          fabsf(motion[p*2u+1u]);
                                             if(!pass)count++;
                                         }
@@ -4076,7 +4076,7 @@ int main(void)
                                         count?vx[0]/count:0,count?vy[0]/count:0,
                                         count?vx[1]/count:0,count?vy[1]/count:0,
                                         count?error[0]/count:0,count?error[1]/count:0);
-                                    hostOk=hostOk&&count==1752u&&error[0]/count<0.02&&error[1]/count<0.02;
+                                    hostOk=hostOk&&count==1764u&&error[0]/count<0.02&&error[1]/count<0.02;
                                 }
                                 if(hostOk&&spriteProbe){
                                     static uint16_t priorIds[448u*272u];
@@ -4089,20 +4089,17 @@ int main(void)
                                             hostOk=M11_MainLoop_TestPresentDm1ModernScene(&state,projectileFrame)&&
                                                 M11_MainLoop_TestCopyDm1ModernMaterialIds(ids449,448u*272u);
                                             presented449=M11_Render_GetPresentedRGBA(&presentW,&presentH);
-                                            hostOk=hostOk&&presented449&&presentW==640&&presentH==400;
+                                            hostOk=hostOk&&presented449&&presentW==1280&&presentH==800;
                                         }
                                         if(!hostOk)break;
-                                        for(int y=0;y<400;y++)for(int x=0;x<640;x++){
+                                        hud+=projectile_hud_changes(presented449,classic449);
+                                        for(int y=66;y<338;y++)for(int x=0;x<448;x++){
                                             size_t at=((size_t)y*640u+x)*4u;
-                                            if(x>=448||y<66||y>=338){
-                                                hud+=memcmp(presented449+at,classic449+at,4u)!=0;
-                                                continue;
-                                            }
                                             size_t p=(size_t)(y-66)*448u+x;
                                             if(pass)changed+=ids449[p]!=priorIds[p];
                                             if(ids449[p]!=15u)continue;
                                             for(int c=0;c<3;c++)
-                                                error[pass]+=(unsigned)abs((int)presented449[at+c]-classic449[at+c]);
+                                                error[pass]+=(unsigned)abs((int)presented449[projectile_host_sample(x,y)+c]-classic449[at+c]);
                                             if(!pass)channels+=3;
                                         }
                                     }
@@ -4114,7 +4111,7 @@ int main(void)
                                     unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE");
                                 }
                                 state.presentationMode = oldMode;
-                                if (!hostOk || count449 != 438u * 4u ||
+                                if (!hostOk || count449 != 441u * 4u ||
                                     mismatch449 || outside449) return 1;
                             }
                         }

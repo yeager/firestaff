@@ -8,6 +8,25 @@
 #define HDRI_MAX_HEIGHT 256
 #define HDRI_MAX_BYTES (HDRI_MAX_WIDTH*HDRI_MAX_HEIGHT*3*4+64)
 
+static const unsigned char cellarRgbe[DM1_MODERN_ATRIUM_WIDTH *
+                                     DM1_MODERN_ATRIUM_HEIGHT][4]={
+#include "dm1_modern_cellar_rgbe.inc"
+};
+
+int dm1_modern_hdri_make_cellar(float *pixels,size_t capacity,
+                                Dm1ModernEnvironment *environment){
+ size_t i;
+ if(!pixels||capacity<DM1_MODERN_ATRIUM_FLOATS||!environment)return 0;
+ for(i=0;i<DM1_MODERN_ATRIUM_WIDTH*DM1_MODERN_ATRIUM_HEIGHT;i++){
+  int exponent=cellarRgbe[i][3];
+  float scale=exponent?ldexpf(1.0f,exponent-136):0.0f;
+  for(int c=0;c<3;c++)pixels[i*3+c]=cellarRgbe[i][c]*scale;
+ }
+ *environment=(Dm1ModernEnvironment){pixels,DM1_MODERN_ATRIUM_WIDTH,
+     DM1_MODERN_ATRIUM_HEIGHT,DM1_MODERN_ATRIUM_WIDTH*3};
+ return 1;
+}
+
 int dm1_modern_hdri_make_atrium(float *pixels,size_t capacity,
                                 Dm1ModernEnvironment *environment){
  int x,y;

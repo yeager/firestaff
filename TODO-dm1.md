@@ -10,9 +10,17 @@ surface and volume shadows.
 Verify partial occlusion in D3R, nonzero positional aspect offsets and
 other groups sharing the frame. The map 8 tests cover a fully hidden
 right lane at (4,10,N) and an unobstructed pair at (7,16,N).
-Trace spell projectile visibility against F0115 during the eastward
-backstep to (3,7,E) on updates 5 and 6. The projectile Things remain
-in the world with zero projected projectile receipts on these frames.
+Verify left-lane spells, a creature-cast D1R fireball, D2R combat,
+high-energy shots and an incoming D0C exclusion. Check other G0210
+aspects, interleaved or overlapping shots and native save timelines. Reproduce the map 8 fight in DOSBox-X.
+The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
+covers player casts at D0C through D3C and D1R through D3R.
+Check the movement lock after firing a bow or using a magic item.
+Check G523 throws in the left corridor and other thrown object aspects.
+Verify progressive ownership of the flying shirt. Verify odd-cell pile
+shifts for the near pickup targets and side lanes. Check the Hall
+corridor text and nearby mirror payload before admitting the 3D shirt.
+Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
 
@@ -36,8 +44,9 @@ still has a one-pixel placement offset and six D2C mask differences
 after registration. Verify the unclipped and clipped lanes independently.
 
 Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
-against more live floor placements. The hanging buckle and approximately
-one-column contact discrepancy still need review.
+in left lanes and mixed groups. Check the squared toe on the D1R
+mask and the D1C contact 0.37 pixels past the bottom run without
+shifting the verified C2500 rectangle.
 
 ## Modern 3D presentation
 
@@ -56,8 +65,9 @@ one layer of same-pixel transmission for verified floor stacks.
 Check residual sprite shadows where a floor item is fully obscured,
 lacks a model or overlaps other items in a creature view.
 
-Verify the Couatl’s G626 bite during live combat. Both G624 mirror
-profiles now admit the mesh in the verified map 4 poses.
+Extend the [live Couatl G626 bite](docs/dm1/modern_couatl_bite.md)
+checks to other formations and compare attack timing with retail.
+Both G624 mirror profiles admit the mesh in the verified map 4 poses.
 
 Check other creature types against the member-specific F0115
 direction, attack and flip rules. The [Oitu checks](docs/dm1/tripo-item-import.md#oitu-reflection)

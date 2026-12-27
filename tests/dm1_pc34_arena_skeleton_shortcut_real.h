@@ -199,7 +199,8 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
             "ordinary inventory transfer frees one IAIDO backpack slot for the paid cast");
         /* Three low-power Ya doses use the same nine native mana points
          * to restore both exhausted champions before the western approach. */
-        static const int recipients[3]={2,2,0};
+        static const int originalRecipients[3]={2,2,0}, map8Recipients[3]={2,0,2};
+        const int *recipients=getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY")?map8Recipients:originalRecipients;
         for(int dose=0;dose<3&&s->world.party.champions[1].mana.current>=3;dose++){
             int recipient=recipients[dose],slot=-1;
             unsigned before=s->world.party.champions[recipient].stamina.current;

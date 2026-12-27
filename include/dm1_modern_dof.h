@@ -5,8 +5,38 @@
 #include "dm1_modern_focus.h"
 #include <math.h>
 
-/* Focus on the most central visible creature. Depth is camera-forward
- * distance, matching the depth buffer used by both postprocessors. */
+/* Test the center sight line against the same solid cells and door-side
+ * convention used by the scene ray marcher. Focus is a presentation hint. */
+static inline int dm1_modern_dof_visible(const Dm1ModernScene *s,
+    float x,float z,float dx,float dz)
+{
+    float targetX=x+dx,targetZ=z+dz;
+    if(!s||!isfinite(x)||!isfinite(z)||!isfinite(targetX)||!isfinite(targetZ)||
+       x<0.0f||z<0.0f||targetX<0.0f||targetZ<0.0f||
+       x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
+       targetX>=DM1_MODERN_GRID_SIZE||targetZ>=DM1_MODERN_GRID_SIZE)return 0;
+    int cx=(int)floorf(x),cz=(int)floorf(z);
+    int tx=(int)floorf(targetX),tz=(int)floorf(targetZ);
+    int sx=dx<0.0f?-1:1,sz=dz<0.0f?-1:1;
+    float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+    float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+    float edgeX=(sx>0?cx+1.0f-x:x-cx)*deltaX;
+    float edgeZ=(sz>0?cz+1.0f-z:z-cz)*deltaZ;
+    int westEast=fabsf(dx)>=fabsf(dz);
+    if(cx<0||cz<0||tx<0||tz<0||cx>=DM1_MODERN_GRID_SIZE||
+       cz>=DM1_MODERN_GRID_SIZE||tx>=DM1_MODERN_GRID_SIZE||tz>=DM1_MODERN_GRID_SIZE)return 0;
+    for(int k=0;k<2*DM1_MODERN_GRID_SIZE+2;k++){
+        if(cx==tx&&cz==tz)return 1;
+        if(edgeX<edgeZ){cx+=sx;edgeX+=deltaX;}
+        else {cz+=sz;edgeZ+=deltaZ;}
+        if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)return 0;
+        if(s->solid[cz][cx]&&!dm1_modern_source_door_side(s,cx,cz,westEast))return 0;
+    }
+    return 0;
+}
+
+/* Focus on the most central creature with an unobstructed center sight line.
+ * Depth is camera-forward distance, matching both postprocessors. */
 static inline float dm1_modern_dof_focus(const Dm1ModernScene *scene,
                                          const Dm1ModernCamera *camera)
 {
@@ -17,12 +47,15 @@ static inline float dm1_modern_dof_focus(const Dm1ModernScene *scene,
         return focus;
     focus=0.0f;
     float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float plane=tanf(camera->fieldOfViewRadians*0.5f);
+    if(!isfinite(plane)||plane<=0.0f)return focus;
     for(int i=0;i<scene->primitiveCount&&i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
         const Dm1ModernPrimitive *p=&scene->primitives[i];
         if(p->kind!=DM1_MODERN_CREATURE)continue;
         float dx=p->x-camera->x,dz=p->z-camera->z;
         float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
-        if(!isfinite(depth)||!isfinite(side)||depth<0.25f)continue;
+        if(!isfinite(depth)||!isfinite(side)||depth<0.25f||fabsf(side)>depth*plane||
+           !dm1_modern_dof_visible(scene,camera->x,camera->z,dx,dz))continue;
         float score=fabsf(side)/depth+0.015f*depth;
         if(score<best){best=score;focus=depth;}
     }

@@ -2424,7 +2424,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
-    static uint8_t sourceProjectileRgba[54 * 13 * 4];
+    static uint8_t sourceProjectileRgba[64 * 16 * 4];
     static uint8_t sourceFloorArrowRgba[46 * 5 * 4];
     static uint8_t sourceFloorWeaponRgba[2][64 * 16 * 4];
     /* Pack only the visible F0115 cutouts into a bounded per-frame arena.
@@ -2494,6 +2494,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernEnvironment atriumEnvironment;
     static Dm1ModernSpecularEnvironment atriumSpecular;
     static int atriumAttempted, atriumReady, atriumSpecularReady;
+    static float cellarPixels[DM1_MODERN_ATRIUM_FLOATS];
+    static Dm1ModernEnvironment cellarEnvironment;
+    static Dm1ModernSpecularEnvironment cellarSpecular;
+    static int cellarAttempted, cellarReady, cellarSpecularReady;
     static char previewPbrManifest[FSP_PATH_MAX];
     static char previewHdriManifest[FSP_PATH_MAX];
     static int previewAttempted, previewLoaded, previousPreviewBound;
@@ -2654,16 +2658,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             view->world.projectiles.entries[0].mapY == nextFrame &&
             sourceProjectile.sourceProjectileSlot == 0 &&
             sourceProjectile.objectMaterial == 1 && sourceProjectile.graphicsId == 523 &&
-            sourceProjectile.destinationX == (nextFrame ? 49 : 39) &&
-            sourceProjectile.destinationY == 68 &&
-            sourceProjectile.destinationW == 54 && sourceProjectile.destinationH == 13 &&
+            sourceProjectile.destinationX == (nextFrame ? 49 : 34) &&
+            sourceProjectile.destinationY == (nextFrame ? 68 : 65) &&
+            sourceProjectile.destinationW == (nextFrame ? 54 : 64) &&
+            sourceProjectile.destinationH == (nextFrame ? 13 : 16) &&
             sourceProjectile.transparentColor == 10 && !sourceProjectile.flipFlags &&
             M11_GameView_CopyDm1ProjectileProjectedRgba((M11_GameViewState *)view,
                 sourceProjectileRgba, sizeof(sourceProjectileRgba), &sw, &sh) &&
-            sw == 54u && sh == 13u) {
-            for (size_t i = 0; i < sizeof(sourceProjectileRgba); ++i)
+            sw == (unsigned)sourceProjectile.destinationW &&
+            sh == (unsigned)sourceProjectile.destinationH) {
+            for (size_t i = 0; i < (size_t)sw * sh * 4u; ++i)
                 checksum = (checksum ^ sourceProjectileRgba[i]) * 16777619u;
-            liveT448ProjectileTrial = checksum == 0x8801222eu;
+            liveT448ProjectileTrial = checksum == (nextFrame ? 0xd4fa3552u : 0x2e270053u);
         }
     }
     if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
@@ -3362,9 +3368,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.primitiveContactShadowStrength = 0.6f;
     /* Subtle tiled normal and roughness detail on volumetric creatures. */
     scene.creatureMeshDetailStrength = 0.8f;
-    /* The built-in synthetic environment is shared by CPU and GPU.
-     * Preview bundles can replace it below. */
-    if (!atriumAttempted) {
+    /* Modern uses a CC0 cellar capture. The older presentation retains its
+     * synthetic environment. Preview bundles can replace either below. */
+    if (view->presentationMode == M12_PRESENTATION_V22_MODERN && !cellarAttempted) {
+        cellarAttempted = 1;
+        cellarReady = dm1_modern_hdri_make_cellar(cellarPixels,
+            DM1_MODERN_ATRIUM_FLOATS, &cellarEnvironment);
+        if (cellarReady)
+            cellarSpecularReady = dm1_modern_specular_environment_build(
+                &cellarSpecular, &cellarEnvironment, scene.environmentColor);
+    } else if (view->presentationMode != M12_PRESENTATION_V22_MODERN && !atriumAttempted) {
         atriumAttempted = 1;
         atriumReady = dm1_modern_hdri_make_atrium(atriumPixels,
             DM1_MODERN_ATRIUM_FLOATS, &atriumEnvironment);
@@ -3372,7 +3385,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             atriumSpecularReady = dm1_modern_specular_environment_build(
                 &atriumSpecular, &atriumEnvironment, scene.environmentColor);
     }
-    if (atriumReady) {
+    if (view->presentationMode == M12_PRESENTATION_V22_MODERN && cellarReady) {
+        scene.environment = cellarEnvironment;
+        if (cellarSpecularReady) scene.specularEnvironment = &cellarSpecular;
+    } else if (view->presentationMode != M12_PRESENTATION_V22_MODERN && atriumReady) {
         scene.environment = atriumEnvironment;
         if (atriumSpecularReady) scene.specularEnvironment = &atriumSpecular;
     }
@@ -3929,6 +3945,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        /* G632 mirrors the whole coil, including the offset jaw. */
+                        if (draw->creatureType == 15 && ((meshFacing ^ facing) & 1))
+                            primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                         if (draw->creatureType == 19)
                             dm1_modern_fit_materializer_rear(&primitive, facing, draw->depthIndex,
                                 draw->graphicsId, draw->mirrored, draw->destinationW, draw->destinationH);
@@ -4170,7 +4189,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     if (!sourceProjectileReceipts && liveT448ProjectileTrial) {
         Dm1ModernPrimitive projectile;
-        Dm1ModernTexture texture = { sourceProjectileRgba, 54, 13, 54 * 4 };
+        int nextFrame = view->world.gameTick == 449u;
+        int w = nextFrame ? 54 : 64, h = nextFrame ? 13 : 16;
+        Dm1ModernTexture texture = { sourceProjectileRgba, w, h, w * 4 };
         Dm1ModernCamera sourceCamera = {0};
         sourceCamera.x = 6.5f;
         sourceCamera.z = 0.5f;
@@ -4180,7 +4201,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
          * flight ticks; keep its foreground draw order over the Mummy. */
         if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
                 0.25f,
-                view->world.gameTick == 449u ? 49 : 39, 68, 54, 13, 0,
+                nextFrame ? 49 : 34, nextFrame ? 68 : 65, w, h, 0,
                 &texture, &projectile)) return 0;
         projectile.kind = DM1_MODERN_PROJECTILE;
         projectile.materialId = 15;
@@ -4890,6 +4911,24 @@ ownership_verified:
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
+    /* F0115 G482/G483 already use the live dungeon palette. Avoid
+     * shading these small spells twice. Restore only opaque samples
+     * that won the verified cross-lane draw and material checks. */
+    for (unsigned j = 0; j < sourceProjectileCount && sourceProjectileReceipts; ++j) {
+        const M11_Dm1ProjectileHostPresentationReceipt *draw = &sourceProjectileDraws[j];
+        if (draw->objectMaterial || (draw->graphicsId != 482 && draw->graphicsId != 483))
+            continue;
+        const uint8_t *spell = sourceProjectileArena + sourceProjectileOffsets[j];
+        for (int v = 0; v < draw->destinationH; ++v) for (int u = 0; u < draw->destinationW; ++u) {
+            const uint8_t *p = spell + (v * draw->destinationW + u) * 4;
+            int sx = draw->destinationX + u, sy = draw->destinationY + v - 33;
+            int at = sy * 224 + sx;
+            if (!p[3] || sourceFinalDrawLane[at] != 3u ||
+                sourceFinalDrawSequence[at] != draw->drawSequence) continue;
+            for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x)
+                memcpy(composed + ((sy * S + Y + y) * OUT_W + sx * S + X + x) * 4, p, 4);
+        }
+    }
     /* Keep surviving F0108 writers at their exact palette values. */
     if (trio.floorMarks) {
         uint8_t palette[256][3];

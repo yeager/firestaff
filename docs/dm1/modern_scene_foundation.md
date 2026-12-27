@@ -26,11 +26,12 @@ not establish complete 3D coverage or temporal reconstruction.
 
 The GPU and CPU paths share the source ownership page at 4 × 4 pixels per
 source pixel. Modern reconstructs ornament pigment within those boundaries and
-uses seamless 128 × 128 procedural stone maps, mipmapped on the GPU. Individual
-ornament geometry and unregistered items remain open.
+uses seamless 256 × 256 stone maps, mipmapped on the GPU. The
+[scanned stone grain](modern_stone_grain.md) supplies additional surface detail.
+Individual ornament geometry and unregistered items remain open.
 
 The stone maps include a height channel for bounded parallax relief. Relief
-fades with distance and applies only to the procedural stone materials. It
+fades with distance and applies only to the built-in stone materials. It
 changes shading coordinates without changing source ownership or geometry.
 
 The DM1 GL adapter accepts 448 × 272 and 896 × 544 frames for PC34 source
@@ -243,11 +244,12 @@ fallback for wider frames. At 448 × 272 the same 30-resolve benchmark measured
 73.1 ms before and 59.3 ms after this pass, with the same final HDR byte hash.
 The focused test compares fast and direct paths exactly at widths 512/513.
 
-Modern presentation binds a built-in synthetic equirectangular atrium HDRI.
-Its diffuse and GGX specular prefilters are built once and shared across
-frames. CPU and OpenGL use the same radiance image. The in-memory generator
-matches the authored `synthetic_atrium.pfm` fixture. Explicit preview
-bundles can replace the built-in environment.
+Modern presentation binds a compact CC0 castle-cellar HDRI. Its diffuse and
+GGX specular prefilters are built once and shared across frames. CPU and
+OpenGL use the same radiance image. See [cellar image lighting](modern_cellar_lighting.md)
+for provenance and reproduction. The older presentation retains the synthetic
+atrium, whose in-memory generator matches the `synthetic_atrium.pfm` fixture.
+Explicit preview bundles can replace the built-in environment.
 
 The Modern host enables subtle primitive floor contacts at strength 0.6.
 The CPU contact pass projects conservative horizontal bounds for each

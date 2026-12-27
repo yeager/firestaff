@@ -511,6 +511,19 @@ static int vexirk_eye_materials(void)
             if (cast && (a.emissive[0]<1 || b.emissive[0]>=b.emissive[2])) return 0;
             if (!cast && (a.emissive[0]>0.05f || a.emissive[2]<0.2f)) return 0;
         }
+        /* The G630 flash reaches skin above and below each eye.
+         * Coordinates are the face UVs in the resting Bob pose. */
+        unsigned lit[2][2]={{0}};
+        for (unsigned i=84;i<1176;i++) {
+            const DM1ModernCreatureVertex *v=m->vertices+i;
+            DM1ModernCreatureMaterial skin=dm1_creature_vertex_material(&p,slots,v,NULL,i);
+            const float *e=skin.emissive;
+            if (e[0]==0 && e[1]==0 && e[2]==0) continue;
+            if (!cast || fabsf(v->u-0.5f)>0.34f || fabsf(v->v-0.68f)>0.18f ||
+                !(e[0]>=e[1] && e[1]>e[2] && e[2]>0 && e[0]<0.5f)) return 0;
+            if (e[0]>0.01f) lit[v->u>0.5f][v->v>0.68f]++;
+        }
+        if (cast && (!lit[0][0] || !lit[0][1] || !lit[1][0] || !lit[1][1])) return 0;
     }
     return 1;
 }
@@ -1514,8 +1527,7 @@ int main(void)
             fprintf(stderr, "Vexirk skin strike=%d light=%u dark=%u\n",strike,lighter,darker);
             return 1;
         }
-        /* G646 narrows the torso behind the forward sword. Only the
-         * upper plates carry flutes, and only the Wasp eyes have lenses. */
+        /* Only the upper plates carry flutes, and only the Wasp eyes have lenses. */
         unsigned minimum = type == 17 ? 250u : 1000u;
         if (type == 18) minimum = strike ? 250u : 500u;
         if (relief < minimum || (type==14 && (hem<400 || strong<80))) {
@@ -1658,7 +1670,7 @@ int main(void)
             float scale;
             if (!current) return 1;
             p.sourceCreatureType = (uint8_t)type;
-            if (type == 21) {
+            if (type == 15 || type == 21) {
                 p.sourceCreatureMesh = 1;
                 p.sourceOituProfileMirror = 1;
             }
@@ -1669,8 +1681,8 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
-            if (type == 21) {
-                /* In the south-facing G654 pose the local lateral axis
+            if (type == 15 || type == 21) {
+                /* For G632 and G654 facing south the local lateral axis
                  * is world X. Motion and shadow geometry share this transform. */
                 if (!previous.sourceOituProfileMirror) return 1;
                 Dm1ModernPrimitive plain = previous;
@@ -1721,6 +1733,25 @@ int main(void)
                     openWidth = fmaxf(openWidth, fabsf(current->vertices[j].x) * strike);
                 }
                 if (!restWidth || openWidth < restWidth * 1.05f) return 1;
+            }
+            if (type == 18) {
+                /* G643 covers 57 columns and G646 covers 55. The forward
+                 * blade keeps its depth fit without squeezing the guard. */
+                float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
+                    previous.height, type);
+                Dm1ModernPrimitive pose = previous;
+                DM1ModernCreatureVertex v = {.x=1.0f, .z=1.0f, .nx=1.0f, .nz=1.0f};
+                float pos[3], n[3];
+                pose.sourceCreatureMesh = 1;
+                pose.creatureAttack = 1.0f;
+                dm1_creature_transform(&pose, &v, strike, pos, n);
+                float span = pos[0] - pose.x, reach = pos[2] - pose.z;
+                if (span < scale*0.94f || span > scale || fabsf(reach-strike) > 1e-5f ||
+                    fabsf(n[0]*span - n[2]*reach) > 1e-5f) return 1;
+                pose.sourceCreatureMesh = 0;
+                pose.sourceItemMesh = 1;
+                dm1_creature_transform(&pose, &v, strike, pos, n);
+                if (fabsf(pos[0] - pose.x - strike) > 1e-5f) return 1;
             }
             mismatched = *current;
             mismatched.indices[0] ^= 1u;
