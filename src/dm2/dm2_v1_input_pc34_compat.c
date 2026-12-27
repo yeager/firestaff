@@ -253,7 +253,11 @@ void dm2_v1_exec_event_step(
         }
         case 9: {
             uint8_t mask = *p++;
-            if (cb->draw_hand_action_icons) cb->draw_hand_action_icons(ctx, mask);
+            /* SKWINDOS/dm2bya.cpp:6909-6935 consumes the mask
+             * even when no active hand or hand event owns the panel. */
+            int hero = cb->resolve_hand_action ? cb->resolve_hand_action(ctx) : -1;
+            if (hero >= 0 && hero < 4 && cb->draw_hand_action_icons)
+                cb->draw_hand_action_icons(ctx, (uint8_t)hero, mask);
             break;
         }
         case 10:

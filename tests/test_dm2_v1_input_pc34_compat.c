@@ -384,9 +384,15 @@ static void sequence_squad(void *ctx, uint8_t hero)
     sequence_step(ctx);
 }
 
-static void sequence_hand(void *ctx, uint8_t mask)
+static int sequence_hand_hero(void *ctx)
 {
-    assert(mask == 8);
+    (void)ctx;
+    return 2;
+}
+
+static void sequence_hand(void *ctx, uint8_t hero, uint8_t mask)
+{
+    assert(hero == 2 && mask == 8);
     sequence_step(ctx);
 }
 
@@ -448,6 +454,26 @@ static void test_exec_event_source_option_timing(void)
     printf("  PASS: exec_event_source_option_timing\n");
 }
 
+static int sequence_no_hand(void *ctx)
+{
+    (void)ctx;
+    return -1;
+}
+
+static void test_event_without_hand(void)
+{
+    const int8_t code[] = {0x49, 8, (int8_t)0x81};
+    EventSequence state = {0, 0, 0};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.resolve_hand_action = sequence_no_hand;
+    cb.draw_hand_action_icons = sequence_hand;
+    cb.schedule_event_step = sequence_step;
+    dm2_v1_exec_event(&cb, &state, code);
+    assert(state.calls == 1);
+    printf("  PASS: event_without_hand\n");
+}
+
 static void test_exec_event_source_sequence(void)
 {
     DM2_V1_ExecEventCallbacks cb;
@@ -463,6 +489,7 @@ static void test_exec_event_source_sequence(void)
     cb.draw_gdat_image = sequence_image;
     cb.resolve_hero = sequence_hero;
     cb.draw_squad_icon = sequence_squad;
+    cb.resolve_hand_action = sequence_hand_hero;
     cb.draw_hand_action_icons = sequence_hand;
     cb.draw_command_text = sequence_step;
     cb.draw_spell = sequence_step;
@@ -685,6 +712,7 @@ int main(void)
     test_exec_event_set_delay();
     test_exec_event_charsheet_options();
     test_exec_event_source_sequence();
+    test_event_without_hand();
     test_event_clock();
     test_option_script_selection();
     test_source_option_clock();
@@ -696,6 +724,6 @@ int main(void)
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 21 tests passed.\n");
+    printf("All 22 tests passed.\n");
     return 0;
 }

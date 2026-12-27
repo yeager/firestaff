@@ -78,7 +78,10 @@ typedef struct {
                             uint8_t field, uint8_t alpha);
     void (*draw_squad_icon)(void *ctx, uint8_t hero);
     int (*resolve_hero)(void *ctx, uint8_t relative_position);
-    void (*draw_hand_action_icons)(void *ctx, uint8_t mask);
+    /* Resolve v1e0b74-1 or the current 0x74..0x7B hand event.
+     * Return -1 when neither source owns the hand panel. */
+    int (*resolve_hand_action)(void *ctx);
+    void (*draw_hand_action_icons)(void *ctx, uint8_t hero, uint8_t mask);
     void (*draw_command_text)(void *ctx);
     void (*draw_spell)(void *ctx);
     void (*draw_command_slot)(void *ctx, uint8_t slot);

@@ -1,3 +1,10 @@
+## DOS hand-panel event ownership
+
+Opcode 9 now consumes its mask without drawing when no source hero
+owns the hand panel, following SKWINDOS/dm2bya.cpp:6909-6935.
+The callback receives the resolved hero index. The focused test covers
+both an owned hand and an absent owner.
+
 ## DOS option scripts and original pictures
 
 The DOS resume fixture now advances the source option scripts through
