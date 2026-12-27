@@ -11,6 +11,7 @@
 #include "nexus_v1_scene_bounds_walk.h"
 #include "nexus_v1_scene_camera.h"
 #include "nexus_v1_scene_flush_plan.h"
+#include "nexus_v1_relocated_scene_directory.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,7 +41,7 @@ static int title_session_test_signed_bounds(const uint8_t *minimum, const uint8_
 }
 
 static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size_t dm_size,
-    const int32_t parent[12])
+    const int32_t parent[12], const uint8_t *dgn, size_t dgn_size, uint32_t directory)
 {
     Nexus_V1_SceneTransform nodes[256];
     Nexus_V1_SceneCamera camera;
@@ -113,6 +114,56 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                 }
             }
             free(addresses);
+        }
+        {
+            size_t payload_offset = (size_t)(((unsigned)dgn[28] << 8) | dgn[29]) * 2048u;
+            size_t payload_size = ((size_t)dgn[32] << 24) | ((size_t)dgn[33] << 16) |
+                ((size_t)dgn[34] << 8) | dgn[35];
+            uint16_t material_base = (uint16_t)(((unsigned)high[0x49b0a] << 8) | high[0x49b0b]);
+            size_t bound = 0, relocated = 0;
+            if (payload_size < 12u || payload_offset > dgn_size || payload_size > dgn_size - payload_offset) {
+                free(origins);
+                goto done;
+            }
+            for (size_t i = 0; i < origin_count; ++i) {
+                Nexus_V1_RelocatedFaceOwner owner;
+                Nexus_SceneDirectoryResult result = nexus_v1_relocated_scene_face_bind(ordered,
+                    0x100000u, 0x06000000u, directory, dgn + payload_offset, payload_size,
+                    origins[i].scene_node, origins[i].face_address, material_base, &owner);
+                if (result == NEXUS_SCENE_DIRECTORY_BOUND) {
+                    const uint8_t *source;
+                    unsigned flags, selector;
+                    if (owner.payload_face_offset > payload_size - 12u) {
+                        free(origins);
+                        goto done;
+                    }
+                    source = dgn + payload_offset + owner.payload_face_offset;
+                    flags = ((unsigned)source[8] << 8) | source[9];
+                    selector = ((unsigned)source[10] << 8) | source[11];
+                    if ((flags & 0xc000u) == 0x4000u && !(selector & 0x0800u)) {
+                        if (nexus_v1_relocated_scene_face_bind(ordered, 0x100000u, 0x06000000u,
+                                directory, dgn + payload_offset, payload_size, origins[i].scene_node,
+                                origins[i].face_address, (uint16_t)(material_base + 1u), &owner) !=
+                                NEXUS_SCENE_DIRECTORY_INVALID) {
+                            free(origins);
+                            goto done;
+                        }
+                        ++relocated;
+                    }
+                    if (nexus_v1_relocated_scene_face_bind(ordered, 0x100000u, 0x06000000u,
+                            directory, dgn + payload_offset, payload_size, origins[i].scene_node,
+                            origins[i].face_address + 1u, material_base, &owner) != NEXUS_SCENE_DIRECTORY_INVALID) {
+                        free(origins);
+                        goto done;
+                    }
+                    ++bound;
+                }
+            }
+            if (!bound || !relocated) {
+                free(origins);
+                fprintf(stderr, "No retail packet faces bound to Structure3\n");
+                goto done;
+            }
         }
         for (size_t i = 0; i < origin_count; ++i) {
             if (origins[i].face_address < 0x06000000u || origins[i].face_address > 0x060ffff4u ||
@@ -546,7 +597,7 @@ int main(int argc, char **argv)
             previous_pixels, sizeof(previous_pixels))) goto done;
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
-        if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent)) {
+        if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent, dgn, sizeof(dgn), directory_base)) {
             fprintf(stderr, "Retail title bounds walk differs\n");
             goto done;
         }

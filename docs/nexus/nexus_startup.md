@@ -6173,3 +6173,19 @@ The retail title integration test compares the recorded and unrecorded RAM
 images and checks that every packet in the linked bucket sequence has exactly
 one origin. These addresses describe live work RAM. Resolving them to unique
 DGN face and material owners remains a separate verification step.
+
+### Resolve live packet faces to Structure3
+
+`nexus_v1_relocated_scene_face_bind` resolves a recorded scene node and live
+face address through the authenticated Structure3 directory. The directory
+binding checks mesh headers, vertices and face indices. The selected face is
+then checked against the complete source row and the supplied material
+relocation base. The result identifies the directory entry, face index and
+byte offset within the source payload. External meshes and changed rows are
+not assigned a Structure3 owner.
+
+The retail title integration test resolves recorded packet origins, rejects
+misaligned face addresses and checks that an incorrect material base fails
+for relocated faces. This establishes source-face identity for accepted rows.
+Texture bank ownership, remapped faces and final raster admission still need
+separate checks.

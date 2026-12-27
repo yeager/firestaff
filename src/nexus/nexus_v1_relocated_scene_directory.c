@@ -194,3 +194,45 @@ Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
     *entry_index = found;
     return NEXUS_SCENE_DIRECTORY_BOUND;
 }
+
+Nexus_SceneDirectoryResult nexus_v1_relocated_scene_face_bind(
+    const uint8_t *memory, size_t memory_size, uint32_t memory_base,
+    uint32_t directory_address, const uint8_t *payload, size_t payload_size,
+    uint32_t scene_node, uint32_t face_address, uint16_t material_base,
+    Nexus_V1_RelocatedFaceOwner *output)
+{
+    Nexus_V1_RelocatedFaceOwner result;
+    Nexus_SceneDirectoryResult status;
+    const uint8_t *node, *entry, *source, *runtime;
+    uint32_t mesh, faces, count, entry_offset, face_offset;
+    uint64_t relative;
+    if (!memory || !payload || !output || scene_node < memory_base || (scene_node & 3u) ||
+        !(node = span(memory, memory_size, (uint64_t)scene_node - memory_base, 36)))
+        return NEXUS_SCENE_DIRECTORY_INVALID;
+    mesh = read32(node + 24);
+    status = nexus_v1_relocated_scene_directory_bind(memory, memory_size, memory_base,
+        directory_address, payload, payload_size, mesh, &result.entry_index);
+    if (status != NEXUS_SCENE_DIRECTORY_BOUND) return status;
+    if (mesh < memory_base || !(entry = span(memory, memory_size,
+            (uint64_t)mesh - memory_base, 24))) return NEXUS_SCENE_DIRECTORY_INVALID;
+    faces = read32(entry + 16);
+    count = read16(entry + 6);
+    if (face_address < faces || (face_address - faces) % 12u ||
+        (face_address - faces) / 12u >= count) return NEXUS_SCENE_DIRECTORY_INVALID;
+    result.face_index = (face_address - faces) / 12u;
+    entry_offset = read32(payload + 4u + (size_t)result.entry_index * 4u);
+    entry = span(payload, payload_size, entry_offset, 24);
+    if (!entry) return NEXUS_SCENE_DIRECTORY_INVALID;
+    face_offset = read32(entry + 16);
+    relative = (uint64_t)face_offset + (uint64_t)result.face_index * 12u;
+    source = span(payload, payload_size, relative, 12);
+    runtime = face_address >= memory_base ? span(memory, memory_size,
+        (uint64_t)face_address - memory_base, 12) : NULL;
+    if (!source || !runtime || relative > UINT32_MAX || memcmp(source, runtime, 10) ||
+        read16(runtime + 10) != nexus_v1_scene_material_relocate(
+            (uint16_t)read16(source + 8), (uint16_t)read16(source + 10), material_base))
+        return NEXUS_SCENE_DIRECTORY_INVALID;
+    result.payload_face_offset = (uint32_t)relative;
+    *output = result;
+    return NEXUS_SCENE_DIRECTORY_BOUND;
+}

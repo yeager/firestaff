@@ -19,6 +19,20 @@ Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
     uint32_t directory_address, const uint8_t *payload, size_t payload_size,
     uint32_t mesh_address, uint32_t *entry_index);
 
+typedef struct {
+    uint32_t entry_index, face_index, payload_face_offset;
+} Nexus_V1_RelocatedFaceOwner;
+
+/* Resolve a live face address through its scene node and authenticated
+ * Structure3 directory. The caller supplies the loader's material base.
+ * Check the selected face's complete relocated row. Output changes only
+ * when bound. External meshes return NEXUS_SCENE_DIRECTORY_EXTERNAL. */
+Nexus_SceneDirectoryResult nexus_v1_relocated_scene_face_bind(
+    const uint8_t *memory, size_t memory_size, uint32_t memory_base,
+    uint32_t directory_address, const uint8_t *payload, size_t payload_size,
+    uint32_t scene_node, uint32_t face_address, uint16_t material_base,
+    Nexus_V1_RelocatedFaceOwner *output);
+
 /* Copy a Structure3 payload and relocate its directory and four mesh-header
  * pointers to the supplied bus base. Face material state remains in source
  * form. The caller authenticates the payload. Output is unchanged on failure. */
