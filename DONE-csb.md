@@ -13358,3 +13358,14 @@ nearest-sampled. The GPU helper was checked against CPU bilinear sampling
 on F31E/J source rasters at three extents and both orientations. The complete
 Modern GL smoke also passed. This improves sampling continuity and does not
 supply new source wall geometry or establish emulator visual parity.
+
+## CSB standalone GPU upscale pass
+
+The opt-in GL pass accepts a borrowed RGBA8 world texture and returns a
+pass-owned display texture without readback. Equal extents copy texels exactly.
+Larger extents use four samples with contrast-dependent interpolation and
+clamped borders. The pass restores the tested host GL state.
+
+Synthetic state and edge tests and original F31E/J viewport texture tests
+passed. The latter verify 1:1 output and scaled corner samples. Render scale
+selection and integration with the live presenter remain open.

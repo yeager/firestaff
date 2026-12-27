@@ -9926,6 +9926,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             SDL3::SDL3 OpenGL::GL m)
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
+        # Standalone texture pass for future CSB presenters.
+        add_library(firestaff_csb_v22_gl_upscale STATIC EXCLUDE_FROM_ALL
+            src/csb_gpu/csb_v22_gl_upscale.c)
+        target_include_directories(firestaff_csb_v22_gl_upscale PUBLIC include)
+        target_link_libraries(firestaff_csb_v22_gl_upscale PUBLIC OpenGL::GL)
         # Standalone CSB wide compositor. No live presenter uses it yet.
         add_library(firestaff_csb_v22_wide_sdl STATIC EXCLUDE_FROM_ALL
             src/csb/csb_v22_wide_sdl.c src/csb/csb_v22_wide_hud.c)
@@ -9937,6 +9942,30 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(bench_csb_v22_wide_viewport_gl_original PRIVATE
             firestaff_csb_v22_gpu)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_gl_upscale_original
+                tests/test_csb_v22_gl_upscale_original.c)
+            target_link_libraries(test_csb_v22_gl_upscale_original PRIVATE
+                firestaff_csb_v22_gpu firestaff_csb_v22_gl_upscale)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_upscale_data_dir CDATA)
+                else()
+                    set(_upscale_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_gl_upscale_original_${_edition}
+                    COMMAND test_csb_v22_gl_upscale_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_upscale_data_dir}/DUNGEON.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_upscale_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
+                    "${_edition}")
+                set_tests_properties(csb_v22_gl_upscale_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
+            add_executable(test_csb_v22_gl_upscale tests/test_csb_v22_gl_upscale.c)
+            target_link_libraries(test_csb_v22_gl_upscale PRIVATE
+                firestaff_csb_v22_gl_upscale SDL3::SDL3)
+            add_test(NAME csb_v22_gl_upscale COMMAND test_csb_v22_gl_upscale)
+            set_tests_properties(csb_v22_gl_upscale PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_wall_contact_gl_original
                 tests/test_csb_v22_wall_contact_gl_original.c
                 src/csb/csb_v22_wall_contact.c src/csb/csb_v22_door_source.c
