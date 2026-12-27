@@ -121,3 +121,16 @@ and the central input transform. The PC34 integration test exercises a
 source-empty side view at map 0 (0,5,S) and rejects a special-terrain control.
 The scene tests compare off-center projection and depth with an independently
 rendered wide reference.
+
+## Screen-space floor reflections
+
+Modern OpenGL enables bounded floor reflections by default. Set
+`FIRESTAFF_DM1_MODERN_SSR=0` to retain environment lighting alone. Hidden
+and off-screen geometry cannot be reflected by this pass.
+
+In a local offscreen software-renderer test of the map 5 creature scene,
+the fixed 12× viewport at a 3840×2400 host size took approximately 53 ms
+without reflections and 75 ms with reflections. These are warm composition
+times over 20 frames per run, with two runs per setting. They include
+readback and presentation and do not establish physical GPU performance.
+Adaptive scaling and target-hardware testing remain important.
