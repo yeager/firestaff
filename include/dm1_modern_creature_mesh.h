@@ -117,8 +117,17 @@ int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *o
  * Zero produces exactly the ordinary gait mesh. */
 int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
     DM1ModernCreatureMesh *out);
-/* G649 uses only the light_core part of the Bob Materializer. */
-int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out);
+/* G648 keeps the sparks and G649 retains only the core. */
+#define DM1_MATERIALIZER_CORE_VERTICES 162u
+typedef enum DM1MaterializerForm {
+    DM1_MATERIALIZER_FULL, DM1_MATERIALIZER_CORE, DM1_MATERIALIZER_SPARKS
+} DM1MaterializerForm;
+int dm1_modern_materializer_mesh(int form,float phase,DM1ModernCreatureMesh *out);
+/* ReDMCSB DUNVIEW.C G0219:1646 and STARTUP2.C F0460:907-926.
+ * Only G650 and its D3/D2 derivatives expose the charged coils. */
+static inline int dm1_modern_materializer_cast(int graphic){
+    return graphic==650 || graphic==892 || graphic==893;
+}
 int dm1_modern_creature_material(int type,int material,DM1ModernCreatureMaterial *out);
 /* G594 or G595 and their PC34 derivatives. Return 0 for the
  * ordinary eye, 1 for the attack or -1 for an unrelated draw. */

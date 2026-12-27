@@ -10,11 +10,11 @@
 /* Render-thread cache. Quantized phases bound rebuild work and ensure the
  * CPU and GPU use identical poses. Pointers remain valid until cache eviction. */
 static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
-    int type, float phase, float attack, int coreOnly)
+    int type, float phase, float attack, int form)
 {
     enum { SLOTS=64, PHASES=16 };
     typedef struct Entry {
-        int type, phase, attack, coreOnly;
+        int type, phase, attack, form;
         unsigned age;
         DM1ModernCreatureMesh *mesh;
     } Entry;
@@ -28,11 +28,12 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     strike=attack>=0.5f;
     /* The Bob gait translates the orb. That motion cancels when
      * independently fitting it to the fixed rear rectangle. */
-    if (coreOnly) q=strike=0;
+    if (form==DM1_MATERIALIZER_CORE) q=strike=0;
+    if (form==DM1_MATERIALIZER_SPARKS) strike=0;
     ++clock;
     for(int i=0;i<SLOTS;i++){
         if(entries[i].mesh&&entries[i].type==type&&entries[i].phase==q&&
-           entries[i].attack==strike&&entries[i].coreOnly==coreOnly){
+           entries[i].attack==strike&&entries[i].form==form){
             entries[i].age=clock;
             return entries[i].mesh;
         }
@@ -40,14 +41,14 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     }
     if(!entries[slot].mesh)entries[slot].mesh=malloc(sizeof(*entries[slot].mesh));
     if(!entries[slot].mesh)return NULL;
-    int built=coreOnly ? dm1_modern_materializer_core_mesh(entries[slot].mesh) :
+    int built=form ? dm1_modern_materializer_mesh(form,q*(6.28318530718f/PHASES),entries[slot].mesh) :
         dm1_modern_creature_mesh_build_pose(type,q*(6.28318530718f/PHASES),
                                             (float)strike,entries[slot].mesh);
     if(!built){
         free(entries[slot].mesh);entries[slot].mesh=NULL;
         return NULL;
     }
-    entries[slot].coreOnly=coreOnly;
+    entries[slot].form=form;
     entries[slot].type=type;entries[slot].phase=q;entries[slot].attack=strike;entries[slot].age=clock;
     return entries[slot].mesh;
 }
@@ -62,7 +63,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
     const Dm1ModernPrimitive *p, float phase, float attack)
 {
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
-        p->sourceCreatureType == 19 && p->sourceMaterializerCoreOnly);
+        p->sourceCreatureType == 19 ? p->sourceMaterializerForm : 0);
 }
 
 /* Fit a directional mesh to the source draw's projected bounds. */
@@ -98,6 +99,9 @@ static inline float dm1_creature_pose_horizontal_scale(
         const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
         if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
     }
+    /* The luminous orb fits the same 15 columns through G647–650.
+     * Only the independently fitted G649 scales by its own diameter. */
+    if (type == 19 && mesh->vertexCount > DM1_MATERIALIZER_CORE_VERTICES) return width / (1.8f * 64.0f/84.0f);
     /* G653-G656 use 112 columns. Keep the leg span constant as
      * the knees open outward and the claws unfold. */
     if (type == 21) return width * (103.0f / 112.0f) / 2.45f;
@@ -716,6 +720,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.metallic = 0.0f;
             mat.roughness = 0.81f;
         }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
+        !p->sourceItemMesh && point->material < 2) {
+        /* G647 shows two amber tones threaded with yellow. The
+         * G650 surge thickens into bronze with brown shaded sides. */
+        float attack = p->sourceMaterializerForm ? 0.0f : p->creatureAttack;
+        float pulse = 0.5f + 0.5f*sinf(19.0f*point->y + 6.0f*point->x -
+                                        3.0f*p->creaturePhase);
+        int spark = point->material == 1;
+        float crest = fmaxf(0.0f,0.85f*point->nz+0.52f*point->ny);
+        float glow = (spark ? 0.65f : 0.035f+0.45f*crest*crest)*
+                     (0.32f+0.68f*pulse)*(1.0f-0.51f*attack);
+        mat.emissive[0] = glow;
+        mat.emissive[1] = glow*(spark ? 0.75f : 0.34f+0.16f*pulse);
+        mat.baseColor[0] *= 1.0f - 0.45f*attack;
+        mat.baseColor[1] *= 1.0f - 0.66f*attack;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
         !p->sourceItemMesh && point->material == 3) {

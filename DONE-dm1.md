@@ -781,6 +781,17 @@ PC34 G635–G638. Ten map 2 views and a controlled front and strike
 comparison at (1,15) facing south retained the same native ownership
 masks. Only the legs changed in the two controlled views.
 
+## Modern Materializer coils and sparks
+
+The [editable Bob scene](assets-v2/creatures/modern3d/bob/README.md#materializer-g647g650)
+adapts the Zytaz spiral without modifying CSB. On map 11, group 0x1084
+at (16,22) presented G647–650 to an east-facing party at (15,22).
+Both controlled G648 profiles now show 330–332 equivalent opaque
+pixels against 323 in PC34, down from 1,197–1,230. G650 silhouette
+intersection over union improved from 27% to 67%. The CPU and OpenGL
+material masks agreed in all five D1 cases. The G649 core retained
+its previous bounds.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

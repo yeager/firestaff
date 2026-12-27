@@ -779,6 +779,26 @@ int main(void){
     }
    }
    CHECK(swords==380&&visor==136&&lean>=125&&grip>=90&&front-back>0.72f);
+  }else if(t==19){
+   /* G650 thickens the five main coils. The core stays above them
+    * and the dark branches unfold from the lower two arcs. */
+   CHECK(!asset&&a.vertexCount==2972&&a.indexCount==16356);
+   unsigned branches=0,core=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==3&&p->y>1.4f&&q->y>1.4f)core++;
+    if(p->material==2&&fabsf(p->x-q->x)>0.12f)branches++;
+   }
+   CHECK(core==DM1_MATERIALIZER_CORE_VERTICES&&branches>64);
+   for(unsigned ring=162;ring<1058;ring+=8){
+    float diameter[2];
+    for(int strike=0;strike<2;strike++){
+     const DM1ModernCreatureVertex *v=(strike?b.vertices:a.vertices)+ring;
+     float x=v[4].x-v->x,y=v[4].y-v->y,z=v[4].z-v->z;
+     diameter[strike]=x*x+y*y+z*z;
+    }
+    CHECK(diameter[1]>2.0f*diameter[0]);
+   }
   }else if(t==20){
    /* G651 spreads close to the floor. G652 has a narrower base,
     * with a broad fan of raised streams on both sides of the crest. */

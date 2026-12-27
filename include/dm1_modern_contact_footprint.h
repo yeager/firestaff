@@ -67,7 +67,7 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
         scale=dm1_creature_horizontal_scale(mesh,p->width);
     }else if(p->sourceCreatureMesh){
         if(p->sourceCreatureFacing>3u||
-           (p->sourceCreatureType==19&&p->sourceMaterializerCoreOnly))return 0;
+           (p->sourceCreatureType==19&&p->sourceMaterializerForm))return 0;
         mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,
                                       p->creatureAttack);
         if(!mesh)return 0;

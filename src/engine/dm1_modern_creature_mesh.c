@@ -150,7 +150,7 @@ static const unsigned char colors[27][6]={
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {221,219,207,149,140,115},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
- {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
+ {207,211,217,169,154,124},{227,134,6,255,213,25},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
  {190,56,28,246,236,218},{224,224,224,182,182,182},{164,164,164,255,255,255}
 };
@@ -275,6 +275,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
  if(t==16)out->roughness=m==0?0.48f:m==1?0.81f:0.23f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
+ if(t==19)out->roughness=m==0?0.34f:m==1?0.24f:m==2?0.62f:0.23f;
  if(t==21)out->roughness=m==0?0.36f:m==1?0.51f:m==2?0.21f:0.19f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
  if(t==23)out->roughness=m==0?0.94f:m==1?0.47f:m==2?0.98f:0.31f;
@@ -377,7 +378,7 @@ static void apply_pose_delta(DM1ModernCreatureMesh *m,const DM1ModernCreatureImp
  p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
 }
 
-static int build_pose(int t,float phase,float attack,int coreOnly,
+static int build_pose(int t,float phase,float attack,int form,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
  m->vertexCount=m->indexCount=0;
@@ -545,7 +546,8 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
   const BobPart *part=bobParts+model->part+i;
   unsigned first=sourceBase;
   sourceBase+=part->vertices;
-  if(coreOnly&&part->material!=3)continue;
+  if(form==DM1_MATERIALIZER_CORE&&part->material!=3)continue;
+  if(form==DM1_MATERIALIZER_SPARKS&&part->material!=3&&part->material!=1)continue;
   DM1ModernCreatureMaterial material;
   if(!dm1_modern_creature_material(t,part->material,&material))goto fail;
   unsigned base=m->vertexCount;
@@ -559,6 +561,12 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
+   if(form==DM1_MATERIALIZER_SPARKS&&part->material==1){
+    /* Both G648 profiles show the front coil paths as sparks.
+     * Turn only the sparks into the side plane. The orb loses its
+     * front glint, and F0115 mirrors the opposite view by heading. */
+    float x=p->x;p->x=p->z;p->z=-x;
+   }
    if(t==6){
     if(first+j>=SCREAMER_POINTS)goto fail;
     const ScreamerSample *sample=dm1_screamer_samples+first+j;
@@ -726,8 +734,9 @@ fail:
  return 0;
 }
 
-int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out){
- return build_pose(19,0.0f,0.0f,1,out);
+int dm1_modern_materializer_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_MATERIALIZER_CORE&&form!=DM1_MATERIALIZER_SPARKS)return 0;
+ return build_pose(19,phase,0.0f,form,out);
 }
 
 int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,

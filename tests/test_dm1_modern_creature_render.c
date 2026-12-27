@@ -71,7 +71,7 @@ static unsigned render(int type, unsigned facing, float attack)
          * inside the test camera at the same angular size as D1. */
         p.width = 0.525f;
         p.height = p.width * 84.0f / 64.0f;
-        if (rearReceipt) dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
+        if (rearReceipt) dm1_modern_fit_materializer(&p,1,0,649,0,64,84);
     }
     if (type == 20) {
         p.width = 1.16f;
@@ -273,21 +273,41 @@ static int materializer_receipts(void)
     p.width=64;
     p.height=84;
     for (int g=647;g<=650;g++)
-        if (g!=649) dm1_modern_fit_materializer_rear(&p,1,0,g,0,64,84);
-    dm1_modern_fit_materializer_rear(&p,3,0,649,0,64,84);
-    dm1_modern_fit_materializer_rear(&p,1,1,649,0,64,84);
-    dm1_modern_fit_materializer_rear(&p,1,0,649,1,64,84);
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,63,84);
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,83);
+        if (g!=649) dm1_modern_fit_materializer(&p,1,0,g,0,64,84);
+    dm1_modern_fit_materializer(&p,3,0,649,0,64,84);
+    dm1_modern_fit_materializer(&p,1,1,649,0,64,84);
+    dm1_modern_fit_materializer(&p,1,0,649,1,64,84);
+    dm1_modern_fit_materializer(&p,1,0,649,0,63,84);
+    dm1_modern_fit_materializer(&p,1,0,649,0,64,83);
     p.sourceCreatureType=20;
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
-    if (p.sourceMaterializerCoreOnly || p.width!=64 || p.height!=84) return 0;
+    dm1_modern_fit_materializer(&p,1,0,649,0,64,84);
+    if (p.sourceMaterializerForm || p.width!=64 || p.height!=84) return 0;
     p.sourceCreatureType=19;
-    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
+    for (int mirror=0;mirror<2;mirror++) {
+        p.sourceCreatureFacing=mirror?2:0;
+        dm1_modern_fit_materializer(&p,1,0,648,!mirror,64,84);
+        dm1_modern_fit_materializer(&p,1,1,648,mirror,64,84);
+        dm1_modern_fit_materializer(&p,1,0,648,mirror,64,83);
+        if (p.sourceMaterializerForm) return 0;
+        dm1_modern_fit_materializer(&p,1,0,648,mirror,64,84);
+        const DM1ModernCreatureMesh *sparks=dm1_creature_draw_mesh(&p,0,1);
+        if (p.sourceMaterializerForm!=DM1_MATERIALIZER_SPARKS || !sparks ||
+            sparks->vertexCount!=1506 || sparks->indexCount!=7680 ||
+            p.width!=64 || p.height!=84) return 0;
+        unsigned coreCount=0;
+        for (unsigned i=0;i<sparks->vertexCount;i++) {
+            if (sparks->vertices[i].material==3) coreCount++;
+            else if (sparks->vertices[i].material!=1) return 0;
+        }
+        if (coreCount!=DM1_MATERIALIZER_CORE_VERTICES) return 0;
+        p.sourceMaterializerForm=0;
+    }
+    p.sourceCreatureFacing=1;
+    dm1_modern_fit_materializer(&p,1,0,649,0,64,84);
     const DM1ModernCreatureMesh *core=dm1_creature_draw_mesh(&p,0,0);
     const DM1ModernCreatureMesh *full=dm1_creature_cached_mesh(19,0,0);
     if (!core || !full || core->vertexCount!=162 || core->indexCount!=960 ||
-        full->vertexCount!=1836 || p.width!=15 || p.height!=13 ||
+        full->vertexCount!=2972 || p.width!=15 || p.height!=13 ||
         p.y!=32.5f || p.z!=-0.5f) return 0;
     for (unsigned i=0;i<core->vertexCount;i++)
         if (core->vertices[i].material!=3) return 0;

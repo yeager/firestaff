@@ -456,17 +456,28 @@ fastenings and their widths are inferred from the rear view.
 
 ## Materializer G647–G650
 
-[19-materializer.pipe](19-materializer.pipe) uses three coiled strands,
-two rings and 24 specks around a 162-vertex core. Only the core uses
-the light material. The Modern renderers interpret index 4 as cyan
-above the blue lower edge (14). The white spot (15) occupies four
-pixels in G647 and eight in G650. Its smooth falloff is inferred.
-G649 has 58 opaque pixels, all in the core. On a matching unmirrored
-64×84 D1 rear receipt, both renderers fit the 320 triangles of
-`light_core` to columns 24–38 and rows 3–15. The orb is solid and
-shaded in Modern. Its sparse source pixels still determine ownership.
-The hidden strands, rings and specks cast no floor contact shadow.
-Other receipts keep the full model.
+[19-materializer.pipe](19-materializer.pipe) adapts the depth spiral
+from the [CSB Zytaz study](../../../../tools/csb_models/materializer.pipe).
+Five unequal coils follow the upper loops and trailing forks of G647.
+Three raised ridges carry a pulse along the broadest coils. G650 thickens
+the strands and unwinds two dark offshoots. The path depths, current and
+motion between poses are inferred. Bob checks the 2,972 vertices and
+5,452 triangles at rest, both gait extremes and full attack.
+
+ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321–5344 select the
+64×84 frames. On map 11 the Materializer and Oitu use replacement
+ordinals 9 and 10 (0xA9). DUNVIEW.C:2810–2814 converts those to sets
+8 and 9 before F0093:2017. VIDEODRV.C G8175:840,847 and F8160:3558–3560
+supply amber VGA values (56,40,0) and (56,32,0) in full light.
+The core has cyan (4) above deep blue (14) with a white spot (15)
+in G647 and G650. Modern uses a solid orb with a shaded highlight.
+
+G648 retains the core and 112 sparks along the coil paths. G649 has
+58 opaque samples, all in the core. On verified D1 receipts, both
+renderers hide the lost strands and their floor shadow. The 320
+triangles of the G649 core fit columns 24–38 and rows 3–15. The
+indexed source still determines ownership. Derived and mismatched
+receipts keep the full model.
 
 ## Water Elemental G651–G652
 

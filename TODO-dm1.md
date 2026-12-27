@@ -12,6 +12,13 @@ The host currently remaps slots 9 and 10 before the dungeon palette
 takes effect. Verify the 3D Dragon together with the live fireball
 and compare the D2/D3 silhouettes against the derived source views.
 
+## PC34 Materializer
+
+Capture the D2/D3 derived views on map 11 before applying the sparse
+forms at those distances. Compare a natural charge and disappearance
+against the controlled D1 cases. The Modern core stays solid while
+the original scatters some samples inside it.
+
 ## Modern Mummy
 
 Check alternating foot plants and cloth motion against PC34 views before

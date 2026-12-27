@@ -521,6 +521,8 @@ def color_scene(script, creature):
                 rough = {"body": 0.86, "accent": 0.64, "dark": 0.64, "light": 0.67}[slot]
             elif creature == 18 and slot == "body":
                 metal, rough = 0.58, 0.36
+            elif creature == 19:
+                rough = {"body": 0.34, "accent": 0.24, "dark": 0.62, "light": 0.23}[slot]
             elif creature == 20:
                 rough = {"body": 0.26, "accent": 0.17, "dark": 0.26, "light": 0.21}[slot]
             elif creature == 21:

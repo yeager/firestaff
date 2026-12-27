@@ -1766,7 +1766,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             primitive.previousY = primitive.y += 0.5f * shadow;
         }
         if (draw.creatureType == 19)
-            dm1_modern_fit_materializer_rear(&primitive,direction,draw.depthIndex,
+            dm1_modern_fit_materializer(&primitive,direction,draw.depthIndex,
                 draw.graphicsId,draw.mirrored,(int)width,(int)height);
         if (draw.creatureType == 20)
             dm1_modern_fit_water_elemental(&primitive, (float)forward);
@@ -1782,7 +1782,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if(draw.creatureType==23)
+        }else if(draw.creatureType==19)
+            primitive.creatureAttack=(float)dm1_modern_materializer_cast(draw.graphicsId);
+        else if(draw.creatureType==23)
             m11_dm1_pc34_chaos_pose(&primitive,&draw,depth);
         else if(single && draw.creatureType==24)
             m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
@@ -2687,7 +2689,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                 const Dm1ModernPrimitive *old=&t->poses[j].pose;
                 if(t->poses[j].key!=keys[i] ||
                    old->sourceCreatureFacing!=p->sourceCreatureFacing ||
-                   old->sourceMaterializerCoreOnly!=p->sourceMaterializerCoreOnly ||
+                   old->sourceMaterializerForm!=p->sourceMaterializerForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;

@@ -889,21 +889,27 @@ int dm1_modern_source_creature_from_pc34_rect(
  return 1;
 }
 
-void dm1_modern_fit_materializer_rear(Dm1ModernPrimitive *p,int partyFacing,
+void dm1_modern_fit_materializer(Dm1ModernPrimitive *p,int partyFacing,
  int depthIndex,int graphicsId,int mirrored,int width,int height){
- /* PC34 G649 has 58 opaque samples in x=24..38, y=3..15.
-  * Retain the full source rectangle for visibility and ownership. */
+ /* ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321-5344. G648
+  * and G649 progressively lose the coils. Keep the full source
+  * rectangle for visibility and ownership in both dissolving views. */
  if(!p||p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||
     p->sourceCreatureType!=19||partyFacing<0||partyFacing>3||
-    p->sourceCreatureFacing!=partyFacing||depthIndex!=0||graphicsId!=649||
-    mirrored||width!=64||height!=84||p->sourceMaterializerCoreOnly)return;
+    depthIndex!=0||width!=64||height!=84||p->sourceMaterializerForm)return;
+ if(graphicsId==648 && p->sourceCreatureFacing==((partyFacing+(mirrored?1:3))&3)){
+  p->sourceMaterializerForm=DM1_MATERIALIZER_SPARKS;
+  return;
+ }
+ /* G649 has 58 opaque samples in x=24..38, y=3..15. */
+ if(p->sourceCreatureFacing!=partyFacing||graphicsId!=649||mirrored)return;
  static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
  p->previousX=p->x-=rightX[partyFacing]*p->width*(0.5f/64.0f);
  p->previousZ=p->z-=rightZ[partyFacing]*p->width*(0.5f/64.0f);
  p->previousY=p->y+=p->height*(32.5f/84.0f);
  p->width*=15.0f/64.0f;
  p->height*=13.0f/84.0f;
- p->sourceMaterializerCoreOnly=1;
+ p->sourceMaterializerForm=DM1_MATERIALIZER_CORE;
 }
 
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p,float sourceDepth){

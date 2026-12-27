@@ -3962,7 +3962,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         if (draw->creatureType == 15 && ((meshFacing ^ facing) & 1))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                         if (draw->creatureType == 19)
-                            dm1_modern_fit_materializer_rear(&primitive, facing, draw->depthIndex,
+                            dm1_modern_fit_materializer(&primitive, facing, draw->depthIndex,
                                 draw->graphicsId, draw->mirrored, draw->destinationW, draw->destinationH);
                         if (draw->creatureType == 20)
                             dm1_modern_fit_water_elemental(&primitive, sourceDepth);
@@ -3987,6 +3987,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                             primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
                                 draw->depthIndex, draw->graphicsId);
+                        } else if (draw->creatureType == 19) {
+                            primitive.creatureAttack = (float)dm1_modern_materializer_cast(draw->graphicsId);
                         } else if (draw->creatureType == 23) {
                             m11_dm1_pc34_chaos_pose(&primitive, draw, sourceDepth);
                         } else if (single && draw->creatureType == 24) {
@@ -4006,7 +4008,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 if (old->groupIndex != index || old->member != (unsigned)slot ||
                                     old->type != primitive.sourceCreatureType ||
                                     old->pose.sourceOituProfileMirror != primitive.sourceOituProfileMirror ||
-                                    old->pose.sourceMaterializerCoreOnly != primitive.sourceMaterializerCoreOnly) continue;
+                                    old->pose.sourceMaterializerForm != primitive.sourceMaterializerForm) continue;
                                 primitive.hasPreviousCreaturePose = 1u;
                                 primitive.previousX = old->pose.x;
                                 primitive.previousY = old->pose.y;

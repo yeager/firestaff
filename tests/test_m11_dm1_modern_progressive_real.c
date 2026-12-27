@@ -239,6 +239,7 @@ static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
+static int observedMaterializerForm;
 static int observedSingleFacing,observedSingleMirror,observedSingleAttack;
 static int observedGigglerFacing,observedGigglerMirror;
 static int observedEyeFacing,observedEyeMirror,observedEyeAttack;
@@ -345,6 +346,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType==19)
+                minimum=p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS?25:
+                        p->sourceMaterializerForm==DM1_MATERIALIZER_CORE?30:
+                        p->creatureAttack>0.5f?62:34;
             else if(p->sourceCreatureType==23)
                 minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
@@ -360,6 +365,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 either+=source||meshPixel;
                 different+=meshPixel!=(frame->materialId[i]==6);
             }
+            /* G648 has 323 opaque samples. A full coil fills the
+             * gaps even if a few sparks overlap the right pixels. */
+            if(p->sourceCreatureType==19 && p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS &&
+               (creaturePixels<290*16 || creaturePixels>365*16))return 0;
             return both && 100*both>=minimum*either && different<=8;
         }
         if(checkFloorArmour){
@@ -474,8 +483,10 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     memset(observedTrioX,0,sizeof(observedTrioX));
     observedSingleFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
-       (scene->primitives[0].sourceCreatureType==23 || scene->primitives[0].sourceCreatureType==24)){
+       (scene->primitives[0].sourceCreatureType==19 || scene->primitives[0].sourceCreatureType==23 ||
+        scene->primitives[0].sourceCreatureType==24)){
         const Dm1ModernPrimitive *p=scene->primitives;
+        observedMaterializerForm=p->sourceMaterializerForm;
         observedSingleFacing=p->sourceCreatureFacing;
         observedSingleMirror=dm1_creature_mirrors_stance(p);
         observedSingleAttack=p->creatureAttack>0.5f;
@@ -3588,6 +3599,55 @@ static int chaos_pose_check(M11_GameViewState *s,const char *archive,
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
            (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||observedSingleMirror!=r.mirrored||
             observedSingleAttack!=(r.graphicsId==664)))return 0;
+#endif
+    }
+    return 1;
+}
+
+/* Map 11, original Materializer132 at (16,22). Drive the same
+ * member through the G647–650 views from the clear square to its west. */
+static int materializer_pose_check(M11_GameViewState *s,const char *archive,
+                                   uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,11,15,22,1))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x84)ai++;
+    if(ai==s->world.creatureAICount)return 0;
+    static const struct {int facing,attack,graphic,mirror,form;} cases[]={
+        {3,0,647,0,DM1_MATERIALIZER_FULL},{3,1,650,0,DM1_MATERIALIZER_FULL},
+        {0,1,648,0,DM1_MATERIALIZER_SPARKS},{1,1,649,0,DM1_MATERIALIZER_CORE},
+        {2,1,648,1,DM1_MATERIALIZER_SPARKS}
+    };
+    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        int dir=cases[k].facing,attack=cases[k].attack;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.things->groups[0x84].direction=dir;
+        s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
+        s->attackCueTimer=attack;
+        s->attackCueCreatureType=19;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid||r.groupThing!=0x1084||r.creatureType!=19||r.graphicsId!=cases[k].graphic||
+           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=60||
+           r.destinationW!=64||r.destinationH!=84||M11_GameView_GetDm1CreatureDrawCount()!=1)return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        uint8_t writers[224*136];
+        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+#endif
+        if(!ok||meshes!=1||items)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1||observedSingleFacing!=dir||observedMaterializerForm!=cases[k].form||
+            observedSingleAttack!=(r.graphicsId==650)))return 0;
 #endif
     }
     return 1;
@@ -7776,6 +7836,7 @@ int main(void)
     }
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
