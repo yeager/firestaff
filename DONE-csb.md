@@ -12301,7 +12301,10 @@ or Infinigen runtime dependency was added.
 The [CSB Modern skill](.agents/skills/csb-modern-rendering/SKILL.md) was
 created using the local Codex skill-creator guidance and passed its
 structural validator. The upstream [skills catalog](https://github.com/openai/skills)
-is marked deprecated. The project skill records the CSB-specific workflow.
+is marked deprecated and points to the [Codex plugin catalog](https://github.com/openai/plugins).
+The catalog's web visualization examples target browser workflows. The
+project skill remains local to the native C/OpenGL workflow and requires
+no plugin installation or additional runtime dependency.
 
 ## CSB Modern amulet chain normals
 
@@ -12338,6 +12341,22 @@ All eight Golem poses passed exact attribute comparisons. Original FM Towns
 English and Japanese GL captures matched the preceding renderer byte-for-byte
 on AMD and Mesa. The focused `--check-golem-index` probe also compared
 expanded and indexed draws and verified invalid-map fallback on both drivers.
+
+## CSB Modern indexed Golem timing
+
+A fixed F31E source scene with one neutral Golem was measured on the
+Ryzen 9 9950X3D integrated radeonsi driver. Four executions alternated
+expanded and indexed draws after warmup. Timing included CPU validation,
+upload, rendering and blocking RGBA readback. At 640×400 the median ranged
+from 1.632–1.686 ms expanded and 1.691–1.752 ms indexed. At 3840×2160
+with scene scale 0.7 the ranges were 31.397–37.997 ms and
+31.234–39.249 ms respectively. The 4K results were noisy and showed no
+reliable gain. The per-corner CPU validation and compaction alone took
+0.039–0.048 ms per warm frame in a separate microbenchmark.
+
+Indexed geometry uploads total 293,306 bytes versus 767,904 bytes for
+expanded geometry, a 61.8% reduction including indices. This measurement
+does not isolate GPU time or establish a sustained frame-rate improvement.
 
 ## CSB Modern creature coverage audit
 
