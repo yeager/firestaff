@@ -222,6 +222,26 @@ int main(void)
     assert(mesh.quads[29].normal[0] == 1.0f);
     assert(mesh.quads[34].vertices[0].y == -1.0f);
     check_winding(&mesh);
+    /* Each tread samples its own part of the floor tile in either view. */
+    for (int direction = 0; direction < 4; ++direction) {
+        for (int bits = 0; bits < 4; ++bits) {
+            float left = (float)snapshot.cells[14].local.lateral - 0.5f;
+            float near_z = -(float)snapshot.cells[14].local.depth + 0.5f;
+            snapshot.party_direction = direction;
+            snapshot.cells[14].raw_square = (3 << 5) |
+                ((bits & 1) ? 8 : 0) | ((bits & 2) ? 4 : 0);
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            for (int step = 0; step < 4; ++step) {
+                const CSB_V22_MeshQuad *tread = &mesh.quads[28 + step * 2];
+                assert(tread->surface == CSB_V22_MESH_STAIR_TREAD);
+                for (int vertex = 0; vertex < 4; ++vertex) {
+                    const CSB_V22_MeshVertex *v = &tread->vertices[vertex];
+                    assert(fabsf(v->u - (v->x - left)) < 0.0001f);
+                    assert(fabsf(v->v - (near_z - v->z)) < 0.0001f);
+                }
+            }
+        }
+    }
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }

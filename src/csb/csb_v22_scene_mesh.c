@@ -25,6 +25,18 @@ static void add_quad(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
+/* Horizontal pieces of a tile share the intact floor's coordinates. */
+static void map_last_floor_piece(CSB_V22_SceneMesh *mesh, float left,
+                                 float near_z)
+{
+    for (int vertex = 0; vertex < 4; ++vertex) {
+        CSB_V22_MeshVertex *v =
+            &mesh->quads[mesh->quad_count - 1].vertices[vertex];
+        v->u = v->x - left;
+        v->v = near_z - v->z;
+    }
+}
+
 static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
                             int side_facing, float center_plane,
                             float first, float second, float u0, float u1)
@@ -253,15 +265,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             for (side = 0; side < 4; ++side) {
                 add_quad(next, square, CSB_V22_MESH_PIT_RIM, up,
                          rim[side]);
-                /* The four strips occupy one floor tile. Sample the same
-                 * floor coordinates as an intact tile, without stretching
-                 * a complete texture into each narrow strip. */
-                for (int vertex = 0; vertex < 4; ++vertex) {
-                    CSB_V22_MeshVertex *v =
-                        &next->quads[next->quad_count - 1].vertices[vertex];
-                    v->u = v->x - left;
-                    v->v = near_z - v->z;
-                }
+                map_last_floor_piece(next, left, near_z);
                 add_quad(next, square, CSB_V22_MESH_PIT_SHAFT,
                          n_shaft[side], shaft[side]);
             }
@@ -413,6 +417,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                     const float n_tread[3] = {0, 1, 0};
                     add_quad(next, square, CSB_V22_MESH_STAIR_TREAD,
                              n_tread, tread);
+                    map_last_floor_piece(next, left, near_z);
                     if (sign > 0) {
                         const float riser[4][3] = {
                             {x0, previous, far_z}, {x0, previous, near_z},
@@ -440,6 +445,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 const float n_tread[3] = {0, 1, 0};
                 add_quad(next, square, CSB_V22_MESH_STAIR_TREAD,
                          n_tread, tread);
+                map_last_floor_piece(next, left, near_z);
                 if (sign > 0) {
                     const float riser[4][3] = {
                         {left, previous, z0}, {right, previous, z0},

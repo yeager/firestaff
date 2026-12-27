@@ -12584,3 +12584,13 @@ Each original wide-mesh test compares 360 central quads across five
 poses and checks 1,329 additional quads, including six door quads.
 The tests establish geometry generation only. Visibility, Thing
 admission, renderer capacity and HUD integration remain open.
+
+## CSB Modern stair tread UVs
+
+Horizontal stair treads now sample continuous floor coordinates across
+the tile. Riser materials retain their previous mapping. The mesh
+test covers all four directions and stair bit combinations and fails
+on the previous repeated-tile mapping. Both original F31 atlas checks
+confirmed the floor source region. Wide-mesh and viewport tests pass.
+Original F31 stairs use projected artwork, so a matched live 3D stair
+review remains open.
