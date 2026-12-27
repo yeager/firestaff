@@ -2,6 +2,8 @@
 
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
+- Nearby Modern stone has stronger scanned surface detail and smoother
+  transitions across the original masonry joints.
 
 - The Vexirk pair on DM1 map 8 now turns and casts independently in
   centred views. Modern shows one robe passing in front of the other

@@ -12,6 +12,10 @@ The renderer applies this detail to procedural stone materials and
 fades it between two and six world units. Custom material maps retain
 their own finish. CPU and OpenGL use the same tile and coordinate scale.
 The scan does not reconstruct missing geometry or replace source joints.
+Modern uses smooth cubic interpolation for source-owned stone luminance and
+floor relief. The four source taps remain restricted to the same surface
+owner, preserving the visible boundaries while giving joints a softer bevel.
+The older presentation and ornament sampling retain their existing behavior.
 
 To reproduce the tile, download the 1K [diffuse](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_diff_1k.jpg),
 [normal](https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rock_01/rock_01_nor_gl_1k.png)

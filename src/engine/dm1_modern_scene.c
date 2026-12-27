@@ -1151,6 +1151,11 @@ static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
  float x=(px+0.5f)/scale-0.5f,y=(py+0.5f)/scale-0.5f;
  int x0=(int)floorf(x),y0=(int)floorf(y);
  float tx=x-x0,ty=y-y0,sum=0.0f,value[4]={0};
+ /* Shape reconstructed stone luminance and floor relief into a smooth
+  * bevel. This preserves the source grid's ownership at every tap. */
+ if((owner==1u||owner==2u)&&(channel==2||channel==3)){
+  tx=stone_smooth(tx);ty=stone_smooth(ty);
+ }
  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
   int xx=x0+i,yy=y0+j;
   float weight=(i?tx:1.0f-tx)*(j?ty:1.0f-ty);
