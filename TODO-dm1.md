@@ -7,10 +7,10 @@ surface and volume shadows.
 
 ## PC34 Vexirk groups
 
-Investigate 3D admission for the clipped left profile from (3,8,E)
-on map 8. The 261 visible G849 samples use the indexed fallback.
-Verify lateral D3 views, positional offsets and other creatures sharing
-the frame before extending the 0x1049 guards.
+Find a visible D3R view of 0x1049 using native movement. At map 8
+(4,10,N) on entry the nearer walls hide the entire right lane. The
+positive D3 strafe and backstep test reaches the left lane. Verify
+positional offsets and other groups sharing the frame separately.
 
 ## Normal-resource campaign continuation
 

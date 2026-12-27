@@ -91,7 +91,7 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
              (y-s->world.party.mapY)*dy[(direction+1)&3];
     if(thing!=0x1049 || map!=8 || s->world.partyMapIndex!=map ||
        s->world.party.mapIndex!=map || depth<0 || depth>2 ||
-       side < -1 || side > 1 || (side && depth>1) ||
+       side < -1 || side > 1 || (side>0 && depth==2) ||
        (x-s->world.party.mapX)*dx[direction]+(y-s->world.party.mapY)*dy[direction]!=depth+1 ||
        !things || !things->groups || index>=things->groupCount ||
        things->groups[index].creatureType!=14 || things->groups[index].count!=1)
@@ -117,7 +117,7 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
     int member=-1;
     out->visible=0;
     out->side=side;
-    for(unsigned scan=cellsByLane[depth==1][side+1];scan;scan>>=4){
+    for(unsigned scan=cellsByLane[depth!=0][side+1];scan;scan>>=4){
         int cell=(int)(scan&15u)-1;
         if(cells[0]!=cell && cells[1]!=cell)continue;
         int candidate=cells[1]==cell;
@@ -140,6 +140,14 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
     out->mirror=m11_dm1_pc34_pose_mirror(14,out->facing,aspect,direction,depth);
     /* G0219:1641 selects set 0. PC34 C696 zones 3200, 3225 and
      * 3240 start the D3C, D2C and D1C rows. Both offsets are zero. */
+    if(side && depth==2){
+        /* DUNVIEW.C:6476 dispatches D3L in 0x3421 order. C696
+         * zones 3205-3208 use viewport coordinates, not G0224. */
+        static const int d3left[4]={35,63,58,27};
+        out->x=d3left[out->cell];
+        out->y=out->cell>=2?72:68;
+        return 1;
+    }
     if(side && depth==1){
         /* PC34 C696 zones 3230-3233 and 3235-3238. */
         out->x=d2x[side>0][out->cell];

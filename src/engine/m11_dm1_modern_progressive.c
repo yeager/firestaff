@@ -305,7 +305,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
-    int fieldPlate,splitField,mummyWall;
+    int fieldPlate,splitField,mummyWall,vexirkLeft;
     int wallX,wallY;
     uint8_t wallPixels[G358_WIDTH*G358_HEIGHT];
     unsigned oituPairFirst; /* One-based F0115 ordinal of the lateral Oitu. */
@@ -401,6 +401,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 }
             }
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
+            if(planned && !M11_GameView_GetDm1FloorItemDrawCount() && draw.creatureType==14 &&
+               ((drawCount==1 && draw.depthIndex==1) || (drawCount==2 && draw.depthIndex==2))){
+                M11_Dm1VexirkMember member;
+                if(m11_dm1_pc34_vexirk_draw(view,&draw,(int)drawCount-1,&member)==1 &&
+                   member.visible==(int)drawCount && member.side==-1)
+                    floorSensor->vexirkLeft=1+draw.depthIndex;
+            }
             /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
              * before D1C. A central field can therefore cover a
              * lateral actor as well as a group in the same lane. */
@@ -484,6 +491,10 @@ static int progressive_source_scope(const M11_GameViewState *view,
               element==DUNGEON_ELEMENT_STAIRS)) ||
             (floorSensor && drawCount==1 && forward==4 && abs(side)<=1 &&
              element==DUNGEON_ELEMENT_STAIRS && !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
+            (floorSensor && floorSensor->vexirkLeft==3 && outside &&
+             ((forward==5 && element==DUNGEON_ELEMENT_STAIRS) ||
+              (forward==4 && element==DUNGEON_ELEMENT_PIT && (square&8u))) &&
+             !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
             (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
             M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
@@ -638,6 +649,15 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(!things->sensors || things->sensorCount<=0 ||
                    index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
                    index>=(unsigned)things->thingCounts[type])return 0;
+                /* F0128:8466-8542 has no D5 pass. A remote C003
+                 * sensor without an F0172 ornament cannot write the
+                 * clipped profile. Still validate the rest of the chain. */
+                if(floorSensor && floorSensor->vexirkLeft==2 && forward==5 && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0 &&
+                   things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 /* F0172 supplies no M558 ornament for ordinal zero.
                  * D2L2/R2 have no F0108 step. */
                 if((centerField || splitSide || pair) && element==DUNGEON_ELEMENT_CORRIDOR &&
@@ -1001,7 +1021,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     unsigned pairFirst=floorSensor->oituPairFirst;
     if(pairFirst && (!floorSensor->oituProfiles || floorSensor->forward!=3 ||
                      !floorSensor->side || floorSensor->fieldForward))return 0;
-    if(pairFirst || ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
+    if(pairFirst || floorSensor->vexirkLeft ||
+       ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
         static uint8_t order[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
         floorSensor->wallOrder=order;
@@ -1215,8 +1236,22 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_vexirk_draw(view,&draw,(int)ordinal,&member):0;
         if(vexirkPair<0)goto fail;
         if(vexirkPair){
-            if(count!=(unsigned)member.visible ||
-               !m11_dm1_pc34_vexirk_visible(&draw,arena+used,writers,ordinal,count))goto fail;
+            if(count!=(unsigned)member.visible)goto fail;
+            if(floorSensor->vexirkLeft){
+                /* F0104 can hide only a strip of the rear robe at D3L.
+                 * Account for the entire viewport before using wallOrder
+                 * to clip both meshes, including newly exposed edges. */
+                if(!visible || member.side!=-1 || forward!=floorSensor->vexirkLeft)goto fail;
+                for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                    unsigned x=i%SOURCE_W-draw.destinationX;
+                    unsigned y=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                    unsigned surface=scene->sourceSurfaceOwner[i];
+                    int opaque=x<width && y<height && arena[used+(y*width+x)*4u+3u];
+                    if((surface!=0)+(writers[i]!=0)!=1 || surface>3 ||
+                       !progressive_creature_writer_matches(ordinal,count,opaque,writers[i],
+                                                             wallOrder[i],surface))goto fail;
+                }
+            }else if(!m11_dm1_pc34_vexirk_visible(&draw,arena+used,writers,ordinal,count))goto fail;
             vexirkMembers++;
         }
         if(single && singleFacing<0)goto fail;

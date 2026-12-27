@@ -3,9 +3,10 @@
 [Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)
 verified independent turns, reflected casts and rear-to-front overlap
 for 0x1049 in nine centred CPU and GL views through D3. The east-facing
-caster covered 728 pixels of the other member. Five lateral views
-verified both foreground walls, two right-edge strafes and the clipped
-left profile in indexed fallback. Both single-Vexirk controls passed.
+caster covered 728 pixels of the other member. Seven lateral views
+verified foreground walls, two right-edge strafes, the clipped D2L
+profile and D3L after a strafe and backstep. The D3L wall hides 35
+rear sprite samples. Both single-Vexirk controls passed.
 
 ## Modern GL temporal resolve
 

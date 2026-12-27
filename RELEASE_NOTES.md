@@ -4,7 +4,8 @@
   centred views. Modern shows one robe passing in front of the other
   when the pair lines up with the party. Foreground walls hide the
   pair at the corridor edges, and stepping sideways reveals the visible
-  portion of each robe.
+  portion of each robe. The left-edge profile and the distant pair
+  behind a wall corner now use 3D models.
 
 - Modern DM1 spends less GPU time on temporal anti-aliasing in local
   RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier

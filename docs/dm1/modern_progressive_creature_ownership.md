@@ -194,8 +194,28 @@ different code path.
 | (6,6,W) | First tick | Wall covers 907 and 574 G628 samples | No meshes |
 | (3,8,N) | Two ticks at (4,8,N), strafe left | G629 at x=175, 49 of 64 columns, 1,090 samples | One mesh |
 | (3,9,N) | Two ticks at (4,9,N), strafe left | Mirrored G849 at x=213, 11 of 21 columns, 259 samples, plus 463 G851 samples | Two meshes |
-| (3,8,E) | First tick | Mirrored G849 at x=0, 14 of 21 columns, 261 samples | Indexed fallback |
+| (3,8,E) | First tick | Mirrored G849 at x=0, 14 of 21 columns, 261 samples | One mesh |
+| (4,10,N) | Enter (3,9,N), strafe right on tick 14, backstep on tick 19 | G850 at x=21, 168 of 203 samples visible, mirrored G848 at x=56, 169 visible | Two meshes |
+| (4,10,N) | First tick, no movement | Walls at (5,8) and (5,9) hide D3R before F0115 | No draw or mesh |
+
+The last two views use the same camera. With the movement sequence,
+the pair moves from (5,7) to (4,7) and then to (3,7). DUNVIEW.C line
+6476 dispatches D3L in 0x3421 order. C696 zones 3205–3208 place
+member 1 in the rear view at (35,68) and member 0 in profile at
+(63,68). The nearer wall covers 35 G850 samples. The renderer verifies
+that each viewport pixel belongs to a surface or a final creature draw.
+It uses the wall draw order to hide the mesh behind the wall, including
+the parts that extend beyond the original robe's silhouette.
+
+The progressive scene check also examines squares outside F0128
+(DUNVIEW.C lines 8466–8542). The D2L view includes sensor 515 at
+(8,13), five squares forward and five right. This C003 corridor sensor
+has no ornament. D3L includes bare stairs at (10,5) and an open pit at
+(9,6), also outside the plan. Each lacks an F0115 slot. Negative controls
+change the sensor type or set the Thing-list bit on either remote tile
+after capture and verify that no meshes bind.
 
 The controls exercise both progressive composition and the game host on
-CPU and GL. They leave lateral D3, nonzero positional aspect offsets and
-additional groups in the same frame unverified.
+CPU and GL. The positive D3L result uses progressive composition. Visible
+D3R, nonzero positional aspect offsets and additional groups sharing the
+frame remain unverified.
