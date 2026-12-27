@@ -173,8 +173,12 @@ the upward-facing fingers below the blue arcs. The grey smile, the
 two bright eyes and the ochre folds follow the PC34 graphics. The
 anatomy and motion between source frames are interpretations.
 
-The 40-point sash starts at 2295 and the two inner spell trails at 3947.
-Keep the first three rings of each inner trail for the red streaks.
+The 40-point sash starts at 2295. At 3863 the two outer spell arcs
+each use twelve diamond sections. At 3959 the two inner trails each
+use six. Each section follows the local tangent in the front view.
+The fourth point faces the viewer and carries the luminous core.
+Keep the first four sections of each inner trail for the red streaks
+in the raw palette. The existing bloom settings control any halo.
 The skin detail reads the face at [84,1176) and hands at [2779,3465).
 Both renderers blend the two contact shading tables for the 3,863
 vertices before the spell starts. The tables approximate how much

@@ -505,6 +505,15 @@ int main(void){
     CHECK(raisedHigh-raisedLow>high-low);
     CHECK(open>bent);
    }
+   /* G630 emits from the forward ridge on every four-point section,
+    * including the mirrored trail. The other three points shade the rim. */
+   for(unsigned start=3863;start<4007;start+=4){
+    const DM1ModernCreatureVertex *ring=b.vertices+start;
+    for(unsigned j=0;j<3;j++){
+     CHECK(ring[j].material==3&&ring[3].material==3);
+     CHECK(ring[3].z>ring[j].z+0.001f);
+    }
+   }
    unsigned hands[2]={0},arcs[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;

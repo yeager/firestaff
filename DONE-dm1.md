@@ -402,8 +402,11 @@ source masks. The central fold changes from dark brown to ochre.
 
 ## Modern Vexirk smile and spell arcs
 
-The smile stays grey as the Vexirk casts. Red streaks appear inside
-the two blue arcs. CPU and OpenGL retained the original ownership masks
+The smile stays grey as the Vexirk casts. G630 uses curved blue arcs
+with bright centres and red inner streaks in the raw palette. Two
+torchlit map 8 casts retained the projected blue trails on CPU and
+OpenGL. The Bob model kept its cast bounds and triangle count.
+CPU and OpenGL retained the original ownership masks
 in two map 8 profile and rear views and a controlled front and cast
 comparison at (23,26) facing north.
 

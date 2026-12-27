@@ -187,8 +187,9 @@
 - Show the dark central fold of the Vexirk’s robe and its change to
   ochre during casting in Modern DM1.
 
-- Keep the Vexirk’s smile grey and show red streaks inside its blue
-  spell arcs in Modern DM1.
+- The Vexirk’s spell arcs in Modern DM1 curve above the hands and
+  glow along the centre. The map 8 torchlit casts stay blue. Other
+  palettes can show red inner streaks. The smile stays grey.
 
 - Spread the Giant Wasp’s wings to match the reach of its legs
   in the Modern DM1 front view.

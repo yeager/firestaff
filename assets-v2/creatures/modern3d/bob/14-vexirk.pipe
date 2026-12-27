@@ -115,8 +115,13 @@ body_welt_r = welt(-1)
 
 # At rest these small closed arcs sit inside the robe.
 def spark(k) = k | scale(0.098+0.902*h,0.098+0.902*h,0.098+0.902*h) | move(0,0,0.691*(1-h))
-light_cast = spark(tube([(0.821,-0.311,1.502),(0.933,-0.357,1.728),(1.003,-0.284,1.854),(0.931,-0.31,1.996),(0.772,-0.336,2.043),(0.564,-0.371,1.989),(0.324,-0.334,1.916)],r=[0.005,0.019,0.044,0.031,0.017,0.012,0.003],segs=6) | mirror("x"))
-light_trail = spark(tube([(0.892,-0.327,1.672),(0.871,-0.269,1.809),(0.812,-0.31,1.924),(0.663,-0.324,1.941),(0.426,-0.311,1.831)],r=[0.003,0.019,0.024,0.014,0.004],segs=5) | mirror("x"))
+# Four-point diamond sections follow the projected tangent. The ridge
+# nearest the viewer carries the brightest part of each discharge.
+def bent_ring(p,r,t) = [(p[0]+r*cos(a)*sin(t),p[1]+r*sin(a),p[2]-r*cos(a)*cos(t)) for a in [0,pi/2,pi,3*pi/2]]
+def bow_angle(u,v) = atan2(v[2]-u[2],v[0]-u[0])
+def bow_line(q,r) = loft([bent_ring(q[j],r[j],bow_angle(q[max(0,j-1)],q[min(len(q)-1,j+1)])) for j in range(len(q))])
+light_cast = spark(bow_line([(0.821,-0.311,1.502),(0.895,-0.342,1.657),(0.951,-0.364,1.740),(0.992,-0.345,1.800),(1.00874,-0.308,1.856),(0.979,-0.289,1.936),(0.923,-0.311,1.996),(0.846,-0.356,2.029),(0.754,-0.394,2.03892),(0.609,-0.421,2.013),(0.469,-0.383,1.946),(0.324,-0.334,1.916)],r=[0.005,0.013,0.026,0.037,0.041,0.039,0.033,0.025,0.020,0.018,0.012,0.003]) | mirror("x"))
+light_trail = spark(bow_line([(0.892,-0.327,1.672),(0.871,-0.269,1.809),(0.812,-0.31,1.911),(0.739,-0.341,1.945),(0.631,-0.368,1.926),(0.426,-0.311,1.831)],r=[0.004,0.022,0.028,0.022,0.016,0.004]) | mirror("x"))
 
 light_sparks = spark(icosphere(1,0) | scale(0.018,0.019,0.029) | move(0.982,-0.311,1.742) | mirror("x"))
 light_embers = spark(icosphere(1,0) | scale(0.016,0.017,0.021) | move(0.516,-0.343,1.911) | mirror("x"))

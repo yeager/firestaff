@@ -514,13 +514,19 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
                 mat.baseColor[c] = 1.0f;
                 mat.emissive[c] = 0.74f;
             }
-        } else if (cast && index >= 3947 && index < 4007 &&
-                   (index-3947)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
-            /* Red (8) inside the two blue G630 arcs. Follow the
-             * first three six-point rings of each inner trail. */
-            mat.baseColor[0] = mat.emissive[0] = 1.0f;
-            mat.baseColor[1] = mat.emissive[1] = 0.012f;
-            mat.baseColor[2] = mat.emissive[2] = 0.008f;
+        } else if (cast && index >= 3863 && index < 4007) {
+            /* The fourth point in each diamond section faces the camera.
+             * Concentrate radiance there. The renderer's bloom can then
+             * spread that light without painting outside the mesh. */
+            float core = (index-3863)%4 == 3 ? 1.0f : 0.0f;
+            int red = index >= 3959 && (index-3959)%24 < 16 &&
+                      !dm1_vexirk_ochre_cast(p);
+            mat.baseColor[0] = red ? 0.28f : 0.002f;
+            mat.baseColor[1] = 0.005f;
+            mat.baseColor[2] = red ? 0.002f : 0.32f;
+            mat.emissive[0] = red ? 0.72f+3.1f*core : 0.004f+0.125f*core;
+            mat.emissive[1] = red ? 0.008f+0.12f*core : 0.012f+0.44f*core;
+            mat.emissive[2] = red ? 0.004f+0.05f*core : 0.64f+5.8f*core;
         }
         if (index >= 84 && index < 3863) {
             /* The hood, folded sleeves and hands partly shelter the cloth
