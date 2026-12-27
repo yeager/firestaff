@@ -292,12 +292,22 @@ static const char scene_fragment_source[] =
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
+#include "csb_v22_wall_parallax_glsl.inc"
     "void main(){\n"
     "if(field_mode!=0){vec2 fuv=fract(vertex_uv*vec2(4.0,4.0)+field_offset);"
     "vec4 field=texture(albedo_atlas,fuv);"
     "if(field.a<0.015)discard;"
     "result=vec4(field.rgb*1.35,field.a*0.42);motion=vec4(0.0);return;}"
     "vec2 uv=decal_mode!=0?decal_uvq.xy/max(decal_uvq.z,1e-8):vertex_uv;"
+    /* Source mortar gains shallow relief in Modern. Preserve the source
+     * mask and avoid decals, actors, doors and reflected passes. */
+    "vec2 wall_ux=dFdx(uv),wall_uy=dFdy(uv);"
+    "vec3 wall_px=dFdx(world_pos),wall_py=dFdy(world_pos);"
+    "if(shared_enabled!=0&&source_mask!=0&&decal_mode==0&&planar_pass==0&&"
+    "abs(world_normal.y)<0.05){vec4 wr=shared_rects[2];"
+    "if(all(greaterThanEqual(uv,wr.xy))&&all(lessThanEqual(uv,wr.zw)))"
+    "uv=wall_parallax_uv(albedo_atlas,uv,wr,world_pos,normalize(world_normal),"
+    "scene_eye,wall_px,wall_py,wall_ux,wall_uy);}"
     "vec4 source=texture(albedo_atlas,uv);\n"
     "float horizontal_height=0.0;bool horizontal_relief=false;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,

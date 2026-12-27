@@ -1,3 +1,19 @@
+## CSB Modern shallow wall parallax
+
+Near source wall surfaces now use a bounded six-step parallax march.
+Original wall luminance controls recessed mortar, with a 0.012-tile
+Modern depth estimate. The effect fades with distance and grazing angle.
+Source rectangles constrain sampling, and the original UV derivatives
+remain the PBR mip gradients. Actors, doors, decals and mirrored passes
+retain their existing paths.
+
+The synthetic GPU test checks front and oblique views, bright and dark
+height, grazing fade and atlas bounds. F31E/J wall rendering regressions
+passed. A 1280x720 controlled-corridor benchmark on local AMD Mesa at
+70 percent scene scale measured 3.86 ms median shared completion over
+three frames. This is a short offscreen sample and does not establish
+sustained performance. The source luminance is an estimated height map.
+
 ## CSB Modern panoramic pose inspection
 
 The optional csb_modern_wide_pose probe renders the unmodified source
