@@ -1,3 +1,16 @@
+## CSB F31 natural door capture
+
+The native viewport probe now exports dungeon color slots consistently.
+F31 door buttons use registers 0x10..0x1f while other drawing paths
+also use 0..15. The probe normalizes both encodings and rejects
+values outside that range.
+
+Tsugaru reached (17,6) east through normal movement. The F31E native
+probe matched all 30,464 viewport pixels with zero nonuniform scaled
+blocks. The F31J probe also exported successfully. A Modern visual
+comparison identified a missing door button, which remains a separate
+rendering task. Native capture parity does not establish Modern parity.
+
 ## CSB Modern temporal velocity precision
 
 The motion buffer now stores signed UV displacement. History

@@ -262,8 +262,18 @@ int main(int argc, char **argv)
         goto done;
     output = fopen(argv[4], "wbx");
     if (!output) goto done;
-    for (int row = 0; row < 136; ++row)
-        if (fwrite(frame + (vy + row) * 320 + vx, 1, 224, output) != 224) goto done;
+    for (int row = 0; row < 136; ++row) {
+        uint8_t indices[224];
+        for (int col = 0; col < 224; ++col) {
+            uint8_t pixel = frame[(vy + row) * 320 + vx + col];
+            /* F31 door buttons use palette registers 0x10..0x1f while
+             * other viewport draws use their 0..15 color slots. Export
+             * both as slots in the active dungeon palette. */
+            if (pixel > 0x1f) goto done;
+            indices[col] = pixel & 0x0f;
+        }
+        if (fwrite(indices, 1, sizeof(indices), output) != sizeof(indices)) goto done;
+    }
     if (fclose(output) != 0) { output = NULL; goto done; }
     output = NULL;
     printf("level=%d x=%d y=%d direction=%d\n", profile->runtime.current_level,
