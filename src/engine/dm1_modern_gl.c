@@ -463,7 +463,9 @@ static const char fragment_shader[]=
  " if(vTint< -7.5&&vSpriteLayer>=0.0){\n"
  "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
  "   float variation;\n"
- "   if(vTint< -9.5){\n"
+ "   if(vTint< -10.5){\n"
+ "    variation=texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
+ "   }else if(vTint< -9.5){\n"
  "    float a=vUv.x*6.28318530718;\n"
  "    float ridge=a*63.0+1.9*sin(a*9.0+vUv.y*13.0)+0.6*sin(a*22.0-vUv.y*24.0);\n"
  "    variation=0.26*sin(ridge)+0.14*sin(2.0*ridge+vUv.y*5.0);\n"
@@ -1622,10 +1624,12 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
-   * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark. */
+   * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
+   * and -11 reads Couatl scales. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
          p->sourceCreatureType==24&&point->material==0?-8.0f:
+         p->sourceCreatureType==13&&point->material==0?-11.0f:
          dm1_creature_stone_surface(p,point->material)?-7.0f:
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
@@ -1669,7 +1673,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
-  if(triangle[0].tint<=-4.0f&&triangle[0].tint>=-6.0f&&
+  if(((triangle[0].tint<=-4.0f&&triangle[0].tint>=-6.0f)||
+      triangle[0].tint==-11.0f)&&
      !dm1_creature_uv_continuous(p->sourceCreatureType,
       triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
    for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;

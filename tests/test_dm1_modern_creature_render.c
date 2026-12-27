@@ -505,6 +505,31 @@ int main(void)
         fprintf(stderr, "Screamer detail affected only %u leaf and %u bark samples\n", leaves, bark);
         return 1;
     }
+    /* Couatl scales follow continuous skin UVs and leave other materials alone. */
+    scene.creatureMeshDetailStrength = 0.0f;
+    if (!render(13, 3, 0)) return 1;
+    for (int i = 0; i < N; ++i) {
+        referenceSamples[i] = hdr[3*i+1];
+#ifdef DM1_CREATURE_RENDER_GL
+        referenceSamples[N+i] = gpuHdr[3*i+1];
+#endif
+    }
+    scene.creatureMeshDetailStrength = 0.8f;
+    if (!render(13, 3, 0)) return 1;
+    {
+        unsigned changed = 0;
+        for (int i = 0; i < N; ++i) {
+            if (material[i] != 6 || fabsf(hdr[3*i+1]-referenceSamples[i]) < 0.01f*hdr[3*i+1]) continue;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (gpuMaterial[i] != 6 || fabsf(gpuHdr[3*i+1]-referenceSamples[N+i]) < 0.01f*gpuHdr[3*i+1]) continue;
+#endif
+            ++changed;
+        }
+        if (changed < 40) {
+            fprintf(stderr, "Couatl scale detail changed only %u samples\n", changed);
+            return 1;
+        }
+    }
     scene.creatureMeshDetailStrength = 0.0f;
     /* Check G624, G636, G654 and G658 profile orientations under the east-facing camera. */
     for (int mirror = 0; mirror <= 1; mirror++) {

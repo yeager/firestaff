@@ -11747,3 +11747,11 @@ CPU/OpenGL regression and optional 4K checks passed with retained local
 build objects. A focused offscreen grid benchmark reduced the 6× to 8×
 transition from 169 ms to 22 ms on this host. Allocation failure can still
 require context recreation.
+
+## Modern Couatl surface detail
+
+The Couatl skin now uses the existing scale texture on continuous skin UVs.
+Other material regions and discontinuous UV triangles retain their prior
+finish. CPU and OpenGL creature readbacks and the 164-frame original-media
+regression passed. The texture adds color and roughness variation without
+changing the source silhouette.

@@ -1254,7 +1254,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   }
   int tree=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==6&&
            mesh->vertices[mesh->indices[i]].material!=3;
-  int scales=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==24&&
+  int scales=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&
+             (p->sourceCreatureType==24||
+              (p->sourceCreatureType==13&&
+               dm1_creature_uv_continuous(13,au,a->v,bu,b->v,cu,c->v)))&&
              mesh->vertices[mesh->indices[i]].material==0;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int mapped=contrast&&(p->sourceCreatureType==10||
