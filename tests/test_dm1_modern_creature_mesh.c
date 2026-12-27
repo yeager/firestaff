@@ -193,9 +193,27 @@ int main(void){
    DM1ModernCreatureMaterial gold;
    CHECK(dm1_modern_creature_material(t,3,&gold));
    CHECK(gold.baseColor[1]>0.6f&&gold.baseColor[2]<0.04f&&!gold.emissive[0]);
+   /* The Tripo transfer stays on the Bob rig and preserves the gold
+    * collar. Only foliage may carry a saturated cyan sample. */
+   CHECK(!dm1_modern_screamer_material(a.vertexCount,&gold));
+   CHECK(!dm1_modern_screamer_material(0,NULL));
+   unsigned cyan=0,roughBark=0,lightLeaves=0;
    unsigned crown=0,stalks=0,rake[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    DM1ModernCreatureMaterial sample;
+    CHECK(dm1_modern_screamer_material(i,&sample));
+    CHECK(sample.roughness>0.45f&&sample.roughness<0.97f&&sample.metallic<0.31f);
+    CHECK(!sample.emissive[0]&&!sample.emissive[1]&&!sample.emissive[2]);
+    if(p->material==0){
+     roughBark+=sample.roughness>0.77f;
+     CHECK(sample.baseColor[0]>sample.baseColor[1]);
+    }else if(p->material==3){
+     CHECK(sample.baseColor[0]>0.60f&&sample.baseColor[1]>0.38f&&sample.baseColor[2]<0.07f);
+    }else{
+     cyan+=sample.baseColor[2]>0.12f&&sample.baseColor[1]>0.23f;
+     lightLeaves+=sample.baseColor[1]>0.39f;
+    }
     CHECK(p->u==q->u&&p->v==q->v);
     if(p->material==0){
      if(p->y<0.15f&&fabsf(q->x-p->x)>0.09f)rake[q->x>p->x]++;
@@ -205,6 +223,7 @@ int main(void){
      if(p->material!=3&&p->y>1.12f)crown++;
     }
    }
+   CHECK(cyan>=25&&roughBark>450&&lightLeaves>50);
    CHECK(crown>1100&&stalks>450&&rake[0]>25&&rake[1]>25);
    /* Fourth root of the second fan, seven vertices per ring.
     * The G603 hook ends left of its bend. In G604 the tip

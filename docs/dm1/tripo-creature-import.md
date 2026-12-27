@@ -222,6 +222,33 @@ the edge from the angle between the camera ray and the posed Bob normal.
 The knee plates and spurs keep the sampled relief and use a rust center.
 The gold claws, blue fork and overlapping back scales retain their colors.
 
+## Screamer (ID 6)
+
+The private G603-guided Tripo export has SHA-256
+`6ef3234a7532627b946b01c589796c2409dfb56be4f219b824b950bfdfe75b72`.
+It has 2,613,343 positions, 4,997,884 triangles and no animation.
+The green crown, cyan islands, yellow collar and brown root fan agree
+with the PC34 image along the X axis. The side profile has a flat,
+almost rectangular crown. Keep the rounded Bob volume and the G604
+root sweep. Use this model's own sampling path with the pinned Node
+dependencies from the preparation section.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$FULL_GLB" \
+  src/engine/dm1_modern_tripo_screamer.inc --creature 6 --screamer --check
+```
+
+Omit `--check` to regenerate the table. The importer and meshopt sampler
+check the reviewed hash before decoding. The sampler reads every 29th
+position and UV without expanding the index buffer. The importer
+matches four nearby samples at each Bob vertex, separating the yellow
+stalks from the bark and green foliage. Each of the 77 crown rosettes
+moves as a unit toward the sampled surface, by at most 0.0181 units
+along either horizontal axis. Depth restoration is inferred from the
+Bob volume. The table stores the adjusted linear RGB, roughness,
+metallic response and crown offsets. The shader keeps its existing
+animated flecks and bark relief. The Tripo normal texture is unused.
+
 ## Rockpile (ID 7)
 
 The existing PC34-guided Tripo export of G605 has 4,500 triangles and
@@ -490,7 +517,7 @@ sampling. Compare runtime lighting before enabling it for a model.
 - The active glTF scene supplies hierarchy, transforms and instances.
   Coordinates are Y-up, +Z forward. The importer centers horizontal bounds,
   grounds the lowest vertex and uniformly normalizes height to 1.8.
-- Use uncompressed triangle meshes with embedded geometry and PNG or JPEG
+- For the generic importer use uncompressed triangle meshes with embedded geometry and PNG or JPEG
   base color and metallic-roughness textures. The importer rejects external
   resources, required extensions including meshopt and Draco, sparse
   accessors, morph targets, animation, skinning, transparency and more than

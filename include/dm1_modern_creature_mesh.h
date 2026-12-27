@@ -85,6 +85,9 @@ extern const uint8_t dm1_modern_pain_rat_detail[DM1_MODERN_CREATURE_ATLAS_SIZE *
 extern const uint8_t dm1_modern_dragon_scales[DM1_MODERN_DRAGON_SCALE_SIZE *
                                                DM1_MODERN_DRAGON_SCALE_SIZE];
 
+/* Transfer the reviewed G603 vertex sample over the corresponding Bob slot. */
+int dm1_modern_screamer_material(unsigned index,DM1ModernCreatureMaterial *out);
+
 /* Optional Tripo samples for articulated Bob geometry. A zero value
  * keeps the original slot, 128 retains the original brightness. */
 typedef struct DM1ModernCreatureFinish {

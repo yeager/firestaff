@@ -702,6 +702,8 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         if (grey && index >= 1374 && point->material == 1 && point->ny < 0.0f)
             mat.baseColor[2] = 0.0f;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 6 && !p->sourceItemMesh)
+        dm1_modern_screamer_material(index, &mat);
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
         mat.roughness = finish[index].roughness / 255.0f;

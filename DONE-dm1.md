@@ -12881,3 +12881,17 @@ showed the stockings separately in two views. The two renderers
 agreed on all 20 sampled item receipts and eight after the drop.
 The map 6 probe did not expose a Flamebain receipt. Its shirt fit
 was checked in the focused render test.
+
+## Modern Screamer Tripo transfer
+
+Recovered the private G603 study and sampled 90,116 positions and UVs.
+The Tripo crown profile guides 77 rosette offsets. Color, roughness
+and metallic samples follow all 2,987 Bob vertices. Bob verified 140
+closed components and 5,414 triangles at rest, both gait extremes and
+strike. All rosettes intersect the central crown in all four poses.
+
+The fixed-light PC34 probe on map 1, looking west from (6,24), retained
+the original 2,014-pixel ownership mask in both renderers. The CPU
+showed 678 green and 533 root samples. OpenGL showed 678 and 535.
+G604 was checked against the indexed image and in the strike fixture.
+The study has no motion and its side depth was inferred from Bob.

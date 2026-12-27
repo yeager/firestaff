@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Modern DM1 Screamers now use the recovered Tripo study for the
+  crown shape, cyan markings and bark finish. Their roots still sweep
+  forward during the attack.
+
 - In the nearest center floor view, Modern DM1 shows folded Leg Mail
   and Mithral Mail, paired Hosen and a mail shirt for Flamebain.
 

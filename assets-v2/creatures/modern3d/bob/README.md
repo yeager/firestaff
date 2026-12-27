@@ -62,6 +62,12 @@ fan carries this motion in the frontal pose. Its penultimate ring
 forms the hook. The angular sweep and the other roots in the second
 fan are inferred from the two views.
 
+The [Tripo transfer](../../../../docs/dm1/tripo-creature-import.md#screamer-id-6)
+adds a sampled finish and shifts each of the 77 rosettes in the rest
+frame. Each rosette retains its shape and all four poses use the same
+offset. The strike, root contacts and the yellow stalks retain their
+Bob coordinates.
+
 The CPU and OpenGL renderers use the same staggered leaf pattern and
 longitudinal bark grain. The main leaf folds and trunk ridges tilt the
 surface normals in the posed UV frame. The 64 cyan pixels in G603 and
