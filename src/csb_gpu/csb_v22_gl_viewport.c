@@ -4987,7 +4987,10 @@ static int draw_wide_contents_internal(
                          object.subtype_index<=23 &&
                          graphic==(object.subtype_index<=16 ? 517 : 561)) ||
                         (object.thing_type==5 &&
-                         ((object.subtype_index==7 && graphic==538) ||
+                         ((object.subtype_index==3 && graphic==536) ||
+                          (object.subtype_index==30 && graphic==546) ||
+                          (object.subtype_index==33 && graphic==549) ||
+                          (object.subtype_index==7 && graphic==538) ||
                           (object.subtype_index==25 && graphic==513) ||
                           (object.subtype_index==22 && graphic==532) ||
                           ((object.subtype_index==4 || object.subtype_index==29 ||

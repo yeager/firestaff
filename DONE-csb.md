@@ -1,3 +1,12 @@
+## CSB Modern object-as-projectile wide admission
+
+Wide rendering now admits the source-selected Flamitt, Rock and Stick
+object aspects. The existing model paths render them in flight. A controlled
+F31E/J wide corridor test failed for each before the admission fix and passed
+afterward on default and software GL. The probe's fixed-weapon loop now
+uses the actual array length, avoiding an out-of-bounds test read.
+Natural flight orientation remains unreviewed.
+
 ## CSB Modern Flamitt
 
 G536 and the charge icons support an Astra-authored single dark glove.
