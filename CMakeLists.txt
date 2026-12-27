@@ -8340,6 +8340,65 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
     endforeach()
+    add_executable(test_csb_v22_wide_floor_footprints
+        tests/test_csb_v22_wide_floor_footprints.c)
+    target_include_directories(test_csb_v22_wide_floor_footprints PRIVATE include)
+    target_link_libraries(test_csb_v22_wide_floor_footprints PRIVATE
+        firestaff_csb_v2 firestaff_m10 m)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+        target_compile_options(test_csb_v22_wide_floor_footprints PRIVATE
+            -ffunction-sections -fdata-sections)
+        if(APPLE)
+            target_link_options(test_csb_v22_wide_floor_footprints PRIVATE -Wl,-dead_strip)
+        else()
+            target_link_options(test_csb_v22_wide_floor_footprints PRIVATE -Wl,--gc-sections)
+        endif()
+    endif()
+    add_test(NAME csb_v22_wide_floor_footprints
+        COMMAND test_csb_v22_wide_floor_footprints --local)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_footprints_data_dir CDATA)
+        else()
+            set(_footprints_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_floor_footprints_original_${_edition}
+            COMMAND test_csb_v22_wide_floor_footprints
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_footprints_data_dir}/DUNGEON.DAT"
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_footprints_data_dir}/GRAPHICS.DAT"
+            "${_edition}")
+        set_tests_properties(csb_v22_wide_floor_footprints_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+    add_executable(test_csb_v22_wall_ornament_clip tests/test_csb_v22_wall_ornament_clip.c)
+    target_link_libraries(test_csb_v22_wall_ornament_clip PRIVATE firestaff_csb_v2 firestaff_m10 m)
+    add_test(NAME csb_v22_wall_ornament_clip COMMAND test_csb_v22_wall_ornament_clip --local)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_clip_data_dir CDATA)
+        else()
+            set(_clip_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wall_ornament_clip_original_${_edition}
+            COMMAND test_csb_v22_wall_ornament_clip
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_clip_data_dir}/GRAPHICS.DAT")
+        set_tests_properties(csb_v22_wall_ornament_clip_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+    add_executable(test_csb_v22_inscription_world tests/test_csb_v22_inscription_world.c)
+    target_link_libraries(test_csb_v22_inscription_world PRIVATE firestaff_csb_v2)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_inscription_data_dir CDATA)
+        else()
+            set(_inscription_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_inscription_world_original_${_edition}
+            COMMAND test_csb_v22_inscription_world
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_inscription_data_dir}/GRAPHICS.DAT" ${_edition})
+        set_tests_properties(csb_v22_inscription_world_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;fmtowns;real-media;modern")
+    endforeach()
     add_executable(test_csb_v22_ceiling_pbr tests/test_csb_v22_ceiling_pbr.c)
     target_link_libraries(test_csb_v22_ceiling_pbr PRIVATE firestaff_csb_v2 m)
     add_test(NAME csb_v22_ceiling_pbr COMMAND test_csb_v22_ceiling_pbr)

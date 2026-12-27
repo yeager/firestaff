@@ -13443,3 +13443,17 @@ Local geometry and material checks, F31E/J source decode checks and the
 Modern GL viewport probe passed. The probe substitutes the object into a
 controlled original scene and checks visible pixel changes. A natural Corbum
 encounter and a generated Tripo replacement remain unverified.
+
+## CSB Modern surface projection adapters
+
+The standalone adapters now clip projected wall ornaments to the physical
+cell face, select visible scent footprints through F0172 and F0108, and
+resolve front-facing inscription placement through the source anchors.
+The clip preserves homogeneous texture coordinates for GPU interpolation.
+
+Eight focused local and original-media tests passed. F31E/J graphics cover
+16,200 wall clipping cases. Footprint tests cover source bitmap selection,
+mirroring and anchor projection. Inscription tests use controlled text and
+original graphics. These adapters do not yet establish natural scene
+visibility. Japanese glyphs require an external glyph provider and the
+separate inscription plaque remains open.
