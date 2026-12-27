@@ -452,6 +452,31 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         }
         if(flaskChanged<128)return 0;
     }
+    /* Each G522 armour row keeps its own native inventory slot receipt. */
+    static const unsigned jerkinTypes[]={16};
+    for(unsigned n=0;n<sizeof(jerkinTypes)/sizeof(jerkinTypes[0]);n++){
+        unsigned short jerkin=THING_NONE;
+        for(int i=0;i<view->world.things->armourCount;i++)
+            if(view->world.things->armours[i].type==jerkinTypes[n]){
+                jerkin=(unsigned short)((THING_TYPE_ARMOUR<<10)|i);break;
+            }
+        if(jerkin==THING_NONE)return 0;
+        champ->inventory[slot]=jerkin;
+        M11_GameView_Draw(view,indexed,320,200);
+        if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+           type!=THING_TYPE_ARMOUR||sub!=jerkinTypes[n]||
+           !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+        int changed=0;
+        for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+            const uint8_t *dst=rgba+(j*1280+i)*4;
+            if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
+            if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
+            changed++;
+        }
+        if(changed<128)return 0;
+    }
+    printf("PC34 G522 leather jerkin inventory verified\n");
     /* Each C06 G508 variant has its own source icon but shares the
      * helmet geometry. A live inventory slot must retain its bounds. */
     static const unsigned helmetTypes[]={25,26,27,36};

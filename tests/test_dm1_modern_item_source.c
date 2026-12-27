@@ -49,6 +49,26 @@ int main(void)
   if(dm1_modern_item_identity(&things,chest,499,&type,&sub))return 1;
   things.containers=NULL;things.containerCount=0;
  }
+ /* G522 is shared with capes and trousers. Only C06 row 16
+  * is the leather jerkin, with icon 72. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short jerkin=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,16);
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  armour[0].type=16;raw[2]=16;
+  if(!asset||asset->materialCount!=2||dm1_item_sprite_index(THING_TYPE_ARMOUR,16)!=522||
+     dm1_v1_dungeon_get_object_icon_index_pc34(&things,jerkin,0)!=72||
+     !dm1_modern_item_identity(&things,jerkin,522,&type,&sub)||
+     type!=THING_TYPE_ARMOUR||sub!=16||
+     dm1_modern_item_identity(&things,jerkin,523,&type,&sub))return 1;
+  raw[2]=17;
+  if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
+  things.armours=NULL;things.armourCount=0;
+ }
  /* G508 is shared by four C06 helmet rows. F0033 keeps their
   * inventory icons distinct, while the raw subtype owns the floor. */
  {

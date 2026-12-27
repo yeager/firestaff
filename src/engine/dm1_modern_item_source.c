@@ -33,6 +33,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* F0141/F0033 select icon 72 for the G522 leather jerkin. */
+    if(type==THING_TYPE_ARMOUR&&sub==16u){
+        int icon=72;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
     /* F0033 selects distinct inventory icons for the four G508 helmet rows. */
     if(type==THING_TYPE_ARMOUR&&(sub==25u||sub==26u||sub==27u||sub==36u)){
         int icon=sub==36u?99:(int)sub+71;
@@ -105,6 +111,14 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G522 is a flattened 64x16 garment. The shared mesh is oriented
+     * toward the camera with the long axis horizontal. */
+    if(type==THING_TYPE_ARMOUR&&subtype==16u&&
+       item->graphicsId==522&&item->assetWidth==64&&item->assetHeight==16){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
 
     /* G508 is 32x20. The cap and straps occupy the central 24 columns. */
     if(type==THING_TYPE_ARMOUR&&(subtype==25u||subtype==26u||

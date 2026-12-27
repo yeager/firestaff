@@ -10,7 +10,7 @@
 #include <SDL3/SDL.h>
 #endif
 enum { W=448,H=272,N=W*H };
-#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST)
+#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -112,7 +112,9 @@ static int render(int clipped,unsigned *coverage)
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
-#ifdef DM1_ITEM_HELMET_TEST
+#ifdef DM1_ITEM_JERKIN_TEST
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=16;p.sourceItemFacing=3;
+#elif defined(DM1_ITEM_HELMET_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=25;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_CHEST_TEST)
  p.sourceItemType=THING_TYPE_CONTAINER;p.sourceItemSubtype=0;p.sourceItemFacing=3;
@@ -120,6 +122,9 @@ static int render(int clipped,unsigned *coverage)
  p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=potionSubtype;p.sourceItemFacing=3;
 #endif
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
+#ifdef DM1_ITEM_JERKIN_TEST
+ p.height=p.width*0.25f;
+#endif
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
  if(clipped==1)dm1_modern_source_occlude(mask,10,11,112,33,112,136,occluder);
@@ -139,7 +144,7 @@ static int render(int clipped,unsigned *coverage)
   int i=y*W+x;
   if(material[i]!=13)continue;
   if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST)
+#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST)
   float n2=0;
   for(int c=0;c<3;c++)n2+=normal[3*i+c]*normal[3*i+c];
   if(!isfinite(n2)||n2<0.9f||n2>1.1f)return 0;
@@ -236,6 +241,23 @@ int main(void)
   potionSubtype=16;
  }
 #endif
+#if defined(DM1_ITEM_JERKIN_TEST)
+ {
+  const DM1ModernItemImport *jerkin=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,16);
+  unsigned used=0;
+  if(!jerkin||jerkin->materialCount!=2)return 1;
+  for(unsigned i=0;i<jerkin->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=jerkin->rest->vertices+i;
+   float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
+   if(fabsf(n-1)>0.001f||v->y<0||v->y>1.8f)return 1;
+   used|=1u<<v->material;
+  }
+  if(used!=3u||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,0)||
+     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,1)||
+     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,2)||
+     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,17))return 1;
+ }
+#endif
 #if defined(DM1_ITEM_HELMET_TEST)
  {
   const DM1ModernItemImport *helmet=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,25);
@@ -257,6 +279,8 @@ int main(void)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
     dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
     dm1_modern_item_import(THING_TYPE_POTION,21)||
+#elif defined(DM1_ITEM_JERKIN_TEST)
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,16))||
 #elif defined(DM1_ITEM_HELMET_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,25))||
 #elif defined(DM1_ITEM_CHEST_TEST)

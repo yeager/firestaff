@@ -81117,6 +81117,8 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_box.c
     src/engine/dm1_modern_amulet.c
     src/engine/dm1_modern_boots.c
+    src/engine/dm1_modern_leather_jerkin.c
+    src/csb_gpu/csb_v22_gl_leather_jerkin.c
     src/engine/dm1_modern_iron_helmet.c
     src/csb_gpu/csb_v22_gl_iron_helmet.c
     src/csb_gpu/csb_v22_gl_boots.c
@@ -81158,6 +81160,11 @@ if(BUILD_TESTING)
     target_link_libraries(test_dm1_modern_chest_render PRIVATE
         firestaff_dm1_modern_creature_mesh)
     add_test(NAME dm1_modern_chest_render COMMAND test_dm1_modern_chest_render)
+    add_executable(test_dm1_modern_jerkin_render
+        tests/test_dm1_modern_item_render.c src/engine/dm1_modern_scene.c)
+    target_compile_definitions(test_dm1_modern_jerkin_render PRIVATE DM1_ITEM_JERKIN_TEST=1)
+    target_link_libraries(test_dm1_modern_jerkin_render PRIVATE firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_jerkin_render COMMAND test_dm1_modern_jerkin_render)
     add_executable(test_dm1_modern_helmet_render
         tests/test_dm1_modern_item_render.c src/engine/dm1_modern_scene.c)
     target_compile_definitions(test_dm1_modern_helmet_render PRIVATE DM1_ITEM_HELMET_TEST=1)
@@ -81360,6 +81367,14 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_chest_render_gl COMMAND test_dm1_modern_chest_render_gl)
         set_tests_properties(dm1_modern_chest_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_jerkin_render_gl
+            tests/test_dm1_modern_item_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_jerkin_render_gl PRIVATE
+            DM1_ITEM_RENDER_GL=1 DM1_ITEM_JERKIN_TEST=1)
+        target_link_libraries(test_dm1_modern_jerkin_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_jerkin_render_gl COMMAND test_dm1_modern_jerkin_render_gl)
+        set_tests_properties(dm1_modern_jerkin_render_gl PROPERTIES SKIP_RETURN_CODE 77)
         add_executable(test_dm1_modern_helmet_render_gl
             tests/test_dm1_modern_item_render.c src/engine/dm1_modern_scene.c)
         target_compile_definitions(test_dm1_modern_helmet_render_gl PRIVATE
