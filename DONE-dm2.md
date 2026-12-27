@@ -5200,3 +5200,17 @@ with the source quotient and maximum-HP clamp. The seeded DOS hand
 test checks healing and flask replacement. Injured heroes and powers
 outside the bounded range remain unavailable until the injury and RNG
 path is bound.
+
+## DOS inventory raster and input regression
+
+The DOS inventory now gives nonselected portrait selection precedence
+over the broad return region. Source-order food/water bars and labels,
+and the eye/status ordering, follow SKWINDOS. The DOS M11 regression
+now translates viewport-local GDAT coordinates to screen coordinates
+when checking status, portraits, CHARSHEET, icons and survey text.
+
+The focused authentic DOS new-game/resume regression exits successfully
+with freshly compiled M11 and test objects and reused local libraries.
+It covers portrait switching, inventory transfer/restore and the
+available retail art. Some media and an edible hand candidate were
+unavailable. This incremental run is not a full clean build.
