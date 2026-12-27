@@ -669,33 +669,48 @@ int csb_v22_rock_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:136 maps weapon 32 to aspect 49.
+ * DUNVIEW.C G0209:1473 and F0115:4927-4933 add 50 to DEFS.H M612:2391.
+ * G0238:295 selects G0210:1521, relative 26 from M613:2388 in flight. */
+#include "csb_v22_throwing_star_mesh.inc"
+
 int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* G548 has a 15x9 floor aspect. Interpret its crossing metal edges as
-     * four tapered blades with a raised, faceted center and a thin bevel. */
-    enum { SIDES = 8, COUNT = SIDES*(3+6+6+3) };
-    SwordPoint edge[SIDES], inset[SIDES], bottom[SIDES];
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int i = 0; i < SIDES; ++i) {
-        float angle = 6.28318530718f*i/SIDES + 0.20f;
-        float radius = i%2 ? 2.35f : 7.5f;
-        float x = radius*cosf(angle), z = radius*sinf(angle);
-        edge[i] = (SwordPoint){x, 0.32f, z};
-        inset[i] = (SwordPoint){x*0.84f, 0.58f, z*0.84f};
-        bottom[i] = (SwordPoint){x*0.94f, 0.04f, z*0.94f};
+    size_t faces = sizeof(throwing_star_faces)/sizeof(throwing_star_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            throwing_star_points[throwing_star_faces[i].a],
+            throwing_star_points[throwing_star_faces[i].b],
+            throwing_star_points[throwing_star_faces[i].c],
+            throwing_star_faces[i].material);
     }
-    int n = 0;
-    for (int i = 0; i < SIDES; ++i) {
-        int j = (i+1)%SIDES;
-        sword_triangle(vertices+n*8, (SwordPoint){0,1.35f,0},
-                       inset[j], inset[i], i%2 ? 0 : 1); n += 3;
-        sword_quad(vertices+n*8, inset[i], inset[j], edge[j], edge[i], 1); n += 6;
-        sword_quad(vertices+n*8, edge[i], edge[j], bottom[j], bottom[i], 2); n += 6;
-        sword_triangle(vertices+n*8, (SwordPoint){0,0.04f,0},
-                       bottom[i], bottom[j], 0); n += 3;
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_throwing_star_textures(const uint8_t palette[16][3], uint8_t *color,
+                                    uint8_t *detail, size_t capacity)
+{
+    /* The F31E/J bevel changes from index 15 in G548 to 13 in G480/481.
+     * Reserve band 3 so both poses can use a single cached texture. */
+    static const int indices[4] = {15, 1, 1, 13};
+    static const uint8_t roughness[4] = {58, 122, 151, 58};
+    if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
+        return 0;
+    for (int i = 0; i < 16; ++i) for (int c = 0; c < 3; ++c)
+        if (palette[i][c] > 63) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        int band = x/32;
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[indices[band]][c]*255.0f/63.0f+0.5f);
+        color[i+3] = 255;
+        detail[i] = detail[i+1] = 128;
+        detail[i+2] = 255;
+        detail[i+3] = roughness[band];
     }
-    *vertex_count = n;
-    return n == COUNT;
+    return 1;
 }
 
 static void reverse_flight_triangle_winding(float *vertices, int vertex_count)
@@ -717,6 +732,7 @@ int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
     for (int i = 0; i < vertex_count; ++i) {
         float *v = vertices+i*8;
         float px=v[0], py=v[1], pz=v[2], nx=v[5], ny=v[6], nz=v[7];
+        if (v[3] < 0.25f) v[3] += 0.75f; /* G480/481 bevel */
         v[0] = x + dx[direction]*px + dz[direction]*py;
         v[1] = 0.5f - pz;
         v[2] = z + dz[direction]*px - dx[direction]*py;

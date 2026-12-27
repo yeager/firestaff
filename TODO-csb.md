@@ -1,3 +1,7 @@
+## CSB Modern throwing star review
+
+Compare G548 floor and flight views in natural combat with Tsugaru.
+
 ## CSB F0266 multiple-impact follow-up
 
 Verify natural timing and lethal outcomes. Multiple projectiles in one

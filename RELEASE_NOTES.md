@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.
 - CSB resolves bounded source and destination kinetic impacts in order.
 - CSB Modern tightens temporal depth rejection in distant scenes.
 - CSB Modern sculpts the wooden stick with a hooked tip and forked branch.

@@ -1,0 +1,24 @@
+# F31E/J G548, G480 and G481. Four swept blades and a solid centre.
+# G481 shows the broad face in flight. Preserve the full circular sweep
+# in 3D so the viewing angle, rather than a flattened mesh, gives G548.
+# Radial distance, sweep, half width and half thickness.
+_sections = [(0.96,0,1.66,0.42),
+    (1.7,-0.13,1.75,0.41),
+    (2.55,-0.32,1.51,0.37),(3,-0.39,1.38,0.36),
+    (3.8,-0.35,1.16,0.33),
+    (4.6,-0.17,0.95,0.29),
+    (5.4,0.18,0.74,0.25),
+    (5.8,0.43,0.59,0.22),(6.2,0.77,0.45,0.19),
+    (6.55,1.14,0.31,0.14),(6.85,1.55,0.17,0.09),(7.11,1.99,0.025,0.025)]
+# Double bevel and a shallow fuller on each face.
+_profile = [(1,0),(0.73,0.73),(0.46,0.85),(0.29,0.74),(0.13,0.89),
+    (0,1),(-0.49,0.85),(-0.8,0.6),(-1,0),(-0.8,-0.6),(-0.49,-0.85),
+    (0,-1),(0.13,-0.89),(0.29,-0.74),(0.46,-0.85),(0.73,-0.73)]
+def ring(x,y,r,h) = [(x,y+r*u,0.6+h*v) for (u,v) in _profile]
+def blade(i) = loft([ring(x,y,r,h) for (x,y,r,h) in _sections]) | rotate(0,0,16+90*i)
+steel = join([blade(i) for i in range(4)]) | mat("steel",color="#444444",metallic=0.9)
+# Low concentric forging marks around the hub.
+boss = revolve([(0,0.06),(1.1,0.06),(1.65,0.15),(1.8,0.26),(1.8,0.95),
+    (1.65,1.06),(1.44,1.1),(1.34,1.04),(1.24,1.13),(0.84,1.2),
+    (0.67,1.14),(0.56,1.24),(0.33,1.31),(0,1.32)],segs=20)
+    | mat("boss",color="#333333",metallic=0.8)

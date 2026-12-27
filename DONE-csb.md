@@ -1,3 +1,10 @@
+## CSB Modern throwing star
+
+G548 uses an Astra-authored Bob mesh with four curved blades and distinct
+floor and flight bevel colors. Geometry and repeat-export checks passed.
+The agent's controlled views and integrated F31E/J GPU tests passed on AMD
+and software GL. Natural combat encounters remain unreviewed.
+
 ## CSB F0266 two active projectile impacts
 
 F0266 now resolves one kinetic source C49 followed by one kinetic

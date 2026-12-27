@@ -11,7 +11,8 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
-                        choices=("morningstar", "stone_club", "rock", "wood_club", "stick"))
+                        choices=("morningstar", "stone_club", "rock", "wood_club",
+                                 "stick", "throwing_star"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -25,6 +26,8 @@ def main():
     materials = {"wood": 0, "iron": 1, "head": 2}
     if model in ("stone_club", "rock"):
         materials = {"stone": 2, "pale": 0}
+    elif model == "throwing_star":
+        materials = {"steel": 1, "boss": 2}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -55,6 +58,11 @@ def main():
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                    elif model == "throwing_star":
+                        # Only the honed edges catch the bright G548 highlights.
+                        ny = abs(cross[1]) / math.sqrt(sum(t*t for t in cross))
+                        if material == 1 and ny < 0.72:
+                            band = 0
                     elif model == "stick":
                         # Only palette 3 and 5 occur above the G549 shadow.
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))

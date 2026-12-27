@@ -409,13 +409,31 @@ int main(void)
     assert(fabsf(rock_left + 6.3f*0.9f/82) < 0.00001f);
     assert(fabsf(rock_right - 4.4f*0.9f/82) < 0.00001f);
     assert(!csb_v22_throwing_star_build(front, 1, &n));
-    assert(csb_v22_throwing_star_build(front, capacity, &n) && n == 144);
+    assert(csb_v22_throwing_star_build(front, capacity, &n) && n == 6000);
+    assert(!csb_v22_throwing_star_build(front, (size_t)n*8u-1, &n));
+    unsigned star_bands = 0, tips = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[0]*v[0]+v[2]*v[2] <= powf(7.5f*0.9f/82, 2)+0.00001f);
+        assert(v[3] > 0 && v[3] < 0.75f && v[1] > 0);
+        star_bands |= 1u << (unsigned)(4*v[3]);
+        float radius = hypotf(v[0], v[2]);
+        assert(radius <= 7.5f*0.9f/82);
+        if (radius > 7.25f*0.9f/82) {
+            assert(fabsf(v[0]) > 0.04f && fabsf(v[2]) > 0.04f);
+            tips |= 1u << ((v[0] > 0) + 2*(v[2] > 0));
+        }
     }
+    assert(star_bands == 7 && tips == 15);
+    assert(!csb_v22_throwing_star_textures(palette, color, detail, 1));
+    assert(csb_v22_throwing_star_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    for (int band = 0; band < 4; ++band) {
+        int index = (int[]){15,1,1,13}[band];
+        for (int c = 0; c < 3; ++c)
+            assert(color[band*128+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
+    }
+    assert(detail[3] == detail[387] && detail[3] < detail[131] && detail[131] < detail[259]);
     for (int dir = 0; dir < 4; ++dir) {
         const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
         memcpy(mirror, front, (size_t)n*8u*sizeof(float));
@@ -424,6 +442,7 @@ int main(void)
             /* Flight reflection reverses each triangle's winding. */
             int source = i - i%3 + (i%3 ? 3-i%3 : 0);
             const float *a = front+source*8, *b = mirror+i*8;
+            assert(b[3] == (a[3] < 0.25f ? a[3]+0.75f : a[3]));
             assert(fabsf((b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir]-a[0]) < 0.00001f);
             assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
         }

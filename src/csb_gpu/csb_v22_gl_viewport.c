@@ -1734,7 +1734,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
         }
     }
     if (!state->weapon_texture_valid[model]) {
-        if (!(star ? csb_v22_sword_textures(palette, state->weapon_color[model],
+        if (!(star ? csb_v22_throwing_star_textures(palette, state->weapon_color[model],
                 state->weapon_detail[model], sizeof(state->weapon_color[model])) :
                 csb_v22_dart_textures(palette, state->weapon_color[model],
                 state->weapon_detail[model], sizeof(state->weapon_color[model]))) ||
@@ -1765,7 +1765,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = star ? 7u : 2u;
+    draw->metallic_bands = star ? 15u : 2u;
     return 1;
 }
 
