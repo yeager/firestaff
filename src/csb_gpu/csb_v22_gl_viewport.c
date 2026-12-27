@@ -127,6 +127,7 @@ typedef struct CSB_V22_GLViewportState {
     uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     int golem_index_count;
+    int indexed_golem;
     float *shared_templates[CSB_V22_SHARED_CREATURE_COUNT * 8];
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
@@ -1865,6 +1866,10 @@ int csb_v22_gl_viewport_open(
     state = (CSB_V22_GLViewportState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     viewport->state = state;
+    {
+        const char *indexed = getenv("CSB_MODERN_INDEXED_GOLEM");
+        state->indexed_golem = indexed && strcmp(indexed, "1") == 0;
+    }
     {
         char resource[2048];
         const char *path = csb_bundle_path("FIRESTAFF_CSB_HDRI",
@@ -3643,7 +3648,7 @@ static int prepare_scene_actors(
                 draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
                 draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr() : NULL;
                 draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES : 0;
-                if (golem) {
+                if (golem && state->indexed_golem) {
                     if (!state->golem_index_count) {
                         state->golem_index_count = csb_v22_tripo_golem_index_map(
                             state->golem_indices, state->golem_representatives,

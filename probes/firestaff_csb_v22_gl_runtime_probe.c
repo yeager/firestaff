@@ -3534,6 +3534,30 @@ int main(int argc, char **argv)
         old_directions = golem->directions;
         golem->directions = (old_directions & ~3u) | 3u;
         record[4] = 9u; /* Source creature #09 on original C07 group. */
+        if (argc == 5 && strcmp(argv[4], "--check-indexed-golem-viewport") == 0) {
+            CSB_V22_GLViewport test_viewport = {0};
+            const char *settings[] = {"0", "1", "invalid"};
+            uint8_t *outputs[] = {first, second, saved};
+            int passed = 1;
+            for (int setting = 0; setting < 3 && passed; ++setting) {
+                SDL_setenv_unsafe("CSB_MODERN_INDEXED_GOLEM", settings[setting], 1);
+                passed = csb_v22_gl_viewport_open(&test_viewport, WIDTH, HEIGHT,
+                                                  profile, initial_palette);
+                /* A live viewport retains its creation-time setting. */
+                SDL_setenv_unsafe("CSB_MODERN_INDEXED_GOLEM", "0", 1);
+                if (passed)
+                    passed = csb_v22_gl_viewport_draw(&test_viewport, profile,
+                        runtime, initial_palette, view_projection, outputs[setting],
+                        pixels, WIDTH*4, &viewport_quads);
+                csb_v22_gl_viewport_close(&test_viewport);
+            }
+            if (passed && memcmp(first, second, pixels) == 0 &&
+                memcmp(first, saved, pixels) == 0) {
+                puts("CSB Golem viewport: expanded/indexed/invalid setting frames exact");
+                ok = 1;
+            }
+            goto cleanup;
+        }
         if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE")) {
             CSB_V22_GLViewport bundle = {0};
             SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");

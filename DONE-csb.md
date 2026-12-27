@@ -12357,6 +12357,11 @@ reliable gain. The per-corner CPU validation and compaction alone took
 Indexed geometry uploads total 293,306 bytes versus 767,904 bytes for
 expanded geometry, a 61.8% reduction including indices. This measurement
 does not isolate GPU time or establish a sustained frame-rate improvement.
+Expanded submission is therefore the default. Set
+`CSB_MODERN_INDEXED_GOLEM=1` before viewport creation to opt into indexed
+submission for further measurement. The original-media viewport probe
+compares default, enabled and invalid-setting output. The direct renderer
+probe separately exercises indexed submission and invalid-map fallback.
 
 ## CSB Modern creature coverage audit
 
