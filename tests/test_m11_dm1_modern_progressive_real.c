@@ -2206,6 +2206,107 @@ static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     return 1;
 }
 
+/* The pickup tick turns two Oitus towards the party. Verify every
+ * original G653 sample, including the side face behind D1C and D0.
+ * A third Oitu in D3L2 is completely hidden in the west view. */
+static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int west,int turn)
+{
+    static uint8_t owner[224*136],writers[224*136],wall[224*136],marks[224*136];
+    static uint8_t pixels[112*81*4],back[224*136],bg[224*136];
+    const unsigned count=2+west;
+    uint64_t creatures=0,items=0;
+    unsigned tint[2]={0},covered=0,side=0,stale=0,plate=0,foreground=0;
+    if(M11_GameView_GetDm1CreatureDrawCount()!=count ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
+       !M11_GameView_CopyDm1ModernWallCreatureOrder(s,wall,sizeof(wall)) ||
+       !M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(s,3,west?1:-1,marks,sizeof(marks)))
+        return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items) ||
+       creatures!=(west?6u:3u) || items!=(west?0u:2u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    memset(back,0,sizeof(back));
+    if(!M11_GameView_RestoreDm1ModernCreatureBackground(s,creatures,items,back,bg,sizeof(back)))return 0;
+    for(unsigned i=0;i<224*136;i++){
+        unsigned x=i%224,y=i/224+33;
+        if(marks[i]){
+            if(writers[i] || owner[i]!=2 || marks[i]!=frame[y*320+x])return 0;
+            plate++;
+        }
+        if(wall[i]==count){
+            if(writers[i] || owner[i]!=1 || (west?x>32:x<191))return 0;
+            foreground++;
+        }
+        if(!writers[i])continue;
+        if(writers[i]<count-1 || writers[i]>count || owner[i] || !back[i])return 0;
+        const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
+        tint[count-writers[i]]+=p[0]>12 && p[0]>p[1]+8;
+        if(writers[i]==count && frame[y*320+x]==16)stale=y*320+x;
+    }
+    if(!stale || tint[0]<(turn?650u:900u) || tint[1]<(turn?350u:450u) || plate!=(west?26u:25u) ||
+       foreground!=(west?4235u:4234u))return 0;
+    for(unsigned j=0;j<count;j++){
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h,visible=0,nearer=0,hidden=0;
+        int far=j+2<count,center=j+1==count;
+        int profile=turn && !far && !center;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+           r.graphicsId!=(far?900:profile?654:653) || r.creatureType!=21 || r.mirrored!=profile ||
+           r.groupThing!=(far?0x1087:center?(west?0x10ae:0x10ad):(west?0x10af:0x10ac)) ||
+           r.destinationX!=(far?88:center?56:west?21:90) || r.destinationY!=(far?87:profile?71:75) ||
+           w!=(far?49u:112u) || h!=(far?35u:profile?81u:77u))return 0;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+            if(!pixels[(y*w+x)*4+3])continue;
+            unsigned i=(r.destinationY-33+y)*224+r.destinationX+x;
+            if(writers[i]==j+1)visible++;
+            else if(writers[i]>j+1)nearer++;
+            else if(wall[i]>j && owner[i]==1)hidden++;
+            else return 0;
+        }
+        if(far){
+            if(visible || nearer!=(turn?371u:406u) || hidden!=(turn?114u:79u))return 0;
+        }else if(center){
+            if(visible!=2609 || nearer || hidden)return 0;
+        }else{
+            if(visible!=(turn?1794u:west?1705u:1717u) || nearer!=(turn?758u:west?799u:823u) ||
+               hidden!=(turn?0u:west?105u:69u))return 0;
+            side=visible;
+            covered=nearer;
+        }
+    }
+    /* At equal depths the lateral leg replaces the centre's dark
+     * feeler. Under fixed light its mean red rises from 27–30 to 144–157.
+     * The same appendage moves lower during the west attack. */
+    if(!fixed_room_light(1))return 0;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    if(!fixed_room_light(0) || !ok || creatures!=(west?6u:3u))return 0;
+    unsigned red=0;
+    int fx=turn?272:west?360:528,fy=turn?328:296;
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++)
+        red+=rgba[((fy+132+y)*1280+fx+x)*4];
+    if(red<12*64 || red>50*64)return 0;
+    /* A stale centre pixel or dead group must reject the
+     * formation. This includes the hidden G900 in the west view. */
+    frame[stale]=31;
+    ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    frame[stale]=16;
+    if(!ok || creatures || items)return 0;
+    unsigned index=west?0x87:0xac;
+    if(index>=(unsigned)s->world.things->groupCount)return 0;
+    int health=s->world.things->groups[index].health[0];
+    s->world.things->groups[index].health[0]=0;
+    ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    s->world.things->groups[index].health[0]=health;
+    if(!health || !ok || creatures || items)return 0;
+    printf("PC34 Oitu pair west=%d side=%u behind centre=%u feeler=%u\n",west,side,covered,red/64);
+    return 1;
+}
+
 /* Controlled F0003 entry into map 11. Recruit Tiggy through the mirror
  * and use a native pickup from the party square in each direction. */
 static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
@@ -2251,8 +2352,18 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
             if(under[k]!=2 || indices[k]!=frame[(k/224+33)*320+k%224])return 0;
             recovered++;
         }
-        if(recovered!=173 || !held_flask_check(s,frame,rgba,graphic,153,135))return 0;
+        if(recovered!=173 || !oitu_pair_check(s,frame,rgba,west,0) ||
+           !held_flask_check(s,frame,rgba,graphic,153,135))return 0;
         printf("PC34 G%d D0C pickup restored %u floor samples\n",graphic,recovered);
+        if(west){
+            /* The D1L Oitu turns on tick 9. D1C retains a G653 source
+             * receipt while the active group drives the attack pose. */
+            for(int i=0;i<7;i++)
+                if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            M11_GameView_Draw(s,frame,320,200);
+            if(s->world.gameTick!=9 || !oitu_pair_check(s,frame,rgba,1,1) ||
+               DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
+        }
     }
     return 1;
 }

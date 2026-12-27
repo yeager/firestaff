@@ -115,8 +115,36 @@ check the flask colours, floor contacts and wall edge. With the native
 map palette, the test recruits Tiggy through the mirror and enters map
 11 via F0003. Left clicks at (160,155) and (68,155) pick up Things
 0xa034 and 0xe035 respectively. Each pickup reveals all 173 captured
-floor indices and hands the flask to the F0702 cursor. The Oitus turn
-to two G653 faces on the next tick and still use indexed sprites.
+floor indices and hands the flask to the F0702 cursor.
+
+### Oitus after pickup
+
+At tick 2 both Oitus face the party. ReDMCSB DUNVIEW.C G0219 at
+line 1648 selects coordinate set 1. F0115 at lines 5616–5627 uses
+C3200 rows 7 and 8 for the side lanes and row 6 for the centre.
+F0128 at lines 8525–8542 draws the side before the centre and the
+D0 walls last. The renderer verifies every opaque source sample
+against these draws and the F0104 wall order. G900 in D3L2 uses
+G2033 row 3. It remains hidden and casts no shadow.
+
+| PC34 side draw | Visible | Behind centre | Behind wall |
+| --- | ---: | ---: | ---: |
+| East tick 2 G653 | 1,717 | 823 | 69 |
+| West tick 2 G653 | 1,705 | 799 | 105 |
+| West tick 9 mirrored G654 | 1,794 | 758 | 0 |
+
+All 2,609 centre samples survive. Modern projects the side mesh at
+the distance to the diagonal square, √2, while retaining its C3200
+rectangle. At equal depths the side leg crossed the centre feeler.
+In the fixed-light CPU and OpenGL checks, an 8×8 sample over the
+feeler has mean red 27–30, compared with 144–157 at equal depth.
+Stale centre colour or a dead group rejects the formation.
+
+On tick 9 the west side Oitu turns. The centre group's ACTIVE aspect
+is 0xb8 and drives the mesh attack. The indexed draw still records
+G653. Its attack cue depends on the global timer and creature type.
+This check verifies the observed source writers and leaves the G656
+indexed strike for separate investigation.
 
 ## Long-neck flasks
 

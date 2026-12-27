@@ -4,6 +4,9 @@
 verified the red and green flasks beside the map 11 floor ornament.
 Native pickups restored 173 floor samples each and moved the correct
 flask to the leader’s hand. The wall hid 16 helmet samples.
+The [two Oitus](docs/dm1/tripo-item-import.md#oitus-after-pickup)
+stay in 3D on the pickup tick and during the subsequent west turn.
+The centre Oitu and the wall fully hide the third creature.
 
 ## Fighting in the first doorway
 

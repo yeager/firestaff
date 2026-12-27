@@ -34,10 +34,11 @@ lacks a model or overlaps other items in a creature view.
 Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
-Check the Oitu’s G656 strike during live combat. After the
-[map 11 flask pickups](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
-two G653 Oitus face the party and still use their original sprites.
-Verify both views, including the hidden G900 in the west view.
+Check the Oitu’s G656 strike during live combat. Seven ticks after the
+[west flask pickup](docs/dm1/tripo-item-import.md#oitus-after-pickup)
+the centre Oitu’s ACTIVE aspect is 0xb8. The mesh attacks but the
+indexed draw still uses G653. Compare the type-wide attack cue with
+the per-creature aspect in F0115.
 
 Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover

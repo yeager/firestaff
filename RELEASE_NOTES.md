@@ -9,7 +9,8 @@
 
 - In Modern DM1, the red and green flasks at your feet beside the
   Oitus on map 11 now appear in 3D before and after pickup. The
-  nearby helmet stays partly hidden behind the wall.
+  nearby helmet stays partly hidden behind the wall. Both Oitus
+  stay in 3D when they turn to face you as you pick up a flask.
 
 - In Modern DM1, the first Mummy stays in 3D when you step into the
   open doorway. It faces away before turning to attack, and the light
