@@ -30,6 +30,7 @@
 #include "csb_v22_plate_cuirass.h"
 #include "csb_v22_plate_gauntlets.h"
 #include "csb_v22_plate_greaves.h"
+#include "csb_v22_leather_jerkin.h"
 #include "csb_v22_boots.h"
 #include "csb_v22_mail_aketon.h"
 #include "csb_v1_viewport_pc34_compat.h"
@@ -143,6 +144,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t iron_helmet_texture_id;
     uint8_t iron_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t iron_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *leather_jerkin_template;
+    int leather_jerkin_vertex_count, leather_jerkin_texture_valid;
+    uint64_t leather_jerkin_texture_id;
+    uint8_t leather_jerkin_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t leather_jerkin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *plate_greaves_template;
     int plate_greaves_vertex_count, plate_greaves_texture_valid;
     uint64_t plate_greaves_texture_id;
@@ -265,6 +271,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->round_shield_template);
     free(state->iron_helmet_template);
     free(state->boots_template);
+    free(state->leather_jerkin_template);
     free(state->plate_greaves_template);
     free(state->plate_gauntlets_template);
     free(state->plate_cuirass_template);
@@ -476,6 +483,43 @@ static int prepare_iron_helmet(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 3u;
+    return 1;
+}
+
+static int prepare_leather_jerkin(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->leather_jerkin_template) {
+        state->leather_jerkin_template = malloc(capacity * sizeof(float));
+        if (!state->leather_jerkin_template ||
+            !csb_v22_leather_jerkin_build(state->leather_jerkin_template, capacity,
+                &state->leather_jerkin_vertex_count)) {
+            free(state->leather_jerkin_template);
+            state->leather_jerkin_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->leather_jerkin_texture_valid) {
+        if (!csb_v22_leather_jerkin_textures(palette, state->leather_jerkin_color,
+                state->leather_jerkin_detail, sizeof(state->leather_jerkin_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->leather_jerkin_texture_id = state->next_texture_id;
+        state->leather_jerkin_texture_valid = 1;
+    }
+    place_small_object(packet, state->leather_jerkin_template,
+        state->leather_jerkin_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x4a45524b) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->leather_jerkin_color;
+    draw->detail_rgba = state->leather_jerkin_detail;
+    draw->rgba_size = sizeof(state->leather_jerkin_color);
+    draw->detail_size = sizeof(state->leather_jerkin_detail);
+    draw->texture_id = state->leather_jerkin_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 2u;
     return 1;
 }
 
@@ -1323,6 +1367,7 @@ static int prepare_scene_actors(
         state->amulet_texture_valid = 0;
         state->wooden_shield_texture_valid = 0;
         state->iron_helmet_texture_valid = 0;
+        state->leather_jerkin_texture_valid = 0;
         state->plate_greaves_texture_valid = 0;
         state->plate_gauntlets_texture_valid = 0;
         state->plate_cuirass_texture_valid = 0;
@@ -1392,7 +1437,16 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 6 && native_graphic == 555) {
+            if (group->type == 6 && native_graphic == 522) {
+                if (!prepare_leather_jerkin(state, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+                        if (group->type == 6 && native_graphic == 555) {
                 if (!prepare_plate_greaves(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1831,7 +1885,16 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 6 && native_graphic == 555) {
+                if (object.thing_type == 6 && native_graphic == 522) {
+                    if (!prepare_leather_jerkin(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                                if (object.thing_type == 6 && native_graphic == 555) {
                     if (!prepare_plate_greaves(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;

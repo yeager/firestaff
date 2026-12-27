@@ -11236,3 +11236,17 @@ in the controlled viewport. Injected construction failure was rejected
 cleanly under AddressSanitizer. The original bitmap supports the shared
 aspect, while the modeled depth remains an interpretation. Natural
 encounters and projectile appearance still need visual review.
+
+## CSB Modern leather jerkin
+
+The verified F31 G522 aspect is shared by C06 subtypes 0, 1, 2, 16 and
+17. Modern uses a Bob-authored leather garment with short sleeves,
+seams and stitches. The material uses the active palette and a
+procedural grain normal and roughness map.
+
+The local geometry test and repeated Bob export passed. English and
+Japanese original-media floor sweeps passed on hardware and Mesa, with
+identical controlled renders for the five subtypes. Injected model
+failure was rejected cleanly under AddressSanitizer. The original
+aspect establishes the silhouette. Seams, grain and thickness remain
+interpretations, and natural encounters and flight need visual review.
