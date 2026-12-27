@@ -530,6 +530,24 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(12.0f*rest->x-16.0f*rest->z)/BOB_SCALE;
    p->v=rest->y/BOB_SCALE;
+  }else if(t==22&&p->material==0){
+   /* G657–660. Bob exports each coiled arm as 19 rings of 9 vertices.
+    * Unroll them so the fibres follow the bend through the strike. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   float x=fabsf(rest->x/BOB_SCALE),y=rest->y/BOB_SCALE,z=rest->z/BOB_SCALE;
+   enum { BICEPS=1349, ARMS=BICEPS+2*42, RING=9, ARM=19*RING };
+   if(i>=ARMS&&i<ARMS+2*ARM){
+    unsigned ringPoint=(i-ARMS)%ARM;
+    p->u=(ringPoint%RING)/(float)RING;
+    p->v=(ringPoint/RING)*0.075f;
+   }else if(i>=BICEPS){
+    /* The biceps and haunches slope outwards below their joints. */
+    p->u=0.5f+0.65f*(x+0.65f*y+0.47f*z-0.97f);
+    p->v=y;
+   }else{
+    p->u=0.5f+0.55f*(y+0.21f*z-0.6f*x*x-1.32f);
+    p->v=x-0.58f*z;
+   }
   }else if(t==24&&p->material==0){
    /* Oblique rest projection keeps the scales fixed on the jaw and
     * tail throughout the roar, including the side of the muzzle. */

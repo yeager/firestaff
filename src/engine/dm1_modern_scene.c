@@ -1171,6 +1171,18 @@ static float oitu_detail(float u,float v,float *dx,float *dy){
  return 0.18f*sinf(ridge)+0.085f*cosf(2.0f*ridge+b)-0.44f*pit*pit;
 }
 
+/* Low ridges and finer striations on the ochre Demon hide. Both
+ * waves are periodic across the seam on each coiled arm. */
+static float demon_detail(float u,float v,float *dx,float *dy){
+ float a=6.28318530718f*u;
+ float warp=2.0f*a+11.0f*v;
+ float ridge=13.0f*a+1.4f*sinf(warp)+0.7f*sinf(31.0f*v-a);
+ float fibre=2.0f*ridge+0.8f*sinf(19.0f*v+a);
+ *dx=0.16f*cosf(ridge)+0.08f*cosf(fibre);
+ *dy=0.035f*cosf(warp)*cosf(ridge);
+ return 0.13f*sinf(ridge)+0.07f*sinf(fibre);
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1312,6 +1324,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   float au=a->u,bu=b->u,cu=c->u;
   int streaks=!p->sourceItemMesh&&(p->sourceCreatureType==16||p->sourceCreatureType==21)&&
              mesh->vertices[mesh->indices[i]].material==0;
+  int demon=!p->sourceItemMesh&&p->sourceCreatureType==22&&
+            mesh->vertices[mesh->indices[i]].material==0;
   if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
@@ -1338,7 +1352,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||streaks||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||demon||streaks||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1413,7 +1427,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(tree||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1444,11 +1458,13 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       unit(normal);
      }
     }
-    if((scales||tree||streaks)&&distance<3.8f){
+    if((scales||tree||demon||streaks)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
      float variation;
-     if(streaks&&p->sourceCreatureType==21)
+     if(demon)
+      variation=demon_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(streaks&&p->sourceCreatureType==21)
       variation=oitu_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(streaks)
       variation=trolin_detail(u*0.125f,v*0.125f,&dx,&dy);

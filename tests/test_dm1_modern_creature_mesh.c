@@ -570,6 +570,13 @@ int main(void){
    unsigned wrists=0,extended=0,eyes=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==0)CHECK(p->u==q->u&&p->v==q->v);
+    /* Both Bob arm tubes keep their ring order and wrap once. */
+    if(i>=1433&&i<1433+2*19*9){
+     unsigned j=(i-1433)%(19*9);
+     CHECK(p->material==0&&fabsf(p->u*9-(j%9))<1e-5f);
+     CHECK(fabsf(p->v-0.075f*(j/9))<1e-5f);
+    }
     if(p->material==1&&p->y>0.85f&&p->z>0.45f){
      wrists++;
      if(q->z>p->z+0.25f)extended++;

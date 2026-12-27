@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add fine muscle lines to the Demon's ochre hide in Modern DM1.
+  They follow the bend of its arms as it attacks.
+
 - Add shallow ridges and pits to the Oitu’s orange and red shell in
   Modern DM1. The highlights follow the creature as it moves.
 

@@ -226,6 +226,12 @@ mesh at rest, strike and both gait extremes. The gait and reach are
 inferred. The coils are thicker than the narrow tips in the original.
 The brown and cobalt materials approximate the lit palette.
 
+The Modern renderers add shallow striations to the ochre body.
+These fine lines are inferred. Keep both 42-point biceps starting
+at vertex 1,349 and the two arm tubes immediately after them.
+Each tube has 19 rings of nine vertices. Its texture wraps once
+around each ring and follows the curl through the strike.
+
 The unmirrored G658 profile faces screen right. Its two derived images
 G909 and G908 retain this orientation. Both Modern presenters check the
 depth, graphic and F0115 mirror flag against the F0147 group direction

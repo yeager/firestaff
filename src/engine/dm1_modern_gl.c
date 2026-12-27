@@ -458,12 +458,18 @@ static const char fragment_shader[]=
  " texture(meshDetailMap,vModelPosition.xz*12.0).rgb*w.y+\n"
  " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
  " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
- /* Use posed UVs for Oitu shell, Trolin skin, Screamer relief and Couatl scales.
+ /* Use posed UVs for Demon hide, Oitu shell, Trolin skin, Screamer relief and Couatl scales.
   * Match the primary slopes and secondary colour in screamer_detail. */
  " float surfaceVariation=0.0,fleck=0.0;\n"
  " if((tree||streaks||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  float dx,dy;\n"
- "  if(streaks&&vTint< -14.5){\n"
+ "  if(streaks&&vTint< -15.5){\n"
+ "   float a=6.28318530718*vUv.x,w=vUv.y,warp=2.0*a+11.0*w;\n"
+ "   float ridge=13.0*a+1.4*sin(warp)+0.7*sin(31.0*w-a);\n"
+ "   float fibre=2.0*ridge+0.8*sin(19.0*w+a);\n"
+ "   dx=0.16*cos(ridge)+0.08*cos(fibre);dy=0.035*cos(warp)*cos(ridge);\n"
+ "   surfaceVariation=0.13*sin(ridge)+0.07*sin(fibre);\n"
+ "  }else if(streaks&&vTint< -14.5){\n"
  "   float a=vUv.x+17.0*vUv.y,b=0.85*vUv.x-20.0*vUv.y;\n"
  "   float ridge=3.0*a+1.3*sin(b);\n"
  "   float x=fract(0.54*b+0.19*sin(a)+0.5)-0.5,y=fract(0.70*a+0.29*cos(b)+0.5)-0.5;\n"
@@ -1829,12 +1835,14 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin and -15 Oitu shell. */
+   * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin,
+   * -15 Oitu shell and -16 Demon hide. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
          p->sourceCreatureType==14&&point->material==0?-13.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:
          p->sourceCreatureType==21&&point->material==0?-15.0f:
+         p->sourceCreatureType==22&&point->material==0?-16.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:
          dm1_creature_stone_surface(p,point->material)?-7.0f:
@@ -1901,7 +1909,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
       triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
    for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;
   for(unsigned k=0;k<3;k++){
-   if(!asset&&triangle[k].tint>=-13.0f&&hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
+      hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];
   }
  }

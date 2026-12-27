@@ -12275,3 +12275,16 @@ The original PC34 map 11 probes retained byte-identical ownership
 masks for G653 (22,11,S), G655 (24,19,N) and both G654 profiles at
 (24,13,E/W) on CPU and OpenGL. The profiles kept the green fork on
 the correct side and preserved the 95 item pixels in the west view.
+
+## Modern DM1 Demon hide
+
+G657 through G660 retain their ochre body and cobalt extremities.
+The arm texture follows each of the 19 rings through the attack.
+Bob reproduced all 2,787 rest positions and their motion deltas.
+The mesh and both 27-creature render tests passed, including the
+texture coordinates, surface normals and attack in the render scene.
+
+The original PC34 map 12 G658 (18,5,E) and G909 (17,5,E) probes
+retained byte-identical ownership masks for the paired Demons on
+CPU and OpenGL. The two views kept 6,266 and 2,712 creature pixels
+respectively and preserved 206 and 374 floor ornament pixels.
