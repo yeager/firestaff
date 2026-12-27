@@ -62378,14 +62378,17 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
         !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
         things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
         !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return 0;
-    /* DUNVIEW.C:5668-5686. Limit new C2900 coverage to the verified
-     * centre rows. D0 and D3 also have explicit half-cell exclusions. */
+    /* F0115:5668-5686 and D1R:7691. G2028 excludes D0R. D1R
+     * dispatches only its back-left and front-left cells. */
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     int facing = world->party.direction & 3;
     int x = live->mapX - world->party.mapX, y = live->mapY - world->party.mapY;
     int forward = x * dx[facing] + y * dy[facing];
-    if (forward < 1 || forward > 2 || x != forward * dx[facing] ||
-        y != forward * dy[facing]) return 0;
+    int side = y * dx[facing] - x * dy[facing];
+    int cell = (live->cell - facing) & 3;
+    if (forward < 1 || forward > 2 ||
+        (side && !(forward == 1 && side == 1 && (cell == 0 || cell == 3) &&
+                   live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL))) return 0;
     const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
     if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
         owner->attack != live->attack) return 0;
@@ -62855,6 +62858,58 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
     s_m11_dm1_projectile_draws.used += bytes;
 }
 
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807,5713-5721. G2027 supplies
+ * physical depth, while G2028 selects the C2900 row. BASE.C:1640-1649
+ * takes the larger of 96 and energy+1. Keep the compatibility renderer
+ * for other materials and editions. */
+static int m11_draw_pc34_spell(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
+{
+    int depth = row == 5 ? 2 : (row == 8 || row == 10) ? 1 : 0;
+    int zx, zy;
+    if (!depth || (unsigned)cell > 3u || (unsigned)energy > 255u ||
+        !frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
+        !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
+    int scale = dm1_v1_projectile_scale_units(depth, cell);
+    scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
+    if (scale < 2) scale = 2;
+    /* F0675 uses M078 on the native pixel dimensions. C696 type 7
+     * anchors the last row, centred with half width rounded up
+     * (COORD.C:2355-2357). F0791 then clips the resulting bitmap. */
+    int width = ((int)slot->width * scale + (scale >> 1)) >> 5;
+    int h = ((int)slot->height * scale + (scale >> 1)) >> 5;
+    int x = zx - ((width + 1) >> 1), y = M11_VIEWPORT_Y + zy - h + 1;
+    if (x < 0 || x >= M11_VIEWPORT_W || y < M11_VIEWPORT_Y || width < 1 ||
+        h < 1 || h > M11_VIEWPORT_H || y + h > M11_VIEWPORT_Y + M11_VIEWPORT_H)
+        return 0;
+    if (x + width > M11_VIEWPORT_W) width = M11_VIEWPORT_W - x;
+    /* STARTUP2.C:827-830 binds G0214 for scale index 4. F0129 uses
+     * centred 6.6 sampling. Capture and paint exactly the same samples. */
+    const uint8_t *palette = depth == 2 && cell < 2 ? DM1_FloorOrnPalette_D2 : NULL;
+    uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
+    s_m11_dm1_projectile_projected.owner = NULL;
+    memset(pixels, 255, (size_t)width * h);
+    if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+            pixels, width, h, width, 0, 0, width, h, slot->pixels,
+            slot->width, slot->height, slot->width, 0, 0, scale, scale,
+            10, 0, palette)) return 0;
+    for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
+        uint8_t color = pixels[v * width + u];
+        if (color != 255u) frame[(y + v) * stride + x + u] = color;
+    }
+    s_m11_dm1_projectile_projected.owner = state;
+    s_m11_dm1_projectile_projected.width = (unsigned)width;
+    s_m11_dm1_projectile_projected.height = (unsigned)h;
+    plan->draw_x = x;
+    plan->draw_y = y;
+    plan->draw_w = width;
+    plan->draw_h = h;
+    plan->scale_units = scale;
+    plan->flip_flags = 0;
+    return 1;
+}
+
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
                                          int framebufferWidth,
@@ -62885,6 +62940,15 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
      * with dimensions but no pixel payload is not source material. */
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
+    if (!csb_local && s_m11_dm1_projectile_draws.owner == state &&
+        ((gfxIndex == 482 && projectileAspectIndex == DM1_PROJ_ASPECT_FIREBALL) ||
+         (gfxIndex == 483 && projectileAspectIndex == DM1_PROJ_ASPECT_DEFAULT))) {
+        if (flipFlags || !m11_draw_pc34_spell(state, slot, framebuffer,
+                framebufferWidth, framebufferHeight, sourceZoneRow, relativeCell,
+                kineticEnergy, &plan)) return 0;
+        effectiveTransparentColor = 10;
+        goto record_projectile;
+    }
     if (!dm1_v1_projectile_sprite_blit_plan_for_energy(
             &plan,
             gfxIndex,
@@ -62946,6 +63010,7 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
     }
     m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
         plan.draw_h, plan.flip_flags, effectiveTransparentColor);
+record_projectile:
     /* ReDMCSB DUNVIEW.C F0115:5645-5683 materializes M613 projectile
      * bitmaps in the C2900 lane after its source-zone/flip plan resolves. */
     if (m11_is_dm1_source_kind(state->sourceKind)) {

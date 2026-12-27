@@ -16,9 +16,15 @@ cast Um Ful. Six views of two single Vexirks also passed.
 The [spell checks](docs/dm1/modern_progressive_creature_ownership.md#centred-spell-projectiles)
 verified eleven live G482 and G483 draws in seven centred views.
 Both presenters preserved the spell colours over the 3D pair on the
-six backstep frames. The eastward double cast covered seven earlier
-creature samples. Original rejected a damaged fireball record while
-retaining the separate harm non-material shot.
+six backstep frames. The PC34 scale and bottom anchor correction
+puts two spell samples over the eastward pair and seven over the
+northward pair at update 20. Original rejected a damaged fireball
+record while retaining the separate harm non-material shot.
+
+A [native left strafe](docs/dm1/modern_progressive_creature_ownership.md#spell-passing-on-the-right)
+verified one G483 shot in the right lane on two consecutive updates.
+The spell left the viewport at D0R while both C14 records remained
+live. CPU and GL preserved both 3D Vexirks in all three views.
 
 ## Modern 32:9 side Vexirk pair
 

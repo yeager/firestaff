@@ -2800,39 +2800,52 @@ static int vexirk_spells(M11_GameViewState *s,const uint8_t *frame,
     const uint8_t *writer,const uint8_t palette[256][3],uint8_t *mask)
 {
     static const struct {
-        unsigned tick,slot,graphic,energy,scale,left,top,w,h,opaque,covered;
+        unsigned tick,slot,graphic,energy,row,scale,left,top,w,h,opaque,covered;
     } spells[]={
-        { 5,0,482,47,6, 73,78,6,5,20,0}, /* D1, no backstep */
-        { 5,0,482,56,6, 85,78,6,5,20,0},
-        { 6,1,483,37,4, 87,79,3,3, 5,1},
-        { 6,0,482,56,7, 80,77,7,6,32,6},
-        {17,0,482,48,5,134,78,5,4,13,1},
-        {19,1,483,31,3, 87,79,3,3, 5,1},
-        {19,0,482,40,5,146,78,5,4,13,0},
-        {20,1,483,31,2, 91,79,3,3, 5,1},
-        {20,0,482,32,4,138,79,4,3, 7,0},
-        {21,1,483,23,2, 87,79,3,3, 5,3},
-        {21,0,482,24,3,147,79,3,3, 6,0}
+        { 5,0,482,47, 8,10, 71,73,10,8,58,0}, /* D1, no backstep */
+        { 5,0,482,56, 5, 6, 85,76, 6,5,21,0},
+        { 6,1,483,37, 5, 6, 86,80, 3,1, 3,1},
+        { 6,0,482,56, 8, 7, 79,75, 7,6,30,1},
+        {17,0,482,48, 5, 6,133,76, 6,5,21,0},
+        {19,1,483,31, 5, 6, 86,80, 3,1, 3,0},
+        {19,0,482,40, 8,10,143,73,10,8,58,0},
+        {20,1,483,31, 5, 5, 91,80, 2,1, 2,0},
+        {20,0,482,32, 8, 7,136,75, 7,6,30,7},
+        {21,1,483,23, 5, 6, 86,80, 3,1, 3,1},
+        {21,0,482,24, 8,10,143,73,10,8,58,0},
+        {20,1,483,31,10, 7,195,80, 3,1, 3,0}, /* D1R zone 2940 */
+        {21,1,483,23,10,10,217,79, 5,2, 3,0}  /* D1R zone 2943 */
     };
     memset(mask,0,224*136);
     unsigned n=0;
     for(unsigned k=0;k<sizeof(spells)/sizeof(spells[0]);k++){
         if(spells[k].tick!=s->world.gameTick)continue;
         if(spells[k].tick==5 && s->world.party.mapX!=(k?3:4))continue;
+        if(spells[k].tick>=20 && (s->world.party.mapX==3)!=(spells[k].row==10))continue;
         M11_Dm1ProjectileHostPresentationReceipt r={0};
         unsigned w,h,opaque=0,covered=0;
-        uint8_t pixels[8*8*4];
+        uint8_t pixels[10*8*4];
         if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba(s,n,&r,pixels,sizeof(pixels),&w,&h) ||
            !r.valid || !r.projectileLane || r.objectMaterial || r.drawSequence!=3+n ||
            r.sourceProjectileSlot!=(int)spells[k].slot || r.graphicsId!=(int)spells[k].graphic ||
            r.projectileAspectIndex!=r.graphicsId-472 || r.kineticEnergy!=(int)spells[k].energy ||
+           r.sourceZoneRow!=(int)spells[k].row ||
+           (r.sourceZoneRow==10 && (r.sourceMapIndex!=8 || r.sourceMapX!=4 || r.sourceMapY!=8)) ||
            r.scaleUnits!=(int)spells[k].scale || r.destinationX!=(int)spells[k].left ||
            r.destinationY!=(int)spells[k].top || w!=spells[k].w || h!=spells[k].h)return 0;
+        /* Independent F0129 source samples from the mounted bitmap.
+         * Use the G0214 changes only on the D2 back row. */
+        const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,r.graphicsId);
+        if(!native || !native->pixels || !w || !h)return 0;
+        unsigned dx=(native->width<<6)/w,dy=(native->height<<6)/h;
         for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
             const uint8_t *p=pixels+4*(y*w+x);
-            if(!p[3])continue;
+            unsigned color=native->pixels[(((dy/2)+dy*y)>>6)*native->width+(((dx/2)+dx*x)>>6)];
+            if(color==10){if(p[3])return 0;continue;}
+            if(r.sourceZoneRow==5 && r.scaleUnits==5)color=color==5?3:color==8?5:color;
+            if(!p[3] || color>15 || memcmp(p,palette[16+color],3))return 0;
             unsigned sx=r.destinationX+x,sy=r.destinationY+y,i=(sy-33)*224+sx;
-            if(mask[i] || memcmp(p,palette[frame[sy*320+sx]],3))return 0;
+            if(mask[i] || frame[sy*320+sx]!=16+color)return 0;
             mask[i]=1;
             if(writer)covered+=!!writer[i];
             opaque++;
@@ -2921,9 +2934,11 @@ static int vexirk_host_detail(const uint8_t *writer,int meshes)
 
 /* F0115 0x3421, F0176 and PC34 C696 set 0. Party entry only is
  * controlled. The second member turns and starts casting independently.
- * Looking north after the group moves reverses the member draw order. */
+ * Looking north reverses member order in the centre. D2R uses 0x4312
+ * and draws member 0 first after the left strafe. */
 static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
 {
+    enum { BACK_AND_LEFT = -1 };
     static const struct {
         int x,y,dir,tick,backstep,packed,aspect[2],graphic[2],mirror[2],left[2],top[2],visible[2],overlap;
     } cases[]={
@@ -2941,7 +2956,10 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
         {4,8,0,17,15,10,{0x80,0},{847,853},{0,0},{71,110},{85,80},{463,637},0},
         {4,8,0,19,15,10,{0x80,0xc0},{853,853},{1,0},{71,110},{80,80},{637,637},0},
         {4,8,0,20,15,10,{0x80,0xc0},{852,852},{1,0},{83,111},{76,76},{281,281},0},
-        {4,8,0,21,15,10,{0,0xc0},{852,846},{1,0},{83,111},{76,80},{281,203},0}
+        {4,8,0,21,15,10,{0,0xc0},{852,846},{1,0},{83,111},{76,80},{281,203},0},
+        {4,8,0,20,BACK_AND_LEFT,10,{0x80,0xc0},{853,853},{0,1},{203,156},{80,80},{266,637},0},
+        {4,8,0,21,BACK_AND_LEFT,10,{0,0xc0},{847,853},{0,1},{203,156},{85,80},{238,637},0},
+        {4,8,0,22,BACK_AND_LEFT,10,{0,0xc0},{847,853},{0,1},{203,156},{85,80},{238,637},0}
     };
     static uint8_t original[320*200],pixels[64*56*4],writer[224*136],expected[224*136];
     uint8_t palette[256][3];
@@ -2950,13 +2968,29 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
         int depth=cases[k].graphic[0]<846?1:
             (cases[k].graphic[0]==850 || cases[k].graphic[0]==852)?3:2;
         if(!creature_approach(s,archive,frame,8,cases[k].x,cases[k].y,dir))return 0;
-        int back=cases[k].backstep;
+        int right=cases[k].backstep==BACK_AND_LEFT;
+        int back=right?15:cases[k].backstep;
         for(int tick=2;tick<=cases[k].tick;tick++){
             if(tick==back || (back && tick==back+5)){
-                if(M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)==M11_GAME_INPUT_IGNORED ||
-                   s->world.party.mapX!=(dir?3:4) || s->world.party.mapY!=(dir?7:tick==back?9:10) ||
+                int strafe=right && tick==20;
+                M12_MenuInput cmd=strafe?M12_MENU_INPUT_STRAFE_LEFT:M12_MENU_INPUT_DOWN;
+                if(M11_GameView_HandleInput(s,cmd)==M11_GAME_INPUT_IGNORED ||
+                   s->world.party.mapX!=(dir || strafe?3:4) ||
+                   s->world.party.mapY!=(dir?7:(tick==back || strafe)?9:10) ||
                    s->world.party.direction!=dir)return 0;
             }else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+        }
+        if(right){
+            /* G2028[D0R] is -1. The fireball remains live but has no
+             * draw. On update 22 the second shot follows it out. */
+            int tick=cases[k].tick;
+            const struct ProjectileInstance_Compat *live=s->world.projectiles.entries;
+            if(dm1_viewport_3d_f0115_c2500_c2900_row(0,1)!=-1 ||
+               !live[0].reserved3 || live[0].reserved1!=0xff80 ||
+               live[0].mapX!=4 || live[0].mapY!=(tick==22?10:9) ||
+               !live[1].reserved3 || live[1].reserved1!=0xff83 ||
+               live[1].mapX!=4 || live[1].mapY!=(tick==22?9:8) ||
+               live[1].cell!=(tick==21?3:0))return 0;
         }
         int ai=0;
         while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x49)ai++;
@@ -2999,7 +3033,7 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
             M11_Dm1CreatureHostPresentationReceipt r={0};
             unsigned w,h;
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
-               r.groupThing!=0x1049 || r.creatureOrdinal!=(dir?j:1-j) || r.depthIndex!=depth-1 ||
+               r.groupThing!=0x1049 || r.creatureOrdinal!=(dir || right?j:1-j) || r.depthIndex!=depth-1 ||
                r.graphicsId!=cases[k].graphic[j] || r.mirrored!=cases[k].mirror[j] ||
                r.destinationX!=cases[k].left[j] || r.destinationY!=cases[k].top[j] ||
                w>224u-r.destinationX || h>169u-r.destinationY)return 0;
@@ -3038,7 +3072,7 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
             if(presentSuccess!=before+1 || observedPair!=2 || pairOccluded || missingVexirkBackground)return 0;
             for(int j=0;j<2;j++){
                 float z=depth+((!dir || (dir==1 && !j))?0.25f:-0.25f);
-                int draw=dir?j:1-j;
+                int draw=dir || right?j:1-j;
                 int graphic=cases[k].graphic[draw];
                 int cast=graphic==630 || graphic==852 || graphic==853;
                 if(pairFacing[j]!=((cases[k].packed>>(2*j))&3) || pairCast[j]!=cast ||

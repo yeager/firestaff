@@ -467,8 +467,14 @@ static int progressive_source_scope(const M11_GameViewState *view,
             if(shots && planned && drawCount==2 && draw.creatureType==14 &&
                draw.drawSequence==2 && draw.depthIndex>=1 && draw.depthIndex<=2){
                 M11_Dm1VexirkMember member;
-                spellPair=m11_dm1_pc34_vexirk_draw(view,&draw,1,&member)==1 &&
-                    member.visible==2 && !member.side;
+                if(m11_dm1_pc34_vexirk_draw(view,&draw,1,&member)==1 && member.visible==2){
+                    if(!member.side)spellPair=1;
+                    /* D2R pair behind one D1R shot. G2028[D0R] is
+                     * -1 even if another live C14 passes beside us. */
+                    else if(member.side==1 && draw.depthIndex==1 && shots==1 &&
+                            dm1_viewport_3d_f0115_c2500_c2900_row(0,1)<0)
+                        spellPair=2;
+                }
             }
             /* F0115 draws pairs and full groups in the centre lane.
              * The full group can show three members in a side lane.
@@ -924,8 +930,9 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 floorSensor->mummyWall=1;
                 floorSensor->wallX=wall.destinationX;
                 floorSensor->wallY=wall.destinationY-VIEW_Y;
-            }else if(spellPair && type==THING_TYPE_PROJECTILE && !side &&
-                     forward<=2 && element==DUNGEON_ELEMENT_CORRIDOR &&
+            }else if(type==THING_TYPE_PROJECTILE && element==DUNGEON_ELEMENT_CORRIDOR &&
+                     ((spellPair==1 && !side && forward<=2) ||
+                      (spellPair==2 && side==1 && forward==1)) &&
                      index<PROJECTILE_LIST_CAPACITY){
                 uint64_t bit=UINT64_C(1)<<index;
                 const struct ProjectileInstance_Compat *live=&view->world.projectiles.entries[index];
