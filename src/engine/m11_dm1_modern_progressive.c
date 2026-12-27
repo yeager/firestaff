@@ -1080,10 +1080,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     InventoryModel *entry=&cache[cursor++%16];
     for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
-        /* G518 mail, G522 jerkin and G519 cuirasses have their necks at the top
+        /* Garment and cuirass meshes have their necks at the top
          * of the inventory icons. Preserve the independent floor poses. */
         int upright=type==THING_TYPE_ARMOUR&&
-            (subtype==16u||subtype==32u||subtype==34u||subtype==39u||subtype==44u||subtype==49u||
+            (subtype==5u||subtype==7u||subtype==16u||subtype==32u||subtype==34u||subtype==39u||subtype==44u||subtype==49u||
              subtype==46u||subtype==51u);
         int ix=upright?ICON_SIDE-1-y:x;
         int iy=upright?x:y;

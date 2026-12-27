@@ -466,11 +466,13 @@ static const char fragment_shader[]=
  "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001){\n"
  "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
- /* The two interleaved ring lattices match dm1_mail_ring_detail. */
- " float mailHeight=0.0,mailGain=0.0;\n"
+ /* Mail rings and woven cloth match the CPU surface detail functions. */
+ " float mailHeight=0.0,mailGain=0.0,clothThread=0.0;\n"
  " if(vTint< -11.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
- "  for(int j=0;j<2;j++){vec2 d=fract(vUv*vec2(28,10)+0.5*float(j)+0.5)-0.5;\n"
+ "  if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
+ "   clothThread=sa*sb;slope=0.16*vec2(cos(a)*sb,sa*cos(b));}\n"
+ "  else for(int j=0;j<2;j++){vec2 d=fract(vUv*vec2(28,10)+0.5*float(j)+0.5)-0.5;\n"
  "   float r=sqrt(d.x*d.x+1.35*d.y*d.y),z=(r-0.32)/0.09,h=exp(-z*z);\n"
  "   if(h>mailHeight){mailHeight=h;float s=r>0.00001?-2.0*z*h/0.09/r:0.0;\n"
  "    slope=s*vec2(d.x,1.35*d.y)*0.055;}}\n"
@@ -498,8 +500,10 @@ static const char fragment_shader[]=
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
- " base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
- " rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0);\n"
+ " if(vTint< -12.5){base*=1.0+mailGain*(-0.046+0.046*clothThread);\n"
+ "  rough=clamp(rough+mailGain*0.045*clothThread,0.04,1.0); }\n"
+ " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
+ "  rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0); }\n"
  /* Match screamer_detail in the CPU renderer. */
  " if(vTint< -7.5&&vTint> -11.5&&vSpriteLayer>=0.0){\n"
  "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
@@ -1798,6 +1802,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
+  if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
+     (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u))v.tint=-13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u))v.tint=-12.0f;
   /* -2.25 keeps plain mesh shading and admits isolated flask glass. */

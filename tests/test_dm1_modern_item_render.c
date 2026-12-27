@@ -15,13 +15,18 @@ enum { W=448,H=272,N=W*H };
 static unsigned mailSubtype=32;
 static float mailSaved[N*3];
 #endif
+#ifdef DM1_ITEM_ROBE_TEST
+#include "dm1_modern_cloth_detail.h"
+static unsigned robeSubtype=5;
+static float mailSaved[N*3];
+#endif
 #ifdef DM1_ITEM_GREAVES_TEST
 static unsigned greavesSubtype=46;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
 #endif
-#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST)
+#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -123,7 +128,9 @@ static int render(int clipped,unsigned *coverage)
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
-#ifdef DM1_ITEM_MAIL_TEST
+#ifdef DM1_ITEM_ROBE_TEST
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=robeSubtype;p.sourceItemFacing=3;
+#elif defined(DM1_ITEM_MAIL_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=mailSubtype;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_GREAVES_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=greavesSubtype;p.sourceItemFacing=3;
@@ -148,6 +155,9 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_GREAVES_TEST
  p.height=p.width*(25.0f/64.0f);
 #endif
+#ifdef DM1_ITEM_ROBE_TEST
+ p.height=p.width*0.25f;
+#endif
 #ifdef DM1_ITEM_MAIL_TEST
  p.height=p.width*(21.0f/59.0f);
 #endif
@@ -162,13 +172,13 @@ static int render(int clipped,unsigned *coverage)
  if(clipped==4)p.sprite=(Dm1ModernTexture){transparent,224,136,224*4};
  if(clipped==3){p.sourceItemMesh=0;p.sourceItemSubtype=6;}
  dm1_modern_scene_init(&scene);
-#ifdef DM1_ITEM_MAIL_TEST
+#if defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST)
  scene.creatureMeshDetailStrength=0.8f;
 #endif
  if(clipped==2&&!dm1_modern_scene_set_cell(&scene,6,6,1,0))return 0;
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
-#ifdef DM1_ITEM_MAIL_TEST
+#if defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST)
  if(!clipped){
   memcpy(mailSaved,hdr,sizeof(mailSaved));
   scene.creatureMeshDetailStrength=0.0f;
@@ -185,7 +195,7 @@ static int render(int clipped,unsigned *coverage)
   int i=y*W+x;
   if(material[i]!=13)continue;
   if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST)
+#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST)
   float n2=0;
   for(int c=0;c<3;c++)n2+=normal[3*i+c]*normal[3*i+c];
   if(!isfinite(n2)||n2<0.9f||n2>1.1f)return 0;
@@ -199,7 +209,7 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_RENDER_GL
  Dm1ModernFrame gpu={W,H,hdr,depth,NULL,NULL,gpuMaterial};
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
-#ifdef DM1_ITEM_MAIL_TEST
+#if defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST)
  if(!clipped){
   memcpy(mailSaved,hdr,sizeof(mailSaved));
   scene.creatureMeshDetailStrength=0.0f;
@@ -292,6 +302,29 @@ int main(void)
   potionSubtype=20;
   if(!render(0,&smooth)||smooth!=full)return 1;
   potionSubtype=16;
+ }
+#endif
+#if defined(DM1_ITEM_ROBE_TEST)
+ {
+  const DM1ModernItemImport *plain=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,5);
+  const DM1ModernItemImport *fine=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,7);
+  float dx,dy,h0,h1;
+  unsigned baseline,variant,used=0;
+  if(!plain||!fine||plain->rest!=fine->rest||plain->surfaces==fine->surfaces||
+     plain->materialCount!=2||fine->materials[0].baseColor[0]<=plain->materials[0].baseColor[0]||
+     dm1_modern_item_import(THING_TYPE_ARMOUR,6)||dm1_modern_item_import(THING_TYPE_ARMOUR,8))return 1;
+  for(unsigned i=0;i<plain->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=plain->rest->vertices+i;
+   if(v->material>=2||!isfinite(v->nx)||!isfinite(v->ny)||!isfinite(v->nz))return 1;
+   used|=1u<<v->material;
+  }
+  h0=dm1_cloth_weave(0,0,&dx,&dy);
+  h1=dm1_cloth_weave(0.25f/40.0f,0.25f/16.0f,&dx,&dy);
+  if(used!=3||!isfinite(dx)||!isfinite(dy)||h1<h0+0.9f)return 1;
+  if(!render(0,&baseline))return 1;
+  robeSubtype=7;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  robeSubtype=5;
  }
 #endif
 #if defined(DM1_ITEM_MAIL_TEST)
@@ -398,6 +431,8 @@ int main(void)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
     dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
     dm1_modern_item_import(THING_TYPE_POTION,21)||
+#elif defined(DM1_ITEM_ROBE_TEST)
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,5))||
 #elif defined(DM1_ITEM_MAIL_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,32))||
 #elif defined(DM1_ITEM_GREAVES_TEST)
