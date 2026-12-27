@@ -16,6 +16,11 @@ no visible creature, the effect is inactive. Set
 Focus transitions use elapsed time and reset on camera cuts or after a
 long interruption. The filter is a real-time far-field approximation.
 It does not simulate foreground bokeh or a physical lens aperture.
+The selector rejects creatures outside the horizontal field of view and
+checks the center sight line against solid cells using the renderer's
+source door-side rule. A partially visible creature may be skipped when
+its center is hidden. A focused test covers a blocked corridor and both
+door orientations.
 The focused CPU and offscreen OpenGL tests cover depth rejection and
 presenter agreement. Full gameplay and hardware performance checks remain
 open.
