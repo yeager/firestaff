@@ -137,6 +137,12 @@ int csb_v22_gl_renderer_set_volumetric_scattering(
 int csb_v22_gl_renderer_set_horizontal_source_flip(
     CSB_V22_GLRenderer *renderer, int flipped);
 
+/* Anchor horizontal PBR detail to the source map. The source raster tint
+ * remains view-relative. Coordinates are map squares and direction is
+ * north/east/south/west (0–3). */
+int csb_v22_gl_renderer_set_horizontal_map_pose(
+    CSB_V22_GLRenderer *renderer, int map_x, int map_y, int direction);
+
 int csb_v22_gl_renderer_set_environment_quarter_turn(
     CSB_V22_GLRenderer *renderer, int direction);
 

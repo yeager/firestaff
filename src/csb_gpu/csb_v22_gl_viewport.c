@@ -5000,6 +5000,8 @@ static int draw_wide_contents_internal(
             !csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
                 csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
                                                runtime->party_dir)) ||
+            !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,
+                runtime->party_x,runtime->party_y,runtime->party_dir) ||
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
         if (texture) {
@@ -5903,6 +5905,8 @@ int csb_v22_gl_viewport_draw(
     if (!csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
             csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
                                            runtime->party_dir)) ||
+        !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,
+            runtime->party_x,runtime->party_y,runtime->party_dir) ||
         !csb_v22_gl_renderer_set_environment_quarter_turn(
             &state->renderer, state->hdr_active ? runtime->party_dir : 0))
         return reject_frame(state);

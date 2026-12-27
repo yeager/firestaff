@@ -14003,3 +14003,15 @@ corridor around an original group, checks its projected contrast and
 restores the original dungeon before floor-object checks. F31E/J passed.
 This proves controlled off-source rendering and rejection of unresolved
 owners. It does not establish a naturally reachable encounter.
+
+## CSB Modern continuous horizontal materials
+
+Floor and ceiling PBR detail now uses map-space coordinates spanning four
+squares. The original F31 viewport tint remains unchanged. The pose
+transform follows all four source directions and preserves the material
+across adjacent squares. F31E/J horizontal tint and wide floor GPU tests
+passed, including controlled translated and rotated poses. The creature GPU
+fixture also passed with the updated renderer. The four-square detail scale
+is a Modern art choice. The 1920x1080 pose was inspected locally and still
+shows source tint and strong grazing-angle floor detail. Full visual parity
+and hardware performance remain unverified.

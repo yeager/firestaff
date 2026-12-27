@@ -15,10 +15,14 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform sampler2D atlas;uniform vec2 extent;"
-    "uniform int flipped,filtered,relief_test;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
+    "uniform int flipped,filtered,relief_test;uniform vec4 floor_rect,ceiling_rect;"
+    "uniform vec3 map_pose;out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
-    "void main(){if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+#include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
+    "void main(){if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
+    "gl_FragCoord.y*0.25-2.0);color=vec4(fract(horizontal_map_uv(p,map_pose)),0,1);return;}"
+    "if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "float v=(filtered==5?horizontal_filtered_tint(atlas,p,floor_rect,1.0):"
     "horizontal_floor_tint(atlas,p,floor_rect)).r;color=vec4(vec3(v),1);return;}"
     "if(relief_test!=0){"
@@ -129,6 +133,31 @@ int main(int argc,char **argv)
         for (int dir=0;dir<4;++dir)
             if (csb_v22_source_horizontal_flip(x,y,dir) != ((x+y+dir)&1))
                 goto done;
+    /* Check the production map transform on both sides of tile boundaries
+     * for every cardinal view and two translated party positions. */
+    glUniform1i(glGetUniformLocation(program,"filtered"),7);
+    glBindTexture(GL_TEXTURE_2D,target);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,16,16,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+    glViewport(0,0,16,16);
+    for (int pose=0;pose<2;++pose) for (int dir=0;dir<4;++dir) {
+        int mx=10+pose*3,my=13+pose*2;
+        glUniform3f(glGetUniformLocation(program,"map_pose"),mx,my,dir);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        for (int y=0;y<16;++y) for (int x=0;x<16;++x) {
+            float qx=(x+0.5f)*0.25f-2.0f,qz=(y+0.5f)*0.25f-2.0f;
+            float dx=dir==0?qx:dir==1?-qz:dir==2?-qx:qz;
+            float dy=dir==0?qz:dir==1?qx:dir==2?-qz:-qx;
+            float u=(mx+dx)*0.25f,v=(my+dy)*0.25f;
+            int a=(int)floorf((u-floorf(u))*255.0f+0.5f);
+            int b=(int)floorf((v-floorf(v))*255.0f+0.5f);
+            size_t i=(size_t)(y*16+x)*4u;
+            if (abs((int)result_pixels[i]-a)>1 ||
+                abs((int)result_pixels[i+1]-b)>1) goto done;
+        }
+    }
+    glUniform1i(glGetUniformLocation(program,"filtered"),0);
     /* A known world-space height field must produce the same normal under
      * mirrored screen coordinates, on both horizontal faces. Steep slopes
      * are bounded before normalization. */

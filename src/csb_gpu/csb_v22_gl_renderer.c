@@ -94,6 +94,7 @@ typedef struct CSB_V22_GLState {
     float volumetric_scattering;
     int environment_quarter_turn;
     int horizontal_source_flip;
+    int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
     int hdr_lighting;
     float exposure;
     float source_specular_light;
@@ -184,6 +185,7 @@ static const char scene_fragment_source[] =
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
     "uniform int horizontal_source_flip;\n"
+    "uniform vec3 horizontal_map_pose;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
@@ -294,6 +296,7 @@ static const char scene_fragment_source[] =
 #include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
 #include "csb_v22_horizontal_relief_glsl.inc"
+#include "csb_v22_horizontal_map_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -350,6 +353,8 @@ static const char scene_fragment_source[] =
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
     "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
+    "vec2 map_p=horizontal_map_uv(world_pos,horizontal_map_pose);"
+    "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     "if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     /* Wall source color is interpolated within its atlas rectangle.
@@ -357,6 +362,11 @@ static const char scene_fragment_source[] =
     "if(i>=2&&source_mask!=0)source=source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
+    /* F31's floor and ceiling rasters retain their projected tint.
+     * The independent PBR detail spans four source map squares, so
+     * adjacent tiles and changes of party pose share one material. */
+    "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95){"
+    "p=map_p;gx=map_gx;gy=map_gy;map_active=true;}"
     "float layer=i<3?float(i):3.0;"
     /* Rotate the seamless wall grain so it does not repeat the ceiling. */
     "if(i==2){p=vec2(p.y,1.0-p.x)+vec2(0.31,0.17);"
@@ -389,7 +399,7 @@ static const char scene_fragment_source[] =
 
 
     "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
-    "vec2 dudx=dFdx(uv),dudy=dFdy(uv);\n"
+    "vec2 dudx=map_active?map_gx:dFdx(uv),dudy=map_active?map_gy:dFdy(uv);\n"
     "float det=dudx.x*dudy.y-dudx.y*dudy.x;\n"
     /* Invert the UV Jacobian before normalizing. Determine handedness
      * from both world-space derivatives so mirrored UVs retain direction. */
@@ -1448,6 +1458,23 @@ int csb_v22_gl_renderer_set_horizontal_source_flip(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_horizontal_map_pose(
+    CSB_V22_GLRenderer *renderer, int map_x, int map_y, int direction)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || map_x < 0 || map_x > 31 || map_y < 0 || map_y > 31 ||
+        direction < 0 || direction > 3) return 0;
+    if (state->horizontal_map_x != map_x || state->horizontal_map_y != map_y ||
+        state->horizontal_map_direction != direction) {
+        state->horizontal_map_x = map_x;
+        state->horizontal_map_y = map_y;
+        state->horizontal_map_direction = direction;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_environment_quarter_turn(
     CSB_V22_GLRenderer *renderer, int direction)
 {
@@ -2432,6 +2459,9 @@ static int draw_internal(
     glUniform3fv(glGetUniformLocation(state->scene_program, "scene_eye"), 1, scene_eye);
     glUniform1i(glGetUniformLocation(state->scene_program, "horizontal_source_flip"),
                 state->horizontal_source_flip);
+    glUniform3f(glGetUniformLocation(state->scene_program, "horizontal_map_pose"),
+                (float)state->horizontal_map_x, (float)state->horizontal_map_y,
+                (float)state->horizontal_map_direction);
     glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds
