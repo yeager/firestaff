@@ -472,6 +472,20 @@ int main(void){
     if(i>=1176)hood=fminf(hood,z);
    }
    CHECK(nose>eye+0.07f&&hood< -0.37f);
+   /* The rolled edge overlaps the crown at both temples and above
+    * the brow, including the forward shear during the G630 cast. */
+   for(int cast=0;cast<2;cast++){
+    const DM1ModernCreatureVertex *v=cast?b.vertices:a.vertices;
+    for(unsigned j=0;j<3;j++){
+     static const unsigned arc[]={19,0,7};
+     const DM1ModernCreatureVertex *rim=v+1447+(6+j*6)*7;
+     const DM1ModernCreatureVertex *crown=v+1177+arc[j];
+     CHECK(rim[4].z>crown->z+0.07f&&rim[1].z<crown->z-0.09f);
+     CHECK(rim[4].z>rim[5].z&&rim[5].z>rim[6].z);
+     if(j==1)CHECK(rim[3].y>crown->y&&rim[1].y<crown->y);
+     else CHECK(fabsf(rim[3].x)>fabsf(crown->x)&&fabsf(rim[0].x)<fabsf(crown->x));
+    }
+   }
    /* Each draped ring wraps all the way around the torso, with
     * deep troughs at the flared hem and an unbroken closing edge. */
    for(unsigned ring=0;ring<12;ring++){

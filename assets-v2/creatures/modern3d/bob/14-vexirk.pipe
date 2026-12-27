@@ -15,18 +15,22 @@ light_eyes = head(loft([[(0.042,-0.382,1.437)],eyelid(0.055,1.436,0.008),
 # MakeHuman CC0 head, fitted inside the cowl with a continuous
 # bridge, eye sockets, jaw and lips. The eyes remain separate for G630.
 dark_face = head(load("@face.obj"))
-# A pulled-back crown with soft compression creases over the nape.
-def hood_r(a,z,r) = r*(1+0.042*sin(5*a+3*z)+0.038*cos(7*a-8*z)+0.027*sin(3*a+17*z))
-def hood_ring(z,r,b) = [(hood_r(a,z,r)*cos(a),b+1.13*hood_r(a,z,r)*sin(a)+0.1*hood_r(a,z,r)*sin(a)*sin(a),
-    z+0.012*sin(3*a+5*z)) for a in linspace(0,2*pi*25/26,26)]
-body_hood = head(loft([[(0,0.04,1.124)],hood_ring(1.16,0.217,0.023),
-    hood_ring(1.235,0.309,0.024),hood_ring(1.327,0.324,0.025),
-    hood_ring(1.385,0.307,0.007),hood_ring(1.479,0.316,-0.016),
-    hood_ring(1.582,0.28,-0.024),hood_ring(1.671,0.233,-0.005),
-    hood_ring(1.752,0.13,0.059),hood_ring(1.787,0.065,0.093),[(0,0.107,1.8)]]))
+# Cross-sections run from the face opening to the hanging point at the
+# nape. Each crease starts underneath the turned edge of the hood.
+def crease(a,y) = sin(7*a-4*y)*0.011+sin(5*a+8*y)*0.014
+def shell(y,z,w,h) = [((w+crease(a,y))*sin(a),y-0.023*cos(a),
+    z+h*cos(a)+crease(a,y)*sin(a)) for a in linspace(0,2*pi*25/26,26)]
+body_hood = head(loft([[(0,-0.284,1.39)],shell(-0.256,1.39,0.284,0.298),
+    shell(-0.209,1.404,0.308,0.319),shell(-0.15,1.418,0.312,0.323),
+    shell(-0.066,1.428,0.324,0.34),shell(0.06,1.449,0.317,0.351),
+    shell(0.16,1.45,0.294,0.324),shell(0.265,1.406,0.258,0.293),
+    shell(0.335,1.354,0.202,0.23),shell(0.391,1.308,0.13,0.139),
+    [(0,0.43,1.26)]]))
 body_hang = head(tube([(-0.253,0.154,1.399),(-0.191,0.336,1.304),(0,0.415,1.24),
     (0.169,0.347,1.312),(0.253,0.187,1.381)],r=[0.009,0.031,0.045,0.033,0.009],segs=7))
-body_cowl = head(tube([
+# The turned edge of the hood continues over the temples and onto
+# the crown. Each cross-section follows the local brow or cheek slope.
+lip = [
     (-0.025,-0.292,1.022),(-0.0719,-0.2946,1.0681),(-0.131,-0.297,1.128),
     (-0.1843,-0.2955,1.1803),(-0.228,-0.296,1.239),(-0.2503,-0.306,1.3167),
     (-0.257,-0.317,1.397),(-0.2506,-0.3216,1.4667),(-0.229,-0.324,1.529),
@@ -35,8 +39,20 @@ body_cowl = head(tube([
     (0.1898,-0.3269,1.5839),(0.229,-0.324,1.529),(0.2506,-0.3216,1.4667),
     (0.257,-0.317,1.397),(0.2503,-0.306,1.3167),(0.228,-0.296,1.239),
     (0.1843,-0.2955,1.1803),(0.131,-0.297,1.128),(0.0719,-0.2946,1.0681),
-    (0.025,-0.292,1.022)],
-    r=[0.025,0.0437,0.064,0.0736,0.077,0.072,0.066,0.0672,0.071,0.0766,0.081,0.0788,0.076,0.0788,0.081,0.0766,0.071,0.0672,0.066,0.072,0.077,0.0736,0.064,0.0437,0.025],segs=7))
+    (0.025,-0.292,1.022)]
+widths = [0.025,0.0437,0.064,0.0736,0.077,0.072,0.066,0.0672,0.071,0.0766,0.081,0.0788,0.076,
+    0.0788,0.081,0.0766,0.071,0.0672,0.066,0.072,0.077,0.0736,0.064,0.0437,0.025]
+def lip_angle(u,v) = atan2(v[2]-u[2],v[0]-u[0])
+def hem_pt(p,t,w,r,y,d) = (p[0]-w*r*sin(t),p[1]+w*y,p[2]+w*(r*cos(t)-d))
+# Release the crease behind the rolled edge. Gather extra wool below
+# each temple and let the folds fall towards the shoulders.
+def gather(j) = sin(2.22*j)*sin(j*pi/12)**2
+def hem_section(p,t,w,j) = [hem_pt(p,t,w,r,y,d) for r,y,d in [
+    (-0.68,5.50,0.64),(0.28+0.2*gather(j),3.29,0.52),
+    (0.57+0.22*gather(j),1.22,0.19),(0.97+0.05*gather(j),-0.33,0),
+    (0.17,-1,0),(-0.74,-0.76,0),(-1.01,0.51,0)]]
+body_cowl = head(loft([hem_section(lip[j],lip_angle(lip[max(0,j-1)],lip[min(24,j+1)]),
+    widths[j],j) for j in range(25)]))
 body_mantle = head(tube([(0.274,-0.201,1.388),(0.276,0.007,1.23),(0.208,0.189,1.149),(0,0.279,1.11)],r=[0.032,0.072,0.062,0.047],segs=8) | mirror("x"))
 
 # One skirt with uneven cornets. The valleys narrow at the waist,

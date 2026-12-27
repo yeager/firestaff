@@ -165,6 +165,13 @@ indices 3 and 5. The renderers identify the pair of browns in the
 projected 64×56 cutout and keep the streaks blue in those casts.
 Other palettes retain the raw red finish until verified separately.
 
+Nine 26-point sections shape the hood from the forehead down to the
+nape. The turned edge uses 25 seven-point sections along the opening.
+The fabric folds back underneath the crown at both temples and over
+the brow. Keep the crown at [1176,1412) and the edge at [1447,1622).
+The fold depth and the way the cloth gathers at the neck are inferred
+from the G628 profile.
+
 The head has a continuous bridge, cheek, jaw and lip surface inside
 the hood. The outer corners follow the curve of the orbit. G627
 shades the upper iris and places a small fixed catchlight over each

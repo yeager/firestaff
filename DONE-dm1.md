@@ -101,6 +101,13 @@ G630 under torchlight. The projected casts kept their ochre robes
 and blue arcs. In the G629 pair view both renderers preserved source
 ownership and measured robe widths of 31 and 33 native columns.
 
+The hood now runs from the folded edge around the face down to the
+nape. The mesh test checks the overlap at the brow and temples at
+rest and during the cast. Compared with the preceding Bob bake, the
+four pose bounds and all points outside the crown and cowl stayed
+identical. Native PC34 torchlight captures covered the front, both
+profiles and both cast directions on CPU and OpenGL.
+
 ## Picking up flasks beside the Oitus
 
 [PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
