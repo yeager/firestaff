@@ -15,6 +15,8 @@
 #include "nexus_v1_scene_packet_plan.h"
 #include "nexus_v1_title_scene_graph.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_title_menu_layout.h"
+#include "asset_find_by_hash.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1163,6 +1165,47 @@ int main(int argc, char **argv)
                         !memcmp(presented, composed, sizeof(composed));
                 }
                 printf("State-three after %u fade ticks: %zu visible pixels\n", ticks, visible);
+                /* Join authentic menu descriptor records to the bootstrapped
+                 * scene for this integration test. The mixed snapshot is
+                 * not a captured display frame. */
+                if (good && getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) {
+                    static uint8_t capture[0x100000], presented[sizeof(composed)];
+                    char path[4096];
+                    const char *dir = getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR");
+                    int n = snprintf(path, sizeof(path), "%s/wram-hi.bin", dir);
+                    FILE *file = n > 0 && (size_t)n < sizeof(path) ? fopen(path, "rb") : NULL;
+                    good = file && fread(capture, 1, sizeof(capture), file) == sizeof(capture) &&
+                        fgetc(file) == EOF && asset_memory_matches_md5(capture, sizeof(capture),
+                            "687c143e4ed87db501af74ec0d2b9737");
+                    if (file) fclose(file);
+                    for (unsigned row = 0; good && row < 3; ++row) {
+                        for (unsigned frame = 0; good && frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
+                            Nexus_V1_TitleMenuLayoutSprite layout[NEXUS_V1_TITLE_MENU_SPRITE_COUNT];
+                            good = nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame,
+                                layout, NEXUS_V1_TITLE_MENU_SPRITE_COUNT);
+                            for (size_t i = 0; good && i < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++i) {
+                                size_t offset = 0x4be44u + (size_t)layout[i].sprite_id * 10u;
+                                if (offset > sizeof(capture) - 10u) { good = 0; break; }
+                                memcpy(seed + offset, capture + offset, 10u);
+                            }
+                        }
+                    }
+                    if (good) {
+                        Nexus_V1_RetailTitleMenuState menu = state;
+                        menu.menu_active = 1; menu.configuration_active = 0;
+                        menu.selection = NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME;
+                        good = nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                            nexus_v1_title_session_render_recorded_menu_preview(&title, &menu, composed, sizeof(composed)) &&
+                            nexus_v1_title_session_render_menu(&title, &menu, presented, sizeof(presented)) &&
+                            !memcmp(presented, composed, sizeof(composed));
+                        menu.selection = NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION;
+                        good = good && nexus_v1_title_session_render_recorded_menu_preview(
+                            &title, &menu, presented, sizeof(presented)) &&
+                            memcmp(presented, composed, sizeof(composed));
+                        if (!good) fprintf(stderr, "Recorded menu composition differs\n");
+                    }
+                }
+
             }
         }
         free(seed);

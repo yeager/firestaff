@@ -11,6 +11,8 @@
 #include "nexus_v1_scene_bounds_walk.h"
 #include "nexus_v1_scene_packet_plan.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_title_vdp1_bank.h"
+#include "nexus_v1_title_menu_publication.h"
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_memory_arenas.h"
@@ -22,6 +24,8 @@
 #include <string.h>
 
 static uint32_t title_session_read_long(const uint8_t *p);
+static int title_session_compose_recorded(const Nexus_TitleScreen *title,
+    const Nexus_V1_TitleMenuPublication *menu, uint8_t *rgba, size_t capacity);
 
 struct Nexus_V1_TitleSession {
     Nexus_V1_TitleHostBinding host;
@@ -116,6 +120,8 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
         ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
         : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
     if (!ok) return 0;
+    if (!state->configuration_active)
+        title_session_compose_recorded(title, &s->host.native_publication, rgba, capacity);
     memcpy(s->menu_frame, rgba, bytes);
     s->cached_menu = *state;
     /* Rendering consumes the previous camera and publishes the next one.
@@ -318,8 +324,8 @@ int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *titl
     return title_session_render_recorded_packets(title, output, receipt, 0);
 }
 
-int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
-    uint8_t *rgba, size_t capacity)
+static int title_session_compose_recorded(const Nexus_TitleScreen *title,
+    const Nexus_V1_TitleMenuPublication *menu, uint8_t *rgba, size_t capacity)
 {
     struct Nexus_V1_TitleSession *session;
     Nexus_V1_SceneVdp1WordSurface *surface = NULL;
@@ -368,6 +374,38 @@ int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *titl
     display.cram_size = 0x1000U;
     display.registers = registers;
     display.registers_size = sizeof(registers);
+    if (menu) {
+        Nexus_V1_TitleMenuPublicationSnapshot snapshot;
+        Nexus_V1_SceneVdp1RasterState raster;
+        Nexus_V1_SceneVdp1BatchReceipt sprites;
+        if (!session->menu.raster || !nexus_v1_title_menu_publication_display(menu, &snapshot) ||
+            packets.commands > (size_t)(UINT16_MAX - session->menu.raster->command_index)) goto done;
+        raster = *session->menu.raster;
+        raster.command_index = (uint16_t)(raster.command_index + packets.commands);
+        for (size_t i = 0; i < NEXUS_V1_TITLE_MENU_SPRITE_COUNT; ++i) {
+            const uint8_t *descriptor = snapshot.descriptors + i * 10u;
+            unsigned colour = ((unsigned)descriptor[6] << 8) | descriptor[7];
+            Nexus_V1_TitleMenuSource source;
+            if ((size_t)(colour & 0x03f0u) * 2u < NEXUS_V1_TITLE_NBG0_PALETTE_BYTES ||
+                !nexus_v1_title_menu_sprite_source(snapshot.layout[i].sprite_id, &source) ||
+                !nexus_v1_title_menu_upload_palette(snapshot.layout[i].sprite_id,
+                    descriptor, 10u, 1, session->menu.title_bin,
+                    session->menu.title_size, memory + 0x80000U, 0x1000U)) goto done;
+            for (size_t j = 0; j < i; ++j) {
+                const uint8_t *prior = snapshot.descriptors + j * 10u;
+                unsigned prior_colour = ((unsigned)prior[6] << 8) | prior[7];
+                Nexus_V1_TitleMenuSource other;
+                if ((colour & 0x03f0u) == (prior_colour & 0x03f0u) &&
+                    (!nexus_v1_title_menu_sprite_source(snapshot.layout[j].sprite_id, &other) ||
+                     memcmp(session->menu.title_bin + source.palette_offset,
+                         session->menu.title_bin + other.palette_offset, 32u))) goto done;
+            }
+        }
+        if (!nexus_v1_title_menu_vdp1_draw_words(surface, snapshot.layout,
+                NEXUS_V1_TITLE_MENU_SPRITE_COUNT, snapshot.descriptors,
+                sizeof(snapshot.descriptors), 1, session->menu.title_bin,
+                session->menu.title_size, memory + 0x80000U, 0x1000U, &raster, &sprites)) goto done;
+    }
     if (registers[0x20] == 0 && registers[0x21] <= 7 && registers[0x21] != 1) {
         if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display, &composition)) goto done;
     } else if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &composition)) {
@@ -380,6 +418,28 @@ done:
     free(frame);
     free(surface);
     return ok;
+}
+
+int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity)
+{
+    return title_session_compose_recorded(title, NULL, rgba, capacity);
+}
+
+int nexus_v1_title_session_render_recorded_menu_preview(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_TitleMenuPublication publication = {0};
+    if (!title || !(session = title->owned_scene_session) || title->scene_binding != &session->host ||
+        !state || !state->menu_active || state->configuration_active ||
+        state->selection < NEXUS_V1_RETAIL_TITLE_MENU_NEW_GAME ||
+        state->selection > NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION ||
+        !nexus_v1_title_menu_publication_capture_selection(&publication,
+            session->host.dm, session->host.dm_size, session->ram, 0x100000u, 1,
+            (unsigned)state->selection, state->marker_clock.frame) ||
+        !nexus_v1_title_menu_publication_publish(&publication)) return 0;
+    return title_session_compose_recorded(title, &publication, rgba, capacity);
 }
 
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title)

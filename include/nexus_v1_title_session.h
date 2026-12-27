@@ -200,6 +200,11 @@ int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *titl
 int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
     uint8_t *rgba, size_t capacity);
 
+/* Compose a recorded scene with the selected source menu sprites.
+ * This preview leaves the session and destination unchanged on failure. */
+int nexus_v1_title_session_render_recorded_menu_preview(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
+
 /* Execute state zero and publish after render validation. The session handles
  * the admitted NBG0 clear and TITL transfer, fade, normal layers and zoom.
  * The session resets the queue and skips its disabled sound service. The

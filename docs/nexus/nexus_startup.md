@@ -6321,7 +6321,8 @@ setup on private memory before recording packets. The source main loop calls
 retains its existing snapshot semantics. The preview does not advance the
 owned session. The owned scene presentation uses its output when the
 recorded composition succeeds, with the host rendering retained as a fallback.
-The menu presentation still uses the host path.
+The menu presentation also attempts the recorded composition with the
+published menu sprites, retaining the host result on failure.
 
 The pinned bootstrap preview now has 48,710 nonblack pixels in the host
 regression. This count detects a regression in the diagnostic path. It
@@ -6333,3 +6334,12 @@ The scene presentation retains the host render to publish the next camera
 and window state, then uses the recorded composition for the owned frame.
 The platform regression compares the presented scene with the recorded
 composition after the source fade. This path currently performs both renders.
+
+The owned menu renderer now composites the published source sprites over
+the recorded scene using their source palettes. The configuration page
+continues to use its existing renderer. The platform test optionally
+reads the pinned title capture from `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR`
+and joins its authenticated menu descriptors to the bootstrapped scene.
+It checks both selection changes and equality with the presented menu.
+This mixed-state test verifies composition and ownership without claiming
+a matching hardware frame.
