@@ -14637,9 +14637,11 @@ Three alternating five-frame 7680×2160 runs at 70 percent scene scale
 on Mesa RadeonSI produced shared-output median ranges of 80.85–109.62 ms
 before and 89.62–101.16 ms after. Readback ranges were 92.79–132.32 ms
 before and 107.16–115.50 ms after. The runs overlap substantially.
-The reduced display sampling is verified by the shader structure, while
-a sustained performance improvement and perceptual equivalence remain
-unproven.
+A/B captures of the controlled mummy pose in F31E/J differed by at most
+one 8-bit channel value, with mean absolute channel error 0.0016. This
+only covers that pose. The reduced display sampling is verified by the
+shader structure, while sustained performance improvement and broader
+perceptual equivalence remain unproven.
 
 ## CSB F0266 mixed-square kinetic impacts
 
