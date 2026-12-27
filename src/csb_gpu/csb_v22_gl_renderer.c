@@ -132,7 +132,7 @@ typedef struct CSB_V22_GLState {
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
-    GLuint scene_program, temporal_program, bloom_program, display_program;
+    GLuint scene_program, temporal_program, bloom_program, bloom_resolve_program, display_program;
     int shared_output;
     GLuint vao, vbo, wall_ubo, index_buffer;
     float *indexed_vertices;
@@ -145,6 +145,7 @@ typedef struct CSB_V22_GLState {
     GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color, bloom_fbo, bloom_color;
+    GLuint bloom_resolve_fbo, bloom_resolve_color;
     uint8_t *readback;
     float environment_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
     float irradiance_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
@@ -622,6 +623,20 @@ static const char bloom_fragment_source[] =
     "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
     "glow+=c*max(l-1.0,0.0)/max(l,0.0001);}"
     "result=vec4(glow/16.0,1.0);}";
+/* Resolve the multiscale glow once per bloom texel rather than repeating
+ * seven filtered samples for every display pixel. */
+static const char bloom_resolve_fragment_source[] =
+    "#version 330 core\n"
+    "in vec2 uv; out vec4 result; uniform sampler2D bloom_scene;"
+    "void main(){vec2 px=2.0/vec2(textureSize(bloom_scene,0));"
+    "vec3 glow=textureLod(bloom_scene,uv,0.0).rgb*0.25;"
+    "glow+=textureLod(bloom_scene,uv,2.0).rgb*0.25;"
+    "glow+=textureLod(bloom_scene,uv,1.0).rgb*0.25;"
+    "glow+=textureLod(bloom_scene,uv+vec2(px.x,0.0),1.0).rgb*0.0625;"
+    "glow+=textureLod(bloom_scene,uv-vec2(px.x,0.0),1.0).rgb*0.0625;"
+    "glow+=textureLod(bloom_scene,uv+vec2(0.0,px.y),1.0).rgb*0.0625;"
+    "glow+=textureLod(bloom_scene,uv-vec2(0.0,px.y),1.0).rgb*0.0625;"
+    "result=vec4(glow,1.0);}";
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
@@ -693,15 +708,7 @@ static const char display_fragment_source[] =
     "radiance*=1.0-contact_occlusion_strength*"
     "min(occlusion/8.0,1.0)*0.35;}}\n"
     "if(bloom_strength>0.0){"
-    "vec2 px=2.0/vec2(textureSize(bloom_scene,0));"
-    "vec3 glow=textureLod(bloom_scene,sample_uv,0.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,sample_uv,2.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,sample_uv,1.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,sample_uv+vec2(px.x,0.0),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,sample_uv-vec2(px.x,0.0),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,sample_uv+vec2(0.0,px.y),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,sample_uv-vec2(0.0,px.y),1.0).rgb*0.0625;"
-    "radiance+=glow*bloom_strength;}\n"
+    "radiance+=texture(bloom_scene,sample_uv).rgb*bloom_strength;}\n"
     "radiance*=exposure;\n"
     "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
     "(radiance*(2.43*radiance+0.59)+0.14);\n"
@@ -916,6 +923,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->temporal_program) glDeleteProgram(state->temporal_program);
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
+    if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
     if (state->index_buffer) glDeleteBuffers(1, &state->index_buffer);
     free(state->indexed_vertices);
@@ -947,10 +955,12 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
             glDeleteTextures(1, &state->temporal_color[i]);
     if (state->display_color) glDeleteTextures(1, &state->display_color);
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
+    if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
     if (state->hdr_fbo) glDeleteFramebuffers(1, &state->hdr_fbo);
     if (state->temporal_fbo) glDeleteFramebuffers(1, &state->temporal_fbo);
     if (state->display_fbo) glDeleteFramebuffers(1, &state->display_fbo);
     if (state->bloom_fbo) glDeleteFramebuffers(1, &state->bloom_fbo);
+    if (state->bloom_resolve_fbo) glDeleteFramebuffers(1, &state->bloom_resolve_fbo);
     free(state->readback);
     free(state);
     renderer->state = NULL;
@@ -1074,8 +1084,11 @@ int csb_v22_gl_renderer_create_scaled(
                                           display_fragment_source);
     state->bloom_program = link_program(display_vertex_source,
                                         bloom_fragment_source);
+    state->bloom_resolve_program = link_program(display_vertex_source,
+                                               bloom_resolve_fragment_source);
     if (!state->scene_program ||
-        !state->temporal_program || !state->display_program || !state->bloom_program)
+        !state->temporal_program || !state->display_program || !state->bloom_program ||
+        !state->bloom_resolve_program)
         goto failed;
     {
         GLuint block = glGetUniformBlockIndex(state->scene_program, "WallData");
@@ -1198,6 +1211,16 @@ int csb_v22_gl_renderer_create_scaled(
     glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, state->bloom_color, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        goto failed;
+    glGenTextures(1, &state->bloom_resolve_color);
+    upload_texture(state->bloom_resolve_color, GL_RGBA16F, (state->scene_width+3)/4,
+                   (state->scene_height+3)/4, GL_RGBA, GL_FLOAT, NULL,
+                   GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &state->bloom_resolve_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_resolve_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, state->bloom_resolve_color, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         goto failed;
     glGenFramebuffers(3, framebuffers);
@@ -1325,8 +1348,8 @@ int csb_v22_gl_renderer_set_scene_scale(
 {
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     CSB_V22_GLHostBindings bindings;
-    GLuint textures[7] = {0}, fbos[3] = {0};
-    GLuint old_textures[7], old_fbos[3];
+    GLuint textures[8] = {0}, fbos[4] = {0};
+    GLuint old_textures[8], old_fbos[4];
     GLint draw_fbo, read_fbo, unpack_buffer;
     const GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     int width, height, ok = 0;
@@ -1341,8 +1364,8 @@ int csb_v22_gl_renderer_set_scene_scale(
     glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack_buffer);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     glActiveTexture(GL_TEXTURE0);
-    glGenTextures(7, textures);
-    glGenFramebuffers(3, fbos);
+    glGenTextures(8, textures);
+    glGenFramebuffers(4, fbos);
     /* HDR color, motion, scene depth, history depth, two history colors,
      * and the quarter-resolution bloom pyramid. */
     upload_texture(textures[0], GL_RGBA16F, width, height,
@@ -1360,6 +1383,11 @@ int csb_v22_gl_renderer_set_scene_scale(
     upload_texture(textures[6], GL_RGBA16F, (width+3)/4, (height+3)/4,
                    GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    upload_texture(textures[7], GL_RGBA16F, (width+3)/4, (height+3)/4,
+                   GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbos[3]);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[7], 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
     glBindFramebuffer(GL_FRAMEBUFFER, fbos[0]);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[0], 0);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, textures[1], 0);
@@ -1376,13 +1404,15 @@ int csb_v22_gl_renderer_set_scene_scale(
     old_textures[0] = state->hdr_color; old_textures[1] = state->motion_color;
     old_textures[2] = state->hdr_depth; old_textures[3] = state->history_depth;
     old_textures[4] = state->temporal_color[0]; old_textures[5] = state->temporal_color[1];
-    old_textures[6] = state->bloom_color;
+    old_textures[6] = state->bloom_color; old_textures[7] = state->bloom_resolve_color;
     old_fbos[0] = state->hdr_fbo; old_fbos[1] = state->temporal_fbo; old_fbos[2] = state->bloom_fbo;
+    old_fbos[3] = state->bloom_resolve_fbo;
     state->hdr_color = textures[0]; state->motion_color = textures[1];
     state->hdr_depth = textures[2]; state->history_depth = textures[3];
     state->temporal_color[0] = textures[4]; state->temporal_color[1] = textures[5];
-    state->bloom_color = textures[6];
+    state->bloom_color = textures[6]; state->bloom_resolve_color = textures[7];
     state->hdr_fbo = fbos[0]; state->temporal_fbo = fbos[1]; state->bloom_fbo = fbos[2];
+    state->bloom_resolve_fbo = fbos[3];
     state->scene_width = width; state->scene_height = height;
     state->history_valid = 0; state->history_index = 0; state->jitter_index = 0;
     ok = 1;
@@ -1392,11 +1422,11 @@ done:
     restore_host_bindings(&bindings);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack_buffer);
     if (ok) {
-        glDeleteTextures(7, old_textures);
-        glDeleteFramebuffers(3, old_fbos);
+        glDeleteTextures(8, old_textures);
+        glDeleteFramebuffers(4, old_fbos);
     } else {
-        glDeleteTextures(7, textures);
-        glDeleteFramebuffers(3, fbos);
+        glDeleteTextures(8, textures);
+        glDeleteFramebuffers(4, fbos);
         /* Allocation errors must not poison the next draw on the old targets. */
         for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
     }
@@ -3155,13 +3185,18 @@ static int draw_internal(
             ? state->temporal_color[temporal_index] : state->hdr_color);
         glUniform1i(glGetUniformLocation(state->bloom_program, "hdr_scene"), 0);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_resolve_fbo);
+        glBindTexture(GL_TEXTURE_2D, state->bloom_color);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glUseProgram(state->bloom_resolve_program);
+        glUniform1i(glGetUniformLocation(state->bloom_resolve_program, "bloom_scene"), 0);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
     glViewport(0, 0, state->width, state->height);
     if (state->bloom_strength > 0.0f) {
         glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, state->bloom_color);
-        glGenerateMipmap(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, state->bloom_resolve_color);
     }
     glUseProgram(state->display_program);
     glUniform2f(glGetUniformLocation(state->display_program, "display_extent"),

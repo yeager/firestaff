@@ -14624,3 +14624,19 @@ still requiring visual review.
 The wide-frame contract also passes at 7680×2160 across 50–100% render
 scales. This checks dimensions and pointer routing without allocating a
 physical 4K ultrawide display or establishing frame rate.
+
+## CSB Modern bloom resolve
+
+The multiscale glow is resolved into a quarter-scene-resolution texture
+before display composition. The display shader now samples it once.
+Original-media F31E/J Modern GL tests passed with default and software GL,
+including bloom enable/disable and restoration. Scale allocation and wide
+viewport tests also passed.
+
+Three alternating five-frame 7680×2160 runs at 70 percent scene scale
+on Mesa RadeonSI produced shared-output median ranges of 80.85–109.62 ms
+before and 89.62–101.16 ms after. Readback ranges were 92.79–132.32 ms
+before and 107.16–115.50 ms after. The runs overlap substantially.
+The reduced display sampling is verified by the shader structure, while
+a sustained performance improvement and perceptual equivalence remain
+unproven.

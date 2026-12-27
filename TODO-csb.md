@@ -4639,3 +4639,10 @@ scale the G248 mask.
 Compare G251 in a naturally closed set-one door encounter against
 Tsugaru. Review the grain at oblique angles and during opening, when
 the moving leaves retain their existing geometry.
+
+## CSB Modern resolved bloom review
+
+Compare small bright highlights and moving torches against the previous
+display-space bloom at multiple scene scales. The quarter-resolution
+resolve may soften the finest highlights. Measure sustained GPU timings
+on representative hardware and natural scenes before claiming a speedup.
