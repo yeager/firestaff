@@ -250,7 +250,7 @@ ambient light reaches each surface from nearby triangles.
 
 Bob verified 26 closed parts with positive volume at rest, strike and
 both gait extremes. The mesh contains 4,055 vertices and 7,998 triangles.
-Types 14, 24 and 26 can use 24,000 indices. The Vexirk’s 23,994 corners fit
+Types 14, 24, 25 and 26 can use 24,000 indices. The Vexirk’s 23,994 corners fit
 the 24,300-vertex CSB actor packet. The shared fixed array grew by 9,088
 bytes per mesh from the previous 19,456-index allocation. Other
 creature and item limits remain 16,384.
@@ -585,8 +585,7 @@ leaves group directions and attack decisions unchanged.
 ## Lord Chaos G661–G664
 
 [23-lord-chaos.pipe](23-lord-chaos.pipe) builds a separate mantle,
-fluted robe, bell sleeves and horned visor. The other Lords still use
-[lords.pipe](lords.pipe). G661 and G664 have two eyes, each with
+fluted robe, bell sleeves and horned visor. G661 and G664 have two eyes, each with
 three dark red samples (9) around a center (8). Map 12 D1 draws
 the G661 centers at (28,16) and (34,16) in palette entry 5. G662
 exposes one eye on the right before mirroring. G663 uses black for
@@ -660,14 +659,21 @@ eyes and 38 blue shoulder pixels. G670 uses blue only at (28,13) and
 (34,13). Yellow trim follows the cuffs and hem. Both robes use neutral
 greys, with more white in G669. The Grey Lord's beard is white.
 
-[Lord Order](25-lord-order.pipe) uses [lords.pipe](lords.pipe).
-[The Grey Lord](26-grey-lord.pipe) reuses the CC0 head and open hand
-from the [Vexirk study](#cc0-anatomical-sources-and-reproduction).
-The beard, brows, knotted belt and gold trim follow G670. Both
-renderers apply the existing wool weave to the robe, hood and sleeves.
+[Lord Order](25-lord-order.pipe) and [the Grey Lord](26-grey-lord.pipe)
+reuse the CC0 head and hand from the [Vexirk study](#cc0-anatomical-sources-and-reproduction).
+The CSB Lord Order holds his arms apart. G669 folds them across his
+chest. One hand slips under the opposite cuff. The five raised ribs
+on the peaked headdress, three gold stripes on each blue shoulder and
+scarlet clasps follow the front. The dark area below the red lining is
+interpreted as boots. G670 has a beard, knotted belt and gold trim.
+Both renderers apply the existing wool weave to the robe and sleeves.
 The cloth folds, hand angles and depth are inferred from the single
 front. Neither Lord has a separate source profile or attack.
 
+The G669 mesh has 4,045 vertices and 7,962 triangles. The full 93-row
+height sets the horizontal scale, leaving the six empty columns either
+side of the hem in the source frame. Its 23 parts have closed volume
+at rest, both gait extremes and the alternate animation pose.
 The G670 mesh has 3,931 vertices and 7,758 triangles. The baker checks
 the vertex ranges for exposed skin, lips and gold. Keep the two
 14-vexirk OBJ files beside the assembled Pipe. The combined roster
@@ -676,9 +682,10 @@ indices within a mesh and motion indices remain 16-bit.
 
 ReDMCSB DUNVIEW.C G0219:1652–1653 defines both 64×93 fronts.
 ENDGAME.C F0446:829–831 centers the active group and faces it toward
-the party. The final type change at line 910 selects the Grey Lord.
-The controlled map 12 test isolates that pose from the preceding
-explosions and fluxcages.
+the party. Line 894 selects Lord Order and line 903 alternates the
+group between Lord Chaos and Lord Order. The final type change at
+line 910 selects the Grey Lord. The controlled map 12 test isolates
+the two fronts from the preceding explosions and fluxcages.
 
 ## Rebuild or inspect
 

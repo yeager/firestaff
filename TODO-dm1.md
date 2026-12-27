@@ -19,11 +19,11 @@ forms at those distances. Compare a natural charge and disappearance
 against the controlled D1 cases. The Modern core stays solid while
 the original scatters some samples inside it.
 
-## PC34 Grey Lord
+## PC34 Lord Order and Grey Lord
 
-Verify G670 during a full native FUSE sequence. The controlled map 12
-projection reproduces the final F0446 pose without the preceding
-explosions or the transition from Lord Order.
+Verify G669 and G670 during a full native FUSE sequence. The controlled
+map 12 checks reproduce the F0446 poses separately. They do not cover
+the explosions, the alternation with Lord Chaos or the final transition.
 
 ## Modern Mummy
 

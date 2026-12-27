@@ -154,7 +154,7 @@ def study_lods(path, directory):
 def assemble(path, directory):
     if "#lod " in path.read_text():
         study_lods(path, directory)
-    if path.name in ("14-vexirk.pipe", "26-grey-lord.pipe"):
+    if path.name in ("14-vexirk.pipe", "25-lord-order.pipe", "26-grey-lord.pipe"):
         parts = ("face", "hand", "curl") if path.name == "14-vexirk.pipe" else ("face", "hand")
         for part in parts:
             obj = path.with_name(f"14-vexirk-{part}.obj")
@@ -163,7 +163,7 @@ def assemble(path, directory):
     for line in path.read_text().splitlines():
         if line.startswith("#include "):
             name = line.split()[1]
-            if name not in ("biped", "torso", "lords"):
+            if name not in ("biped", "torso"):
                 raise ValueError(f"{path}: unknown Pipe fragment {name}")
             line = (SCENES / (name + ".pipe")).read_text()
         line = line.replace('load("@', 'load("' + path.stem + '-')
@@ -373,7 +373,7 @@ def bake(directory):
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
-        if path.name.startswith(("24-", "26-")):
+        if path.name.startswith(("24-", "25-", "26-")):
             # dm1_creature_vertex_material uses these boundaries for
             # scales, exposed skin, the lips and the embroidered borders.
             ranges = {}
@@ -381,11 +381,18 @@ def bake(directory):
             for name, (vertices, _) in rest.items():
                 ranges[name] = offset, offset + len(vertices)
                 offset += len(vertices)
-            expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
-                        "body_brow": (1528, 1727), "body_snout": (1727, 1901),
-                        "body_shield_left": (3020, 3126), "body_shield_right": (3126, 3232),
-                        "body_plates_left": (3232, 3323), "body_plates_right": (3323, 3414)}
-            if path.name.startswith("26-"):
+            if path.name.startswith("24-"):
+                expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
+                            "body_brow": (1528, 1727), "body_snout": (1727, 1901),
+                            "body_shield_left": (3020, 3126), "body_shield_right": (3126, 3232),
+                            "body_plates_left": (3232, 3323), "body_plates_right": (3323, 3414)}
+            elif path.name.startswith("25-"):
+                expected = {"dark_face": (0, 1092), "dark_hand": (1092, 1435),
+                            "dark_brows": (1519, 1567), "dark_lips": (1567, 1609),
+                            "dark_throat": (1609, 1643), "dark_lining": (1643, 1715),
+                            "dark_boots": (1715, 1831), "accent_wings": (1831, 1931),
+                            "accent_gold": (1931, 2123), "accent_clasps": (2123, 2207)}
+            else:
                 expected = {"dark_face": (0, 1092), "dark_hands": (1092, 1778),
                             "dark_lips": (2323, 2365), "accent_edge": (3205, 3397),
                             "accent_border": (3397, 3541), "accent_lapel": (3541, 3613),
@@ -415,7 +422,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > (24000 if path.name.startswith(("14-", "24-", "26-")) else 16384):
+        if size > 4096 or count > (24000 if path.name.startswith(("14-", "24-", "25-", "26-")) else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -483,6 +490,9 @@ def color_scene(script, creature):
         palette.update(dark="262134", light="ffe630")
     if creature == 23:
         palette.update(dark="070707", light="ff210b")
+    if creature == 25:
+        palette.update(dark="101010", light="070707", skin="924903", red="6d0606",
+                       blue="0000ff", gold="fff000", scarlet="ff0000")
     if creature == 26:
         palette.update(dark="923c00", light="0404ff", rope="703000", lips="ae0c04", gold="fff018")
     lines = []
@@ -552,6 +562,18 @@ def color_scene(script, creature):
                 palette[slot] = "d15431"
             elif creature == 24 and slot in ("body", "accent"):
                 rough = 0.54 if slot == "body" else 0.34
+            elif creature == 25:
+                rough = {"body": 0.93, "accent": 0.84, "dark": 0.63, "light": 0.23}[slot]
+                if line.startswith(("dark_face ", "dark_hand ")):
+                    slot = "skin"
+                elif line.startswith(("dark_lips ", "dark_throat ", "dark_lining ")):
+                    slot, rough = "red", 0.45 if line.startswith("dark_lips ") else 0.86
+                elif line.startswith("accent_wings "):
+                    slot, rough = "blue", 0.64
+                elif line.startswith("accent_gold "):
+                    slot, rough, metal = "gold", 0.35, 0.35
+                elif line.startswith("accent_clasps "):
+                    slot, rough = "scarlet", 0.35
             elif creature == 26:
                 rough = {"body": 0.93, "accent": 0.84, "dark": 0.63, "light": 0.23}[slot]
                 if line.startswith(("accent_edge ", "accent_border ", "accent_lapel ", "accent_neck ")):

@@ -1,13 +1,72 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.16)
-# G669. White ceremonial robe, a peaked headdress and hands folded inside.
-width = 1.04
-hem = 0.475
-#include lords
-def sleeve(d) = stem([(d*0.188,0,1.333),(d*0.279,-0.039,1.203),(d*0.264,-0.207,1.011),(d*0.082,-0.303,1.104)],[0.147,0.118,0.131,0.12])
-body_sleeve_l = sleeve(1) | move(-0.041*hit,-0.108*hit,0)
-body_sleeve_r = sleeve(-1) | move(0.041*hit,-0.108*hit,0)
-body_diadem = face_ring(-0.077,1.655,0.191,0.209,0.239) | move(s*0.046,0,0)
-accent_band = hoop(0,-0.042,1.733,0.195,0.197,0.152) | move(s*0.046,0,0)
-body_peak = flare(1.728,1.954,0.192,0.003) | move(s*0.046,-0.046,0)
-accent_chin = egg(0,-0.223,1.475,0.076,0.049,0.048) | move(s*0.046,0,0)
-dark_seam = stem([(0,-0.412,0.041),(0,-0.274,0.58),(0,-0.203,0.916)],[0.068,0.037,0.019])
+#strike deform(shear,axis=z,dir=-y,factor=0.024)
+#closed
+# G669, 64x93. A single frontal pose with the arms held across the chest.
+# CC0 anatomy from the Vexirk. Fingers disappear into the other sleeve.
+def head(k) = k | move(0.005*s,0,0.004*s)
+dark_face = head(load("14-vexirk-face.obj") | move(0,0,-1.437) | scale(0.518,0.498,0.501) | move(0,-0.032,1.539))
+dark_hand = load("14-vexirk-hand.obj") | scale(0.628,0.674,0.633) | rot(0,106,32) | move(0.048,-0.327,0.971)
+light_eyes = head(egg(0.049,-0.229,1.539,0.016,0.012,0.012) | mirror("x"))
+dark_brows = head(tube([(0.012,-0.245,1.554),(0.039,-0.238,1.568),(0.071,-0.234,1.575),
+    (0.093,-0.219,1.573)],r=[0.006,0.009,0.009,0.002],segs=6) | mirror("x"))
+dark_lips = head(egg(0,-0.249,1.441,0.037,0.013,0.011))
+# A strip of the red undergarment shows at the neck and between the panels.
+dark_throat = loft([[(0,-0.183,1.216)],[(0.046*cos(t),-0.14+0.055*sin(t),1.344) for t in linspace(0,2*pi*15/16,16)],
+    [(0.093*cos(t),-0.099+0.075*sin(t),1.429) for t in linspace(0,2*pi*15/16,16)],[(0,-0.08,1.456)]])
+dark_lining = revolve([(0,0.357),(0.126,0.364),(0.131,0.414),(0.114,0.622),(0.101,0.895),
+    (0.202,1.178),(0,1.331)],segs=14) | scale(1,0.51,1) | move(0,-0.002,0)
+dark_boots = loft([[(0.084,0.031,0)],[(0.078+0.078*cos(t),-0.011+0.138*sin(t),0.032-0.036*sin(t)) for t in linspace(0,2*pi*13/14,14)],
+    [(0.078+0.078*cos(t),-0.021+0.142*sin(t),0.093) for t in linspace(0,2*pi*13/14,14)],
+    [(0.075+0.075*cos(t),0.008+0.079*sin(t),0.134) for t in linspace(0,2*pi*13/14,14)],
+    [(0.078+0.078*cos(t),0.018+0.085*sin(t),0.437) for t in linspace(0,2*pi*13/14,14)],[(0.078,0.028,0.508)]]) | mirror("x")
+# Blue epaulettes project beyond the shoulders. Three gold ribs cross each one.
+def wing(x,z,w,h) = [(x,-0.021+w*cos(t),z+h*sin(t)) for t in linspace(0,2*pi*11/12,12)]
+accent_wings = loft([[(0.122,0,1.306)],wing(0.164,1.307,0.101,0.025),wing(0.225,1.311,0.143,0.036),
+    wing(0.298,1.315,0.123,0.035),wing(0.331,1.331,0.09,0.021),[(0.362,-0.019,1.353)]]) | mirror("x")
+def braid(x,w) = torus(1,0.122,segs=8,rings=4) | scale(0.041,w,0.065) | rot(0,90,0) | move(x,-0.021,1.311)
+accent_gold = join([braid(0.208,0.136),braid(0.245,0.142),braid(0.282,0.132)]) | mirror("x")
+accent_clasps = egg(0.105,-0.209,1.315,0.014,0.012,0.023) | mirror("x")
+# The raised forehead ribs taper into a high peak above the brow.
+def crown(z,w,d,a) = [((w+a*cos(10*t))*cos(t),-0.036+(d+a*cos(10*t))*sin(t),z) for t in linspace(0,2*pi*31/32,32)]
+accent_crown = head(loft([[(0,-0.035,1.553)],crown(1.579,0.169,0.192,0.005),
+    crown(1.647,0.165,0.203,0.009),crown(1.698,0.121,0.17,0.009),
+    crown(1.733,0.069,0.117,0.006),crown(1.762,0.038,0.053,0.002),[(0,-0.061,1.8)]]))
+def ridge(k) = tube([(k*0.044,-0.238+0.009*k*k,1.613),
+    (k*0.041,-0.244+0.006*k*k,1.657),(k*0.031,-0.207+0.006*k*k,1.697),
+    (k*0.017,-0.152+0.004*k*k,1.732)],r=[0.009,0.013,0.011,0.004],segs=5)
+body_peak = head(join([ridge(k) for k in (-2,-1,0,1,2)]))
+accent_hood = head(egg(0,0.008,1.505,0.173,0.214,0.197))
+def brim(t) = (0.154*cos(t),-0.156-0.048*sin(t),1.492+0.132*sin(t)+0.005*cos(4*t))
+body_brim = head(tube([brim(t) for t in linspace(-1.166,pi+1.166,23)],r=0.03,segs=7))
+# The robe parts at the waist. Each half has a closed, pleated front and a
+# smooth rear panel. The front hem clears the tips of the dark boots.
+def panel(z,x,w,d,a,k) = [(x+w*cos(t),a+(d+k*cos(8*t+z*2))*sin(t),
+    z+max(0,0.26-z)*(0.143-0.13*sin(t)+0.08*cos(4*t))) for t in linspace(0,2*pi*27/28,28)]
+body_robe = loft([[(0.217,0.054,0.016)],panel(0.036,0.285,0.187,0.212,0.029,0.032),
+    panel(0.084,0.298,0.198,0.212,0.024,0.036),panel(0.169,0.27,0.184,0.208,0.02,0.032),
+    panel(0.262,0.24,0.17,0.197,0.012,0.031),panel(0.408,0.2,0.171,0.181,0.003,0.031),
+    panel(0.608,0.172,0.161,0.161,0,0.026),panel(0.81,0.159,0.151,0.147,0,0.027),
+    panel(0.954,0.151,0.149,0.155,0,0.028),panel(1.08,0.127,0.126,0.187,-0.008,0.019),
+    panel(1.226,0.127,0.126,0.173,-0.004,0.022),panel(1.311,0.132,0.106,0.136,0,0.011),
+    [(0.111,0.008,1.346)]]) | mirror("x")
+# Slender facings follow the inner edges of the folded cloth.
+def front(z,x,y,w,h) = [(x+w*cos(t),y+h*sin(t),z) for t in linspace(0,2*pi*9/10,10)]
+body_facing = loft([[(0.133,-0.025,0.161)],front(0.22,0.12,-0.053,0.036,0.064),
+    front(0.378,0.09,-0.076,0.05,0.073),front(0.525,0.064,-0.081,0.046,0.079),
+    front(0.773,0.046,-0.086,0.036,0.083),front(0.923,0.043,-0.091,0.036,0.079),
+    front(1.162,0.049,-0.128,0.047,0.057),front(1.222,0.041,-0.127,0.04,0.072),[(0.057,-0.106,1.271)]]) | mirror("x")
+body_collar = stem([(0.141,-0.105,1.393),(0.112,-0.155,1.362),(0.064,-0.18,1.309),
+    (0.036,-0.193,1.265),(0.007,-0.207,1.239)],[0.051,0.042,0.033,0.027,0.012]) | mirror("x")
+# The upper sleeves fall straight, then turn back across the chest.
+def arm(x,y,z,w,d) = [(x+(w+0.011*cos(5*t))*cos(t),y+(d+0.012*cos(5*t))*sin(t),z) for t in linspace(0,2*pi*13/14,14)]
+body_arms = loft([[(0.222,-0.073,0.784)],arm(0.231,-0.092,0.816,0.063,0.083),
+    arm(0.236,-0.084,0.894,0.106,0.128),arm(0.239,-0.048,1.032,0.116,0.132),
+    arm(0.229,-0.013,1.159,0.106,0.123),arm(0.223,0,1.24,0.089,0.117),
+    arm(0.215,0.006,1.286,0.078,0.106),[(0.207,0,1.305)]]) | mirror("x")
+def cuff(x,y,z,d,h) = [(x+0.015*sin(t),y+(d+0.007*cos(5*t))*cos(t),z+(h+0.012*cos(5*t))*sin(t)) for t in linspace(0,2*pi*15/16,16)]
+def sleeve(x,y,z) = loft([[(x,y,z)],cuff(x+0.009,y,z,0.071,0.132),cuff(x+0.032,y,z,0.089,0.146),
+    cuff(x+0.067,y+0.009,z-0.014,0.081,0.138),cuff(x+0.105,y+0.031,z-0.028,0.083,0.128),
+    cuff(0.227,-0.203,0.922,0.097,0.117),cuff(0.284,-0.137,0.918,0.093,0.109),[(0.324,-0.089,0.938)]])
+body_left = sleeve(-0.02,-0.269,0.954) | scale(-1,1,1)
+body_right = sleeve(0.111,-0.266,0.953)
+accent_edge = torus(1,0.101,segs=14,rings=5) | scale(0.144,0.088,0.107) | rot(0,96,0) | move(0,-0.269,0.954)
+accent_rim = torus(1,0.101,segs=14,rings=5) | scale(0.144,0.088,0.107) | rot(0,84,0) | move(0.132,-0.266,0.953)

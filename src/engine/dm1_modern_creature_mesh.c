@@ -279,7 +279,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==21)out->roughness=m==0?0.36f:m==1?0.51f:m==2?0.21f:0.19f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
  if(t==23)out->roughness=m==0?0.94f:m==1?0.47f:m==2?0.98f:0.31f;
- if(t==26)out->roughness=m==0?0.93f:m==1?0.84f:m==2?0.63f:0.23f;
+ if(t==25||t==26)out->roughness=m==0?0.93f:m==1?0.84f:m==2?0.63f:0.23f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2){
@@ -636,8 +636,8 @@ static int build_pose(int t,float phase,float attack,int form,
     p->u=0.5f+2.0f*rest->x/BOB_SCALE;
     p->v=2.0f*(rest->y/BOB_SCALE-1.10f);
    }
-  }else if((t==14||t==26)&&p->material==0){
-   /* G627–630 and G670. Wrap the weave around the hood and flared robe in
+  }else if((t==14||t==25||t==26)&&p->material==0){
+   /* G627–630 and G669–670. Wrap the weave around the hood and flared robe in
     * the resting Bob pose so the sleeves retain it during casting. */
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=0.5f+atan2f(rest->x,rest->z)/(2.0f*PI);

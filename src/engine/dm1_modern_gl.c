@@ -2115,7 +2115,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==6&&point->material!=3?
           (point->material==0?-10.0f:-9.0f+0.25f*fminf(1.0f,fmaxf(0.0f,p->creatureAttack))):
          p->sourceCreatureType==12&&point->material==0?-19.0f:
-         (p->sourceCreatureType==14||p->sourceCreatureType==26)&&point->material==0?-13.25f:
+         (p->sourceCreatureType==14||p->sourceCreatureType==25||p->sourceCreatureType==26)&&point->material==0?-13.25f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:

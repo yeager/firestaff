@@ -111,6 +111,9 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G661-G664 are 64 columns wide. Fit the front and back to the
      * same 96-row frame as the cuffs rise and both edges billow. */
     if (type == 23) return width / (1.8f * 64.0f/96.0f);
+    /* G669 leaves six empty columns either side of the flared hem.
+     * Scale the folded sleeves and boots against the 93-row figure. */
+    if (type == 25) return height / 1.8f;
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);
@@ -886,15 +889,29 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
         p->sourceCreatureType == 25) {
-        /* G669. Skin and blue shoulder pieces on the shared robe. */
-        if (point->material == 2 && index >= 344 && index < 386) {
-            mat.baseColor[0] = 0.287f;
-            mat.baseColor[1] = 0.067f;
-            mat.baseColor[2] = 0.0f;
-        }
-        if (index >= 470 && index < 534 && (index-470)%32 < 8) {
-            mat.baseColor[0] = mat.baseColor[1] = 0.0f;
-            mat.baseColor[2] = 1.0f;
+        /* G669. Dark brows, red lining, black boots. Three gold
+         * stripes cross each epaulette. Keep these out of the robe
+         * weave and distinct from the scarlet collar clasps. */
+        if (point->material == 2) {
+            if (index < 1435) {
+                mat.baseColor[0] = 0.287f;
+                mat.baseColor[1] = 0.067f;
+                mat.baseColor[2] = 0.003f;
+            } else if (index >= 1567 && index < 1715) {
+                mat.baseColor[0] = 0.154f;
+                mat.baseColor[1] = mat.baseColor[2] = 0.002f;
+                mat.roughness = index < 1609 ? 0.45f : 0.86f;
+            } else {
+                mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.005f;
+            }
+        } else if (point->material == 1 && index < 2207) {
+            int blue = index < 1931;
+            int gold = !blue && index < 2123;
+            mat.baseColor[0] = blue ? 0.0f : 1.0f;
+            mat.baseColor[1] = gold ? 0.88f : 0.0f;
+            mat.baseColor[2] = blue ? 1.0f : 0.0f;
+            mat.roughness = blue ? 0.64f : 0.35f;
+            mat.metallic = gold ? 0.35f : 0.0f;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&

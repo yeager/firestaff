@@ -410,6 +410,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
                 minimum=(p->sourceCreatureFacing&1)?61:p->sourceCreatureFacing==2?72:65;
+            else if(p->sourceCreatureType==25)
+                minimum=91;
             else if(p->sourceCreatureType==26)
                 minimum=84;
             else if(p->sourceCreatureType!=3)return 0;
@@ -3900,11 +3902,11 @@ static int materializer_pose_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
-/* Isolate the last morph on the original map 12 group. ENDGAME.C
- * F0446:829–831 prepares the active direction and cells once, then
- * :910 assigns Type 26. This is a controlled G670 presentation check. */
-static int grey_lord_check(M11_GameViewState *s,const char *archive,
-                           uint8_t *indexed,uint8_t *rgba)
+/* Isolate the two FUSE forms on the original map 12 group. ENDGAME.C
+ * F0446:829–831 prepares the active direction and cells once. Lines
+ * 894 and 910 assign Lord Order and the Grey Lord in turn. */
+static int fuse_lord_check(M11_GameViewState *s,const char *archive,
+                           uint8_t *indexed,uint8_t *rgba,uint8_t type)
 {
     if(!creature_approach(s,archive,indexed,12,15,1,0))return 0;
     int ai=0;
@@ -3921,13 +3923,13 @@ static int grey_lord_check(M11_GameViewState *s,const char *archive,
     raw[6]=10000&255;
     raw[7]=10000>>8;
     s->world.things->groups[0x5f].health[0]=10000;
-    raw[4]=26;
-    s->world.things->groups[0x5f].creatureType=26;
-    s->world.creatureAI[ai].creatureType=26;
+    raw[4]=type;
+    s->world.things->groups[0x5f].creatureType=type;
+    s->world.creatureAI[ai].creatureType=type;
     M11_GameView_Draw(s,indexed,320,200);
     M11_Dm1CreatureHostPresentationReceipt r={0};
     M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-    if(!r.valid||r.groupThing!=0x105f||r.creatureType!=26||r.graphicsId!=670||
+    if(!r.valid||r.groupThing!=0x105f||r.creatureType!=type||r.graphicsId!=(type==25?669:670)||
        r.mirrored||r.destinationX!=80||r.destinationY!=59||
        r.destinationW!=64||r.destinationH!=93||M11_GameView_GetDm1CreatureDrawCount()!=1)return 0;
     uint64_t meshes=0,items=0;
@@ -8138,7 +8140,8 @@ int main(void)
     }
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
-    if(!grey_lord_check(&view,archive,indexed,rgba))goto done;
+    if(!fuse_lord_check(&view,archive,indexed,rgba,25) ||
+       !fuse_lord_check(&view,archive,indexed,rgba,26))goto done;
     if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;

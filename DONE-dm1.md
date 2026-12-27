@@ -564,6 +564,16 @@ views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
 
+## Modern Lord Order anatomy and clothing
+
+The [editable G669 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)
+folds the arms across a split robe with a dark red lining. Bob verified
+23 closed parts in four poses. The controlled map 12 D1 test for PC34
+group 0x105f improved from 66% to 94% silhouette intersection over union.
+CPU and OpenGL produced identical 896×544 creature masks. Both check
+the blue and gold shoulders, visible lining and wool relief. All 26
+other creatures retained their geometry in four sampled poses.
+
 ## Modern Grey Lord anatomy and clothing
 
 The [editable G670 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)

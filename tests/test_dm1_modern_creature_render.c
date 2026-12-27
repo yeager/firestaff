@@ -30,7 +30,7 @@ static int motionMode, transparentSource, rearReceipt;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
-static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22, 26};
+static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22, 25, 26};
 
 static int checks_surface_normals(int type)
 {
@@ -1074,10 +1074,12 @@ static int mummy_mouth(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
-/* G669 puts blue at the shoulders. G670 has blue eyes above
+/* G669 has gold stripes over blue shoulders and a dark red lining
+ * in the shadow of the cuffs. G670 has blue eyes above
  * a gold border on each sleeve and along the hem. */
 static int lord_colors(const float *pixels, const uint16_t *ids, int type)
 {
+    unsigned stripes[2] = {0}, lining = 0;
     unsigned blue = 0, face = 0, cuffs[2] = {0, 0}, hem = 0;
     for (int i=0; i<N; ++i) {
         if (ids[i]!=6) continue;
@@ -1085,16 +1087,20 @@ static int lord_colors(const float *pixels, const uint16_t *ids, int type)
         int y=i/W;
         if (c[2]>0.025f && c[2]>1.8f*c[0] && c[2]>1.8f*c[1] &&
             (type==25 ? y>=85 && y<115 : y<80)) ++blue;
+        if (type==25 && y>153 && y<193 && abs(i%W-W/2)<6 &&
+            c[0]>0.008f && c[0]>1.6f*c[1] && c[0]>1.2f*c[2]) ++lining;
         if (y<85 && c[0]>0.019f && c[0]>1.6f*c[1] && c[1]>1.25f*c[2]) ++face;
         if (c[1]>0.025f && c[1]>2*c[2] && c[0]>2*c[2] && c[0]<1.6f*c[1]) {
+            if (type==25 && y>=85 && y<115) ++stripes[i%W>=W/2];
             if (y>=200) ++hem;
             else if (y>=110) ++cuffs[i%W>=W/2];
         }
     }
     if (face>40 && blue>(type==25 ? 60u : 8u) &&
-        (type==25 || (cuffs[0]>10 && cuffs[1]>10 && hem>10))) return 1;
-    fprintf(stderr,"Lord %d face=%u blue=%u cuffs=%u,%u hem=%u\n",
-            type,face,blue,cuffs[0],cuffs[1],hem);
+        (type==25 ? (stripes[0]>25 && stripes[1]>25 && lining>65) :
+                    (cuffs[0]>10 && cuffs[1]>10 && hem>10))) return 1;
+    fprintf(stderr,"Lord %d face=%u blue=%u cuffs=%u,%u hem=%u stripes=%u,%u red=%u\n",
+            type,face,blue,cuffs[0],cuffs[1],hem,stripes[0],stripes[1],lining);
     return 0;
 }
 
@@ -1520,10 +1526,10 @@ int main(void)
             float change = 0;
             for (int j = 0; j < 3; j++)
                 change += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
-            /* The Vexirk and Grey Lord wool has a shallower slope than the old
+            /* The wool on the Vexirk and both Lords has a shallower slope than the old
              * repeating weave. Check both weak and strong relief, including
              * the lower robe where facial pores cannot satisfy the test. */
-            if (change < (type==14 || type==26 ? 0.04f : 0.07f)) continue;
+            if (change < (type==14 || type==25 || type==26 ? 0.04f : 0.07f)) continue;
 #ifdef DM1_CREATURE_RENDER_GL
             if (gpuMaterial[i] != 6) continue;
             float error = 0;
@@ -1533,7 +1539,7 @@ int main(void)
 #endif
             const float *c = hdr + 3*i;
             if (type == 20 ? (c[2] > 2*c[1] && c[2] > c[0]) :
-                (type == 12 || type == 18 || type == 26) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
+                (type == 12 || type == 18 || type == 25 || type == 26) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
                 type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
                 type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
@@ -1550,10 +1556,12 @@ int main(void)
         /* Only the upper plates carry flutes, and only the Wasp eyes have lenses. */
         unsigned minimum = type == 17 ? 250u : 1000u;
         if (type == 18) minimum = strike ? 250u : 500u;
-        /* G670 has a smaller projected robe with smooth white cuffs
-         * and a separate gold hem. Require both strengths on the wool. */
+        /* G669–670 have smaller projected robes with smooth cuffs
+         * and separate trims. Require both strengths on the wool. */
+        if (type == 25) minimum = 750u;
         if (type == 26) minimum = 350u;
         if (relief < minimum || (type==14 && (hem<400 || strong<80)) ||
+            (type==25 && (hem<255 || strong<45)) ||
             (type==26 && (hem<140 || strong<28))) {
             fprintf(stderr, "Creature %d strike=%d relief=%u hem=%u strong=%u\n",
                     type, strike, relief, hem, strong);
