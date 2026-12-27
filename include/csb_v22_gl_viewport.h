@@ -50,6 +50,9 @@ int csb_v22_gl_viewport_set_contact_occlusion(
 int csb_v22_gl_viewport_set_fluxcages_suppressed(
     CSB_V22_GLViewport *viewport, int suppressed);
 
+/* Internal shared-context presentation. The texture remains owned by the viewport. */
+unsigned int csb_v22_gl_viewport_shared_output(CSB_V22_GLViewport *viewport, int enabled);
+
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport);
 
 #endif

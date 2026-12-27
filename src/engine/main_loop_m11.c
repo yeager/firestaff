@@ -5840,8 +5840,15 @@ static int m11_present_game_frame_and_publish_startup_capture(
     /* M11_Render_GetPresentedRGBA is populated in the renderer immediately
      * before SDL_RenderPresent.  Do not promote a CSB startup receipt when
      * that actual host buffer is absent, even if SDL still has a window. */
-    presented_rgba = M11_Render_GetPresentedRGBA(&presented_width,
-                                                  &presented_height);
+    /* Modern CSB shared frames resolve on demand. Startup receipts and
+     * V2.0 filtering do not apply to this path. An opted-in evidence capture
+     * still requests the exact CPU composite before it is consumed. */
+    if (!M11_Render_HasSharedGLPresentation() ||
+        (getenv("FIRESTAFF_CSB_PRESENTED_CAPTURE_DIR") &&
+         getenv("FIRESTAFF_CSB_PRESENTED_CAPTURE_DIR")[0])) {
+        presented_rgba = M11_Render_GetPresentedRGBA(&presented_width,
+                                                      &presented_height);
+    }
     if (!m11_present_csb_v20_rgba_filter_if_enabled(gameView,
                                                     &presented_rgba,
                                                     &presented_width,

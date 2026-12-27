@@ -38,6 +38,107 @@
 
 enum { WIDTH = 640, HEIGHT = 400 };
 
+/* Compare the real source viewport rendered through the shared session
+ * with the existing CPU readback and SDL's OpenGL texture consumer. */
+static int check_shared_output(CSB_V1_BootProfile *profile,
+    CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3])
+{
+    enum { W = 448, H = 272 };
+    CSB_V22_GLSession session = {0};
+    SDL_Window *window = NULL;
+    SDL_Renderer *renderer = NULL;
+    SDL_Texture *texture = NULL;
+    SDL_Surface *surface = NULL, *converted = NULL;
+    SDL_PropertiesID props = 0;
+    uint8_t *cpu = malloc(W * H * 4u), *gpu = malloc(W * H * 4u);
+    float projection[16];
+    unsigned int name;
+    GLuint sentinel = 0;
+    GLint active = 0, binding = 0, after = 0;
+    SDL_GLContext host_context = NULL;
+    int quads = 0, ok = 0, differences = 0;
+    if (!cpu || !gpu) goto done;
+    if (!(window = SDL_CreateWindow("CSB shared output test", W, H, SDL_WINDOW_HIDDEN)) ||
+        !(renderer = SDL_CreateRenderer(window, "opengl"))) {
+        ok = 77;
+        goto done;
+    }
+    if (!SDL_RenderClear(renderer) || !SDL_FlushRenderer(renderer) ||
+        SDL_GL_GetCurrentWindow() != window || !SDL_GL_GetCurrentContext()) goto done;
+    host_context = SDL_GL_GetCurrentContext();
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &binding);
+    glGenTextures(1, &sentinel);
+    glBindTexture(GL_TEXTURE_2D, sentinel);
+    int opened = csb_v22_gl_session_open_shared(&session, W, H, profile, palette);
+    if (!opened || !csb_v22_gl_session_shared_supported(&session) ||
+        !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
+        !csb_v22_gl_session_draw_transient(&session, profile, runtime, palette,
+                                           projection, cpu, W * H * 4u, W * 4, &quads) ||
+        !(name = csb_v22_gl_session_draw_shared(&session, profile, runtime, palette,
+                                               projection, &quads)) ||
+        !csb_v22_gl_session_read_shared(&session, gpu, W * H * 4u) ||
+        memcmp(cpu, gpu, W * H * 4u)) goto done;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &after);
+    if (SDL_GL_GetCurrentContext() != host_context || after != (GLint)sentinel) goto done;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &after);
+    if (after != active) goto done;
+    /* Force the original D0C open teleporter. Shared output must reject
+     * the CPU-only post overlay and the CPU session must still draw it. */
+    {
+        CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+        int level = runtime->current_level;
+        int offset = dungeon->level_offsets[level] +
+            runtime->party_x * dungeon->level_heights[level] + runtime->party_y;
+        if (offset < 0 || offset >= dungeon->raw_size) goto done;
+        uint8_t original = dungeon->raw_data[offset];
+        dungeon->raw_data[offset] = 0xacu;
+        unsigned int rejected = csb_v22_gl_session_draw_shared(
+            &session, profile, runtime, palette, projection, &quads);
+        int fallback = csb_v22_gl_session_draw_transient(&session, profile, runtime,
+            palette, projection, gpu, W * H * 4u, W * 4, &quads);
+        dungeon->raw_data[offset] = original;
+        if (rejected || !fallback || !memcmp(cpu, gpu, W * H * 4u)) goto done;
+        name = csb_v22_gl_session_draw_shared(&session, profile, runtime,
+                                               palette, projection, &quads);
+        if (!name) goto done;
+    }
+    props = SDL_CreateProperties();
+    if (!props ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, W) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, H) ||
+        !SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_OPENGL_TEXTURE_NUMBER, name) ||
+        !(texture = SDL_CreateTextureWithProperties(renderer, props)) ||
+        !SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE) ||
+        !SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST) ||
+        !SDL_RenderClear(renderer) || !SDL_RenderTexture(renderer, texture, NULL, NULL) ||
+        !SDL_FlushRenderer(renderer) || !(surface = SDL_RenderReadPixels(renderer, NULL)) ||
+        !(converted = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32)) ||
+        converted->w != W || converted->h != H) goto done;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W * 4; ++x)
+            differences += ((uint8_t *)converted->pixels)[y * converted->pitch + x] != cpu[y * W * 4 + x];
+    printf("CSB shared output: source viewport and SDL texture differing bytes=%d/%d\n",
+           differences, W * H * 4);
+    ok = differences == 0;
+done:
+    if (converted) SDL_DestroySurface(converted);
+    if (surface) SDL_DestroySurface(surface);
+    if (texture) SDL_DestroyTexture(texture);
+    if (props) SDL_DestroyProperties(props);
+    csb_v22_gl_session_close(&session);
+    if (sentinel) {
+        glBindTexture(GL_TEXTURE_2D, (GLuint)binding);
+        glDeleteTextures(1, &sentinel);
+    }
+    if (renderer) SDL_DestroyRenderer(renderer);
+    if (window) SDL_DestroyWindow(window);
+    free(cpu); free(gpu);
+    return ok;
+}
+
 static int square(void *context, int level, int x, int y)
 {
     return csb_v1_dungeon_f0151_get_square_pc34(
@@ -796,6 +897,19 @@ int main(int argc, char **argv)
     if (!build_packet(runtime, material, &packet, &quads) || quads != 79)
         goto cleanup;
     if (!SDL_Init(SDL_INIT_VIDEO)) { skipped = 1; goto cleanup; }
+    if (argc == 5 && strcmp(argv[4], "--check-shared-output") == 0) {
+        profile->variant_id = strstr(argv[3], "CHTWJ") ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE");
+        SDL_setenv_unsafe("FIRESTAFF_CSB_DYNAMIC_SCALE", "1", 1);
+        if (csb_v22_gl_session_shared_extent_supported(1280, 720) ||
+            !csb_v22_gl_session_shared_extent_supported(448, 272) ||
+            csb_v22_gl_session_shared_extent_supported(0, 0)) goto cleanup;
+        SDL_setenv_unsafe("FIRESTAFF_CSB_DYNAMIC_SCALE", "0", 1);
+        if (!csb_v22_gl_session_shared_extent_supported(1280, 720)) goto cleanup;
+        ok = check_shared_output(profile, runtime, initial_palette);
+        if (ok == 77) { skipped = 1; ok = 0; }
+        goto cleanup;
+    }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,

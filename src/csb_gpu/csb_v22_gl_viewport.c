@@ -119,6 +119,7 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
 
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
+    int shared_output;
     CSB_V22_ViewportMaterialCacheEntry material_cache[
         CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS];
     int material_cache_current;
@@ -4944,6 +4945,14 @@ int csb_v22_gl_viewport_draw(
     if (!csb_v22_gl_renderer_set_environment_quarter_turn(
             &state->renderer, state->hdr_active ? runtime->party_dir : 0))
         return reject_frame(state);
+    /* Source post overlays are composited on the CPU below. Until they have
+     * a GPU compositor, reject this path before consuming temporal history. */
+    if (state->shared_output && (d0c_count || d0c_teleporter || d1c_teleporter ||
+        d1c_fluxcage || d1_side_teleporter || d1_side_fluxcage ||
+        d0_side_teleporter || d0_side_fluxcage || d2c_teleporter ||
+        d2c_fluxcage || d2_side_teleporter || d2_side_fluxcage ||
+        d3_teleporter || d3_fluxcage || d2_outer_teleporters))
+        return reject_frame(state);
     if (!(actor_count ? csb_v22_gl_renderer_draw_with_actors(
               &state->renderer, &packet, actor_draws, actor_count,
               view_projection, output_rgba, output_size, output_stride)
@@ -4986,4 +4995,12 @@ int csb_v22_gl_viewport_draw(
     }
     *out_quads = csb_v22_scene_mesh_source_quad_count(&mesh);
     return 1;
+}
+
+unsigned int csb_v22_gl_viewport_shared_output(CSB_V22_GLViewport *viewport, int enabled)
+{
+    CSB_V22_GLViewportState *state = viewport ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    if (!state) return 0;
+    state->shared_output = !!enabled;
+    return csb_v22_gl_renderer_shared_output(&state->renderer, enabled);
 }

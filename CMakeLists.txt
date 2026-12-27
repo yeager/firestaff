@@ -9466,6 +9466,19 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         if(BUILD_TESTING)
+            # Exercise the SDL compositor without linking the whole game.
+            add_executable(test_csb_v22_shared_m11 tests/test_csb_v22_shared_m11.c)
+            target_include_directories(test_csb_v22_shared_m11 PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/include
+                ${CMAKE_CURRENT_BINARY_DIR}/generated/include)
+            target_compile_definitions(test_csb_v22_shared_m11 PRIVATE
+                FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+            target_compile_options(test_csb_v22_shared_m11 PRIVATE
+                -O1 -ffunction-sections -fdata-sections)
+            target_link_options(test_csb_v22_shared_m11 PRIVATE -Wl,--gc-sections)
+            target_link_libraries(test_csb_v22_shared_m11 PRIVATE SDL3::SDL3 OpenGL::GL m)
+            add_test(NAME csb_v22_shared_m11 COMMAND test_csb_v22_shared_m11)
+            set_tests_properties(csb_v22_shared_m11 PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_modern_gl_original
                 probes/firestaff_csb_v22_gl_runtime_probe.c
                 src/csb/csb_v1_boot.c)
@@ -9492,6 +9505,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${_media}/${_data_dir}/DUNGEON.DAT"
                     "${_media}/${_data_dir}/GRAPHICS.DAT"
                     "${_media}/CHTW${_edition}.EXP" --check-planar-reflection)
+                add_test(NAME csb_v22_shared_output_gl_original_${_edition}
+                    COMMAND test_csb_v22_modern_gl_original
+                    "${_media}/${_data_dir}/DUNGEON.DAT"
+                    "${_media}/${_data_dir}/GRAPHICS.DAT"
+                    "${_media}/CHTW${_edition}.EXP" --check-shared-output)
                 add_test(NAME csb_v22_golem_index_gl_original_${_edition}
                     COMMAND test_csb_v22_modern_gl_original
                     "${_media}/${_data_dir}/DUNGEON.DAT"
@@ -9509,6 +9527,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${_media}/CHTW${_edition}.EXP" --check-rockpile-attack)
                 set_tests_properties(csb_v22_modern_gl_original_${_edition}
                     csb_v22_rockpile_attack_gl_original_${_edition}
+                    csb_v22_shared_output_gl_original_${_edition}
                     csb_v22_planar_gl_original_${_edition}
                     csb_v22_golem_index_gl_original_${_edition}
                     csb_v22_golem_index_viewport_gl_original_${_edition}

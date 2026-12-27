@@ -111,6 +111,7 @@ typedef struct CSB_V22_GLState {
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, bloom_program, display_program;
+    int shared_output;
     GLuint vao, vbo, wall_ubo, index_buffer;
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
@@ -2426,7 +2427,7 @@ static int draw_internal(
     glDrawArrays(GL_TRIANGLES, 0, 3);
     if (!(output_stride & 3))
         glPixelStorei(GL_PACK_ROW_LENGTH, output_stride / 4);
-    glReadPixels(0, 0, state->width, state->height, GL_RGBA, GL_UNSIGNED_BYTE,
+    if (!state->shared_output) glReadPixels(0, 0, state->width, state->height, GL_RGBA, GL_UNSIGNED_BYTE,
                  (output_stride & 3) ? state->readback : output_rgba);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
@@ -2466,7 +2467,7 @@ static int draw_internal(
         state->jitter_index = 0;
         return 0;
     }
-    if (output_stride & 3) {
+    if (!state->shared_output && (output_stride & 3)) {
         for (row = 0; row < state->height; ++row)
             memcpy(output_rgba + (size_t)row * output_stride,
                    state->readback + (size_t)row * state->width * 4u,
@@ -2539,4 +2540,14 @@ int csb_v22_gl_renderer_draw_with_actors(
     return draw_internal(renderer, packet, actors, actor_count,
                          view_projection, output_rgba, output_size,
                          output_stride);
+}
+
+/* The caller owns context sharing and synchronization. The texture is
+ * borrowed until renderer destruction or resize. */
+unsigned int csb_v22_gl_renderer_shared_output(CSB_V22_GLRenderer *renderer, int enabled)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state) return 0;
+    state->shared_output = !!enabled;
+    return state->display_color;
 }

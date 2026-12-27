@@ -248,6 +248,18 @@ int  M11_Render_PresentIndexedToResolutionWithSpecialPalette(
  * dimensions to PresentRGBA, or abandon it without disturbing the current
  * screenshot. The next acquisition, presentation or shutdown ends the loan.
  * Returns NULL before init or on allocation failure. */
+/* Optional SDL OpenGL composition. All calls are on the render thread.
+ * Capture is resolved lazily before the borrowed texture is destroyed. */
+typedef int (*M11_SharedCapture)(void *context, unsigned char *pixels,
+                                  size_t size, int stride);
+int M11_Render_BeginSharedGL(void);
+int M11_Render_HasSharedGLPresentation(void);
+int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
+    int viewport_height, int scale, int origin_x, int origin_y,
+    const unsigned char *indices, const unsigned char palette[256][3],
+    M11_SharedCapture capture, void *context);
+void M11_Render_ReleaseSharedGL(void);
+
 unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
 
 /* Present a caller-owned or acquired 32-bit RGBA framebuffer, skipping the

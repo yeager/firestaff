@@ -8,6 +8,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct CSB_V22_GLRenderer;
+/* Borrowed display texture. Enable only in a context-sharing session. */
+unsigned int csb_v22_gl_renderer_shared_output(struct CSB_V22_GLRenderer *renderer, int enabled);
+
 typedef struct CSB_V22_GLRenderer {
     void *state;
 } CSB_V22_GLRenderer;
