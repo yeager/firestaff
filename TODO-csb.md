@@ -4495,11 +4495,11 @@ occlusion and the source palette roles before enabling presentation.
 
 ## CSB Modern Rive attack
 
-The G607 idle model now follows the sparse original light field.
-Build a source-specific G608 attack aspect and verify it against the
-original palette and dimensions. Verify natural encounters when a
-dungeon containing C08 is available. The controlled F31E/J GPU probes
-cover transitions but do not prove a natural encounter.
+The G607 idle and G608 attack models now follow the original light
+fields and attack palette. Verify natural encounters when a dungeon
+containing C08 is available. Review the upper attack strand against
+the ceiling in close views. The controlled F31E/J GPU probes cover
+transitions but do not prove a natural encounter.
 
 ## CSB Modern adaptive resolution performance
 

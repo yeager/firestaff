@@ -1,6 +1,7 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
 #include "csb_v22_rive_idle.inc"
+#include "csb_v22_rive_burst.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -34,27 +35,33 @@ int csb_v22_shared_creature_index(int type)
 
 /* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
  * select M618+23 for C08 at rest. F31E/J G607 is 64x13 with only
- * 61 white and 11 grey pixels. The DM1 shroud stays in the attack pose.
- * Keep the lights in atlas slots 1 (F) and 0 (D) for active DAC changes. */
-static int rive_idle(float cs, float sn, float *vertices, size_t capacity,
-                     int *vertex_count)
+ * 61 white and 11 grey pixels. F0115:5337 selects G608 in attack.
+ * F31 G608 has four yellow eyes around a white-edged black fissure.
+ * DUNGEON.C G0243:691 sets GraphicInfo 0x5225. Neither pose has a
+ * side or rear view (F0115:5321-5331). The viewport still applies
+ * the explicit mirror bit for both poses (F0115:5466-5468). */
+static int rive_build(int attack, float *vertices,
+                      size_t capacity, int *vertex_count)
 {
-    const size_t faces = sizeof(rive_faces) / sizeof(rive_faces[0]);
+    const float (*points)[6] = attack ? rive_burst_points : rive_points;
+    const unsigned short (*indices)[4] = attack ? rive_burst_faces : rive_faces;
+    const size_t faces = attack ? sizeof(rive_burst_faces) / sizeof(rive_burst_faces[0])
+                                : sizeof(rive_faces) / sizeof(rive_faces[0]);
     if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < faces * 3u * 8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        const unsigned short *face = rive_faces[i];
+        const unsigned short *face = indices[i];
         for (int j = 0; j < 3; ++j) {
-            const float *v = rive_points[face[j]];
+            const float *v = points[face[j]];
             float *out = vertices + (i*3u + j)*8u;
-            out[0] = cs*v[0] + sn*v[2];
+            out[0] = v[0];
             out[1] = v[1];
-            out[2] = -sn*v[0] + cs*v[2];
-            out[3] = (face[3] + 0.5f) * 0.25f;
-            out[4] = 0.5f;
-            out[5] = cs*v[3] + sn*v[5];
+            out[2] = v[2];
+            out[3] = ((face[3] % 4) + 0.5f) * 0.25f;
+            out[4] = face[3] < 4 ? 0.25f : 0.75f;
+            out[5] = v[3];
             out[6] = v[4];
-            out[7] = -sn*v[3] + cs*v[5];
+            out[7] = v[5];
         }
     }
     *vertex_count = (int)(faces * 3u);
@@ -74,10 +81,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int asset = csb_v22_shared_creature_index(type);
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
+    if (type == 8)
+        return rive_build(attack, vertices, capacity, vertex_count);
     cs = cosine[delta];
     sn = sine[delta];
-    if (type == 8 && !attack)
-        return rive_idle(cs, sn, vertices, capacity, vertex_count);
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
     if (!mesh) return 0;
     if (!dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh) ||
@@ -198,6 +205,18 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
+        if (type == 8) {
+            /* The top row holds D/F/0/8. The lower row adds G608's
+             * yellow eyes (B) and grey particles (C). */
+            static const uint8_t lower[] = {11, 12, 0, 8};
+            int color = y < 192 ? shared_creatures[asset].colors[material]
+                                : lower[material];
+            size_t dst = ((size_t)y * 576u + x) * 4u;
+            for (int c = 0; c < 3; ++c)
+                rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+            rgba[dst+3] = 255;
+            continue;
+        }
         if (type == 21) {
             /* F31 G653/G656 show the striped shell in indices 9 and 10.
              * Keep the active CSB palette and the shared rest-space streaks. */

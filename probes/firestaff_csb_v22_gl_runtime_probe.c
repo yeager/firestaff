@@ -3726,6 +3726,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_GHOST_ATTACK_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             ghost_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
         if (bench_ghost) {
@@ -4128,10 +4130,14 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* The Pain Rat's tested side has little visible
-             * change once its contact shadow follows the grounded mesh. */
-            if (changes[0] < 100 || changes[1] < (types[type] == 4 ? 20u : 100u) ||
-                changes[2] < 100 ||
+            /* DUNGEON.C G0243:691 and DUNVIEW.C F0115:5321-5331:
+             * C08 has neither side nor rear graphics. Direction alone
+             * must leave every rendered pixel unchanged for the Rive.
+             * The Pain Rat's grounded shadow gives a small side delta. */
+            int direction_failed = types[type] == 8
+                ? (changes[1] != 0 || changes[2] != 0)
+                : (changes[1] < (types[type] == 4 ? 20u : 100u) || changes[2] < 100);
+            if (changes[0] < 100 || direction_failed ||
                 ((types[type] == 2 || types[type] == 26)
                     ? changes[3] != 0 : changes[3] < 100)) {
                 fprintf(stderr, "Shared creature %u pose deltas: %zu/%zu/%zu/%zu\n",

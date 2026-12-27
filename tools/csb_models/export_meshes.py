@@ -27,7 +27,7 @@ MODELS = {
 }
 
 
-def export_model(name, height, colors, directory, bob):
+def export_model(name, height, colors, directory, bob, *, max_faces=1024):
     source_name = name.removesuffix("_attack")
     source = pathlib.Path(__file__).parent / (source_name + ".pipe")
     obj = directory / (name + ".obj")
@@ -58,7 +58,7 @@ def export_model(name, height, colors, directory, bob):
             for i in range(1, len(indices) - 1, 2):
                 faces.append((indices[0], indices[i], indices[i + 1],
                               indices[min(i + 2, len(indices) - 1)], part))
-    if len(vertices) > 65535 or len(faces) > 1024:
+    if len(vertices) > 65535 or len(faces) > max_faces:
         raise ValueError("Model exceeds the runtime mesh budget")
     # The raised blades must not shrink the body in the attack pose.
     reference_height = 1.80 if source_name == "animated_armour" else max(v[2] for v in vertices)
