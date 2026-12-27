@@ -73763,9 +73763,12 @@ static int m11_draw_dm1_center_door_material_receipt(
          * C727. F0118/F0121 mirror their right frame likewise. The right
          * frame is the final frame blit; panel flip remains independent. */
         int frameFlip = nativePc34 && i == receipt->frameCount - 1;
+        /* Keep the same jambs while a quarter-closed G248 grate
+         * hits a centred occupant. Later panel and creature writes
+         * remove only the frame tags they cover. */
         int openFrame = nativePc34 && s_m11_dm1_modern_static_ownership.owner == state &&
             receipt->depthIndex == 0 &&
-            receipt->doorState == 0 && i < receipt->frameCount;
+            (receipt->doorState == 0 || receipt->doorState == 1) && i < receipt->frameCount;
         if (!m11_draw_dm1_zone_blit_tracked(
                 state, framebuffer, fbW, fbH, &blit, 10,
                 i >= receipt->frameCount ? receipt->panelFlipMask :
@@ -77947,7 +77950,15 @@ static int m11_draw_dm1_f0115_explosions_for_square(
     spec = dm1_viewport_3d_get_explosion_occlusion_spec_for_square(
         (DM1_ViewSquareIndex)viewportSquares[square]);
     if (!spec || spec->d0c_pattern_zone || spec->g2034_row < 0) return 0;
-    for (int y = 0; y < M11_VIEWPORT_H; ++y) {
+    /* PC34 F0115:5915-6137 blits keyed four-bit explosion sprites.
+     * An unused index records the holes without mistaking an opaque
+     * write of the existing colour for a transparent texel. Keep the
+     * actual blitter, including its palette changes and clipping. */
+    const int trackWriters = m11_dm1_modern_general_static_capture(state) &&
+        s_m11_dm1_modern_static_ownership.owner == state;
+    if (trackWriters) {
+        memset(viewport, 0xff, sizeof(viewport));
+    } else for (int y = 0; y < M11_VIEWPORT_H; ++y) {
         memcpy(viewport + y * M11_VIEWPORT_W,
                framebuffer + (M11_VIEWPORT_Y + y) * framebufferWidth +
                    M11_VIEWPORT_X, M11_VIEWPORT_W);
@@ -77984,6 +77995,16 @@ static int m11_draw_dm1_f0115_explosions_for_square(
     }
     if (rendered > 0) {
         for (int y = 0; y < M11_VIEWPORT_H; ++y) {
+            if (trackWriters) {
+                for (int x = 0; x < M11_VIEWPORT_W; ++x) {
+                    unsigned char pixel = viewport[y * M11_VIEWPORT_W + x];
+                    if (pixel == 0xffu) continue;
+                    framebuffer[(M11_VIEWPORT_Y + y) * framebufferWidth +
+                                M11_VIEWPORT_X + x] = pixel;
+                    m11_dm1_modern_static_object_pixel(state, x, y);
+                }
+                continue;
+            }
             memcpy(framebuffer + (M11_VIEWPORT_Y + y) * framebufferWidth +
                        M11_VIEWPORT_X,
                    viewport + y * M11_VIEWPORT_W, M11_VIEWPORT_W);
@@ -94141,6 +94162,41 @@ typedef struct M11_Dm1F0128DispatchContext {
     int d0SideThingFieldStepCount;
 } M11_Dm1F0128DispatchContext;
 
+/* ReDMCSB DUNVIEW.C F0124:7875,7907-7910,7937 runs F0115 after
+ * the panel even while it moves. F0115:5244-5247 defers a single
+ * centred creature to this second pass. The closed lane still blocks
+ * the squares behind it. Only replay this occupant, never that lane. */
+static void m11_dm1_draw_quarter_door_occupant(const M11_Dm1F0128DispatchContext *dispatch)
+{
+    const M11_GameViewState *state = dispatch->state;
+    const M11_ViewportCell *cell = &dispatch->cells[0][1];
+    const M11_ViewRect *rect = &dispatch->frames[1];
+    DM1_CreatureDrawPlacement placement;
+    unsigned cells;
+    if (!cell->valid || cell->elementType != DUNGEON_ELEMENT_DOOR ||
+        cell->doorState != 1 || !cell->hasDoorThing || !cell->doorVertical ||
+        cell->creatureGroupCount != 1 || cell->creatureCountsPerGroup[0] != 1 ||
+        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_floor_layout_active(state) ||
+        !state->world.things || !state->world.things->groups ||
+        state->world.creatureAICount < 0 ||
+        state->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY) return;
+    unsigned short thing = cell->creatureGroupThings[0];
+    int group = THING_GET_INDEX(thing);
+    if (THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
+        group >= state->world.things->groupCount ||
+        !state->world.things->groups[group].health[0] ||
+        !dm1_v1_dungeon_get_group_cells_f0145_pc34(state->world.things,
+            state->world.creatureAI, state->world.creatureAICount,
+            state->world.partyMapIndex, state->world.party.mapIndex, group, &cells) ||
+        cells != 0xffu ||
+        !dm1_creature_center_draw_placement(cell->creatureTypes[0], 0,
+            rect->x, rect->y, rect->w, rect->h, 1, 0, 1, 0, &placement)) return;
+    (void)m11_draw_creature_sprite_source_anchored(state, dispatch->framebuffer,
+        dispatch->framebufferWidth, dispatch->framebufferHeight, &placement,
+        cell->creatureTypes[0], cell->creatureDirections[0], thing,
+        state->world.party.mapIndex, cell->mapX, cell->mapY, 0);
+}
+
 enum {
     M11_DM1_F0128_EXECUTE_ADMISSION_ONLY = 0,
     M11_DM1_F0128_EXECUTE_D0_BEFORE_THINGS,
@@ -94531,6 +94587,9 @@ static void m11_dm1_f0128_execute_source_step(
                         &dispatch->frames[squareDepth + 1],
                         &dispatch->cells[squareDepth][1], squareDepth,
                         step->cellOrderWord);
+                } else if (!squareDepth && step->op == DM1_V1_F0128_STEP_F0115_DOOR_PASS2 &&
+                           step->cellOrderWord == DM1_V1_F0128_ORDER_DOORPASS2_FRONTLEFT_FRONTRIGHT) {
+                    m11_dm1_draw_quarter_door_occupant(dispatch);
                 }
             } else if (relSide == -1 || relSide == 1) {
                 m11_draw_dm1_side_contents_at_depth(
@@ -108696,6 +108755,32 @@ int M11_GameView_CopyDm1ModernFieldBackground(
     return any!=0;
 }
 
+static int m11_dm1_copy_progressive_frame_tags(uint8_t *pixels)
+{
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        pixels[i]=tag>=16u && tag<M11_DM1_FIELD_UNDERLAY?tag:0;
+    }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    M11_Dm1CreatureHostPresentationReceipt draw={0};
+    int x,y;
+    if(!pixels || capacity<224u*136u ||
+       (M11_GameView_GetDm1ModernFrontGrate(state,&x,&y)&7)!=1 ||
+       !m11_dm1_progressive_creature_page_current(state) ||
+       M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount() ||
+       M11_GameView_GetDm1ProjectileDrawCount())return 0;
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+    if(!draw.valid || draw.sourceMapIndex!=state->world.party.mapIndex ||
+       draw.sourceMapX!=x || draw.sourceMapY!=y || draw.depthIndex ||
+       draw.creatureType!=10 || draw.creatureOrdinal || draw.graphicsId!=613)return 0;
+    return m11_dm1_copy_progressive_frame_tags(pixels);
+}
+
 int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
 {
@@ -108706,11 +108791,7 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
        !m11_dm1_modern_general_static_capture(state) ||
        !m11_dm1_modern_static_page_current(state) ||
        s_m11_dm1_progressive_item_invalid)return 0;
-    for(size_t i=0;i<224u*136u;i++){
-        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
-        pixels[i]=tag>=16u && tag<M11_DM1_FIELD_UNDERLAY?tag:0;
-    }
-    return 1;
+    return m11_dm1_copy_progressive_frame_tags(pixels);
 }
 
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(

@@ -154,7 +154,7 @@ The reducer leaves a closed 3,300-triangle globe. The importer rotates
 the sculpt to +Z, softens the sharp scales and fits a convex cornea.
 The [PC34 reference](greatstone_graphics_reference.md) identifies only a
 front (G594) and attack (G595). Both show an asymmetric crown of ten small
-eyes, cream and gold highlights, a turquoise hide and a central slit.
+eyes, cream and gold highlights, a turquoise hide and a central eye.
 The depth and rear are interpretations of those views and the Tripo study.
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/03-wizard-eye.pipe`
@@ -163,6 +163,12 @@ pupils and a glint. The pupils look sideways with the gait. G595 draws
 the crown inward, rounds the central pupil and changes its gray iris to
 red. The native table includes attack deltas for position and normal.
 The original seven-stalk Bob study is retained as a fallback.
+
+G595 mixes brown (5) with red (8) around the round black pupil.
+Rows 36–41 show brown beside the pupil and more red farther out.
+The Modern blend follows the elliptical radius of the cornea in
+rest coordinates. The width of this inner ring is inferred. The
+pupil and white reflection remain separate Bob parts.
 
 G594 and G595 have 360 and 347 gold samples (11) respectively. The
 renderers place gold along the raised sides of the Bob stalks and on

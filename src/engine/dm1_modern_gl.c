@@ -532,7 +532,12 @@ static const char fragment_shader[]=
  "   dy=texture(meshDetailMap,q+stepUv.yx).a-texture(meshDetailMap,q-stepUv.yx).a;\n"
  "  }else if(vTint< -9.5){\n"
  "   float a=vUv.x*6.28318530718;\n"
- "   float ridge=a*63.0+1.9*sin(a*9.0+vUv.y*13.0)+0.6*sin(a*22.0-vUv.y*24.0);\n"
+ "   float warp=sin(a*9.0+vUv.y*13.0);\n"
+ "   float ridge=a*63.0+1.9*warp+0.6*sin(a*22.0-vUv.y*24.0);\n"
+ "   float x=vUv.x*34.0+0.22*warp,y=vUv.y*8.0+0.5*floor(x);\n"
+ "   float seed=(5.0*floor(x)+7.0*floor(y)+0.125)/17.0;\n"
+ "   x=fract(x)-0.5;y=fract(y)-0.5;\n"
+ "   if(fract(seed)<0.32)fleck=max(0.0,1.0-13.0*x*x-7.0*y*y)*clamp(5.0-10.0*abs(vUv.y-0.54),0.0,1.0);\n"
  "   dx=0.32*cos(ridge);dy=0.0;\n"
  "   surfaceVariation=0.26*sin(ridge)+0.14*sin(2.0*ridge+vUv.y*5.0);\n"
  "  }else{\n"
@@ -603,7 +608,7 @@ static const char fragment_shader[]=
  "   float variation=(tree||streaks)?surfaceVariation:texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
  "   float detailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
  "   float gain=detailGain*variation;base*=1.0+gain;\n"
- "   if(fleck>0.0)base=mix(base,vec3(0,0.70,0.70),detailGain*fleck);\n"
+ "   if(fleck>0.0)base=mix(base,vTint< -9.5?vec3(0.11):vec3(0,0.70,0.70),detailGain*fleck);\n"
  "   rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
  " else if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
  "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
@@ -1652,6 +1657,11 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
+ if(scene->sourceDoor[z][x].present && !panelMaterial &&
+    dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z)){
+  DQ(0,0.13f,0.87f,-0.43f,0.34f,1.0f,0.0f);
+  return 1;
+ }
  if(panelMaterial){
   int start=list->count;
   if(!door_preview_slices(list,scene,x,z,axis,sign,panelMaterial))return 0;
@@ -2252,7 +2262,8 @@ static int build_vertices(const Dm1ModernScene *scene,
    if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
    if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
    if(scene->sourceClass[z][x]==2)bottom=-1.25f;
-   if(scene->sourceClass[z][x]==3)bottom=-0.36f;
+   if(scene->sourceClass[z][x]==3 &&
+      !dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z))bottom=-0.36f;
    if(!quad(list,V(floorId,left,bottom,front,0,1,0),
       V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
       V(floorId,right,bottom,front,0,1,0)))return 0;

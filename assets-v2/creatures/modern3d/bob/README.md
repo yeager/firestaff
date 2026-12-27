@@ -71,6 +71,11 @@ highlights inside them. Their radius nearly doubles on attack and
 their placement on the curved cap is inferred. The bark and collar
 use separate materials.
 
+G603 and G604 retain 38 and 41 grey pixels (12) respectively.
+Most lie along the trunk. Both renderers stagger short marks in the
+resting bark coordinates and fade them toward the root tips and
+collar. Their positions around the trunk are inferred.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)
@@ -96,6 +101,13 @@ black for the eye and nose openings. Their rough, black material keeps
 reflections from looking like eyes. Bob's `dark_socket` starts with
 30 jaw vertices at index 629, followed by two 25-point orbits and a
 17-point nose. Recheck that order when reducing the study again.
+
+G619 rows 56 and 59 and G621 rows 57 and 58 show three grey
+pixels (palette 2) below each white kneecap, counting from row zero.
+The material follows the two rounded ends of each thigh bone at
+indices 1741–1772 and 1855–1884. The gradient towards dark grey
+(palette 12) on their undersides approximates contact shadow.
+The separate kneecaps retain the original bone material.
 
 ## Couatl G623–G626
 
@@ -132,11 +144,23 @@ Both palms rise from the cuffs and the fingers spread as the arcs
 emerge from inside the robe. Keep the two 42-point eyes first so only
 they change from blue to white during the cast.
 
+G627 uses dark brown (3) for the fold below the hood and lighter
+brown (5) for the cloth. G630 changes these to ochre (5) and red
+(8). The 40-point sash at offset 1615 carries the central fold.
+The seven trailing pleats at offset 1272 use a softer version of
+the same shading. The contrast is inferred from the source frames
+before distance shading. At D1 on map 8, G629 uses one brown.
+
 The game changes the robe from brown to red and the hands to yellow.
-Bob’s studio view uses the resting palette. The arcs and folds simplify
-the source art, the smile shares the hand finish, and motion between
-poses is inferred. Bob verified 55 closed components in the 2,805-vertex,
-5,398-triangle mesh at rest, strike and both gait extremes.
+The runtime keeps the smile grey like the seven pixels at index 12
+in G627 and G630. Keep the 40 smile vertices at offset 270 and the
+two 30-vertex inner trails at offset 2697. The red streaks (8) in
+G630 follow the first three rings of each inner trail. Their length
+is inferred. Bob’s studio view uses the resting palette and shares
+the hand finish with the smile. The arcs and folds simplify the source
+art, and motion between poses is inferred. Bob verified 55 closed
+components in the 2,805-vertex, 5,398-triangle mesh at rest, strike
+and both gait extremes.
 
 The Modern renderers wrap the same weave used by robe items around
 the Vexirk's hood, sleeves and robe. Resting coordinates keep the
@@ -162,6 +186,12 @@ and magenta hide follow the study's palette. Bob verifies 49 closed
 components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
 coil and motion between the four views are inferred. Some inner teeth
 are concealed by the outer row at game scale.
+
+G631–G634 show warm bands (9) along the folds and a red tip (8).
+The map 3 D1 front and strike views draw both with brown (5). The
+renderer gives the raised ring after each crease a warm upper edge,
+keeping the belly dark. Keep the 32 tail vertices immediately after
+the hide. The exact tint and width of each band are inferred.
 
 ## Trolin G635–G638
 
@@ -242,7 +272,13 @@ Keep the cuirass, fauld and armet first in that order. Their 436, 141
 and 278 vertices carry the study's eight flutes in the lighting.
 Slopes follow the study's radial amplitudes of 0.012, 0.021 and
 0.029. The blends between sections and polish marks are inferred.
-The crest, visor, slots, limbs and both swords retain their finishes.
+The crest, visor, slots, arms and both swords retain their finishes.
+
+G645 shows dark grey (12) and brown (3 and 5) behind the leg plates.
+Keep the leg assemblies at offsets 2286 and 2635 after the swords.
+The renderer removes the resting stride shear and measures depth from
+the study’s hip, knee and ankle guides to place the backing. The brown
+fastenings and their widths are inferred from the rear view.
 
 ## Materializer G647–G650
 
@@ -278,6 +314,13 @@ and spacing are inferred. One travels one wavelength per animation
 cycle and the other travels two. Their slopes turn the highlights
 without moving the surface. The white spray retains its own finish.
 
+G651 and G652 retain 61 and 113 white pixels (15) in the map 10
+front views. The renderer follows the final ring of each of the
+twelve crests and five jets before the nine larger drops. Keep
+these groups at offsets 649, 1513 and 1813. The glint on each
+drop fades as its surface turns downward. Highlight sizes are
+inferred from the two source frames.
+
 ## Oitu G653–G656
 
 [21-oitu.pipe](21-oitu.pipe) revises the existing DM1 study. All four
@@ -296,6 +339,13 @@ in the 2,710-vertex, 5,176-triangle runtime mesh at rest, at both gait
 extremes and on contact. The front and rear projections compensate for
 the depth of the nearer knee and foot. Some spines overlap in profile.
 
+G653 and G656 have white points (15) along the claws. The last ring
+of each five-ring hook and four-ring fang carries this finish. Keep
+the hooks at offset 1900, the fangs at 1980 and the needle at 2158.
+G656 adds seven yellow pixels (11) over the eyes and a grey needle
+tip (12 and 1). The renderer places yellow on the four upper spines
+starting at offset 998. The highlight sizes and timing are inferred.
+
 ## Demon G657–G660
 
 [22-demon.pipe](22-demon.pipe) revises the existing DM1 Bob study.
@@ -312,6 +362,19 @@ These fine lines are inferred. Keep both 42-point biceps starting
 at vertex 1,349 and the two arm tubes immediately after them.
 Each tube has 19 rings of nine vertices. Its texture wraps once
 around each ring and follows the curl through the strike.
+
+G659 marks the spine in red (8). Map 12 at D1 maps those 164
+red pixels, including the shoulder edges, to palette entry 5. Modern
+uses the brighter source red along the raised spine and brown in
+the adjoining folds. Bob's mantle has four eight-point rings starting
+at vertex 284. The first point on each ring traces the crest.
+The gradient and its width are inferred.
+
+G657 and G660 retain white (15) at the tips of the four toes.
+Keep the three eight-point rings of each toe together from offset
+2115. The renderer shades their roots cobalt and the last ring ivory.
+G660 adds two white pixels inside the open mouth. The two fangs at
+offset 1072 brighten as the jaw opens. The timing is inferred.
 
 The unmirrored G658 profile faces screen right. Its two derived images
 G909 and G908 retain this orientation. Both Modern presenters check the

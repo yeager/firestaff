@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef DM1_CREATURE_RENDER_GL
 #include "dm1_modern_gl.h"
@@ -440,6 +441,26 @@ static int wizard_gold(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G595 has a dark round pupil, a warm inner ring and a red iris. */
+static int wizard_iris(const float *pixels, const uint16_t *ids)
+{
+    unsigned black=0,brown=0,red=0;
+    for (int y=155; y<=223; ++y)
+        for (int x=W/2-34; x<=W/2+34; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            int dx=x-W/2, dy=y-189, r2=dx*dx+dy*dy;
+            if (ids[i]!=6) continue;
+            if (r2<13*13 && c[0]+c[1]+c[2]<0.04f) ++black;
+            if (r2>=18*18 && r2<26*26 && c[1]>0.98f*c[2] &&
+                c[0]>1.45f*c[1] && c[0]<2.4f*c[1]) ++brown;
+            if (r2>=28*28 && r2<34*34 && c[0]>3.0f*c[1]) ++red;
+        }
+    if (black>=400 && brown>=70 && red>=700) return 1;
+    fprintf(stderr,"Wizard Eye pupil=%u brown=%u red=%u\n",black,brown,red);
+    return 0;
+}
+
 /* G605. Count breaks between nearby planes within the stones.
  * The depth cutoff excludes silhouettes and most overlapping layers. */
 static int rockpile_planes(const float *normals, const float *z, const uint16_t *ids)
@@ -468,22 +489,36 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 }
 
 /* G627 has blue eyes in the center of the face. The two blue
- * arcs outside the hood and the white eyes appear only on G630. */
+ * arcs with red streaks and the white eyes appear only on G630.
+ * The smile stays grey below the nose in both views. */
 static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
 {
     unsigned eyes=0,arcs[2]={0},red=0;
+    unsigned trails[2]={0},smile=0,fold=0;
+    int mouthY = strike ? 123 : 110;
     for (int i=0;i<N;i++) {
         if (ids[i]!=6) continue;
         int x=i%W-W/2;
         const float *c=pixels+3*i;
         if (c[0]>0.04f && c[0]>c[1]*9 && c[0]>c[2]*9) red++;
+        if ((x < -45 || x > 45) && i/W < 100 &&
+            c[0]>0.7f && c[1]<0.2f && c[2]<0.2f) trails[x>0]++;
+        /* G627 has a dark central fold. It turns ochre in G630. */
+        if (x>=-6 && x<6 && i/W>=150 && i/W<208 &&
+            (strike ? c[0]>1.3f*c[1] && c[0]<3*c[1] && c[1]>1.1f*c[2] :
+                      c[0]<0.016f)) fold++;
+        if (x>=-8 && x<8 && i/W>=mouthY && i/W<mouthY+5 &&
+            c[2]>0.021f && c[0]>0.012f && c[0]<0.055f && c[2]>0.82f*c[0]) smile++;
         if (i>=N/2 || c[2]<0.7f) continue;
         if (x>=-20 && x<=20 && ((c[0]>0.6f)==strike)) eyes++;
         if ((x< -32 || x>32) && c[0]<0.2f) arcs[x>0]++;
     }
     int ok = strike ? arcs[0]>50 && arcs[1]>50 && red>1000 :
                       arcs[0]==0 && arcs[1]==0 && red<50;
-    if (eyes>=6 && ok) return 1;
+    if (eyes>=6 && ok && smile>=12 && fold>=120 &&
+        (strike ? trails[0]>35 && trails[1]>35 : !trails[0] && !trails[1])) return 1;
+    fprintf(stderr, "Vexirk central fold %u\n",fold);
+    fprintf(stderr, "Vexirk red trails %u/%u grey smile %u\n",trails[0],trails[1],smile);
     fprintf(stderr, "Vexirk strike=%d eyes=%u arcs=%u,%u red=%u\n",
             strike, eyes, arcs[0], arcs[1], red);
     return 0;
@@ -550,6 +585,124 @@ static int trolin_club(const float *pixels, const uint16_t *ids, int right)
     if (side[right] > 50 && !side[!right]) return 1;
     fprintf(stderr, "G636 club pixels left %u right %u, expected right=%d\n",
             side[0], side[1], right);
+    return 0;
+}
+
+/* G645 shows dark backing above both knees. The G643 front
+ * is bright steel in the same part of the frame. */
+static int armour_legs(const float *pixels, const uint16_t *ids, int rear)
+{
+    unsigned dark[2] = {0, 0};
+    for (int y=144; y<169; ++y)
+        for (int x=W/2-28; x<W/2+28; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            if (ids[i]==6 && c[0]+c[1]+c[2]<0.095f) ++dark[x>=W/2];
+        }
+    if (rear ? dark[0]>250 && dark[1]>250 : dark[0]+dark[1]<80) return 1;
+    fprintf(stderr, "Armour rear=%d dark thigh pixels %u/%u\n",rear,dark[0],dark[1]);
+    return 0;
+}
+
+/* The upper tail and the coil behind the lip both have warm
+ * ridges in G631 and G634. Stay above the brown sickle jaws. */
+static int worm_ridges(const float *pixels, const uint16_t *ids)
+{
+    unsigned tail=0, coil=0;
+    for (int i=W*105; i<W*195; ++i) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6 || c[0]<0.045f || c[0]<1.8f*c[1] ||
+            c[1]<0.21f*c[0] || c[1]<c[2]) continue;
+        if (i<W*155) ++tail;
+        else ++coil;
+    }
+    if (tail>=35 && coil>=150) return 1;
+    fprintf(stderr, "Worm warm ridges tail %u coil %u\n",tail,coil);
+    return 0;
+}
+
+/* G652 has white highlights at the tops of the jets and on the
+ * isolated droplets to either side. G651 keeps them near the pool. */
+static int water_spray(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned crest=0, drops[2]={0};
+    for (int i=0; i<W*130; ++i) {
+        const float *c=pixels+3*i;
+        const int x=i%W;
+        if (ids[i]!=6 || c[0]<0.045f || c[1]<0.045f || c[2]<0.045f ||
+            c[0]<0.5f*c[2] || c[1]<0.5f*c[2]) continue;
+        if (x<140 || x>=303) ++drops[x>=303];
+        else if (i<W*100) ++crest;
+    }
+    if (strike ? crest>=300 && drops[0]>=20 && drops[1]>=10 :
+                 !crest && !drops[0] && !drops[1]) return 1;
+    fprintf(stderr, "Water strike=%d crest %u drops %u/%u\n",
+            strike,crest,drops[0],drops[1]);
+    return 0;
+}
+
+/* G656 adds yellow points high above the dark claws, and a
+ * grey needle below them. The pale claw tips persist from G653. */
+static int oitu_points(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned claws[2]={0},barbs[2]={0},needle=0;
+    for (int i=0; i<N; ++i) {
+        if (ids[i]!=6) continue;
+        const float *c=pixels+3*i;
+        int x=i%W-W/2, y=i/W;
+        if (y<110 && c[1]>0.6f*c[0] && c[1]>3*c[2] && c[1]>0.012f)
+            ++barbs[x>=0];
+        if (c[0]>0.042f && c[1]>0.045f && c[2]>0.045f &&
+            c[0]<1.6f*c[2] && c[2]<2*c[0]) {
+            if (y>=130 && y<200 && (x<-20 || x>20)) ++claws[x>=0];
+            if (y>=193 && y<236 && x>=-5 && x<=5) ++needle;
+        }
+    }
+    if (claws[0]>=12 && claws[1]>=12 &&
+        (strike ? barbs[0]>=5 && barbs[1]>=5 && needle>=8 :
+                  !barbs[0] && !barbs[1] && !needle)) return 1;
+    fprintf(stderr, "Oitu strike=%d claws %u/%u barbs %u/%u needle %u\n",
+            strike,claws[0],claws[1],barbs[0],barbs[1],needle);
+    return 0;
+}
+
+/* G657 and G660 show pale claw tips on both feet. Only G660
+ * has a pair of white fangs against the dark mouth. */
+static int demon_ivory(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned toes[2] = {0, 0}, fangs[2] = {0, 0};
+    for (int i = 0; i < N; ++i) {
+        const float *c = pixels + 3*i;
+        int x = i%W-W/2, y = i/W;
+        if (ids[i]!=6 || c[0]<0.042f || c[1]<0.045f || c[2]<0.045f ||
+            c[0]>1.6f*c[2] || c[2]>2*c[0]) continue;
+        if (y>=210) ++toes[x>=0];
+        if (x>=-14 && x<14 && y>=(strike ? 20 : 40) && y<(strike ? 37 : 58)) ++fangs[x>=0];
+    }
+    if (toes[0]>=100 && toes[1]>=100 &&
+        (strike ? fangs[0]>=12 && fangs[1]>=12 : fangs[0]+fangs[1]<8)) return 1;
+    fprintf(stderr, "Demon strike=%d toes %u/%u fangs %u/%u\n",
+            strike,toes[0],toes[1],fangs[0],fangs[1]);
+    return 0;
+}
+
+/* G659 shows a narrow red line down the spine between brown shoulders. */
+static int demon_spine(const float *pixels, const uint16_t *ids)
+{
+    unsigned lines=0, sides=0;
+    for (int y=45; y<105; ++y) {
+        int crest=0;
+        for (int dx=-18; dx<=18; ++dx) {
+            unsigned i=y*W+W/2+dx;
+            const float *c=pixels+3*i;
+            if (ids[i]!=6 || c[0]<0.025f || c[0]<4*c[1] || c[0]<4*c[2]) continue;
+            if (abs(dx)<=5) crest=1;
+            if (abs(dx)>=11) ++sides;
+        }
+        lines+=crest;
+    }
+    if (lines>=42 && sides<=15) return 1;
+    fprintf(stderr,"Demon spine rows=%u lateral red pixels=%u\n",lines,sides);
     return 0;
 }
 
@@ -637,6 +790,23 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* G603 and G604 both have short grey streaks in the brown bark.
+ * Sample below the yellow collar and above the thin root tips. */
+static int screamer_bark(const float *pixels, const uint16_t *ids)
+{
+    unsigned grey=0;
+    for (int y=138; y<212; ++y)
+        for (int x=W/2-43; x<W/2+43; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            if (ids[i]==6 && c[0]>0.018f && c[1]>0.013f && c[2]>0.012f &&
+                c[0]<1.6f*c[2] && c[0]<2*c[1]) ++grey;
+        }
+    if (grey>=12) return 1;
+    fprintf(stderr, "Screamer grey bark pixels %u\n",grey);
+    return 0;
+}
+
 /* The upper 24 rows in G603/G604 contain 22 and 83 black pixels.
  * Compare only the crown above the yellow stalks in the D1 fixture. */
 static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
@@ -649,7 +819,7 @@ static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
 
 /* Sample each orbit separately. The G622 strike lowers the skull
  * and tips the right socket down relative to the left one. */
-static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike)
+static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
 {
     static const int centers[2][2][2] = {
         {{217,50},{233,49}}, {{226,68},{242,72}}
@@ -665,6 +835,28 @@ static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike
             }
         if (dark<15) {
             fprintf(stderr,"Skeleton strike=%d socket=%d dark=%u\n",strike,eye,dark);
+            return 0;
+        }
+    }
+    /* The seam moves with each knee. Its white cap remains visible. */
+    static const int knees[2][2][2] = {
+        {{206,182},{245,183}}, {{203,187},{250,186}}
+    };
+    for (int leg=0; leg<2; ++leg) {
+        const int *center=knees[strike][leg];
+        unsigned seam=0, cap=0;
+        for (int y=center[1]-5; y<=center[1]+5; ++y)
+            for (int x=center[0]-5; x<=center[0]+5; ++x) {
+                unsigned i=y*W+x;
+                const float *c=pixels+3*i;
+                if (ids[i]!=6) continue;
+                float light=c[0]+c[1]+c[2];
+                if (light<0.10f) ++seam;
+                if (light>0.65f) ++cap;
+            }
+        if (seam<10 || cap<3) {
+            fprintf(stderr,"Skeleton strike=%d leg=%d seam=%u cap=%u\n",
+                    strike,leg,seam,cap);
             return 0;
         }
     }
@@ -879,8 +1071,10 @@ int main(void)
         }
         if (type == 3 && (view == 0 || view == 3)) {
             if (!wizard_gold(hdr,material)) return 1;
+            if (view == 3 && !wizard_iris(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!wizard_gold(gpuHdr,gpuMaterial)) return 1;
+            if (view == 3 && !wizard_iris(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 4 && view == 2) {
@@ -901,10 +1095,28 @@ int main(void)
             if (!ruster_legs(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
+        if (type == 22 && view == 2) {
+            if (!demon_spine(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!demon_spine(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 22 && (view == 0 || view == 3)) {
+            if (!demon_ivory(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!demon_ivory(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
+        }
         if (type == 24 && view == 3) {
             if (!dragon_tongue(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!dragon_tongue(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 18 && (view == 0 || view == 2)) {
+            if (!armour_legs(hdr,material,view == 2)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!armour_legs(gpuHdr,gpuMaterial,view == 2)) return 1;
 #endif
         }
         if (type == 18 && view == 3) {
@@ -920,7 +1132,12 @@ int main(void)
             unsigned span = creature_span(material);
             if (span < 230 || span > 340) return 1;
         }
-        /* G626 opens the jaw and exposes the broad red tongue. */
+        if (type == 6 && (view == 0 || view == 3)) {
+            if (!screamer_bark(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!screamer_bark(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
         if (type == 6 && view == 0) {
             idleSpots=screamer_spots(hdr,material);
 #ifdef DM1_CREATURE_RENDER_GL
@@ -940,11 +1157,12 @@ int main(void)
 #endif
         }
         if (type == 12 && (view == 0 || view == 3)) {
-            if (!skeleton_sockets(hdr,material,view == 3)) return 1;
+            if (!skeleton_bones(hdr,material,view == 3)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-            if (!skeleton_sockets(gpuHdr,gpuMaterial,view == 3)) return 1;
+            if (!skeleton_bones(gpuHdr,gpuMaterial,view == 3)) return 1;
 #endif
         }
+        /* G626 opens the jaw and exposes the broad red tongue. */
         if (type == 13 && (view == 0 || view == 3)) {
             unsigned red = red_pixels(hdr, material);
             if (view == 3 && !couatl_strike(hdr, material)) return 1;
@@ -958,7 +1176,23 @@ int main(void)
             if (view == 0 ? red > 140 : red < 180) return 1;
 #endif
         }
+        if (type == 15 && (view == 0 || view == 3)) {
+            if (!worm_ridges(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!worm_ridges(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 20 && (view == 0 || view == 3)) {
+            if (!water_spray(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!water_spray(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
+        }
         if (type == 21 && (view == 0 || view == 3)) {
+            if (!oitu_points(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!oitu_points(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
             /* The extended needle is the only low central silhouette.
              * The claws and all six legs stay outside this strip. */
             unsigned needle = 0;

@@ -35,10 +35,26 @@
 - Continue DM2 resurrection after consuming bones and support revival clouds
   on actuator tiles. Correct cloud timer catch-up and bones identification.
   DOS save and startup fixtures cover these paths.
+- The first Mummy remains visible when you close the grate on it in
+  PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate
+  and shows the original cloud when the Mummy dies.
+
+- The first Mummy now stays in 3D when you sidestep either way and
+  turn to face it in Modern DM1. Distant doors and stairs no longer
+  leave a dark block or a small gap in the floor behind it.
+
+- Modern DM1 now shows both Screamers in 3D as you approach the
+  westward corridor on map 1. The wall ornament beside them keeps
+  its original colours.
+
+- Keep the three Mummies on map 1 in separate rows when they turn.
+  Modern DM1 now preserves the blue floor marking beside them and
+  removes the dark outlines left by their original sprites.
 
 - Render the four Screamers in the map 1 corridor in two rows in
   Modern DM1. An inscription on a hidden wall face no longer forces
-  the group back to sprites.
+  the group back to sprites. The Screamers stay in 3D when they
+  move to either side, with the nearer wall hiding their roots.
 
 - Show the approaching Ghost in 3D between the two map 7 teleporters
   in Modern DM1 while preserving the original shimmer on both sides.
@@ -79,6 +95,9 @@
 
 - Restore the dark bands around the Pain Rat’s curled tail in Modern DM1.
 
+- Show the brown inner ring of the Wizard Eye’s red iris when it
+  attacks in Modern DM1.
+
 - Restore the gold highlights along the Wizard Eye’s stalks and scales
   in Modern DM1.
 
@@ -106,11 +125,40 @@
 - Show the small opening in the Mummy’s face wraps and darken it as
   the Mummy raises its arms in Modern DM1.
 
+- Show the grey seams under the Skeleton’s white kneecaps as it
+  steps and strikes in Modern DM1.
+
 - Remove the brown highlights inside the Skeleton’s empty eye sockets
   and nose in Modern DM1.
 
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
+
+- Restore the short grey streaks on the Screamer’s bark in Modern DM1.
+
+- Restore the warm ridges and bright tail tip on the Magenta Worm
+  in Modern DM1.
+
+- Show white highlights on the Water Elemental’s rising jets and
+  airborne droplets in Modern DM1.
+
+- Restore the Oitu’s pale claw tips and the yellow barbs and grey
+  needle visible when it strikes in Modern DM1.
+
+- Show the dark backing and brown fastenings behind Animated Armour’s
+  leg plates in Modern DM1.
+
+- Restore the red stripe along the Demon’s spine in rear and side
+  views in Modern DM1.
+
+- Restore the Demon’s pale claw tips and the fangs visible when it
+  attacks in Modern DM1.
+
+- Show the dark central fold of the Vexirk’s robe and its change to
+  ochre during casting in Modern DM1.
+
+- Keep the Vexirk’s smile grey and show red streaks inside its blue
+  spell arcs in Modern DM1.
 
 - Restore the yellow bands on all six Giant Wasp legs in Modern DM1.
 

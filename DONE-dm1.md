@@ -1,8 +1,36 @@
+## Closing the first grate
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
+verified the centred Mummy during all five impacts, the visible grate
+bars and the indexed death cloud. After polling the queued torch
+release, V1 and V2.2 matched on all 51 dungeon frames, party poses,
+door states, Mummy health values and master RNG seeds on ticks 412–462.
+
+## Sidestepping the first Mummy
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
+verified both turns, the raised-arm attack in OpenGL, the original
+G542 weapon pixels and the floor behind the Mummy.
+
+## Two Screamers beside a wall ornament
+
+[PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)
+verified the approach to group 160 through three distances, including
+the original G268 pixels beside the pair.
+
+## Three Mummies and the floor marking
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
+verified both approaches to group 6, the mirrored side views, the
+turn and every surviving floor mark in both Modern presenters.
+
 ## Four Screamers in the map 1 corridor
 
 [CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
 verified both rows of group 153 at three distances and fallback
 when the wall text faces the party or the group loses a subcell.
+[Side movement](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
+verified five lateral views and four source pixels hidden by a nearer wall.
 
 ## Ghost between separate teleporter fields
 
@@ -110,6 +138,14 @@ three separate bands on the visible outer curl. The previous renderer
 showed none. Bob reproduced the 306 articulated additions to the
 imported body.
 
+## Modern Wizard Eye attack iris
+
+A controlled facing and attack cue on map 5 at (1,7) north gave
+G594 and G595 for group `0x10a3`. Both renderers kept the PC34
+ownership masks and changed only the iris area during the attack.
+Five ordinary views remained byte-identical on each backend. Bob
+reproduced 1,134 added vertices and 581 packed motion records.
+
 ## Modern Wizard Eye highlights
 
 Five PC34 map 5 views kept their ownership masks on CPU and OpenGL
@@ -187,6 +223,14 @@ views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
 
+## Modern Skeleton knees
+
+G619 and G621 show grey seams below the white kneecaps. Bob's
+paired femoral condyles now carry this shading through the strike.
+CPU and OpenGL map 9 checks retained the native ownership masks at
+group 0x107e with controlled facing and attack cues, and at four
+unmodified viewpoints. The shield and falchion are unchanged.
+
 ## Modern Skeleton sockets
 
 In an original-media probe on map 9 at (3,12) north, controlling
@@ -202,6 +246,70 @@ mesh. A controlled map 1 view of group `0x1004` from (31,10) north
 used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
+
+## Modern Screamer bark streaks
+
+Short grey streaks follow the trunk and roots in both G603 and G604.
+Ten map 1 views and controlled front and attack views at (31,10)
+facing north retained the original ownership masks on CPU and OpenGL.
+
+## Modern Magenta Worm ridges
+
+Warm bands follow the raised edges of the coil and the curled tail.
+CPU and OpenGL kept the original ownership masks in map 3 front and
+profile views and a controlled strike at (16,20) facing south. One
+worm attacked while the other held its resting pose.
+
+## Modern Water Elemental spray
+
+Pale tips follow the crests and jets, and the larger airborne drops
+catch light at the top. Three map 10 views and controlled pool and
+strike views at (7,27) facing south retained the original ownership
+masks on CPU and OpenGL.
+
+## Modern Oitu claws and needle
+
+Both Modern renderers show pale claw tips in G653 and G656, with
+yellow barbs and a grey needle during the strike. Thirteen map 11
+views and controlled front and strike views at (24,19) facing north
+retained the original ownership masks on CPU and OpenGL.
+
+## Modern Animated Armour leg plates
+
+The rear of the thigh plates now shows dark backing and brown trim
+from PC34 G645. Six map 11 views and controlled front and strike views
+at (9,24) facing north kept the original ownership masks on CPU and
+OpenGL. Both swords retain their geometry and finish.
+
+## Modern Demon spine
+
+Bob reproduced all 2,787 vertices at rest and in the strike.
+CPU and OpenGL map 12 checks preserved all five native ownership
+masks, including the 3,145 pixels of G659 at (19,1) north. G658 and
+G659 showed the ridge. The controlled G657 and G660 captures at
+(13,16) south stayed byte-identical on each backend.
+
+## Modern Demon claws and fangs
+
+The four claws have pale tips in G657 and G660. Both fangs brighten as
+the jaw opens. Five map 12 views and a controlled comparison of the
+front and attack poses at (13,16) facing south retained the original
+ownership masks on CPU and OpenGL.
+
+## Modern Vexirk robe folds
+
+Bob reproduced all 2,805 vertices at rest and during casting.
+CPU and OpenGL map 8 checks kept the G628 and G629 ownership masks.
+Controlled facing and attack cues for group `0x103b` at (23,26)
+north retained all 1,088 G627 pixels and 1,471 G630 pixels in the
+source masks. The central fold changes from dark brown to ochre.
+
+## Modern Vexirk smile and spell arcs
+
+The smile stays grey as the Vexirk casts. Red streaks appear inside
+the two blue arcs. CPU and OpenGL retained the original ownership masks
+in two map 8 profile and rear views and a controlled front and cast
+comparison at (23,26) facing north.
 
 ## Modern Giant Wasp leg markings
 

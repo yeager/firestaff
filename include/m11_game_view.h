@@ -3890,6 +3890,10 @@ int M11_GameView_CopyDm1ModernFieldBackground(
  * transparent holes and later unrelated draws. */
 int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* The same frame tags for a quarter-closed G248 grate over an
+ * authenticated D1C Mummy. The panel retains its own F0111 writers. */
+int M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* Current intact F0038 inventory draw in PC34 source box order.
  * Champion slots occupy 8..37 and open chest contents 38..45. */
 int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,

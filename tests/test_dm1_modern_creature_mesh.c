@@ -534,6 +534,8 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     CHECK(p->material!=3);
     CHECK(dm1_modern_fluted_plate(t,i)==(i<855));
+    CHECK(dm1_modern_armour_leg(t,i)==(i>=2286));
+    if(i>=2286)CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
     if(i<855){
      CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
      CHECK(p->u>=0&&p->u<=1&&p->v>1.0f);

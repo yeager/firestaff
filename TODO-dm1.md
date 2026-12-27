@@ -49,8 +49,15 @@ Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-tra
 at moving ornament edges and in encounters beyond the first Mummy.
 Check overlapping fields and a multi-member group inside a field.
 [Four Screamers](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
-cover a full group in the centre lane without a teleporter. Verify
-partially occupied groups and lateral views separately.
+cover a full group in the centre lane without a teleporter.
+[Side views](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
+cover three recorded draws in both lanes. Verify a D1R view with actual
+indexed creature draws.
+[Three Mummies](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
+cover a partially occupied centre formation and F0108 floor markings.
+[Two Screamers](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)
+cover a centre pair beside G268. Check lateral pairs, other creature
+types and attack poses separately.
 [Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
 cover one moving Ghost with a fully visible silhouette. Verify views
 where the fields or a foreground wall obstruct the actor.
@@ -68,7 +75,13 @@ is the only verified case for projecting soles directly onto G78.
 At the [first grate](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting)
 the foreground averages 18 after burnout against 13 in PC34. Review
 the remaining brightness difference across more maps and moving lights.
-Check partial grates with moving creatures and compare shadowing.
+[Sidestepping the first Mummy](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
+covers both turns and a melee hit beside G542. Check other approach
+directions and near stair edges. G542 still uses the original weapon pixels.
+[Closing the grate](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
+covers one centred Mummy in D1C. Check multi-member groups, side doors,
+other door states and more C15 effects. The separate D0C pattern pass
+still needs its own ownership check.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

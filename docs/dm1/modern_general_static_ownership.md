@@ -623,3 +623,262 @@ difference between CPU and OpenGL was 0.44 levels across the viewport.
 This test covers the four-member centre formation at a hidden wall
 inscription. The nearby portal at (26,29) lies behind the camera.
 No field or other group overlaps the four Screamers here.
+
+### Screamers moving to either side
+
+The same full group can move into a side lane, or the party can
+strafe beside it. Group 153 still occupies four cells. The host
+F0115 side plan records three draws in the views below.
+`dm1_creature_side_draw_plan` caps the number of placements at three.
+`dm1_viewport_3d_c3200_creature_side_zone_point` selects the original
+anchors from the side rows of ReDMCSB DUNVIEW.C G0224, lines 1836–1848.
+Modern accepts only matching current draws with all four F0145
+cells occupied. It never fills an absent placement. This verifies
+the host's indexed projection without claiming retail DOS parity.
+
+Start each trial with a fresh game and a controlled camera at map 1
+(x,29,W). Use the native timeline and commands below. Draw each tick
+in the first two trials. In the last trial draw ticks 1–11 and then
+13, 17 and every fourth tick through 133.
+
+| Starting x | Input | Recorded transition |
+| --- | --- | --- |
+| 21 | Back up at ticks 9 and 17 | The group moves from D1C to D1L on tick 2, then recedes to D2L and D3L |
+| 22 | Strafe left on tick 1 and right on tick 9 | D2R behind the wall, then D2C |
+| 23 | Idle | D3C at tick 121, D3R at ticks 125 and 133 |
+
+| View | Graphic | Draw 1 | Draw 2 | Draw 3 | Later wall covers |
+| --- | --- | ---: | ---: | ---: | ---: |
+| D1L | G603 | 2014 | 1279 | 2014 | 0 |
+| D2L | G799 | 864 | 521 | 864 | 0 |
+| D3L | G798 | 380 | 179 | 380 | 0 |
+| D2R | G799 | 860 | 703 | 864 | 4 |
+| D3R | G798 | 380 | 363 | 380 | 0 |
+
+The CPU and OpenGL checks rebuild the original frontmost writer at
+each pixel, then apply later F0104/F0105 wall writes. The wall masks
+the entire mesh, including leaves outside the original silhouette.
+The D2R wall covers four opaque samples from the first draw. A separate
+game-presenter replay with the independent creature wall diagnostic
+confirmed those four samples at ticks 1 and 2. OpenGL resets history
+on the lane change and reuses the three D3R poses on tick 133.
+
+With diagnostics disabled the game presenter matched the previous
+indexed frame, palette, owner page and projected writer order at
+14 samples. Centre views also matched the previous rendered viewport.
+The largest mean absolute RGB difference between CPU and OpenGL
+was 0.36 levels. The extra samples include a forward step from
+(22,29,W) on tick 1 followed by a backward step on tick 9.
+
+The nearby D1R strafe produced no F0115 draws in the measured view.
+There is no D1R mesh claim. The partially occupied group case and
+multiple members behind a teleporter remain open.
+
+### Three Mummies and the floor marking
+
+Two controlled starts on map 1 face Mummy group 6 at (27,20).
+Start a fresh PC34 game at (24,20,E) or (30,20,W). Draw the initial
+view, step forward at ticks 1 and 7, and use ordinary idle ticks
+otherwise. Draw every tick through tick 13. The game advances the
+group, with no edits to its position, direction or health.
+
+| Direction | Tick | Graphic | F0115 visible pixels | F0108 floor pixels |
+| --- | --- | --- | ---: | ---: |
+| East | 0 | G820 | 800 | 40 |
+| East | 1 | G821 | 1665 | 62 |
+| East | 7 and 13 | G613 | 4518 | 211 |
+| West | 0 | Mirrored G820 | 796 | 27 |
+| West | 1 | Mirrored G821 | 1669 | 58 |
+| West | 7 and 13 | G615 | 4186 | 232 |
+
+ReDMCSB DUNVIEW.C F0115 lines 5307–5330 and 5613–5620 describe
+the view selection and C3200 placement. The PC34 host expands
+this group into three copies of the selected graphic. At tick 7,
+the stored group direction is west and the packed ACTIVE value
+is 3. Reading that value as three independent directions turned the
+last two models north, even though all three indexed draws show the
+front or the back. Both Modern presenters now use the group direction
+only when it reproduces the selected bitmap and mirror. The side
+views retain the existing profile orientation rule.
+
+F0145 returns packed cells 27, three distinct occupied cells. The
+first two C3200 anchors share the rear row. The third is nearer.
+Projecting at the quarter-cell centres separates their bodies while
+retaining the source rectangles. The check requires three living
+members, the planned F0128 schedule, matching C3200 positions,
+the actual F0115 writer at every opaque pixel and a room owner at
+every other pixel. It rejects a changed floor mark. F0128 has no D5
+wall pass, so a remote wall sensor or weapon in that row can no
+longer block the verified progressive scene.
+
+The full presenter now restores the captured room underneath all
+three cutouts before calculating the surface lighting. This removes
+the old dark outline beside the narrower side models. Both presenters
+preserve each final blue and black F0108 mark at its indexed colour.
+The original-media regression exercises the game presenter and the
+progressive renderer independently, verifying all 16 output samples
+per mark. The OpenGL callback checks the three model depths, facing
+and complete room coverage. These are native host comparisons from
+controlled starting positions. They do not prove a campaign route
+or a retail DOS replay.
+
+Across the eight game-presenter samples, the indexed image, palette,
+source owner page and projected writer order were byte-identical to
+the baseline at 380708ea854. The largest mean absolute RGB difference
+between CPU and OpenGL was 0.46 levels. This check covers the
+three-member group in the centre lane without a teleporter. It does
+not extend to attack images, other group sizes or field intersections.
+
+### Two Screamers beside a wall ornament
+
+Start a fresh PC34 game with a controlled camera at (19,16,W) on
+map 1. Draw tick 0 and step forward on ticks 1 and 7. Use native
+idle updates otherwise and draw through tick 13. Group 160 stays
+at (16,16). The test leaves creature and sensor updates to the game.
+
+| Tick | Range | Graphic | F0115 pixels per member | G268 pixels |
+| --- | --- | --- | ---: | ---: |
+| 0 | D3C | G798 | 380 | 0 |
+| 1 | D2C | G799 | 864 | 97 |
+| 7 and 13 | D1C | G603 | 2014 | 191 |
+
+ReDMCSB DUNVIEW.C F0128 lines 8466–8542 place the wall Things
+at (15,13) outside the drawing passes along this route. The portal
+at (13,16) never reaches F0113. DUNGEON.C F0172 line 2573 maps the
+text at (14,16) to the back face when it reaches D3C. The check
+requires an empty F0107 inscription list for this case. The corridor
+sensor at (14,14) has ornament ordinal zero and no F0108 marks survive.
+
+The progressive presenter verifies two live members, distinct F0145
+cells and the two rear C3200 anchors. The meshes use the same rear
+quarter-cell offset as a full group. Every pixel must belong to a
+room surface, a matching F0115 write or the recorded F0107 wall
+ornament. The latter keeps its indexed EPX output. The original-media
+test checks all 16 output samples per ornament pixel and verifies that
+a changed ornament pixel or duplicate cells prevent mesh admission.
+
+The indexed frames, palette, owner pages and projected writer order
+matched the baseline at e847cfab401 in both renderers. The largest
+mean absolute CPU versus OpenGL RGB difference in the four viewport
+captures was 0.39 levels. This is a controlled native approach to a
+centre pair. It does not show a group inside a field or establish a
+campaign route.
+
+### Sidestepping the first Mummy
+
+Follow the [native Chani route](modern_source_local_light.md#native-route)
+to (6,0,E) on map 1. Leave the torch equipped. Turn south, wait
+until tick 411 and click the grate button at (167,81). Sidestep
+left on tick 458 and turn right on tick 464 to face west. Repeat
+from the entrance with the opposite inputs to face east. The test
+uses movement commands, logical pointer clicks and idle ticks only.
+It presents the native PC34 frame at 1280×800.
+
+| Tick | Mummy graphic | F0115 creature pixels | West G542 pixels | East G542 pixels |
+| --- | --- | ---: | ---: | ---: |
+| 464 | G614 profile | 1635 | 155 | 280 |
+| 480 | G613 front | 1880 | 163 | 275 |
+| 487 | G613 front | 1880 | 163 | 275 |
+| 499 | G613 front, active attack | 1880 | 163 | 275 |
+
+Group 169 leaves the grate for the weapon square at (6,0).
+G614 is mirrored in the west view. The Mummy turns before its
+attack at tick 483. Its next attack at tick 498 takes Chani from
+47 to 29 HP. The indexed graphic remains
+G613. The arm motion comes from the existing 3D animation driven by
+the active attack bit. Both renderers preserve all 16 output samples
+for every surviving native weapon pixel. The OpenGL callback also
+checks facing, pose continuity and the attack bit.
+
+ReDMCSB DUNVIEW.C F0128 lines 8466–8482 dispatch F0115 alone at
+D4L, D4R and D4C. The empty stairs at (3,1) therefore have no stair
+or object pixels in the west view from (7,0). The progressive scene
+can now admit one creature when the scheduled D4 stair has no Thing
+list. The CPU and OpenGL renderers keep the F0098 floor level beyond
+D3 in smooth source views. Raising the distant tread left a triangular
+gap with 253 blue background samples in the OpenGL profile capture.
+
+The closed door at (1,0) lies at D6C, beyond the last panel pass.
+Both renderers now keep its recessed depth and let the recorded
+surface select the material. The mean red value in the west profile
+at viewport x=101–104, y=73–79 rose from 39 with the mesh alone on
+OpenGL to 109. CPU measured 108. Explicit panel previews and views
+without a smooth source luminance page retain their previous rules.
+
+Across eight paired captures the indexed image, palette, owner page
+and projected writer order matched the baseline at 41f3282d1d8.
+The largest mean absolute RGB difference between CPU and OpenGL was
+1.78 levels. The east CPU frames also matched the baseline output
+byte for byte. This verifies native host input and rendering with
+the installed PC34 media. G542 remains an indexed weapon and this
+route does not cover a party on a nearer stair.
+
+### Closing the grate on the first Mummy
+
+Use the [native Chani route](modern_source_local_light.md#native-route)
+to reach (6,0,E) on map 1. Keep the torch equipped, turn south, then
+click (167,81) at ticks 411 and 448. The first click opens the grate.
+The second closes it on the Mummy at (6,1). The test draws each tick,
+using the original PC34 data and native movement, pointer and idle
+commands. The party and monster start from the original entrance game.
+The door state and Mummy HP agree in V1 and V2.2. The pixel counts
+come from the Modern ownership capture.
+
+| Tick | D1C state | Mummy HP | F0115 creature pixels | F0111 panel pixels |
+| --- | --- | ---: | ---: | ---: |
+| 414 | Quarter closed, unoccupied | 20 | 0 | 1015 |
+| 446 | Open, occupied | 20 | 1880 | 0 |
+| 449, 452, 455, 458, 461 | Quarter closed, occupied | 20, 15, 11, 7, 2 | 1880 | 957 |
+| 462 | Open, death cloud | 0 | 0 | 0 |
+
+ReDMCSB DUNVIEW.C F0124 lines 7875, 7907–7910 and 7937 put a second
+F0115 pass after F0111. F0115 lines 5244–5247 defer a single centred
+creature to that second pass. The host previously skipped the creature
+in a partly closed lane. It now draws the occupant at the
+C3200 anchor in the scheduled 0x0349 pass for a quarter-closed D1C
+vertical door, a single live Mummy and F0145 cells 0xff. The squares
+behind it remain blocked. The change applies to the PC34 indexed draw.
+It leaves the native door movement and damage sequence alone.
+
+The independent V1 and V2.2 replays compared all indexed frames
+from ticks 447 to 464 against f4878d0942d within each mode. The only
+differences were 1774 pixels inside G613 on each occupied quarter
+closure. Its other 106 opaque samples wrote the same colour. All
+five Modern hits kept the same 1880 G613 writes as tick 446.
+The silhouette covered 58 G248 pixels from the unoccupied panel.
+Modern uses the captured frame and button beside it, with the original
+EPX output at every surviving bar. The solid door used for gameplay
+does not obscure the floor or cut through the Mummy in this view.
+
+F0115 lines 5915–6137 also draw keyed C15 explosions. The Modern
+ownership capture uses an unused index in the temporary viewport to
+distinguish transparent holes from opaque writes, even when the colour
+matches the background. The native blitter still selects the graphic,
+colour replacement, scale and clipping. At tick 462 the scheduled
+passes complete two material requests. CPU and OpenGL preserve all
+16 output samples for each of the 5244 final cloud pixels. This check
+covers the native indexed effect. It does not establish a volumetric
+replacement, the separate D0C pattern pass or other door encounters.
+
+An earlier test replay left a V1 mouse release queued after equipping
+the torch at (33,19) on tick 312. The next movement call consumed
+the release and the first idle call executed the turn. With five idle
+calls per movement, V1 entered map 1 on tick 336 and V2.2 on tick 337.
+Waiting until tick 411 to press the button concealed this offset.
+It changed the damage at tick 456 and whether the Mummy fled at tick 460.
+
+The test now polls pending source commands between input events, as
+the main loop does when idle. Both modes enter map 1 on tick 337 and
+finish the approach at (6,0,E) on tick 372. Removing only the poll
+after release from a diagnostic copy failed this checkpoint. With
+polling, both modes matched on tick, master RNG seed, pose, party size
+and Mummy HP across 558 input, idle and draw records through tick 480.
+No runtime gameplay code changed.
+
+The regression starts each mode from the original entrance and compares
+the full 224 × 136 indexed viewport before presentation on every tick
+from 412 through 462. It also checks the party pose, master RNG seed,
+door square and Mummy HP. Both CPU and OpenGL runs matched on all 51
+ticks. Both replays had 7 HP at tick 456 and the death cloud at tick
+462. This covers one input schedule and excludes the mode-specific HUD.
+It does not establish equivalence for all timings or a retail DOS replay.

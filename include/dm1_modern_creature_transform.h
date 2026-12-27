@@ -349,6 +349,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.0f;
         mat.roughness = 1.0f;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
+        !p->sourceItemMesh && point->material == 0 &&
+        ((index >= 1741 && index < 1773) || (index >= 1855 && index < 1885))) {
+        /* G619 and G621 show grey seams under the white kneecaps.
+         * Shade the paired femoral condyles of each Bob thigh from
+         * palette grey 2 to 12 underneath. Leave both patellae white. */
+        float grey = 0.287f - 0.220f*fmaxf(0.0f,-point->ny);
+        mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 13 &&
         !p->sourceItemMesh) {
         /* G623-G626 show alternating dark scales over gold belly plates.
@@ -398,25 +407,63 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 14 &&
-        !p->sourceItemMesh && point->material == 3 && index < 84 &&
-        p->creatureAttack >= 0.5f) {
-        /* Only the two 42-point eyes flash white. The arcs stay blue. */
-        for (int c = 0; c < 3; c++) {
-            mat.baseColor[c] = 1.0f;
-            mat.emissive[c] = 0.74f;
+        !p->sourceItemMesh) {
+        int cast = p->creatureAttack >= 0.5f;
+        if (index >= 270 && index < 310) {
+            /* The seven grey smile pixels (12) in G627 and G630
+             * keep their color when the nose and hands turn yellow. */
+            for (int c = 0; c < 3; c++) mat.baseColor[c] = 0.18f;
+        } else if (point->material == 0 && index >= 1272 && index < 1655) {
+            /* The central fold changes from dark brown (3) in G627
+             * to ochre (5) against the red cloth in G630. Follow
+             * Bob's seven trailing pleats and the 40-point sash. */
+            float shade = index < 1615 ? 0.62f : 1.0f;
+            const float fold[] = {cast ? 0.287f : 0.153f, cast ? 0.067f : 0.018f, 0.0f};
+            for (int c = 0; c < 3; c++)
+                mat.baseColor[c] += shade*(fold[c]-mat.baseColor[c]);
+        } else if (cast && index < 84) {
+            /* Only the two 42-point eyes flash white. */
+            for (int c = 0; c < 3; c++) {
+                mat.baseColor[c] = 1.0f;
+                mat.emissive[c] = 0.74f;
+            }
+        } else if (cast && index >= 2697 && index < 2757 &&
+                   (index-2697)%30 < 18) {
+            /* Red (8) inside the two blue G630 arcs. Follow the
+             * first three six-point rings of each inner trail. */
+            mat.baseColor[0] = mat.emissive[0] = 1.0f;
+            mat.baseColor[1] = mat.emissive[1] = 0.012f;
+            mat.baseColor[2] = mat.emissive[2] = 0.008f;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&
         !p->sourceItemMesh && point->material == 0 && index < DM1_MODERN_WORM_HIDE_VERTICES) {
-        /* Carry the study's dark seam and rose leading edge
+        /* Carry the study's dark seam and raised edge
          * with each ring as the coil moves. The belly shades to russet. */
         static const float fold[] = {0.38f, 1.18f, 1.0f, 0.79f};
-        float gain = fold[(index/DM1_MODERN_WORM_RING)%4u];
+        unsigned ring = (index/DM1_MODERN_WORM_RING)%4u;
+        float gain = fold[ring];
         float belly = fmaxf(0.0f, -point->ny);
         belly *= belly;
         mat.baseColor[0] *= gain;
         mat.baseColor[1] *= gain * (1.0f + 1.2f*belly);
         mat.baseColor[2] *= gain * (1.0f - 0.86f*belly);
+        /* The warm lines (9) in G631–634 follow the raised edges
+         * of the folds. Map 3 D1 draws them and the tail (8) in
+         * brown (5). Keep the recessed ring and belly dark. */
+        if (ring == 1) {
+            float edge = fminf(1.0f, fmaxf(0.0f, 0.08f+1.14f*point->ny));
+            mat.baseColor[0] += edge*(0.78f-mat.baseColor[0]);
+            mat.baseColor[1] += edge*(0.26f-mat.baseColor[1]);
+            mat.baseColor[2] += edge*(0.015f-mat.baseColor[2]);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&
+        !p->sourceItemMesh && index >= DM1_MODERN_WORM_HIDE_VERTICES &&
+        index < DM1_MODERN_WORM_HIDE_VERTICES+32u) {
+        mat.baseColor[0] = 0.86f;
+        mat.baseColor[1] = 0.14f;
+        mat.baseColor[2] = 0.01f;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 16 &&
         !p->sourceItemMesh) {
@@ -476,6 +523,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] += gold*(0.84f-mat.baseColor[1]);
         }
     }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        dm1_modern_armour_leg(p->sourceCreatureType,index) &&
+        point->u < -0.024f && point->v > 0.18f && point->v < 1.08f) {
+        /* G645 shows grey backing (12) between brown fastenings
+         * (3 and 5) behind each knee and above the ankle. */
+        float h = point->v;
+        int strap = (h > 0.74f && point->u > -0.082f) ||
+                    (h > 0.51f && h < 0.58f) || h < 0.26f;
+        if (strap || h > 0.61f) {
+            mat.baseColor[0] = strap ? 0.155f : 0.067f;
+            mat.baseColor[1] = strap ? 0.055f : 0.067f;
+            mat.baseColor[2] = strap ? 0.016f : 0.067f;
+            mat.metallic = 0.0f;
+            mat.roughness = 0.81f;
+        }
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
         !p->sourceItemMesh && point->material == 3) {
         /* G647–650 put cyan (4) above deep blue (14), with a small
@@ -501,6 +564,21 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[c] += blend*(materials[2].baseColor[c] - mat.baseColor[c]);
         mat.roughness -= 0.07f*wave;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 20 &&
+        !p->sourceItemMesh && index >= 649 && index < 2191) {
+        /* White (15) breaks through the G651 ripples and the G652
+         * jets and droplets. Bob exports twelve 8x9 crests, five
+         * 6x10 jets and nine 42-point drops before the spray. */
+        enum { JETS = 649+12*8*9, DROPS = JETS+5*6*10 };
+        if (index >= DROPS) {
+            /* Ease the glint as the drops stretch during the strike. */
+            float glint = fminf(1.0f, fmaxf(0.0f, 4.0f*(point->ny-0.31f)));
+            for (int c = 0; c < 3; c++)
+                mat.baseColor[c] += glint*(materials[3].baseColor[c]-mat.baseColor[c]);
+        } else if (index < JETS ? (index-649)%72 >= 63 : (index-JETS)%60 >= 50) {
+            mat = materials[3];
+        }
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 21 &&
         !p->sourceItemMesh && point->material == 0) {
         /* ReDMCSB DUNVIEW.C G0219:1648 and VIDEODRV.C G8175:819-832.
@@ -511,6 +589,53 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] *= 0.38f + 0.62f*amber;
         mat.baseColor[1] *= 0.06f + 0.94f*amber;
         mat.roughness += 0.08f*grain;
+        if (index >= 998 && index < 1094 && (index-998)%24 >= 16) {
+            /* Yellow (11) appears on the upper barbs only during G656. */
+            float flash = p->creatureAttack*p->creatureAttack;
+            mat.baseColor[0] += flash*(1.0f-mat.baseColor[0]);
+            mat.baseColor[1] += flash*(0.91f-mat.baseColor[1]);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 21 &&
+        !p->sourceItemMesh && point->material == 2) {
+        /* G653 and G656 put pale points on the paired claws. Bob
+         * uses five rings per hook and four per inner fang. */
+        int hook = index >= 1900 && index < 1980 && (index-1900)%40 >= 32;
+        int fang = index >= 1980 && index < 2044 && (index-1980)%32 >= 24;
+        if (hook || fang) {
+            mat = materials[3];
+        } else if (index >= 2158 && index < 2182) {
+            /* The extended G656 needle ends in grey (12 and 1). */
+            float grey = index >= 2174 ? 0.19f : 0.067f;
+            for (int c = 0; c < 3; c++)
+                mat.baseColor[c] += p->creatureAttack*(grey-mat.baseColor[c]);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 22 &&
+        !p->sourceItemMesh && point->material == 0 && index >= 284 && index < 316) {
+        /* G659 traces the spine in red (8, mapped to 5 at D1).
+         * Point zero of each eight-point mantle ring is the crest.
+         * Darken the adjoining folds as in the G658 profile. */
+        int crest = (index-284)%8 == 0;
+        mat.baseColor[0] = crest ? 0.88f : 0.15f;
+        mat.baseColor[1] = crest ? 0.062f : 0.018f;
+        mat.baseColor[2] = crest ? 0.003f : 0.006f;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 22 &&
+        !p->sourceItemMesh && point->material == 2) {
+        /* G657 and G660 mark the four toe tips white (15). Bob
+         * uses three eight-point rings per toe. Only the open
+         * mouth in G660 shows the two white fangs. */
+        float ivory = 0.0f;
+        if (index >= 2115 && index < 2211) {
+            unsigned ring = (index-2115)%24/8;
+            if (ring == 2) ivory = 1.0f;
+            else mat = materials[1];
+        } else if (index >= 1072 && index < 1104) {
+            ivory = fminf(1.0f, fmaxf(0.0f, 2.0f*p->creatureAttack-1.0f));
+        }
+        for (int c = 0; c < 3; c++)
+            mat.baseColor[c] += ivory*(0.91f-mat.baseColor[c]);
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 23 &&
         !p->sourceItemMesh && point->material == 3) {
@@ -706,12 +831,18 @@ static inline void dm1_creature_surface_color(
         color[2]+=(0.022f-color[2])*gold;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
-        p->creatureAttack >= 0.5f && rest->material == 0 && rest->z > 0.3f) {
+        !p->sourceItemMesh && p->creatureAttack >= 0.5f &&
+        rest->material == 0 && rest->z > 0.3f) {
         float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.264f;
-        float mix = fminf(1.0f, fmaxf(0.0f, (0.85f - x*x - y*y) * 4.0f));
-        color[0] += mix * (0.65f + 0.3f * color[0] - color[0]);
-        color[1] *= 1.0f - 0.96f * mix;
-        color[2] *= 1.0f - 0.98f * mix;
+        float radius2 = x*x + y*y;
+        float mix = fminf(1.0f, fmaxf(0.0f, (0.85f - radius2) * 4.0f));
+        /* G595 interleaves red (8) and brown (5) around the
+         * round pupil. Keep the warm inner ring on the Tripo
+         * cornea, behind Bob's pupil and white reflection. */
+        float brown = fminf(1.0f, fmaxf(0.0f, (0.47f-radius2)*3.2f));
+        color[0] += mix * (1.0f - 0.68f*brown - color[0]);
+        color[1] += mix * (0.067f*brown - color[1]);
+        color[2] *= 1.0f - mix;
     }
 }
 
