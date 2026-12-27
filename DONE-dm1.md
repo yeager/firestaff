@@ -1,3 +1,13 @@
+## OpenGL invalid motion rejection
+
+The GPU now rejects invalid previous projections before motion blur in
+both quality modes. CPU blur and GL scene tests passed, including finite
+motion readback and valid moving sprites. The PC34 progressive test passed
+on 164 frames. In a separate controlled check of the map 2 four-mummy
+scene at 896×544, forcing the previous camera to face the opposite way
+changed 1,020,177 color channels by more than one level with blur enabled
+before the fix and zero afterward. Normal game camera cuts reset history.
+
 ## Modern Screamer roots and foliage
 
 The revised Bob Screamer has forked roots, a branching ochre collar and

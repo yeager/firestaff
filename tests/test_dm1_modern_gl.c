@@ -55,6 +55,35 @@ int main(void){
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
+  /* No shutter segment exists for geometry behind the previous camera.
+   * The same rejection applies to offscreen motion larger than a frame. */
+  Dm1ModernCamera turn=camera;
+  uint8_t sharp[N*4],blurred[N*4];
+  for(int mode=0;mode<3;mode++){
+   turn.previousYawRadians=mode?0.0f:3.14159265f;
+   turn.previousZ=mode==2?5000.0f:mode==1?15.0f:camera.z;
+   assert(dm1_modern_gl_render(&backend,&scene,&turn,&frame));
+   assert(dm1_modern_gl_present_effects_rgba8(&backend,sharp,W*4,1,0,100,0));
+   int invalid=0,nonfinite=0;
+   for(i=0;i<N;i++){
+    float vx=frame.velocityXy[i*2],vy=frame.velocityXy[i*2+1];
+    if(!isfinite(vx)||!isfinite(vy))nonfinite++;
+    if(fabsf(vx)>W||fabsf(vy)>H)invalid++;
+   }
+   for(int quality=0;quality<=1;quality++){
+    dm1_modern_gl_set_motion_blur_quality(&backend,quality);
+    assert(dm1_modern_gl_present_effects_rgba8(&backend,blurred,W*4,1,0,100,0.8f));
+    int changed=0;
+    for(i=0;i<N*4;i++)changed+=abs((int)sharp[i]-blurred[i])>1;
+    fprintf(stderr,"Mode %d quality %d invalid=%d nonfinite=%d changes=%d\n",
+            mode,quality,invalid,nonfinite,changed);
+    assert(invalid==N && !nonfinite && !changed);
+   }
+  }
+  dm1_modern_gl_set_motion_blur_quality(&backend,0);
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   uint16_t ids[N];
   uint8_t full[N*4],partial[N*4];
   Dm1ModernFrame mask={W,H,NULL,NULL,NULL,NULL,ids};

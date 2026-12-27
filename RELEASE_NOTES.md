@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
+
 - Shape Modern DM1 Screamer roots, stalks and foliage after PC34.
 
 - Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.

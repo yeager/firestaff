@@ -580,10 +580,13 @@ static const char fragment_shader[]=
  "  if(count>0.0)hdrColor.rgb=sum/count;}\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
- " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
- " 0.5+vPreviousPosition.y*aspect/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ /* Match previous_pixel's near-plane policy. Keep invalid history
+  * outside the viewport with a finite RG16F value, even on a half turn. */
+ " if(prevF<=0.01){motionVelocity=vec2(65504.0);return;}\n"
+ " vec2 prevPixel=vec2(0.5+prevR/(2.0*prevF*tanHalf),\n"
+ " 0.5+vPreviousPosition.y*aspect/(2.0*prevF*tanHalf))*viewportSize;\n"
  " prevPixel+=previousJitter;\n"
- " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
+ " motionVelocity=clamp(gl_FragCoord.xy-prevPixel,-65504.0,65504.0); }\n";
 
 static const char *present_vertex_shader=
  "#version 330 core\n"
@@ -671,7 +674,11 @@ static const char *present_fragment_shader=
  "  }\n"
  " }\n"
  " if(motionBlurStrength>0.0){\n"
- "  vec2 velocity=clamp((texelFetch(velocityMap,p,0).rg-motionJitter)*motionBlurStrength,-8.0,8.0);\n"
+ /* As on the CPU, reject an invalid reprojection before clamping a
+  * legitimate shutter segment. Temporal resolve still sees the sentinel. */
+ "  vec2 raw=texelFetch(velocityMap,p,0).rg-motionJitter;\n"
+ "  vec2 velocity=all(lessThanEqual(abs(raw),vec2(size)))?\n"
+ "      clamp(raw*motionBlurStrength,-8.0,8.0):vec2(0);\n"
  "  uint surface=texelFetch(materialMap,p,0).r;\n"
  "  float centerDepth=texelFetch(depthMap,p,0).r;\n"
  "  centerDepth=3.2/(64.0-centerDepth*63.95);\n"

@@ -146,6 +146,13 @@ sharp. CPU callers set the jitter delta in `Dm1ModernPostFx`. The OpenGL
 renderer derives it from the camera used for the rendered frame. Modern
 presentation uses five weighted subpixel taps with depth and material
 rejection. The legacy three-tap mode remains available to other callers.
+Both backends skip blur if the previous point was behind the camera or
+within 0.01 world units of its projection plane, or if either jitter-corrected
+motion component exceeds the corresponding viewport dimension. OpenGL
+stores an offscreen vector in the finite RG16F range so temporal resolve
+also discards invalid history. Discrete game camera cuts already reset the
+previous camera independently.
+
 The 3 × 3 temporal neighborhood clamp now scans RGB together once per pixel.
 On a bounded 448 × 272 synthetic frame, 30 resolves measured 86.4 ms before
 and 72.5 ms after on the local CPU; the final HDR byte hash was identical.
