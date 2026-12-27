@@ -1054,6 +1054,7 @@ done:
 }
 #endif
 
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 /* Change only the decoded in-memory tile, using the same low three state
  * bits as dm2_runtime_set_target_door_state. Restore the original tile even
  * when a frame or GPU check fails. */
@@ -1116,6 +1117,7 @@ restore:
     view->dm2State.party_dir = sd;
     return ok;
 }
+#endif
 
 static int dos_new_game_v2_same_frame_door_material_check(
     M11_GameViewState *view, int sample_gpu)
