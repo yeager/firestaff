@@ -5775,6 +5775,14 @@ private RAM image. A requested face call must be handled by the supplied
 callback. Rejection leaves the original RAM unchanged. The callback must
 confine its effects to the staged image.
 
+Renderer context initialization also copies the depth accumulators and
+the two sets of pool pointers into the face-work records at
+`06096924` and `06096954`, following `06089A42..06089A78`.
+The SH-2 replay checks both records. A TRV2 diagnostic using the retail
+title graph processed all 22 nodes with this initialization. The diagnostic
+still uses a provisional renderer context and does not establish title
+pixel parity or the original depth-pass ordering.
+
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal
 node in these replays. The test additionally sets the callback fields for

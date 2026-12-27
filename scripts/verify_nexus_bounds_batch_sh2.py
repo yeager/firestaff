@@ -122,6 +122,27 @@ class Traversal(ctypes.Structure):
 
 
 def verify_context_initialization(library, dm, ram):
+    from verify_nexus_title_render_context_sh2 import ContextMachine
+    start, stop = 0x06089a42, 0x06089a7a
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Face-work initialization instructions differ")
+    initialize_work = library.nexus_v1_scene_context_initialize
+    initialize_work.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+    machine = ContextMachine(ram)
+    # The preceding context initializer resets the depth accumulators.
+    machine.write(0x060970c0, 4, 0x7fffffff)
+    machine.write(0x060970c4, 4, 0x80000000)
+    machine.r[7], machine.r[14] = 0x060970c0, 0x060970c4
+    machine.run(start, {stop})
+    expected = bytearray(ram)
+    for pc, addr, width, value in machine.stores:
+        expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+    native = ctypes.create_string_buffer(ram, len(ram))
+    if not initialize_work(native, len(ram), 1):
+        raise ValueError("Renderer context initialization failed")
+    for offset in (0x96924, 0x96954):
+        if native.raw[offset+12:offset+32] != expected[offset+12:offset+32]:
+            raise ValueError("Face-work initialization differs from SH-2")
     start, stop = 0x06089190, 0x060891ca
     if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
         raise ValueError("Bounds context instructions differ")

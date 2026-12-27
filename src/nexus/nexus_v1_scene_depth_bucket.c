@@ -289,6 +289,16 @@ int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
     context_store(context + 0x1c, UINT32_C(0x060970fc));
     context_store(context + 0x3c, ((uint32_t)ram[0x951ec] << 8) | ram[0x951ed]);
     context_store(context + 0x40, UINT32_C(0x06097070));
+    /* 06089A42..06089A78 initializes the direct and interrupt face
+     * work records from the live depth accumulators and pool pointers. */
+    for (size_t i = 0; i < 2; ++i) {
+        uint8_t *work = ram + (i ? 0x96954u : 0x96924u);
+        unsigned pool = i ? 0x951e0u : 0x951d4u;
+        context_store(work + 12, context_long(ram + 0x970c0));
+        context_store(work + 16, context_long(ram + 0x970c4));
+        for (size_t j = 0; j < 3; ++j)
+            context_store(work + 20 + 4*j, context_long(ram + pool + 4*j));
+    }
     return 1;
 }
 

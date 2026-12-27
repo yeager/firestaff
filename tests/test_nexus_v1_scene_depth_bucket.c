@@ -50,6 +50,20 @@ int main(void)
     {
         uint8_t *ram = calloc(1, 0x100000);
         assert(ram);
+        ram[0x951d4] = 6; ram[0x951d7] = 0x44;
+        ram[0x951e0] = 6; ram[0x951e3] = 0x88;
+        ram[0x96924] = 0x5a;
+        assert(nexus_v1_scene_context_initialize(ram, 0x100000, 1));
+        assert(ram[0x96924] == 0x5a);
+        assert(ram[0x96930] == 0x7f && ram[0x96931] == 0xff);
+        assert(ram[0x96934] == 0x80 && !ram[0x96935]);
+        assert(ram[0x96938] == 6 && ram[0x9693b] == 0x44);
+        assert(ram[0x96968] == 6 && ram[0x9696b] == 0x88);
+        free(ram);
+    }
+    {
+        uint8_t *ram = calloc(1, 0x100000);
+        assert(ram);
         ram[0x951be] = 2;
         ram[0x970d2] = 0x5a;
         assert(!nexus_v1_scene_depth_begin(ram, 0x100000, 0));

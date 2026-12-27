@@ -67,7 +67,7 @@ int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified
  * and execute the endpoint selection. The caller establishes the traversal
  * boundary at which these records have been populated. */
 int nexus_v1_scene_depth_store_node_endpoints(uint8_t *ram, size_t size, int verified);
-/* Reproduce the renderer context stores at 060899BC..06089A40.
+/* Reproduce the renderer context and face-work stores at 060899BC..06089A78.
  * The caller supplies live SH-2 working values in the RAM image.
  * Unwritten context fields are preserved. Failure leaves RAM unchanged. */
 int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified);
