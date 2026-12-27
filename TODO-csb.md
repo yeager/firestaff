@@ -1,3 +1,8 @@
+## CSB Modern Stone Club review
+
+Compare G543 in a natural encounter with Tsugaru, especially the head
+silhouette and the descending haft during flight.
+
 ## CSB F0225 projectile impacts
 
 Resolve F0266 projectile impacts during Chaos relocation, including source

@@ -1,0 +1,25 @@
+# CSB F31E/J G543. Native x, upper and lower outline rows, omitting
+# the black cast shadow. Depth and flake scars are sculpted in Z-up space.
+_profile = [(0,5,9),(1,4,10),(3,3,11),(5,1,11),(7,0,11),
+            (10,0,12),(12,1,12),(15,2,13),(18,3,13),(21,4,12),
+            (23,4,12),(26,5,13),(29,6,14),(32,8,14),(35,9,14),
+            (38,10,15),(41,10,15),(44,11,15),(47,12,16),(50,13,16),
+            (53,13,17),(56,14,18),(59,15,18),(61,16,17),(62,16.9,17.1)]
+# Stagger the facets and chip the shoulders without flattening the underside.
+def chip(i,x) = 1+0.055*sin(17*i+2*x)+0.032*cos(9*i-4*x)
+def section(x,a,b) = [(x-31,(18-a-b)/2+(b-a+0.6)*0.5*cos(t)*chip(i,x),
+    0.18+(b-a+0.6)*0.43*(1+sin(t))*chip(i,x))
+    for (i,t) in [(j,j*pi/12+0.08*sin(x)) for j in range(24)]]
+_core = loft([section(x,a,b) for (x,a,b) in _profile])
+stone = _core | mat("stone",color="#929292",roughness=0.84)
+# Shallow fracture planes follow the native pale patches on the crown.
+def flake(x,y,z,a,b,c,r) = icosphere(1,1) | scale(a,b,c) | rotate(0,0,r) | move(x,y,z)
+pale = join(flake(-24,2.4,9.3,3.8,2.3,1.8,35),
+            flake(-16,1.8,8.7,3.7,2.4,1.6,-21),
+            flake(-10,0.65,7,3.3,1.85,1.25,28),
+            flake(-3,-1.2,6.45,3.1,1.9,1.2,35),
+            flake(4,-3.3,4.4,3.1,1.25,0.95,-18),
+            flake(11,-4.6,4.35,2.5,1,0.83,6),
+            flake(19,-5.7,3,2.4,0.9,0.7,-12),
+            flake(25,-7,3.7,1.85,0.9,0.72,-16))
+    | mat("pale",color="#b6b6b6",roughness=0.76)

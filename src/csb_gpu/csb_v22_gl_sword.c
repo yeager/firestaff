@@ -220,42 +220,24 @@ int csb_v22_axe_build(float *vertices, size_t capacity, int *vertex_count)
     return n == COUNT;
 }
 
+/* ReDMCSB DUNGEON.C G0237:128 maps weapon 24 to aspect 44.
+ * DUNVIEW.C G0209:1468 and F0115:4925-4933 add 45 to DEFS.H M612:2391.
+ * F31E/J G543 has a broad left head and a descending stone haft. */
+#include "csb_v22_stone_club_mesh.inc"
+
 int csb_v22_stone_club_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 bitmap 543 is a 63x19 stone club. Its head is broad at the
-     * left and the handle slopes down toward the right. */
-    enum { RINGS = 12, SIDES = 10, COUNT = (RINGS-1)*SIDES*6 + 2*SIDES*3 };
-    static const float x[RINGS] = {-31,-29,-26,-22,-17,-11,-5,2,10,19,27,31};
-    static const float radius[RINGS] = {2.1f,5.3f,7.0f,7.2f,6.1f,5.0f,
-                                       4.1f,3.2f,2.7f,2.5f,2.2f,1.3f};
-    SwordPoint rings[RINGS][SIDES];
-    int n = 0;
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int r = 0; r < RINGS; ++r) for (int s = 0; s < SIDES; ++s) {
-        float a = 6.28318530718f * (s + (r%2 ? 0.18f : 0.0f))/SIDES;
-        float irregular = 1.0f + (r < 7 ? 0.11f : 0.035f) *
-            sinf((float)(r*13+s*7)*1.71f);
-        float rad = radius[r]*irregular;
-        float center_z = -2.0f + (x[r]+31.0f)*0.115f;
-        rings[r][s] = (SwordPoint){x[r],0.4f+radius[r]*0.72f+rad*0.68f*cosf(a),
-                                    center_z+rad*sinf(a)};
+    size_t faces = sizeof(stone_club_faces)/sizeof(stone_club_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            stone_club_points[stone_club_faces[i].a],
+            stone_club_points[stone_club_faces[i].b],
+            stone_club_points[stone_club_faces[i].c],
+            stone_club_faces[i].material);
     }
-    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
-        int j = (s+1)%SIDES;
-        int material = r < 6 ? ((r*3+s*5)%11 == 0 ? 1 : 0) : 2;
-        sword_quad(vertices+n*8,rings[r][s],rings[r][j],rings[r+1][j],
-                   rings[r+1][s],material);
-        n += 6;
-    }
-    for (int end = 0; end < 2; ++end) for (int s = 0; s < SIDES; ++s) {
-        int r = end ? RINGS-1 : 0, j = (s+1)%SIDES;
-        SwordPoint center = {x[r],0.4f+radius[r]*0.72f,-2.0f+(x[r]+31.0f)*0.115f};
-        sword_triangle(vertices+n*8,center,rings[r][end ? s : j],
-                       rings[r][end ? j : s],end ? 2 : 1);
-        n += 3;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    *vertex_count = (int)(faces*3u);
+    return 1;
 }
 
 int csb_v22_stone_club_textures(const uint8_t palette[16][3], uint8_t *color,

@@ -238,16 +238,27 @@ int main(void)
     assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
     assert(!csb_v22_stone_club_build(front, 1, &n));
-    assert(csb_v22_stone_club_build(front, capacity, &n) && n == 720);
+    assert(csb_v22_stone_club_build(front, capacity, &n) && n == 5508);
+    assert(!csb_v22_stone_club_build(front, (size_t)n*8u-1, &n));
+    unsigned stone_bands = 0;
+    float stone_head = 0, stone_grip = 0;
     float club_left = 0, club_right = 0, club_width = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        stone_bands |= 1u << (unsigned)(4*v[3]);
+        if (v[0] < -0.22f) stone_head = fmaxf(stone_head, v[1]);
+        if (v[0] > 0.26f) {
+            assert(v[2] > 0.04f);
+            stone_grip = fmaxf(stone_grip, v[1]);
+        }
         club_left = fminf(club_left, v[0]);
         club_right = fmaxf(club_right, v[0]);
         club_width = fmaxf(club_width, fabsf(v[2]));
     }
+    assert(stone_bands == 15 && stone_grip > 0 && stone_head > 2*stone_grip);
     assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
     assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
     assert(club_width > 0.07f && club_width < 0.12f);

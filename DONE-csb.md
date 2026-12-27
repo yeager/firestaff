@@ -1,3 +1,11 @@
+## CSB Modern Stone Club
+
+G543 uses a Bob-authored nine-part fractured stone head and haft, fitted
+to the F31 silhouette and material bands. The shared-item test checks
+bounds, normals and bands. F31E/J Modern GL tests passed with default and
+software rendering. These tests cover the item pipeline, including flight,
+but natural encounter appearance still needs visual review.
+
 ## CSB Modern side-track colour and emulator comparison
 
 G86 now receives a neutral stone bounce and restrained lighting chroma.
