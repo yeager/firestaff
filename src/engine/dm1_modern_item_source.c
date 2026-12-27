@@ -137,6 +137,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&sub==0u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=0||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=0))return 0;
+    /* DUNGEON.C G0237:254 and OBJECT.C F0033 select icon 137. */
+    if(type==THING_TYPE_JUNK&&sub==46u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=46||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=137))return 0;
     /* F0033 selects rope icon 136. Its raw subtype must agree with the
      * decoded Thing before replacing the G571 floor graphic. */
     if(type==THING_TYPE_JUNK&&sub==45u&&
@@ -182,6 +186,24 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->height=p->width*DM1_MODERN_KEY_HEIGHT_RATIO;
         p->y+=0.5f*p->height;
         p->previousY=p->y;
+        return;
+    }
+    /* G572 spans columns 2..11 of 16. Center on the visible paw
+     * and loop, compensating for the diagonal bounding circle. */
+    if(type==THING_TYPE_JUNK&&subtype==46u){
+        if(item->sourceZone!=2500||item->sourceZoneRow!=8||item->graphicsId!=572||
+           item->assetWidth!=16||item->assetHeight!=7){
+            p->sourceItemMesh=0;
+            return;
+        }
+        static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+        float pixel=p->width/16.0f,side=item->sourceMirrored?pixel:-pixel;
+        float scale=pixel*10.0f/9.199419f;
+        p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
+        p->width=12.255981f*scale;p->height=3.193044f*scale;
+        p->y-=0.5f*pixel;
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
         return;
     }
     /* G575 is the 23x14 boulder. Its Bob geometry sits on the floor. */

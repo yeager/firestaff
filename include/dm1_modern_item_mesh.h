@@ -9,7 +9,7 @@ int dm1_modern_item_import_valid(const DM1ModernItemImport *asset);
 /* Catalog entries and backing arrays must have static immutable lifetime. */
 const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned subtype);
 /* Floor-only meshes preserve the individual inventory and leader-cursor
- * icons for all 16 keys, Gem of Ages, Ekkhard Cross and the blue magical box. */
+ * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
 #define DM1_MODERN_KEY_HEIGHT_RATIO ((1.0f+3.8f*(0.2f/10.6f))/14.6f)
 /* ReDMCSB DUNGEON.C G0237:188,193,198,203. These armour rows use

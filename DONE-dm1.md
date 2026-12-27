@@ -12145,3 +12145,20 @@ item had no visible draw in the sampled views. In an isolated test
 using original media, the three Things were moved one at a time to
 map 1 (15,31) in memory. Both renderers showed all three from
 (14,31,E) and (15,30,S). The scene guards remain unchanged.
+
+## Modern PC34 Rabbit Foot
+
+Junk row 46 requires icon 137 and G572 in C2500 row 8 (D1C). The
+16×7 graphic occupies columns 2–11. The Bob model interprets the
+pale and brown regions as a paw with three toes, a leather binding
+and a loop. The inventory and cursor retain their original icon.
+Bob reported no open or non-manifold edges. The export reproduced
+544 vertices and 1,068 triangles, and both magical box exports remained
+byte-identical after sharing the exporter.
+
+Focused identity, support, mirror, clipping and CPU/OpenGL tests passed.
+Original-media probes showed the mesh on both renderers from map 2
+(24,3,S) and map 4 (6,27,W). An earlier side view hid the paw and
+a distant view exposed a patch of mismatched floor. Keep the original
+sprite outside D1C. All six sampled CPU fallback frames matched the
+pre-change output byte for byte.
