@@ -12,6 +12,7 @@
   items in the side lanes. This also corrects the pickup rectangles.
 - Render Calista and Crown of Nerra in Modern DM1 with a shared gold circlet
   and faceted jewels.
+- Render the four closed helmets in Modern DM1 with a hinged visor and dark vents.
 
 - Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
   drawing for split and lifting panels.

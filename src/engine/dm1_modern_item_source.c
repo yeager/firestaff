@@ -68,6 +68,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_ARMOUR&&(sub==23u||sub==24u)&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+80))return 0;
+    /* OBJECT.C F0033:147-213. Require the exact icon even though the
+     * four closed helmets share their G551 floor presentation. */
+    if(type==THING_TYPE_ARMOUR){
+        int icon=dm1_modern_closed_helmet_icon(sub);
+        if(icon>=0&&(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon))return 0;
+    }
     /* F0033 selects distinct inventory icons for the four G508 helmet rows. */
     if(type==THING_TYPE_ARMOUR&&(sub==25u||sub==26u||sub==27u||sub==36u)){
         int icon=sub==36u?99:(int)sub+71;
@@ -195,6 +202,15 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->height=p->width*(6.32f/21.0f);
         p->y+=0.5f*(p->height-oldHeight);
         p->previousY=p->y;
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+    /* The visor faces left in the 34x20 G551 source. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_closed_helmet_icon(subtype)>=0){
+        if(item->graphicsId!=551||item->assetWidth!=34||item->assetHeight!=20){
+            p->sourceItemMesh=0;
+            return;
+        }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }

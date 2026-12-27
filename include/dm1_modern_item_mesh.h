@@ -8,6 +8,18 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
 int dm1_modern_item_import_valid(const DM1ModernItemImport *asset);
 /* Catalog entries and backing arrays must have static immutable lifetime. */
 const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned subtype);
+/* ReDMCSB DUNGEON.C G0237:188,193,198,203. These armour rows use
+ * aspect 52 (G551) with separate F0033 inventory icons. */
+static inline int dm1_modern_closed_helmet_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 38: return 100;
+    case 43: return 101;
+    case 48: return 102;
+    case 53: return 140;
+    default: return -1;
+    }
+}
 /* Caller must also match the F0115 receipt's map, square and cell to this Thing. */
 int dm1_modern_item_identity(const struct DungeonThings_Compat *things,
     unsigned short thing,int graphic,unsigned *type,unsigned *subtype);

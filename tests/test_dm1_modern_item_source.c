@@ -264,6 +264,42 @@ int main(void)
   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
   things.armours=NULL;things.armourCount=0;
  }
+ /* F0033 selects four distinct icons for the G551 closed visor. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short helmet=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const unsigned variants[]={38,43,48,53},icons[]={100,101,102,140};
+  const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,38);
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  if(!asset||asset==dm1_modern_item_import_checked(THING_TYPE_ARMOUR,25))return 1;
+  for(unsigned n=0;n<4;n++){
+   unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
+   if(dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=551||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,helmet,0)!=(int)icons[n]||
+      !dm1_modern_item_identity(&things,helmet,551,&type,&sub)||
+      type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_import_checked(type,sub)!=asset||
+      dm1_modern_item_identity(&things,helmet,508,&type,&sub))return 1;
+   raw[2]=(unsigned char)variants[(n+1)%4];
+   if(dm1_modern_item_identity(&things,helmet,551,&type,&sub))return 1;
+   for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=551;r.assetWidth=34;r.assetHeight=20;r.sourceMirrored=mirror;
+    p.width=34;p.height=20;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(!p.sourceItemMesh||p.width!=34||p.height!=20||p.sourceItemMirror!=mirror||
+       p.sourceItemFacing!=((d+2)&3))return 1;
+    r.assetWidth=32;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
+  things.armours=NULL;things.armourCount=0;
+ }
  /* G508 is shared by four C06 helmet rows. F0033 keeps their
   * inventory icons distinct, while the raw subtype owns the floor. */
  {

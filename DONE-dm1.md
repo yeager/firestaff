@@ -12037,3 +12037,11 @@ checks icons 103 and 104 and uses blue front jewels. Bob reproduced the
 804-point, 1,560-triangle export byte for byte. Focused source and CPU/GL
 tests passed for both rows and both viewing angles. Live inventory and
 floor captures remain unverified.
+
+## Modern closed helmets
+
+PC34 G551 uses the shared CSB closed helmet for the Armet, Helm of Lyte,
+Helm of Darc and Dexhelm. The four inventory icons remain source-checked.
+Bob reproduced the 512-point, 980-triangle export byte for byte. Focused
+source, CPU and OpenGL tests cover identity, mirroring and occlusion.
+Live floor and inventory captures remain unverified.

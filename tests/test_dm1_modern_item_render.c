@@ -29,6 +29,9 @@ static unsigned cuirassSubtype=39;
 #ifdef DM1_ITEM_CROWN_TEST
 static unsigned crownSubtype=23,crownTilt;
 #endif
+#ifdef DM1_ITEM_HELMET_TEST
+static unsigned helmetSubtype=25,helmetMirror;
+#endif
 #if !defined(DM1_ITEM_CROWN_TEST) && !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
@@ -147,13 +150,17 @@ static int render(int clipped,unsigned *coverage)
 #elif defined(DM1_ITEM_JERKIN_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=16;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_HELMET_TEST)
- p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=25;p.sourceItemFacing=3;
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=helmetSubtype;p.sourceItemFacing=3;
+ p.sourceItemMirror=helmetMirror;
 #elif defined(DM1_ITEM_CHEST_TEST)
  p.sourceItemType=THING_TYPE_CONTAINER;p.sourceItemSubtype=0;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_RED_POTION_TEST)
  p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=potionSubtype;p.sourceItemFacing=3;
 #endif
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
+#ifdef DM1_ITEM_HELMET_TEST
+ if(helmetSubtype>=38)p.height=p.width*(20.0f/34.0f);
+#endif
 #ifdef DM1_ITEM_JERKIN_TEST
  p.height=p.width*0.25f;
 #endif
@@ -433,7 +440,7 @@ int main(void)
    if(fabsf(n-1)>0.001f||v->y<0||v->y>1.8f)return 1;
    used|=1u<<v->material;
   }
-  if(used!=3u||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,38))return 1;
+  if(used!=3u||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,38)==plate)return 1;
   unsigned baseline,variant;
   if(!render(0,&baseline))return 1;
   cuirassSubtype=44;
@@ -475,6 +482,25 @@ int main(void)
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,27)!=helmet||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,36)!=helmet||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,28))return 1;
+  const DM1ModernItemImport *closed=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,38);
+  if(!closed||closed==helmet||closed->materialCount!=3||closed->rest->indexCount!=2940||
+     closed->materials[2].metallic!=0||closed->materials[0].metallic<0.7f)return 1;
+  used=0;
+  for(unsigned i=0;i<closed->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=closed->rest->vertices+i;
+   float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
+   if(!isfinite(n)||fabsf(n-1)>0.001f||v->y<0||v->y>1.8001f)return 1;
+   used|=1u<<v->material;
+  }
+  if(used!=7u)return 1;
+  for(helmetSubtype=38;helmetSubtype<=53;helmetSubtype+=5){
+   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,helmetSubtype)!=closed)return 1;
+   for(helmetMirror=0;helmetMirror<=1;helmetMirror++){
+    unsigned area,partial;
+    if(!render(0,&area)||area<100||!render(1,&partial)||partial>=area)return 1;
+   }
+  }
+  helmetSubtype=25;helmetMirror=0;
  }
 #endif
 #if defined(DM1_ITEM_RED_POTION_TEST)
