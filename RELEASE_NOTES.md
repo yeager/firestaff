@@ -149,6 +149,9 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Modern DM1 keeps the 32:9 side views across up to four closed
+  pits. Opening a pit restores the fitted central view.
+
 - Modern DM1 keeps the 32:9 side views across up to two invisible
   teleporters or one closed teleporter with a clear floor.
 

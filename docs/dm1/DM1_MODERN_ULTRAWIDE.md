@@ -7,10 +7,43 @@ It retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
-fake wall, up to two clear teleporter squares or up to two unmarked floor
-sensors. Supported groups are a lone walking Mummy, a lone Vexirk and
-the map 8 Vexirk pair. Additional Things, visible projectiles, doors and special terrain
-retain the fitted central canvas.
+fake wall, up to four closed pits, up to two clear teleporter squares
+or up to two unmarked floor sensors. Supported groups are a lone walking
+Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
+projectiles, doors and unsupported terrain retain the fitted central canvas.
+
+## Closed pits
+
+ReDMCSB `DUNGEON.C` F0172 lines 2628–2650 treats a closed pit as
+ordinary floor and skips random ornaments. Footprints can still appear.
+The PC34 side pass accepts up to four bare covers (`0x40` or `0x44`)
+without footprints or other special features. It checks each cover
+before reusing a frame. The same F0112 ceiling test as the central
+view checks the level above via F0154. An opening on either level,
+a Thing list or a stale grid keeps the fitted central view.
+
+The original-media test starts at controlled poses. It compares each
+cover against an obstructed copy of the scene at matching ray centres
+on a 712 × 200 CPU image and a 2136 × 600 OpenGL image. Changes stayed
+in the expected band. Enabling the sides preserved all 1280 × 800
+central pixels.
+
+| Map and pose | Blocked square | Band | CPU changes | GL changes | Both |
+| --- | --- | --- | ---: | ---: | ---: |
+| 7 (8,16,N) | (10,15) | Right | 36,074 | 36,117 | 35,969 |
+| 11 (9,26,N) | (10,26) | Right | 39,200 | 39,200 | 39,200 |
+| 11 (9,27,E) | (10,26) | Left | 39,107 | 39,117 | 39,067 |
+| 11 (9,27,E) | (10,28) | Right | 38,684 | 38,685 | 38,593 |
+
+A right strafe from (9,26,N) onto the first cover retains the sides.
+A separate route recruits Chani and starts at (11,26,W) on map 11.
+Back up and strafe right onto the pressure plate at (12,25). Its four
+C003 sensors open the row at (10,26–29), changing `0x44` to `0x4c`.
+Strafe left and step forward to return to the original pose. The
+side view now falls back. This route uses normal input after placement.
+Separate in-memory negative controls open each cover individually,
+add a footprint or a Thing flag, and simulate a ceiling hole above
+map 7 at map 6 (25,21).
 
 ## Teleporters without a visible field
 

@@ -4652,6 +4652,10 @@ int M11_GameView_ProbeViewportRenderMetadata(const M11_GameViewState* state,
                                              int* outChampionPortraitOrdinal,
                                              int* outInscriptionTextIndex,
                                              int* outFloorOrnamentOrdinal);
+/* F0112 on the party map. 1 = ceiling opening, 0 = none,
+ * -1 = missing map or unreadable upper square. */
+int M11_GameView_Dm1CeilingPitAt(const M11_GameViewState* state,
+                                  int mapX, int mapY);
 int M11_GameView_ProbeViewportCellClass(const M11_GameViewState* state,
                                         int relForward,
                                         int relSide,

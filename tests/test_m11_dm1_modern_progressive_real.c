@@ -2,6 +2,7 @@
  * frame binding, including poses rejected by the full Modern presenter. */
 #include "m11_dm1_modern_progressive.h"
 #include "main_loop_m11.h"
+#include "dm1_v1_collision_door_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
@@ -133,7 +134,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         }
         for(int i=0;i<2 && sideTerrain[i].kind;i++){
             const LateralTerrain *tile=sideTerrain+i;
-            /* Remove the fake wall or obstruct the clear teleporter
+            /* Remove the fake wall or obstruct the clear floor
              * in a copy of the grid. Compare matching ray centres. */
             static Dm1ModernScene control;
             uint8_t *base=malloc((size_t)width*height*4u),*without=malloc(n*4u);
@@ -156,7 +157,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 hits+=hit;changes+=delta;both+=hit&&delta;
             }
             free(base);free(without);
-            fprintf(stderr,"%s (%d,%d) CPU %u GL %u overlap %u\n",wall?"Fake wall":"Teleporter",
+            fprintf(stderr,"%s (%d,%d) CPU %u GL %u overlap %u\n",
+                    wall?"Fake wall":tile->kind==DUNGEON_ELEMENT_PIT?"Closed pit":"Teleporter",
                     tile->x,tile->z,hits,changes,both);
             if(hits<5000 || both*10<9*hits || both*10<9*changes)exit(1);
         }
@@ -2446,6 +2448,127 @@ static int lateral_portal_pair_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 independent teleporter pairs on maps 2, 4 and 9\n");
+    return 1;
+}
+
+/* F0172:2628-2650. These bare closed pits have no floor sprite.
+ * Use the real F0267 input path to step onto map 11's first cover. */
+static int lateral_pit_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { int map,x,z,dir,first,count,square; } poses[]={
+        {7,8,16,0,15,1,0x40},
+        {11,9,26,0,26,1,0x44},
+        {11,9,27,1,26,4,0x44},
+        {11,11,26,3,26,4,0x44}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
+        int first=poses[i].first,count=poses[i].count;
+        /* The party plate requires a recruited champion. */
+        if(dir==3){
+            int left=M11_DM1_MOUSE_MASK_LEFT;
+            torch_walk(s,"5555511122222115115111112166");
+            if(!pointer_click(s,indexed,112,83,left) || s->candidateMirrorOrdinal!=5 ||
+               !pointer_click(s,indexed,130,115,left) || s->world.party.championCount!=1)return 0;
+        }
+        s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=x;s->world.party.mapY=z;s->world.party.direction=dir;
+        M11_GameView_Draw(s,indexed,320,200);
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        const struct DungeonMapDesc_Compat *map=&d->maps[m];
+        unsigned char *tiles=d->tiles[m].squareData;
+        unsigned char *pit=tiles+10*map->height+first;
+        for(int k=0;k<count;k++){
+            struct Dm1V1PitResult result;
+            if(pit[k]!=poses[i].square ||
+               !DM1_V1_Collision_DetectPit(d,m,10,first+k,&result) ||
+               result.code!=DM1_PIT_CLOSED || M11_GameView_Dm1CeilingPitAt(s,10,first+k))
+                return 0;
+        }
+        if(dir==3){
+            /* From (11,26,W), back up and strafe onto the real C003
+             * plate (12,25). Return to the same pose without editing
+             * the map. All four openings must now suppress the bands. */
+            if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+               !lateral_center_unchanged(s,indexed,rgba))return 0;
+            torch_walk(s,"23");
+            if(s->world.party.mapX!=12 || s->world.party.mapY!=25)return 0;
+            for(int k=0;k<count;k++)if(pit[k]!=0x4c)return 0;
+            torch_walk(s,"15");
+            M11_GameView_Draw(s,indexed,320,200);
+            if(s->world.party.mapIndex!=m || s->world.party.mapX!=x ||
+               s->world.party.mapY!=z || s->world.party.direction!=dir ||
+               M11_GameView_GetDm1FloorItemDrawCount() ||
+               M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+            continue;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        sideTerrain[0]=(LateralTerrain){DUNGEON_ELEMENT_PIT,10,first,count==4};
+        if(count==4)sideTerrain[1]=(LateralTerrain){DUNGEON_ELEMENT_PIT,10,first+2,0};
+#endif
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        memset(sideTerrain,0,sizeof(sideTerrain));
+#endif
+        /* The cached scene stays unchanged while a source pit opens.
+         * Even the far end of the row must invalidate both bands. */
+        static Dm1ModernScene grid;
+        dm1_modern_scene_init(&grid);
+        for(int j=0;j<map->height;j++)for(int k=0;k<map->width;k++){
+            int cell=tiles[k*map->height+j];
+            int floor=(cell>>5)==DUNGEON_ELEMENT_CORRIDOR || cell==0x40 || cell==0x44;
+            if(!dm1_modern_scene_set_cell(&grid,k,j,!floor,0))return 0;
+            grid.sourceClass[j][k]=floor;
+        }
+        if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+        for(int k=0;k<count;k++){
+            pit[k]|=DM1_PIT_MASK_OPEN;
+            int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            pit[k]=poses[i].square|DUNGEON_SQUARE_MASK_THING_LIST;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            pit[k]=poses[i].square;
+            if(reused)return 0;
+        }
+        grid.sourceClass[first][10]=2;
+        if(M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+        if(m==7){
+            /* F0154 maps this square to (25,21) on map 6. Temporarily
+             * add a ceiling opening, then restore the original stone. */
+            unsigned char *above=&d->tiles[6].squareData[25*d->maps[6].height+21];
+            if(*above!=0)return 0;
+            *above=0x48;
+            int accepted=M11_GameView_Dm1CeilingPitAt(s,10,first)!=1 ||
+                         M11_Dm1ModernLateralSourceVisible(s,&camera);
+            *above=0;
+            DM1_V1_NeedsScentListPc34Compat scents=s->championScents;
+            int a=s->world.magic.firstScentIndex,b=s->world.magic.lastScentIndex;
+            s->championScents.count=1;
+            s->championScents.entries[0]=(DM1_V1_NeedsScentPc34Compat){10,first,m,1};
+            s->world.magic.firstScentIndex=0;s->world.magic.lastScentIndex=1;
+            accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            s->championScents=scents;
+            s->world.magic.firstScentIndex=a;s->world.magic.lastScentIndex=b;
+            if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        }else if(count==1){
+            torch_walk(s,"3");
+            M11_GameView_Draw(s,indexed,320,200);
+            camera.x+=1.0f;
+            if(s->world.party.mapIndex!=11 || s->world.party.mapX!=10 ||
+               s->world.party.mapY!=26 || s->world.party.direction || *pit!=0x44 ||
+               !M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+               !lateral_center_unchanged(s,indexed,rgba))return 0;
+        }
+    }
+    printf("PC34 32:9 closed pits, map 11 strafe and four-cover row\n");
     return 1;
 }
 
@@ -5915,7 +6038,7 @@ int main(void)
         unsigned char *tile=&view.world.dungeon->tiles[0].squareData[
             view.world.party.mapX*view.world.dungeon->maps[0].height+view.world.party.mapY];
         unsigned char saved=*tile;
-        *tile=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_PIT<<5));
+        *tile=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_PIT<<5)|8u);
         int rejected=!M11_Dm1ModernLateralSourceVisible(&view,&camera);
         *tile=saved;
         if(!rejected)goto done;
@@ -5967,6 +6090,7 @@ int main(void)
         if(!lateral_fake_wall_check(&view,archive,indexed,rgba) ||
            !lateral_teleporter_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_portal_pair_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_pit_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

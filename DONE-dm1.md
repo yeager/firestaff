@@ -95,6 +95,13 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 closed pits
+
+PC34 maps 7 and 11 show [ordinary floor over closed pits](docs/dm1/DM1_MODERN_ULTRAWIDE.md#closed-pits).
+The CPU and OpenGL checks cover both bands, a strafe onto a cover
+and a return to the same viewpoint after the map 11 pressure plate
+opens four pits. Open pits retain the central view.
+
 ## Modern 32:9 hidden and closed teleporters
 
 Four PC34 views show [ordinary floor across a teleporter](docs/dm1/DM1_MODERN_ULTRAWIDE.md#teleporters-without-a-visible-field).

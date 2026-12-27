@@ -244,7 +244,7 @@ static const struct DungeonSensor_Compat *lateral_sensor(const M11_GameViewState
     return sensor;
 }
 
-/* F0172:2716-2719 can mark both corridors and teleporters. */
+/* F0172:2716-2719 can mark corridors, closed pits and teleporters. */
 static int lateral_no_footprints(const M11_GameViewState *view,int x,int z,
     unsigned char square)
 {
@@ -320,7 +320,7 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
  * wall fitting, one closed fake wall, up to two unmarked floor sensors
- * or up to two bare teleporters. Never mix these groups. */
+ * or bare terrain (two teleporters or four closed pits). Never mix them. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene)
@@ -328,6 +328,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     unsigned short found=THING_NONE;
     int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
     int portals[2]={-1,-1};
+    int pits[4],pitCount=0;
     unsigned short firstPortal=THING_NONE;
     LateralSensor sensors[2];
     int sensorCount=0;
@@ -377,6 +378,23 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                 element=DUNGEON_ELEMENT_WALL;
             }
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+            if(element==DUNGEON_ELEMENT_PIT){
+                /* PC34 DUNGEON.C F0172:2628-2650 treats closed pits as
+                 * corridors without random marks. DUNVIEW.C F0112:4341-4370
+                 * can still draw a ceiling hole. Check once per square. */
+                int i=0;
+                while(i<pitCount && pits[i]!=index)i++;
+                if(i==pitCount){
+                    if(pitCount>=4 || (square!=0x40 && square!=0x44) ||
+                       (thing!=THING_NONE && thing!=THING_ENDOFLIST) ||
+                       (scene && scene->sourceClass[z][x]!=1) ||
+                       !lateral_pc34_pose(view,camera,fx,fz) ||
+                       !lateral_no_footprints(view,x,z,square) ||
+                       M11_GameView_Dm1CeilingPitAt(view,x,z)!=0)return 0;
+                    pits[pitCount++]=index;
+                }
+                element=DUNGEON_ELEMENT_CORRIDOR;
+            }
             if(element==DUNGEON_ELEMENT_TELEPORTER){
                 /* F0172:2684-2689 resolves each square independently.
                  * The measured pairs have distinct open, invisible
@@ -425,7 +443,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    if(fakeWall>=0 || portals[0]>=0)
+    if(pitCount && (fakeWall>=0 || portals[0]>=0))return 0;
+    if(pitCount || fakeWall>=0 || portals[0]>=0)
         return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
         !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);
