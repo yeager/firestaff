@@ -29,6 +29,8 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
 
 /* Discard display history when another presenter takes over. */
 void M11_Dm1ModernProgressiveResetTemporal(void);
+/* Prefer progressive composition when a supported leader-hand cursor is intact. */
+int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const uint8_t *indexed);
 /* Invalidate full-scene history when the progressive presenter takes over. */
 void M11_Dm1ModernInvalidateFullTemporal(void);
 

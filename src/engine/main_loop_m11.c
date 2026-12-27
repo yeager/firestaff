@@ -2338,7 +2338,9 @@ void M11_Dm1ModernInvalidateFullTemporal(void) {
 }
 
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
-                                        const unsigned char* indexed) {
+                                        const unsigned char* indexed, int allowNativeCursor) {
+    /* The progressive presenter owns the supported 3D leader-hand cursor. */
+    if(!allowNativeCursor&&M11_Dm1ModernProgressiveCursorRequested(view,indexed))return 0;
     enum { S = 4, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
            OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S,
            BASE_W = M11_FB_WIDTH * 2, BASE_H = M11_FB_HEIGHT * 2 };
@@ -4753,7 +4755,7 @@ ownership_verified:
 int M11_MainLoop_TestPresentDm1ModernScene(
     const M11_GameViewState *view, const unsigned char *indexed)
 {
-    return m11_present_dm1_modern_scene(view, indexed);
+    return m11_present_dm1_modern_scene(view, indexed, 0);
 }
 
 int M11_MainLoop_TestCopyDm1ModernMaterialIds(uint16_t *ids, size_t capacity)
@@ -4891,7 +4893,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         }
     }
     resolution=(Dm1ModernDynamicScale){0};
-    if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
+    if (m11_present_dm1_modern_scene(gameView, presented_frame, 0)) {
         M11_Dm1ModernProgressiveResetTemporal();
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
@@ -4912,6 +4914,14 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             if (outPresentedFrame) *outPresentedFrame = presented_frame;
             return result == M11_RENDER_OK;
         }
+    }
+    /* If progressive composition cannot bind this scene, preserve the full
+     * presenter with its native cursor. */
+    if(M11_Dm1ModernProgressiveCursorRequested(gameView,presented_frame)&&
+       m11_present_dm1_modern_scene(gameView,presented_frame,1)){
+        M11_Dm1ModernProgressiveResetTemporal();
+        if(outPresentedFrame)*outPresentedFrame=presented_frame;
+        return 1;
     }
     /* A source-bound scene already contains the native HUD. Render it from
      * the engine viewport and preserve its full-color 224-line output. */

@@ -87485,6 +87485,7 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     unsigned *type,unsigned *subtype)
 {
     if(!state||!indexed||!restored||!left||!top||!width||!height||!type||!subtype||
+       M11_GameView_Dm1SourcePointerHidden(state)||
        s_dm1ModernCursor.owner!=state||s_dm1ModernCursor.tick!=state->world.gameTick||
        !state->pointerPositionKnown||s_dm1ModernCursor.x!=state->pointerX-8||
        s_dm1ModernCursor.y!=state->pointerY-8||
@@ -87495,6 +87496,7 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     if(sub<0||sub!=s_dm1ModernCursor.subtype||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
        !m11_dm1_english_input_identity(state)||
+       DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state)!=s_dm1ModernCursor.icon||
        dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
            s_dm1ModernCursor.thing,state->world.party.direction)!=s_dm1ModernCursor.icon)return 0;
     for(int y=0;y<18;y++)for(int x=0;x<18;x++){

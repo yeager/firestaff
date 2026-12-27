@@ -1306,6 +1306,10 @@ static int progressive_compose(const M11_GameViewState *view,
         if(!nextViewport)return 0;
         viewport=nextViewport;
         int ok=progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
+        /* A pack containing only the leader-hand object still needs the
+         * native HUD under its rendered cursor. */
+        if(!ok&&cursorModel)ok=progressive_hud(indexed,rgba,scale,0);
+        if(ok)M11_Dm1ModernInvalidateFullTemporal();
         if(ok&&cursorModel)progressive_cursor(cursorModel,rgba,scale,
             cursorLeft,cursorTop,cursorWidth,cursorHeight);
         return ok;
@@ -1720,6 +1724,17 @@ static int progressive_compose(const M11_GameViewState *view,
         cursorLeft,cursorTop,cursorWidth,cursorHeight);
     (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
     return 1;
+}
+
+int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const uint8_t *indexed)
+{
+    static uint8_t restored[320*200];
+    int x,y,w,h;
+    unsigned type,subtype;
+    return view&&indexed&&dm1_modern_scene_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"))&&
+        M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,&x,&y,&w,&h,&type,&subtype)&&
+        dm1_modern_item_import_checked(type,subtype)!=NULL;
 }
 
 int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
