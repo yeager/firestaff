@@ -1,3 +1,13 @@
+## DOS character-sheet option mask owner
+
+The runtime now owns v1e100c option bits, admits opcode-13 updates only
+for a selected sheet, and clears the bits when selecting a champion,
+following SKWINDOS/dm2byf.cpp:4533-4537. The existing full-frame renderer
+combines these bits with the sound-mode bit. A DOS original-media fixture
+checks both sound modes, all four option bits, retail pressed-picture pixels,
+and the selection reset. The fixture injects the mask directly. Live source
+script scheduling and v1e101c incremental redraw ownership remain open.
+
 ## DOS event interpreter character-sheet options
 
 SKWINDOS/dm2bya.cpp:6968-6990 assigns opcode 13 to an option-bit

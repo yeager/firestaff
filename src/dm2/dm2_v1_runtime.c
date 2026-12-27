@@ -316,6 +316,7 @@ struct DM2_V1_RuntimeState {
      * party.curacthero; the source does not silently change the active hand
      * champion when the eye is clicked. */
     int16_t source_v1e0976;
+    uint16_t source_charsheet_option_bits;
     int source_sleeping;
     uint8_t source_attack_counter;
     DM2_MinionTable minions;
@@ -5478,6 +5479,7 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.source_drag_position = 0;
     g_dm2_runtime.source_event_hero_index = 0;
     g_dm2_runtime.source_v1e0976 = 0;
+    g_dm2_runtime.source_charsheet_option_bits = 0;
     g_dm2_runtime.source_sleeping = 0;
     memset(&g_dm2_runtime.minions, 0, sizeof(g_dm2_runtime.minions));
     g_dm2_runtime.last_npc_level = -1;
@@ -7155,6 +7157,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_movement = candidate->movement;
     rt->source_movement_valid = candidate->movement.valid;
     rt->source_v1e0976 = 0;
+    rt->source_charsheet_option_bits = 0;
     rt->session_snapshot_valid = 1;
     rt->leader_hand_object = (uint32_t)(uint16_t)
         candidate->leader_hand_record;
@@ -31395,6 +31398,7 @@ int dm2_v1_runtime_click_inventory_eye(void) {
         return 0;
     }
     rt->source_v1e0976 = (int16_t)(hero + 1);
+    rt->source_charsheet_option_bits = 0;
     return 1;
 }
 
@@ -31433,16 +31437,29 @@ int dm2_v1_runtime_get_inventory_name_source_state(
     return 1;
 }
 
+int dm2_v1_runtime_add_charsheet_option_bits(uint8_t mask)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero = rt->source_v1e0976 - 1;
+    /* SKWINDOS/dm2bya.cpp:6968-6975 updates v1e100c only
+     * while v1e0976 owns a selected character sheet. */
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        hero < 0 || hero >= rt->source_party.heros_in_party ||
+        hero >= DM2_MAX_HEROES) return -1;
+    rt->source_charsheet_option_bits |= mask;
+    return hero;
+}
+
 int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask)
 {
     const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     if (!out_mask || !rt->source_party_valid || !rt->session_snapshot_valid)
         return 0;
-    /* SKWINDOS/dm2bye.cpp:955-1015 derives bit 0x10 from both modes
-     * before drawing the option icons. Event-table opcode 13 owns the
-     * other four bits and is not yet a live runtime input. */
-    *out_mask = rt->source_option_mode_a == 0u &&
-        rt->source_option_mode_b == 0u ? 0x10u : 0u;
+    /* SKWINDOS/dm2bye.cpp:969-971 derives bit 0x10 from both
+     * sound modes before drawing the option icons. */
+    *out_mask = rt->source_charsheet_option_bits & (uint16_t)~0x10u;
+    if (rt->source_option_mode_a == 0u && rt->source_option_mode_b == 0u)
+        *out_mask |= 0x10u;
     return 1;
 }
 
@@ -31555,6 +31572,8 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
     if (previous >= 0 && previous < rt->source_party.heros_in_party)
         rt->source_party.hero[previous].heroflag |= 0x4000;
     rt->source_v1e0976 = (int16_t)(champion_index + 1);
+    /* SKWINDOS/dm2byf.cpp:4533-4537 clears v1e100c on selection. */
+    if (champion_index >= 0) rt->source_charsheet_option_bits = 0;
     /* SKW_38c8_0060 schedules the dungeon panel after leaving the
      * inventory screen. Switching between inventory heroes stays inside it. */
     if (previous >= 0 && champion_index < 0 && rt->boot &&

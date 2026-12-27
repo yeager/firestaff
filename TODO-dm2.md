@@ -45,10 +45,10 @@ Verify matched DOS dialog composition, keyboard handling, SFX attenuation and au
 The effects-level confirmation request follows the source queue, which rejects
 the sample on the tested restored map. Verify registration and playback on a
 map that owns 3/8b/6c, and establish the source interaction coordinates.
-The event interpreter decodes DOS opcode 13 and its option mask, but the
-remaining v1e100c option bits and v1e101c redraw tracking are not yet
-owned by the live runtime. Bind the source event scripts to that owner
-before claiming pressed-state and modal parity for all five options.
+The runtime owns the v1e100c option mask and selection reset. Bind
+the source event scripts and their delays to that owner, and implement
+v1e101c incremental redraw tracking before claiming pressed-state and
+modal parity for all five options.
 The DOS New Game character-sheet Sleep and dungeon Wake pointer route now
 passes a linked original-media regression. Disk operations, the other
 option modes, pressed pictures and a matched DOS executable trace remain

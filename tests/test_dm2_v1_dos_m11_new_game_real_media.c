@@ -5523,6 +5523,20 @@ static int dos_resume_option_mode_fixture(
             fprintf(stderr, "option fixture raster failed pressed=%d\n", pressed);
             goto done;
         }
+        /* Exercise the source opcode-13 owner and its actual GDAT
+         * pressed pictures, then verify the source selection reset. */
+        if (dm2_v1_runtime_add_charsheet_option_bits(0x0fu) != 0 ||
+            !dm2_v1_runtime_get_charsheet_option_mode_mask(&active_mask) ||
+            active_mask != ((pressed ? 0x10u : 0u) | 0x0fu) ||
+            !dos_inventory_name_pixels(view, profile, framebuffer, active_mask) ||
+            !dm2_v1_runtime_select_status_champion(-1) ||
+            dm2_v1_runtime_add_charsheet_option_bits(1u) != -1 ||
+            !dm2_v1_runtime_select_status_champion(0) ||
+            !dm2_v1_runtime_get_charsheet_option_mode_mask(&active_mask) ||
+            active_mask != (pressed ? 0x10u : 0u)) {
+            fputs("option fixture mask or selection reset failed\n", stderr);
+            goto done;
+        }
         if (!pressed) {
             DM2_V1_BootExpandedRectReceipt icon;
             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
@@ -7967,6 +7981,14 @@ int main(int argc, char **argv)
     if (!file_readable(archive)) {
         puts("SKIP: authentic DM2 DOS archive is not staged");
         return 77;
+    }
+    if (argc == 2 && strcmp(argv[1], "--dos-options-only") == 0) {
+        if (!dos_resume_option_mode_fixture(archive, framebuffer)) {
+            fputs("FAIL: DOS character-sheet option fixture\n", stderr);
+            return 1;
+        }
+        puts("PASS: DOS character-sheet option masks, pictures and selection reset");
+        return 0;
     }
     memset(&spec, 0, sizeof(spec));
     spec.gameId = "dm2";
