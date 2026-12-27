@@ -141,6 +141,8 @@ typedef struct CSB_V22_GLViewportState {
     CSB_V22_ActorPacket *actor_packets;
     CSB_V22_WideScene *wide_scene;
     uint8_t teleporter_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
+    uint8_t fluxcage_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
+    int fluxcage_texture_valid;
     uint8_t teleporter_palette[16][3];
     const uint8_t *teleporter_graphics;
     size_t teleporter_graphics_size;
@@ -4650,7 +4652,8 @@ static int draw_wide_contents_internal(
         decal_count = prepare_wide_floor_decals(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, decals);
         if (decal_count < 0) return 0;
-        if (!csb_v22_wide_teleporters_build(&scene->cells, &fields)) return 0;
+        if (!csb_v22_wide_fields_build(&scene->cells, &scene->things,
+                state->fluxcages_suppressed, &fields)) return 0;
         if (fields.count && (!state->teleporter_texture_valid ||
             state->teleporter_graphics != graphics ||
             state->teleporter_graphics_size != graphics_size ||
@@ -4663,6 +4666,14 @@ static int draw_wide_contents_internal(
             state->teleporter_graphics_size=graphics_size;
             memcpy(state->teleporter_palette,active_palette_rgb6,sizeof(state->teleporter_palette));
             state->teleporter_texture_valid=1;
+            state->fluxcage_texture_valid=0;
+        }
+        int have_flux=0;
+        for (int i=0;i<fields.count;++i) have_flux |= fields.fields[i].fluxcage;
+        if (have_flux && !state->fluxcage_texture_valid) {
+            if (!csb_v22_fluxcage_texture(graphics,graphics_size,active_palette_rgb6,
+                    state->fluxcage_rgba)) return 0;
+            state->fluxcage_texture_valid=1;
         }
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
@@ -4672,6 +4683,7 @@ static int draw_wide_contents_internal(
         CSB_V22_WideThings floor_things = {0};
         for (int i = 0; i < scene->things.count; ++i) {
             const CSB_V22_SceneThing *thing = &scene->things.items[i];
+            if (thing->type == 15 && thing->explosion_type == 50u) continue;
             int ci = scene->things.cell_indices[i];
             if (ci < 0 || ci >= scene->cells.count) return 0;
             int raw = scene->cells.cells[ci].raw_square;
@@ -4692,17 +4704,19 @@ static int draw_wide_contents_internal(
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
         if (texture) {
-            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_fields(
+            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
                 &state->renderer, &scene->packet, draws, count, decals,
                 decal_count, wall_decals, state->wall_clips, wall_count, &fields,
-                fields.count ? state->teleporter_rgba : NULL, runtime->tick_count & 31u,
+                fields.count ? state->teleporter_rgba : NULL,
+                have_flux ? state->fluxcage_rgba : NULL, runtime->tick_count & 31u,
                 view_projection);
             if (!result) return 0;
             *texture = result;
-        } else if (!csb_v22_gl_renderer_draw_wide_with_fields(&state->renderer,
+        } else if (!csb_v22_gl_renderer_draw_wide_with_field_layers(&state->renderer,
                 &scene->packet, draws, count, decals, decal_count,
                 wall_decals, state->wall_clips, wall_count, &fields,
-                fields.count ? state->teleporter_rgba : NULL, runtime->tick_count & 31u, view_projection,
+                fields.count ? state->teleporter_rgba : NULL,
+                have_flux ? state->fluxcage_rgba : NULL, runtime->tick_count & 31u, view_projection,
                 output_rgba, output_size, output_stride)) return 0;
         *out_quads = scene->packet.vertex_count / 6;
     }

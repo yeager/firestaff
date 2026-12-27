@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern panoramic corridors now show animated fluxcages.
+
 - CSB Modern panoramic alcoves now display source-selected object contents.
 
 - CSB Modern open pit shafts now shade with depth and block light outside their openings.

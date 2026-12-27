@@ -20,6 +20,22 @@ static int local(void)
         result.fields[0].position[0][2]!=-3 ||
         result.fields[1].position[0][0]!=-2.5f ||
         result.fields[2].position[0][2]!=0) return 0;
+    CSB_V22_WideThings things={0};
+    things.count=2;
+    things.items[0].type=things.items[1].type=15;
+    things.items[0].explosion_type=things.items[1].explosion_type=50;
+    things.cell_indices[0]=things.cell_indices[1]=0;
+    if (!csb_v22_wide_fields_build(&cells,&things,0,&result) || result.count!=4 ||
+        result.fields[2].fluxcage!=1 || result.fields[3].fluxcage!=0 ||
+        !csb_v22_wide_fields_build(&cells,&things,1,&result) || result.count!=3)
+        return 0;
+    things.items[0].map_x=1;
+    if (csb_v22_wide_fields_build(&cells,&things,0,&result)) return 0;
+    things.items[0].map_x=0;
+    cells.cells[0].raw_square=0;
+    if (csb_v22_wide_fields_build(&cells,&things,0,&result)) return 0;
+    cells.cells[0].raw_square=0xac;
+    if (!csb_v22_wide_teleporters_build(&cells,&result)) return 0;
     saved=result;
     cells.cells[5]=cells.cells[0];
     if (csb_v22_wide_teleporters_build(&cells,&result) ||
@@ -47,20 +63,26 @@ static int original(const char *path)
     }
     fclose(f);
     for (int i=0;i<16;++i) for (int c=0;c<3;++c) palette[i][c]=(uint8_t)(i*4+c);
-    if (!csb_v1_fmtowns_graphics_decode_item(graphics,(size_t)size,76,
-            indices,sizeof(indices),&receipt) ||
-        !csb_v22_teleporter_texture(graphics,(size_t)size,palette,rgba)) goto done;
-    for (int i=0;i<1024;++i) {
-        unsigned n=indices[i];
-        if (n>=16) goto done;
-        int alpha=n==0 || n==10 ? 0 : 255;
-        if (rgba[4*i+3]!=alpha) goto done;
-        if (alpha) ++opaque; else ++transparent;
-        for (int c=0;c<3;++c)
-            if (rgba[4*i+c]!=(palette[n][c]*255u+31u)/63u) goto done;
+    for (int graphic=76;graphic<=77;++graphic) {
+        transparent=opaque=0;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,(size_t)size,(uint16_t)graphic,
+                indices,sizeof(indices),&receipt) ||
+            !(graphic==76 ? csb_v22_teleporter_texture(graphics,(size_t)size,palette,rgba) :
+                            csb_v22_fluxcage_texture(graphics,(size_t)size,palette,rgba))) goto done;
+        for (int i=0;i<1024;++i) {
+            unsigned n=indices[i];
+            if (n>=16) goto done;
+            int alpha=n==0 || n==10 ? 0 : 255;
+            if (rgba[4*i+3]!=alpha) goto done;
+            if (alpha) ++opaque; else ++transparent;
+            for (int c=0;c<3;++c)
+                if (rgba[4*i+c]!=(palette[n][c]*255u+31u)/63u) goto done;
+        }
+        printf("F31 field graphic %d: %d opaque, %d transparent texels\n",
+            graphic,opaque,transparent);
+        if (!opaque || !transparent) goto done;
     }
-    printf("F31 field graphic 76: %d opaque, %d transparent texels\n",opaque,transparent);
-    if (opaque && transparent) result=0;
+    result=0;
 done:
     free(graphics); return result;
 }

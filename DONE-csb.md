@@ -1,3 +1,15 @@
+## CSB Modern wide fluxcages
+
+F0115 C15 type 50 now uses graphic 77 in supported wide corridor cells.
+Fluxcages precede teleporter fields and respect endgame suppression.
+The renderer shares the depth-tested field pass. Unsupported terrain
+still falls back to source framing.
+
+Focused selection tests and F31E/J GPU tests passed. The original
+textures contain 195 opaque and 829 transparent texels. Tests cover
+animation, mixed fields, suppression, wall occlusion and shared/readback
+equality. Natural encounters and other C15 effects remain open.
+
 ## CSB Modern wide alcove contents
 
 Front-wall alcoves now compose source-selected C05–C10 objects using

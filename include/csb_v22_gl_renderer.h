@@ -333,6 +333,25 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
     int wall_count, const CSB_V22_WideTeleporters *fields,
     const uint8_t *field_rgba, unsigned tick, const float projection[16]);
 
+/* Extended field pass. Fluxcages use the separate source graphic 77;
+ * the ordered field list may interleave them with teleporter graphic 76. */
+int csb_v22_gl_renderer_draw_wide_with_field_layers(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
+    const float projection[16]);
+
 /* Draw the same wide scene directly into the renderer's display texture.
  * The renderer must have been created at the full drawable extent and
  * projection must match that extent. Returns a borrowed RGBA8 GL_TEXTURE_2D

@@ -1896,7 +1896,8 @@ static int draw_internal(
     const CSB_V22_GLFloorDecal *decals, int decal_count,
     const CSB_V22_GLWallDecal *wall_decals, int wall_decal_count,
     const CSB_V22_WallClippedOrnament *wall_clips,
-    const CSB_V22_WideTeleporters *fields, const uint8_t *field_rgba, unsigned field_tick,
+    const CSB_V22_WideTeleporters *fields, const uint8_t *field_rgba,
+    const uint8_t *flux_rgba, unsigned field_tick,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
@@ -2013,9 +2014,12 @@ static int draw_internal(
     if (fields) {
         if (fields->count < 0 || fields->count > CSB_V22_MAX_WIDE_TELEPORTERS ||
             (fields->count && !field_rgba)) return 0;
-        for (int d=0; d<fields->count; ++d)
+        for (int d=0; d<fields->count; ++d) {
+            if ((fields->fields[d].fluxcage != 0 && fields->fields[d].fluxcage != 1) ||
+                (fields->fields[d].fluxcage && !flux_rgba)) return 0;
             for (int v=0; v<4; ++v) for (int c=0; c<3; ++c)
                 if (!isfinite(fields->fields[d].position[v][c])) return 0;
+        }
     }
     /* The display pass writes top-down pixels into GL's bottom-up readback
      * order. Byte strides not expressible as a pixel row length use a
@@ -2197,6 +2201,7 @@ static int draw_internal(
             signature = hash_bytes(signature, fields->fields,
                 (size_t)fields->count * sizeof(fields->fields[0]));
             signature = hash_bytes(signature, field_rgba, CSB_V22_TELEPORTER_RGBA_BYTES);
+            if (flux_rgba) signature = hash_bytes(signature, flux_rgba, CSB_V22_TELEPORTER_RGBA_BYTES);
         }
         signature = hash_bytes(signature, &wall_decal_count, sizeof(wall_decal_count));
         for (int d = 0; d < wall_decal_count; ++d) {
@@ -2696,13 +2701,17 @@ static int draw_internal(
      * depth. Mirrored passes omit it to avoid unsupported transparency. */
     if (!planar_pass && fields && fields->count) {
         CSB_V22_GLActorDraw image = {0};
-        GLuint texture, detail;
+        GLuint texture, flux_texture=0, detail;
         GLint src_rgb, dst_rgb, src_a, dst_a;
         image.rgba=field_rgba; image.rgba_size=CSB_V22_TELEPORTER_RGBA_BYTES;
         image.width=image.height=32;
         glActiveTexture(GL_TEXTURE0);
         texture=actor_texture_for_draw(state,&image,&detail);
-        if (!texture) decal_failed=1;
+        if (flux_rgba) {
+            image.rgba=flux_rgba;
+            flux_texture=actor_texture_for_draw(state,&image,&detail);
+        }
+        if (!texture || (flux_rgba && !flux_texture)) decal_failed=1;
         else {
             static const int corners[6]={0,1,2,0,2,3};
             static const float uv[4][2]={{0,1},{1,1},{1,0},{0,0}};
@@ -2722,6 +2731,16 @@ static int draw_internal(
             glUniform2f(glGetUniformLocation(state->scene_program,"field_offset"),
                 (field_tick & 1u) ? 0.5f : 0.0f,(float)(field_tick & 31u)/32.0f);
             for (int d=0;d<fields->count;++d) {
+                if (fields->fields[d].fluxcage) {
+                    glBindTexture(GL_TEXTURE_2D,flux_texture);
+                    glUniform2f(glGetUniformLocation(state->scene_program,"field_offset"),
+                        ((field_tick+11u)&1u) ? 0.5f : 0.0f,
+                        (float)((field_tick+11u)&31u)/32.0f);
+                } else {
+                    glBindTexture(GL_TEXTURE_2D,texture);
+                    glUniform2f(glGetUniformLocation(state->scene_program,"field_offset"),
+                        (field_tick&1u) ? 0.5f : 0.0f,(float)(field_tick&31u)/32.0f);
+                }
                 float vertices[6*CSB_V22_DRAW_VERTEX_FLOATS];
                 for (int v=0;v<6;++v) {
                     int k=corners[v];
@@ -2940,7 +2959,7 @@ static int draw_source(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_DRAW_MAX_VERTICES, CSB_V22_DRAW_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0, NULL, NULL, NULL, 0,
+    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0, NULL, NULL, NULL, NULL, 0,
                          projection, rgba, size, stride);
 }
 
@@ -2954,7 +2973,7 @@ int csb_v22_gl_renderer_draw_wide_with_actors(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0, NULL, NULL, NULL, 0,
+    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0, NULL, NULL, NULL, NULL, 0,
                          projection, rgba, size, stride);
 }
 
@@ -2969,7 +2988,7 @@ int csb_v22_gl_renderer_draw_wide_with_floor_decals(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count, decals, decal_count, NULL, 0, NULL, NULL, NULL, 0,
+    return draw_internal(renderer, &submission, actors, actor_count, decals, decal_count, NULL, 0, NULL, NULL, NULL, NULL, 0,
                          projection, rgba, size, stride);
 }
 
@@ -2986,7 +3005,7 @@ int csb_v22_gl_renderer_draw_wide_with_decals(
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
     return draw_internal(renderer, &submission, actors, actor_count,
-        floors, floor_count, walls, wall_count, NULL, NULL, NULL, 0, projection, rgba, size, stride);
+        floors, floor_count, walls, wall_count, NULL, NULL, NULL, NULL, 0, projection, rgba, size, stride);
 }
 
 int csb_v22_gl_renderer_draw_wide_with_clipped_decals(
@@ -3002,7 +3021,7 @@ int csb_v22_gl_renderer_draw_wide_with_clipped_decals(
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
     return draw_internal(renderer, &submission, actors, actor_count,
-        floors, floor_count, walls, wall_count, clips, NULL, NULL, 0, projection, rgba, size, stride);
+        floors, floor_count, walls, wall_count, clips, NULL, NULL, NULL, 0, projection, rgba, size, stride);
 }
 
 int csb_v22_gl_renderer_draw_wide_with_fields(
@@ -3020,7 +3039,45 @@ int csb_v22_gl_renderer_draw_wide_with_fields(
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
     return draw_internal(renderer,&submission,actors,actor_count,floors,floor_count,
-        walls,wall_count,clips,fields,field_rgba,tick,projection,rgba,size,stride);
+        walls,wall_count,clips,fields,field_rgba,NULL,tick,projection,rgba,size,stride);
+}
+
+int csb_v22_gl_renderer_draw_wide_with_field_layers(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
+    const float projection[16], uint8_t *rgba, size_t size, int stride)
+{
+    if (!packet || (wall_count && !clips)) return 0;
+    CSB_V22_Submission submission = {
+        packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
+        CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
+    };
+    return draw_internal(renderer,&submission,actors,actor_count,floors,floor_count,
+        walls,wall_count,clips,fields,tele_rgba,flux_rgba,tick,projection,rgba,size,stride);
+}
+
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *tele_rgba, const uint8_t *flux_rgba, unsigned tick,
+    const float projection[16])
+{
+    CSB_V22_GLState *state=renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    int previous_shared, drawn;
+    if (!state || !packet) return 0;
+    previous_shared=state->shared_output; state->shared_output=1;
+    drawn=csb_v22_gl_renderer_draw_wide_with_field_layers(renderer,packet,actors,actor_count,
+        floors,floor_count,walls,clips,wall_count,fields,tele_rgba,flux_rgba,tick,
+        projection,NULL,0,0);
+    state->shared_output=previous_shared;
+    return drawn ? state->display_color : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(

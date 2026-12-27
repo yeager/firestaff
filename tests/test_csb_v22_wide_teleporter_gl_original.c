@@ -31,6 +31,32 @@ static uint8_t *read_file(const char *path, size_t *size)
 #define FAIL() do { fprintf(stderr,"Wall viewport failed at line %d: %s\n", \
     __LINE__,SDL_GetError()); goto done; } while (0)
 
+static unsigned read16(const uint8_t *p) { return p[0]|((unsigned)p[1]<<8); }
+static void write16(uint8_t *p,unsigned v) { p[0]=(uint8_t)v; p[1]=(uint8_t)(v>>8); }
+
+/* Insert a single C15 into the controlled map's F0161 square list.
+ * The record is a source-format explosion with Type 50. */
+static int install_flux(CSB_V1_DungeonData *d,int level,int x,int y)
+{
+    int column=x;
+    for (int l=0;l<level;++l) column+=d->level_widths[l];
+    int offset=44+d->level_count*16+column*2;
+    if (offset<0 || offset+2>d->raw_size || d->thing_type_counts[15]<1) return 0;
+    int index=(int)read16(d->raw_data+offset);
+    for (int yy=0;yy<y;++yy)
+        if (d->raw_data[d->level_offsets[level]+x*d->level_heights[level]+yy]&0x10)
+            ++index;
+    offset=d->square_first_thing_base+index*2;
+    int record=d->thing_data_bases[15];
+    if (index<0 || index>=d->square_first_thing_count || offset<0 ||
+        offset+2>d->raw_size || record<0 || record+4>d->raw_size) return 0;
+    write16(d->raw_data+offset,15u<<10);
+    write16(d->raw_data+record,0xfffeu);
+    write16(d->raw_data+record+2,50u);
+    d->raw_data[d->level_offsets[level]+x*d->level_heights[level]+y]=0x30u;
+    return csb_v1_dungeon_get_first_thing(d,level,x,y)==(15u<<10);
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -131,6 +157,49 @@ int main(int argc, char **argv)
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,shared,sizeof(shared),W*4,&quads) ||
         memcmp(plain,shared,sizeof(plain))) FAIL();
+    /* F0115 selects graphic 77 for C15 type 50. Endgame suppression
+     * removes that layer while retaining the teleporter layer. */
+    dungeon.raw_data[target]=0x20u;
+    runtime->tick_count=0;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !install_flux(&dungeon,level,x,y-2) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    size_t flux_pixels=0;
+    for (size_t i=0;i<sizeof(plain);i+=4)
+        flux_pixels+=memcmp(plain+i,decorated+i,3)!=0;
+    if (flux_pixels<20 || flux_pixels>=W*H/2) FAIL();
+    runtime->tick_count=7;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,shared,sizeof(shared),W*4,&quads) ||
+        !memcmp(decorated,shared,sizeof(shared))) FAIL();
+    runtime->tick_count=0;
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    if (!csb_v22_gl_viewport_set_fluxcages_suppressed(&viewport,1) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,shared,sizeof(shared),W*4,&quads) ||
+        memcmp(plain,shared,sizeof(plain))) FAIL();
+    dungeon.raw_data[target]=0xbcu; /* same square, open visible teleporter */
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !csb_v22_gl_viewport_set_fluxcages_suppressed(&viewport,0) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads) ||
+        !memcmp(plain,decorated,sizeof(plain))) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    printf("F31%s fluxcage: %zu pixels, suppression and mixed fields verified\n",
+        argv[4],flux_pixels);
     /* An intervening wall must occlude the field in the shared depth
      * buffer. The visible and invisible versions have identical geometry. */
     int obstruction=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y-1;
@@ -139,6 +208,10 @@ int main(int argc, char **argv)
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads)) FAIL();
     dungeon.raw_data[target]=0xacu;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,shared,sizeof(shared),W*4,&quads) ||
+        memcmp(plain,shared,sizeof(plain))) FAIL();
+    dungeon.raw_data[target]=0x30u; /* the same C15 behind the wall */
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,shared,sizeof(shared),W*4,&quads) ||
         memcmp(plain,shared,sizeof(plain))) FAIL();
