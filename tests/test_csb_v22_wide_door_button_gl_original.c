@@ -123,6 +123,29 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* The source wall-set selector changes the frame, including the
+     * right jamb and top, independently of the button. */
+    int saved_set=dungeon.map_wall_set[0];
+    if (saved_set!=0) FAIL();
+    dungeon.map_wall_set[0]=1;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    int jamb=0, top=0;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        int delta=0;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)plain[i+c]-(int)decorated[i+c]);
+            if (v>delta) delta=v;
+        }
+        if (delta<20) continue;
+        if (x>=430 && x<455 && y>=85 && y<160) ++jamb;
+        if (x>=275 && x<430 && y>=19 && y<23) ++top;
+    }
+    printf("F31%s D1C wall-set frame: %d jamb, %d top pixels differ\n",
+           argv[4],jamb,top);
+    if (jamb<400 || top<200) FAIL();
+    dungeon.map_wall_set[0]=saved_set;
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

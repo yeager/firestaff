@@ -13947,3 +13947,14 @@ establishes geometry admission, not full wide visual parity at this pose.
 The additional F31E/J GPU check compares a controlled occupied imaginary
 wall with the same corridor and obtains identical pixels. A nonimaginary
 closed wall still changes the image.
+
+## CSB Modern front-door frames
+
+The D1C front view now draws the source wall-set lintel and mirrored
+jambs behind the button. F31 F0124, F0095 and F1000 supply the graphic
+selection and mirror behavior. The native layout anchors are projected
+onto the front frame plane. The F31E/J GPU test checks the button at
+(17,6) east, CPU/shared agreement, and visible changes in both jamb
+and lintel when the wall set changes. These are source raster planes.
+Side doors, other distances and complete solid-frame geometry remain
+open for separate review.

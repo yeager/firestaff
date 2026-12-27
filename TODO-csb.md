@@ -1,9 +1,7 @@
 ## CSB Modern door frame
 
-Add source-backed front jamb and lintel presentation. The natural
-(17,6) east comparison shows the button on its near plane, while the
-source frame geometry is still absent. Review other distances and
-side-facing doors separately.
+Review front frames at other distances and side-facing doors. D1C
+source jambs and lintel now render on the front plane.
 
 ## CSB Modern carried projectile coverage
 
