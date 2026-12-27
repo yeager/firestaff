@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB resolves a bounded adjacent kinetic projectile impact during Chaos relocation.
 - CSB Modern uses a sculpted stone head and haft for the Stone Club.
 - CSB Modern retains a neutral stone appearance on the near side-facing door track.
 - CSB Modern adds faceted highlights to closed Ra doors while preserving the original transparent pattern.

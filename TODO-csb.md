@@ -1,3 +1,9 @@
+## CSB F0266 projectile follow-up
+
+Verify natural timing and lethal outcomes. Mixed and multiple-projectile
+chains, other destination projectile categories and noncentered groups
+remain guarded.
+
 ## CSB Modern Stone Club review
 
 Compare G543 in a natural encounter with Tsugaru, especially the head

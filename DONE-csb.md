@@ -1,3 +1,11 @@
+## CSB F0266 adjacent projectile impacts
+
+F0266 handles one owned nonexplosive kinetic destination C14 against
+centered single Chaos. The tick suite passed. Controlled CDATA/CJDATA
+probes passed with injected source and destination projectiles, checking
+consumption, C30 scheduling and relocation. Natural timing and lethal
+outcomes remain unverified.
+
 ## CSB Modern Stone Club
 
 G543 uses a Bob-authored nine-part fractured stone head and haft, fitted
