@@ -709,6 +709,26 @@ instruction reachability or validate PC-9801 video.
 Run `python3 tools/verify_csb_pcrecomp.py --pcrecomp /path/to/pcrecomp --exe /path/to/CSB.EXE`
 with the original executable extracted locally from the authorized HDM.
 
+A further entry-candidate comparison with Capstone 5.0.7 and Unicorn
+2.1.4 compared 32 distinct instructions across 512 vectors, all agreeing.
+The static audit found 2,856 candidate boundaries, 13 indirect transfers,
+33 interrupts assumed to return and 71 return/stop exits. These are
+conservative traversal results, not observed execution. Reproduce with
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 TMPDIR="$PRIVATE" \
+  python3 tools/audit_csb_pc9801_entry.py --exe "$PRIVATE/CSB.EXE"
+PYTHONDONTWRITEBYTECODE=1 TMPDIR="$PRIVATE" \
+  python3 tools/verify_csb_pcrecomp_reachable.py \
+  --pcrecomp "$PCRECOMP" --exe "$PRIVATE/CSB.EXE" \
+  --work-dir "$PRIVATE" --limit 32 --scan-limit 1024 --vectors 16
+```
+
+`PRIVATE` is an existing private directory containing the locally extracted
+original executable, and `PCRECOMP` is the local checkout. The comparison
+uses a temporary harness with the documented checksum and CS adjustments.
+It does not establish PC-98 BIOS, device, gameplay or video behavior.
+
 ## CSB door PBR coverage
 
 All four intact and four destroyed F31 door sets now use the shared
