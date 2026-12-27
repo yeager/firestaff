@@ -13557,3 +13557,16 @@ zero nonuniform scaled blocks at all four checkpoints. The comparison covers
 the native indexed viewport against the emulator screenshot. It does not
 verify HUD pixels, arbitrary timing, or the Modern 3D image. Captures and
 memory dumps remain local and are excluded from Git.
+
+## CSB Modern camera inside imaginary walls
+
+CLIKMENU.C F0366 permits movement into a closed imaginary fake wall.
+The wide mesh now omits the enclosing faces of the occupied square and
+keeps its floor and ceiling. Other fake walls remain walls. The source
+square stays unchanged for aspect selection.
+
+Tsugaru F31E accepted a real mouse strafe from (14,6) to (15,6), whose
+original square is C1. The native viewport matched its capture at all
+30,464 pixels. Local and F31E/J original mesh tests checked the occupied
+square in all directions. Wide wall GPU regressions passed. The test
+establishes geometry admission, not full wide visual parity at this pose.

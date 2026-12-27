@@ -39,6 +39,28 @@ int main(void)
     assert(mesh.quad_count == 186);
     for (int i = 0; i < mesh.quad_count; ++i)
         assert(mesh.quads[i].surface != CSB_V22_MESH_TELEPORTER_FIELD);
+    /* Entering an imaginary wall is legal. Only the occupied cell loses
+     * enclosing faces; adjacent closed fake walls retain their geometry. */
+    cells.cells[92].raw_square = 32;
+    int center=-1, other=-1;
+    for (int i=0;i<cells.count;++i) {
+        if (!cells.cells[i].depth && !cells.cells[i].lateral) center=i;
+        if (cells.cells[i].depth==1 && !cells.cells[i].lateral) other=i;
+    }
+    assert(center>=0 && other>=0);
+    cells.cells[center].raw_square=0xc1;
+    cells.cells[other].raw_square=0xc1;
+    assert(csb_v22_wide_mesh_build(&cells,0,0,NULL,NULL,NULL,&mesh));
+    int center_count=0,other_walls=0;
+    for (int i=0;i<mesh.quad_count;++i) {
+        const CSB_V22_MeshQuad *q=&mesh.quads[i];
+        if (q->source_square==center) {
+            assert(q->surface==CSB_V22_MESH_FLOOR || q->surface==CSB_V22_MESH_CEILING);
+            ++center_count;
+        }
+        if (q->source_square==other && q->surface==CSB_V22_MESH_WALL) ++other_walls;
+    }
+    assert(center_count==2 && other_walls==4 && cells.cells[center].raw_square==0xc1);
     puts("Wide mesh: bounded corridors, door failures, atomicity and field exclusion passed");
     return 0;
 }

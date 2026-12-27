@@ -104,6 +104,27 @@ int main(void)
     if (csb_v1_dungeon_load_from_file(&dungeon, path)) return 1;
     if (!csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
         goto fail;
+    /* F31's level-zero imaginary wall at (15,6) is walkable under
+     * F0366. Its occupied cell must not surround the Modern camera. */
+    if ((csb_v1_dungeon_get_raw_square(&dungeon, 0, 15, 6) & 0xe5) != 0xc1)
+        goto fail;
+    for (dir=0;dir<4;++dir) {
+        CSB_V22_WideCells cells;
+        CSB_V22_WideMesh mesh;
+        int center=-1, count=0;
+        if (!csb_v22_wide_cells_build(read_square,&dungeon,0,15,6,dir,32,9,&cells) ||
+            !csb_v22_wide_mesh_build(&cells,0,dir,csb_v22_door_vertical_from_dungeon,
+                                      read_set,&dungeon,&mesh)) goto fail;
+        for (int i=0;i<cells.count;++i)
+            if (!cells.cells[i].depth && !cells.cells[i].lateral) center=i;
+        if (center<0) goto fail;
+        for (int q=0;q<mesh.quad_count;++q) if (mesh.quads[q].source_square==center) {
+            if (mesh.quads[q].surface!=CSB_V22_MESH_FLOOR &&
+                mesh.quads[q].surface!=CSB_V22_MESH_CEILING) goto fail;
+            ++count;
+        }
+        if (count!=2) goto fail;
+    }
     for (dir = 0; dir < 4; ++dir) {
         if (!compare_pose(&dungeon, level, x, y, dir, &compared, &extra, &doors))
             goto fail;

@@ -25,6 +25,15 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
         cell.map_y = wide->map_y;
         cell.raw_square = wide->raw_square;
         if (cell.raw_square < 0 || cell.raw_square > 255) return 0;
+        /* CLIKMENU.C F0366:287-290 permits entering an imaginary
+         * fake wall while DUNGEON.C F0172 still presents it as a wall
+         * to other squares. The camera occupies this square, so its
+         * enclosing faces must not be drawn in front of the virtual eye.
+         * Keep the original WideCell for aspect and ornament selection. */
+        if (wide->depth == 0 && wide->lateral == 0 &&
+            (cell.raw_square & 0xe5) == 0xc1) {
+            cell.raw_square = 0x20;
+        }
         cell.square_type = cell.raw_square >> 5;
         cell.door_state = cell.square_type == 4 ? cell.raw_square & 7 : -1;
         cell.door_vertical = -1;
