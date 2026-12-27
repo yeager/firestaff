@@ -64,8 +64,8 @@ def main():
     # Discard collapsed faces before writing float coordinates to C.
     faces = [(a, b, c) for a, b, c in faces if np.linalg.norm(
         np.cross(points[b] - points[a], points[c] - points[a])) > 1e-7]
-    # Optional authoring-time ordering using the existing meshoptimizer
-    # package installed for the DM1 asset tools. Runtime code is unchanged.
+    # Optional authoring-time ordering using the CSB meshoptimizer package.
+    # Runtime code is unchanged.
     if os.environ.get("CSB_MESHOPT_ORDER") == "1":
         import json
         import subprocess

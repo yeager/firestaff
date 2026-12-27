@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {readFileSync} from 'node:fs';
 
-const require = createRequire(new URL('../dm1-tripo-lod/package.json', import.meta.url));
+const require = createRequire(import.meta.url);
 const {MeshoptEncoder} = require(process.env.CSB_MESHOPT_MODULE || 'meshoptimizer');
 
 function acmr(indices) {

@@ -5,11 +5,11 @@ to order the reduced indexed mesh for vertex cache and fetch locality. It
 runs after simplification and preserves triangle winding and geometry. The
 normal importer remains unchanged when `CSB_MESHOPT_ORDER` is unset.
 
-Install the existing pinned authoring dependencies in
-`tools/dm1-tripo-lod` with `pnpm install --frozen-lockfile`. Set
-`CSB_MESHOPT_ORDER=1` when running the Blender importer. Node resolves
-meshoptimizer 1.3.0 from that installation. For a separate local installation,
-`CSB_MESHOPT_MODULE` may point to the installed package directory. The
+Install the pinned CSB authoring dependencies in `tools/csb_models` with
+`pnpm install --frozen-lockfile`. Set `CSB_MESHOPT_ORDER=1` when running
+the Blender importer. Node resolves meshoptimizer 1.3.0 from the local
+installation. For a separate local installation, `CSB_MESHOPT_MODULE` may
+point to the installed package directory. The
 upstream package is MIT licensed. No dependency is downloaded by Firestaff.
 
 The current GL actor path expands triangles before drawing. Cache statistics
