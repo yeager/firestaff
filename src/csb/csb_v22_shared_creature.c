@@ -36,7 +36,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   int *vertex_count)
 {
     static const float cosine[4] = {-1, 0, 1, 0};
-    static const float sine[4] = {0, 1, 0, -1};
+    /* delta is party direction minus creature direction. With +Z forward
+     * in the shared model, delta 3 points to the viewer's right (+X). */
+    static const float sine[4] = {0, -1, 0, 1};
     DM1ModernCreatureMesh *mesh;
     float cs, sn;
     int asset = csb_v22_shared_creature_index(type);

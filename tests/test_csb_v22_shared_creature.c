@@ -41,6 +41,19 @@ int main(void)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
+                    const float *front = reference + i*8;
+                    if (!attack) {
+                        /* +Z is model forward. Delta 3 means the creature
+                         * faces the viewer's right, delta 1 the left. */
+                        float x = direction == 0 ? -front[0] :
+                                  direction == 1 ? -front[2] :
+                                  direction == 2 ? front[0] : front[2];
+                        float z = direction == 0 ? -front[2] :
+                                  direction == 1 ? front[0] :
+                                  direction == 2 ? front[2] : -front[0];
+                        assert(fabsf(v[0] - x) < 0.0001f);
+                        assert(fabsf(v[2] - z) < 0.0001f);
+                    }
                     for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
                     assert(v[1] >= -0.0001f && v[1] <= 1.10f);
                     assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);

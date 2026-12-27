@@ -12720,3 +12720,15 @@ timer handles for the affected champion and restores heap order.
 The focused tick test covers restored handles and other champions.
 The previous code failed two timer-ownership assertions. F31E/J
 closed-square smoke checks pass. The poison fixture is controlled.
+
+## CSB Modern shared creature heading
+
+Shared creature meshes now turn toward the correct side for the
+source party-minus-creature direction delta. The previous sine signs
+reversed east and west in view space.
+
+The focused geometry test checks transformed vertices for all 19 shared
+types. F31E/J source aspect checks used the Giant Scorpion side image
+(item 585) and checked 16,332 transformed vertices. The old transform
+failed the orientation assertion. Tripo and Bob creature transforms
+remain a separate review.
