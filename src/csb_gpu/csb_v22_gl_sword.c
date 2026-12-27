@@ -585,6 +585,81 @@ int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+/* A planar cord follows the source sling's folded floor silhouette. */
+static void sling_cord_segment(float *vertices, const SwordPoint *a,
+                               const SwordPoint *b, int material)
+{
+    const float radius = 0.19f;
+    float dx = b->x-a->x, dz = b->z-a->z;
+    float length = sqrtf(dx*dx+dz*dz);
+    float tx = -dz/length, tz = dx/length;
+    for (int i = 0; i < 6; ++i) {
+        SwordPoint p[4];
+        for (int k = 0; k < 4; ++k) {
+            const SwordPoint *center = k >= 2 ? b : a;
+            float angle = 6.28318530718f*(i+(k == 1 || k == 2))/6;
+            p[k] = (SwordPoint){center->x+radius*tx*cosf(angle),
+                center->y+radius*sinf(angle), center->z+radius*tz*cosf(angle)};
+        }
+        sword_quad(vertices+i*48, p[0],p[1],p[2],p[3],material);
+    }
+}
+
+int csb_v22_sling_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* G546 is 13x7. The folded leather pocket occupies the left side,
+     * with two thin cords extending to the right. */
+    static const SwordPoint paths[2][6] = {
+        {{-4,0.6f,-1.3f},{-2,0.45f,-2.0f},{0,0.35f,-2.5f},
+         {3,0.3f,-2.0f},{5.6f,0.3f,-1.0f},{6.1f,0.3f,0}},
+        {{-4,0.6f,1.3f},{-2,0.45f,1.9f},{0,0.35f,1.4f},
+         {3,0.3f,0.8f},{5.3f,0.3f,0.7f},{6.1f,0.3f,0}}
+    };
+    enum { SEGMENTS = 10, POCKET = 4*6*4, COUNT = SEGMENTS*6*6 + POCKET };
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    int n = 0;
+    for (int path = 0; path < 2; ++path)
+        for (int i = 0; i < 5; ++i) {
+            sling_cord_segment(vertices+n*8, &paths[path][i], &paths[path][i+1], 2);
+            n += 36;
+        }
+    for (int i = 0; i < 4; ++i) {
+        float x0 = -6.3f+i*0.85f, x1 = x0+0.85f;
+        float z0 = (float[]){0.55f,1.25f,1.55f,1.35f}[i];
+        float z1 = (float[]){1.25f,1.55f,1.35f,0.75f}[i];
+        SwordPoint a = {x0,0.45f,-z0}, b = {x1,0.45f,-z1};
+        SwordPoint c = {x1,0.45f,z1}, d = {x0,0.45f,z0};
+        sword_quad(vertices+n*8,a,d,c,b,0); n += 6;
+        a.y=b.y=c.y=d.y=0.15f;
+        sword_quad(vertices+n*8,a,b,c,d,1); n += 6;
+        SwordPoint e=a, f=b, g=c, h=d;
+        e.y=f.y=g.y=h.y=0.45f;
+        sword_quad(vertices+n*8,a,e,f,b,1); n += 6;
+        sword_quad(vertices+n*8,d,c,g,h,1); n += 6;
+    }
+    *vertex_count = n;
+    return n == COUNT;
+}
+
+int csb_v22_sling_textures(const uint8_t palette[16][3], uint8_t *color,
+                            uint8_t *detail, size_t capacity)
+{
+    static const int indices[4] = {12,2,2,0};
+    if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        int band = x/32;
+        float weave = sinf(x*0.9f+y*1.7f)*cosf(y*0.7f-x*0.4f);
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[indices[band]][c]*255.0f/63.0f+0.5f);
+        detail[i] = (uint8_t)(128+weave*15);
+        detail[i+1] = (uint8_t)(128+weave*12);
+        detail[i+2] = 254;
+        detail[i+3] = 205;
+    }
+    return 1;
+}
+
 int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count)
 {
     /* G548 has a 15x9 floor aspect. Interpret its crossing metal edges as

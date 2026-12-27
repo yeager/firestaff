@@ -24,6 +24,10 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
 int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity);
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count);
+/* F31 G546 sling pouch and cord. */
+int csb_v22_sling_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_sling_textures(const uint8_t palette[16][3], uint8_t *color,
+                            uint8_t *detail, size_t capacity);
 /* F31 G548 throwing star and its directional projectile pose. */
 int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,

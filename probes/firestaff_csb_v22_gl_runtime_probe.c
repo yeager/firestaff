@@ -6606,8 +6606,8 @@ int main(int argc, char **argv)
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
             {
-                const int subtypes[] = {4, 22, 25, 26}, graphics[] = {510, 532, 513, 544};
-                for (int fixed = 0; fixed < 4; ++fixed) {
+                const int subtypes[] = {4, 22, 25, 26, 30}, graphics[] = {510, 532, 513, 544, 546};
+                for (int fixed = 0; fixed < 5; ++fixed) {
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
                     if (!csb_v22_scene_projectile_object_pc34(
@@ -6619,7 +6619,10 @@ int main(int argc, char **argv)
                             WIDTH * 4, &viewport_quads)) goto cleanup;
                     for (i = 0; i < pixels; i += 4u)
                         visible += memcmp(saved + i, first + i, 3u) != 0;
-                    if (visible < 20u) goto cleanup;
+                    if (visible < (subtypes[fixed] == 30 ? 1u : 20u)) {
+                        fprintf(stderr, "Fixed flying weapon %d visible=%zu\n", subtypes[fixed], visible);
+                        goto cleanup;
+                    }
                     printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
                            subtypes[fixed], visible);
                 }
@@ -7298,6 +7301,11 @@ int main(int argc, char **argv)
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 545 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 Slayer viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 30) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 546 || changed < 5u) goto cleanup;
+                    printf("CSB V2.2 F31 sling viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 32) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
