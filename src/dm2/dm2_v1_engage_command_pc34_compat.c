@@ -429,8 +429,15 @@ int dm2_v1_engage_command(
                 request->item_handle,
                 request->party_x, request->party_y,
                 request->party_map);
-            if (!r) {
+            if (r < 0) {
+                receipt->minion_dest_set = 0;
+                receipt->fail_closed = 1;
+            } else if (!r) {
+                receipt->minion_dest_set = 0;
+                /* c_engage.cpp:570–576 clears skill XP and sets
+                 * vol_20 to one on an out-of-bounds destination. */
                 receipt->success = 0;
+                receipt->hand_cooldown_delay = 1;
                 receipt->skill_exp_gained = 0;
             }
         } else {
@@ -525,6 +532,8 @@ int dm2_v1_engage_command(
         if (!receipt->healed_self) {
             receipt->skill_exp_gained = request->cmd.skill_exp;
             /* CONFUSE_CREATURE quarters field 9 on an ordinary miss. */
+            if (action_case == 43 && !receipt->minion_dest_set)
+                receipt->skill_exp_gained = 0;
             if ((action_case == 4 && !receipt->creature_confused) ||
                 enchant_partial)
                 receipt->skill_exp_gained >>= 2;

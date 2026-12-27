@@ -32985,24 +32985,29 @@ static int dm2_runtime_consume_hand_command_charge(
     if (charge_type == 0x10) charge_type = 0x0f;
     w2_before = dm2_runtime_record_rd16(rt, record + 2);
     w2 = w2_before;
-    if (charge_type != 0x11 && charge_type != 0x12) {
-        /* The source negates this field at 16-bit width. */
-        charge_delta = (uint16_t)(0u - (uint16_t)charge_type);
-        charge_delta_signed = charge_delta <= INT16_MAX
-            ? (int16_t)charge_delta
-            : (int16_t)((int32_t)charge_delta - 65536);
-        (void)dm2_v1_skproject_add_item_charge(
-            item, &w2, charge_delta_signed, &charge_receipt);
-        if (!charge_receipt.valid) return 0;
-        dm2_runtime_record_wr16(rt, record + 2, w2);
+    /* c_item.cpp::DM2_ADD_ITEM_CHARGE returns zero without changing
+     * non-chargeable DB9 records. The caller still checks DBSPEC bit 11. */
+    remaining = 0;
+    if (db_type != 9) {
+        if (charge_type != 0x11 && charge_type != 0x12) {
+            /* The source negates this field at 16-bit width. */
+            charge_delta = (uint16_t)(0u - (uint16_t)charge_type);
+            charge_delta_signed = charge_delta <= INT16_MAX
+                ? (int16_t)charge_delta
+                : (int16_t)((int32_t)charge_delta - 65536);
+            (void)dm2_v1_skproject_add_item_charge(
+                item, &w2, charge_delta_signed, &charge_receipt);
+            if (!charge_receipt.valid) return 0;
+            dm2_runtime_record_wr16(rt, record + 2, w2);
+        }
+        (void)dm2_v1_skproject_add_item_charge(item, &w2, 0,
+                                               &charge_receipt);
+        if (!charge_receipt.valid) {
+            dm2_runtime_record_wr16(rt, record + 2, w2_before);
+            return 0;
+        }
+        remaining = charge_receipt.new_charge;
     }
-    (void)dm2_v1_skproject_add_item_charge(item, &w2, 0,
-                                           &charge_receipt);
-    if (!charge_receipt.valid) {
-        dm2_runtime_record_wr16(rt, record + 2, w2_before);
-        return 0;
-    }
-    remaining = charge_receipt.new_charge;
     if (remaining != 0u) return 1;
     if (out_depleted) *out_depleted = 1;
 
@@ -34653,6 +34658,19 @@ static void dm2_runtime_wield_set_pending(void *ctx, int16_t damage)
 /* SKULLWIN/c_map.cpp::DM2_SET_DESTINATION_OF_MINION_MAP. The current runtime
  * keeps every loaded level addressable and stores the destination in record
  * word 6; it does not switch the globally active map while doing this write. */
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+static int dm2_test_minion_dest_unbound;
+static int dm2_test_minion_dest_bounds;
+void dm2_v1_runtime_test_minion_dest_bounds(int value)
+{
+    dm2_test_minion_dest_bounds = value;
+}
+void dm2_v1_runtime_test_minion_dest_unbound(int value)
+{
+    dm2_test_minion_dest_unbound = value;
+}
+#endif
+
 static int dm2_runtime_set_minion_destination(
     void *ctx, uint16_t item, int16_t x, int16_t y, int16_t selected_map)
 {
@@ -34665,6 +34683,10 @@ static int dm2_runtime_set_minion_destination(
     int raw_size = 0;
     uint16_t previous_w6;
 
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+    if (dm2_test_minion_dest_unbound) return -1;
+    if (dm2_test_minion_dest_bounds) x = -1;
+#endif
     if (!query || !(rt = query->rt) || !rt->boot ||
         !rt->record_pools_valid ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
@@ -34675,16 +34697,17 @@ static int dm2_runtime_set_minion_destination(
               &rt->record_pools, (int16_t)item)) ||
         dm2_v1_record_pool_record_size(
             dm2_v1_record_handle_pool((int16_t)item)) < 8)
-        return 0;
+        return -1;
     raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
         dungeon, item, NULL, NULL, &raw_size);
-    if (!raw_record || raw_size < 8) return 0;
+    if (!raw_record || raw_size < 8) return -1;
     previous_w6 = dm2_runtime_record_rd16(rt, record + 6);
-    if (!dm2_v1_skproject_set_destination_of_minion_map(
+    (void)dm2_v1_skproject_set_destination_of_minion_map(
             previous_w6, rt->dungeon_level, x, y, selected_map,
             dungeon->level_widths[selected_map],
-            dungeon->level_heights[selected_map], &result) || !result.valid)
-        return 0;
+            dungeon->level_heights[selected_map], &result);
+    if (!result.valid) return -1;
+    if (!result.in_bounds) return 0;
     dm2_runtime_record_wr16(rt, record + 6, result.new_record_w6);
     dm2_runtime_record_wr16(rt, raw_record + 6, result.new_record_w6);
     return 1;
@@ -34849,9 +34872,9 @@ int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
                 return dm2_runtime_set_minion_destination(&query, item,
                     (int16_t)rt->magic_map_marker_x[target],
                     (int16_t)rt->magic_map_marker_y[target],
-                    (int16_t)rt->magic_map_marker_map[target]);
+                    (int16_t)rt->magic_map_marker_map[target]) > 0;
         }
-        return dm2_runtime_set_minion_destination(&query, item, cell->x, cell->y, cell->map);
+        return dm2_runtime_set_minion_destination(&query, item, cell->x, cell->y, cell->map) > 0;
     }
     return 0;
 }
@@ -35913,9 +35936,14 @@ uint32_t dm2_v1_runtime_test_hand_dispatch_fingerprint(void)
 static int dm2_runtime_interface_plain_floor(
     const DM2_V1_DungeonData *, const DM2_V1_RecordPoolSet *, int, int, int);
 
-/* Test-only fixture: place the source subtype-16 command marker and an
- * active subtype-15 destination on an otherwise empty map-0 floor. */
+/* Test-only override of field 9 for the minion destination command. */
 /* Test-only observation of the source interface failure window. */
+static int dm2_test_minion_skill_exp = -1;
+void dm2_v1_runtime_test_minion_skill_exp(int value)
+{
+    dm2_test_minion_skill_exp = value;
+}
+
 int dm2_v1_runtime_test_interface_window(int seed_count)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -35927,6 +35955,8 @@ int dm2_v1_runtime_test_interface_window(int seed_count)
     return rt->source_v1e0b6c;
 }
 
+/* Test-only fixture: place the source subtype-16 command marker and an
+ * active subtype-15 destination on an otherwise empty map-0 floor. */
 int dm2_v1_runtime_test_interface_fixture(int place)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36719,7 +36749,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
      * return zero for absent CMDSTR fields (c_querydb.cpp:344-361). */
     where = 0;
     if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
         (!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 9 &&
@@ -36727,7 +36757,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
            !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
            !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
            request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-           request.cmd.action_id != 54 && request.cmd.action_id != 36) ||
+           request.cmd.action_id != 54 && request.cmd.action_id != 36 && request.cmd.action_id != 44) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
@@ -36756,15 +36786,15 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0,
                                      &request.cmd.skill_type) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 3,
                                      &request.cmd.power_base) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 54) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 4,
                                      &request.cmd.power_random) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
@@ -36772,15 +36802,15 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
          !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 36) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 36 && request.cmd.action_id != 44) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
                                      &request.cmd.skill_exp) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 8 &&
@@ -36789,10 +36819,17 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
          !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 36)) {
+         request.cmd.action_id != 54 && request.cmd.action_id != 36 &&
+         request.cmd.action_id != 44)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+    /* Seed a nonzero field 9 to exercise the live XP owner independently
+     * of the retail map item's absent field. */
+    if (request.cmd.action_id == 44 && dm2_test_minion_skill_exp >= 0)
+        request.cmd.skill_exp = (int16_t)dm2_test_minion_skill_exp;
+#endif
     /* CMDSTR field 8 (NC) is optional. DOS queries an absent field as zero,
      * which means the action has no charge requirement or charge cost. */
     charge_type = 0;
@@ -36811,6 +36848,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
      * zero-based command slot. Keep the slot separately for bounded runtime
      * lookups that need the original CMDSTR row. */
     if (request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
+        request.cmd.action_id == 44 ||
         (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) {
         cloud_hand_before = rt->source_command_hand[
             rt->source_party.curacthero - 1][rt->source_party.curactmode];
@@ -36939,6 +36977,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* A rejected cloud owner is an adapter failure. Restore the source
      * pre-dispatch state before the charge, repeat and cost epilogues. */
     if ((request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
+         request.cmd.action_id == 44 ||
          (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) &&
         receipt->fail_closed) {
         rt->source_command_hand[rt->source_party.curacthero - 1]
@@ -37017,7 +37056,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             rt->source_v1e0b62 &= (int16_t)~0x0400;
     }
     if (!result || !action_postcondition) {
-        if (!repeated) hero->heroflag &= (int16_t)~0x0800;
+        /* PROCEED_COMMAND_SLOT sets the flag before dispatch. The source
+         * retains it on SET_MINION_DESTINATION's ordinary bounds failure. */
+        if (!repeated && request.cmd.action_id != 44)
+            hero->heroflag &= (int16_t)~0x0800;
         /* ATTACK's source callback enqueues before reaching L_fin. If the
          * same dispatch is subsequently rejected as an unowned route,
          * restore that source state along with the temporary hand flag. */
@@ -37083,7 +37125,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                       request.cmd.action_id == 16 ||
                       request.cmd.action_id == 17 ||
                       (request.cmd.action_id >= 33 && request.cmd.action_id <= 35) ||
-                      request.cmd.action_id == 36) &&
+                      request.cmd.action_id == 36 ||
+                      request.cmd.action_id == 44) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
         if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,
                 receipt->skill_exp_gained, &dm2_runtime_adjust_skills_callbacks,

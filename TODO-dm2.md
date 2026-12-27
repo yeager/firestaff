@@ -6136,3 +6136,9 @@ Bind cross-map destinations, resumed mutable-map ownership and subtype-15
 global flag clearing after verifying their source transactions. Verify
 a naturally encountered interface command in DOS play. The seeded
 same-map test does not establish those paths.
+
+## Remaining SET_MINION_DESTINATION verification
+
+Verify the command through naturally encountered map items and compare
+live map selection with the reference. The seeded DOS test covers
+bounded destination updates and rejection.

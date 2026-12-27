@@ -735,6 +735,37 @@ static void test_release_minion_with_callback(void)
     printf("  PASS: release_minion_with_callback\n");
 }
 
+static int minion_destination_result(void *ctx, uint16_t item,
+    int16_t x, int16_t y, int16_t map)
+{
+    (void)item; (void)x; (void)y; (void)map;
+    return *(const int *)ctx;
+}
+
+static void test_minion_destination_bounds(void)
+{
+    DM2_V1_EngageCommandRequest req = make_request(44);
+    DM2_V1_EngageCommandReceipt receipt;
+    int outcome = 1;
+    req.cmd.power_base = 9;
+    req.cmd.power_random = 4;
+    req.cmd.skill_exp = 12;
+    req.set_minion_dest_cb = minion_destination_result;
+    req.set_minion_dest_ctx = &outcome;
+    assert(dm2_v1_engage_command(&req, &receipt));
+    assert(receipt.minion_dest_set && receipt.hand_cooldown_delay == 9 &&
+           receipt.skill_exp_gained == 12 && receipt.stamina_cost == 4);
+    outcome = 0;
+    assert(!dm2_v1_engage_command(&req, &receipt));
+    assert(!receipt.fail_closed && !receipt.minion_dest_set &&
+           receipt.hand_cooldown_delay == 1 && receipt.skill_exp_gained == 0 &&
+           receipt.stamina_cost == 4);
+    outcome = -1;
+    assert(!dm2_v1_engage_command(&req, &receipt));
+    assert(receipt.fail_closed && receipt.skill_exp_gained == 0 &&
+           receipt.stamina_cost == 0);
+}
+
 int main(void)
 {
     printf("test_dm2_v1_engage_command_pc34_compat:\n");
@@ -767,6 +798,7 @@ int main(void)
     test_step_forward_with_callback();
     test_throw_action_with_callback();
     test_release_minion_with_callback();
+    test_minion_destination_bounds();
     printf("All engage command tests passed.\n");
     return 0;
 }

@@ -10503,3 +10503,5 @@ through $D1F6. Interactive native movement remains under verification.
 - DM2: bind HERO_ACT aura commands with bounded mana and timer handling.
 
 - DM2 binds the bounded same-map LOAD_GDAT_INTERFACE hand action, including source no-match feedback.
+
+- DM2 preserves source destination bounds failure, hand flags and skill experience handling.

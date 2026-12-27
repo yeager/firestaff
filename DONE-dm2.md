@@ -5273,3 +5273,12 @@ supports plain-floor moves on the current map. Missing matches update
 the source feedback counter and countdown. The seeded DOS test exercises
 the retail compacted menu, no-match countdown boundaries and a same-map
 destination. The test changes only in-memory session records.
+
+## SET_MINION_DESTINATION bounds and hand transaction
+
+PC action 44 now distinguishes an out-of-bounds destination from an
+unbound runtime owner. Source failure retains the hand flag, sets a
+one-tick cooldown and awards no skill experience. Adapter rejection
+restores the pre-dispatch state. The seeded DOS test checks bounds,
+destination word preservation, hand flags, successful XP and rollback.
+The nonzero XP field is supplied by the test fixture.
