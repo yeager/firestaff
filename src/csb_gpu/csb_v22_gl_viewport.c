@@ -4358,15 +4358,19 @@ int csb_v22_gl_viewport_draw(
                 d3_teleporter = square;
             }
         }
-    /* F0676/F0677 call F0115 before F0113, so each outer square's
-     * fluxcage precedes its teleporter. Inner fields still need separate
-     * interleaved ownership when an outer fluxcage is present. */
-    d3_mixed_flux = d3_outer_flux_mask && d3_inner_flux_mask;
+    /* F0676/F0677 precede F0116-F0118. Outer fluxcages can
+     * therefore be composed before inner teleporters and fluxcages. */
+    d3_mixed_flux = d3_outer_flux_mask &&
+        (d3_inner_flux_mask || (d3_teleporter && d3_teleporter <= 13));
     if (d3_outer_flux_mask && d3_teleporter) {
-        if (d3_teleporter < 14 || d3_inner_mask || d3_inner_flux_mask)
-            return reject_frame(state);
-        d3_outer_mixed = 1;
-        d3_outer_pair = 0;
+        if (d3_teleporter <= 13) {
+            if (d3_outer_tele_mask) return reject_frame(state);
+            d3_inner_mask |= 1 << (d3_teleporter - 11);
+        } else {
+            if (d3_inner_mask || d3_inner_flux_mask) return reject_frame(state);
+            d3_outer_mixed = 1;
+            d3_outer_pair = 0;
+        }
     }
     if (d3_outer_flux_mask &&
         ((snapshot.cells[14].square_type != 1 && snapshot.cells[14].square_type != 5) ||

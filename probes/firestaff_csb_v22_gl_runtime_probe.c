@@ -6700,6 +6700,47 @@ int main(int argc, char **argv)
                 if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                     initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
                     valid = 0;
+                /* An outer fluxcage precedes the inner left/right/center
+                 * teleporters in F0128. Restore the corridor baseline first. */
+                for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+                for (int side = 0; side < 5; ++side)
+                    dungeon.raw_data[offsets[squares[side]]] |= 0x10u;
+                dungeon.raw_data[offsets[12]] = 0xbcu;
+                dungeon.raw_data[offsets[13]] = 0xbcu;
+                dungeon.raw_data[offsets[11]] = 0xbcu;
+                for (int part = 0; valid && part < 4; ++part) {
+                    valid = part == 0
+                        ? csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, 1, -1, (int)((runtime->tick_count >> 1) & 1u),
+                            (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u)
+                        : csb_v22_fmtowns_d3_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            0, part == 1 ? -1 : part == 2 ? 1 : 0,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)part) & 31u),
+                            field, 224u * 136u * 4u);
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
+                }
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) valid = 0;
+                    }
+                dungeon.raw_data[offsets[10]] = 0u; /* intervening wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
             }
         }
         for (int side = 0; side < 5; ++side) if (heads[side] >= 0) {
@@ -6715,6 +6756,7 @@ int main(int argc, char **argv)
         if (!valid) goto cleanup;
         puts("CSB V2.2 D3 outer/inner fluxcages: F0676/F0677/F0116-F0118 source order exact foreground-wall=rejected");
         puts("CSB V2.2 D3 mixed outer fields: flux then left/right teleporters exact intervening-wall=rejected");
+        puts("CSB V2.2 D3 outer flux/inner teleporters: source order exact intervening-wall=rejected");
     }
     {
         int level = runtime->current_level;
