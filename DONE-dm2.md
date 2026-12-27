@@ -4660,6 +4660,9 @@ reproduces the catalogue comparison using HTTP HTML legends only. The tool
 excludes ambiguous labels and never downloads image or audio files. A separate
 DOS/Mac comparison found 2,994 unique shared labels and 5 shared indices.
 The offline parser test covers entity decoding and duplicate labels.
+Add `--json` to export candidate index mappings for local asset review.
+The report explicitly marks identity as unverified. It contains catalogue
+metadata only and does not download the referenced pictures.
 
 The bounded spell timer handler also allocates a free slot for each light
 continuation. Its focused source-lock test keeps a damage timer live while

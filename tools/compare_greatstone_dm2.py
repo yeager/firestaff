@@ -4,6 +4,7 @@
 import argparse
 import collections
 import html
+import json
 import re
 import urllib.request
 
@@ -40,6 +41,24 @@ def compare(left, right):
     return matches, sum(a == b for a, b in matches.values())
 
 
+def candidate_report(left_name, right_name, left, right, label_filter=None):
+    """Build a metadata-only report. Label matches do not establish pixel identity."""
+    matches, same = compare(left, right)
+    candidates = [
+        {"label": label, "indices": {left_name: a, right_name: b}}
+        for label, (a, b) in matches.items()
+        if not label_filter or label_filter.casefold() in label.casefold()
+    ]
+    return {
+        "left": left_name,
+        "right": right_name,
+        "unique_shared_labels": len(matches),
+        "same_index": same,
+        "identity_verified": False,
+        "candidates": candidates,
+    }
+
+
 def fetch_catalogue(platform):
     url = BASE + CATALOGUES[platform] + "/graphics.dat/graphics.dat.html"
     with urllib.request.urlopen(url, timeout=30) as response:
@@ -57,13 +76,23 @@ def main():
     parser.add_argument("left", choices=CATALOGUES)
     parser.add_argument("right", choices=CATALOGUES)
     parser.add_argument("--label", help="Print matching labels containing this text")
+    parser.add_argument("--json", action="store_true",
+                        help="Output candidate mappings as JSON")
     args = parser.parse_args()
-    matches, same = compare(fetch_catalogue(args.left), fetch_catalogue(args.right))
-    print(f"Unique shared labels: {len(matches)}; same index: {same}")
+    if args.left == args.right:
+        parser.error("Choose two different platforms")
+    report = candidate_report(args.left, args.right, fetch_catalogue(args.left),
+                              fetch_catalogue(args.right), args.label)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    print(f"Unique shared labels: {report['unique_shared_labels']}; "
+          f"same index: {report['same_index']}")
     if args.label:
-        for label, (a, b) in matches.items():
-            if args.label.casefold() in label.casefold():
-                print(f"{args.left} {a} | {args.right} {b} | {label}")
+        for candidate in report["candidates"]:
+            indices = candidate["indices"]
+            print(f"{args.left} {indices[args.left]} | "
+                  f"{args.right} {indices[args.right]} | {candidate['label']}")
 
 
 if __name__ == "__main__":
