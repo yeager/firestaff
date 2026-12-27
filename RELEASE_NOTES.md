@@ -132,6 +132,9 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Modern DM1 keeps the 32:9 side views visible when crossing an
+  otherwise empty corridor with a single unmarked party sensor.
+
 - Modern DM1 can render sharper side views on 32:9 displays through
   7680×2160. On slower GPUs the side views can lower resolution during
   movement and restore detail after a pause.

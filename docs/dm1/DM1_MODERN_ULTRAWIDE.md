@@ -3,10 +3,31 @@
 The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with at most one reviewed
-floor item or one verified group. Supported groups are a lone walking
+floor item, one verified group or one unmarked party sensor. Supported groups are a lone walking
 Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things,
 visible projectiles, doors and special terrain retain the fitted central
 canvas.
+
+## Unmarked party sensors
+
+A lone PC34 C003 floor sensor can trigger gameplay without drawing a
+plate. In ReDMCSB `DUNGEON.C` F0172 lines 2665–2682 the sensor overwrites
+the random ornament selection even when its own ordinal is zero. Lines
+2716–2721 can add footprints. `DUNVIEW.C` F0108 lines 3959–3962 has no
+floor image to draw when both are absent.
+
+The side pass accepts only one such corridor sensor. It verifies the
+compact and decoded records, the end of the chain and the scent range.
+A visible mark, another Thing, a wall mismatch or an active Thieves' Eye
+keeps the fitted central view. No new mesh is required. The sensor
+continues to trigger through the ordinary movement code.
+
+The original-media check starts at a controlled map 1 pose (26,27,N).
+The party strafes right onto sensor 0x0C09 at (27,27), then left again.
+The original square byte 0x38 allows a random ornament, and F0172 selects
+zero. Both CPU and OpenGL retain the central image. At 3840 × 1080 the
+SDL readback changed both 1056-pixel margins and preserved all 1728 × 1080
+center pixels in the starting pose.
 
 ## Side resolution and fallbacks
 

@@ -1844,6 +1844,92 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
     }
 }
 
+/* Original PC34 map 1, (26,27,N). A strafe reaches the party sensor
+ * on (27,27), then returns to the same view. The square permits a
+ * random ornament, which the C003 sensor explicitly suppresses. */
+static int lateral_sensor_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t center[1280*800*4];
+    s->world.party.mapIndex=s->world.newPartyMapIndex=1;
+    s->world.party.mapX=26;s->world.party.mapY=27;s->world.party.direction=0;
+    for(int k=0;k<3;k++){
+        if(k)torch_walk(s,k==1?"3":"1");
+        if(s->world.party.mapIndex!=1 || s->world.party.mapX!=26+(k==1) ||
+           s->world.party.mapY!=27 || s->world.party.direction)return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        struct DungeonThings_Compat *things=s->world.things;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            s->world.dungeon,things,1,27,27);
+        if(thing!=0x0c09 || !things->sensors || things->sensorCount<=9 ||
+           !things->rawThingData[THING_TYPE_SENSOR] || things->thingCounts[THING_TYPE_SENSOR]<=9 ||
+           s->world.dungeon->tiles[1].squareData[27*s->world.dungeon->maps[1].height+27]!=0x38 ||
+           M11_GameView_GetFloorOrnamentOrdinal(s,0,k!=1))return 0;
+        struct DungeonSensor_Compat *sensor=&things->sensors[9];
+        Dm1ModernCamera camera={0};
+        camera.x=s->world.party.mapX+0.5f;camera.z=27.5f;
+        camera.yawRadians=-1.570796327f;camera.fieldOfViewRadians=1.10f;
+        if(sensor->sensorType!=3 || sensor->ornamentOrdinal || sensor->next!=THING_ENDOFLIST ||
+           !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        M11_Render_SetDm1ModernCanvasFit(0);
+        if(!M11_Dm1ModernProgressiveCompose(s,indexed,center,sizeof(center)))return 0;
+        M11_Render_SetDm1ModernCanvasFit(1);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=lateralSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveCompose(s,indexed,rgba,sizeof(center)) ||
+           memcmp(center,rgba,sizeof(center)) ||
+           M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && lateralSuccess!=before+1)return 0;
+#endif
+        if(!k){
+            /* Composition can still succeed without a side image.
+             * Check the queue result independently on both backends. */
+            static Dm1ModernScene grid;
+            const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[1];
+            dm1_modern_scene_init(&grid);
+            for(int z=0;z<map->height;z++)for(int x=0;x<map->width;x++){
+                int cell=s->world.dungeon->tiles[1].squareData[x*map->height+z];
+                if(!dm1_modern_scene_set_cell(&grid,x,z,(cell>>5)!=DUNGEON_ELEMENT_CORRIDOR,0))
+                    return 0;
+            }
+            if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            grid.solid[27][27]=1;
+            if(M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            /* Negative controls change one source condition at a time. */
+            unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
+                9*s_thingDataByteCount[THING_TYPE_SENSOR];
+            unsigned char saved=raw[5];
+            raw[5]|=0x10;
+            int blocked=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            raw[5]=saved;
+            sensor->ornamentOrdinal=1;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            sensor->ornamentOrdinal=0;
+            sensor->sensorType=1;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            sensor->sensorType=3;
+            sensor->next=thing;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            sensor->next=THING_ENDOFLIST;
+            saved=raw[0];raw[0]=0;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            raw[0]=saved;
+            DM1_V1_NeedsScentListPc34Compat scents=s->championScents;
+            int first=s->world.magic.firstScentIndex,last=s->world.magic.lastScentIndex;
+            s->championScents.count=1;
+            s->championScents.entries[0]=(DM1_V1_NeedsScentPc34Compat){27,27,1,1};
+            s->world.magic.firstScentIndex=0;s->world.magic.lastScentIndex=1;
+            blocked&=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+            s->championScents=scents;
+            s->world.magic.firstScentIndex=first;s->world.magic.lastScentIndex=last;
+            if(!blocked || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        }
+    }
+    printf("PC34 32:9 unmarked party sensor 0x0c09 strafe and return\n");
+    return 1;
+}
+
 /* The twelve PC34 sandal poses include both F0791 clipping edges.
  * Check every original floor index, even where an opaque
  * sandal pixel and its background share the same palette colour. */
@@ -4986,6 +5072,11 @@ int main(void)
             lateralFail=0;
         }
 #endif
+        if(!lateral_sensor_check(&view,indexed,rgba))goto done;
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive))goto done;
+        view.presentationMode=M12_PRESENTATION_V22_MODERN;
         /* Side-only PC34 floor items. Neither their source maps nor
          * their cell placement may leak into the central HUD. */
         static const int poses[][7]={

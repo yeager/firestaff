@@ -161,6 +161,33 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     return 0;
 }
 
+/* PC34 DUNGEON.C F0172:2665-2682 replaces even a random floor mark
+ * with the C003 party sensor's ordinal. Zero leaves F0108:3959-3962
+ * nothing to draw unless F0172:2716-2719 added visible footprints. */
+static int lateral_unmarked_sensor(const M11_GameViewState *view,unsigned short thing,
+                                   int x,int z,unsigned char square)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned index=THING_GET_INDEX(thing);
+    if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+       view->world.lifecycle.status.thievesEyeCount ||
+       !things->sensors || !things->rawThingData[THING_TYPE_SENSOR] ||
+       things->sensorCount<=0 || index>=(unsigned)things->sensorCount ||
+       things->thingCounts[THING_TYPE_SENSOR]<=0 ||
+       index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR])return 0;
+    const struct DungeonSensor_Compat *sensor=&things->sensors[index];
+    const unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
+        s_thingDataByteCount[THING_TYPE_SENSOR]*index;
+    if(sensor->sensorType!=3 || sensor->ornamentOrdinal ||
+       sensor->next!=THING_ENDOFLIST || (raw[2]&0x7fu)!=3 || (raw[5]&0xf0u))return 0;
+    int first=view->world.magic.firstScentIndex,last=view->world.magic.lastScentIndex;
+    const DM1_V1_NeedsScentListPc34Compat *scents=&view->championScents;
+    return scents->count<=DM1_V1_NEEDS_SCENT_CAPACITY &&
+        first>=0 && first<=last && last<=scents->count &&
+        !dm1_v1_floor_footprints_visible_pc34(scents,view->world.party.mapIndex,
+                                              x,z,square,first,last);
+}
+
 /* Walk every side ray. Accept at most one independently reviewed Thing
  * in an ordinary corridor. All other Things and special terrain block
  * the pass, even if an earlier ray already found a supported mesh. */
@@ -206,9 +233,11 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
                 if(found==THING_NONE){
                     if(element!=DUNGEON_ELEMENT_CORRIDOR ||
-                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh) ||
                        F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
                         return 0;
+                    if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
+                        if(!lateral_unmarked_sensor(view,thing,x,z,tiles[x*map->height+z]))return 0;
+                    }else if(!lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh))return 0;
                     found=thing;meshX=x;meshZ=z;
                 }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
             }
@@ -218,6 +247,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
+    if(found!=THING_NONE && THING_GET_TYPE(found)==THING_TYPE_SENSOR)return !wallMismatch;
     return !mesh->sourceCreatureMesh || !wallMismatch;
 }
 

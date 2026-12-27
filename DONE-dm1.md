@@ -87,6 +87,13 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 unmarked floor sensor
+
+[Unmarked party sensors](docs/dm1/DM1_MODERN_ULTRAWIDE.md#unmarked-party-sensors)
+can retain the side images. CPU and OpenGL checks covered a sidestep
+onto map 1 sensor 0x0C09 and back, marked and malformed controls, and
+byte-identical center rendering.
+
 ## Modern 32:9 side resolution
 
 [Side rendering](docs/dm1/DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)
