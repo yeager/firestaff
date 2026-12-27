@@ -262,6 +262,15 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             for (side = 0; side < 4; ++side) {
                 add_quad(&next, square, CSB_V22_MESH_PIT_RIM, up,
                          rim[side]);
+                /* The four strips occupy one floor tile. Sample the same
+                 * floor coordinates as an intact tile, without stretching
+                 * a complete texture into each narrow strip. */
+                for (int vertex = 0; vertex < 4; ++vertex) {
+                    CSB_V22_MeshVertex *v =
+                        &next.quads[next.quad_count - 1].vertices[vertex];
+                    v->u = v->x - left;
+                    v->v = near_z - v->z;
+                }
                 add_quad(&next, square, CSB_V22_MESH_PIT_SHAFT,
                          n_shaft[side], shaft[side]);
             }

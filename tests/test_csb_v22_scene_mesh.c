@@ -1,6 +1,7 @@
 #include "csb_v22_scene_mesh.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -155,6 +156,19 @@ int main(void)
     assert(mesh.quad_count == 45);
     assert(mesh.quads[29].surface == CSB_V22_MESH_PIT_RIM);
     assert(mesh.quads[30].surface == CSB_V22_MESH_PIT_SHAFT);
+    /* All rim vertices retain the intact tile's floor UVs. */
+    for (int side = 0; side < 4; ++side) {
+        const CSB_V22_MeshQuad *rim = &mesh.quads[29 + side * 2];
+        float left = (float)snapshot.cells[14].local.lateral - 0.5f;
+        float near_z = -(float)snapshot.cells[14].local.depth + 0.5f;
+        assert(rim->surface == CSB_V22_MESH_PIT_RIM);
+        for (int vertex = 0; vertex < 4; ++vertex) {
+            assert(fabsf(rim->vertices[vertex].u -
+                         (rim->vertices[vertex].x - left)) < 0.0001f);
+            assert(fabsf(rim->vertices[vertex].v -
+                         (near_z - rim->vertices[vertex].z)) < 0.0001f);
+        }
+    }
     check_winding(&mesh);
     snapshot.cells[14].raw_square |= 4;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));

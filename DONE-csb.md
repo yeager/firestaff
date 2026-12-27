@@ -12548,3 +12548,15 @@ materials retain their existing roughness. The production GLSL passed
 a one-pixel OpenGL arithmetic test for unit and shortened normals.
 F31E/J viewport probes passed with the bundled PBR maps and original
 media. Interactive highlight stability has not been measured.
+
+## CSB Modern pit rims
+
+The solid horizontal rim now samples a continuous floor tile.
+Previously each strip repeated F31 graphic 55, which already contains
+the complete projected pit. The vertical shaft keeps its wall
+material. Original presentation remains unchanged.
+
+Mesh and draw-packet tests verify the rim UVs and material selection.
+Original F31E/J atlas inspection identified the floor and wall source
+regions, and both viewport probes passed. A matched live pit capture
+remains open.
