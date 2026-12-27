@@ -92,6 +92,9 @@ D2C and D3C and keeping corridor text separate from mirror possessions.
 Four PC34 views show [ordinary floor across a teleporter](docs/dm1/DM1_MODERN_ULTRAWIDE.md#teleporters-without-a-visible-field).
 The CPU and OpenGL checks compare each path with an obstructed copy
 and verify the original map 2 rotation and map 9 destination.
+[Paired teleporters](docs/dm1/DM1_MODERN_ULTRAWIDE.md#two-invisible-teleporters)
+on maps 2, 4 and 9 pass independent checks for both squares. Native
+input reaches the third-square limit on map 4.
 
 ## Modern 32:9 closed fake walls
 

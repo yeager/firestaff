@@ -145,8 +145,8 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
-- Modern DM1 keeps the 32:9 side views across a single hidden
-  or closed teleporter with a clear floor.
+- Modern DM1 keeps the 32:9 side views across up to two invisible
+  teleporters or one closed teleporter with a clear floor.
 
 - Modern DM1 keeps the 32:9 side views in corridors with a bare
   closed fake wall, including walls you can walk through.

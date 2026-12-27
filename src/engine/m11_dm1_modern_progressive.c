@@ -319,13 +319,16 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 }
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
- * wall fitting, one bare special square or up to two unmarked floor sensors. */
+ * wall fitting, one closed fake wall, up to two unmarked floor sensors
+ * or up to two bare teleporters. Never mix these groups. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene)
 {
     unsigned short found=THING_NONE;
-    int meshX=0,meshZ=0,wallMismatch=0,specialSquare=-1;
+    int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
+    int portals[2]={-1,-1};
+    unsigned short firstPortal=THING_NONE;
     LateralSensor sensors[2];
     int sensorCount=0;
     LateralSensor fitting={0,0,THING_NONE};
@@ -365,21 +368,32 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                 /* PC34 DUNGEON.C F0172:2651-2664 jumps to line 2566
                  * after the random ornament selection. Even an imaginary
                  * wall draws as solid stone when seen from outside. */
-                if(specialSquare<0){
-                    if(!step || (square&(DUNGEON_SQUARE_MASK_THING_LIST|2u)) ||
+                if(fakeWall<0){
+                    if(!step || portals[0]>=0 || (square&(DUNGEON_SQUARE_MASK_THING_LIST|2u)) ||
                        !DM1_V1_Viewport_SquareIsWallLikePc34Compat(square) ||
                        !lateral_pc34_pose(view,camera,fx,fz))return 0;
-                    specialSquare=index;
-                }else if(specialSquare!=index)return 0;
+                    fakeWall=index;
+                }else if(fakeWall!=index)return 0;
                 element=DUNGEON_ELEMENT_WALL;
             }
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(element==DUNGEON_ELEMENT_TELEPORTER){
-                if(specialSquare<0){
-                    if(!step || !lateral_pc34_pose(view,camera,fx,fz) ||
+                /* F0172:2684-2689 resolves each square independently.
+                 * The measured pairs have distinct open, invisible
+                 * teleporters. A closed teleporter still stands alone. */
+                if(index!=portals[0] && index!=portals[1]){
+                    if(!step || fakeWall>=0 || portals[1]>=0 ||
+                       !lateral_pc34_pose(view,camera,fx,fz) ||
                        !lateral_bare_teleporter(view,thing,x,z,square))return 0;
-                    specialSquare=index;
-                }else if(specialSquare!=index)return 0;
+                    if(portals[0]<0){
+                        portals[0]=index;firstPortal=thing;
+                    }else{
+                        if(!(square&DM1_FIELD_TELEPORTER_OPEN_MASK_PC34) ||
+                           tiles[portals[0]]!=square ||
+                           THING_GET_INDEX(thing)==THING_GET_INDEX(firstPortal))return 0;
+                        portals[1]=index;
+                    }
+                }
                 element=DUNGEON_ELEMENT_CORRIDOR;
                 thing=THING_ENDOFLIST;
             }
@@ -411,7 +425,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    if(specialSquare>=0)
+    if(fakeWall>=0 || portals[0]>=0)
         return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
         !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);

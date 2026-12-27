@@ -34,7 +34,9 @@ static Dm1ModernGlAdapter adapter,lateralAdapter;
 static int lateralCalls,lateralSuccess,lateralFail;
 static unsigned lateralAttempts;
 static int lateralExpected,lateralVerified;
-static int sideX,sideZ,sideFacing,sideVisible,sideLeft,sideTerrain;
+static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
+typedef struct LateralTerrain { int kind,x,z,left; } LateralTerrain;
+static LateralTerrain sideTerrain[2];
 static int coinSubtype,coinCell;
 static int sidePair,sideHidden,sideClipped;
 
@@ -129,16 +131,17 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 count++;
             }
         }
-        if(sideTerrain){
+        for(int i=0;i<2 && sideTerrain[i].kind;i++){
+            const LateralTerrain *tile=sideTerrain+i;
             /* Remove the fake wall or obstruct the clear teleporter
              * in a copy of the grid. Compare matching ray centres. */
             static Dm1ModernScene control;
             uint8_t *base=malloc((size_t)width*height*4u),*without=malloc(n*4u);
             control=*scene;
-            int wall=sideTerrain==DUNGEON_ELEMENT_FAKEWALL;
-            if(!base || !without || control.solid[sideZ][sideX]!=wall ||
-               control.sourceClass[sideZ][sideX]!=!wall)exit(1);
-            control.solid[sideZ][sideX]=!wall;control.sourceClass[sideZ][sideX]=wall;
+            int wall=tile->kind==DUNGEON_ELEMENT_FAKEWALL;
+            if(!base || !without || control.solid[tile->z][tile->x]!=wall ||
+               control.sourceClass[tile->z][tile->x]!=!wall)exit(1);
+            control.solid[tile->z][tile->x]=!wall;control.sourceClass[tile->z][tile->x]=wall;
             if(!dm1_modern_gl_adapter_lateral(user,&control,camera,revision,width,height,base,exposure) ||
                !dm1_modern_scene_render(&control,&reference,&frame) ||
                !dm1_modern_tonemap_rgba8(&frame,without,w*4,exposure))exit(1);
@@ -149,12 +152,12 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int pos=4*(y*w+x);
                 int delta=memcmp(rgba+at,base+at,3)!=0;
                 int hit=memcmp(cpu+pos,without+pos,3)!=0;
-                if((hit || delta) && (x<196)!=sideLeft)exit(1);
+                if((hit || delta) && (x<196)!=tile->left)exit(1);
                 hits+=hit;changes+=delta;both+=hit&&delta;
             }
             free(base);free(without);
             fprintf(stderr,"%s (%d,%d) CPU %u GL %u overlap %u\n",wall?"Fake wall":"Teleporter",
-                    sideX,sideZ,hits,changes,both);
+                    tile->x,tile->z,hits,changes,both);
             if(hits<5000 || both*10<9*hits || both*10<9*changes)exit(1);
         }
         if(lateralExpected){
@@ -2237,12 +2240,12 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
         camera.x=x+0.5f;camera.z=z+0.5f;
         camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        sideTerrain=DUNGEON_ELEMENT_FAKEWALL;sideX=mx;sideZ=mz;sideLeft=!poses[i].side;
+        sideTerrain[0]=(LateralTerrain){DUNGEON_ELEMENT_FAKEWALL,mx,mz,!poses[i].side};
 #endif
         if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
            !lateral_center_unchanged(s,indexed,rgba))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        sideTerrain=0;
+        sideTerrain[0].kind=0;
 #endif
         unsigned char *tile=&d->tiles[m].squareData[mx*d->maps[m].height+mz];
         if(!i){
@@ -2327,12 +2330,12 @@ static int lateral_teleporter_check(M11_GameViewState *s,const char *archive,
         camera.x=x+0.5f;camera.z=z+0.5f;
         camera.yawRadians=-1.570796327f;camera.fieldOfViewRadians=1.10f;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        sideTerrain=DUNGEON_ELEMENT_TELEPORTER;sideX=tx;sideZ=tz;sideLeft=front;
+        sideTerrain[0]=(LateralTerrain){DUNGEON_ELEMENT_TELEPORTER,tx,tz,front};
 #endif
         if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
            !lateral_center_unchanged(s,indexed,rgba))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        sideTerrain=0;
+        sideTerrain[0].kind=0;
 #endif
         /* A visible field, a successor in either record, and a
          * footprint all need a writer absent from the side pass. */
@@ -2369,6 +2372,75 @@ static int lateral_teleporter_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 hidden and closed teleporter corridors, map 9 strafe to (14,12)\n");
+    return 1;
+}
+
+/* Two invisible teleporters on opposite sides (maps 2 and 9) or one
+ * behind the other (map 4). Block each path separately in lateral_gpu. */
+static int lateral_portal_pair_check(M11_GameViewState *s,const char *archive,
+                                      uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { int map,x,z,dir,tx[2],tz[2],thing[2]; } poses[]={
+        {2,4,4,0,{3,5},{4,4},{0x418,0x47f}},
+        {4,23,17,0,{24,24},{17,16},{0x447,0x446}},
+        {9,7,10,1,{8,8},{9,11},{0x472,0x471}}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        struct DungeonThings_Compat *t=s->world.things;
+        int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
+        s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=x;s->world.party.mapY=z;s->world.party.direction=dir;
+        M11_GameView_Draw(s,indexed,320,200);
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        for(int k=0;k<2;k++){
+            int tx=poses[i].tx[k],tz=poses[i].tz[k];
+            int slot=F0510_DUNGEON_GetSquareFirstThingIndex_Compat(d,m,tx,tz);
+            unsigned char *tile=&d->tiles[m].squareData[tx*d->maps[m].height+tz];
+            if(*tile!=0xb8 || !t->squareFirstThings || slot<0 || slot>=t->squareFirstThingCount ||
+               t->squareFirstThings[slot]!=poses[i].thing[k])return 0;
+            /* An alias or a visible field in either square disqualifies both. */
+            t->squareFirstThings[slot]=poses[i].thing[1-k];
+            int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            t->squareFirstThings[slot]=poses[i].thing[k];
+            *tile=0xbc;
+            accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            *tile=0xb4;
+            accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            *tile=0xb8;
+            if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            sideTerrain[k]=(LateralTerrain){DUNGEON_ELEMENT_TELEPORTER,tx,tz,m!=4 && !k};
+#endif
+        }
+        if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        memset(sideTerrain,0,sizeof(sideTerrain));
+#endif
+        if(m==2){
+            /* The east pad sets an absolute direction, south. */
+            torch_walk(s,"3");
+            if(s->world.party.mapX!=5 || s->world.party.mapY!=4 || s->world.party.direction!=2)
+                return 0;
+        }else if(m==4){
+            /* An actual third teleporter at (24,15) exceeds the bound. */
+            torch_walk(s,"5566");
+            M11_GameView_Draw(s,indexed,320,200);
+            camera.z=15.5f;camera.yawRadians=1.570796327f;
+            if(s->world.party.mapX!=23 || s->world.party.mapY!=15 || s->world.party.direction!=2 ||
+               F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,24,15)!=0x445 ||
+               M11_GameView_GetDm1FloorItemDrawCount() ||
+               M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        }
+    }
+    printf("PC34 32:9 independent teleporter pairs on maps 2, 4 and 9\n");
     return 1;
 }
 
@@ -5872,6 +5944,7 @@ int main(void)
            !lateral_wall_sensor_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_fake_wall_check(&view,archive,indexed,rgba) ||
            !lateral_teleporter_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_portal_pair_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

@@ -4,7 +4,7 @@ The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
-fake wall, one teleporter without a field or up to two unmarked floor
+fake wall, up to two clear teleporter squares or up to two unmarked floor
 sensors. Supported groups are a lone walking Mummy, a lone Vexirk and
 the map 8 Vexirk pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
@@ -37,6 +37,27 @@ follow `MOVESENS.C` F0267 lines 476–535. A right strafe on map 2
 turns the party east on (3,4). The same command on map 9 moves the
 party to (14,12), facing north. A forward step on maps 1 and 3
 enters the adjacent square without moving the party elsewhere.
+
+### Two invisible teleporters
+
+Two separate 0xb8 squares can occur in the same view. Both must have
+distinct single teleporter records. The test blocks each square alone
+in a copy of the scene and measures the changed samples as above.
+The map 4 squares lie one behind the other in the right band.
+
+| Map and pose | Teleporter | Square position | Side | CPU | OpenGL | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 (4,4,N) | 0x418 | (3,4) | Left | 24859 | 24876 | 24781 |
+| 2 (4,4,N) | 0x47f | (5,4) | Right | 38786 | 38782 | 38680 |
+| 4 (23,17,N) | 0x447 | (24,17) | Right | 39193 | 39195 | 39193 |
+| 4 (23,17,N) | 0x446 | (24,16) | Right | 39125 | 39143 | 39081 |
+| 9 (7,10,E) | 0x472 | (8,9) | Left | 24935 | 24929 | 24921 |
+| 9 (7,10,E) | 0x471 | (8,11) | Right | 37991 | 37985 | 37785 |
+
+A right strafe from the map 2 start reaches (5,4,S). Two steps
+forward and two right turns from the map 4 start bring a third
+teleporter at (24,15) into view. That case, a duplicate record,
+a visible field or a closed member keeps the fitted central view.
 
 ## Closed fake walls
 
