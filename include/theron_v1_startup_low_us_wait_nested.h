@@ -172,6 +172,10 @@ static inline bool lub_wait_clip_caller_frame(TheronV1SceneColdMappedBus *b,
   return false;
  TheronV1SceneColdMappedBus view=*b;
  view.mpr[3]=0x68u;
+ /* A completed row may leave MPR5 remapped until the saved byte is
+  * popped and restored by C1F4/C1F5. */
+ if ((c->pc==0xc1f4u || c->pc==0xc1f5u) &&
+     lub_eq(b,0x21e6u,0x70u)) view.mpr[5]=0x70u;
  if(!lub_wait_zero_frame(&view,c)) return false;
  static const uint8_t code[]={0xf0,0x10,0x73,0x90,0x20,0x97,0x28,0x04,0x00,
   0x43,0x20,0x48,0x20,0x15,0xc5,0x68,0x53,0x20,0x20,0x19,0x59,
@@ -180,8 +184,8 @@ static inline bool lub_wait_clip_caller_frame(TheronV1SceneColdMappedBus *b,
   if(!lub_eq(b,(uint16_t)(0xc1e5u+i),code[i])) return false;
  uint16_t pc=c->pc;
  if(pc==0xc1f1u) return c->sp==0xe5u && lub_eq(b,0x21e6,b->mpr[5]);
- if(pc==0xc1f4u) return c->sp==0xe5u && lub_eq(b,0x21e6,b->mpr[5]);
- if(pc==0xc1f5u) return c->sp==0xe6u && c->a==b->mpr[5];
+ if(pc==0xc1f4u) return c->sp==0xe5u && lub_eq(b,0x21e6,0x70u);
+ if(pc==0xc1f5u) return c->sp==0xe6u && c->a==0x70u && lub_eq(b,0x21e6,0x70u);
  if(pc==0xc1e5u || pc==0xc1e7u || pc==0xc1eeu || pc==0xc1f0u ||
     pc==0xc1f7u || pc==0xc1fau || pc==0xc1fdu)
   return c->sp==0xe6u;

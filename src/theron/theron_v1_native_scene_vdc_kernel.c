@@ -61,7 +61,7 @@ TheronV1NativeVdcKernelResult theron_v1_native_scene_vdc_kernel_step(
         n=take?8:6;
     } else switch (op) {
     case 0x20: {
-        ABS(); REQ((a>=0xc70du && a<0xca98u) || a==0xc5a5u);
+        ABS(); REQ((a>=0xc70du && a<0xca98u) || a==0xc5a5u || a==0x4501u || a==0x44fbu);
         uint16_t ret=(uint16_t)(c.pc-1u);
         REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret)); c.pc=a; n=7; break;
     }
