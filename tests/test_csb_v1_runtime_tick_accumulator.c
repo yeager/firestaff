@@ -21607,6 +21607,8 @@ static void test_csb_f0225_source_impact(void)
  * group's current ordinal. An unrelated destination cell must survive. */
 static void test_csb_f0225_destination_impact(void)
 {
+    for (int position = -1; position < 4; ++position)
+    for (int count = 1; count <= (position < 0 ? 1 : 2); ++count)
     for (int cell = 0; cell < 4; ++cell) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
@@ -21614,6 +21616,10 @@ static void test_csb_f0225_destination_impact(void)
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
         int slot = -1;
+        int source_cell = cell == 0 ? 1 : cell == 3 ? 2 : -1;
+        int second = (position + 1) & 3;
+        int hit = source_cell >= 0 &&
+            (position < 0 || source_cell == position || (count == 2 && source_cell == second));
         if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate destination fixture"); return; }
         make_real_format_square_event_dungeon(d, raw, 160);
         d->square_first_thing_base = 66; d->square_first_thing_count = 2;
@@ -21628,7 +21634,8 @@ static void test_csb_f0225_destination_impact(void)
         test_put_le16(raw, 66, 0x1000);
         test_put_le16(raw, 68, (uint16_t)((cell << 14) | 0x3800));
         test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
-        test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
+        test_put_le16(raw, 76, 10000); test_put_le16(raw, 78, 9000);
+        test_put_le16(raw, 84, (uint16_t)(0x0207 | ((count - 1) << 5)));
         make_test_c14_record(raw, 112, 0, 0xfffe);
         csb_v1_dungeon_set_current(d);
         csb_v1_runtime_init(&p, NULL);
@@ -21637,7 +21644,8 @@ static void test_csb_f0225_destination_impact(void)
         p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
         seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
-        p.active_group_state[0].cells = 0xff;
+        p.active_group_state[0].cells = position < 0 ? 0xff :
+            (uint16_t)(position | (count == 2 ? second << 2 : 0));
         memset(&input, 0, sizeof(input)); memset(&first, 0, sizeof(first));
         input.category = PROJECTILE_CATEGORY_KINETIC;
         input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
@@ -21652,10 +21660,10 @@ static void test_csb_f0225_destination_impact(void)
         }
         queue_projectile_move_event(&p, &first);
         CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0266 admits owned destination kinetic C14");
-        CHECK(p.projectiles.count == ((cell == 0 || cell == 3) ? 0 : 1) &&
+        CHECK(p.projectiles.count == (hit ? 0 : 1) &&
               count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) ==
-                  ((cell == 0 || cell == 3) ? 1 : 0),
-              "F0266 checks only the two intermediary destination cells");
+                  (hit ? 1 : 0),
+              "F0266 checks occupied source ordinals at the two intermediary destination cells");
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }
@@ -23775,7 +23783,7 @@ static int test_original_f0221_square_types(const char *path)
  * Move an original C04 beside an original C01 in a private dungeon copy. */
 /* F0223 admits a closed teleporter. Use an original group and
  * corridor, changing only the destination square type in memory. */
-static int test_original_f0225_closed_teleporter(const char *path)
+static int test_original_f0225_closed_teleporter(const char *path, int noncentered)
 {
     CSB_V1_DungeonData d;
     CSB_V1_F0175GroupThingReceiptPc34 group;
@@ -23847,7 +23855,7 @@ static int test_original_f0225_closed_teleporter(const char *path)
         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
         csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) < 0 &&
         p.csbwin_random_seed == 0x63856519u;
-    for (int destination = 0; ok && destination < 2; ++destination) {
+    for (int destination = noncentered ? 1 : 0; ok && destination < 2; ++destination) {
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first_move;
         uint16_t projectile, next;
@@ -23890,7 +23898,7 @@ static int test_original_f0225_closed_teleporter(const char *path)
                  * runtime owner and C49 name the destination coordinates. */
                 ok = csb_dungeon_move_thing_between_levels_default(projectile,
                     level, tx - 1, ty, level, tx, ty) == 0;
-                p.active_group_state[0].cells = 0xff;
+                p.active_group_state[0].cells = noncentered ? 1 : 0xff;
                 test_put_le16(gr, 14, (uint16_t)(test_get_le16(gr, 14) & ~0x60u));
                 test_put_le16(gr, 6, 10000);
             }
@@ -24355,8 +24363,8 @@ int main(int argc, char **argv)
         return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)
         return test_original_f0283_inventory(argv[2]);
-    if (argc == 3 && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
-        return test_original_f0225_closed_teleporter(argv[2]);
+    if ((argc == 3 || argc == 4) && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
+        return test_original_f0225_closed_teleporter(argv[2], argc == 4 && atoi(argv[3]) != 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
         return test_original_f0221_square_types(argv[2]);
     test_csb_mirror_transfer_confirmation();

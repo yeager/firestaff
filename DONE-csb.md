@@ -1,3 +1,11 @@
+## CSB F0266 occupied destination cells
+
+F0266 now selects the source creature ordinal from the actual occupied
+intermediary cell for a bounded destination kinetic C14. The tick suite
+passed 4,318 checks, including cell and group layouts. Controlled CDATA
+and CJDATA probes passed with centered and injected noncentered groups.
+Natural timing, lethal outcomes and mixed projectile chains remain open.
+
 ## CSB Modern Rock identity
 
 ReDMCSB assigns G546 to weapon subtype 30, the Rock. The sling uses G510.

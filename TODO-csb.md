@@ -1,3 +1,8 @@
+## CSB F0266 occupied-cell follow-up
+
+Verify natural noncentered encounters and lethal outcomes. Mixed and
+multiple-projectile chains and other destination categories remain guarded.
+
 ## CSB Modern Rock review
 
 Compare G546 in natural floor and flight encounters against Tsugaru.

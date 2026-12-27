@@ -45369,7 +45369,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int nx = 0, ny = 0, chosen = -1, slot, moved, i;
     int source_projectile_cell = -1, source_projectile;
     int destination_projectile_cell = -1, destination_projectile = 0;
-    int intermediary_source_cell = -1;
+    int intermediary_source_cell = -1, intermediary_creature_index = -1;
+    int intermediary_creature_count = 0;
     uint16_t group;
     if (!profile || !profile->party_state_valid ||
         champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
@@ -45467,8 +45468,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             const uint8_t *r = head >= 0 ? csb_v1_dungeon_get_thing_record(
                 d, (uint16_t)head, &type, NULL, &size) : NULL;
             /* Bound destination impacts to one owned, nonexplosive kinetic
-             * C14 on an otherwise empty corridor. The centered single Chaos
-             * occupies every cell, so both intermediary ordinals are valid. */
+             * C14 on an otherwise empty corridor. F0266 maps the two
+             * destination-facing cells to the source group's occupied cells. */
             if (square_type == 1 && r && type == THING_TYPE_PROJECTILE &&
                 size >= 2 && csb_v1_runtime_read_u16(r) == THING_ENDOFLIST &&
                 !source_projectile) {
@@ -45479,19 +45480,27 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     int n = csb_v1_runtime_collect_c14_slots_at_square(d, profile->current_level,
                         nx, ny, destination_projectile_cell, slots, PROJECTILE_LIST_CAPACITY);
                     uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
-                    CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
                     if (n == 1 && g &&
-                        csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
-                            profile, group, profile->current_level, x, y, 0, &ordinal) &&
-                        ordinal.group_cells == 0xff &&
-                        ((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) == 0 &&
                         profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
                         !(profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
                         int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
+                        int source_cell = -1;
+                        CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
                         if (destination_projectile_cell == ((primary + 3) & 3))
-                            intermediary_source_cell = primary;
+                            source_cell = primary;
                         else if (destination_projectile_cell == ((primary + 2) & 3))
-                            intermediary_source_cell = (primary + 1) & 3;
+                            source_cell = (primary + 1) & 3;
+                        /* MOVESENS.C F0266 builds the destination map before
+                         * filling empty source cells for its source scan.
+                         * Only actual F0176 occupants own destination hits. */
+                        if (source_cell >= 0 &&
+                            csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+                                profile, group, profile->current_level, x, y,
+                                source_cell, &ordinal) && ordinal.creature_ordinal > 0) {
+                            intermediary_source_cell = source_cell;
+                            intermediary_creature_index = ordinal.creature_ordinal - 1;
+                            intermediary_creature_count = ordinal.creature_count;
+                        }
                         destination_only_projectile = 1;
                     }
                 }
@@ -45557,7 +45566,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapX = x;
         impact_record.mapY = y;
         impact = group_record ? csb_v1_runtime_f0218_group_cell_impacts_at(
-            profile, &impact_record, group, group_record, 1, 0,
+            profile, &impact_record, group, group_record,
+            intermediary_creature_count, intermediary_creature_index,
             intermediary_source_cell, nx, ny, destination_projectile_cell) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
