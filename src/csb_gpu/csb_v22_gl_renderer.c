@@ -21,7 +21,7 @@ _Static_assert(CSB_V22_DRAW_MAX_WALLS == 76, "Update the wall shader bound");
 #define CSB_V22_HOST_TEXTURE_UNITS 9
 
 typedef struct CSB_V22_GLHostBindings {
-    GLint program, vao, array_buffer, active_texture;
+    GLint program, vao, array_buffer, uniform_buffer, active_texture;
     GLint texture_2d[CSB_V22_HOST_TEXTURE_UNITS];
     GLint texture_array[CSB_V22_HOST_TEXTURE_UNITS];
 } CSB_V22_GLHostBindings;
@@ -32,6 +32,7 @@ static void capture_host_bindings(CSB_V22_GLHostBindings *host)
     glGetIntegerv(GL_CURRENT_PROGRAM, &host->program);
     glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &host->vao);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &host->array_buffer);
+    glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &host->uniform_buffer);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &host->active_texture);
     for (unit = 0; unit < CSB_V22_HOST_TEXTURE_UNITS; ++unit) {
         glActiveTexture(GL_TEXTURE0 + unit);
@@ -39,6 +40,17 @@ static void capture_host_bindings(CSB_V22_GLHostBindings *host)
         glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &host->texture_array[unit]);
     }
     glActiveTexture(host->active_texture);
+}
+
+/* Restore the indexed binding before restoring the generic binding,
+ * because both BindBufferBase and BindBufferRange also change the latter. */
+static void restore_wall_binding(GLint buffer, GLint64 start, GLint64 size)
+{
+    if (buffer && size > 0)
+        glBindBufferRange(GL_UNIFORM_BUFFER, 0, (GLuint)buffer,
+                          (GLintptr)start, (GLsizeiptr)size);
+    else
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, (GLuint)buffer);
 }
 
 static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
@@ -53,6 +65,7 @@ static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
     glUseProgram((GLuint)host->program);
     glBindVertexArray((GLuint)host->vao);
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint)host->array_buffer);
+    glBindBuffer(GL_UNIFORM_BUFFER, (GLuint)host->uniform_buffer);
 }
 
 typedef struct CSB_V22_GLActorTexture {
@@ -93,7 +106,7 @@ typedef struct CSB_V22_GLState {
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, bloom_program, display_program;
-    GLuint vao, vbo;
+    GLuint vao, vbo, wall_ubo;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint shared_maps[3];
     GLfloat shared_rects[11][4];
@@ -156,8 +169,9 @@ static const char scene_fragment_source[] =
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[16];\n"
     "uniform float actor_shadow_bottoms[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
-    "uniform int wall_count; uniform vec4 wall_segments[76];"
-    "uniform vec2 wall_heights[76]; uniform vec4 wall_masks[76];\n"
+    "uniform int wall_count;"
+    "layout(std140) uniform WallData {vec4 wall_segments[76];"
+    "vec4 wall_heights[76]; vec4 wall_masks[76];};\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "uniform float torch_shadow_radius;\n"
@@ -169,7 +183,7 @@ static const char scene_fragment_source[] =
     "if(abs(denominator)<1e-6)continue;"
     "float t=cross2(a,edge)/denominator,u=cross2(a,ray)/denominator;"
     "if(t<=0.01||t>=0.99)continue;"
-    "float y=mix(light.y,point.y,t);vec2 height=wall_heights[j];"
+    "float y=mix(light.y,point.y,t);vec2 height=wall_heights[j].xy;"
     "vec4 mask=wall_masks[j];"
     /* Preserve exact source coverage on moving door masks. */
     "if(mask.x>=0.0){"
@@ -665,6 +679,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
+    if (state->wall_ubo) glDeleteBuffers(1, &state->wall_ubo);
     if (state->vao) glDeleteVertexArrays(1, &state->vao);
     if (state->albedo) glDeleteTextures(1, &state->albedo);
     if (state->detail) glDeleteTextures(1, &state->detail);
@@ -813,6 +828,17 @@ int csb_v22_gl_renderer_create_scaled(
     if (!state->scene_program ||
         !state->temporal_program || !state->display_program || !state->bloom_program)
         goto failed;
+    {
+        GLuint block = glGetUniformBlockIndex(state->scene_program, "WallData");
+        if (block == GL_INVALID_INDEX) goto failed;
+        glUniformBlockBinding(state->scene_program, block, 0);
+        glGenBuffers(1, &state->wall_ubo);
+        glBindBuffer(GL_UNIFORM_BUFFER, state->wall_ubo);
+        /* std140 arrays have a 16-byte stride. */
+        glBufferData(GL_UNIFORM_BUFFER,
+                     CSB_V22_DRAW_MAX_WALLS * 3 * 4 * sizeof(float),
+                     NULL, GL_DYNAMIC_DRAW);
+    }
     glGenVertexArrays(1, &state->vao);
     glBindVertexArray(state->vao);
     glGenBuffers(1, &state->vbo);
@@ -1582,6 +1608,8 @@ static int draw_internal(
     GLboolean host_color_mask[4], host_depth_mask;
     GLint host_depth_func, host_cull_face, host_front_face;
     GLdouble host_depth_range[2], host_clear_depth;
+    GLint host_wall_binding;
+    GLint64 host_wall_start, host_wall_size;
     GLint host_viewport[4], host_draw_fbo, host_read_fbo;
     GLfloat host_clear_color[4];
     CSB_V22_GLHostBindings host_bindings;
@@ -1843,6 +1871,9 @@ static int draw_internal(
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
     glGetFloatv(GL_COLOR_CLEAR_VALUE, host_clear_color);
     capture_host_bindings(&host_bindings);
+    glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &host_wall_binding);
+    glGetInteger64i_v(GL_UNIFORM_BUFFER_START, 0, &host_wall_start);
+    glGetInteger64i_v(GL_UNIFORM_BUFFER_SIZE, 0, &host_wall_size);
     glGetIntegerv(GL_PACK_ALIGNMENT, &host_pack_alignment);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &host_unpack_alignment);
     glGetIntegerv(GL_PACK_ROW_LENGTH, &host_pack_row_length);
@@ -1937,13 +1968,25 @@ static int draw_internal(
                      torch_light_count, torch_lights);
     glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
                 wall_count);
-    if (wall_count) {
-        glUniform4fv(glGetUniformLocation(state->scene_program, "wall_segments"),
-                     wall_count, wall_segments);
-        glUniform2fv(glGetUniformLocation(state->scene_program, "wall_heights"),
-                     wall_count, wall_heights);
-        glUniform4fv(glGetUniformLocation(state->scene_program, "wall_masks"),
-                     wall_count, wall_masks);
+    {
+        /* std140 vec4 arrays have a 16-byte stride. The UBO avoids
+         * exceeding minimum fragment uniform component limits. */
+        float heights_std140[CSB_V22_DRAW_MAX_WALLS * 4] = {0};
+        const GLintptr array_bytes = CSB_V22_DRAW_MAX_WALLS * 4 * sizeof(float);
+        glBindBuffer(GL_UNIFORM_BUFFER, state->wall_ubo);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, state->wall_ubo);
+        if (wall_count) {
+            for (int j = 0; j < wall_count; ++j) {
+                heights_std140[j*4] = wall_heights[j*2];
+                heights_std140[j*4+1] = wall_heights[j*2+1];
+            }
+            glBufferSubData(GL_UNIFORM_BUFFER, 0,
+                            wall_count*4*sizeof(float), wall_segments);
+            glBufferSubData(GL_UNIFORM_BUFFER, array_bytes,
+                            wall_count*4*sizeof(float), heights_std140);
+            glBufferSubData(GL_UNIFORM_BUFFER, 2*array_bytes,
+                            wall_count*4*sizeof(float), wall_masks);
+        }
     }
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
@@ -2036,6 +2079,7 @@ static int draw_internal(
             glFrontFace((GLenum)host_front_face);
             glDepthRange(host_depth_range[0], host_depth_range[1]);
             glClearDepth(host_clear_depth);
+            restore_wall_binding(host_wall_binding, host_wall_start, host_wall_size);
             restore_host_bindings(&host_bindings);
             glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
             glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
@@ -2202,6 +2246,7 @@ static int draw_internal(
     if (host_cull) glEnable(GL_CULL_FACE);
     if (host_polygon_offset) glEnable(GL_POLYGON_OFFSET_FILL);
     if (host_rasterizer_discard) glEnable(GL_RASTERIZER_DISCARD);
+    restore_wall_binding(host_wall_binding, host_wall_start, host_wall_size);
     restore_host_bindings(&host_bindings);
     glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
     glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);

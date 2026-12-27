@@ -5,7 +5,9 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
+#include <GL/glext.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,6 +117,53 @@ int main(int argc, char **argv)
             fputs("Host depth clear state affected the CSB draw\n", stderr);
             goto done;
         }
+    }
+    /* Indexed UBO binding 0 may be a range in a different buffer from
+     * the generic binding. Both must survive a draw using wall shadows. */
+    {
+        GLuint buffers[2];
+        GLint alignment = 0, generic = 0, indexed = 0;
+        GLint64 start = -1, size = -1;
+        glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
+        if (alignment < 1) goto done;
+        glGenBuffers(2, buffers);
+        glBindBuffer(GL_UNIFORM_BUFFER, buffers[0]);
+        glBufferData(GL_UNIFORM_BUFFER, alignment + 256, NULL, GL_STATIC_DRAW);
+        glBindBufferRange(GL_UNIFORM_BUFFER, 0, buffers[0], alignment, 256);
+        glBindBuffer(GL_UNIFORM_BUFFER, buffers[1]);
+        glBufferData(GL_UNIFORM_BUFFER, 256, NULL, GL_STATIC_DRAW);
+        draw.torch_light_intensity = 0.5f;
+        draw.torch_light_position[1] = 0.5f;
+        draw.torch_light_position[2] = -0.5f;
+        scene->wall_count = 1;
+        scene->walls[0] = (CSB_V22_DrawWall){-0.5f, -0.25f, 0.5f, -0.25f,
+                                             0.0f, 1.0f, 0, 0, 0, 0, 0};
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &generic);
+        glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &indexed);
+        glGetInteger64i_v(GL_UNIFORM_BUFFER_START, 0, &start);
+        glGetInteger64i_v(GL_UNIFORM_BUFFER_SIZE, 0, &size);
+        if (generic != (GLint)buffers[1] || indexed != (GLint)buffers[0] ||
+            start != alignment || size != 256 || glGetError() != GL_NO_ERROR) {
+            fputs("Host uniform buffer bindings changed\n", stderr);
+            goto done;
+        }
+        /* The wall affects illumination with the same torch and geometry. */
+        scene->wall_count = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, image, sizeof(image), W*4)) goto done;
+        if (memcmp(image, hostile, sizeof(image)) == 0) {
+            fputs("Wall shadow did not affect the draw\n", stderr);
+            goto done;
+        }
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+        glDeleteBuffers(2, buffers);
+        /* Restore the image used by the earlier detail comparison. */
+        draw.torch_light_intensity = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, image, sizeof(image), W*4)) goto done;
     }
     for (size_t i = 0; i < sizeof(image); i += 4)
         changed += memcmp(image+i, prior+i, 3) != 0;

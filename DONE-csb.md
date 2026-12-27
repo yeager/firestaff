@@ -12198,3 +12198,15 @@ do not establish sustained game performance.
 ## CSB Modern host depth clear state
 
 The GL scene pass sets its far-depth clear value and restores the host value, including on actor-upload failure. F31E/J original-media GL tests compare normal draws with a host clear depth of zero and verify restoration. The baseline failed F31E and both editions passed after the fix. Other host states remain outside this check.
+
+## CSB Modern wall shadow uniform block
+
+Wall segments, heights and masks now use a 3,648-byte std140 uniform
+block. This removes the large wall arrays from the fragment shader's
+default uniform component budget. The renderer restores both the indexed
+binding and generic uniform-buffer binding after drawing.
+
+F31E/J offscreen GL tests verify a hostile indexed range and distinct
+generic buffer remain bound, and that a wall changes torch illumination.
+The controlled F31E wall image matched the previous uniform-array
+implementation byte for byte. Minimum-spec hardware has not been tested.
