@@ -30,7 +30,9 @@
 - CSB Modern can opt into shared OpenGL viewport presentation on supported
   Linux SDL OpenGL setups. Unsupported frames retain the CPU path.
 
-- CSB Modern submits the Tripo Golem with seam-aware indexed geometry,
+- CSB Modern shows red Rockpile attack arcs and a white eye using
+  the active dungeon palette.
+- CSB Modern offers optional seam-aware indexed Tripo Golem geometry,
   reducing its uploaded vertex count by about 68 percent.
 
 - Modern DM1 gently blurs the distant background when a creature is
