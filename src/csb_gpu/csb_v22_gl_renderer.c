@@ -2784,6 +2784,24 @@ int csb_v22_gl_renderer_draw_wide_with_floor_decals(
                          projection, rgba, size, stride);
 }
 
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *decals, int decal_count,
+    const float projection[16])
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    int previous_shared, drawn;
+    if (!state || !packet) return 0;
+    previous_shared = state->shared_output;
+    state->shared_output = 1;
+    drawn = csb_v22_gl_renderer_draw_wide_with_floor_decals(
+        renderer, packet, actors, actor_count, decals, decal_count,
+        projection, NULL, 0, 0);
+    state->shared_output = previous_shared;
+    return drawn ? state->display_color : 0;
+}
+
 unsigned int csb_v22_gl_renderer_draw_wide_shared(
     CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,

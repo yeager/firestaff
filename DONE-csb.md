@@ -13274,3 +13274,9 @@ reflections. Synthetic and original F31E/J GPU tests passed. The original
 item 390 test changed 1,075 pixels; the occlusion check changed no blocked
 pixels. Full Modern GL smoke also passed. The viewport does not yet submit
 these decals.
+
+## CSB shared floor decals
+
+The wide renderer can submit floor decals to its borrowed display texture
+without readback. Synthetic and F31E/J GPU tests matched CPU output byte for
+byte and checked invalid weights and output policy restoration.

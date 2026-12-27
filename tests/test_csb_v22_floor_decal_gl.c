@@ -5,6 +5,9 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +47,24 @@ static int draw(CSB_V22_GLRenderer *r,const float p[16],
         r,&packet,NULL,0,d,n,p,out,sizeof(before),W*4);
 }
 
+/* Read the borrowed texture only in this test. Production consumers share
+ * the texture and synchronize the context without CPU readback. */
+static int shared_matches(CSB_V22_GLRenderer *r,const float p[16],
+                          const CSB_V22_GLFloorDecal *d,int n)
+{
+    GLint previous;
+    unsigned texture;
+    if (!draw(r,p,d,n,before)) return 0;
+    texture=csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+        r,&packet,NULL,0,d,n,p);
+    if (!texture) return 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D,&previous);
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,after);
+    glBindTexture(GL_TEXTURE_2D,(GLuint)previous);
+    return glGetError()==GL_NO_ERROR && !memcmp(before,after,sizeof(before));
+}
+
 static int synthetic(CSB_V22_GLRenderer *r)
 {
     /* Top-down projection, source floor and a nearer opaque obstruction. */
@@ -65,9 +86,20 @@ static int synthetic(CSB_V22_GLRenderer *r)
     if (!draw(r,p,NULL,0,before) || !draw(r,p,&d,1,after) ||
         difference(before,after,0,W)<1000 ||
         difference(before,after,0,W)>(size_t)W*H*3/4) return 0;
+    if (!shared_matches(r,p,&d,1) || !shared_matches(r,p,NULL,0)) return 0;
+    /* The wrapper also preserves an already-enabled persistent policy. */
+    if (!csb_v22_gl_renderer_shared_output(r,1) ||
+        !csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+            r,&packet,NULL,0,&d,1,p)) return 0;
+    memset(blocked,0x55,sizeof(blocked));
+    if (!draw(r,p,&d,1,blocked)) return 0;
+    for (size_t i=0;i<sizeof(blocked);++i) if (blocked[i]!=0x55) return 0;
+    if (!csb_v22_gl_renderer_shared_output(r,0)) return 0;
     /* Invalid input must be rejected before drawing. */
     world.q[0]=0;
-    if (draw(r,p,&d,1,blocked)) return 0;
+    if (draw(r,p,&d,1,blocked) ||
+        csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+            r,&packet,NULL,0,&d,1,p)) return 0;
     world.q[0]=1;
     /* Perspective W differs across the quad. With q=W the source boundary
      * is halfway between projected edges, as required by the source blit. */
@@ -85,7 +117,7 @@ static int synthetic(CSB_V22_GLRenderer *r)
     if (!draw(r,p,NULL,0,before) || !draw(r,p,&d,1,blocked)) return 0;
     size_t left=difference(before,blocked,0,W/2);
     size_t right=difference(before,blocked,W/2,W);
-    printf("Floor decal occluded=%zu visible=%zu\n",left,right);
+    printf("Floor decal occluded=%zu visible=%zu CPU/shared=exact\n",left,right);
     return left==0 && right>500;
 }
 
@@ -140,6 +172,7 @@ static int original(CSB_V22_GLRenderer *r,const char *path,const char *executabl
     memset(&packet,0,sizeof(packet)); quad(-20,20,0,-20,1);
     if (!draw(r,p,NULL,0,before) || !draw(r,p,&d,1,after)) goto done;
     size_t changed=difference(before,after,0,W);
+    if (!shared_matches(r,p,&d,1)) goto done;
     printf("F31 source floor ornament %dx%d changed=%zu\n",width,height,changed);
     if (changed>20) result=0;
 done:
