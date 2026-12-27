@@ -13216,3 +13216,12 @@ readback, restoring the previous output policy afterward. Synthetic and
 original F31E/J GPU tests matched the CPU readback byte for byte at 640x180
 and checked invalid input. Context sharing and synchronization remain caller
 responsibilities. The gameplay presenter is still disconnected.
+
+## CSB floor ornament world projection
+
+A standalone helper inverse-projects F31 C696 floor ornament anchors onto
+the Modern floor plane. It retains off-aperture anchors, translates extra
+lanes and supplies homogeneous texture coordinates. Synthetic and F31E/J
+tests passed 125 native-visible F0635 comparisons per edition, all eleven
+slots and nine variants, plus bounded extra lanes. The GL decal pass,
+clipping and occlusion remain unverified.

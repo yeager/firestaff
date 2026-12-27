@@ -8340,6 +8340,33 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
     endforeach()
+    add_executable(test_csb_v22_floor_ornament_world
+        tests/test_csb_v22_floor_ornament_world.c
+        src/csb/csb_v22_floor_ornament_world.c)
+    target_include_directories(test_csb_v22_floor_ornament_world PRIVATE include)
+    target_link_libraries(test_csb_v22_floor_ornament_world PRIVATE firestaff_csb_v2 firestaff_m10 m)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+        target_compile_options(test_csb_v22_floor_ornament_world PRIVATE
+            -ffunction-sections -fdata-sections)
+        if(APPLE)
+            target_link_options(test_csb_v22_floor_ornament_world PRIVATE -Wl,-dead_strip)
+        else()
+            target_link_options(test_csb_v22_floor_ornament_world PRIVATE -Wl,--gc-sections)
+        endif()
+    endif()
+    add_test(NAME csb_v22_floor_ornament_world COMMAND test_csb_v22_floor_ornament_world --local)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_world_data_dir CDATA)
+        else()
+            set(_world_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_floor_ornament_world_original_${_edition}
+            COMMAND test_csb_v22_floor_ornament_world
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_world_data_dir}/GRAPHICS.DAT")
+        set_tests_properties(csb_v22_floor_ornament_world_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_csb_v22_wide_floor_ornament
         tests/test_csb_v22_wide_floor_ornament.c
         src/csb/csb_v1_boot.c)

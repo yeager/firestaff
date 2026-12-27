@@ -4452,3 +4452,8 @@ M552, footprints and ceiling pits remain separate paths.
 
 Verify natural object piles and interactions in the active panoramic
 presenter after the remaining content adapters are connected.
+
+## CSB floor ornament decal pass
+
+Connect world-projected floor ornament quads to the GPU with homogeneous
+texture sampling, depth bias and wall occlusion. Verify natural scenes.
