@@ -21,3 +21,17 @@ The host maps an absent save slot to an unavailable save medium. It
 does not emulate physical floppy insertion or distinguish an inserted
 empty disk from an absent disk. OK rechecks the host slot and Cancel
 returns to source selection. Other utility editions are unchanged.
+
+An additional Tsugaru run with no FD0 selected CSB, clicked OK, then
+RETRY on the missing-file dialog. RETRY restored the save-disk prompt.
+Cancel on either dialog restored the source chooser. The host now repeats
+the prompt when RETRY finds no slot. With the pointer excluded, the
+chooser and repeated prompt matched their initial captures.
+
+The missing-file dialog comparison also found the Cancel label shifted
+eight pixels left because its terminating zero was counted in the text
+width. Bounded label measurement now stops at the terminator. The
+corrected 640x400 raster matched 255,992 of 256,000 RGB pixels after OK,
+with only the eight pointer pixels differing. The focused original-media
+test checks the indexed raster hash for both dialogs. The M11 handoff
+test covers the input transitions, but requires the integrated build.

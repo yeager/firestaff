@@ -274,8 +274,13 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
                                size_t byte_count, uint8_t *pixels)
 {
     size_t at;
+    const uint8_t *terminator;
     int width = 0;
     if (!sjis) return 0;
+    /* F7072 centers the label before its terminator. The final choice
+     * may be supplied as a bounded span that includes that terminator. */
+    terminator = memchr(sjis, 0, byte_count);
+    if (terminator) byte_count = (size_t)(terminator - sjis);
     for (at = 0u; at < byte_count;) {
         uint8_t lead = sjis[at++];
         if (lead == 0x1bu || lead == 0x7cu) continue;

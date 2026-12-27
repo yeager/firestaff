@@ -66,6 +66,20 @@ int main(int argc, char **argv)
         fprintf(stderr, "unexpected prompt raster %08x\n", (unsigned)hash);
         goto done;
     }
+    {
+        CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
+        if (!csb_v1_fmtowns_utility_missing_csb_open(&handoff, &missing) ||
+            !csb_v1_fmtowns_utility_render_japanese_missing_csb(
+                &handoff, &missing, pixels,
+                CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, NULL)) goto done;
+        hash = 2166136261u;
+        for (size_t i = 0; i < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS; ++i)
+            hash = (hash ^ pixels[i]) * 16777619u;
+        if (hash != 0x075fcb19u) {
+            fprintf(stderr, "unexpected missing raster %08x\n", (unsigned)hash);
+            goto done;
+        }
+    }
     exe[handoff.p3_load_image_offset + 0x11c18u] ^= 1u;
     if (csb_v1_fmtowns_utility_japanese_disk_prompt_open(&handoff, &prompt) ||
         prompt.valid) goto done;

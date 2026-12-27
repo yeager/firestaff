@@ -23193,11 +23193,13 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             state->csbFmtownsUtilityCsbDialogStage = 0;
             state->csbFmtownsUtilityGameSourceDialogActive = 1;
         } else if (x >= 160 && x <= 297 && y >= 252 && y <= 287) {
-            /* F7243 RETRY repeats M742. A present file proceeds through
-             * F7072's loading presentation before native validation. */
+            /* F7243 RETRY repeats M742 and requests the save medium
+             * again when the host slot is absent. */
             if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
                 FSP_FileExists(path))
                 state->csbFmtownsUtilityCsbDialogStage = 2;
+            else
+                state->csbFmtownsUtilityCsbDialogStage = 19;
         } else return M11_GAME_INPUT_REDRAW;
         return m11_csb_redraw_fmtowns_utility(state)
             ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;

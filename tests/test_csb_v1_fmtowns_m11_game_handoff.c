@@ -7602,8 +7602,28 @@ int main(int argc, char **argv)
             &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   !view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityCsbDialogStage == 19,
+              "F31J C06 requests the absent CSB save disk");
+        result = M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityCsbDialogStage == 1,
-              "F31J C06 displays the native retry dialog for an absent CSB save");
+              "F31J disk OK opens the missing-file dialog");
+        result = M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 19,
+              "F31J retry requests the absent disk again");
+        result = M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityGameSourceDialogActive &&
+                  view.csbFmtownsUtilityCsbDialogStage == 0,
+              "F31J disk cancel returns to the source chooser");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 320, 204, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         result = M11_GameView_HandlePointerButton(
             &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
