@@ -218,6 +218,23 @@ static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
         int result = nexus_v1_platform_bootstrap_advance(boot);
         if (result == 1) {
             if (waits != 10 || !nexus_v1_platform_bootstrap_view(boot, &view)) goto done;
+            Nexus_V1_PlatformBootstrap *ready = nexus_v1_platform_bootstrap_create_ready(
+                dm, 555144, rhi, 5448, rlow, 72332, 0x0020c000U);
+            Nexus_V1_PlatformBootstrapView ready_view;
+            int same = ready && nexus_v1_platform_bootstrap_view(ready, &ready_view) &&
+                ready_view.system_control == view.system_control &&
+                !memcmp(ready_view.high, view.high, 0x100000u) &&
+                !memcmp(ready_view.low, view.low, 0x100000u) &&
+                !memcmp(ready_view.vdp1, view.vdp1, 0x80000u) &&
+                !memcmp(ready_view.vdp2, view.vdp2, 0x80000u) &&
+                !memcmp(ready_view.aperture, view.aperture, 0x3000u) &&
+                !memcmp(ready_view.vdp1_registers, view.vdp1_registers, 12u);
+            nexus_v1_platform_bootstrap_destroy(ready);
+            Nexus_V1_PlatformBootstrap *invalid_ready = nexus_v1_platform_bootstrap_create_ready(
+                dm, 555144, damaged_rhi, sizeof(damaged_rhi), rlow, 72332, 0x0020c000U);
+            int rejected = !invalid_ready;
+            nexus_v1_platform_bootstrap_destroy(invalid_ready);
+            if (!same || !rejected) goto done;
             memcpy(ram, view.high, 0x100000);
             memcpy(vram, view.vdp1, 0x80000);
             if (low) memcpy(low, view.low, 0x100000);

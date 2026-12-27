@@ -4221,6 +4221,14 @@ menu against Ymir and renders after temporarily changing the caller's source
 buffers. The debug launcher can install the pinned title capture described below.
 A native producer for the changing hardware and loader state remains open.
 
+`nexus_v1_platform_bootstrap_create_ready` runs the owned platform bootstrap
+with synchronous software display, local media availability and a software
+VBlank. It returns an owner only after the platform view is available. The
+retail platform-session test compares both RAM banks, both VRAM banks, the
+palette aperture and the VDP1 registers against the stepped bootstrap. The
+title scene still requires its traversal bounds and remaining hardware facts
+before it can be installed.
+
 ### VDP1 raster geometry from command prefixes
 
 `nexus_v1_vdp1_raster_state_from_commands` reconstructs local coordinates,

@@ -187,6 +187,11 @@ typedef struct {
 Nexus_V1_PlatformBootstrap *nexus_v1_platform_bootstrap_create(
     const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
     const uint8_t *rlow, size_t rlow_size, uint32_t low_arena_base);
+/* Complete startup for a synchronous software display and local, authenticated
+ * media. The returned owner is ready for platform_bootstrap_view. */
+Nexus_V1_PlatformBootstrap *nexus_v1_platform_bootstrap_create_ready(
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, uint32_t low_arena_base);
 void nexus_v1_platform_bootstrap_destroy(Nexus_V1_PlatformBootstrap *boot);
 /* Return 1 when ready, 2 for a framebuffer interrupt, 3 for CD results,
  * 5 for the title VBlank, or 0 on failure. Title pool and video setup
