@@ -29,6 +29,8 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
 
 /* Discard display history when another presenter takes over. */
 void M11_Dm1ModernProgressiveResetTemporal(void);
+/* Invalidate full-scene history when the progressive presenter takes over. */
+void M11_Dm1ModernInvalidateFullTemporal(void);
 
 /* The host may lower only the present-only GPU scene. The canvas and
  * its HUD, source pixels and panel overlay always use canvasScale. */

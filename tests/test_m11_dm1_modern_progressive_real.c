@@ -904,6 +904,26 @@ int main(void)
         float firstX=observedJitterX,firstY=observedJitterY;
         if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
            observedCut || (firstX==observedJitterX && firstY==observedJitterY))goto done;
+        /* Changing the internal scene dimensions must cut history even
+         * when the party and source ownership have not moved. */
+        size_t largerBytes=320u*200u*6u*6u*4u;
+        uint8_t *larger=malloc(largerBytes);
+        int resized=larger &&
+            M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,larger,largerBytes,6,6) &&
+            observedCut;
+        free(larger);
+        if(!resized ||
+           !M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           !observedCut)goto done;
+        /* The same static viewport can lose its admitted item meshes
+         * when the source visibility guard changes. */
+        uint16_t savedEye=view.world.lifecycle.status.thievesEyeCount;
+        view.world.lifecycle.status.thievesEyeCount=1;
+        int guarded=M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4);
+        view.world.lifecycle.status.thievesEyeCount=savedEye;
+        if(!guarded || !observedCut ||
+           !M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           !observedCut)goto done;
         failPresent=1;
         (void)M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4);
         failPresent=0;
@@ -913,6 +933,30 @@ int main(void)
         M11_GameView_Draw(&view,indexed,320,200);
         if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
            !observedCut)goto done;
+        /* Both presenters use the same GPU adapter. Switching in either
+         * direction must cut, even with an unchanged camera. */
+        view.world.party.mapIndex=view.world.newPartyMapIndex=0;
+        view.world.party.mapX=0;view.world.party.mapY=5;view.world.party.direction=2;
+        M11_GameView_Draw(&view,indexed,320,200);
+        dm1_modern_backend_register(render_temporal_gpu,&adapter);
+        dm1_modern_backend_register_materials(render_temporal_gpu,&adapter);
+        before=presentSuccess;
+        if(!M11_MainLoop_TestPresentDm1ModernScene(&view,indexed) ||
+           presentSuccess!=before+1 || !observedCut ||
+           !M11_MainLoop_TestPresentDm1ModernScene(&view,indexed) ||
+           presentSuccess!=before+2 || observedCut)goto done;
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           presentSuccess!=before+3 || !observedCut ||
+           !M11_MainLoop_TestPresentDm1ModernScene(&view,indexed) ||
+           presentSuccess!=before+4 || !observedCut)goto done;
+        failPresent=1;
+        (void)M11_MainLoop_TestPresentDm1ModernScene(&view,indexed);
+        failPresent=0;
+        before=presentSuccess;
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           presentSuccess!=before+1 || !observedCut)goto done;
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
         unsetenv("FIRESTAFF_DM1_MODERN_TAA");
         unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
         M11_Dm1ModernProgressiveResetTemporal();
@@ -1700,6 +1744,14 @@ int main(void)
             M11_GameView_Draw(&view,indexed,320,200);
             if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
                !observedPreviousPoses || !observedPoseMotion)goto done;
+            /* A change in the admission mask at the same camera must
+             * reject history even if the static world is unchanged. */
+            uint16_t savedEye=view.world.lifecycle.status.thievesEyeCount;
+            view.world.lifecycle.status.thievesEyeCount=1;
+            int guarded=M11_Dm1ModernProgressiveComposeForDisplay(
+                &view,indexed,rgba,sizeof(rgba),4,4);
+            view.world.lifecycle.status.thievesEyeCount=savedEye;
+            if(!guarded || !observedCut)goto done;
             view.world.gameTick=savedTick;
             M11_Dm1ModernProgressiveResetTemporal();
             dm1_modern_backend_register_materials(NULL,NULL);

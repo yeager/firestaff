@@ -2327,6 +2327,16 @@ static int m11_dm1_modern_single_creature_facing(
 /* Preserve source draw ordering without cropping volumetric geometry
  * to its original two-dimensional silhouette. */
 
+/* The full and progressive presenters share a GPU history target. Switching
+ * presenters also invalidates the full presenter's CPU and pose history. */
+static int s_dm1_previous_eligible;
+static int s_dm1_previous_gpu_temporal;
+
+void M11_Dm1ModernInvalidateFullTemporal(void) {
+    s_dm1_previous_eligible = 0;
+    s_dm1_previous_gpu_temporal = 0;
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 4, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2392,10 +2402,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t baseComposed[BASE_W * BASE_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
-    static int previousEligible;
     static int previousGpu;
     static uint32_t jitterFrame;
-    static int previousGpuTemporal;
     static int previousSourceDetail;
     static int previousMummyLuminance;
     static int previousWallLuminance;
@@ -2474,7 +2482,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int liveD1Panel = 0;
     int liveD1Requested = 0;
     int d1AbsentDoor = 0;
-    int wasEligible = previousEligible;
+    int wasEligible = s_dm1_previous_eligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
     const char* sourceOwnershipEnabled =
@@ -2530,7 +2538,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION"),"1")==0;
     fx.gaussianBloom = view && dm1_modern_source_feature_requested(
         view->presentationMode, gaussianBloomEnabled, enabled);
-    previousEligible = 0;
+    s_dm1_previous_eligible = 0;
     /* V2.2 selects the established CPU Modern scene by default. An explicit
      * setting still controls it, including V2.1's opt-in preview. Scene
      * admission and source ownership checks below remain unchanged. */
@@ -4182,7 +4190,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         camera.jitterX = previous.jitterX;
         camera.jitterY = previous.jitterY;
         dm1_modern_camera_advance_jitter(&camera, jitterFrame++);
-        if (!history.valid && !previousGpuTemporal) {
+        if (!history.valid && !s_dm1_previous_gpu_temporal) {
             camera.previousJitterX = camera.jitterX;
             camera.previousJitterY = camera.jitterY;
         }
@@ -4398,6 +4406,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         p->sourceVisibility = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
     }
+    /* Even a failed GPU render can replace the adapter's history or
+     * material resources. Do not let the progressive presenter reuse it. */
+    if (gpuEligible) M11_Dm1ModernProgressiveResetTemporal();
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};
         uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
@@ -4611,7 +4622,7 @@ ownership_verified:
             gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
             viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
-            cameraCut || (taa && !previousGpuTemporal));
+            cameraCut || (taa && !s_dm1_previous_gpu_temporal));
         if (gpuPresented) dm1_modern_temporal_reset(&history);
     }
     if (materialOnly && !gpuPresented) {
@@ -4700,7 +4711,7 @@ ownership_verified:
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
         (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,toneExposure);
-        previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+        s_dm1_previous_eligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(requestedFilter);
     }
@@ -4714,7 +4725,7 @@ ownership_verified:
     previousSpriteLuminance = sourceSpriteLuminance;
     previousProjectileMotion = sourceProjectileMotion;
     previousProjectileCount=0;
-    if(previousEligible&&sourceProjectileMotion&&sourceProjectileReceipts){
+    if(s_dm1_previous_eligible&&sourceProjectileMotion&&sourceProjectileReceipts){
         previousProjectileCount=(int)sourceProjectileCount;
         previousProjectileMap=mapIndex;
         previousProjectilePartyX=view->world.party.mapX;
@@ -4728,15 +4739,15 @@ ownership_verified:
         }
     }
     previousCreaturePoseCount = 0;
-    if (previousEligible && sourceCreatureReceipts) {
+    if (s_dm1_previous_eligible && sourceCreatureReceipts) {
         memcpy(previousCreaturePoses, pendingCreaturePoses,
                pendingCreaturePoseCount * sizeof(pendingCreaturePoses[0]));
         previousCreaturePoseCount = pendingCreaturePoseCount;
         previousCreaturePoseMap = mapIndex;
         previousCreaturePoseTick = view->world.gameTick;
     }
-    previousGpuTemporal = previousEligible && gpuPresented && taa;
-    return previousEligible;
+    s_dm1_previous_gpu_temporal = s_dm1_previous_eligible && gpuPresented && taa;
+    return s_dm1_previous_eligible;
 }
 
 int M11_MainLoop_TestPresentDm1ModernScene(
@@ -4873,6 +4884,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                         if (outPresentedFrame) *outPresentedFrame=presented_frame;
                         return 1;
                     }
+                    M11_Dm1ModernProgressiveResetTemporal();
                     M11_Render_ClearDm1Lateral();
                 }
             }
@@ -4896,6 +4908,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             result = M11_Render_PresentRGBA(progressiveRgba, 1280, 800);
             if (filter != M11_SCALE_FILTER_LINEAR)
                 (void)M11_Render_SetScaleFilter(filter);
+            if (result != M11_RENDER_OK) M11_Dm1ModernProgressiveResetTemporal();
             if (outPresentedFrame) *outPresentedFrame = presented_frame;
             return result == M11_RENDER_OK;
         }

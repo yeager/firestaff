@@ -1198,6 +1198,14 @@ static int progressive_compose(const M11_GameViewState *view,
             dm1_modern_source_feature_requested(view->presentationMode,NULL,
                 getenv("FIRESTAFF_DM1_MODERN_3D"));
         ownership=lateral_hash(ownership,scene.sourceSurfaceOwner,SOURCE_W*SOURCE_H);
+        /* Dynamic writer pages and admission masks can change while the
+         * static owner page stays identical. Reject history across those
+         * changes even when depth and material happen to match. */
+        ownership=lateral_hash(ownership,creatureWriters,sizeof(creatureWriters));
+        ownership=lateral_hash(ownership,itemWriters,sizeof(itemWriters));
+        ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
+        ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
+        ownership=lateral_hash(ownership,poseKeys,sizeof(poseKeys));
         temporalCut=progressive_temporal_prepare(view,&camera,&scene,poseKeys,
             SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);
         fx.motionJitterX=camera.jitterX-camera.previousJitterX;
@@ -1208,6 +1216,10 @@ static int progressive_compose(const M11_GameViewState *view,
         if(!nextViewport)return 0;
         viewport=nextViewport;
     }
+    /* The full presenter may have rendered before this fallback, and its
+     * temporal state cannot span a progressive frame. This also covers CPU
+     * fallback and diagnostic GPU renders. */
+    M11_Dm1ModernInvalidateFullTemporal();
     /* GPU presentation consumes its own attachments. Avoid synchronously
      * reading back a full material page unless the backend requires it. */
     if(dm1_modern_gpu_requested(view->presentationMode,
