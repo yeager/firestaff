@@ -12,7 +12,9 @@ other groups sharing the frame. The map 8 tests cover a fully hidden
 right lane at (4,10,N) and an unobstructed pair at (7,16,N).
 Verify D1L, D2 side and D1R fireball shots, plus D0/D3 half-cell
 exclusions. Check other G0210 aspects, interleaved or overlapping
-shots, native save timelines and retail C2900 scaling. Review kinetic
+shots and native save timelines. Reproduce the map 8 fight in DOSBox-X.
+The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
+shows a missing D1R fireball with 57 then 30 visible pixels. Review kinetic
 scaling in the compatibility renderer for other materials and CSB.
 
 ## Modern 32:9 side creatures

@@ -10,6 +10,7 @@
 #include "memory_combat_pc34_compat.h"
 #include "firestaff/dm1/v1/slot_masks_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,6 +134,44 @@ static int sandals_draw(M11_GameViewState *s, int row, int scale, int w, int h,
         r.sourceZone == 2500 && r.sourceZoneRow == row &&
         r.assetWidth == 44 && r.assetHeight == 16 && r.destinationX == x && r.destinationY == y &&
         r.sourceScaleUnits == scale && r.destinationW == w && r.destinationH == h;
+}
+
+/* DOSBox-X PC34 English Hall deltas from tools/dm1_measure_pc34_spell.py.
+ * ReDMCSB DUNVIEW.C F0115:5668-5721 projects both caster types using the
+ * same C2900 rows. Compare the opaque pixels at absolute screen coordinates,
+ * including colour and transparent gaps, without storing original art. */
+static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
+                           unsigned samples, uint32_t expected)
+{
+    M11_Dm1ProjectileHostPresentationReceipt r;
+    unsigned char rgba[32 * 32 * 4];
+    unsigned w, h, count = 0;
+    uint32_t hash = 2166136261u;
+    M11_GameView_Draw(s, frame, 320, 200);
+    if (M11_GameView_GetDm1ProjectileDrawCount() != 1 ||
+        !M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+            s, 0, &r, rgba, sizeof(rgba), &w, &h) ||
+        !r.valid || r.graphicsId != graphic || r.sourceZoneRow != row ||
+        r.destinationX < 0 || r.destinationY < 33 ||
+        r.destinationX + (int)w > 224 || r.destinationY + (int)h > 169)
+        return 0;
+    for (unsigned y = 0; y < h; ++y) {
+        for (unsigned x = 0; x < w; ++x) {
+            const unsigned char *p = rgba + 4 * (y * w + x);
+            if (!p[3]) continue;
+            if (p[3] != 255) return 0;
+            hash = (hash ^ (r.destinationX + x)) * 16777619u;
+            hash = (hash ^ (r.destinationY + y)) * 16777619u;
+            for (int c = 0; c < 3; ++c) hash = (hash ^ p[c]) * 16777619u;
+            ++count;
+        }
+    }
+    if (count != samples || hash != expected) {
+        fprintf(stderr, "G%d row %d got %u pixels %08x, expected %u %08x\n",
+                graphic, row, count, (unsigned)hash, samples, (unsigned)expected);
+        return 0;
+    }
+    return 1;
 }
 
 int main(void)
@@ -624,6 +663,50 @@ int main(void)
             input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_STRAFE_LEFT) &&
             sandals_draw(&state, 10, 21, 29, 10, 186, 121),
             "far D1C and D1R use G2030[1], D2C uses G2030[3]");
+    /* Start each cast with the original champion's mana. No coordinate,
+     * skill, projectile or RNG setup. The first idle update after CAST
+     * enters D1. A direct strafe also advances that first update. */
+    static const struct {
+        int graphic, side;
+        unsigned pixels[4];
+        uint32_t digest[4];
+    } casts[] = {
+        {483, 0, {3, 3, 3, 2}, {0x65a2ac43u, 0x0d7f3dc2u, 0xed50773bu, 0xe55f38c6u}},
+        {482, 0, {58, 30, 21, 16}, {0x5d7cfaa2u, 0xa47f10f1u, 0x34bc385bu, 0x955c9b6au}},
+        {483, 1, {3, 3}, {0x38bb53d3u, 0xb5f6a7d0u}}
+    };
+    for (size_t i = 0; i < sizeof(casts) / sizeof(casts[0]); ++i) {
+        int fire = casts[i].graphic == 482;
+        M11_GameView_Shutdown(&state);
+        M11_GameView_Init(&state);
+        REQUIRE(M11_GameView_StartDm1(&state, archive), "start Hall spell route");
+        idle(&state, 5);
+        for (size_t j = 0; j < sizeof(route) / sizeof(route[0]); ++j)
+            REQUIRE(input(&state, route[j]), "walk to CHANI before casting");
+        REQUIRE(click(&state, 112, 83) && click(&state, 130, 115) &&
+                input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
+                input(&state, M12_MENU_INPUT_TURN_RIGHT) &&
+                state.world.party.mapIndex == 0 && state.world.party.mapX == 14 &&
+                state.world.party.mapY == 3 && state.world.party.direction == 2,
+                "face south along CHANI's corridor");
+        REQUIRE(click(&state, 236, 52) && click(&state, fire ? 278 : 292, 52) &&
+                click(&state, fire ? 278 : 250, 52) && click(&state, 250, 68),
+                "cast Lo Ful Ir or Lo Des Ew through the rune panel");
+        if (casts[i].side) {
+            REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_STRAFE_LEFT) !=
+                    M11_GAME_INPUT_IGNORED && state.world.party.mapX == 15,
+                    "strafe at launch to see the right lane");
+        } else {
+            idle(&state, 1);
+        }
+        for (int k = 0; k < (casts[i].side ? 2 : 4); ++k) {
+            if (k) idle(&state, 1);
+            REQUIRE(hall_spell_draw(&state, casts[i].graphic,
+                                    casts[i].side ? 10 : (k < 2 ? 8 : 5),
+                                    casts[i].pixels[k], casts[i].digest[k]),
+                    "spell screen position, footprint and RGB match DOSBox-X");
+        }
+    }
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

@@ -26,6 +26,11 @@ verified one G483 shot in the right lane on two consecutive updates.
 The spell left the viewport at D0R while both C14 records remained
 live. CPU and GL preserved both 3D Vexirks in all three views.
 
+The [DOSBox-X Hall comparison](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
+matched the position and RGB of CHANI's G482 and G483 shots in eight
+D1C/D2C frames and two G483 D1R frames. These are player casts.
+The Vexirk fight lacks a matching retail capture.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)
