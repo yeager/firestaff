@@ -310,19 +310,41 @@ int main(void)
                                        CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] > 140 && detail[3] < 170);
     assert(!csb_v22_bow_build(front, 1, &n));
-    assert(csb_v22_bow_build(front, capacity, &n) && n == 804);
+    assert(csb_v22_bow_build(front, capacity, &n) && n == 5832);
+    assert(!csb_v22_bow_build(front, (size_t)n*8u-1, &n));
+    unsigned bow_strips = 0, bow_nocks = 0;
+    float grip_top = 0, grip_bottom = 1;
     float bow_left = 0, bow_right = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[1] < 0.044f && fabsf(v[2]) < 0.094f);
+        assert(v[3] > 0 && v[3] < 1);
+        unsigned strip = (unsigned)(8*v[3]);
+        bow_strips |= 1u << strip;
+        if (strip == 4) {
+            assert(fabsf(v[0]) < 0.051f && v[2] < -0.02f);
+            grip_top = fmaxf(grip_top, v[1]);
+            grip_bottom = fminf(grip_bottom, v[1]);
+        }
+        if (strip == 6) {
+            assert(fabsf(v[0]) > 0.43f && v[0]*v[2] < 0);
+            bow_nocks |= 1u << (v[0] > 0);
+        }
         bow_left = fminf(bow_left, v[0]); bow_right = fmaxf(bow_right, v[0]);
     }
+    assert(bow_strips == 0x7f && bow_nocks == 3);
+    assert(grip_top > 0.041f && grip_bottom < 0.002f);
     assert(bow_left <= -0.9f*39/82 && bow_left > -0.9f*40/82);
     assert(bow_right >= 0.9f*39/82 && bow_right < 0.9f*40/82);
     assert(!csb_v22_bow_textures(palette, color, detail, 1));
     assert(csb_v22_bow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    assert(color[0] == (uint8_t)(palette[13][0]*255.0f/63.0f+0.5f));
+    for (int strip = 0; strip < 7; ++strip) {
+        int index = (int[]){13,2,12,15,8,0,3}[strip];
+        for (int c = 0; c < 3; ++c)
+            assert(color[strip*64+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
+    }
     assert(!csb_v22_crossbow_build(front, 1, &n));
     assert(csb_v22_crossbow_build(front, capacity, &n) && n == 5100);
     assert(!csb_v22_crossbow_build(front, (size_t)n*8u-1, &n));

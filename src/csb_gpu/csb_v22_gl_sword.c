@@ -304,62 +304,39 @@ int csb_v22_wood_club_textures(const uint8_t palette[16][3], uint8_t *color,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:129 maps weapon 25 (Bow / Claw Bow)
+ * to aspect 14. DUNVIEW.C G0209:1438 and F0115:4927-4933 add 15 to
+ * DEFS.H M612:2391. The F31 G513 limbs meet a red and black grip. */
+#include "csb_v22_bow_mesh.inc"
+
 int csb_v22_bow_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 513 is an 80x17 bow. The source shows a curved stave and a
-     * straight string between its tips. Both lie in the floor plane. */
-    enum { RINGS = 17, SIDES = 8, STRING_SIDES = 6,
-           COUNT = (RINGS-1)*SIDES*6 + STRING_SIDES*6 };
-    SwordPoint rings[RINGS][SIDES];
-    const float pi = 3.14159265359f;
-    int n = 0;
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int r = 0; r < RINGS; ++r) {
-        float t = (float)r/(RINGS-1);
-        float x = -39.0f + 78.0f*t;
-        float z = 7.5f - 15.0f*t - 8.0f*sinf(pi*t);
-        float dz = (-15.0f - 8.0f*pi*cosf(pi*t))/78.0f;
-        float inv = 1.0f/sqrtf(1.0f+dz*dz);
-        float radius = 0.55f + 1.15f*sinf(pi*t);
-        for (int s = 0; s < SIDES; ++s) {
-            float a = 2.0f*pi*s/SIDES, lateral = radius*sinf(a);
-            rings[r][s] = (SwordPoint){x-dz*inv*lateral,
-                0.45f+radius*0.8f+radius*0.8f*cosf(a), z+inv*lateral};
-        }
+    size_t faces = sizeof(bow_faces)/sizeof(bow_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, bow_points[bow_faces[i].a],
+                       bow_points[bow_faces[i].b], bow_points[bow_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*bow_faces[i].material + 0.5f*triangle[j*8+3];
     }
-    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
-        int j = (s+1)%SIDES;
-        sword_quad(vertices+n*8,rings[r][s],rings[r][j],rings[r+1][j],
-                   rings[r+1][s],r >= 7 && r <= 8 ? 2 : 0);
-        n += 6;
-    }
-    /* A taut string joins the two tips along the chord. */
-    for (int s = 0; s < STRING_SIDES; ++s) {
-        SwordPoint p[4];
-        for (int k = 0; k < 4; ++k) {
-            int side = s + (k == 1 || k == 2);
-            float a = 2.0f*pi*side/STRING_SIDES;
-            int end = k >= 2;
-            p[k] = (SwordPoint){end ? 39.0f : -39.0f,
-                0.89f+0.18f*cosf(a), (end ? -7.5f : 7.5f)+0.18f*sinf(a)};
-        }
-        sword_quad(vertices+n*8,p[0],p[1],p[2],p[3],3);
-        n += 6;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    *vertex_count = (int)(faces*3u);
+    return 1;
 }
 
 int csb_v22_bow_textures(const uint8_t palette[16][3], uint8_t *color,
                         uint8_t *detail, size_t capacity)
 {
-    static const int indices[4] = {13,2,3,12};
+    static const int indices[8] = {13,2,12,15,8,0,3,3};
+    static const int roughness[8] = {143,151,145,165,190,192,213,213};
     if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        int material = indices[x/32];
+        int material = indices[x/16];
         for (int c = 0; c < 3; ++c)
             color[i+c] = (uint8_t)(palette[material][c]*255.0f/63.0f+0.5f);
+        detail[i+3] = (uint8_t)roughness[x/16];
     }
     return 1;
 }

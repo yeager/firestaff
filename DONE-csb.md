@@ -14673,3 +14673,10 @@ preserves the integer and the two affected fixtures initialize their
 group state explicitly. All 13 modes were rerun for both CDATA and
 CJDATA and passed, alongside the 4,630 local checks. This corrects the
 coverage claimed by earlier probe runs.
+
+## CSB G513 Claw Bow
+
+GPT-6.3 Astra authored a Bob mesh with asymmetric limbs, wrapped grip
+and a separate string. Geometry and reproducible export checks passed.
+F31E/J Modern GL probes passed on default and software GL. Natural
+close-up and flight appearance remain open.

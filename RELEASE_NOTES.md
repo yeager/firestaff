@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted Claw Bow.
 - CSB Modern sculpts the shared Crossbow and Speedbow and the double-roll scroll.
 - CSB resolves bounded mixed-square kinetic projectile triples.
 - CSB Modern resolves multiscale bloom before display composition.

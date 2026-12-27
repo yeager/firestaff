@@ -4658,3 +4658,8 @@ guarded pending separate source-backed tests.
 Review the Crossbow and Speedbow in natural floor and flight poses,
 and the G500 scroll at oblique angles. Controlled GPU probes do not
 establish natural encounter appearance.
+
+## CSB G513 Claw Bow review
+
+Review the asymmetric limbs and string in natural floor and flight
+poses against the original aspect.

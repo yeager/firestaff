@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
-                                 "stick", "throwing_star", "dart", "flamitt", "crossbow"))
+                                 "stick", "throwing_star", "dart", "flamitt", "crossbow", "bow"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -35,6 +35,8 @@ def main():
         materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
     elif model == "crossbow":
         materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}
+    elif model == "bow":
+        materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -72,6 +74,16 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "bow" and material == 0:
+                        # G513 has a dark grip core and pale limb edges.
+                        x = (p[0]+q[0]+r[0])/3
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if -4.4 <= x <= 4.4:
+                            band = 5
+                        elif ny < 0.4:
+                            band = 1
+                        elif x < -10 and ny < 0.8:
+                            band = 2
                     elif model == "crossbow":
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         if material == 0:
