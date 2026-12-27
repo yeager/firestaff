@@ -12238,3 +12238,15 @@ host texture binding, and rejects invalid settings. It also checks zero
 amplitude against the flat result, changed and repeated phases, and disabled
 reflection with ripples configured. The test establishes visible reflected geometry on a controlled floor, without establishing water
 presentation in live CSB.
+
+## CSB Modern flying blade winding
+
+The flight coordinate transform reverses handedness. Flying swords,
+axes, daggers and throwing stars now reverse triangle winding after
+the transform, preserving outward normals under backface culling.
+
+The focused winding test failed on the previous sword transform and
+passed for all four directions and blade types after the fix. The
+original F31E/J GL probes also passed their directional weapon and turn
+checks. This verifies geometry orientation and visibility in the
+controlled scenes, with no emulator image comparison of flight.
