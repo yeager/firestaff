@@ -12447,6 +12447,13 @@ included readback, page expansion and upload. The shared path included
 target composition and SDL scaling. These short offscreen measurements
 do not establish live frame pacing or performance on discrete GPUs.
 
+An isolated GL_TIME_ELAPSED prototype used four producer-context
+queries, polling availability without waiting. In a 90-frame F31
+burst it collected about 20–21 samples and skipped 65–66 when the
+ring was full. Forced synchronization collected 89 samples. The
+queries measure the producer timeline and exclude SDL composition.
+The prototype was not integrated into the adaptive policy.
+
 
 ## CSB Modern uncovered dungeon pixels
 

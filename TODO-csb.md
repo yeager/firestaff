@@ -27,6 +27,10 @@ and verify fixed-drop allocation during combat against original captures.
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.
+Calibrate an asynchronous producer GPU timer against SDL composition
+and presentation before enabling adaptive scaling on the shared path.
+Skip unavailable query results without blocking and retain the CPU
+policy when timer support or context ownership cannot be established.
 The current renderer synchronously reads its RGBA8 framebuffer back to
 the CPU, where the frame bridge composites source HUD and post overlays.
 M11 then uploads the result to the selected SDL renderer. Investigate an
