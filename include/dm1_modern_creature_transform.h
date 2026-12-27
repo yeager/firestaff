@@ -349,6 +349,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.0f;
         mat.roughness = 1.0f;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
+        !p->sourceItemMesh && point->material == 0 &&
+        ((index >= 1741 && index < 1773) || (index >= 1855 && index < 1885))) {
+        /* G619 and G621 show grey seams under the white kneecaps.
+         * Shade the paired femoral condyles of each Bob thigh from
+         * palette grey 2 to 12 underneath. Leave both patellae white. */
+        float grey = 0.287f - 0.220f*fmaxf(0.0f,-point->ny);
+        mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 13 &&
         !p->sourceItemMesh) {
         /* G623-G626 show alternating dark scales over gold belly plates.

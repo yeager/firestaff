@@ -102,6 +102,13 @@ reflections from looking like eyes. Bob's `dark_socket` starts with
 30 jaw vertices at index 629, followed by two 25-point orbits and a
 17-point nose. Recheck that order when reducing the study again.
 
+G619 rows 56 and 59 and G621 rows 57 and 58 show three grey
+pixels (palette 2) below each white kneecap, counting from row zero.
+The material follows the two rounded ends of each thigh bone at
+indices 1741–1772 and 1855–1884. The gradient towards dark grey
+(palette 12) on their undersides approximates contact shadow.
+The separate kneecaps retain the original bone material.
+
 ## Couatl G623–G626
 
 [13-couatl.pipe](13-couatl.pipe) reposes the existing DM1 Bob model

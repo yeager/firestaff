@@ -83,6 +83,9 @@
 - Show the small opening in the Mummy’s face wraps and darken it as
   the Mummy raises its arms in Modern DM1.
 
+- Show the grey seams under the Skeleton’s white kneecaps as it
+  steps and strikes in Modern DM1.
+
 - Remove the brown highlights inside the Skeleton’s empty eye sockets
   and nose in Modern DM1.
 

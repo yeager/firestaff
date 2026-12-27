@@ -773,7 +773,7 @@ static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
 
 /* Sample each orbit separately. The G622 strike lowers the skull
  * and tips the right socket down relative to the left one. */
-static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike)
+static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
 {
     static const int centers[2][2][2] = {
         {{217,50},{233,49}}, {{226,68},{242,72}}
@@ -789,6 +789,28 @@ static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike
             }
         if (dark<15) {
             fprintf(stderr,"Skeleton strike=%d socket=%d dark=%u\n",strike,eye,dark);
+            return 0;
+        }
+    }
+    /* The seam moves with each knee. Its white cap remains visible. */
+    static const int knees[2][2][2] = {
+        {{206,182},{245,183}}, {{203,187},{250,186}}
+    };
+    for (int leg=0; leg<2; ++leg) {
+        const int *center=knees[strike][leg];
+        unsigned seam=0, cap=0;
+        for (int y=center[1]-5; y<=center[1]+5; ++y)
+            for (int x=center[0]-5; x<=center[0]+5; ++x) {
+                unsigned i=y*W+x;
+                const float *c=pixels+3*i;
+                if (ids[i]!=6) continue;
+                float light=c[0]+c[1]+c[2];
+                if (light<0.10f) ++seam;
+                if (light>0.65f) ++cap;
+            }
+        if (seam<10 || cap<3) {
+            fprintf(stderr,"Skeleton strike=%d leg=%d seam=%u cap=%u\n",
+                    strike,leg,seam,cap);
             return 0;
         }
     }
@@ -1081,9 +1103,9 @@ int main(void)
 #endif
         }
         if (type == 12 && (view == 0 || view == 3)) {
-            if (!skeleton_sockets(hdr,material,view == 3)) return 1;
+            if (!skeleton_bones(hdr,material,view == 3)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-            if (!skeleton_sockets(gpuHdr,gpuMaterial,view == 3)) return 1;
+            if (!skeleton_bones(gpuHdr,gpuMaterial,view == 3)) return 1;
 #endif
         }
         /* G626 opens the jaw and exposes the broad red tongue. */

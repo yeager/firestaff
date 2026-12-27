@@ -207,6 +207,14 @@ views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
 
+## Modern Skeleton knees
+
+G619 and G621 show grey seams below the white kneecaps. Bob's
+paired femoral condyles now carry this shading through the strike.
+CPU and OpenGL map 9 checks retained the native ownership masks at
+group 0x107e with controlled facing and attack cues, and at four
+unmodified viewpoints. The shield and falchion are unchanged.
+
 ## Modern Skeleton sockets
 
 In an original-media probe on map 9 at (3,12) north, controlling
