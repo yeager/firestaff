@@ -471,13 +471,16 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
-        /* ReDMCSB DUNVIEW.C G0219:1643. In the G635 front pose the club and toes are
-         * approximately 0.65 and 0.25 model units nearer than the body.
-         * Project the two ends of the 1.8-unit mesh at those depths. */
-        if (draw.creatureType == 16 && draw.graphicsId == 635) {
+        /* ReDMCSB DUNVIEW.C G0219:1643,1648. Project the top and
+         * bottom of the 1.8-unit models at the depths of their closest
+         * features. G635 shows the Trolin's club and leading toes.
+         * G653/G655 show the Oitu's tall knees and forked feet. */
+        if ((draw.creatureType == 16 && draw.graphicsId == 635) ||
+            (draw.creatureType == 21 && (draw.graphicsId == 653 || draw.graphicsId == 655))) {
+            int oitu = draw.creatureType == 21;
             float scale = primitive.height / (1.8f * (float)forward);
-            float top = (primitive.y + 0.5f * primitive.height) * (1.0f - 0.65f * scale);
-            float bottom = (primitive.y - 0.5f * primitive.height) * (1.0f - 0.25f * scale);
+            float top = (primitive.y + 0.5f * primitive.height) * (1.0f - (oitu ? 0.29f : 0.65f) * scale);
+            float bottom = (primitive.y - 0.5f * primitive.height) * (1.0f - (oitu ? 0.76f : 0.25f) * scale);
             primitive.height = top - bottom;
             primitive.previousY = primitive.y = 0.5f * (top + bottom);
         }

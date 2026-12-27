@@ -35,6 +35,15 @@ scene at 896×544, forcing the previous camera to face the opposite way
 changed 1,020,177 color channels by more than one level with blur enabled
 before the fix and zero afterward. Normal game camera cuts reset history.
 
+## Modern Oitu shell, forked feet and strike
+
+On original PC34 map 11, G653 at (22,11) south and G655 at (24,19)
+north retained 2,609 and 2,537 source-owned pixels. CPU and GL showed
+red-orange shells and both green feet spanning rows 75–150. The source
+silhouettes span 75–149 and 75–150 respectively. Controlled views
+verified the extended needle during the G656 strike. The other 26
+meshes retained identical vertex and index data in nine poses.
+
 ## Modern Trolin front pose and profile direction
 
 On original PC34 map 2 at (1,15) south, group 0x109f retained 2,522

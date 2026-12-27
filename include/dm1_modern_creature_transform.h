@@ -78,6 +78,9 @@ static inline float dm1_creature_pose_horizontal_scale(
         const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
         if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
     }
+    /* G653-G656 use 112 columns. Keep the leg span constant as
+     * the knees open outward and the claws unfold. */
+    if (type == 21) return width * (103.0f / 112.0f) / 2.45f;
     /* G657-G660 are 64 wide and 87-89 high. Keep the span as the Demon
      * uncurls both arms and leans forward in the attack pose. */
     if (type == 22) return width / (1.8f * 64.0f/89.0f);
@@ -270,6 +273,17 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         for (int c = 0; c < 3; c++)
             mat.baseColor[c] += blend*(materials[2].baseColor[c] - mat.baseColor[c]);
         mat.roughness -= 0.07f*wave;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 21 &&
+        !p->sourceItemMesh && point->material == 0) {
+        /* ReDMCSB DUNVIEW.C G0219:1648 and VIDEODRV.C G8175:819-832.
+         * Map 11 replaces indices 9 and 10 with orange and dark red.
+         * Keep streaks on the shell anchored to the rest pose. */
+        float grain = sinf(point->u + 17.0f*point->v);
+        float amber = 0.53f + 0.47f*grain;
+        mat.baseColor[0] *= 0.38f + 0.62f*amber;
+        mat.baseColor[1] *= 0.06f + 0.94f*amber;
+        mat.roughness += 0.08f*grain;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 2 && index < 90u) {

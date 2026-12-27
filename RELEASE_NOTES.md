@@ -13,6 +13,9 @@
 
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
 
+- Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
+  forked feet and extending sting. Correct its profile direction.
+
 - Give the Modern DM1 Trolin its blue-violet skin, green feet and
   raised club, and correct its profile direction.
 

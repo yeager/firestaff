@@ -772,6 +772,62 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
+    /* Map 11 has isolated G653 and G655 Oitu draws. Check both
+     * sets of source writes, then the red shell and two green feet. */
+    view.world.party.mapIndex=view.world.newPartyMapIndex=11;
+    for(int rear=0;rear<2;rear++){
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        unsigned covered=0,shell=0,feet[2]={0};
+        int top=169,bottom=0;
+        uint64_t mask=0;
+        view.world.party.mapX=rear?24:22;view.world.party.mapY=rear?19:11;
+        view.world.party.direction=rear?0:2;
+        M11_GameView_Draw(&view,indexed,320,200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.creatureType!=21 || draw.groupThing!=(rear?0x1028:0x10ad) ||
+           draw.graphicsId!=(rear?655:653) || draw.destinationX!=56 || draw.destinationY!=75 ||
+           draw.destinationW!=112 || draw.destinationH!=77 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=59;y<168;y++)for(int x=45;x<180;x++){
+            const uint8_t *c=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+            if(writers[(y-33)*224+x]==1)covered++;
+            if(c[0]>c[1]+30 && c[0]>c[2]+25){
+                if(y<top)top=y;
+                shell++;
+            }
+            if(c[1]>c[2]+15 && c[1]>c[0]+15){bottom=y;feet[x>=112]++;}
+        }
+        printf("PC34 G%d Oitu shell=%u feet=%u,%u rows=%d..%d\n",
+               draw.graphicsId,shell,feet[0],feet[1],top,bottom);
+        if(covered!=(rear?2537u:2609u) || shell<1100 || feet[0]<16 || feet[1]<16 ||
+           top<73 || top>77 || bottom<147 || bottom>153)goto done;
+    }
+    /* The side views are source receipts only. Both northbound groups
+     * use G654, mirrored when seen with the westward camera. */
+    for(int mirror=0;mirror<2;mirror++){
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        unsigned directions=0xff;
+        int dir=mirror?3:1;
+        view.world.party.mapX=mirror?24:21;view.world.party.mapY=mirror?13:12;
+        view.world.party.direction=dir;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.creatureType!=21 || draw.graphicsId!=654 ||
+           draw.groupThing!=(mirror?0x10ac:0x10ad) || draw.depthIndex!=0 ||
+           draw.mirrored!=mirror ||
+           !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
+              view.world.creatureAICount,view.world.partyMapIndex,11,THING_GET_INDEX(draw.groupThing),
+              &directions) || directions ||
+           dm1_modern_creature_draw_facing(21,0,dir,0,draw.graphicsId,draw.mirrored)!=2)goto done;
+    }
     /* The map 2 Trolin has a raised club to the right of its head.
      * Sample the projected tip and feet as well as native owner coverage. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=2;

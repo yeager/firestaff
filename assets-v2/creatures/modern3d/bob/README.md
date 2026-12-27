@@ -165,6 +165,21 @@ height. Bob verified 62 closed components in the 2,809-vertex,
 5,370-triangle mesh at rest, strike and both gait extremes. The water is
 opaque. Its depth and motion between the two frames are inferred.
 
+## Oitu G653–G656
+
+[21-oitu.pipe](21-oitu.pipe) revises the existing DM1 study. All four
+graphics are 112 pixels wide. The side view is 81 pixels high and
+the others are 77. The unmirrored G654 looks right. The long legs have
+thorny edges and green forks. Two shorter pairs sit behind the claws.
+G656 lifts the shell, spreads the claws and extends the central needle.
+The movement between frames and the leg depths are inferred.
+
+The renderer varies the orange and red shell color using rest coordinates.
+The studio export uses solid colors. Bob verified 61 closed components
+in the 2,710-vertex, 5,176-triangle runtime mesh at rest, at both gait
+extremes and on contact. The front and rear projections compensate for
+the depth of the nearer knee and foot. Some spines overlap in profile.
+
 ## Demon G657–G660
 
 [22-demon.pipe](22-demon.pipe) revises the existing DM1 Bob study.

@@ -13,6 +13,10 @@ source artwork. Verify full live visual parity and frame time on the target
 GPU, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
+Check the Oitu’s G656 strike during live combat and find an eligible
+G654 profile on map 11. The sampled profiles use the original sprite
+fallback. Both mirror flags were verified from PC34 draw receipts.
+
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and
 the blue and violet skin pattern are artistic interpretations.

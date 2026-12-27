@@ -60,13 +60,18 @@ const char *dm1_modern_creature_name(int t){return t>=0&&t<27?names[t]:0;}
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C F0115:5314-5379 and STARTUP2.C F0460:907-926.
-  * G636 Trolin and G658 Demon look right before mirroring. Their
+  * G636 Trolin, G654 Oitu and G658 Demon look right before mirroring. Their
   * derived views retain that orientation. Require the source bitmap and
   * the F0115 mirror flag before mapping a profile to screen space. */
- static const int demon[3]={658,909,908},trolin[3]={636,865,864};
- const int *profile=type==16?trolin:demon;
+ static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
+ const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
- if(type!=16&&type!=22)return facing;
+ switch(type){
+  case 16:profile=trolin;break;
+  case 21:profile=oitu;break;
+  case 22:profile=demon;break;
+  default:return facing;
+ }
  int relative=(facing+4-partyFacing)&3;
  if(!(relative&1))
   return graphicsId==profile[0]||graphicsId==profile[1]||graphicsId==profile[2]?-1:facing;
@@ -85,7 +90,7 @@ static const unsigned char colors[27][6]={
  {221,219,207,149,140,115},{46,111,58,68,147,178},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
- {70,118,48,124,91,36},{146,69,32,48,62,151},{54,54,57,121,118,114},
+ {225,118,12,23,188,11},{146,69,32,48,62,151},{54,54,57,121,118,114},
  {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
@@ -135,10 +140,10 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->baseColor[0]=linear(240);out->baseColor[1]=linear(236);out->baseColor[2]=linear(221);
   memset(out->emissive,0,sizeof(out->emissive));
  }
- if(m==2&&t==16){
+ if(m==2&&(t==16||t==21)){
   out->baseColor[0]=0.005f;out->baseColor[1]=0.003f;out->baseColor[2]=0.004f;
  }
- if(m==3&&t==16){
+ if(m==3&&(t==16||t==21)){
   out->baseColor[0]=0.91f;out->baseColor[1]=0.94f;out->baseColor[2]=1.0f;
   memset(out->emissive,0,sizeof(out->emissive));
  }
@@ -187,6 +192,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
  if(t==16)out->roughness=m==0?0.48f:m==1?0.81f:0.23f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
+ if(t==21)out->roughness=m==0?0.36f:m==1?0.51f:m==2?0.21f:0.19f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
@@ -502,6 +508,10 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     * The second coordinate follows height above the toes. */
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(17.0f*rest->x+11.0f*rest->z)/BOB_SCALE;
+   p->v=rest->y/BOB_SCALE;
+  }else if(t==21&&p->material==0){
+   const BobPoint *rest=bobPoints+model->point+i;
+   p->u=(12.0f*rest->x-16.0f*rest->z)/BOB_SCALE;
    p->v=rest->y/BOB_SCALE;
   }else if(t==24&&p->material==0){
    /* Oblique rest projection keeps the scales fixed on the jaw and
