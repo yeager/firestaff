@@ -247,6 +247,7 @@ static const char scene_fragment_source[] =
     "float penumbra=clamp(torch_shadow_radius*(1.0-t)/b.z,0.001,0.65);"
     "visibility*=smoothstep(1.0-penumbra,1.0+penumbra,distance);"
     "if(visibility<=0.001)return 0.0;}return visibility;}\n"
+#include "csb_v22_pit_lighting_glsl.inc"
     /* Integrate only the ray interval inside each flame's finite light
      * sphere. Six midpoint samples share the surface shadow geometry.
      * The Henyey-Greenstein phase favors a restrained forward lobe. */
@@ -269,6 +270,7 @@ static const char scene_fragment_source[] =
     "float phase=(1.0-g*g)/(4.0*pi)*inv*inv*inv;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float visibility=torch_visibility(torch_lights[i].xyz,sample_pos);"
+    "if(sample_pos.y< -0.0001)visibility*=pit_light_visibility(sample_pos,torch_lights[i].xyz);"
     "integral+=exp(-atmosphere_density*t)*torch_lights[i].w*fade*"
     "visibility*phase*step_length/max(d2,0.04);}}"
     "return vec3(1.0,0.36,0.08)*integral*atmosphere_density*"
@@ -289,7 +291,6 @@ static const char scene_fragment_source[] =
 #include "csb_v22_horizontal_tint_glsl.inc"
 #include "csb_v22_horizontal_relief_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
-#include "csb_v22_pit_lighting_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
