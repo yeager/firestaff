@@ -61,9 +61,6 @@ Review natural lateral encounters and side-facing doors, including the
 G86 track. Compare G453 button contrast across distances against Tsugaru,
 particularly in a natural D3R view.
 
-At the controlled F31E (19,2,E) pose, investigate the 207 native viewport
-differences at columns 208–223 and rows 73–85. The G86 center matched.
-
 ## CSB Modern carried projectile coverage
 
 Extend the source-backed wide C14 admission beyond scrolls, keys and

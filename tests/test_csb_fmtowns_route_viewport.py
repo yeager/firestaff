@@ -64,6 +64,19 @@ def main():
             if (len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31E captured pose {pose} changed")
+        # F31E Tsugaru at (19,2,E), reached by a controlled position edit
+        # and turn. The full viewport matches the LIGHT0 capture, including
+        # the right-edge wall pixels and the near G86 track.
+        edge = Path(directory) / "edge.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(edge),
+                              "19", "2", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = edge.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=2 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "f39310a55424ce088915d2c2ae948d66e7293935879e11177dd0c2f4dab6e990"):
+            raise AssertionError("F31E controlled edge viewport changed")
         output = Path(directory) / "invalid.raw"
         for route in ("F" * 11, "F" * 33, "X"):
             run = subprocess.run([probe, "en", data, "--route", str(output), route],

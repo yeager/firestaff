@@ -1,3 +1,11 @@
+## CSB F31E controlled viewport edge verification
+
+The production native viewport exporter at (19,2,E) matches all 30,464
+pixels of the private Tsugaru capture using the F31E LIGHT0 palette. The
+previously recorded 207-pixel difference is absent with the full exporter.
+The original-media viewport digest test now covers the controlled pose.
+Natural traversal and Modern shading are separate checks.
+
 ## CSB Modern wooden club
 
 G542 now uses an Astra-authored Bob mesh with bark ridges, branches and
@@ -74,8 +82,8 @@ In the F31E controlled view it fell from 58.47 to 7.28 on the 8-bit scale.
 Default and software GL and the source-material fallback passed.
 
 A Tsugaru F31E capture at (19,2,E), reached by a position edit and turn,
-matched the native indexed viewport across columns 90–130. The full view
-still differed at 207 of 30,464 pixels on the right edge. This checks
+matched the complete native indexed viewport using the production exporter.
+An earlier comparison reported 207 right-edge differences. This checks
 native framing, with Modern shading evaluated separately.
 
 ## CSB F0225 source projectile impacts
@@ -166,9 +174,9 @@ pixels inside C728 at 704x216. Readback and shared output agreed, including
 on software GL. Bob verified closed parts and byte-identical repeat exports.
 An F31E Tsugaru capture at the same pose, reached with a controlled position
 edit and a turn, matched the native indexed viewport across columns 90–130.
-The full viewport still differed at 207 of 30,464 pixels on the right edge.
-This verifies the source framing of the track, not Modern shading or a
-naturally reached route.
+The production exporter matches the complete viewport at this pose.
+This verifies source framing of the track. Modern shading and a naturally
+reached route require separate checks.
 
 ## CSB Modern front door button
 
