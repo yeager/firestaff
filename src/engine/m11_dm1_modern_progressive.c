@@ -1,3 +1,4 @@
+#include "dm1_modern_source_edges.h"
 #include "m11_dm1_modern_progressive.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene.h"
@@ -3081,6 +3082,9 @@ static int progressive_compose(const M11_GameViewState *view,
            !dm1_modern_postprocess(&frame,scratch,&fx) ||
            !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return 0;
     }
+    if(!gpuPresented&&frame.materialId&&dm1_modern_source_stone_active(&scene))
+        dm1_modern_resolve_source_edges(scene.sourceSurfaceOwner,frame.materialId,
+                                       viewport,W,H);
     /* The source panel overlay is shaded through the same PBR scene
      * function on both backends. Only final F0111 writer pixels are copied.
      * GPU presentation stays available for the surrounding scene. */

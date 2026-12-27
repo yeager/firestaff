@@ -68,6 +68,35 @@ gave the following checks with default lighting and depth of field.
 These comparisons use the engine's original indexed frames and live
 Modern presentation. They do not establish emulator parity for lighting.
 
+## Sloping wall edges
+
+PC34 draws walls over the floor and ceiling on a 224 × 136 grid. At
+1280 × 800, each step in a diagonal outline became a four-pixel stair.
+Modern now uses the original wall and adjacent floor or ceiling owners
+to estimate how much of each output pixel the edge covers. This applies
+to built-in stone at even scene scales from 4× through 12×.
+
+The estimate follows the same pair of source surfaces up to two columns
+in either direction. A missing owner or a jump of more than one row ends
+the search. The final color blend reaches at most half a native cell.
+Both ends of each tap must still have the expected material. Foreground
+materials stop the blend. The indexed image, ownership, depth, hit areas
+and temporal history stay unchanged.
+
+OpenGL carries material IDs in the alpha channel of its private color
+transfer, then writes opaque alpha while reversing rows for the caller.
+The CPU uses its material buffer directly. Both paths use the same
+integer coverage calculation after tone mapping.
+
+In the original-media CHANI torch encounter on map 1 at (6,0,S), tick
+446, the wall meets G78 one row higher per column at x=34–42. Over
+36 output columns the summed absolute error in this slope fell from 51
+to 11 pixels on both CPU and OpenGL. The check requires a contrasting
+edge, the original source owners and opaque output. A separate test
+covers mirrored slopes, ceiling contact, flat edges and foreground
+materials at either end of the blend. Larger discontinuities in the
+source outline remain visible.
+
 ## Reproducing the tile
 
 To reproduce the tile, download the 1K [diffuse](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_diff_1k.jpg),

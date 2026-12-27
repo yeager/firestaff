@@ -2595,6 +2595,29 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
                 floorRed+=canvas[((y+132)*w+x)*4];
             if(green<90 || floorRed<135*12*18)return 0;
             if(poses[n].tick==446){
+                /* At x=34..42 the native left wall descends one row
+                 * per column. A 4x nearest copy has 51 rows of summed
+                 * deviation from the expected one-row output slope. */
+                static uint8_t surface[224*136];
+                if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,surface,sizeof(surface)))return 0;
+                int previous=0,deviation=0;
+                for(int x=136;x<172;x++){
+                    int y=736-(x&~3),rgb[8],at=(y/4-33)*224+x/4;
+                    if(surface[at-224]!=1 || surface[at]!=2)return 0;
+                    for(int i=0;i<8;i++){
+                        const uint8_t *p=canvas+((y-4+i)*w+x)*4;
+                        rgb[i]=p[0]+p[1]+p[2];
+                    }
+                    if(rgb[6]+rgb[7]-rgb[0]-rgb[1]<200)return 0;
+                    int midpoint=rgb[0]+rgb[1]+rgb[6]+rgb[7],i=0;
+                    while(i<8 && 4*rgb[i]<=midpoint)i++;
+                    int edge=y-4+i;
+                    if(x>136)deviation+=abs(edge-previous+1);
+                    previous=edge;
+                }
+                printf("PC34 left wall edge deviation=%d\n",deviation);
+                if(deviation>24)return 0;
+                for(int i=0;i<w*h;i++)if(canvas[4*i+3]!=255)return 0;
                 /* G78 has 37 flat 5x5 patches of index 13 in this strip.
                  * Measure vertical detail within their enlarged centers,
                  * away from source joints and highlights. The former scan

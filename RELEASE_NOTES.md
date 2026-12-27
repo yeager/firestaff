@@ -20,6 +20,9 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- In Modern DM1, diagonal walls meet the floor and ceiling more
+  smoothly at higher resolutions.
+
 - Nearby stone walls and floors in Modern DM1 show more grain while
   retaining the original cracks and dark passages.
 - In PC DM1, mirrors and grates on nearby side walls now show the

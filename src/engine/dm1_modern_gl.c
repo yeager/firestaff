@@ -1,3 +1,4 @@
+#include "dm1_modern_source_edges.h"
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
@@ -138,6 +139,7 @@ typedef struct GlState {
  int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
+ int edgeTags;
  int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
  GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
  SourceTextureCache sourceSurfaceCache,sourceOrnamentCache;
@@ -978,7 +980,7 @@ static const char *present_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
  "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
- "uniform float dofFocusDistance,dofAperture;\n"
+ "uniform int edgeTags; uniform float dofFocusDistance,dofAperture;\n"
  "uniform vec2 motionJitter;\n"
  "uniform int motionBlurQuality;\n"
  "uniform int contactCount; uniform int contactFloorMaterial; uniform int contactStoneFloor;\n"
@@ -1119,7 +1121,8 @@ static const char *present_fragment_shader=
  " }\n"
  " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
  " vec3 m=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);\n"
- " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),1);\n"
+ " float tag=edgeTags!=0?float(texelFetch(materialMap,p,0).r)/255.0:1.0;\n"
+ " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),tag);\n"
  "}\n";
 
 static const char *temporal_fragment_shader=
@@ -1501,7 +1504,7 @@ int dm1_modern_gl_resize(Dm1ModernGl *backend,int width,int height){
  s->width=width;s->height=height;
  s->supersample=0;s->rendered=0;s->contactApplied=0;s->contactCount=0;
  s->temporalValid=0;s->temporalResolved=0;s->temporalIndex=0;
- s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ s->edgeTags=0;s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
  return 1;
 }
 
@@ -2825,6 +2828,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  int floorRelief=dm1_modern_source_floor_active(scene);
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
  state->reflectionApplied=0;state->geometryValid=0;
+ state->edgeTags=scene->sourceSurfaceOwner&&state->width>=4*224&&
+     dm1_modern_source_stone_active(scene);
  state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
      scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
@@ -3182,7 +3187,7 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
  free(rgba);
  s->rendered=1;s->contactApplied=0;s->temporalValid=0;
  s->reflectionApplied=0;s->geometryValid=0;
- s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ s->edgeTags=0;s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
  s->motionJitterX=s->motionJitterY=0.0f;
  s->temporalResolved=0;s->contactCount=0;
  return 1;
@@ -3234,6 +3239,9 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
  uniform2(g,s->presentProgram,"motionJitter",s->motionJitterX,s->motionJitterY);
  uniform_integer(g,s->presentProgram,"motionBlurQuality",s->motionBlurQuality);
+ int edges=s->edgeTags&&s->sourceSurfaceCache.format==GL_RGBA&&
+     s->sourceSurfaceCache.bytes>=224u*136u*4u;
+ uniform_integer(g,s->presentProgram,"edgeTags",edges);
  uniform1(g,s->presentProgram,"dofFocusDistance",fmaxf(0.0f,focusDistance));
  uniform1(g,s->presentProgram,"dofAperture",fmaxf(0.0f,aperture));
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
@@ -3250,7 +3258,24 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->PixelStorei(GL_PACK_ALIGNMENT,1);
  g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_UNSIGNED_BYTE,raw);
- for(y=0;y<s->height;y++)
+ /* Carry final material IDs in the private RGBA readback. The public
+  * output remains opaque and no second GPU transfer is required. */
+ if(edges){
+  dm1_modern_resolve_source_edges(s->sourceSurfaceCache.pixels,NULL,raw,s->width,s->height);
+  const uint8_t alpha[4]={0,0,0,255};
+  uint32_t mask;
+  memcpy(&mask,alpha,sizeof(mask));
+  for(y=0;y<s->height;y++){
+   uint8_t *dst=rgba8+(size_t)y*strideBytes;
+   const uint8_t *src=raw+(size_t)(s->height-1-y)*s->width*4;
+   for(int x=0;x<s->width;x++){
+    uint32_t pixel;
+    memcpy(&pixel,src+4*x,sizeof(pixel));
+    pixel|=mask;
+    memcpy(dst+4*x,&pixel,sizeof(pixel));
+   }
+  }
+ }else for(y=0;y<s->height;y++)
   memcpy(rgba8+(size_t)y*strideBytes,
          raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);

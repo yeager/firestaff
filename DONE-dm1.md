@@ -748,6 +748,13 @@ first Mummy. The native map 8 Vexirk check preserves the original black
 floor behind the left opening. The source joint and ownership checks
 remain in place.
 
+## Modern wall outlines
+
+[Diagonal stone edges](docs/dm1/modern_stone_grain.md#sloping-wall-edges)
+follow the original wall and floor or ceiling boundary at 4× and above.
+The first Mummy encounter checks the diagonal on both CPU and OpenGL.
+The interface and indexed ownership remain unchanged.
+
 ## Modern floor cracks
 
 [Foreground G78 joints](docs/dm1/modern_general_static_ownership.md#foreground-g78-joints)

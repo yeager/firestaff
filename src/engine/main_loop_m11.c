@@ -1,3 +1,4 @@
+#include "dm1_modern_source_edges.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_item_mesh.h"
@@ -4906,6 +4907,9 @@ ownership_verified:
         (!dm1_modern_postprocess(&frame, scratch, &fx) ||
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
         return 0;
+    if (!gpuPresented && frame.materialId && dm1_modern_source_stone_active(&scene))
+        dm1_modern_resolve_source_edges(scene.sourceSurfaceOwner, frame.materialId,
+                                        viewport, W, H);
     if (scene.sourceWallBevel)
         M11_GameView_ResolveDm1ModernWallFittingEdges(view, sourceStaticOwnership,
             frame.materialId, viewport, S);
