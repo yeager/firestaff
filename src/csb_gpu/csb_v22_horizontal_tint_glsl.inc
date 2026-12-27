@@ -11,11 +11,11 @@
 "vec2 p=clamp(vec2(x,y),0.0,1.0);"
 "return mix(rect.xy,rect.zw,p);}\n"
 
-/* The native ceiling is stippled. Filter projected tint so the Modern
- * rock relief supplies fine detail without magnifying individual pixels.
+/* Filter projected source tint while leaving world-space PBR detail sharp.
+ * The ceiling is stippled and uses a wider kernel than the floor.
  * Clamp every tap to this atlas region, including at the horizon. */
-"vec4 horizontal_ceiling_tint(sampler2D atlas,vec2 p,vec4 rect){"
-"vec2 d=2.0/vec2(textureSize(atlas,0));vec4 sum=vec4(0.0);"
+"vec4 horizontal_filtered_tint(sampler2D atlas,vec2 p,vec4 rect,float radius){"
+"vec2 d=radius/vec2(textureSize(atlas,0));vec4 sum=vec4(0.0);"
 "for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){"
 "float w=(x==0?2.0:1.0)*(y==0?2.0:1.0);"
 "sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"

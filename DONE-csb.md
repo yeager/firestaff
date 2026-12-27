@@ -13339,3 +13339,13 @@ wide SDL composition and boot inventory tests also passed.
 The pass rejects unsupported decorations and separately supplied runtimes.
 Footprints, wall ornaments and other unsupported cells still require their
 own admission paths. The live game presenter remains unchanged.
+
+## CSB projected floor tint filtering
+
+The Modern scene shader now filters the original floor tint with a bounded
+one-texel 3x3 tent kernel. The ceiling retains its wider two-texel kernel.
+World-space material detail and the source geometry remain unchanged.
+F31E/J GPU tests matched the clamped CPU filter within one byte at native,
+scaled and wide sizes in both orientations. The complete Modern GL smoke
+tests passed. This checks tint sampling, and visual fidelity still needs
+review in natural scenes.

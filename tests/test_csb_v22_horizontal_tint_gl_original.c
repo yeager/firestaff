@@ -19,7 +19,7 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
     "void main(){int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
     "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
-    "float v=(c!=0&&filtered!=0?horizontal_ceiling_tint(atlas,p,ceiling_rect):"
+    "float v=(filtered!=0?horizontal_filtered_tint(atlas,p,c!=0?ceiling_rect:floor_rect,c!=0?2.0:1.0):"
     "texture(atlas,p)).r;color=vec4(vec3(v),1);}";
 static const char vertex[] =
     "#version 330 core\n"
@@ -127,14 +127,15 @@ int main(int argc,char **argv)
             int sy=(int)floorf(v*(c?38:96)+.5f);
             int ax=c?CSB_V22_F31_CEILING_X:CSB_V22_F31_FLOOR_X;
             int want=atlas[(CSB_V22_F31_HORIZONTAL_Y+sy)*CSB_V22_F31_ATLAS_WIDTH+ax+sx];
-            if (filtered && c) {
+            if (filtered) {
                 int sum=0;
                 for (int dy=-1;dy<=1;++dy) for (int dx=-1;dx<=1;++dx) {
-                    int tx=sx+dx*2, ty=sy+dy*2;
+                    int radius=c?2:1;
+                    int tx=sx+dx*radius, ty=sy+dy*radius;
                     if (tx<0) tx=0;
                     if (tx>223) tx=223;
                     if (ty<0) ty=0;
-                    if (ty>38) ty=38;
+                    if (ty>(c?38:96)) ty=c?38:96;
                     sum+=atlas[(CSB_V22_F31_HORIZONTAL_Y+ty)*CSB_V22_F31_ATLAS_WIDTH+ax+tx] *
                          (dx==0?2:1)*(dy==0?2:1);
                 }
@@ -147,7 +148,7 @@ int main(int argc,char **argv)
             }
         }
     }
-    puts("F31 horizontal tint: original raster sampling, filtered ceiling, both orientations and wide reflection passed");
+    puts("F31 horizontal tint: original sampling, filtered floor and ceiling, both orientations and wide reflection passed");
     result=0;
 done:
     if (context) {
