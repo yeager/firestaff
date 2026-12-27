@@ -5228,3 +5228,13 @@ field 9. Missing source-zero fields are now accepted for these commands.
 Seeded DOS tests exercise both actual compacted menus and hand transfers.
 A naturally encountered selection and light-bearing equipment remain
 unverified.
+
+## Self-enchantment hand commands
+
+PC hand actions 12–15 now bind the source aura mapping and timer
+transaction. Replacing an aura returns removed timer slots to the
+source allocator. The seeded DOS test checks each aura, power,
+duration, replacement of the prior timer and rollback on queue
+exhaustion. All four commands also execute through the compacted
+retail hand menu with seeded items. Naturally encountered selection
+remains unverified.

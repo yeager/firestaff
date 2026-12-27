@@ -2405,15 +2405,9 @@ static void dm2_runtime_remove_enchant_timer_mask(
             ++i;
             continue;
         }
-        if (i + 1u < queue->count) {
-            memmove(&queue->timers[i], &queue->timers[i + 1u],
-                    (queue->count - i - 1u) * sizeof(queue->timers[0]));
-            memmove(&queue->source_indices[i], &queue->source_indices[i + 1u],
-                    (queue->count - i - 1u) * sizeof(queue->source_indices[0]));
-            memmove(&queue->tickets[i], &queue->tickets[i + 1u],
-                    (queue->count - i - 1u) * sizeof(queue->tickets[0]));
-        }
-        --queue->count;
+        /* Return the source slot to the allocator, including for imported
+         * timers sharing a source index. The ticket identifies this entry. */
+        if (!dm2_v1_source_timer_cancel(queue, queue->tickets[i])) return;
     }
 }
 
@@ -6416,7 +6410,7 @@ int dm2_v1_runtime_cast_spell_player(
     DM2_V1_Party party_before;
     DM2_V1_SourceTimerQueue queue_before;
     DM2_V1_CLightM11Receipt c_light_before;
-    int16_t light_before;
+    int16_t light_before = 0;
     int light_type;
     int enchant_type;
     uint8_t enchant_mask;
@@ -35866,6 +35860,34 @@ static int dm2_runtime_engage_consume(void *ctx, int hero_index,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+/* Test-only fixture: exhaust the source timer allocator after removing
+ * enchant timers so a new aura cannot free a slot during replacement. */
+int dm2_v1_runtime_test_fill_enchant_timer_queue(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SourceTimer timer;
+    if (!rt->source_party_valid) return 0;
+    dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, 0xffu);
+    memset(&timer, 0, sizeof(timer));
+    timer.type = 0x47u;
+    timer.ticks_and_map = (uint32_t)rt->tick_count &
+                          DM2_V1_SOURCE_TIMER_TICK_MASK;
+    while (rt->timer_queue.count < DM2_V1_SOURCE_TIMER_MAX)
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer,
+                                                   NULL, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) return 0;
+    return 1;
+}
+
+uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void)
+{
+    const unsigned char *bytes = (const unsigned char *)&g_dm2_runtime.timer_queue;
+    uint32_t hash = 2166136261u;
+    for (size_t i = 0; i < sizeof(g_dm2_runtime.timer_queue); ++i)
+        hash = (hash ^ bytes[i]) * 16777619u;
+    return hash;
+}
+
 int dm2_v1_runtime_test_clear_hand_cooldown(int index, int hand)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -35968,6 +35990,63 @@ int dm2_v1_runtime_test_copy_consume_hero(int index, DM2_V1_Hero *out)
 }
 #endif
 
+/* SKULLWIN/c_hero.cpp:724-834, 868: self enchantments share the
+ * source 0x48 timer owner with spell and potion enchantments. */
+typedef struct {
+    DM2_V1_RuntimeState *rt;
+    int failed;
+} DM2_RuntimeHandEnchantContext;
+
+static void dm2_runtime_hand_enchant(void *ctx, uint16_t requested_mask,
+                                    uint8_t aura, int16_t power,
+                                    uint16_t duration)
+{
+    DM2_RuntimeHandEnchantContext *context = ctx;
+    DM2_V1_RuntimeState *rt = context->rt;
+    DM2_V1_Party party_before = rt->source_party;
+    DM2_V1_SourceTimerQueue queue_before = rt->timer_queue;
+    DM2_V1_SourceTimer timer;
+    uint8_t mask = (uint8_t)requested_mask;
+    int reduce = 0;
+    for (int i = 0; i < DM2_MAX_HEROES; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        uint8_t bit = (uint8_t)(1u << i);
+        if (mask & bit) {
+            if (hero->curHP == 0) mask = (uint8_t)(mask & (uint8_t)~bit);
+            if ((uint8_t)hero->ench_aura != aura || hero->curHP == 0) {
+                hero->ench_power = 0;
+                dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, mask);
+            }
+        }
+        if (hero->ench_power > 50) reduce = 1;
+    }
+    if (reduce) power = (int16_t)(power >> 2);
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        if (!(mask & (1u << i))) continue;
+        hero->ench_aura = (int8_t)aura;
+        /* SKULLWIN c_hero.cpp:825 adds the signed 16-bit field. */
+        {
+            uint16_t bits = (uint16_t)((uint16_t)hero->ench_power +
+                                       (uint16_t)power);
+            hero->ench_power = bits <= INT16_MAX ? (int16_t)bits :
+                (int16_t)((int32_t)bits - 65536);
+        }
+    }
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+        ((uint32_t)(rt->tick_count + duration) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+    timer.type = 0x48;
+    timer.actor = mask;
+    timer.value_a = power;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer,
+                                              NULL, NULL) != DM2_V1_SOURCE_TIMER_OK) {
+        rt->source_party = party_before;
+        rt->timer_queue = queue_before;
+        context->failed = 1;
+    }
+}
+
 int dm2_v1_runtime_engage_command(
     const DM2_V1_EngageCommandRequest *request,
     DM2_V1_EngageCommandReceipt *receipt)
@@ -35980,8 +36059,11 @@ int dm2_v1_runtime_engage_command(
     DM2_RuntimeConfuseContext confuse_ctx = {0};
     DM2_V1_ConfuseCreatureSimpleCallbacks confuse_cb = {0};
     DM2_V1_SourceTimerQueue timer_queue_before;
-    int16_t light_before;
+    int16_t light_before = 0;
     int bind_light;
+    DM2_RuntimeHandEnchantContext enchant_ctx = {rt, 0};
+    DM2_V1_CastEnchantCallbacks enchant_cb = {dm2_runtime_hand_enchant};
+    DM2_V1_HeroState enchant_hero = {0};
     int result;
     if (!receipt) receipt = &local;
     if (!request) {
@@ -36143,6 +36225,22 @@ int dm2_v1_runtime_engage_command(
         light_before = rt->source_light_level;
     }
 
+    if (patched.cmd.action_id >= 12 && patched.cmd.action_id <= 15) {
+        /* These actions do not spend champion MP. The compatibility helper
+         * needs a hero argument but does not mutate it without MP cost. */
+        if (!rt->source_party_valid || request->hero_index < 0 ||
+            request->hero_index >= rt->source_party.heros_in_party ||
+            request->hero_index >= DM2_MAX_HEROES ||
+            request->cmd.delay < 0 || request->cmd.delay > 8191) {
+            memset(receipt, 0, sizeof(*receipt));
+            receipt->fail_closed = 1;
+            return 0;
+        }
+        patched.hero = &enchant_hero;
+        patched.enchant_cb = &enchant_cb;
+        patched.enchant_ctx = &enchant_ctx;
+    }
+
     if (patched.cmd.action_id == 17) {
         patched.equip_cb = dm2_runtime_engage_equip;
         patched.equip_ctx = rt;
@@ -36153,7 +36251,7 @@ int dm2_v1_runtime_engage_command(
     }
 
     result = dm2_v1_engage_command(&patched, receipt);
-    if (confuse_ctx.failed) {
+    if (confuse_ctx.failed || enchant_ctx.failed) {
         receipt->fail_closed = 1;
         receipt->success = 0;
         receipt->hand_cooldown_delay = 0;
@@ -36343,7 +36441,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         (!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 9 &&
-           request.cmd.action_id != 10 && request.cmd.action_id != 11 && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
+           request.cmd.action_id != 10 && request.cmd.action_id != 11 &&
+           !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
            request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
@@ -36355,6 +36454,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 9 &&
          request.cmd.action_id != 10 && /* STEP_FORWARD, source case 9 */
          request.cmd.action_id != 11 && /* MANA_GAIN, source case 10 */
+         !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 && /* CONSUME, source case 15 */
          request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
@@ -36378,7 +36478,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
-         request.cmd.action_id != 10 && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
+         request.cmd.action_id != 10 &&
+         !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
+         request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 36) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) &&
@@ -36390,7 +36492,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
          request.cmd.action_id != 9 && request.cmd.action_id != 10 &&
-         request.cmd.action_id != 11 && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
+         request.cmd.action_id != 11 &&
+         !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
+         request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;

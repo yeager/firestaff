@@ -6118,3 +6118,7 @@ Bind deferred light ownership for light-bearing equipment and verify
 natural empty-hand menu selection in an original DOS session. The
 bounded EQUIP path rejects occupied destinations and unsupported light
 effects.
+
+Verify self-enchantment hand selection in a natural DOS session and
+source-slot reuse in a focused fixture. Seeded menu and queue-exhaustion
+rollback checks now pass.
