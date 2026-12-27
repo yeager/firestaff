@@ -358,6 +358,12 @@ animation. The legs do not alternate as in a full walking rig. Bob reported
 watertight rest and strike meshes. The comparison used controlled native
 renderer views, including a four-member overlap, outside the campaign.
 
+G613 has two black pixels at columns 33–34 on row 14 below the eye
+sockets. G616 extends the opening to row 13. The renderer shades the
+lower wrap using resting coordinates on both sides of UV seams. The
+shape in profile and the shading between poses are inferred. This
+changes the linen color without adding a hole to the mesh.
+
 The tested environment uses Python 3.14 on Linux. SciPy and fast-simplification
 are needed for triangle reduction, including the Rockpile preset.
 

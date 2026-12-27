@@ -154,6 +154,15 @@ blue tips and a brown palate in front of the darker throat. Seven
 non-attacking views of groups `0x102a` and `0x102d` retained identical
 frame bytes on each backend. The probe did not wait for an AI attack.
 
+## Modern Mummy face
+
+G613 and G616 have a small black opening below the eye sockets.
+CPU and OpenGL check its contrast against the adjacent linen. Nine
+original-media views on map 1 retained their coverage, with both rear
+views unchanged byte for byte under fixed lighting. A controlled
+attack cue and active aspect for group `0x1009` from (1,18) south
+produced G616 with 4,152 source pixels across the two Mummies.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

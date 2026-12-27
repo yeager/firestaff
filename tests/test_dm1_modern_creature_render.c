@@ -613,6 +613,24 @@ static int couatl_strike(const float *pixels, const uint16_t *ids)
     return 1;
 }
 
+/* Compare the G613/G616 mouth to the wraps on either side.
+ * The lunge moves the same band eight pixels up in this camera. */
+static int mummy_mouth(const float *pixels, const uint16_t *ids, int strike)
+{
+    int row = strike ? 14 : 22;
+    float light[3] = {0};
+    for (int y=row-5; y<row+5; ++y)
+        for (int x=W/2+1; x<W/2+8; ++x)
+            for (int k=0; k<3; ++k) {
+                int i=y*W+x+7*(k-1);
+                if (ids[i]!=6) return 0;
+                light[k] += pixels[3*i]+pixels[3*i+1]+pixels[3*i+2];
+            }
+    if (2*light[1] < (strike ? 0.60f : 0.69f)*(light[0]+light[2])) return 1;
+    fprintf(stderr,"Mummy mouth strike=%d bands=%g,%g,%g\n",strike,light[0],light[1],light[2]);
+    return 0;
+}
+
 /* G669 puts blue at the shoulders. G670 has blue eyes above
  * a gold border on each sleeve and along the hem. */
 static int lord_colors(const float *pixels, const uint16_t *ids, int type)
@@ -1047,6 +1065,12 @@ int main(void)
         unsigned common = 0;
 #endif
         if (!render(10, 3, motionMode == 3 ? 1.0f : 0.0f)) return 1;
+        if (motionMode == 1 || motionMode == 3) {
+            if (!mummy_mouth(hdr,material,motionMode == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!mummy_mouth(gpuHdr,gpuMaterial,motionMode == 3)) return 1;
+#endif
+        }
         for (int i = 0; i < N; ++i) {
             if (material[i] != 6) continue;
             float m = hypotf(velocity[i*2], velocity[i*2+1]);

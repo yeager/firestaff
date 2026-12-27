@@ -56,6 +56,9 @@
 - Show the Couatl’s cyan wings, blue feather tips and brown palate
   during its Modern DM1 attack.
 
+- Show the small opening in the Mummy’s face wraps and darken it as
+  the Mummy raises its arms in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

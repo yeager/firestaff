@@ -610,6 +610,19 @@ static inline void dm1_creature_surface_color(
         float gain = 1.0f - p->sourceItemNeutralLoss / 255.0f;
         for (int k = 0; k < 3; k++) color[k] *= gain;
     }
+    /* The black gap below the G613 sockets opens one row taller in
+     * G616. Keep the shading on the original lower face as Bob lifts
+     * the wrists past it, including vertices on the linen UV seams. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 10 &&
+        !p->sourceItemMesh && rest->z > 0.145f && rest->y > 1.53f &&
+        rest->y < 1.61f && fabsf(rest->x) < 0.047f) {
+        float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+        float dx = rest->x / 0.044f;
+        float dy = ((rest->y-1.575f)-0.005f*strike)/(0.018f+0.015f*strike);
+        float edge = fminf(1.0f, dx*dx+dy*dy);
+        float gain = 0.01f+0.99f*edge;
+        for (int k=0;k<3;k++) color[k] *= gain;
+    }
     /* G588/G589 pair green mantle folds with deep blue (10 maps to
      * 14 on map 4). Follow the cool grooves already in the Tripo
      * texture and the undersides of Bob's five cyan siphons. */
