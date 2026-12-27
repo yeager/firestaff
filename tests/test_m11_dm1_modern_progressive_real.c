@@ -876,6 +876,52 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
+    /* DUNVIEW.C:3913-3928 draws C346 then C026. The Hall mirror backing
+     * alone lost 571 changed pixels when Chani was drawn over it. */
+    {
+        static uint8_t ornament[224*136*4];
+        static uint16_t ids[448*272];
+        M11_Dm1HoCMirrorHostPresentationReceipt mirror={0};
+        unsigned opaque=0;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=0;
+        view.world.party.mapX=14;view.world.party.mapY=3;view.world.party.direction=0;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_GameView_GetDm1HoCMirrorHostPresentationReceipt(&mirror);
+        if(!mirror.valid || mirror.backingGraphicIndex!=346 ||
+           mirror.portraitGraphicIndex!=26 || mirror.portraitDestinationX!=96 ||
+           mirror.portraitDestinationY!=68 || mirror.portraitWidth!=32 ||
+           mirror.portraitHeight!=29 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(&view,ornament,sizeof(ornament),&opaque) ||
+           opaque!=1970 || !M11_Render_CopyIndexedPaletteRgb8(palette))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+        if(gpuTest)dm1_modern_backend_register_materials(render_temporal_gpu,&adapter);
+#endif
+        if(!M11_MainLoop_TestPresentDm1ModernScene(&view,indexed) ||
+           !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u) ||
+           !M11_Dm1ModernProgressiveCompose(&view,indexed,rgba,sizeof(rgba)))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest){
+            if(presentSuccess!=before+2)goto done;
+            dm1_modern_backend_register_materials(render_gpu,&adapter);
+        }
+#endif
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            unsigned at=y*224+x;
+            int painted=ornament[at*4+3]!=0;
+            if(painted!=(owner[at]==0) ||
+               (painted && memcmp(ornament+at*4,palette[indexed[(y+33)*320+x]],3)))goto done;
+            for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+                if((ids[(y*2+j)*448+x*2+i]==12u)!=painted)goto done;
+                if(painted){
+                    uint8_t color=expected_source(indexed,owner,x,y,i,j);
+                    if(memcmp(rgba+(((y+33)*4+j*2)*1280+x*4+i*2)*4,palette[color],3))goto done;
+                }
+            }
+        }
+        puts("PC34 Chani C346/C026 mirror retained by both Modern presenters");
+    }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     if(gpuTest){
         /* The display path advances jitter only after a successful GPU

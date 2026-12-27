@@ -69489,7 +69489,8 @@ static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                                                int dstW,
                                                int dstH,
                                                int transparentColor,
-                                               const unsigned char paletteMap[16]) {
+                                               const unsigned char paletteMap[16],
+                                               const M11_GameViewState *mirror) {
     int dy;
     if (!slot || !slot->loaded || !slot->pixels || !framebuffer ||
         srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
@@ -69534,6 +69535,14 @@ static void m11_blit_scaled_palette_map_region(const M11_AssetSlot* slot,
                 pixel = paletteMap[pixel & 0x0f];
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            /* DUNVIEW.C:3913-3928 replaces the F0107 wall ornament with
+             * C346, then paints C026. Record both actual writes, including
+             * same-color pixels. Transparent texels leave the prior owner. */
+            if (mirror && s_m11_dm1_modern_static_ownership.owner == mirror) {
+                int x = fbX - M11_VIEWPORT_X, y = fbY - M11_VIEWPORT_Y;
+                m11_dm1_modern_static_object_pixel(mirror, x, y);
+                m11_dm1_modern_wall_color_pixel(mirror, x, y, pixel);
+            }
         }
     }
 }
@@ -71755,7 +71764,7 @@ static int m11_draw_dm1_front_mirror_backing_host_receipt(
         receipt->backingWidth,
         receipt->backingHeight,
         receipt->backingTransparentColor,
-        paletteMap);
+        paletteMap, state);
     return 1;
 }
 
@@ -71792,17 +71801,14 @@ static int m11_draw_dm1_front_champion_portrait_host_receipt(
     }
     /* F0097 applies the source viewport palette after F0128; C026 retains
      * its raw indices here and is copied without host scaling or remapping. */
-    M11_AssetLoader_BlitRegion(portraits,
-                               receipt->portraitSourceX,
-                               receipt->portraitSourceY,
-                               receipt->portraitWidth,
-                               receipt->portraitHeight,
-                               framebuffer,
-                               fbW,
-                               fbH,
-                               M11_VIEWPORT_X + receipt->portraitDstX,
-                               M11_VIEWPORT_Y + receipt->portraitDstY,
-                               receipt->portraitTransparentColor);
+    m11_blit_scaled_palette_map_region(
+        portraits, receipt->portraitSourceX, receipt->portraitSourceY,
+        receipt->portraitWidth, receipt->portraitHeight,
+        framebuffer, fbW, fbH,
+        M11_VIEWPORT_X + receipt->portraitDstX,
+        M11_VIEWPORT_Y + receipt->portraitDstY,
+        receipt->portraitWidth, receipt->portraitHeight,
+        receipt->portraitTransparentColor, NULL, state);
     return 1;
 }
 
@@ -74016,7 +74022,7 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                     framebuffer, fbW, fbH,
                     M11_VIEWPORT_X + frame->left_x,
                     M11_VIEWPORT_Y + frame->top_y,
-                    dstW, dstH, 10, paletteMap);
+                    dstW, dstH, 10, paletteMap, NULL);
             } else {
                 /* D2/D3 use ReDMCSB's derived, palette-adjusted F0129
                  * button bitmaps; preserve F0129's centered Q16 sampling. */
