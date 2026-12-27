@@ -4897,3 +4897,14 @@ with the live light value on load, timer updates, item bonuses and rollback.
 The DOS save fixture checks the word after an injected light timer. Removing
 the byte synchronization fails the test. This verifies state consistency,
 with matched rendered lighting still requiring separate evidence.
+
+## Dynamic scene lighting after a light timer
+
+SKULLWIN/c_tim_proc.cpp:4098-4103 recalculates light after processing
+type 0x46. The live runtime now updates the dynamic c_light receipt after
+the timer changes the source light value, and invalidates the receipt if
+recalculation cannot be proved. The DOS New Game media fixture selects a
+map with an authenticated dynamic light receipt and checks that the
+injected timer changes its source-state hash. The previous handler fails
+this test. The test verifies receipt refresh, with matched DOS pixel
+brightness and natural spell expiration still open.

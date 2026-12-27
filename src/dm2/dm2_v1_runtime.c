@@ -15308,6 +15308,13 @@ static int dm2_runtime_light_timer(
             return 0;
         }
     }
+    /* c_tim_proc.cpp:4098-4103 recalculates light after the timer.
+     * Refresh the source-derived render receipt without rebuilding unrelated
+     * scene owners. An unprovable recalculation must not retain stale light. */
+    if (rt->c_light_map_descriptor.dynamic_light &&
+        !dm2_runtime_recalc_dynamic_light(rt, rt->gdat_scene_source_word_mask,
+            rt->gdat_scene_rain, rt->gdat_scene_highest_light_level))
+        memset(&rt->c_light_receipt, 0, sizeof(rt->c_light_receipt));
     return 1;
 }
 

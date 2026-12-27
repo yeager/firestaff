@@ -21502,6 +21502,12 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;hud;poison;resume;real-media;in-memory;skip-safe"
     )
+    add_test(NAME dm2_v1_dos_new_game_light_timer_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media --new-game-light-timer-only)
+    set_tests_properties(dm2_v1_dos_new_game_light_timer_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;lighting;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_fr_new_game_input_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media --new-game-input-only)
     set_tests_properties(dm2_v1_dos_fr_new_game_input_real_media PROPERTIES

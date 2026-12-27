@@ -8374,6 +8374,56 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+    if (argc == 2 && strcmp(argv[1], "--new-game-light-timer-only") == 0) {
+        DM2_V1_CLightM11Receipt before, after;
+        DM2_V1_SourceTimer timer = {0};
+        int map, x, y, direction;
+        DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+        DM2_V1_DungeonData *dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+        int found = 0;
+        for (int level = 0; level < dungeon->level_count && !found; ++level) {
+            DM2_V1_CLightMapDescriptorReceipt descriptor;
+            if (!dm2_v1_dungeon_c_light_map_descriptor_receipt(
+                    dungeon, level, &descriptor) || !descriptor.dynamic_light)
+                continue;
+            for (int ty = 0; ty < dungeon->level_heights[level] && !found; ++ty)
+                for (int tx = 0; tx < dungeon->level_widths[level] && !found; ++tx) {
+                    if (dm2_v1_dungeon_get_square_type(dungeon, level, tx, ty) != 1)
+                        continue;
+                    dm2_v1_runtime_set_position(level, tx, ty, 0);
+                    found = dm2_v1_runtime_current_c_light_receipt(&before) &&
+                            before.dynamic_map;
+                    /* One floor per map is sufficient to admit the descriptor. */
+                    break;
+                }
+        }
+        if (!found || !dm2_v1_runtime_get_party_pose(&map, &x, &y, &direction)) {
+            fputs("FAIL: DOS New Game lacks a dynamic light receipt\n", stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        timer.type = DM2_V1_TIMER_LIGHT;
+        timer.value_a = 2;
+        timer.ticks_and_map = ((uint32_t)map << 24) |
+            (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        if (dm2_v1_runtime_allocate_source_timer(&timer, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) {
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_current_c_light_receipt(&after) ||
+            after.source_state_hash == before.source_state_hash) {
+            fputs("FAIL: DOS light timer did not refresh the source light receipt\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        puts("PASS: DOS New Game light timer refreshes the source light receipt");
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
     if (!dos_teleporter_local_palette_light_check(
             (DM2_V1_BootProfile *)view.dm2BootProfile)) {
         fputs("FAIL: DOS teleporter local palette did not follow c_light\n",
