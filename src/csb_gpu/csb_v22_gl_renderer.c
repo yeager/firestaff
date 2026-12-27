@@ -210,6 +210,7 @@ static const char scene_fragment_source[] =
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "uniform float torch_shadow_radius;\n"
+#include "csb_v22_grate_mask_glsl.inc"
     "float torch_visibility(vec3 light,vec3 point){"
     "vec2 ray=point.xz-light.xz;float occlusion=0.0;"
     "for(int j=0;j<wall_count;j++){vec4 wall=wall_segments[j];"
@@ -220,15 +221,15 @@ static const char scene_fragment_source[] =
     "if(t<=0.01||t>=0.99)continue;"
     "float y=mix(light.y,point.y,t);vec4 info=wall_info[j];"
     "vec2 height=info.xy;"
-    /* Preserve exact source coverage on moving door masks. */
+    /* Match the Modern G248 scene contour. Other moving door masks
+     * retain their exact native texel coverage. */
     "if(info.z>=0.0){vec4 mask=wall_masks[int(info.z)];"
     "if(u<0.0||u>1.0||y<height.x||y>height.y)continue;"
     "if(cross2(edge,light.xz-wall.xy)<0.0)u=1.0-u;"
     "vec2 f=vec2(u,(y-height.x)/max(height.y-height.x,1e-6));"
     "vec2 tex=mix(mask.xy,mask.zw,clamp(f,0.0,1.0));"
-    "ivec2 sz=textureSize(shadow_atlas,0);"
-    "ivec2 pos=clamp(ivec2(floor(tex*vec2(sz))),ivec2(0),sz-1);"
-    "if(texelFetch(shadow_atlas,pos,0).a>=0.5)return 0.0;"
+    "float coverage=door_shadow_coverage(shadow_atlas,tex,mask,shared_rects[3]);"
+    "if(coverage>=0.5)return 0.0;"
     "continue;}"
     "if(torch_shadow_radius<=0.0){"
     "if(u>=0.0&&u<=1.0&&y>=height.x&&y<=height.y)return 0.0;"
@@ -305,7 +306,6 @@ static const char scene_fragment_source[] =
 #include "csb_v22_normal_filter_glsl.inc"
 #include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
-#include "csb_v22_grate_mask_glsl.inc"
     /* Quadratic B-spline on visible source colours only. G248's empty
      * cells store palette 10 (flesh), which must never tint their edges.
      * Coverage uses the source alpha independently of its color. */

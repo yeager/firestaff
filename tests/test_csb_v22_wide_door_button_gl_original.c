@@ -50,7 +50,10 @@ static int check_grate_contour(const uint8_t *indices)
 #include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
         "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
         "float a=grate_coverage(atlas,gl_FragCoord.xy/vec2(384,176),r);"
-        "color=vec4(a,0,0,1);}";
+        "vec2 uv=gl_FragCoord.xy/vec2(384,176);"
+        "float shadow=door_shadow_coverage(atlas,uv,r,r);"
+        "float other=door_shadow_coverage(atlas,uv,r,vec4(0));"
+        "color=vec4(a,shadow,other,1);}";
     GLuint vs=0,fs=0,program=0,vao=0,texture=0,target=0,fbo=0;
     GLint ok=0;
     int success=0, fractional=0, contour_changes=0, max_error=0;
@@ -95,11 +98,15 @@ static int check_grate_contour(const uint8_t *indices)
         float b=rgba[(y1*SW+x0)*4+3]*(1-fx)+rgba[(y1*SW+x1)*4+3]*fx;
         int expected=(int)lroundf(a*(1-fy)+b*fy);
         int actual=plain[(y*TW+x)*4];
+        /* Matching G248 shadow uses the scene contour. Other masks
+         * retain nearest coverage at the same sample coordinates. */
+        int shadow=plain[(y*TW+x)*4+1], other=plain[(y*TW+x)*4+2];
+        int nearest=rgba[((y*SH/TH)*SW+x*SW/TW)*4+3];
+        if (abs(shadow-expected)>2 || other!=nearest) goto done;
         int error=abs(actual-expected);
         if (error>max_error) max_error=error;
         if (error>2) goto done;
         fractional+=actual>0 && actual<255;
-        int nearest=rgba[((y*SH/TH)*SW+x*SW/TW)*4+3];
         contour_changes+=(actual>=128)!=(nearest>=128);
     }
     success=fractional>100 && contour_changes>0;

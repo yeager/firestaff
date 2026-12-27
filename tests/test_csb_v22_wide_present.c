@@ -9,7 +9,8 @@ int main(void)
     CSB_V22_WideFrame f, saved;
     CSB_V22_WidePresenter presenter = {0};
     CSB_V22_PointerHit hit;
-    static const int sizes[][2] = {{1600,1000},{1920,1080},{3840,2160},{5120,1440},{768,216}};
+    static const int sizes[][2] = {{1600,1000},{1920,1080},{3840,2160},
+        {5120,1440},{7680,2160},{768,216}};
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i)
         for (int percent=50;percent<=100;++percent)
             for (int y=31;y<=33;y+=2) {

@@ -14320,3 +14320,17 @@ nonshared-material fallback for the door test. In the controlled
 visible, and the mean vertical red-channel second difference across
 board interiors was 1.78 compared with 8.19 for the previous shader.
 Natural closed-door encounters and Tsugaru comparison remain open.
+
+## CSB Modern grate shadow contours
+
+The G248 torch shadow now uses the same clamped bilinear coverage as the
+visible grate. Other moving door masks retain native nearest coverage.
+F31E/J GPU door regressions passed with default and software GL. The
+production shadow helper matched the CPU bilinear reference within one
+byte across 67,584 samples, and the other-mask path matched nearest exactly.
+This verifies the coverage function, with natural oblique encounters
+still requiring visual review.
+
+The wide-frame contract also passes at 7680×2160 across 50–100% render
+scales. This checks dimensions and pointer routing without allocating a
+physical 4K ultrawide display or establishing frame rate.
