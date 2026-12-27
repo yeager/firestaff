@@ -457,6 +457,17 @@ catch light at the top. Three map 10 views and controlled pool and
 strike views at (7,27) facing south retained the original ownership
 masks on CPU and OpenGL.
 
+## Modern Oitu carapace
+
+The Oitu’s paired brows and abdomen now share one shell. The mesh
+keeps the previous bounds in all four baked poses. CPU and OpenGL
+on PC34 map 11 retained the same source masks for the front, back,
+both profiles and a controlled strike. In the live pair the centre
+Oitu struck on tick 7 and its neighbour turned on tick 9. Each
+flask pickup restored 173 floor samples. The pair test checks
+ownership in the default cellar and measures red coverage under
+the calibrated room light.
+
 ## Modern Oitu claws and needle
 
 Both Modern renderers show pale claw tips in G653 and G656, with

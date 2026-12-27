@@ -5,6 +5,8 @@
 
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
+- The Oitu’s raised brows now curve into a single shell that lifts
+  with its needle strike in Modern DM1.
 - Nearby Modern stone has stronger scanned surface detail and smoother
   transitions across the original masonry joints.
 

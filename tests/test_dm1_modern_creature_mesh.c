@@ -732,7 +732,17 @@ int main(void){
   }else if(t==21){
    /* G656 raises the eyes, throws the claws apart and extends
     * the central needle beneath the carapace. */
-   CHECK(!asset&&a.vertexCount==2710&&a.indexCount==15528);
+   CHECK(!asset&&a.vertexCount==2710&&a.indexCount==15600);
+   /* The 26 rings of the shell share a central groove. Both sockets
+    * project forward and their brows rise above the bridge. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *shell=pose?b.vertices:a.vertices;
+    const DM1ModernCreatureVertex *sockets=shell+1+12*28,*brow=shell+1+20*28;
+    for(int side=0;side<2;side++){
+     CHECK(sockets[side?26:2].z>sockets[0].z+0.03f);
+     CHECK(brow[side?25:3].y>brow[0].y+0.04f);
+    }
+   }
    unsigned feet=0,eyes=0,claws[2]={0};
    float rest=1.8f,strike=1.8f;
    for(unsigned i=0;i<a.vertexCount;i++){

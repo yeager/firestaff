@@ -469,10 +469,16 @@ The renderer varies the orange and red shell color using rest coordinates.
 The same coordinates carry shallow ridges and scattered pits along
 the orange streaks. These fine details are inferred and fade with
 distance. Only the body material receives the shell relief.
-The studio export uses solid colors. Bob verified 61 closed components
-in the 2,710-vertex, 5,176-triangle runtime mesh at rest, at both gait
-extremes and on contact. The front and rear projections compensate for
-the depth of the nearer knee and foot. Some spines overlap in profile.
+The studio export uses solid colors. The front and rear projections
+compensate for the depth of the nearer knee and foot. Some spines
+overlap in profile.
+
+One shell now connects the two raised brows to the abdomen. The
+depth of the central groove and the lip above the needle are inferred.
+Its 26 rings of 28 vertices and two poles occupy the first 730 slots.
+The 2,710-vertex, 5,200-triangle mesh has 55 connected components.
+Bob verified all 51 named parts as closed volumes at rest, at both
+gait extremes and on contact.
 
 G653 and G656 have white points (15) along the claws. The last ring
 of each five-ring hook and four-ring fang carries this finish. Keep
