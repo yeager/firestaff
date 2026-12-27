@@ -2520,6 +2520,18 @@ int main(void)
             printf("PC34 G%d source=%u protected=%u bright=%u\n",draw.graphicsId,covered,protected,bright);
             if(covered!=(seen?1880u:802u) || protected!=(seen?11u:20u) ||
                bright<covered/4u)goto done;
+            if(seen){
+                /* Look for dark folds between lighter bands on G613's
+                 * forehead and chin in this controlled front pose. The
+                 * unwrapped face had only 8-9 such samples at 4x. */
+                unsigned creases=0;
+                for(int x=456;x<472;x++)for(int y=243;y<286;y++){
+                    const uint8_t *pixel=rgba+(y*1280+x)*4;
+                    if(pixel[0]+30<pixel[-1280*4*2] && pixel[0]+30<pixel[1280*4*2])
+                        ++creases;
+                }
+                if(creases<32)goto done;
+            }
             ++seen;
         }
         if(seen!=2)goto done;

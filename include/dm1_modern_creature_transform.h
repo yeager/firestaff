@@ -393,6 +393,23 @@ static inline int dm1_creature_uv_continuous(int type,float u0,float v0,float u1
 
 /* PC34 G594 has a gray iris. G595 turns it red during the attack.
  * Use the rest position so that the color follows the moving eye. */
+/* G613-G616 show narrow overlapping linen at the face and broader
+ * diagonal turns around the torso. Parameterize on the imported rest
+ * mesh so the wrap follows Bob's arm motion across UV islands. */
+static inline float dm1_mummy_linen_turn(const DM1ModernCreatureVertex *v)
+{
+    float x=v->x,y=v->y,z=v->z;
+    float arm=fminf(1.0f,fmaxf(0.0f,(fabsf(x)-0.19f)*12.0f));
+    float tunic=fminf(1.0f,fmaxf(0.0f,(y-0.77f)*6.0f));
+    float head=fminf(1.0f,fmaxf(0.0f,(y-1.49f)*14.0f));
+    float leg=13.0f*y+2.5f*x+0.18f*sinf(17.0f*y-14.0f*x)+1.2f*z;
+    float chest=13.7f*y-2.0f*x+0.25f*sinf(12.0f*y+13.0f*x)+0.6f*z;
+    float sleeve=14.0f*y-4.0f*fabsf(x)-6.0f*z+1.3f;
+    float face=(y-1.515f)*20.0f+21.0f+1.5f*x+0.20f*sinf(31.0f*y+12.0f*x);
+    float turn=leg+tunic*(chest+arm*(sleeve-chest)-leg);
+    return turn+head*(face-turn)+0.04f*sinf(43.0f*x+23.0f*z+18.0f*y);
+}
+
 static inline void dm1_creature_surface_color(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *rest,
     const DM1ModernCreatureSurface *surface, float color[3])

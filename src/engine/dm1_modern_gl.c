@@ -425,10 +425,11 @@ static const char fragment_shader[]=
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
+ " bool linen=vTint> -3.25&&vTint< -2.75;\n"
  " vec4 sprite=vec4(1.0);\n"
  " if(vSpriteLayer>=0.0){\n"
  " if(vTint<0.0){ivec2 pixel=sourcePixel();\n"
- " int rectCode=int(vModelPosition.z+0.5);ivec2 size=ivec2(rectCode%256,rectCode/256);\n"
+ " int rectCode=linen?(224+256*136):int(vModelPosition.z+0.5);ivec2 size=ivec2(rectCode%256,rectCode/256);\n"
  " ivec2 source=pixel-ivec2(vModelPosition.xy+vec2(0.5));\n"
  " if(any(lessThan(source,ivec2(0)))||any(greaterThanEqual(source,size)))discard;\n"
  " sprite=texelFetch(spriteMaps,ivec3(source,int(vSpriteLayer)),0);}\n"
@@ -505,7 +506,11 @@ static const char fragment_shader[]=
  "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
  " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1)));\n"
- "  base=min(vec3(1),base*((vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0));}\n"
+ "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
+ "  if(linen){float f=fract(vModelPosition.z);\n"
+ "   float crease=max(0.0,1.0-abs(f-0.23)*4.35),lip=max(0.0,1.0-abs(f-0.54)*5.0);\n"
+ "   contrast*=1.0+clamp((3.5-vDepth)/1.5,0.0,1.0)*(0.08-0.99*crease+0.23*lip); }\n"
+ "  base=min(vec3(1),base*contrast);}\n"
  /* Match draw_creature_mesh. Never fetch a neighboring owner through glass. */
  " vec3 transmitted=vec3(0);\n"
  " if(sourceMaterial==13.0&&vTint< -2.125&&vTint> -2.375&&sourceLuminanceActive==1){\n"
@@ -1783,6 +1788,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   /* Meshes sample the full-screen writer mask, independently of the
    * original sprite rectangle and alpha. */
   v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
+  /* The Mummy has a fixed full-screen writer mask. Its spare rectangle
+   * code interpolates the linen turn from the undeformed vertex. */
+  if(v.tint==-3.0f && asset)
+   v.modelZ=dm1_mummy_linen_turn(&asset->rest->vertices[i]);
   if(articulated){
    float oldPosition[3],ignored[3];
    dm1_creature_transform(&previous,&prior->vertices[i],previousScale,

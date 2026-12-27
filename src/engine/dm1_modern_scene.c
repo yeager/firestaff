@@ -1093,7 +1093,7 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
 }
 
 typedef struct CreatureCpuVertex {
- float x,y,depth,world[3],previousWorld[3],normal[3],color[3],emissive[3],roughness,metallic,u,v;
+ float x,y,depth,world[3],previousWorld[3],normal[3],color[3],emissive[3],roughness,metallic,u,v,turn;
 } CreatureCpuVertex;
 
 static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b,
@@ -1200,6 +1200,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   float dx,dz,side;
   if(v->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
   mat=dm1_creature_vertex_material(p,materials,v,finish,i);
+  if(asset && p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==10)
+   out->turn=dm1_mummy_linen_turn(&asset->rest->vertices[i]);
   dm1_creature_transform(p,v,scale,out->world,out->normal);
   if(articulated){
    float ignored[3];
@@ -1328,6 +1330,15 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
    if(mapped){
     float factor=creature_contrast(contrast,DM1_MODERN_CREATURE_ATLAS_SIZE,u*0.125f,v*0.125f);
+    if(p->sourceCreatureType==10){
+     float turn=wa*a->turn+wb*b->turn+wc*c->turn;
+     float f=turn-floorf(turn);
+     float occlusion=limit(1.0f-fabsf(f-0.23f)*4.35f,0.0f,1.0f);
+     float lip=limit(1.0f-fabsf(f-0.54f)*5.0f,0.0f,1.0f);
+     /* Fade the subpixel seam before the far views. */
+     factor*=1.0f+limit((3.5f-distance)/1.5f,0.0f,1.0f)*
+         (0.08f-0.99f*occlusion+0.23f*lip);
+    }
     for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*factor);
    }
    if(s->creatureMeshDetailStrength>0.0f){
