@@ -47,6 +47,23 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* F0129 scales G500's 39x8 bitmap as a whole. Its rightward
+     * cast shadow occupies seven columns and the bottom row. The rolled
+     * parchment itself spans 32x7. Mirroring swaps the shadow side.
+     * Keep the original receipt and source mask coordinates unchanged. */
+    if(type==THING_TYPE_SCROLL&&subtype==0u&&item->graphicsId==500&&
+       item->assetWidth==39&&item->assetHeight==8){
+        static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+        float side=p->width*(item->sourceMirrored?3.5f:-3.5f)/39.0f;
+        p->x+=side*rightX[direction&3];
+        p->z+=side*rightZ[direction&3];
+        p->y+=0.5f*p->height/8.0f;
+        p->width*=32.0f/39.0f;
+        p->height*=7.0f/8.0f;
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+        return;
+    }
+
     /* PC34 G525 cheese, G526 apple and all four flasks have four columns
      * of cast shadow to the right of the model. The apple's black stem
      * at y=0 belongs to the fruit, so keep its full height. */

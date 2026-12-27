@@ -81155,7 +81155,22 @@ if(BUILD_TESTING)
     target_link_libraries(test_dm1_modern_parallel PRIVATE
         firestaff_dm1_modern_creature_mesh SDL3::SDL3)
     add_test(NAME dm1_modern_parallel COMMAND test_dm1_modern_parallel)
-add_executable(test_dm1_modern_gem_render
+    add_executable(test_dm1_modern_scroll_render
+        tests/test_dm1_modern_scroll_render.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_scroll_render PRIVATE
+        firestaff_dm1_modern_creature_mesh firestaff_m11)
+    add_test(NAME dm1_modern_scroll_render COMMAND test_dm1_modern_scroll_render)
+    if(TARGET firestaff_dm1_modern_gl)
+        add_executable(test_dm1_modern_scroll_render_gl
+            tests/test_dm1_modern_scroll_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_scroll_render_gl PRIVATE
+            DM1_SCROLL_RENDER_GL=1)
+        target_link_libraries(test_dm1_modern_scroll_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
+        add_test(NAME dm1_modern_scroll_render_gl COMMAND test_dm1_modern_scroll_render_gl)
+        set_tests_properties(dm1_modern_scroll_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    add_executable(test_dm1_modern_gem_render
         tests/test_dm1_modern_gem_render.c src/engine/dm1_modern_scene.c)
     target_link_libraries(test_dm1_modern_gem_render PRIVATE
         firestaff_dm1_modern_creature_mesh firestaff_m11)

@@ -38,6 +38,26 @@ int main(void)
      dm1_modern_item_identity(&things,potion,expected==501u?579:501,&type,&sub))
    return 1;
  }
+ if(dm1_item_sprite_index(THING_TYPE_SCROLL,0)!=500||
+    !dm1_modern_item_import_checked(THING_TYPE_SCROLL,0)||
+    dm1_modern_item_import(THING_TYPE_SCROLL,1))return 1;
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  r.graphicsId=500;r.assetWidth=39;r.assetHeight=8;r.sourceMirrored=mirror;
+  r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+  p.width=39;p.height=8;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_SCROLL,0,d);
+  float shift=mirror?3.5f:-3.5f;
+  if(fabsf(p.width-32)>0.00001f||p.height!=7||p.y!=0.5f||
+     p.x!=(d==0?shift:d==2?-shift:0)||p.z!=(d==1?shift:d==3?-shift:0)||
+     p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
+     p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
+     p.sourceItemFacing!=((d+2)&3))return 1;
+  p=(Dm1ModernPrimitive){0};p.width=39;p.height=8;r.assetWidth=38;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_SCROLL,0,d);
+  if(p.width!=39||p.height!=8||p.x!=0||p.y!=0||p.z!=0)return 1;
+ }
  /* F0129 scales the complete sprite. A mirrored projection swaps the
   * shadow side, while the mask stays in full source coordinates. */
  for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){

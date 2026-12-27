@@ -2,6 +2,7 @@
 #include "dm1_tripo_item_9_00.h"
 #include "dm1_modern_red_potion.h"
 #include "dm1_modern_food.h"
+#include "dm1_modern_scroll.h"
 #include "dm1_modern_gems.h"
 #include "csb_v22_shared_potion.h"
 #include <math.h>
@@ -103,6 +104,8 @@ static const DM1ModernItemImport *long_flask(int empty)
  * Other identities retain their authenticated source sprites. */
 const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
 {
+    /* DUNGEON.C G0237 row 0 and DUNVIEW.C G0209 select G500. */
+    if(type==THING_TYPE_SCROLL&&subtype==0u)return &dm1_scroll_import;
     /* DUNGEON.C G0237 rows 2–7 and 18–21 select G566 and G567. */
     if(type==THING_TYPE_POTION&&subtype<=5u)return &dm1_green_potion_import;
     if(type==THING_TYPE_POTION&&subtype>=16u&&subtype<=19u)return &dm1_red_potion_import;
