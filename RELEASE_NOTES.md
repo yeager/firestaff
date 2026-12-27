@@ -10499,3 +10499,4 @@ through $D1F6. Interactive native movement remains under verification.
 - DM2: correct DOS inventory portrait precedence and source-order status rendering.
 - DM2: bind empty-hand EQUIP and accept source-zero optional CONSUME fields.
 - DM2: bind self-enchantment hand commands and preserve freed timer slots.
+- DM2: bind the CREATE_CLOUD hand command with atomic failure rollback.

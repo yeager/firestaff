@@ -6122,3 +6122,6 @@ effects.
 Verify self-enchantment hand selection in a natural DOS session and
 source-slot reuse in a focused fixture. Seeded menu and queue-exhaustion
 rollback checks now pass.
+
+Verify CREATE_CLOUD in a naturally encountered DOS hand slot. The
+seeded retail menu and queue-full rollback are covered.

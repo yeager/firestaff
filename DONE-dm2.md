@@ -5238,3 +5238,11 @@ duration, replacement of the prior timer and rollback on queue
 exhaustion. All four commands also execute through the compacted
 retail hand menu with seeded items. Naturally encountered selection
 remains unverified.
+
+## CREATE_CLOUD hand command
+
+The PC hand action now uses the shared DB15 Spell Reflector cloud
+owner for subtype 0xff8e. Hand power retains its source word duration.
+A rejected owner restores hand state, flags and RNG before costs or
+charges are applied. The seeded DOS test exercises the retail compacted
+menu, expiry, the 256-power boundary and full-queue rollback.

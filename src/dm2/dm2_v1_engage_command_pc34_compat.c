@@ -222,10 +222,13 @@ int dm2_v1_engage_command(
         if (request->create_cloud_cb) {
             int16_t power = request->cmd.delay;
             if (power < 2) power = 2;
-            request->create_cloud_cb(request->create_cloud_ctx,
-                                     (int16_t)0xff8e, power,
-                                     request->party_x, request->party_y,
-                                     0xff);
+            if (!request->create_cloud_cb(request->create_cloud_ctx,
+                                          (int16_t)0xff8e, power,
+                                          request->party_x, request->party_y,
+                                          0xff)) {
+                receipt->cloud_created = 0;
+                receipt->fail_closed = 1;
+            }
         } else {
             receipt->fail_closed = 1;
         }

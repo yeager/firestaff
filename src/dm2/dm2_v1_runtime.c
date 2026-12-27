@@ -5708,7 +5708,7 @@ int dm2_v1_runtime_bind_boot_profile(DM2_V1_BootProfile *boot_profile) {
  * behavior remains a separate source owner. */
 static int dm2_runtime_spell_create_cloud(
     DM2_V1_RuntimeState *rt, int spell_index, int cast_power,
-    int *out_record, uint32_t *out_ticket)
+    int clamp_spell_power, int *out_record, uint32_t *out_ticket)
 {
     DM2_V1_DungeonData *dungeon;
     DM2_V1_RecordPoolSet pool_before;
@@ -5742,7 +5742,10 @@ static int dm2_runtime_spell_create_cloud(
         cloud_spell = (int)(int16_t)0xff8e;
         strength = cast_power;
         if (strength < 2) strength = 2;
-        if (strength > 255) strength = 255;
+        /* Spell power retains its existing bound. Hand CMDSTR field 5
+         * reaches CREATE_CLOUD as a word; c_cloud.cpp:260-268 uses the
+         * unsigned word divided by two for the expiry interval. */
+        if (clamp_spell_power && strength > 255) strength = 255;
     } else {
         return 0;
     }
@@ -6555,7 +6558,7 @@ int dm2_v1_runtime_cast_spell_player(
         uint32_t cloud_ticket = 0u;
         int cloud_record = -1;
         if (!dm2_runtime_spell_create_cloud(
-                rt, receipt.cast.spell_index, receipt.cast.cast_power,
+                rt, receipt.cast.spell_index, receipt.cast.cast_power, 1,
                 &cloud_record, &cloud_ticket)) {
             if (out_receipt) *out_receipt = receipt;
             return 1;
@@ -35888,6 +35891,25 @@ uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void)
     return hash;
 }
 
+/* Test-only fingerprint of hand dispatch state, including RNG and hero
+ * flags, for rejected transactional commands. */
+uint32_t dm2_v1_runtime_test_hand_dispatch_fingerprint(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint32_t hash = 2166136261u;
+    const void *parts[] = { &rt->source_party, &rt->source_command_hand,
+                            &rt->session_rng, &rt->source_v1e0b62 };
+    const size_t sizes[] = { sizeof(rt->source_party),
+        sizeof(rt->source_command_hand), sizeof(rt->session_rng),
+        sizeof(rt->source_v1e0b62) };
+    for (size_t p = 0; p < sizeof(parts) / sizeof(parts[0]); ++p) {
+        const unsigned char *bytes = parts[p];
+        for (size_t i = 0; i < sizes[p]; ++i)
+            hash = (hash ^ bytes[i]) * 16777619u;
+    }
+    return hash;
+}
+
 int dm2_v1_runtime_test_clear_hand_cooldown(int index, int hand)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36045,6 +36067,20 @@ static void dm2_runtime_hand_enchant(void *ctx, uint16_t requested_mask,
         rt->timer_queue = queue_before;
         context->failed = 1;
     }
+}
+
+/* The hand CREATE_CLOUD action and Spell Reflector both use DB15 0xff8e.
+ * The shared owner publishes the record, tile link, sound and timer atomically. */
+static int dm2_runtime_hand_create_cloud(void *ctx, int16_t type,
+    int16_t power, int16_t x, int16_t y, uint8_t duration)
+{
+    uint32_t ticket = 0u;
+    int record = -1;
+    DM2_V1_RuntimeState *rt = ctx;
+    if (type != (int16_t)0xff8e || duration != 0xffu ||
+        x != dm2_v1_runtime_get_party_x() || y != dm2_v1_runtime_get_party_y())
+        return 0;
+    return dm2_runtime_spell_create_cloud(rt, 12, power, 0, &record, &ticket);
 }
 
 int dm2_v1_runtime_engage_command(
@@ -36225,6 +36261,10 @@ int dm2_v1_runtime_engage_command(
         light_before = rt->source_light_level;
     }
 
+    if (patched.cmd.action_id == 7) {
+        patched.create_cloud_cb = dm2_runtime_hand_create_cloud;
+        patched.create_cloud_ctx = rt;
+    }
     if (patched.cmd.action_id >= 12 && patched.cmd.action_id <= 15) {
         /* These actions do not spend champion MP. The compatibility helper
          * needs a hero argument but does not mutate it without MP cost. */
@@ -36340,6 +36380,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS];
     size_t selected_action_count = 0u;
     DM2_V1_SourceTimerQueue timer_queue_before;
+    DM2_RuntimeCommandHandState cloud_hand_before = {0};
+    DM2_V1_DropRng cloud_rng_before = {0};
+    int8_t cloud_handcmd_before = 0;
+    int16_t cloud_flag_before = 0;
     uint8_t attack_counter_before;
     uint16_t attack_hero_flag_before = 0;
     uint16_t item;
@@ -36440,7 +36484,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
         (!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
-           request.cmd.action_id != 5 && request.cmd.action_id != 9 &&
+           request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 9 &&
            request.cmd.action_id != 10 && request.cmd.action_id != 11 &&
            !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
            request.cmd.action_id != 36) ||
@@ -36448,6 +36492,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_WIELD_WEAPON + 1) &&
+         request.cmd.action_id != 7 && /* CREATE_CLOUD */
          request.cmd.action_id != 5 && /* CONFUSE_CREATURE */
          request.cmd.action_id != 8 &&
          /* CMDSTR action 9 dispatches source case 8, Aura of Speed. */
@@ -36490,7 +36535,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
-         request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
+         request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 8 &&
          request.cmd.action_id != 9 && request.cmd.action_id != 10 &&
          request.cmd.action_id != 11 &&
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
@@ -36516,6 +36561,13 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* c_engage.cpp stores CMDSTR field 2 (the action id) in handcmd, not the
      * zero-based command slot. Keep the slot separately for bounded runtime
      * lookups that need the original CMDSTR row. */
+    if (request.cmd.action_id == 7) {
+        cloud_hand_before = rt->source_command_hand[
+            rt->source_party.curacthero - 1][rt->source_party.curactmode];
+        cloud_rng_before = rt->session_rng;
+        cloud_handcmd_before = hero->handcmd[rt->source_party.curactmode];
+        cloud_flag_before = hero->heroflag;
+    }
     hero->handcmd[rt->source_party.curactmode] =
         (int8_t)request.cmd.action_id;
     rt->source_hand_command[rt->source_party.curacthero - 1]
@@ -36634,6 +36686,16 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     }
     if (!repeated) hero->heroflag |= 0x0800;
     result = dm2_v1_runtime_engage_command(&request, receipt);
+    /* A rejected cloud owner is an adapter failure. Restore the source
+     * pre-dispatch state before the charge, repeat and cost epilogues. */
+    if (request.cmd.action_id == 7 && receipt->fail_closed) {
+        rt->source_command_hand[rt->source_party.curacthero - 1]
+                               [rt->source_party.curactmode] = cloud_hand_before;
+        rt->session_rng = cloud_rng_before;
+        hero->handcmd[rt->source_party.curactmode] = cloud_handcmd_before;
+        hero->heroflag = cloud_flag_before;
+        return 0;
+    }
     action_postcondition =
         (!is_wield_action || receipt->creature_attacked ||
          receipt->door_attacked) &&
