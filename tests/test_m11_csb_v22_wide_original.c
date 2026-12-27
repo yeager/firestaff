@@ -151,8 +151,8 @@ int main(int argc, char **argv)
     CHECK(M11_CsbV22Present_Draw(view,page));
     CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
     {
-        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160}};
-        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 4 : 3;
+        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160},{3840,1080}};
+        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 5 : 3;
         for (int i=0;i<count;++i) {
             int rw=sizes[i][0],rh=sizes[i][1];
             CHECK(M11_Render_SetWindowSize(rw,rh)==M11_RENDER_OK);

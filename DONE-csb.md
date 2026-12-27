@@ -14036,3 +14036,11 @@ The live F31E/J SDL tests exercised selection without an override,
 explicit overrides, wide resize and capture, 4:3 fallback, and return
 to the panoramic presenter. Physical 4K performance and a complete
 natural playthrough remain unverified.
+
+## CSB Modern high-resolution SDL coverage
+
+With FIRESTAFF_CSB_WIDE_TEST_4K=1 the live F31E/J SDL test also resized
+to 3840x2160 and 3840x1080. Both passed world variation, source HUD
+pixel checks, input mapping and fallback checks. This is an offscreen
+functional test and does not measure sustained frame rate or dedicated
+GPU performance.
