@@ -1,3 +1,18 @@
+## CSB launcher discard rollback
+
+F0165 can remove an object and invoke F0276 before F0166 returns a
+reusable record. A failed sensor event publication previously left the
+object unlinked when a launcher requested the allocation outside F0190.
+The launcher reclaim path now restores the dungeon and runtime snapshot
+on an invalid discard, while retaining the source cursor update when
+no eligible object exists.
+
+A focused full-timeline test fails on the previous implementation and
+passes with the rollback. The queue and tick tests passed 281 and
+4,068 checks. Controlled F31E/J discard, fixed-drop and carried-item
+checks also passed. Natural launcher encounters under timer exhaustion
+remain unverified.
+
 ## CSB F0165 sensor-bearing discard squares
 
 ReDMCSB DUNGEON.C F0163 appends Things without sorting, and MOVESENS.C

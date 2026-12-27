@@ -24259,6 +24259,7 @@ static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
     uint16_t source_sensor_thing)
 {
     CSB_V1_DiscardObjectContextPc34 discard;
+    CSB_V1_F0190DeathTransactionPc34 transaction;
     const uint8_t *source;
     uint8_t *record;
     uint16_t thing;
@@ -24273,17 +24274,32 @@ static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
         return THING_NONE;
     /* DUNGEON.C F0167 calls F0166 for the mapped weapon or JUNK.
      * F0165 can reclaim an eligible distant object when slots fill. */
+    /* F0165 can unlink an object and run source-square sensors before
+     * returning it. Restore those mutations if a sensor cannot publish
+     * its effect, including when a launcher invokes this outside F0190. */
+    if (!csb_v1_runtime_begin_f0190_death_transaction(
+            profile, dungeon, &transaction)) return THING_NONE;
     discard.profile = profile;
     discard.dungeon = dungeon;
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
         dungeon, (uint16_t)object_type,
         csb_v1_runtime_discard_launcher_object_f0165_pc34, &discard);
-    if (thing == THING_NONE || discard.invalid) return THING_NONE;
+    if (discard.invalid) goto rollback;
+    if (thing == THING_NONE) {
+        /* F0165 updates its search cursor even when no object is found. */
+        csb_v1_runtime_end_f0190_death_transaction(&transaction);
+        return THING_NONE;
+    }
     record = csb_v1_runtime_mutable_thing_record(dungeon, thing, NULL, NULL);
-    if (!record) return THING_NONE;
+    if (!record) goto rollback;
     csb_v1_runtime_write_u16(record + 2, (uint16_t)item_type);
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
     return thing;
+rollback:
+    csb_v1_runtime_rollback_f0190_death_transaction(profile, dungeon, &transaction);
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return THING_NONE;
 }
 
 /* CHAMPION.C F0319 calls F0166 with CHAMPION_BONES after F0318.
