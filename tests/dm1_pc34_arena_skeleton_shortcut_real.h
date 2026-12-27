@@ -197,22 +197,24 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
             dm1heal_close_inventory(s,fb,2)&&dm1cavern_owners(s,moved)==1,
             "ordinary inventory transfer frees one IAIDO backpack slot for the paid cast");
-        if(s->world.party.champions[2].stamina.current==0 &&
-           s->world.party.champions[1].mana.current>=8) {
-            unsigned before=s->world.party.champions[2].stamina.current;
-            int slot=-1;
+        /* Three low-power Ya doses use the same nine native mana points
+         * to restore both exhausted champions before the western approach. */
+        static const int recipients[3]={2,2,0};
+        for(int dose=0;dose<3&&s->world.party.champions[1].mana.current>=3;dose++){
+            int recipient=recipients[dose],slot=-1;
+            unsigned before=s->world.party.champions[recipient].stamina.current;
             for(int i=0;i<CHAMPION_SLOT_COUNT;i++)
                 if((s->world.party.champions[2].inventory[i]&0x3fff)==0x2015)slot=i;
             ARENA_SK_REQUIRE(slot>=0&&dm1prisoner_emergency_iaido_stamina(s,fb,UINT32_MAX)&&
                 s->world.things->potions[21].type==11&&dm1heal_open_inventory(s,fb,2)&&
-                dm1heal_click_slot(s,fb,slot)&&dm1heal_open_inventory(s,fb,2)&&
+                dm1heal_click_slot(s,fb,slot)&&dm1heal_open_inventory(s,fb,recipient)&&
                 dm1heal_click(s,fb,64,54)&&s->world.things->potions[21].type==20&&
-                s->world.party.champions[2].stamina.current>before&&
-                dm1heal_click_slot(s,fb,slot)&&dm1heal_close_inventory(s,fb,2)&&
-                dm1cavern_owners(s,0x2015)==1,
-                "native paid Ya restores WUUF stamina through original flask and mouth input");
-            fprintf(stderr,"Map7 WUUF native stamina potion %u->%u T%u\n",before,
-                s->world.party.champions[2].stamina.current,s->world.gameTick);
+                s->world.party.champions[recipient].stamina.current>before&&
+                dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,slot)&&
+                dm1heal_close_inventory(s,fb,2)&&dm1cavern_owners(s,0x2015)==1,
+                "native paid Ya restores the selected champion's stamina");
+            fprintf(stderr,"Map7 native Ya hero%d stamina%u->%u T%u\n",recipient,before,
+                s->world.party.champions[recipient].stamina.current,s->world.gameTick);
         }
 
     }

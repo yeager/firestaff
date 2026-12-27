@@ -657,7 +657,7 @@ static int dm1prisoner_emergency_iaido_stamina(M11_GameViewState *s,unsigned cha
      s->world.party.champions[1].inventory[i]==THING_NONE){weaponSlot=i;break;}
  unsigned mana=s->world.party.champions[1].mana.current;
  int skill=M11_GameView_GetSkillLevel(s,1,13);
- if(flaskSlot<0||weaponSlot<0||skill<2||mana<4||
+ if(flaskSlot<0||weaponSlot<0||skill<2||mana<3||
     s->world.things->potions[21].type!=20||dm1cavern_owners(s,flask)!=1||
     dm1cavern_owners(s,katana)!=1||
     DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
@@ -675,8 +675,8 @@ static int dm1prisoner_emergency_iaido_stamina(M11_GameViewState *s,unsigned cha
  if(s->dm1SpellCasting.magicCasterIndex!=1&&
     (!dm1heal_click(s,fb,s->dm1SpellCasting.magicCasterIndex==0?281:248,43)||
      s->dm1SpellCasting.magicCasterIndex!=1))return 0;
- int power=3,cost=4; /* Kou(3) + Ya(2*16/8). */
- if(mana<8||skill<3)return 0;
+ int power=1,cost=2; /* Lo(1) + Ya(2*8/8). */
+ if(mana<3||skill<2)return 0;
  if(s->spellBuffer.runeCount||!dm1heal_click(s,fb,236+(power-1)*14,52)||
     s->world.party.champions[1].mana.current!=mana-power||
     !dm1heal_click(s,fb,236,52)||

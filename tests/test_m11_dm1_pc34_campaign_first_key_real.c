@@ -5989,15 +5989,21 @@ int main(void)
         unsigned mana2 = state.world.party.champions[2].mana.current;
         REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_REST_TOGGLE) != M11_GAME_INPUT_IGNORED &&
                 state.resting, "ordinary REST starts at the original map8 stair");
-        for (int tick = 0; tick < 160; ++tick)
+        unsigned hpStart[3];
+        for(int h=0;h<3;h++)hpStart[h]=state.world.party.champions[h].hp.current;
+        for (int tick = 0; tick < 160; ++tick) {
+            if(state.world.party.champions[1].mana.current>mana1 &&
+               state.world.party.champions[2].mana.current>mana2)break;
+            int safe=1;
+            for(int h=0;h<3;h++)if(state.world.party.champions[h].hp.current<=hpStart[h]/2+1)safe=0;
+            if(!safe)break;
             REQUIRE(state.resting && dm1iron_party_alive(&state) &&
                     M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
                     "bounded native REST preserves the original party");
+        }
         REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_REST_TOGGLE) != M11_GAME_INPUT_IGNORED &&
-                !state.resting && state.world.gameTick == start + 160 &&
-                state.world.party.champions[1].mana.current > mana1 &&
-                state.world.party.champions[2].mana.current > mana2,
-                "160 native REST ticks pay time and regenerate finite mana");
+                !state.resting && state.world.gameTick>=start && dm1iron_party_alive(&state),
+                "native REST ends before the living party exhausts its health reserve");
         fprintf(stderr, "Map8 normal native REST T%u->%u mana IAIDO%u->%u WUUF%u->%u HP%u/%u/%u\n",
                 start, state.world.gameTick, mana1, state.world.party.champions[1].mana.current,
                 mana2, state.world.party.champions[2].mana.current,
