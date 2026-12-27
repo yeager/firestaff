@@ -14086,7 +14086,7 @@ static int dm2_runtime_resurrection_timer(void *user,
         if (cloud_record < 0 || !cloud ||
             rt->record_pools.pools[15].record_size < 4)
             goto resurrection_phase2_rollback;
-        cloud[0] = 0xfeu; cloud[1] = 0xffu;
+        dm2_runtime_record_wr16(rt, cloud, (uint16_t)DM2_V1_RECORD_HANDLE_END);
         cloud[2] = (uint8_t)(0x64u | (direction == 0xff ? 0x80u : 0u));
         cloud[3] = 0u;
         if (dungeon_cloud) {
@@ -14096,7 +14096,7 @@ static int dm2_runtime_resurrection_timer(void *user,
         if (!dm2_v1_record_pool_append_to_list(
                 &rt->record_pools, &head, cloud_record))
             goto resurrection_phase2_rollback;
-        if (dungeon_last < 0) {
+        if (dungeon_last == DM2_V1_RECORD_HANDLE_NULL) {
             if (dm2_v1_dungeon_set_first_thing(
                     dungeon, map, x, y, (uint16_t)cloud_record) != 0)
                 goto resurrection_phase2_rollback;
@@ -14105,8 +14105,7 @@ static int dm2_runtime_resurrection_timer(void *user,
                 dm2_v1_dungeon_get_thing_record(
                     dungeon, (uint16_t)dungeon_last, NULL, NULL, NULL);
             if (!last) goto resurrection_phase2_rollback;
-            last[0] = (uint8_t)cloud_record;
-            last[1] = (uint8_t)((uint16_t)cloud_record >> 8);
+            dm2_runtime_record_wr16(rt, last, (uint16_t)cloud_record);
         }
         memset(&sound_env, 0, sizeof(sound_env));
         sound_env.current_map = (int16_t)map;
@@ -14192,7 +14191,7 @@ resurrection_phase2_reject:
          * class 2, while ADD_ITEM_CHARGE reads its high two bits. */
         cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, x, y);
-        for (int step = 0; cursor >= 0 &&
+        for (int step = 0; cursor != DM2_V1_RECORD_HANDLE_NULL &&
              cursor != DM2_V1_RECORD_HANDLE_END && step < 65536; ++step) {
             const uint8_t *record = dm2_v1_record_pool_address(
                 &rt->record_pools, cursor);
@@ -14202,15 +14201,15 @@ resurrection_phase2_reject:
                 return 1;
             }
             if (dm2_v1_record_handle_pool(cursor) == 10 &&
-                (record[2] & 0x7fu) == 0u &&
-                (((uint16_t)record[2] | ((uint16_t)record[3] << 8)) >> 14) ==
+                (dm2_runtime_record_rd16(rt, record + 2) & 0x7fu) == 0u &&
+                (dm2_runtime_record_rd16(rt, record + 2) >> 14) ==
                     (uint16_t)hero_index) {
                 found_record = cursor;
                 break;
             }
             cursor = next;
         }
-        if (found_record < 0) {
+        if (found_record == DM2_V1_RECORD_HANDLE_NULL) {
             /* c_tim_proc.cpp:80-81 returns when the chain ends without
              * matching bones. This is a consumed source no-op. */
             return 1;
@@ -14219,21 +14218,19 @@ resurrection_phase2_reject:
         /* The boot dungeon retains its own authenticated record bytes for
          * rendering/queries. Verify the same chain there before mutating the
          * pool owner, otherwise the two source views could diverge. */
-        dcursor = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-        for (dsteps = 0; dcursor >= 0 &&
+        dcursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+        for (dsteps = 0; dcursor != DM2_V1_RECORD_HANDLE_NULL &&
              dcursor != DM2_V1_RECORD_HANDLE_END && dsteps < 65536;
              ++dsteps) {
             dungeon_record = dm2_v1_dungeon_get_thing_record(
                 dungeon, (uint16_t)dcursor, &record_type, NULL, &record_size);
             if (!dungeon_record || record_size < 2) break;
             if (dcursor == found_record) {
-                dungeon_next = (int16_t)((uint16_t)dungeon_record[0] |
-                                         ((uint16_t)dungeon_record[1] << 8));
+                dungeon_next = (int16_t)dm2_runtime_record_rd16(rt, dungeon_record);
                 break;
             }
             dprevious = dcursor;
-            dcursor = (int16_t)((uint16_t)dungeon_record[0] |
-                                ((uint16_t)dungeon_record[1] << 8));
+            dcursor = (int16_t)dm2_runtime_record_rd16(rt, dungeon_record);
         }
         if (dcursor != found_record) {
             if (receipt) receipt->handler_rejected_count++;
@@ -14252,7 +14249,7 @@ resurrection_phase2_reject:
         if (!dm2_v1_record_pool_cut_from_tile(
                 &rt->record_pools, dungeon, map, x, y, found_record))
             goto resurrection_phase1_rollback;
-        if (dprevious < 0) {
+        if (dprevious == -1) {
             if (dm2_v1_dungeon_set_first_thing(
                     dungeon, map, x, y, (uint16_t)dungeon_next) != 0)
                 goto resurrection_phase1_rollback;
@@ -14261,8 +14258,7 @@ resurrection_phase2_reject:
                 dm2_v1_dungeon_get_thing_record(
                     dungeon, (uint16_t)dprevious, NULL, NULL, NULL);
             if (!previous_record) goto resurrection_phase1_rollback;
-            previous_record[0] = (uint8_t)dungeon_next;
-            previous_record[1] = (uint8_t)((uint16_t)dungeon_next >> 8);
+            dm2_runtime_record_wr16(rt, previous_record, (uint16_t)dungeon_next);
         }
         dungeon_record = (const uint8_t *)dm2_v1_dungeon_get_thing_record(
             dungeon, (uint16_t)found_record, NULL, NULL, NULL);

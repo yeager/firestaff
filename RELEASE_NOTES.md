@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Fix DM2 resurrection when altar bones have a directional record handle
+  with its high bit set.
+
 - Continue DM2 resurrection after consuming bones and support revival clouds
   on actuator tiles. Correct cloud timer catch-up and bones identification.
   DOS save and startup fixtures cover these paths.

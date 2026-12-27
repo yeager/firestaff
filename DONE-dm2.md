@@ -4977,3 +4977,16 @@ checks the original head and tail, the appended cloud, its raw tail
 mirror and its scheduled continuation. The old guard fails this test.
 The complete DOS startup gate and the normal cloud timing tests pass.
 Natural altar interaction and other platform routes remain unverified.
+
+## Resurrection record links and word order
+
+The resurrection handler now treats directional record handles with bit 15
+set as valid and checks only the null and end sentinels. SKULLWIN
+c_record.cpp:56-79 describes the linked-record representation. Bone class
+and charge and mirrored chain words use the dungeon's word order.
+
+A separate temporary DOS startup fixture sets direction bit 15 on the
+altar bone handle. The complete gate passes with this change and fails
+the bone-cut and revival assertions with the preceding runtime. A focused
+word-access check covers both byte orders. A full big-endian resurrection
+transaction and natural altar interaction remain unverified.
