@@ -179,6 +179,11 @@ central canvas or pointer mapping.
 
 The original-media host regression checks every HUD pixel, the fitted
 rectangle, the GL target dimensions and a pointer and touch round trip.
+A separate opt-in check runs the game presenter on a controlled empty PC34
+corridor at 3840×2160, 2560×1080, 3840×1080, 5120×1440 and 7680×2160.
+It checks GPU presentation and reads a pixel from each side margin. The
+same resolution does not guarantee side eligibility in other scenes.
+This is an offscreen check, not a physical-monitor performance test.
 A failed GPU presentation retries the established 4× path. Set
 `FIRESTAFF_PROGRESSIVE_TEST_4K=1` for the two largest cases in
 `m11_dm1_modern_progressive_gpu_real`. Fixed scaling that would crop

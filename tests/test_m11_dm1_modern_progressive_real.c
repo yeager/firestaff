@@ -13,6 +13,9 @@
 #include "menu_startup_m12.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+#include <SDL3/SDL.h>
+#endif
 
 #include <math.h>
 #include <stdio.h>
@@ -6539,6 +6542,55 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
     return count==visible[row-1][mirror];
 }
 
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+/* Exercise the actual game presenter, including SDL readback of both
+ * margins. The empty PC34 corridor is controlled, not a campaign route. */
+static int runtime_wide_display_check(M11_GameViewState *view,uint8_t palette6[256][3])
+{
+    static const int sizes[][2]={{3840,2160},{2560,1080},{3840,1080},
+                                 {5120,1440},{7680,2160}};
+    int oldW=view->presentationWidth,oldH=view->presentationHeight,ok=0;
+    view->presentationWidth=1280;view->presentationHeight=800;
+    view->world.party.mapIndex=view->world.newPartyMapIndex=0;
+    view->world.party.mapX=0;view->world.party.mapY=5;view->world.party.direction=2;
+    dm1_modern_backend_register_present_only(render_present_only,&adapter);
+    dm1_modern_backend_register_materials(render_gpu,&adapter);
+    dm1_modern_backend_register_present(present_gpu,&adapter);
+    dm1_modern_backend_register_lateral(lateral_gpu,&lateralAdapter);
+    for(unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);i++){
+        int w=sizes[i][0],h=sizes[i][1],before=presentSuccess;
+        if(M11_Render_Init(w,h,M11_SCALE_FIT)!=M11_RENDER_OK ||
+           M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
+        M11_GameView_Draw(view,M11_Render_GetFramebuffer(),320,200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(view,160,100) ||
+           presentSuccess!=before+1)goto done;
+        for(int edge=0;edge<2;edge++){
+            SDL_Rect rect={edge?w-3:2,h/2,1,1};
+            SDL_Surface *surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),&rect);
+            uint8_t r=0,g=0,b=0,a=0;
+            int visible=surface && SDL_ReadSurfacePixel(surface,0,0,&r,&g,&b,&a) &&
+                (r || g || b);
+            if(surface)SDL_DestroySurface(surface);
+            if(!visible)goto done;
+        }
+        M11_Render_Shutdown();
+        dm1_modern_gl_adapter_destroy(&adapter);
+        dm1_modern_gl_adapter_destroy(&lateralAdapter);
+    }
+    ok=1;
+done:
+    dm1_modern_backend_register_present_only(NULL,NULL);
+    dm1_modern_backend_register_materials(NULL,NULL);
+    dm1_modern_backend_register_present(NULL,NULL);
+    dm1_modern_gl_adapter_destroy(&adapter);
+    dm1_modern_gl_adapter_destroy(&lateralAdapter);
+    M11_Render_Shutdown();
+    view->presentationWidth=oldW;view->presentationHeight=oldH;
+    return ok;
+}
+#endif
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -6613,7 +6665,8 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(lateralTest && getenv("FIRESTAFF_PROGRESSIVE_TEST_4K")){
             M11_Render_Shutdown();
-            if(!lateral_display_check(&view,&scene,&camera,rgba,tile))goto done;
+            if(!lateral_display_check(&view,&scene,&camera,rgba,tile) ||
+               !runtime_wide_display_check(&view,palette6))goto done;
             lateralCalls=lateralSuccess=0;
             if(M11_Render_Init(1600,450,M11_SCALE_FIT)!=M11_RENDER_OK ||
                M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK)goto done;
