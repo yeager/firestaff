@@ -2257,11 +2257,14 @@ static int lateral_wall_sensor_check(M11_GameViewState *s,const char *archive,
 static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
                                     uint8_t *indexed,uint8_t *rgba)
 {
-    static const struct { int map,x,z,dir,forward,side,wallX,wallZ,square; } poses[]={
-        {1,14,30,0,1,0,14,29,0xc0},
-        {2, 7, 8,2,1,0, 7, 9,0xc1},
-        {2,29,24,1,0,1,29,25,0xc8},
-        {3, 8,18,2,0,1, 7,18,0xc9}
+    static const struct { int map,x,z,dir,forward,side,wallX,wallZ,square,plate,sx,sz; } poses[]={
+        {1,14,30,0,1,0,14,29,0xc0,0,0,0},
+        {2, 7, 8,2,1,0, 7, 9,0xc1,0,0,0},
+        {2,29,24,1,0,1,29,25,0xc8,0,0,0},
+        {3, 8,18,2,0,1, 7,18,0xc9,0,0,0},
+        {3, 7,17,1,0,1, 7,18,0xc9,0xc7e, 7,16},
+        {5,29,17,3,0,1,29,16,0xc0,0xd3e,29,17},
+        {10,24,2,3,0,-1,24,3,0xc0,0xc8e,23,1}
     };
     for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
         M11_GameView_Shutdown(s);
@@ -2270,7 +2273,14 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
         s->presentationMode=M12_PRESENTATION_V22_MODERN;
         const struct DungeonDatState_Compat *d=s->world.dungeon;
         int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
-        s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        int plate=poses[i].plate,sx=poses[i].sx,sz=poses[i].sz;
+        if(m==10){
+            int left=M11_DM1_MOUSE_MASK_LEFT;
+            torch_walk(s,"5555511122222115115111112166");
+            if(!pointer_click(s,indexed,112,83,left) || s->candidateMirrorOrdinal!=5 ||
+               !pointer_click(s,indexed,130,115,left) || s->world.party.championCount!=1)return 0;
+        }
+        s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=m;
         s->world.party.mapX=x;s->world.party.mapY=z;s->world.party.direction=dir;
         M11_GameView_Draw(s,indexed,320,200);
         int mx,mz,element,effective,wall,open,ordinal;
@@ -2285,7 +2295,7 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
         camera.x=x+0.5f;camera.z=z+0.5f;
         camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        sideTerrain[0]=(LateralTerrain){DUNGEON_ELEMENT_FAKEWALL,mx,mz,!poses[i].side};
+        sideTerrain[0]=(LateralTerrain){DUNGEON_ELEMENT_FAKEWALL,mx,mz,poses[i].side<=0};
 #endif
         if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
            !lateral_center_unchanged(s,indexed,rgba))return 0;
@@ -2293,7 +2303,7 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
         sideTerrain[0].kind=0;
 #endif
         unsigned char *tile=&d->tiles[m].squareData[mx*d->maps[m].height+mz];
-        if(!i){
+        if(!i || plate){
             /* Independently check the queue on both backends. Neither
              * a stale grid nor a newly opened square can reuse the image. */
             static Dm1ModernScene grid;
@@ -2301,8 +2311,9 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
             dm1_modern_scene_init(&grid);
             for(int j=0;j<map->height;j++)for(int k=0;k<map->width;k++){
                 int cell=d->tiles[m].squareData[k*map->height+j];
-                if(!dm1_modern_scene_set_cell(&grid,k,j,(cell>>5)!=DUNGEON_ELEMENT_CORRIDOR,0))
-                    return 0;
+                int corridor=(cell>>5)==DUNGEON_ELEMENT_CORRIDOR;
+                if(!dm1_modern_scene_set_cell(&grid,k,j,!corridor,0))return 0;
+                grid.sourceClass[j][k]=corridor;
             }
             if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
             grid.solid[mz][mx]=0;
@@ -2312,6 +2323,59 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
             int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
             *tile=square;
             if(reused)return 0;
+            if(plate){
+                struct DungeonThings_Compat *t=s->world.things;
+                int index=THING_GET_INDEX(plate);
+                if(!t->sensors || index>=t->sensorCount ||
+                   F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,sx,sz)!=plate ||
+                   t->sensors[index].sensorType!=(m==5?6:3) ||
+                   t->sensors[index].ornamentOrdinal ||
+                   t->sensors[index].next!=(m==3?0xc7c:THING_ENDOFLIST) ||
+                   M11_GameView_GetFloorOrnamentOrdinal(s,m==10,m==3?-1:m==10))return 0;
+                grid.sourceClass[sz][sx]=2;
+                reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                grid.sourceClass[sz][sx]=1;
+                grid.sourceClass[mz][mx]=1;
+                reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                grid.sourceClass[mz][mx]=0;
+                t->sensors[index].ornamentOrdinal=1;
+                reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                t->sensors[index].ornamentOrdinal=0;
+                if(m==3){
+                    /* A generator may stand alone. Neither a mixed
+                     * pair nor a third C003 has a wall-side witness. */
+                    unsigned char *tail=t->rawThingData[THING_TYPE_SENSOR]+
+                        0x7c*s_thingDataByteCount[THING_TYPE_SENSOR];
+                    struct DungeonSensor_Compat *last=&t->sensors[0x7c];
+                    if(last->next!=THING_ENDOFLIST || last->sensorType!=3 ||
+                       last->ornamentOrdinal)return 0;
+                    unsigned char type=tail[2];
+                    tail[2]=(type&0x80)|6;last->sensorType=6;
+                    reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                    tail[2]=type;last->sensorType=3;
+                    tail[0]=9;tail[1]=0x0c;last->next=0x0c09;
+                    reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                    tail[0]=0xfe;tail[1]=0xff;last->next=THING_ENDOFLIST;
+                }
+                if(reused || !M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+                if(m==10){
+                    /* MOVESENS.C F0276:1674 and TIMELINE.C F0242:820-868.
+                     * Trip the original once-only C003. Return to the same
+                     * pose with the old scene to test cache invalidation. */
+                    if(!t->sensors[index].onceOnly || t->sensors[index].targetMapX!=mx ||
+                       t->sensors[index].targetMapY!=mz)return 0;
+                    torch_walk(s,"35");
+                    if(s->world.party.mapX!=sx || s->world.party.mapY!=sz ||
+                       *tile!=0xc4 || t->sensors[index].sensorType)return 0;
+                    torch_walk(s,"21");
+                    M11_GameView_Draw(s,indexed,320,200);
+                    if(s->world.party.mapIndex!=m || s->world.party.mapX!=x ||
+                       s->world.party.mapY!=z || s->world.party.direction!=dir ||
+                       *tile!=0xc4 || M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+                       M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+                    continue;
+                }
+            }
         }
         /* Negative controls change one source condition at a time. */
         *tile=square|4;
@@ -2320,7 +2384,7 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
         accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
         *tile=square;
         if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
-        if(m==3){
+        if(m==3 && !plate){
             /* A right strafe enters the closed imaginary wall. Do
              * not render side rays from inside it. Step back out. */
             torch_walk(s,"3");
@@ -2335,7 +2399,7 @@ static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
                !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
         }
     }
-    printf("PC34 32:9 closed and imaginary walls, map 3 strafe and return\n");
+    printf("PC34 32:9 closed walls, map 3 strafe, plate and map 10 opening\n");
     return 1;
 }
 

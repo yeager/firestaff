@@ -144,10 +144,15 @@ the closed case jumps to line 2566, skipping random wall decoration.
 An explicit fitting could still be visible. Side rays therefore stop
 at one closed fake wall only when it has no Thing list, no reserved
 flag and the scene grid agrees with the source. Thieves’ Eye, an
-open wall, a camera inside the wall or another special square keeps
-the fitted view.
+open wall or a camera inside the wall keeps the fitted view.
 
-The original-media test uses four controlled poses. It checks the
+A separate unmarked plate can share the view. F0172 lines 2665–2682
+checks its sensor chain independently of the wall. The measured cases
+have one C003 party sensor, a pair of C003s on the same square, or a
+single C006 generator. A group, visible mark, extra sensor square or
+mismatched grid restores the fitted view.
+
+The original-media test uses seven controlled poses. It checks the
 central viewport’s effective wall classification and confirms that
 enabling the side views preserves the 1280 × 800 centre byte for byte.
 To measure occlusion it removes the wall in a separate rendering grid
@@ -161,11 +166,23 @@ changed in the opposite band.
 | 2 (7,8,S) | (7,9) | 0xc1 | Left | 13425 | 13439 | 13341 |
 | 2 (29,24,E) | (29,25) | 0xc8 | Right | 38490 | 38485 | 38404 |
 | 3 (8,18,S) | (7,18) | 0xc9 | Right | 39199 | 39198 | 39198 |
+| 3 (7,17,E) | (7,18) | 0xc9 | Right | 39200 | 39200 | 39200 |
+| 5 (29,17,W) | (29,16) | 0xc0 | Right | 38845 | 38862 | 38624 |
+| 10 (24,2,W) | (24,3) | 0xc0 | Left | 25000 | 25000 | 25000 |
 
 On map 3 a right strafe enters the imaginary wall at (7,18).
 The side pass rejects that position and accepts (8,18) again after
 a left strafe. On map 1 separate negative controls open the wall
 or remove it from the rendering grid after caching the closed view.
+
+The final three views include the map 3 linked party sensors at (7,16),
+the map 5 generator under the party at (29,17), and the map 10 pressure
+plate at (23,1). The map 10 test recruits Chani and sets the controlled
+start at (24,2,W). Strafe right and step forward. Sensor 0x0C8E fires
+once, disabling itself and opening the wall at (24,3) from 0xc0 to 0xc4.
+See `MOVESENS.C` F0276 line 1674 and `TIMELINE.C` F0242 lines 820–868.
+Back up and strafe left to return to the same viewpoint. The side pass
+rejects the cached closed scene without changing the map or the sensor.
 
 ## Floor catalog and source dimensions
 

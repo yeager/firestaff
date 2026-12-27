@@ -119,6 +119,10 @@ Four PC34 fixtures cover the imaginary and random flags on both
 backends. A native map 3 strafe enters the wall and returns. Open
 walls and mismatched grids cannot reuse the cached view.
 
+Three additional PC34 views cover an unmarked plate beside a closed
+fake wall. The map 10 test trips the pressure plate and returns to the
+same pose. Both CPU and OpenGL reject the old scene after the wall opens.
+
 ## Modern 32:9 floor catalog
 
 The [floor catalog](docs/dm1/DM1_MODERN_ULTRAWIDE.md#floor-catalog-and-source-dimensions)

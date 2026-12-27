@@ -328,7 +328,8 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
  * wall fitting, one closed fake wall, unmarked floor sensors
- * or bare terrain (two teleporters or four closed pits). Never mix them. */
+ * or bare terrain (two teleporters or four closed pits). A closed fake
+ * wall may share the view with one independently checked plate. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene,const M11_Dm1LateralTarget *target)
@@ -471,6 +472,19 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
         }
     }
     if(pitCount && (fakeWall>=0 || portals[0]>=0))return 0;
+    if(fakeWall>=0 && sensorCount){
+        /* PC34 DUNGEON.C F0172:2651-2682 resolves each square separately.
+         * Require one unmarked plate with a single C003/C006 or a C003
+         * pair. A live trigger can open the wall or add a new Thing. */
+        const LateralSensor *plate=sensors;
+        if(sensorCount>2 || (sensorCount==2 &&
+           (sensors[1].x!=plate->x || sensors[1].z!=plate->z ||
+            things->sensors[THING_GET_INDEX(plate->thing)].sensorType!=3 ||
+            things->sensors[THING_GET_INDEX(sensors[1].thing)].sensorType!=3)))return 0;
+        if(scene && (scene->sourceClass[plate->z][plate->x]!=1 ||
+           scene->sourceClass[fakeWall%map->height][fakeWall/map->height]!=0))return 0;
+        return !wallMismatch && fitting.thing==THING_NONE && found==THING_NONE;
+    }
     if(pitCount || fakeWall>=0 || portals[0]>=0)
         return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&

@@ -158,7 +158,8 @@
   teleporters or one closed teleporter with a clear floor.
 
 - Modern DM1 keeps the 32:9 side views in corridors with a bare
-  closed fake wall, including walls you can walk through.
+  closed fake wall, including walls you can walk through. One unmarked
+  floor plate can share that view until the wall opens.
 
 - Modern DM1’s 32:9 side views now show keys, scrolls, empty flasks
   and necklaces when a single item lies outside the central view.
