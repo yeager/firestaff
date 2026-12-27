@@ -1,3 +1,24 @@
+## DOS sound dialog background
+
+The sound dialog now draws the retail GDAT dialogue picture before its
+controls, following SKWINDOS/dm2byg.cpp:4492-4507. The DOS media fixture
+compares the rendered background against decoded source pixels while
+allowing for the overlaid controls and text. It also checks the label area
+against the source picture. Matched executable captures remain open.
+Enter now closes the dialog through the source 0xDB action. The fixture
+checks both Enter and the existing Back adaptation.
+The source dialogue bitmap is 224×136. Rendering and hit testing now
+translate between that bitmap and the screen viewport. The fixture also
+checks that the status area remains unchanged when the dialog opens.
+
+## DOS sound dialog control count
+
+The sound dialog draws eight controls per bank, following the predecrement
+loops in SKWINDOS/dm2byh.cpp:4678-4700. The retail-media option fixture
+checks that the following label area retains its underlying pixels.
+The previous nine-control loop fails this check with zero unchanged pixels.
+Matched DOS executable captures of the complete dialog remain open.
+
 ## DOS redraw queue rotation
 
 The event interpreter now requests the source queue update after a successful

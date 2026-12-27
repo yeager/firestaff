@@ -55292,7 +55292,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_IGNORED;
         }
         if (state->dm2DosSoundDialogActive) {
-            if (input == M12_MENU_INPUT_BACK) {
+            if (input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT) {
                 state->dm2DosSoundDialogActive = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
@@ -56028,7 +56028,9 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
 {
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive) {
-        if (input == M12_MENU_INPUT_BACK) {
+        /* SKWINDOS/dm2byh.cpp:4601-4604 posts dialog event
+         * 0xDB on the source Enter scan code 0x1C. */
+        if (input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT) {
             state->dm2DosSoundDialogActive = 0;
             return M11_GAME_INPUT_REDRAW;
         }
@@ -60968,10 +60970,14 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
 {
     const DM2_V1_BootProfile *profile = state->dm2BootProfile;
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_InterfaceRect viewport;
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     int w = 0, h = 0;
     uint8_t *pixels;
     if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) || !loader)
+        return M11_GAME_INPUT_IGNORED;
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport))
         return M11_GAME_INPUT_IGNORED;
     pixels = dm2_v1_asset_load_image_field(loader, 0x1au, 0x87u, 2u,
                                            &w, &h, &format);
@@ -60982,7 +60988,8 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
             DM2_V1_GdatRaw4BlitPlacement p;
             if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
                     (uint16_t)(0x160u + bank * 0x11u + value), w, h, &p) ||
-                !m11_point_in_rect(x, y, p.destination.x, p.destination.y,
+                !m11_point_in_rect(x - viewport.x, y - viewport.y,
+                                   p.destination.x, p.destination.y,
                                    p.destination.w, p.destination.h)) continue;
             return dm2_v1_runtime_set_sound_mode(bank, value)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -103055,29 +103062,44 @@ static void m11_draw_dm2_dos_sound_dialog(
     const uint8_t *font = NULL;
     uint32_t font_hash = 0;
     DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceRect viewport;
+    uint8_t page[224 * 136];
     uint8_t modes[2];
     if (!loader || !dm2_v1_runtime_get_sound_modes(&modes[0], &modes[1]) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                          &font, &font_hash) ||
-        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette))
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport) ||
+        viewport.w != 224 || viewport.h != 136 || viewport.x < 0 ||
+        viewport.y < 0 || viewport.x + 224 > width || viewport.y + 136 > height)
+        return;
+    /* SKWINDOS/dm2byg.cpp:4492-4507 draws the dialogue picture in
+     * expanded rect 4 before R_AB26 adds the controls and labels.
+     * The sound dialogue uses GDAT dialogue 0x87, image field 0. */
+    memset(page, 0, sizeof(page));
+    if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
+                                         0x1au, 0x87u, 0u, 4u, 0xffu))
         return;
     for (unsigned bank = 0; bank < 2; ++bank) {
-        for (int i = 8; i >= 0; --i) {
+        /* SKWINDOS/dm2byh.cpp:4678-4700 predecrements from 8,
+         * drawing values 7 through 0 in each bank. */
+        for (int i = 7; i >= 0; --i) {
             uint16_t rect = (uint16_t)(0x160u + bank * 0x11u + (unsigned)i);
             uint16_t label = (uint16_t)(0x168u + bank * 0x11u + (unsigned)i);
             DM2_V1_InterfaceRect anchor;
             DM2_V1_GdatTextReceipt text;
             char digit[2] = {(char)('0' + i), 0};
             const char *caption = digit;
-            (void)m11_draw_dm2_item_survey_image(loader, framebuffer, width,
-                height, 0x1au, 0x87u, (uint8_t)(2 + (i == modes[bank])),
+            (void)m11_draw_dm2_item_survey_image(loader, page, 224,
+                136, 0x1au, 0x87u, (uint8_t)(2 + (i == modes[bank])),
                 rect, 0xffu);
             if (i == 0 && dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
                     bank ? 0x3d : 0x29, &text) && text.accepted)
                 caption = text.text;
             if (dm2_v1_boot_query_blit_rect_for_dimensions(profile, label, 1, 1,
                                                            &anchor))
-                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                m11_draw_dm2_panel_string(page, 224, 136, font,
                     palette.palette16, anchor.x, anchor.y + 4, caption, 11);
         }
         {
@@ -103087,10 +103109,13 @@ static void m11_draw_dm2_dos_sound_dialog(
                     bank ? 0x3c : 0x28, &text) && text.accepted &&
                 dm2_v1_boot_query_blit_rect_for_dimensions(profile,
                     (uint16_t)(0x15fu + bank * 0x11u), 1, 1, &anchor))
-                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                m11_draw_dm2_panel_string(page, 224, 136, font,
                     palette.palette16, anchor.x, anchor.y + 4, text.text, 11);
         }
     }
+    for (int y = 0; y < 136; ++y)
+        memcpy(framebuffer + (viewport.y + y) * width + viewport.x,
+               page + y * 224, 224u);
 }
 
 static void m11_dm2_scroll_draw_static_pic(

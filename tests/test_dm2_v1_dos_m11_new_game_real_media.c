@@ -5597,6 +5597,8 @@ static int dos_resume_option_mode_fixture(
             DM2_V1_BootExpandedRectReceipt icon;
             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
             DM2_V1_GdatRaw4BlitPlacement button;
+            DM2_V1_InterfaceRect viewport;
+            static uint8_t before_dialog[M11_FB_WIDTH * M11_FB_HEIGHT];
             DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
             uint8_t a, b;
             int w = 0, h = 0;
@@ -5604,18 +5606,126 @@ static int dos_resume_option_mode_fixture(
                                                             2, &w, &h, &format);
             if (!image) { fputs("sound dialog image unavailable\n", stderr); goto done; }
             dm2_v1_asset_free_pixels(image);
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, 5u, 224, 136, &viewport)) goto done;
+            M11_GameView_Draw(view, before_dialog, M11_FB_WIDTH, M11_FB_HEIGHT);
             if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238, &icon) ||
                 M11_GameView_HandlePointerButton(view, icon.rect.x + icon.rect.w / 2,
                     icon.rect.y + icon.rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW || !view->dm2DosSoundDialogActive)
                 { fputs("sound dialog open failed\n", stderr); goto done; }
+            /* Rect 0x168 starts the text label after the eight controls.
+             * Its background must come from the source dialogue picture. */
+            {
+                int unchanged = 0, sampled = 0;
+                int bg_w = 0, bg_h = 0;
+                DM2_V1_GdatRaw4BlitPlacement bg;
+                DM2_V1_QueryGdatSummaryImageReceipt bg_summary;
+                uint8_t *background = dm2_v1_asset_load_image_field(
+                    loader, 0x1au, 0x87u, 0u, &bg_w, &bg_h, &format);
+                if (!background ||
+                    !dm2_v1_query_gdat_summary_image_receipt(
+                        loader, 0x1au, 0x87u, 0u, &bg_summary) ||
+                    !bg_summary.accepted ||
+                    !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, 4u, bg_w, bg_h, &bg)) {
+                    if (background) dm2_v1_asset_free_pixels(background);
+                    goto done;
+                }
+                if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, 0x168u, w, h, &button)) {
+                    dm2_v1_asset_free_pixels(background);
+                    goto done;
+                }
+                M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+                for (int y = 0; y < viewport.y; ++y)
+                    for (int x = 0; x < 160; ++x)
+                        if (framebuffer[y * M11_FB_WIDTH + x] !=
+                            before_dialog[y * M11_FB_WIDTH + x]) {
+                            fputs("sound dialog overwrote the status area\n", stderr);
+                            dm2_v1_asset_free_pixels(background);
+                            goto done;
+                        }
+                {
+                    int matching = 0, total = 0;
+                    for (int py = 0; py < bg.destination.h; ++py)
+                        for (int px = 0; px < bg.destination.w; ++px) {
+                            int x = viewport.x + bg.destination.x + px;
+                            int y = viewport.y + bg.destination.y + py;
+                            int sx = bg.source_x + px;
+                            int sy = bg.source_y + py;
+                            if (x < 0 || x >= M11_FB_WIDTH || y < 0 ||
+                                y >= M11_FB_HEIGHT || sx < 0 || sx >= bg_w ||
+                                sy < 0 || sy >= bg_h) continue;
+                            uint8_t src = background[sy * bg_w + sx];
+                            uint8_t expected =
+                                bg_summary.metadata.bits_per_pixel == 8u ? src :
+                                (src < 16u ? bg_summary.palette16[src] : 0u);
+                            ++total;
+                            if (framebuffer[y * M11_FB_WIDTH + x] == expected)
+                                ++matching;
+                        }
+                    if (!total || matching * 4 < total * 3) {
+                        fprintf(stderr, "sound dialog backdrop: %d/%d pixels\n",
+                                matching, total);
+                        dm2_v1_asset_free_pixels(background);
+                        goto done;
+                    }
+                }
+                for (int py = 0; py < button.destination.h; ++py)
+                    for (int px = 0; px < button.destination.w; ++px) {
+                        int x = viewport.x + button.destination.x + px;
+                        int y = viewport.y + button.destination.y + py;
+                        int bx = x - viewport.x - bg.destination.x + bg.source_x;
+                        int by = y - viewport.y - bg.destination.y + bg.source_y;
+                        if (x < 0 || x >= M11_FB_WIDTH || y < 0 ||
+                            y >= M11_FB_HEIGHT || bx < 0 || bx >= bg_w ||
+                            by < 0 || by >= bg_h ||
+                            x >= viewport.x + bg.destination.x + bg.destination.w ||
+                            y >= viewport.y + bg.destination.y + bg.destination.h) continue;
+                        uint8_t source = background[by * bg_w + bx];
+                        uint8_t expected = bg_summary.metadata.bits_per_pixel == 8u
+                            ? source : (source < 16u ? bg_summary.palette16[source] : 0u);
+                        ++sampled;
+                        if (framebuffer[y * M11_FB_WIDTH + x] == expected)
+                            ++unchanged;
+                    }
+                dm2_v1_asset_free_pixels(background);
+                if (!sampled || unchanged * 2 < sampled) {
+                    fprintf(stderr, "sound dialog extra control: %d/%d unchanged\n",
+                            unchanged, sampled);
+                    goto done;
+                }
+            }
+            /* Exercise every source control, including both endpoints.
+             * Changing one bank must preserve the other bank's value. */
+            for (unsigned bank = 0; bank < 2; ++bank) {
+                for (unsigned value = 0; value < 8; ++value) {
+                    uint8_t before_a, before_b;
+                    if (!dm2_v1_runtime_get_sound_modes(&before_a, &before_b) ||
+                        !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                            loader, (uint16_t)(0x160u + bank * 0x11u + value),
+                            w, h, &button) ||
+                        M11_GameView_HandlePointerButton(view,
+                            viewport.x + button.destination.x + button.destination.w / 2,
+                            viewport.y + button.destination.y + button.destination.h / 2,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                        !dm2_v1_runtime_get_sound_modes(&a, &b) ||
+                        a != (bank ? before_a : value) ||
+                        b != (bank ? value : before_b)) {
+                        fprintf(stderr, "sound dialog control %u/%u failed\n",
+                                bank, value);
+                        goto done;
+                    }
+                }
+            }
             for (unsigned bank = 0; bank < 2; ++bank) {
                 unsigned value = bank ? 2u : 3u;
                 if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
                         (uint16_t)(0x160u + bank * 0x11u + value), w, h, &button) ||
                     M11_GameView_HandlePointerButton(view,
-                        button.destination.x + button.destination.w / 2,
-                        button.destination.y + button.destination.h / 2,
+                        viewport.x + button.destination.x + button.destination.w / 2,
+                        viewport.y + button.destination.y + button.destination.h / 2,
                         DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
                     { fprintf(stderr, "sound dialog bank %u click failed\n", bank); goto done; }
                 if (bank == 0u) {
@@ -5650,8 +5760,8 @@ static int dos_resume_option_mode_fixture(
                     for (int px = 0; px < placement.destination.w; ++px) {
                         uint8_t source = selected[(placement.source_y + py) * w +
                                                   placement.source_x + px];
-                        int dx = placement.destination.x + px;
-                        int dy = placement.destination.y + py;
+                        int dx = viewport.x + placement.destination.x + px;
+                        int dy = viewport.y + placement.destination.y + py;
                         if (source < 16 && dx >= 0 && dx < M11_FB_WIDTH && dy >= 0 &&
                             dy < M11_FB_HEIGHT && framebuffer[dy * M11_FB_WIDTH + dx] ==
                                 summary.palette16[source]) ++matched;
@@ -5686,6 +5796,16 @@ static int dos_resume_option_mode_fixture(
                     M11_GAME_INPUT_REDRAW || view->dm2DosSoundDialogActive)
                 { fprintf(stderr, "sound dialog mode or close failed a=%u b=%u active=%d\n",
                           a, b, view->dm2DosSoundDialogActive); goto done; }
+            if (M11_GameView_HandlePointerButton(view,
+                    icon.rect.x + icon.rect.w / 2,
+                    icon.rect.y + icon.rect.h / 2,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                !view->dm2DosSoundDialogActive ||
+                M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) !=
+                    M11_GAME_INPUT_REDRAW || view->dm2DosSoundDialogActive) {
+                fputs("sound dialog Enter did not close\n", stderr);
+                goto done;
+            }
         }
         M11_GameView_Shutdown(view);
     }
