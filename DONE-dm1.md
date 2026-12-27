@@ -11727,3 +11727,12 @@ The owned DM1 study now has pale wing veins, a banded abdomen and articulated
 poses. Bob verified 76 closed components across four poses. All 27 creature
 tests passed on CPU and OpenGL. The wings have open veins without a membrane,
 and fine feet and veins can disappear at distance.
+## Modern GPU target resizing
+
+Adaptive scale transitions retain the OpenGL context, shader programs and
+uploaded materials. Resize and fresh-target presentations matched in the
+adapter test, including temporal history reset. The original-media 164-frame
+CPU/OpenGL regression and optional 4K checks passed with retained local
+build objects. A focused offscreen grid benchmark reduced the 6× to 8×
+transition from 169 ms to 22 ms on this host. Allocation failure can still
+require context recreation.

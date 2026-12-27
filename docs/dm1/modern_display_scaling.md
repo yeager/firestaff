@@ -81,6 +81,16 @@ This scene remained above the 60 fps frame budget. The maximum-scale
 PC34 test also compares the four-mummy encounter at all three reduced
 scales against fixed-scale references and checks the full-size door panel.
 
+Scale changes now replace viewport targets in the existing OpenGL context.
+Shaders, material arrays and the HDR environment remain uploaded. Temporal
+history, contact targets and supersampling targets are recreated on demand.
+The old targets remain available if allocation fails, and the adapter can
+fall back to recreating its context. A focused offscreen grid benchmark
+measured a 6× to 8× transition at 22 ms with target resizing, versus 169 ms
+with context recreation. The reverse transition measured 12 ms versus 61 ms.
+These are individual render-and-present samples on one host, including
+synchronization, and do not establish steady-state frame rate.
+
 ## Single floor items in side views
 
 The PC34 side pass accepts a chest (G498), drumstick (G504) or cheese

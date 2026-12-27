@@ -99,8 +99,22 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
        adapter->unavailable)return 0;
     state=(AdapterState *)adapter->state;
     if(state&&(state->width!=frame->width||state->height!=frame->height)){
-        dm1_modern_gl_adapter_destroy(adapter);
-        state=NULL;
+        /* Dynamic resolution changes only the offscreen targets. Retaining
+         * the context avoids recompiling shaders and re-uploading the HDRI
+         * and material arrays on every scale transition. */
+        previous=previous_context();
+        int resized=SDL_GL_MakeCurrent(state->window,state->context) &&
+                    dm1_modern_gl_resize(&state->backend,frame->width,frame->height);
+        restore_context(previous);
+        if(resized){
+            state->width=frame->width;state->height=frame->height;
+            state->requestedSamples=0;
+        }else{
+            /* The old targets remain valid if allocation failed. Recreate
+             * as a fallback for contexts that cannot resize in place. */
+            dm1_modern_gl_adapter_destroy(adapter);
+            state=NULL;
+        }
     }
     if(!state){
         state=create_state(frame->width,frame->height);

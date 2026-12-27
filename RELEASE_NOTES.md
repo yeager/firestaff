@@ -11,6 +11,8 @@
   retaining the original panel masks for torch shadows.
 
 - Compose source-bound DM2 doors with GPU creatures in eligible preview frames.
+- Retain Modern DM1 OpenGL shaders and materials when adaptive resolution
+  changes, reducing the cost of switching render targets.
 
 - Extend the experimental DM2 GPU preview with source-bound door display passes and visibility clipping. Unsupported compositions retain V1 presentation.
 

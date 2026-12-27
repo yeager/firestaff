@@ -895,12 +895,12 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  free(state);backend->state=NULL;
 }
 
+static int allocate_viewport_targets(GlState *s,int width,int height);
+
 int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  GlState *s;
  GLuint vertex,fragment;
  GLint linked=0;
- GLenum attachments[4]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
-                        GL_COLOR_ATTACHMENT2,GL_COLOR_ATTACHMENT3};
  if(!backend||backend->state||width<1||height<1||
     !SDL_GL_GetCurrentContext())return 0;
  s=(GlState *)calloc(1,sizeof(*s));
@@ -945,12 +945,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenBuffers(1,&s->vbo);
  s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,1,
                                      GL_RGBA32F,GL_RGBA,GL_FLOAT);
- s->hdr=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
- s->presentTexture=make_texture(&s->gl,width,height,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE);
- s->material=make_texture(&s->gl,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
- s->normal=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
- s->velocity=make_texture(&s->gl,width,height,GL_RG16F,GL_RG,GL_FLOAT);
- s->depth=make_texture(&s->gl,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+ if(!allocate_viewport_targets(s,width,height))goto fail;
  s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+1,DM1_MODERN_SURFACE_TILE_SIZE);
  s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
@@ -970,27 +965,93 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
     !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
     !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
- s->gl.GenFramebuffers(1,&s->fbo);
- s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
- s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
- s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,s->material,0);
- s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT2,GL_TEXTURE_2D,s->normal,0);
- s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT3,GL_TEXTURE_2D,s->velocity,0);
- s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
- s->gl.DrawBuffers(4,attachments);
- if(s->gl.CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
- s->gl.GenFramebuffers(1,&s->presentFbo);
- s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
- s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,
-                             s->presentTexture,0);
- s->gl.DrawBuffers(1,attachments);
- if(s->gl.CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
  return 1;
 fail:
  if(s->gl.BindFramebuffer)s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
  dm1_modern_gl_destroy(backend);
  return 0;
+}
+
+/* The render targets are the only resources tied to the viewport size.
+ * Keep the shader programs, material arrays, HDR environment and geometry
+ * cache in the owner context when dynamic resolution changes. */
+static void release_viewport_targets(GlState *s){
+ GlApi *g=&s->gl;
+ GLuint textures[]={s->hdr,s->presentTexture,s->material,s->normal,s->velocity,s->depth,
+                    s->sampleColor,s->sampleDepth,s->contactTexture,
+                    s->temporalColor[0],s->temporalColor[1],
+                    s->temporalMeta[0],s->temporalMeta[1],
+                    s->temporalMaterial[0],s->temporalMaterial[1]};
+ GLuint fbos[]={s->fbo,s->presentFbo,s->sampleFbo,s->contactFbo,
+                s->temporalFbo[0],s->temporalFbo[1]};
+ for(size_t i=0;i<sizeof(textures)/sizeof(textures[0]);i++)
+  if(textures[i])g->DeleteTextures(1,&textures[i]);
+ for(size_t i=0;i<sizeof(fbos)/sizeof(fbos[0]);i++)
+  if(fbos[i])g->DeleteFramebuffers(1,&fbos[i]);
+ s->hdr=s->presentTexture=s->material=s->normal=s->velocity=s->depth=0;
+ s->sampleColor=s->sampleDepth=s->sampleFbo=s->contactTexture=s->contactFbo=0;
+ s->fbo=s->presentFbo=0;
+ memset(s->temporalColor,0,sizeof(s->temporalColor));
+ memset(s->temporalMeta,0,sizeof(s->temporalMeta));
+ memset(s->temporalMaterial,0,sizeof(s->temporalMaterial));
+ memset(s->temporalFbo,0,sizeof(s->temporalFbo));
+}
+
+static int allocate_viewport_targets(GlState *s,int width,int height){
+ GlApi *g=&s->gl;
+ GLenum attachments[4]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
+                        GL_COLOR_ATTACHMENT2,GL_COLOR_ATTACHMENT3};
+ s->hdr=make_texture(g,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->presentTexture=make_texture(g,width,height,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE);
+ s->material=make_texture(g,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
+ s->normal=make_texture(g,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->velocity=make_texture(g,width,height,GL_RG16F,GL_RG,GL_FLOAT);
+ s->depth=make_texture(g,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+ if(!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth)
+  return 0;
+ g->GenFramebuffers(1,&s->fbo);
+ if(!s->fbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,s->material,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT2,GL_TEXTURE_2D,s->normal,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT3,GL_TEXTURE_2D,s->velocity,0);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
+ g->DrawBuffers(4,attachments);
+ if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return 0;
+ g->GenFramebuffers(1,&s->presentFbo);
+ if(!s->presentFbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->presentTexture,0);
+ g->DrawBuffers(1,attachments);
+ return g->CheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+}
+
+int dm1_modern_gl_resize(Dm1ModernGl *backend,int width,int height){
+ GlState *s;
+ GlState next={0};
+ if(!backend||!backend->state||width<1||height<1||
+    width>INT_MAX/2||height>INT_MAX/2)return 0;
+ s=(GlState *)backend->state;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(width==s->width&&height==s->height)return 1;
+ next.gl=s->gl;
+ if(!allocate_viewport_targets(&next,width,height)){
+  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+  release_viewport_targets(&next);
+  return 0;
+ }
+ s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+ release_viewport_targets(s);
+ s->hdr=next.hdr;s->presentTexture=next.presentTexture;s->material=next.material;
+ s->normal=next.normal;s->velocity=next.velocity;s->depth=next.depth;
+ s->fbo=next.fbo;s->presentFbo=next.presentFbo;
+ s->width=width;s->height=height;
+ s->supersample=0;s->rendered=0;s->contactApplied=0;s->contactCount=0;
+ s->temporalValid=0;s->temporalResolved=0;s->temporalIndex=0;
+ s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ return 1;
 }
 
 int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor){

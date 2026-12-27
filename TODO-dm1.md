@@ -7,10 +7,11 @@ with native inputs before claiming map9 or full campaign completion.
 
 ## Modern 3D presentation
 
-The live dungeon uses native 896 × 544 rendering on GPU and CPU. Source
+The base dungeon viewport uses 896 × 544 rendering on GPU and CPU. Large
+drawables can use higher GPU scene targets with adaptive scaling. Source
 ownership still limits ornament outlines and unregistered objects retain
-source artwork. Verify full live visual parity and frame time on the target
-GPU, and continue authoring individual non-weapon item and ornament geometry.
+source artwork. Verify full live visual parity and frame time on target
+GPUs, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
 Check the Oitu’s G656 strike during live combat and find an eligible

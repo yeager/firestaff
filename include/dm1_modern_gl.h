@@ -14,6 +14,10 @@ typedef struct Dm1ModernGl {
 /* Requires a current SDL OpenGL 3.3 core context. Kept separate from the
  * classic renderer and the optional CPU reference path. */
 int dm1_modern_gl_create(Dm1ModernGl *backend, int width, int height);
+/* Replace viewport-sized targets in the owner context. Material uploads and
+ * shaders survive the resize. Failure leaves the previous targets usable.
+ * Temporal history and supersampling targets are discarded on success. */
+int dm1_modern_gl_resize(Dm1ModernGl *backend, int width, int height);
 /* Factor 2 adds a 2x-per-axis geometry pass, resolving linear color only
  * within the base material owner. Factor 1 (default) restores single sampling.
  * Requires the owner context. Allocation failure leaves the base path usable. */

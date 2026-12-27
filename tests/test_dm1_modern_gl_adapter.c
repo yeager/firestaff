@@ -1,4 +1,5 @@
 #include "dm1_modern_gl_adapter.h"
+#include "dm1_modern_gl.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -306,6 +307,53 @@ int main(void){
             if(memcmp(ids[0],ids[1],sizeof(ids[0])) ||
                memcmp(rgba[0],rgba[1],sizeof(rgba[0])))return 51;
         }
+    }
+    /* A dynamic scale change must retain the adapter and reproduce a fresh
+     * target, including a temporal reset and subsequent presentation. */
+    {
+        static const int sizes[][2]={{448,272},{672,408},{896,544},{448,272}};
+        const size_t capacity=896u*544u*4u;
+        uint8_t *resized=malloc(capacity),*reference=malloc(capacity);
+        Dm1ModernGlAdapter fresh={0};
+        Dm1ModernFrame target={0};
+        Dm1ModernPostFx fx={0};
+        void *ownedState=adapter.state;
+        if(!resized||!reference)return 52;
+        {
+            Dm1ModernGl backend={0};
+            if(!dm1_modern_gl_create(&backend,224,136))return 56;
+            if(dm1_modern_gl_resize(&backend,0,136) ||
+               dm1_modern_gl_resize(&backend,224,0) ||
+               dm1_modern_gl_resize(&backend,2147483647,136))return 57;
+            if(!SDL_GL_MakeCurrent(NULL,NULL))return 58;
+            if(dm1_modern_gl_resize(&backend,448,272))return 59;
+            if(!SDL_GL_MakeCurrent(window,original) ||
+               !dm1_modern_gl_resize(&backend,448,272) ||
+               !dm1_modern_gl_resize(&backend,224,136))return 60;
+            dm1_modern_gl_destroy(&backend);
+        }
+        SDL_SetHint("FIRESTAFF_DM1_MODERN_SSAA","0");
+        dm1_modern_scene_init(&scene);
+        for(int x=3;x<9;x++)if(!dm1_modern_scene_set_cell(&scene,8,x,1,0))return 53;
+        camera=(Dm1ModernCamera){0};
+        camera.x=camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+        for(i=0;i<4;i++){
+            target.width=sizes[i][0];target.height=sizes[i][1];
+            size_t bytes=(size_t)target.width*target.height*4u;
+            if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,4,&target)||
+               adapter.state!=ownedState||
+               !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,resized,
+                   target.width*4,1.3f,&fx,0.8f,1)||
+               !dm1_modern_gl_adapter_render(&fresh,&scene,&camera,4,&target)||
+               !dm1_modern_gl_adapter_present(&fresh,&scene,&camera,reference,
+                   target.width*4,1.3f,&fx,0.8f,1)||
+               memcmp(resized,reference,bytes))return 54;
+            dm1_modern_gl_adapter_destroy(&fresh);
+            if(SDL_GL_GetCurrentContext()!=original||
+               SDL_GL_GetCurrentWindow()!=window)return 55;
+        }
+        SDL_ResetHint("FIRESTAFF_DM1_MODERN_SSAA");
+        free(resized);free(reference);
     }
     dm1_modern_gl_adapter_destroy(&adapter);
     if(SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 19;
