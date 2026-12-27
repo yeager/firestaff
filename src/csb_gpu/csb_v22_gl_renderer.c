@@ -323,10 +323,13 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     /* Wall source color is interpolated within its atlas rectangle.
      * The native coverage test above remains unfiltered. */
-    "if(i==2&&source_mask!=0&&planar_pass==0)source=source_linear_tint(albedo_atlas,uv,r);"
+    "if(i==2&&source_mask!=0)source=source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     "float layer=i<3?float(i):3.0;"
+    /* Rotate the seamless wall grain so it does not repeat the ceiling. */
+    "if(i==2){p=vec2(p.y,1.0-p.x)+vec2(0.31,0.17);"
+    "gx=vec2(gx.y,-gx.x);gy=vec2(gy.y,-gy.x);}"
     "vec3 stone=textureGrad(shared_color,vec3(p,layer),gx,gy).rgb;"
     "vec3 weights=vec3(0.2126,0.7152,0.0722);"
     "float source_luma=dot(source.rgb,weights);"
@@ -338,9 +341,17 @@ static const char scene_fragment_source[] =
      * linear luminance of the 16 F31 row-zero registers. Cap the gain so
      * bright registers retain the existing authored stone brightness. */
     "albedo=mix(stone,dot(stone,weights)*tint,palette_weight)"
-    "*min(1.0,source_luma/0.344);"
+    "*(i==2&&source_mask!=0?clamp(source_luma/0.32,0.3,1.2):"
+    "min(1.0,source_luma/0.344));"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
+    /* The original wall joints define the large-scale relief. The shared
+     * rock grain supplies fine detail without a second set of brick joints. */
+    "if(i==2&&source_mask!=0){vec3 grain=detail.rgb*2.0-1.0;"
+    "grain=vec3(-grain.y,grain.x,grain.z);"
+    "vec3 joint=source_linear_tint(detail_atlas,uv,r).rgb*2.0-1.0;"
+    "vec3 relief=normalize(vec3(grain.xy*0.25+joint.xy*1.25,max(grain.z,0.1)));"
+    "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
     "vec3 n0=normalize(world_normal);\n"
@@ -720,7 +731,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
             glTexParameterf(GL_TEXTURE_2D_ARRAY,
                             GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
         for (int layer = 0; layer < 4; ++layer) {
-            if (layer == 1 && ceiling) {
+            if ((layer == 1 || layer == 2) && ceiling) {
                 glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
                 glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer,
                     1024, 1024, 1, GL_RGBA, GL_UNSIGNED_BYTE,

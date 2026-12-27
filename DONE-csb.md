@@ -13402,3 +13402,17 @@ steps and two right turns. A side-by-side inspection shows the same wall and
 floor arrangement, with Modern interpreting the source materials. The tool
 changes the camera directly and does not advance gameplay or prove reachability.
 Dynamic palette reconstruction, HUD and unsupported scene content remain open.
+
+## CSB wall relief follows the source joints
+
+The shared wall material previously overlaid generic masonry joints on
+the F31 wall raster. The Modern wall now uses rotated seamless rock grain
+and the interpolated source wall's luminance and derived normal relief
+for its large-scale joints. Ceiling and wall grain use separate orientations.
+The source alpha and geometry remain unchanged.
+
+F31E/J Modern GL smoke and wall contact/decal tests passed. A 4x pose
+inspection at (9,10,south) was visually compared with the matching Tsugaru
+capture. The wall joints follow the source artwork more closely in this
+view. The material and relief are interpretations, and this single pose does
+not establish full scene parity or validate every wall surface.
