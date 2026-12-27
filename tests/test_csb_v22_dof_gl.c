@@ -11,8 +11,12 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
+    "uniform int post_test;uniform vec2 extent,velocity;\n"
 #include "../src/csb_gpu/csb_v22_dof_glsl.inc"
-    "void main(){float d=dof_distance(depth,projection_z);"
+#include "../src/csb_gpu/csb_v22_post_glsl.inc"
+    "void main(){if(post_test!=0){vec2 v=post_blur_velocity(velocity,extent);"
+    "color=vec4(v,post_dof_limit(extent.y),1.0);return;}"
+    "float d=dof_distance(depth,projection_z);"
     "float f=dof_distance(focus,projection_z);"
     "color=vec4(d,f,dof_radius(d,f,scale,strength),1.0); }\n";
 static const char vertex[] =
@@ -72,6 +76,31 @@ int main(void)
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto cleanup;
     glGenVertexArrays(1,&vao); glBindVertexArray(vao);
     glViewport(0,0,1,1); glUseProgram(program);
+    {
+        /* Equal vertical resolution gives equal pixel budgets on 16:9
+         * and 32:9. Diagonal clipping preserves the motion direction. */
+        static const float cases[][4] = {
+            {1920,1080,0.01f,0.01f}, {3840,2160,0.01f,0.01f},
+            {7680,2160,0.01f,0.01f}, {640,360,0.0001f,0.0002f}
+        };
+        glUniform1i(glGetUniformLocation(program,"post_test"),1);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            float w=cases[i][0],h=cases[i][1],x=cases[i][2],y=cases[i][3];
+            float length=hypotf(x*w,y*h),scale=fmaxf(1,h/1080);
+            float factor=fminf(1,8*scale/length),pixel[4]={0};
+            glUniform2f(glGetUniformLocation(program,"extent"),w,h);
+            glUniform2f(glGetUniformLocation(program,"velocity"),x,y);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || fabsf(pixel[0]-x*factor)>1e-6f ||
+                fabsf(pixel[1]-y*factor)>1e-6f ||
+                fabsf(pixel[2]-24*scale)>1e-5f) {
+                fprintf(stderr,"Post scale case %u failed\n",i);
+                goto cleanup;
+            }
+        }
+        glUniform1i(glGetUniformLocation(program,"post_test"),0);
+    }
     for (unsigned p=0;p<sizeof(planes)/sizeof(planes[0]);++p) {
         double n=planes[p][0], far=planes[p][1];
         float a=(float)((far+n)/(n-far)), b=(float)(2*far*n/(n-far));

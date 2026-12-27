@@ -1,3 +1,16 @@
+## CSB Modern post-processing scale
+
+The motion-blur cap now follows render height above 1080p and clips in
+pixel space without changing motion direction. The gather increases from
+four to at most eight taps as the streak grows. The DOF radius limit
+scales with height as well. Ultrawide width does not change either limit.
+
+The production GLSL helper passed GPU checks at 1080p, 2160p, 32:9 and
+a small target. F31E/J wide original-media GPU tests passed on AMD and
+software GL, including stationary and moving blur checks. A one-frame
+AMD benchmark rendered 3840x2160 and 7680x2160 successfully. This does
+not establish sustained performance or visual quality on physical displays.
+
 ## CSB F0266 adjacent projectile impacts
 
 F0266 handles one owned nonexplosive kinetic destination C14 against

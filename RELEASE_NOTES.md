@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern scales motion blur and depth-of-field limits with render height.
 - CSB resolves a bounded adjacent kinetic projectile impact during Chaos relocation.
 - CSB Modern uses a sculpted stone head and haft for the Stone Club.
 - CSB Modern retains a neutral stone appearance on the near side-facing door track.

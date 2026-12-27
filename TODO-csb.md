@@ -1,3 +1,8 @@
+## CSB Modern post-processing review
+
+Review large-aperture and fast-motion scenes on physical 4K and 32:9
+displays. Measure sustained frame times with the effects enabled.
+
 ## CSB F0266 projectile follow-up
 
 Verify natural timing and lethal outcomes. Mixed and multiple-projectile
