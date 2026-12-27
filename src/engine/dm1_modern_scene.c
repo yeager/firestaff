@@ -1278,7 +1278,7 @@ static float creature_contrast(const uint8_t *map,int size,float u,float v){
 /* Repeat staggered leaf tips around the G603 crown, with a bright fold
  * on one edge. The bark splits along the trunk. Keep the angular grain
  * periodic at the UV seam. Match the Modern GL fragment program. */
-static float screamer_detail(float u,float v,int bark,float *dx,float *dy,float *fleck){
+static float screamer_detail(float u,float v,int bark,float strike,float *dx,float *dy,float *fleck){
  if(bark){
   float angle=u*6.28318530718f;
   float ridge=angle*63.0f+1.9f*sinf(angle*9.0f+v*13.0f)+0.6f*sinf(angle*22.0f-v*24.0f);
@@ -1301,7 +1301,16 @@ static float screamer_detail(float u,float v,int bark,float *dx,float *dy,float 
  float offset=y-floorf(y)-0.34f;
  if(seed-floorf(seed)<0.31f)
   *fleck=fmaxf(0.0f,1.0f-8.0f*fold*fold-9.0f*offset*offset);
- return 0.57f*cosf(5.3f*tip-1.6f)+0.19f*sinf(13.0f*edge+tip);
+ /* The dark spots in the top 24 rows spread from 22 pixels in
+  * G603 to 83 in G604. Keep the same centers on the swaying cap. */
+ float row=14.0f*v+0.14f*sinf(31.0f*u);
+ float col=15.0f*u+0.47f*floorf(row)+0.19f*sinf(29.0f*v);
+ float a=col-floorf(col)-0.5f,b=row-floorf(row)-0.5f;
+ float radius=0.095f+0.092f*limit(strike,0.0f,1.0f);
+ float spot=limit(0.5f+74.0f*(radius*radius-a*a-b*b),0.0f,1.0f);
+ *fleck*=1.0f-spot;
+ float leaf=0.57f*cosf(5.3f*tip-1.6f)+0.19f*sinf(13.0f*edge+tip);
+ return leaf-spot*(leaf+0.99f);
 }
 
 /* G635–638. Leave the existing palette gradients under the fine skin
@@ -1729,7 +1738,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       variation=trolin_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(tree)
       variation=screamer_detail(u*0.125f,v*0.125f,
-                            mesh->vertices[mesh->indices[i]].material==0,&dx,&dy,&fleck);
+                            mesh->vertices[mesh->indices[i]].material==0,p->creatureAttack,&dx,&dy,&fleck);
      else
       variation=creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,
                                   u*1.5f,v*1.5f)-1.0f;

@@ -58,6 +58,13 @@ pattern attached as the roots turn. The projection stretches
 over some edges of the crown. The radial layout and motion between
 poses are inferred because PC34 supplies only the two views.
 
+The first 24 rows of G603 contain 22 black pixels. G604 expands
+the same clusters to 83 pixels. At close range the renderer darkens
+spots in the crown's existing UV coordinates and suppresses cyan
+highlights inside them. Their radius nearly doubles on attack and
+their placement on the curved cap is inferred. The bark and collar
+use separate materials.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)

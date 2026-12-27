@@ -588,6 +588,16 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* The upper 24 rows in G603/G604 contain 22 and 83 black pixels.
+ * Compare only the crown above the yellow stalks in the D1 fixture. */
+static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
+{
+    unsigned count=0;
+    for (int i=0; i<W*113; ++i)
+        if (ids[i]==6 && pixels[3*i+1]<0.012f) ++count;
+    return count;
+}
+
 /* Sample each orbit separately. The G622 strike lowers the skull
  * and tips the right socket down relative to the left one. */
 static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike)
@@ -764,6 +774,10 @@ int main(void)
 #endif
     }
     Dm1ModernSpecularEnvironment specular = {0};
+    unsigned idleSpots=0;
+#ifdef DM1_CREATURE_RENDER_GL
+    unsigned idleGpuSpots=0;
+#endif
     const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
@@ -854,6 +868,18 @@ int main(void)
             if (span < 230 || span > 340) return 1;
         }
         /* G626 opens the jaw and exposes the broad red tongue. */
+        if (type == 6 && view == 0) {
+            idleSpots=screamer_spots(hdr,material);
+#ifdef DM1_CREATURE_RENDER_GL
+            idleGpuSpots=screamer_spots(gpuHdr,gpuMaterial);
+#endif
+        }
+        if (type == 6 && view == 3) {
+            if (!idleSpots || screamer_spots(hdr,material)<2*idleSpots) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!idleGpuSpots || screamer_spots(gpuHdr,gpuMaterial)<2*idleGpuSpots) return 1;
+#endif
+        }
         if (type == 12 && (view == 0 || view == 3)) {
             if (!skeleton_sockets(hdr,material,view == 3)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL

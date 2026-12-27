@@ -177,6 +177,14 @@ G619 and G622. CPU and OpenGL changed 176 and 160 pixels respectively
 around the eye and nose openings. Both retained the 1,490 and 1,558
 source pixels. Three rear views stayed byte-identical in fixed light.
 
+## Modern Screamer crown spots
+
+Verified the G603 and G604 crown against PC34 and the 2,987-point Bob
+mesh. A controlled map 1 view of group `0x1004` from (31,10) north
+used the attack cue and active aspect for G604. CPU and OpenGL kept
+the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
+idle views with normal room lighting also kept their source masks.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
