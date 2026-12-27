@@ -1,3 +1,10 @@
+## CSB Modern post scale with dynamic resolution
+
+Post-processing now measures blur and DOF in display pixels even when the
+scene renders at a lower resolution. F31E/J GPU tests compare stationary
+and moving frames at both native and 70 percent scene scale. They passed
+on the default and software GL paths. Physical display review remains open.
+
 ## CSB F0266 occupied destination cells
 
 F0266 now selects the source creature ordinal from the actual occupied

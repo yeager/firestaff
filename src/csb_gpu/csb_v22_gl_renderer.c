@@ -648,7 +648,7 @@ static const char display_fragment_source[] =
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
     "uniform float dof_strength,dof_focus_depth;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
-    "uniform vec2 jitter_delta_uv;\n"
+    "uniform vec2 jitter_delta_uv,display_extent;\n"
 #include "csb_v22_dof_glsl.inc"
 #include "csb_v22_post_glsl.inc"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
@@ -656,8 +656,8 @@ static const char display_fragment_source[] =
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"
-    "vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
-    "vec2 extent=vec2(textureSize(hdr_scene,0));"
+    "vec2 px=1.0/display_extent;"
+    "vec2 extent=display_extent;"
     "vec2 velocity=post_blur_velocity((-motion.xy-jitter_delta_uv)*"
     "motion_blur_strength,extent);"
     "if(length(velocity/px)>0.75){"
@@ -677,13 +677,13 @@ static const char display_fragment_source[] =
     "float depth=texture(scene_depth,sample_uv).r;"
     "float distance_to_eye=dof_distance(depth,dof_projection_z);"
     "float focus=dof_distance(dof_focus_depth,dof_projection_z);"
-    "float radius=min(post_dof_limit(float(textureSize(hdr_scene,0).y)),"
+    "float radius=min(post_dof_limit(display_extent.y),"
     "dof_radius(distance_to_eye,focus,"
     "dof_pixels_per_unit,dof_strength));"
     /* Stable subpixel radii avoid ambiguous nearest-depth taps at
      * texel boundaries across GL contexts. */
     "radius=floor(radius*16.0+0.5)/16.0;"
-    "if(radius>0.75){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
+    "if(radius>0.75){vec2 px=1.0/display_extent;"
     "vec2 taps[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),"
     "vec2(0.5,0.5),vec2(-0.5,0.5),vec2(0.5,-0.5),vec2(-0.5,-0.5));"
     "vec3 sum=radiance*2.0;float weight=2.0;"
@@ -3181,6 +3181,8 @@ static int draw_internal(
         glGenerateMipmap(GL_TEXTURE_2D);
     }
     glUseProgram(state->display_program);
+    glUniform2f(glGetUniformLocation(state->display_program, "display_extent"),
+                (float)state->width, (float)state->height);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->temporal_aa
         ? state->temporal_color[temporal_index] : state->hdr_color);
@@ -3210,7 +3212,7 @@ static int draw_internal(
                     view_projection[10], view_projection[14],
                     view_projection[11], view_projection[15]);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_pixels_per_unit"),
-                    0.5f * state->scene_height * fabsf(view_projection[5]) /
+                    0.5f * state->height * fabsf(view_projection[5]) /
                     fmaxf(fabsf(view_projection[11]), 1e-6f));
     }
     glUniform1f(glGetUniformLocation(state->display_program,

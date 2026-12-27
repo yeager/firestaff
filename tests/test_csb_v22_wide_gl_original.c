@@ -216,26 +216,32 @@ static int check_temporal_precision(const CSB_V22_WideDrawPacket *packet,
         !csb_v22_gl_renderer_set_temporal_aa(&renderer,1)) goto done;
     memcpy(moved,p,sizeof(moved));
     moved[12]+=p[0]*0.08f;
-    for (int move=0;move<2;++move) {
-        if (!csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
-            !csb_v22_gl_renderer_set_motion_blur(&renderer,0) ||
-            !csb_v22_gl_renderer_draw_wide(&renderer,packet,p,result,size,W*4) ||
-            !csb_v22_gl_renderer_draw_wide(&renderer,packet,move ? moved : p,
-                                            reference,size,W*4) ||
-            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
-            !csb_v22_gl_renderer_set_motion_blur(&renderer,1) ||
-            !csb_v22_gl_renderer_draw_wide(&renderer,packet,p,result,size,W*4) ||
-            !csb_v22_gl_renderer_draw_wide(&renderer,packet,move ? moved : p,
-                                            result,size,W*4)) goto done;
-        size_t changed=0;
-        for (size_t i=0;i<size;i+=4) if (memcmp(reference+i,result+i,3)) ++changed;
-        if (!move && changed) {
-            fprintf(stderr,"Static 4K-width blur changed %zu pixels\n",changed);
+    for (int scale=0;scale<2;++scale) {
+        if (!csb_v22_gl_renderer_set_scene_scale(&renderer,scale ? 0.7f : 1.0f))
             goto done;
+        for (int move=0;move<2;++move) {
+            if (!csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+                !csb_v22_gl_renderer_set_motion_blur(&renderer,0) ||
+                !csb_v22_gl_renderer_draw_wide(&renderer,packet,p,result,size,W*4) ||
+                !csb_v22_gl_renderer_draw_wide(&renderer,packet,move ? moved : p,
+                                                reference,size,W*4) ||
+                !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+                !csb_v22_gl_renderer_set_motion_blur(&renderer,1) ||
+                !csb_v22_gl_renderer_draw_wide(&renderer,packet,p,result,size,W*4) ||
+                !csb_v22_gl_renderer_draw_wide(&renderer,packet,move ? moved : p,
+                                                result,size,W*4)) goto done;
+            size_t changed=0;
+            for (size_t i=0;i<size;i+=4) if (memcmp(reference+i,result+i,3)) ++changed;
+            if (!move && changed) {
+                fprintf(stderr,"Static 4K-width blur changed %zu pixels\n",changed);
+                goto done;
+            }
+            if (move) {
+                moving=changed;
+            if (moving<20) goto done;
+            }
         }
-        if (move) moving=changed;
     }
-    if (moving<20) goto done;
     printf("F31 temporal precision: stationary unchanged, moving blur %zu pixels\n",moving);
     ok=1;
 done:
