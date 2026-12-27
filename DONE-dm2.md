@@ -1,3 +1,16 @@
+## DOS event interpreter character-sheet options
+
+SKWINDOS/dm2bya.cpp:6968-6990 assigns opcode 13 to an option-bit
+update and selected-hero refresh, opcode 14 to the guide, and opcodes
+15/16 to three dialogue parameters. Opcodes 2 and 3 set flags without
+consuming operands. Queue, UI, image, squad, hand, spell and command
+opcodes 4–12 now use their source operand sizes and callbacks. The
+compatibility interpreter now
+consumes their source-sized operands and dispatches the corresponding
+callbacks. The focused input test checks chained operations and the
+no-selected-hero case. Live event-script ownership and matched DOS
+character-sheet presentation remain open.
+
 ## Experimental DM2 world door leaves
 
 The scene adapter now derives provisional unit-cell leaves for horizontal

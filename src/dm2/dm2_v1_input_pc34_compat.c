@@ -209,84 +209,78 @@ void dm2_v1_exec_event(
             break;
         }
         case 1:
-            if (cb->set_event_unk02) cb->set_event_unk02(ctx);
+            if (cb->schedule_event_step) cb->schedule_event_step(ctx);
             break;
-        case 2: {
-            int16_t val = (int16_t)(p[0] | (p[1] << 8));
-            p += 2;
-            if (cb->set_v1e0478) cb->set_v1e0478(ctx, val);
+        case 2:
+            /* SKWINDOS/dm2bya.cpp:6843-6849 sets flags without
+             * consuming operands. The following byte may be an opcode. */
+            if (cb->set_v1e0478) cb->set_v1e0478(ctx);
             break;
-        }
-        case 3: {
-            int16_t val = (int16_t)(p[0] | (p[1] << 8));
-            p += 2;
-            if (cb->set_v1e048c) cb->set_v1e048c(ctx, val);
+        case 3:
+            if (cb->set_v1e048c) cb->set_v1e048c(ctx);
             break;
-        }
-        case 4: {
-            uint8_t val = *p++;
-            if (cb->push_event_state) cb->push_event_state(ctx, val);
+        case 4:
+        case 6:
+            /* SKWINDOS/dm2bya.cpp:6850-6879 rotates the click queue.
+             * A full queue yields with this opcode pending. */
+            if (cb->rotate_click_event &&
+                !cb->rotate_click_event(ctx, opcode == 6)) return;
             break;
-        }
-        case 5: {
-            int16_t val = (int16_t)(p[0] | (p[1] << 8));
-            p += 2;
-            if (cb->handle_ui_event) cb->handle_ui_event(ctx, val, 0, 0);
+        case 5:
+            if (cb->handle_current_ui_event &&
+                !cb->handle_current_ui_event(ctx)) return;
             break;
-        }
-        case 6: {
-            uint8_t a = *p++;
-            uint8_t b = *p++;
-            uint8_t c = *p++;
-            int16_t x = (int16_t)(p[0] | (p[1] << 8));
-            p += 2;
-            int16_t y = (int16_t)(p[0] | (p[1] << 8));
-            p += 2;
-            if (cb->draw_gdat_image)
-                cb->draw_gdat_image(ctx, a, b, c, x, y);
-            break;
-        }
         case 7: {
-            uint8_t val = *p++;
-            if (cb->draw_squad_icon) cb->draw_squad_icon(ctx, val);
+            uint8_t category = *p++, entry = *p++, field = *p++;
+            uint8_t alpha = *p++;
+            if (cb->draw_gdat_image)
+                cb->draw_gdat_image(ctx, category, entry, field, alpha);
             break;
         }
         case 8: {
-            int16_t param = (int16_t)(p[0] | (p[1] << 8));
-            p += 2;
-            if (cb->resolve_hero) cb->resolve_hero(ctx, param);
+            uint8_t position = *p++;
+            int hero = cb->resolve_hero ? cb->resolve_hero(ctx, position) : -1;
+            if (hero >= 0 && hero < 4 && cb->draw_squad_icon)
+                cb->draw_squad_icon(ctx, (uint8_t)hero);
             break;
         }
         case 9: {
-            uint8_t val = *p++;
-            if (cb->draw_rune) cb->draw_rune(ctx, val);
+            uint8_t mask = *p++;
+            if (cb->draw_hand_action_icons) cb->draw_hand_action_icons(ctx, mask);
             break;
         }
         case 10:
+            if (cb->draw_command_text) cb->draw_command_text(ctx);
+            break;
+        case 11:
             if (cb->draw_spell) cb->draw_spell(ctx);
             break;
-        case 11: {
-            uint8_t val = *p++;
-            if (cb->draw_command_slot) cb->draw_command_slot(ctx, val);
-            break;
-        }
         case 12: {
-            uint8_t val = *p++;
-            if (cb->refresh_stat) cb->refresh_stat(ctx, val);
+            uint8_t slot = *p++;
+            if (cb->draw_command_slot) cb->draw_command_slot(ctx, slot);
             break;
         }
-        case 13:
-            if (cb->draw_guide) cb->draw_guide(ctx);
+        case 13: {
+            /* SKWINDOS/dm2bya.cpp:6968-6975 reads one byte and
+             * refreshes v1e0976-1 only when a source hero is selected. */
+            uint8_t mask = *p++;
+            int hero = cb->add_charsheet_option_bits
+                ? cb->add_charsheet_option_bits(ctx, mask) : -1;
+            if (hero >= 0 && hero < 4 && cb->refresh_stat)
+                cb->refresh_stat(ctx, (uint8_t)hero);
             break;
+        }
         case 14: {
-            uint8_t val = *p++;
-            if (cb->gameload_dialogue) cb->gameload_dialogue(ctx, val);
+            uint8_t guide = *p++;
+            if (cb->draw_guide) cb->draw_guide(ctx, guide);
             break;
         }
         case 15:
-        case 16:
-            /* no-op, consume no extra bytes */
+        case 16: {
+            uint8_t a = *p++, b = *p++, c = *p++;
+            if (cb->gameload_dialogue) cb->gameload_dialogue(ctx, a, b, c);
             break;
+        }
         }
 
         if (!cont) break;

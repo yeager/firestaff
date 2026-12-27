@@ -67,21 +67,27 @@ typedef struct {
 
 typedef struct {
     void (*set_delay)(void *ctx, uint8_t delay);
-    void (*set_event_unk02)(void *ctx);
-    void (*set_v1e0478)(void *ctx, int16_t val);
-    void (*set_v1e048c)(void *ctx, int16_t val);
-    void (*push_event_state)(void *ctx, uint8_t state);
-    void (*handle_ui_event)(void *ctx, int16_t idx, int16_t x, int16_t y);
-    void (*draw_gdat_image)(void *ctx, uint8_t a, uint8_t b, uint8_t c,
-                            int16_t x, int16_t y);
-    void (*draw_squad_icon)(void *ctx, uint8_t icon);
-    int16_t (*resolve_hero)(void *ctx, int16_t param);
-    void (*draw_rune)(void *ctx, uint8_t rune);
+    void (*schedule_event_step)(void *ctx);
+    void (*set_v1e0478)(void *ctx);
+    void (*set_v1e048c)(void *ctx);
+    /* Return zero when the source queue is full and execution must yield. */
+    int (*rotate_click_event)(void *ctx, int redraw);
+    /* Return zero when the current UI event must be retried. */
+    int (*handle_current_ui_event)(void *ctx);
+    void (*draw_gdat_image)(void *ctx, uint8_t category, uint8_t entry,
+                            uint8_t field, uint8_t alpha);
+    void (*draw_squad_icon)(void *ctx, uint8_t hero);
+    int (*resolve_hero)(void *ctx, uint8_t relative_position);
+    void (*draw_hand_action_icons)(void *ctx, uint8_t mask);
+    void (*draw_command_text)(void *ctx);
     void (*draw_spell)(void *ctx);
     void (*draw_command_slot)(void *ctx, uint8_t slot);
+    /* Return the active source hero index, or -1 when no hero owns the
+     * option update. The callback ORs the mask into source state. */
+    int (*add_charsheet_option_bits)(void *ctx, uint8_t mask);
     void (*refresh_stat)(void *ctx, uint8_t stat);
-    void (*draw_guide)(void *ctx);
-    void (*gameload_dialogue)(void *ctx, uint8_t param);
+    void (*draw_guide)(void *ctx, uint8_t guide);
+    void (*gameload_dialogue)(void *ctx, uint8_t a, uint8_t b, uint8_t c);
 } DM2_V1_ExecEventCallbacks;
 
 /* ── input_check ─────────────────────────────────────────────────── */

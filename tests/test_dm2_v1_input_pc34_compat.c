@@ -276,6 +276,153 @@ static void test_exec_event_set_delay(void)
     printf("  PASS: exec_event_set_delay\n");
 }
 
+typedef struct {
+    int hero;
+    unsigned mask, refreshed, guide, dialog, flags;
+} EventOptions;
+
+static void cb_event_flag_a(void *ctx)
+{
+    ((EventOptions *)ctx)->flags |= 1u;
+}
+
+static void cb_event_flag_b(void *ctx)
+{
+    ((EventOptions *)ctx)->flags |= 2u;
+}
+
+static int cb_add_option_bits(void *ctx, uint8_t mask)
+{
+    EventOptions *state = ctx;
+    if (state->hero >= 0) state->mask |= mask;
+    return state->hero;
+}
+
+static void cb_option_refresh(void *ctx, uint8_t hero)
+{
+    EventOptions *state = ctx;
+    state->refreshed = (unsigned)hero + 1u;
+}
+
+static void cb_option_guide(void *ctx, uint8_t guide)
+{
+    EventOptions *state = ctx;
+    state->guide = guide;
+}
+
+static void cb_option_dialog(void *ctx, uint8_t a, uint8_t b, uint8_t c)
+{
+    EventOptions *state = ctx;
+    state->dialog = (unsigned)a * 100u + (unsigned)b * 10u + c;
+}
+
+static void test_exec_event_charsheet_options(void)
+{
+    DM2_V1_ExecEventCallbacks cb;
+    EventOptions state = {2, 1, 0, 0, 0, 0};
+    /* Continue through option mask, guide and dialog operands. */
+    const int8_t code[] = {0x42, 0x43, 0x4d, 0x08, 0x4e, 0x07, 0x0f, 1, 2, 3};
+    memset(&cb, 0, sizeof(cb));
+    cb.set_v1e0478 = cb_event_flag_a;
+    cb.set_v1e048c = cb_event_flag_b;
+    cb.add_charsheet_option_bits = cb_add_option_bits;
+    cb.refresh_stat = cb_option_refresh;
+    cb.draw_guide = cb_option_guide;
+    cb.gameload_dialogue = cb_option_dialog;
+    dm2_v1_exec_event(&cb, &state, code);
+    assert(state.mask == 9 && state.refreshed == 3 && state.flags == 3);
+    assert(state.guide == 7 && state.dialog == 123);
+    state.hero = -1;
+    state.mask = state.refreshed = 0;
+    dm2_v1_exec_event(&cb, &state, code);
+    assert(state.mask == 0 && state.refreshed == 0);
+    printf("  PASS: exec_event_charsheet_options\n");
+}
+
+typedef struct {
+    unsigned calls, rotations;
+    int blocked;
+} EventSequence;
+
+static void sequence_step(void *ctx)
+{
+    ((EventSequence *)ctx)->calls++;
+}
+
+static int sequence_rotate(void *ctx, int redraw)
+{
+    EventSequence *state = ctx;
+    assert(redraw == (state->rotations == 1u));
+    state->rotations++;
+    return !state->blocked;
+}
+
+static int sequence_ui(void *ctx)
+{
+    EventSequence *state = ctx;
+    state->calls++;
+    return !state->blocked;
+}
+
+static void sequence_image(void *ctx, uint8_t category, uint8_t entry,
+                           uint8_t field, uint8_t alpha)
+{
+    assert(category == 1 && entry == 2 && field == 3 && alpha == 4);
+    sequence_step(ctx);
+}
+
+static int sequence_hero(void *ctx, uint8_t position)
+{
+    (void)ctx;
+    assert(position == 2);
+    return 3;
+}
+
+static void sequence_squad(void *ctx, uint8_t hero)
+{
+    assert(hero == 3);
+    sequence_step(ctx);
+}
+
+static void sequence_hand(void *ctx, uint8_t mask)
+{
+    assert(mask == 8);
+    sequence_step(ctx);
+}
+
+static void sequence_slot(void *ctx, uint8_t slot)
+{
+    assert(slot == 5);
+    sequence_step(ctx);
+}
+
+static void test_exec_event_source_sequence(void)
+{
+    DM2_V1_ExecEventCallbacks cb;
+    EventSequence state = {0, 0, 0};
+    const int8_t code[] = {
+        0x41, 0x44, 0x46, 0x45, 0x47, 1, 2, 3, 4,
+        0x48, 2, 0x49, 8, 0x4a, 0x4b, 0x0c, 5
+    };
+    memset(&cb, 0, sizeof(cb));
+    cb.schedule_event_step = sequence_step;
+    cb.rotate_click_event = sequence_rotate;
+    cb.handle_current_ui_event = sequence_ui;
+    cb.draw_gdat_image = sequence_image;
+    cb.resolve_hero = sequence_hero;
+    cb.draw_squad_icon = sequence_squad;
+    cb.draw_hand_action_icons = sequence_hand;
+    cb.draw_command_text = sequence_step;
+    cb.draw_spell = sequence_step;
+    cb.draw_command_slot = sequence_slot;
+    dm2_v1_exec_event(&cb, &state, code);
+    assert(state.rotations == 2 && state.calls == 8);
+    state = (EventSequence){0, 0, 1};
+    dm2_v1_exec_event(&cb, &state, code);
+    assert(state.rotations == 1 && state.calls == 1);
+    printf("  PASS: exec_event_source_sequence\n");
+}
+
 static void test_exec_event_null_safety(void)
 {
     DM2_V1_ExecEventCallbacks cb;
@@ -385,12 +532,14 @@ int main(void)
     test_handle_ui_event_unknown();
     test_exec_event_terminate();
     test_exec_event_set_delay();
+    test_exec_event_charsheet_options();
+    test_exec_event_source_sequence();
     test_exec_event_null_safety();
     test_1031_03f2_basic();
     test_handle_ui_event_spell();
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 14 tests passed.\n");
+    printf("All 16 tests passed.\n");
     return 0;
 }
