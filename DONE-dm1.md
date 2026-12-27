@@ -11982,3 +11982,10 @@ selection. Focused CPU/OpenGL tests cover the geometry and source binding.
 PC34 leather jerkin subtype 16 uses the shared Bob-authored CSB jerkin.
 The G522 floor graphic also serves other garments, so their identities retain
 the source presentation. Focused CPU/OpenGL and source checks cover the jerkin.
+
+## Modern plate cuirass
+
+PC34 torso plate and the Lyte and Darc variants share G519 and the Bob-authored
+CSB cuirass. Their distinct inventory icons select separate steel finishes.
+The indexed mesh welds identical corners within the runtime vertex limit.
+Focused source and CPU/OpenGL tests cover the three variants.
