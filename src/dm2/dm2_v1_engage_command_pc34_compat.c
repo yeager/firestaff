@@ -182,18 +182,20 @@ int dm2_v1_engage_command(
         }
         break;
 
-    case 4: /* CONFUSE_CREATURE — skengage.cpp:315-328 */
-        if (request->confuse_cb) {
-            int16_t power = request->cmd.delay;
+    case 4: /* CONFUSE_CREATURE — SKULLWIN/c_engage.cpp:315-328 */
+        if (request->confuse_cb && request->confuse_cb->get_record_address &&
+            request->confuse_cb->get_creature_type &&
+            request->confuse_cb->query_ai_spec_resistance &&
+            request->confuse_cb->rand16 &&
+            request->confuse_cb->attack_creature) {
+            int16_t power = (int16_t)(request->cmd.delay +
+                                      request->confuse_skill_level);
             int conf_r = dm2_v1_confuse_creature_simple(
-                power, request->party_x, request->party_y,
-                request->confuse_damage,
+                power, request->party_x, request->party_y, 0,
                 request->confuse_cb, request->confuse_ctx);
-            receipt->creature_confused = 1;
-            if (conf_r == 0)
-                receipt->skill_exp_gained >>= 2;
+            receipt->creature_confused = conf_r != 0;
+            receipt->success = conf_r != 0;
         } else {
-            receipt->creature_confused = 1;
             receipt->fail_closed = 1;
         }
         break;
@@ -510,8 +512,12 @@ int dm2_v1_engage_command(
      * they must not acquire gameplay side effects here. */
     if (!receipt->fail_closed && !request->cmd_flag_8000) {
         receipt->stamina_cost = request->cmd.power_random;
-        if (!receipt->healed_self)
+        if (!receipt->healed_self) {
             receipt->skill_exp_gained = request->cmd.skill_exp;
+            /* CONFUSE_CREATURE quarters field 9 on an ordinary miss. */
+            if (action_case == 4 && !receipt->creature_confused)
+                receipt->skill_exp_gained >>= 2;
+        }
     }
 
     return receipt->success ? 1 : 0;

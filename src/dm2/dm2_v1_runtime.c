@@ -10764,6 +10764,15 @@ static int dm2_runtime_think_body(
     return 0;
 }
 
+/* CAII attack and think routes share the GDAT-backed source providers.
+ * Hand commands can run before the first creature think timer. */
+static void dm2_runtime_bind_caii_source_providers(void)
+{
+    dm2_v1_caii_set_ai_spec_flags_fn(dm2_v1_creature_ai_spec_flags);
+    dm2_v1_caii_set_ai_base_hp_fn(dm2_v1_creature_ai_base_hp);
+    dm2_v1_caii_set_gdat_word1_fn(dm2_v1_creature_gdat_word1);
+}
+
 static void dm2_runtime_ensure_think_binding(DM2_V1_RuntimeState *rt) {
     const DM2_V1_DungeonData *dungeon;
 
@@ -10783,15 +10792,7 @@ static void dm2_runtime_ensure_think_binding(DM2_V1_RuntimeState *rt) {
     }
     dm2_v1_think_creature_binding_init(&rt->think_binding,
                                        &rt->record_pools, dungeon);
-    /* The CAII module's AI-spec gates (0fcb record-delete flag,
-     * ATTACK_CREATURE vl_18 gate) resolve through the proven GDAT
-     * extended-mode provider owned by the creature module. */
-    dm2_v1_caii_set_ai_spec_flags_fn(dm2_v1_creature_ai_spec_flags);
-    /* ATTACK_CREATURE's aggro BaseHP probe (c_creature.cpp:420-423) and
-     * the table1d607e GDAT word@1 index (c_creature.cpp:441 + 612,
-     * c_record.cpp:1387) get the same proven provenance. */
-    dm2_v1_caii_set_ai_base_hp_fn(dm2_v1_creature_ai_base_hp);
-    dm2_v1_caii_set_gdat_word1_fn(dm2_v1_creature_gdat_word1);
+    dm2_runtime_bind_caii_source_providers();
     /* Binding creature callbacks must preserve the session RNG supplied by
      * GAME_LOAD; this function also runs after changing maps. */
     rt->think_binding.think_body = dm2_runtime_think_body;
@@ -35440,6 +35441,64 @@ static int dm2_runtime_minion_missile(void *user, int *out_created,
     }
 }
 
+typedef struct {
+    DM2_V1_RuntimeState *runtime;
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_AIDefinition *ai;
+    int map, target_x, target_y, party_x, party_y;
+    int failed;
+} DM2_RuntimeConfuseContext;
+
+static uint8_t *dm2_runtime_confuse_record(void *context, uint16_t handle)
+{
+    DM2_RuntimeConfuseContext *ctx = context;
+    if (!ctx || !ctx->runtime ||
+        dm2_v1_record_handle_pool((int16_t)handle) != 4) return NULL;
+    return dm2_v1_record_pool_address_mut(&ctx->runtime->record_pools,
+                                          (int16_t)handle);
+}
+
+static uint8_t dm2_runtime_confuse_type(void *context, uint16_t handle)
+{
+    uint8_t *record = dm2_runtime_confuse_record(context, handle);
+    return record ? record[4] : UINT8_MAX;
+}
+
+static uint16_t dm2_runtime_confuse_resistance(void *context, uint8_t type)
+{
+    DM2_RuntimeConfuseContext *ctx = context;
+    (void)type;
+    return ctx && ctx->ai ? ctx->ai->w22 : UINT16_MAX;
+}
+
+static int16_t dm2_runtime_confuse_rand(void *context, int16_t max)
+{
+    DM2_RuntimeConfuseContext *ctx = context;
+    if (!ctx || !ctx->runtime) return 0;
+    return (int16_t)dm2_v1_drops_rand16(&ctx->runtime->session_rng,
+                                        (uint16_t)max);
+}
+
+static void dm2_runtime_confuse_attack(void *context, uint16_t handle,
+    int16_t x, int16_t y, int16_t attack_type, int16_t sound, int32_t damage)
+{
+    DM2_RuntimeConfuseContext *ctx = context;
+    DM2_V1_CaiiAttackReceipt receipt = {0};
+    (void)x;
+    (void)y;
+    if (!ctx || !ctx->runtime) return;
+    if (!dm2_v1_caii_attack_creature(&ctx->runtime->record_pools,
+            ctx->dungeon, &ctx->runtime->caii, &ctx->runtime->timer_queue,
+            &ctx->runtime->session_rng, ctx->map,
+            (unsigned long)ctx->runtime->tick_count, (int16_t)handle,
+            ctx->target_x, ctx->target_y, ctx->party_x, ctx->party_y,
+            (uint16_t)attack_type, sound, damage, &receipt) &&
+        !receipt.denied_static_no_slot && !receipt.ai_turn_guard_denied &&
+        !receipt.dying_mode && !receipt.below_threshold) {
+        ctx->failed = 1;
+    }
+}
+
 int dm2_v1_runtime_engage_command(
     const DM2_V1_EngageCommandRequest *request,
     DM2_V1_EngageCommandReceipt *receipt)
@@ -35449,6 +35508,8 @@ int dm2_v1_runtime_engage_command(
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_RuntimeSpellLightContext light_ctx;
     DM2_V1_ProceedLightCallbacks light_callbacks;
+    DM2_RuntimeConfuseContext confuse_ctx = {0};
+    DM2_V1_ConfuseCreatureSimpleCallbacks confuse_cb = {0};
     DM2_V1_SourceTimerQueue timer_queue_before;
     int16_t light_before;
     int bind_light;
@@ -35460,6 +35521,68 @@ int dm2_v1_runtime_engage_command(
         return 0;
     }
     patched = *request;
+    if (patched.cmd.action_id == 5) {
+        static const int dx[4] = {0, 1, 0, -1};
+        static const int dy[4] = {-1, 0, 1, 0};
+        DM2_RuntimeHandActivationQuery query = {0};
+        DM2_V1_GameState *game;
+        DM2_V1_Hero *hero;
+        int direction;
+        int16_t target;
+        if (!rt->source_party_valid || request->hero_index < 0 ||
+            request->hero_index >= rt->source_party.heros_in_party ||
+            request->hero_index >= DM2_MAX_HEROES || !rt->boot ||
+            !rt->boot->dm2_state || !rt->boot->dungeon_data ||
+            !rt->record_pools_valid || !rt->caii_ready || !rt->caii.valid) {
+            memset(receipt, 0, sizeof(*receipt));
+            receipt->fail_closed = 1;
+            return 0;
+        }
+        dm2_runtime_bind_caii_source_providers();
+        game = (DM2_V1_GameState *)rt->boot->dm2_state;
+        hero = &rt->source_party.hero[request->hero_index];
+        direction = hero->absdir & 3;
+        confuse_ctx.runtime = rt;
+        confuse_ctx.dungeon = rt->boot->dungeon_data;
+        confuse_ctx.map = game->current_level;
+        confuse_ctx.party_x = game->party_x;
+        confuse_ctx.party_y = game->party_y;
+        confuse_ctx.target_x = game->party_x + dx[direction];
+        confuse_ctx.target_y = game->party_y + dy[direction];
+        target = dm2_v1_get_creature_at(&rt->record_pools, confuse_ctx.dungeon,
+            confuse_ctx.map, confuse_ctx.target_x, confuse_ctx.target_y);
+        if (target != -1) {
+            uint8_t *record = dm2_runtime_confuse_record(&confuse_ctx,
+                                                       (uint16_t)target);
+            const DM2_V1_GameLoadWorldOwner *world =
+                (const DM2_V1_GameLoadWorldOwner *)rt->boot->game_load_world_owner;
+            const DM2_V1_SksaveGameLoadOwner *save =
+                (const DM2_V1_SksaveGameLoadOwner *)rt->boot->sksave_game_load_source;
+            const DM2_V1_CaiiSourceOwner *source =
+                world && world->caii_source.valid ? &world->caii_source :
+                save && save->caii_source.valid ? &save->caii_source : NULL;
+            if (!record || !source ||
+                !dm2_v1_caii_source_owner_ai_spec_def(source, record[4],
+                                                     &confuse_ctx.ai) ||
+                !confuse_ctx.ai) {
+                memset(receipt, 0, sizeof(*receipt));
+                receipt->fail_closed = 1;
+                return 0;
+            }
+        }
+        query.rt = rt;
+        query.hero_index = request->hero_index;
+        patched.confuse_skill_level = dm2_runtime_hand_skill_level(
+            &query, (int16_t)request->hero_index, 14, 1);
+        confuse_cb.confuser_record = (uint16_t)target;
+        confuse_cb.get_record_address = dm2_runtime_confuse_record;
+        confuse_cb.get_creature_type = dm2_runtime_confuse_type;
+        confuse_cb.query_ai_spec_resistance = dm2_runtime_confuse_resistance;
+        confuse_cb.rand16 = dm2_runtime_confuse_rand;
+        confuse_cb.attack_creature = dm2_runtime_confuse_attack;
+        patched.confuse_cb = &confuse_cb;
+        patched.confuse_ctx = &confuse_ctx;
+    }
     if (patched.cmd.action_id == 36) {
         DM2_RuntimeHandActivationQuery query;
         if (!rt->source_party_valid || request->hero_index < 0 ||
@@ -35503,9 +35626,15 @@ int dm2_v1_runtime_engage_command(
         light_before = rt->source_light_level;
     }
 
-    /* CONFUSE_CREATURE remains fail-closed until a production creature owner
-     * is bound to the command route. */
     result = dm2_v1_engage_command(&patched, receipt);
+    if (confuse_ctx.failed) {
+        receipt->fail_closed = 1;
+        receipt->success = 0;
+        receipt->hand_cooldown_delay = 0;
+        receipt->stamina_cost = 0;
+        receipt->skill_exp_gained = 0;
+        return 0;
+    }
     if (result && receipt->healed_self) {
         DM2_V1_Hero *hero = &rt->source_party.hero[request->hero_index];
         hero->curHP += receipt->healed_hp;
@@ -35682,12 +35811,13 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     where = 0;
     if ((!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
-           request.cmd.action_id != 9 && request.cmd.action_id != 11 &&
-           request.cmd.action_id != 36) ||
+           request.cmd.action_id != 5 && request.cmd.action_id != 9 &&
+           request.cmd.action_id != 11 && request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_WIELD_WEAPON + 1) &&
+         request.cmd.action_id != 5 && /* CONFUSE_CREATURE */
          request.cmd.action_id != 8 &&
          /* CMDSTR action 9 dispatches source case 8, Aura of Speed. */
          request.cmd.action_id != 9 &&
@@ -35710,15 +35840,17 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                      &request.cmd.power_random) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
-         request.cmd.action_id != 8 && request.cmd.action_id != 36) ||
+         request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
+         request.cmd.action_id != 36) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
                                      &request.cmd.skill_exp) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
-         request.cmd.action_id != 8 && request.cmd.action_id != 9 &&
-         request.cmd.action_id != 11 && request.cmd.action_id != 36)) {
+         request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
+         request.cmd.action_id != 9 && request.cmd.action_id != 11 &&
+         request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -35980,7 +36112,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     }
     /* SKULLWIN/c_engage.cpp:839-854 awards command skill XP after
      * stamina. HEAL_SELF replaces field 9 with its per-chunk XP. */
-    if (!repeated && (request.cmd.action_id == 11 ||
+    if (!repeated && (request.cmd.action_id == 5 ||
+                      request.cmd.action_id == 11 ||
                       request.cmd.action_id == 36) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
         if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,

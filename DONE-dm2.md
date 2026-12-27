@@ -5098,3 +5098,18 @@ needed to verify pixel ordering through the complete live viewport.
 Retail DOS CMDSTR inspection also confirmed that all three Mana Gain
 rows omit WHERE. The dispatcher now accepts that optional field as zero.
 The media test checks those rows and their source delays.
+
+## CONFUSE_CREATURE hand command
+
+The command now follows SKULLWIN/c_engage.cpp:315-328 and
+c_creature.cpp:1308-1339. It uses true skill 14, the source creature
+resistance nibble and session RNG, then dispatches the source CAII attack
+with zero HP damage. Ordinary misses award one quarter of field 9 XP.
+The hand dispatcher accepts the optional CMDSTR fields omitted by retail
+rows. CAII's source providers are bound before a hand command can run,
+including before the first creature think timer.
+
+Focused command tests and a seeded DOS saved-session target/empty-tile
+test pass. The latter checks source RNG advancement and the miss receipt.
+The command is constructed in that fixture. Natural hand selection,
+live XP awards and matched DOS presentation remain unverified.

@@ -112,7 +112,7 @@ static void test_confuse(void)
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 0);
     assert(receipt.fail_closed == 1);
-    assert(receipt.creature_confused == 1);
+    assert(receipt.creature_confused == 0);
 
     printf("  PASS: confuse\n");
 }
@@ -224,8 +224,9 @@ static void test_epilogue_stamina(void)
 static int mock_confuse_attacked;
 static uint8_t *mock_confuse_get_record(void *ctx, uint16_t record)
 {
+    static uint8_t creature[8];
     (void)ctx; (void)record;
-    return NULL;
+    return creature;
 }
 static uint8_t mock_confuse_get_type(void *ctx, uint16_t record)
 {

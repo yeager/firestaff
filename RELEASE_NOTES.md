@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Enable DM2 confusion commands with source resistance and miss experience.
+
 - Replay DM2 flying items after successful creature draws in source slot order.
 
 - Enable the DM2 Mana Gain command and its source timer.

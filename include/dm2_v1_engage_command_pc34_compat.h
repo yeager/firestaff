@@ -114,7 +114,8 @@ typedef struct {
     void *light_ctx;
     const DM2_V1_ConfuseCreatureSimpleCallbacks *confuse_cb;
     void *confuse_ctx;
-    int32_t confuse_damage;   /* skengage.cpp:322: RG61l (accumulated) */
+    int16_t confuse_skill_level; /* true skill 14, SKULLWIN/c_engage.cpp:317 */
+    int32_t confuse_damage;   /* retained for source compatibility; action 5 passes 0 */
 
     void *hero;               /* DM2_V1_HeroState* (for MP deduction) */
     const void *enchant_cb;   /* DM2_V1_CastEnchantCallbacks* */
