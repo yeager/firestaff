@@ -12242,3 +12242,16 @@ Original PC34 map 2 probes passed on both renderers for G635 from
 (1,15,S), both G636 profiles and the mirrored G865 distance view.
 The G635 ownership masks matched the previous build byte for byte.
 The strike was checked in the render test scene.
+
+## Modern DM1 Vexirk cloth
+
+G627 through G630 retain their poses and casting palette. The hood,
+sleeves and robe share the cloth weave used by robe items. OpenGL
+now limits stone grain to stone surfaces. Bob reproduced all 2,805
+rest positions and their gait and strike deltas.
+
+Both CPU and OpenGL passed the 27-creature render tests and the robe
+and mail item tests. The original PC34 map 8 (4,8,N) probe verified
+the G627 through G630 source extents. Both G629 figures together
+retained all 2,141 owner pixels with byte-identical masks. The cast
+was checked in the render test scene.

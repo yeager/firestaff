@@ -102,6 +102,11 @@ the source art, the smile shares the hand finish, and motion between
 poses is inferred. Bob verified 55 closed components in the 2,805-vertex,
 5,398-triangle mesh at rest, strike and both gait extremes.
 
+The Modern renderers wrap the same weave used by robe items around
+the Vexirk's hood, sleeves and robe. Resting coordinates keep the
+threads attached during the cast. Thread spacing is inferred. Only
+the body material receives cloth relief.
+
 ## Magenta Worm G631–G634
 
 [15-magenta-worm.pipe](15-magenta-worm.pipe) adapts the [DM1 study](../magenta-worm-blender/README.md).

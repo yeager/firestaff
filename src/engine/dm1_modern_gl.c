@@ -542,7 +542,7 @@ static const char fragment_shader[]=
  "   if(fleck>0.0)base=mix(base,vec3(0,0.70,0.70),detailGain*fleck);\n"
  "   rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
  " else if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
- "  if((stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
+ "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
  "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
  " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1)));\n"
@@ -1821,9 +1821,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales and -14 selects Trolin skin. */
+   * -11 reads Couatl scales, -13 selects cloth and -14 Trolin skin. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
+         p->sourceCreatureType==14&&point->material==0?-13.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:

@@ -179,7 +179,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            (type == 6 || type == 16) && motionMode ? gpuNormals : NULL,
+            (type == 6 || type == 14 || type == 16) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -385,7 +385,7 @@ int main(void)
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (type == 5 || type == 6 || type == 7 || type == 9 || type == 16 || type == 24) ? 0.8f : 0.0f;
+            (type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 16 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 18 && view == 3) {
@@ -530,16 +530,17 @@ int main(void)
                 relief[0], relief[1], flecks);
         return 1;
     }
-    /* Skin relief follows both the rest and strike poses while
-     * the detail setting leaves the Trolin silhouette and depth intact. */
+    /* Robe and skin relief follow the rest and attack poses while
+     * the detail setting leaves silhouette and depth intact. */
+    for (int type = 14; type <= 16; type += 2)
     for (int strike = 0; strike < 2; strike++) {
-        unsigned skin = 0;
+        unsigned relief = 0;
         scene.creatureMeshDetailStrength = 0.0f;
-        if (!render(16, 3, strike)) return 1;
+        if (!render(type, 3, strike)) return 1;
         memcpy(scaleNormals, normal, sizeof(normal));
         memcpy(referenceSamples, depth, sizeof(depth));
         scene.creatureMeshDetailStrength = 0.8f;
-        if (!render(16, 3, strike) || memcmp(referenceSamples, depth, sizeof(depth))) return 1;
+        if (!render(type, 3, strike) || memcmp(referenceSamples, depth, sizeof(depth))) return 1;
         for (int i = 0; i < N; i++) {
             if (material[i] != 6) continue;
             float change = 0;
@@ -554,10 +555,11 @@ int main(void)
             if (!(error < 0.06f)) continue;
 #endif
             const float *c = hdr + 3*i;
-            if (c[2] > 2*c[1] && c[2] > c[0]) skin++;
+            if (type == 14 ? (c[0] > c[1] && c[1] >= c[2]) :
+                             (c[2] > 2*c[1] && c[2] > c[0])) relief++;
         }
-        if (skin < 1000) {
-            fprintf(stderr, "Trolin strike=%d relief skin=%u\n", strike, skin);
+        if (relief < 1000) {
+            fprintf(stderr, "Creature %d strike=%d relief=%u\n", type, strike, relief);
             return 1;
         }
     }

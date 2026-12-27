@@ -514,6 +514,12 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=0.5f+(0.53f*rest->x+0.27f*rest->z)/BOB_SCALE;
    p->v=0.11f+(0.48f*rest->y-0.17f*rest->z)/BOB_SCALE;
+  }else if(t==14&&p->material==0){
+   /* G627–630. Wrap the weave around the hood and flared robe in
+    * the resting Bob pose so the sleeves retain it during casting. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   p->u=0.5f+atan2f(rest->x,rest->z)/(2.0f*PI);
+   p->v=1.5f*rest->y/BOB_SCALE;
   }else if(t==16&&p->material==0){
    /* Lock the mottled skin to the rest mesh as the limbs move.
     * The second coordinate follows height above the toes. */

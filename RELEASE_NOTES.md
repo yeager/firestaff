@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show woven fabric on the Vexirk's hood and robe in Modern DM1.
+  OpenGL also stops adding stone grain to cloth and mail.
+
 - Give the Trolin mottled skin that catches the light as it moves in
   Modern DM1. The detail fades with distance.
 

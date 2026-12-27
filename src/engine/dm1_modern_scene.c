@@ -1313,8 +1313,11 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
              mesh->vertices[mesh->indices[i]].material==0;
   int mail=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
            (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u);
-  int cloth=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
-            (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u);
+  int robe=!p->sourceItemMesh&&p->sourceCreatureType==14&&
+           mesh->vertices[mesh->indices[i]].material==0;
+  int cloth=p->sourceItemMesh?
+            (p->sourceItemType==THING_TYPE_ARMOUR&&
+             (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u)):robe;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
