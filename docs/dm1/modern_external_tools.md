@@ -38,6 +38,8 @@ shaders pending an appropriate license for any direct reuse.
 
 The [OpenAI skills catalog](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431)
 marks itself deprecated and points to the current
-[plugins repository](https://github.com/openai/plugins). Skills are
-authoring aids. Existing Bob and Tripo workflows remain in use, and no
-catalog dependency is added to the game.
+[plugins repository](https://github.com/openai/plugins). The
+[Game Studio asset pipeline guide](https://github.com/openai/plugins/tree/main/plugins/game-studio/skills/web-3d-asset-pipeline)
+informs pivot, material, LOD and runtime validation. Its browser-specific
+export recommendations do not change Firestaff's native asset format.
+Skills are authoring aids and add no catalog dependency to the game.

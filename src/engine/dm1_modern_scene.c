@@ -2844,6 +2844,8 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
     if(nx>=frame->width)nx=frame->width-1;
     if(ny>=frame->height)ny=frame->height-1;
     size_t ni=(size_t)ny*frame->width+nx;
+    /* Keep independently composed surfaces from bleeding across ownership edges. */
+    if(frame->materialId&&frame->materialId[ni]!=frame->materialId[i])continue;
     /* A nearer silhouette must not bleed into the defocused background. */
     if(frame->depth[ni]+0.1f+frame->depth[i]*0.05f<frame->depth[i])continue;
     for(c=0;c<3;c++)dof[c]+=frame->hdrRgb[ni*3+c];

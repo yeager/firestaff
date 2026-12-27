@@ -994,6 +994,7 @@ static const char *present_fragment_shader=
  "   for(int k=0;k<8;k++){\n"
  "    ivec2 q=clamp(ivec2(floor(vec2(p)+disk[k]*r+0.5)),ivec2(0),size-ivec2(1));\n"
  "    float d=texelFetch(depthMap,q,0).r;d=3.2/(64.0-d*63.95);\n"
+ "    if(texelFetch(materialMap,q,0).r!=texelFetch(materialMap,p,0).r)continue;\n"
  "    if(d+0.1+depth*0.05<depth)continue;\n"
  "    color+=texelFetch(hdrMap,q,0).rgb;weight+=1.0;\n"
  "   }\n"

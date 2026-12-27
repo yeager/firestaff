@@ -48,6 +48,13 @@ int main(void){
  depth[3*W+3]=4.0f;
  CHECK(dm1_modern_postprocess(&frame,scratch,&post));
  CHECK(hdr[(3*W+3)*3]<4.0f&&hdr[(2*W+2)*3]>0.0f);
+ /* Defocus cannot mix separately composed material owners at equal depth. */
+ memset(hdr,0,sizeof(hdr));
+ for(x=0;x<3;x++)hdr[(3*W+3)*3+x]=4.0f;
+ ids[3*W+3]=1;
+ CHECK(dm1_modern_postprocess(&frame,scratch,&post));
+ CHECK(hdr[(3*W+3)*3]==4.0f&&hdr[(2*W+2)*3]==0.0f);
+ ids[3*W+3]=0;
  CHECK(dm1_modern_dof_radius(0.5f,1.0f,3.0f,448)==0.0f);
  CHECK(dm1_modern_dof_radius(100.0f,1.0f,100.0f,448)==12.0f);
  {
