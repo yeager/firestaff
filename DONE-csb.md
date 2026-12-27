@@ -11330,3 +11330,14 @@ for the two subtypes. The hardware viewport changed 639 pixels.
 AddressSanitizer rejected an injected construction failure cleanly.
 The source establishes the shared aspect. The setting and jewel depth
 remain interpretations, and natural encounters and flight need review.
+
+## CSB Modern leather sandals
+
+F31 G554 is the C06 subtype 3 sandal aspect. A Bob-authored pair adds
+soles, straps, heel loops and metal buckles to the Modern floor and
+projectile paths. The local geometry test and repeated export passed.
+English and Japanese hardware and Mesa floor sweeps passed, with 655
+changed hardware pixels in the controlled viewport. Injected model
+failure was rejected cleanly under AddressSanitizer. Strap depth and
+buckle construction are interpretations. Natural encounters and
+flight still need visual review.

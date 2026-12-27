@@ -6678,6 +6678,16 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 6 && subtype == 3) {
+                    size_t sandals_changed = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        sandals_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 554 || sandals_changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_SANDALS_CAPTURE"), second))
+                        goto cleanup;
+                    printf("CSB V2.2 F31 sandals viewport: changed=%zu\n", sandals_changed);
+                }
                 if (type == 6 && (subtype == 23 || subtype == 24)) {
                     uint64_t hash = UINT64_C(14695981039346656037);
                     size_t crown_changed = 0;

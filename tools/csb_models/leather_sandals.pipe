@@ -1,0 +1,13 @@
+# F31 G0209 G554, paired leather sandals, 44 by 16 native pixels.
+def sole(s) = extrude2d([(-10,-2.5),(-8,-3.3),(4,-3.0),(9,-1.7),
+                         (9,1.7),(4,3.0),(-8,3.3),(-10,2.5)],0,1.2)
+    | move(s*8,s*4.4,0)
+sole = join([sole(s) for s in (-1,1)]) | mat("sole",color="#61412a")
+def strap(s,x) = tube([(s*8+x,s*4.4-2.8,1.0),(s*8+x+0.7,s*4.4,3.6),
+                        (s*8+x,s*4.4+2.8,1.0)],0.8,segs=6)
+def heel(s) = tube([(s*8+5,s*4.4-2.5,1.0),(s*8+8,s*4.4-1.6,3.0),
+                     (s*8+8,s*4.4+1.6,3.0),(s*8+5,s*4.4+2.5,1.0)],0.65,segs=6)
+leather = join([strap(s,x) for s in (-1,1) for x in (-5,0,4)],
+               [heel(s) for s in (-1,1)]) | mat("leather",color="#926035")
+def buckle(s) = torus(1.05,0.3,segs=8,rings=5) | move(s*8+4,s*4.4,3.5)
+trim = join([buckle(s) for s in (-1,1)]) | mat("trim",color="#c29b55",metallic=0.8)
