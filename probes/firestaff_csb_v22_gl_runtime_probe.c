@@ -6693,6 +6693,16 @@ int main(int argc, char **argv)
                     upright_hash[white] = hash;
                     printf("CSB V2.2 F31 upright boots %d: changed=%zu\n", subtype, boot_changed);
                 }
+                if (type == 6 && subtype == 57) {
+                    size_t halter_changed = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        halter_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 583 || halter_changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_HALTER_CAPTURE"), second))
+                        goto cleanup;
+                    printf("CSB V2.2 F31 golden halter viewport: changed=%zu\n", halter_changed);
+                }
                 if (type == 6 && subtype == 3) {
                     size_t sandals_changed = 0;
                     for (i = 0; i < pixels; i += 4u)

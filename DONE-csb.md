@@ -11356,3 +11356,15 @@ The controlled hardware views changed 925 and 1,165 pixels. An injected
 construction failure was rejected cleanly under AddressSanitizer. The
 shared shape is an interpretation of the two source silhouettes.
 Natural encounters and flight still need visual review.
+
+## CSB Modern golden halter
+
+F31 G583 is the C06 subtype 57 halter. Modern renders two raised
+settings and a linked gold chain from a Bob-authored mesh. Floor and
+projectile paths share its palette-based materials.
+
+The geometry test and repeated export passed. English and Japanese
+hardware and Mesa floor sweeps passed, with 829 changed hardware
+pixels in the controlled viewport. Injected model failure was rejected
+cleanly under AddressSanitizer. The chain and setting depth are
+interpretations. Natural encounters and flight still need visual review.
