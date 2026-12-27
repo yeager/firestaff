@@ -14,6 +14,10 @@
 "if(fade<=0.0)return uv;"
 "vec2 ray=vec2(dot(v,t)/tl,dot(v,b)/bl)*"
 "(0.012*fade/max(facing,0.18));"
+/* Skip a march whose projected displacement is below a quarter pixel.
+ * The UV Jacobian converts the displacement to screen pixels. */
+"vec2 pixels=vec2(ray.x*uy.y-ray.y*uy.x,ux.x*ray.y-ux.y*ray.x)/det;"
+"if(dot(pixels,pixels)<0.0625)return uv;"
 "vec2 current=uv,previous=uv;float depth=0.0,old_depth=0.0;"
 "float h=1.0,old_h=1.0;"
 "for(int i=0;i<6;i++){"
