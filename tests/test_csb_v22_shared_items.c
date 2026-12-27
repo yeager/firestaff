@@ -605,6 +605,13 @@ int main(void)
     assert(robe_bands == 3u);
     assert(!csb_v22_woven_robe_textures(palette, color, detail, 1));
     assert(csb_v22_woven_robe_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    palette[14][0] = 0; palette[14][1] = 0; palette[14][2] = 63;
+    palette[4][0] = 0; palette[4][1] = 54; palette[4][2] = 54;
+    assert(!csb_v22_blue_robe_textures(palette, color, detail, 1));
+    assert(csb_v22_blue_robe_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    assert(color[2] > color[0] && color[2] > color[1]);
     assert(!csb_v22_closed_helmet_build(front, 1, &n));
     assert(csb_v22_closed_helmet_build(front, capacity, &n) && n > 2000 && n <= 6144);
     unsigned closed_helmet_bands = 0;

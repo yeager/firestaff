@@ -11291,3 +11291,17 @@ controlled renders for both elven subtypes. The hardware viewport
 changed 1,291 pixels. The shared geometry construction failure path
 was already checked under AddressSanitizer for the jerkin. Natural
 encounters and projectile appearance remain open for visual review.
+
+## CSB Modern blue woven robes
+
+F31 G568 is shared by C06 subtypes 9, 12, 19 and 20. The original
+aspect is 61 by 18 pixels and contains blue pixels. Modern reuses the
+woven robe construction, scales it to the source aspect ratio and
+transforms normals by the inverse scale. It uses a separate blue
+palette texture and cache identity.
+
+Local geometry and original-media checks passed. English and Japanese
+hardware and Mesa floor sweeps passed, with identical controlled renders
+for all four blue subtypes. The hardware viewport changed 1,367 pixels.
+The scaled construction is an interpretation of the different source
+silhouette. Natural encounters and flight still need visual review.

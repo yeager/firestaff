@@ -151,11 +151,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t closed_helmet_texture_id;
     uint8_t closed_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t closed_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *woven_robe_template;
-    int woven_robe_vertex_count, woven_robe_texture_valid;
-    uint64_t woven_robe_texture_id;
-    uint8_t woven_robe_color[CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t woven_robe_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *woven_robe_template, *blue_robe_template;
+    int woven_robe_vertex_count, woven_robe_texture_valid[2];
+    uint64_t woven_robe_texture_id[2];
+    uint8_t woven_robe_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t woven_robe_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
     float *leather_jerkin_template;
     int leather_jerkin_vertex_count, leather_jerkin_texture_valid[2];
     uint64_t leather_jerkin_texture_id[2];
@@ -284,6 +284,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->closed_helmet_template);
     free(state->iron_helmet_template);
     free(state->boots_template);
+    free(state->blue_robe_template);
     free(state->woven_robe_template);
     free(state->leather_jerkin_template);
     free(state->plate_greaves_template);
@@ -537,11 +538,12 @@ static int prepare_iron_helmet(CSB_V22_GLViewportState *state, int flying,
     return 1;
 }
 
-static int prepare_woven_robe(CSB_V22_GLViewportState *state, int flying,
+static int prepare_woven_robe(CSB_V22_GLViewportState *state, int blue, int flying,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (blue < 0 || blue > 1) return 0;
     if (!state->woven_robe_template) {
         state->woven_robe_template = malloc(capacity * sizeof(float));
         if (!state->woven_robe_template ||
@@ -552,22 +554,38 @@ static int prepare_woven_robe(CSB_V22_GLViewportState *state, int flying,
             return 0;
         }
     }
-    if (!state->woven_robe_texture_valid) {
-        if (!csb_v22_woven_robe_textures(palette, state->woven_robe_color,
-                state->woven_robe_detail, sizeof(state->woven_robe_color)) ||
-            ++state->next_texture_id == 0) return 0;
-        state->woven_robe_texture_id = state->next_texture_id;
-        state->woven_robe_texture_valid = 1;
+    if (blue && !state->blue_robe_template) {
+        const float sx = 61.0f/64.0f, sz = 18.0f/16.0f;
+        int n = state->woven_robe_vertex_count;
+        float *shape = malloc((size_t)n * 8u * sizeof(float));
+        if (!shape) return 0;
+        memcpy(shape, state->woven_robe_template, (size_t)n * 8u * sizeof(float));
+        for (int i = 0; i < n; ++i) {
+            float *p = shape + i*8;
+            float nx = p[5]/sx, ny = p[6], nz = p[7]/sz;
+            float length = sqrtf(nx*nx + ny*ny + nz*nz);
+            p[0] *= sx; p[2] *= sz;
+            p[5] = nx/length; p[6] = ny/length; p[7] = nz/length;
+        }
+        state->blue_robe_template = shape;
     }
-    place_small_object(packet, state->woven_robe_template,
+    if (!state->woven_robe_texture_valid[blue]) {
+        if (!(blue ? csb_v22_blue_robe_textures : csb_v22_woven_robe_textures)(
+                palette, state->woven_robe_color[blue], state->woven_robe_detail[blue],
+                sizeof(state->woven_robe_color[blue])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->woven_robe_texture_id[blue] = state->next_texture_id;
+        state->woven_robe_texture_valid[blue] = 1;
+    }
+    place_small_object(packet, blue ? state->blue_robe_template : state->woven_robe_template,
         state->woven_robe_vertex_count, flying, x, z);
-    packet->extended_shape_id = UINT32_C(0x524f4245) + (unsigned)!!flying;
+    packet->extended_shape_id = UINT32_C(0x524f4245) + (unsigned)(2*blue + !!flying);
     draw->packet = packet;
-    draw->rgba = state->woven_robe_color;
-    draw->detail_rgba = state->woven_robe_detail;
-    draw->rgba_size = sizeof(state->woven_robe_color);
-    draw->detail_size = sizeof(state->woven_robe_detail);
-    draw->texture_id = state->woven_robe_texture_id;
+    draw->rgba = state->woven_robe_color[blue];
+    draw->detail_rgba = state->woven_robe_detail[blue];
+    draw->rgba_size = sizeof(state->woven_robe_color[blue]);
+    draw->detail_size = sizeof(state->woven_robe_detail[blue]);
+    draw->texture_id = state->woven_robe_texture_id[blue];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 0u;
@@ -1458,7 +1476,7 @@ static int prepare_scene_actors(
         state->wooden_shield_texture_valid = 0;
         state->closed_helmet_texture_valid = 0;
         state->iron_helmet_texture_valid = 0;
-        state->woven_robe_texture_valid = 0;
+        memset(state->woven_robe_texture_valid, 0, sizeof(state->woven_robe_texture_valid));
         memset(state->leather_jerkin_texture_valid, 0, sizeof(state->leather_jerkin_texture_valid));
         state->plate_greaves_texture_valid = 0;
         state->plate_gauntlets_texture_valid = 0;
@@ -1529,8 +1547,8 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 6 && native_graphic == 523) {
-                if (!prepare_woven_robe(state, 0, actor_x, actor_z,
+            if (group->type == 6 && (native_graphic == 523 || native_graphic == 568)) {
+                if (!prepare_woven_robe(state, native_graphic == 568, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -1995,8 +2013,8 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 6 && native_graphic == 523) {
-                    if (!prepare_woven_robe(state, 1, actor_x, actor_z,
+                if (object.thing_type == 6 && (native_graphic == 523 || native_graphic == 568)) {
+                    if (!prepare_woven_robe(state, native_graphic == 568, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
                     draws[count].actor_key =

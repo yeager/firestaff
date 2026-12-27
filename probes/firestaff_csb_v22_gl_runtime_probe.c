@@ -6663,7 +6663,7 @@ int main(int argc, char **argv)
             memset(expanded + old_size + 2, 0, 6u);
             group_record[0] = 0x00u;
             group_record[1] = (uint8_t)(type << 2);
-            uint64_t plate_hash = 0, gauntlet_hash = 0, greave_hash = 0, jerkin_hash = 0, closed_hash = 0, robe_hash = 0, elf_hash = 0;
+            uint64_t plate_hash = 0, gauntlet_hash = 0, greave_hash = 0, jerkin_hash = 0, closed_hash = 0, robe_hash = 0, elf_hash = 0, blue_hash = 0;
             for (int subtype = 0; subtype < family_count[type]; ++subtype) {
                 size_t changed = 0;
                 if (type == 8)
@@ -6695,6 +6695,22 @@ int main(int argc, char **argv)
                             goto cleanup;
                         printf("CSB V2.2 F31 closed helmet viewport: changed=%zu\n", closed_changed);
                     }
+                }
+                if (type == 6 && (subtype == 9 || subtype == 12 ||
+                                  subtype == 19 || subtype == 20)) {
+                    uint64_t hash = UINT64_C(14695981039346656037);
+                    size_t blue_changed = 0;
+                    for (i = 0; i < pixels; ++i) {
+                        hash = (hash ^ second[i]) * UINT64_C(1099511628211);
+                        if (i % 4u == 0)
+                            blue_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    }
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 568 || blue_changed < 20u ||
+                        (subtype != 9 && hash != blue_hash)) goto cleanup;
+                    blue_hash = hash;
+                    if (subtype == 20)
+                        printf("CSB V2.2 F31 blue robe viewport: changed=%zu\n", blue_changed);
                 }
                 if (type == 6 && (subtype == 5 || subtype == 6 || subtype == 7 || subtype == 8 ||
                                   subtype == 10 || subtype == 11 || subtype == 21 || subtype == 22)) {

@@ -41,7 +41,7 @@ int csb_v22_woven_robe_build(float *vertices, size_t capacity, int *vertex_count
     return 1;
 }
 
-int csb_v22_woven_robe_textures(const uint8_t palette[16][3],
+static int robe_textures(int blue, const uint8_t palette[16][3],
     uint8_t *color, uint8_t *detail, size_t capacity)
 {
     if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
@@ -54,8 +54,9 @@ int csb_v22_woven_robe_textures(const uint8_t palette[16][3],
         float warp = sinf(x*2.7f), weft = sinf(y*2.7f);
         float thread = warp*weft;
         for (int c = 0; c < 3; ++c) {
-            float value = trim ? 0.75f*palette[15][c]+0.25f*palette[10][c] :
-                0.45f*palette[15][c]+0.55f*palette[13][c];
+            float value = blue ? (trim ? palette[4][c] : palette[14][c]) :
+                (trim ? 0.75f*palette[15][c]+0.25f*palette[10][c] :
+                 0.45f*palette[15][c]+0.55f*palette[13][c]);
             color[i+c] = (uint8_t)(value*(0.93f+0.045f*thread)*255.0f/63.0f+0.5f);
         }
         color[i+3] = 255;
@@ -65,4 +66,16 @@ int csb_v22_woven_robe_textures(const uint8_t palette[16][3],
         detail[i+3] = (uint8_t)(202 + 8*thread);
     }
     return 1;
+}
+
+int csb_v22_woven_robe_textures(const uint8_t palette[16][3],
+    uint8_t *color, uint8_t *detail, size_t capacity)
+{
+    return robe_textures(0, palette, color, detail, capacity);
+}
+
+int csb_v22_blue_robe_textures(const uint8_t palette[16][3],
+    uint8_t *color, uint8_t *detail, size_t capacity)
+{
+    return robe_textures(1, palette, color, detail, capacity);
 }

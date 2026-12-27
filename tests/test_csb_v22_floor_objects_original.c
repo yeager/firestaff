@@ -110,6 +110,20 @@ static int check_edition(const char *graphics_path, const char *executable_path)
         if (!green_pixels) goto cleanup;
         printf("original F31 leather/elf: equal alpha, green pixels=%d\n", green_pixels);
     }
+    if (!csb_v22_fmtowns_floor_object_build(graphics, graphics_size,
+            palette, 6, 9, rgba, sizeof(rgba), &width, &height) ||
+        width != 61 || height != 18 ||
+        csb_v1_viewport_f0115_first_object_native_graphic_pc34(6, 9) != 568)
+        goto cleanup;
+    {
+        int blue_pixels = 0;
+        for (i = 0; i < (size_t)width*height; ++i)
+            if (rgba[4*i+3] && rgba[4*i+2] > rgba[4*i] &&
+                rgba[4*i+2] > rgba[4*i+1]) ++blue_pixels;
+        if (!blue_pixels) goto cleanup;
+        printf("original F31 blue robe: %dx%d blue pixels=%d\n",
+               width, height, blue_pixels);
+    }
     {
         static const int family_count[11] = {
             0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53
