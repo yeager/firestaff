@@ -542,6 +542,24 @@ static int backpack_click(M11_GameViewState *s,uint8_t *frame,int slot)
            pointer_click(s,frame,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT);
 }
 
+/* A source-backed V2.2 session has the same interactive HUD as PC34,
+ * both before and after the first champion joins the party. */
+static int source_hud_matches(M11_GameViewState *view,uint8_t *frame)
+{
+    static uint8_t classic[320*200];
+    unsigned painted=0;
+    view->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(view,classic,320,200);
+    view->presentationMode=M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(view,frame,320,200);
+    for(int y=0;y<200;y++)for(int x=0;x<320;x++){
+        if(x<224 && y>=33 && y<169)continue;
+        if(classic[y*320+x]!=frame[y*320+x])return 0;
+        painted+=frame[y*320+x]!=0;
+    }
+    return painted>(view->world.party.championCount?3000u:1000u);
+}
+
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.
  * DUNVIEW.C F0115:5109-5113 supplies the hit rectangles. CLIKVIEW.C
  * F0373:78-130 and F0374:131-188 handle pickup and drop. No inventory
@@ -556,9 +574,10 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     uint64_t creatures=0,items=0;
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
     s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
-    if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+    if(!source_hud_matches(s,frame)||
+       !pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
        !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1||
-       memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+       memcmp(s->world.party.champions[0].name,"TIGGY",5)||!source_hud_matches(s,frame))return 0;
     struct ChampionState_Compat *champ=&s->world.party.champions[0];
     for(int n=0;n<3;n++){
         int map=n==0?4:n==1?3:7,slot=CHAMPION_SLOT_BACKPACK_1+n;

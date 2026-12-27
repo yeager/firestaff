@@ -31616,6 +31616,14 @@ static int m11_v2_vertical_slice_enabled(const M11_GameViewState* state) {
     if (m11_v2_vertical_slice_test_override()) {
         return 1;
     }
+    /* The source-backed PC34 renderer replaces the viewport only. The
+     * pre-baked V2 layout uses different slot coordinates and suppresses
+     * the original champion, spell, action and movement panels. */
+    if (state && state->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        m11_is_dm1_source_kind(state->sourceKind) &&
+        !state->dm1ModernRealArtGate.admitted &&
+        dm1_modern_source_admitted_pc34(state->bootAssetMd5))
+        return 0;
     /* CSB V2.x keeps the source-owned C017/C040 HUD and F0128 page. Its
      * filters, upscale and admitted V2.2 door projections are not the DM1
      * vertical-slice layout; applying that layout overwrites CSB HUD pixels
