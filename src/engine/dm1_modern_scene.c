@@ -1263,6 +1263,20 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
+  float scaleT[3]={0},scaleB[3]={0};
+  int scaleFrame=0;
+  if(scales&&p->sourceCreatureType==13){
+   float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
+   float det=du*ev-dv*eu;
+   if(fabsf(det)>0.00000001f){
+    for(int k=0;k<3;k++){
+     float ab=b->world[k]-a->world[k],ac=c->world[k]-a->world[k];
+     scaleT[k]=(ab*ev-ac*dv)/det;
+     scaleB[k]=(ac*du-ab*eu)/det;
+    }
+    scaleFrame=1;
+   }
+  }
   area=creature_edge(a,b,c->x,c->y);
   if(fabsf(area)<0.00001f)continue;
   left=(int)floorf(fminf(a->x,fminf(b->x,c->x)));
@@ -1317,6 +1331,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
+    if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if((scales||tree)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
@@ -1326,6 +1341,22 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*variation;
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain;
      mat.roughness=limit(mat.roughness-0.25f*gain,0.04f,1.0f);
+     if(scaleFrame){
+      /* Match the GPU's UV-aligned scale relief. Project both derivatives
+       * onto the interpolated surface before perturbing its normal. */
+      float q=u*1.5f,r=v*1.5f,step=1.0f/64.0f;
+      float dx=(creature_contrast(dm1_modern_dragon_scales,64,q+step,r)-
+                creature_contrast(dm1_modern_dragon_scales,64,q-step,r))*(128.0f/255.0f);
+      float dy=(creature_contrast(dm1_modern_dragon_scales,64,q,r+step)-
+                creature_contrast(dm1_modern_dragon_scales,64,q,r-step))*(128.0f/255.0f);
+      float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
+      for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
+      unit(t);unit(b);
+      float relief=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*0.9f;
+      for(int k=0;k<3;k++)normal[k]-=(t[k]*dx+b[k]*dy)*relief;
+      unit(normal);
+      mat.normal=(Dm1ModernTexture){0};
+     }
     }
    }
    shade(s,p->materialId,normal,view,position,u,v,distance,

@@ -11765,3 +11765,9 @@ Other material regions and discontinuous UV triangles retain their prior
 finish. CPU and OpenGL creature readbacks and the 164-frame original-media
 regression passed. The texture adds color and roughness variation without
 changing the source silhouette.
+
+## Modern Couatl scale relief
+
+Close Couatl skin now derives a normal perturbation from the scale height
+texture in the surface UV frame. The effect fades with depth and excludes
+UV seams. Focused CPU and OpenGL readbacks verify the scale response.

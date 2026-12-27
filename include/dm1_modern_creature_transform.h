@@ -351,7 +351,9 @@ static inline int dm1_creature_uv_continuous(int type,float u0,float v0,float u1
     float du=fmaxf(u0,fmaxf(u1,u2))-fminf(u0,fminf(u1,u2));
     float dv=fmaxf(v0,fmaxf(v1,v2))-fminf(v0,fminf(v1,v2));
     /* The projected G594 iris is continuous except at the rear pole. */
-    float limit=type==3?0.28f:0.065f;
+    /* The articulated Couatl tube has wider UV spans than the projected
+     * creature atlases. Reject seams while keeping its skin continuous. */
+    float limit=type==3?0.28f:type==13?0.20f:0.065f;
     return du<limit && dv<limit;
 }
 

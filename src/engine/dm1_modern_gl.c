@@ -442,6 +442,21 @@ static const char fragment_shader[]=
  " texture(meshDetailMap,vModelPosition.xz*12.0).rgb*w.y+\n"
  " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
  " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
+ /* Couatl scales use the height in the alpha channel. Derive a tangent
+  * frame from the actual UVs so the relief follows the curved body. */
+ " if(vTint< -10.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "  vec2 q=vUv*12.0,stepUv=vec2(1.0/64.0,0);\n"
+ "  float dx=texture(meshDetailMap,q+stepUv).a-texture(meshDetailMap,q-stepUv).a;\n"
+ "  float dy=texture(meshDetailMap,q+stepUv.yx).a-texture(meshDetailMap,q-stepUv.yx).a;\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.00000001){\n"
+ "   vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det);\n"
+ "   vec3 b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001){\n"
+ "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
+ "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
  " if(bevel==253.0)n=vec3(0,1,0);\n"
  " else if(bevel<253.0){float code=bevel>=144.0?bevel-144.0:bevel,radix=bevel>=144.0?9.0:16.0;\n"
@@ -1673,6 +1688,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
+  if(triangle[0].tint==-11.0f&&!asset&&hi-lo>0.5f)
+   for(unsigned k=0;k<3;k++)if(triangle[k].u<0.5f)triangle[k].u+=1.0f;
   if(((triangle[0].tint<=-4.0f&&triangle[0].tint>=-6.0f)||
       triangle[0].tint==-11.0f)&&
      !dm1_creature_uv_continuous(p->sourceCreatureType,

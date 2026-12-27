@@ -21,6 +21,7 @@ enum { W = 448, H = 272, N = W * H };
 static Dm1ModernScene scene;
 static float hdr[N * 3], depth[N], normal[N * 3], velocity[N * 2];
 static float referenceSamples[N * 3];
+static float scaleNormals[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
 static int motionMode, transparentSource;
@@ -508,6 +509,7 @@ int main(void)
     /* Couatl scales follow continuous skin UVs and leave other materials alone. */
     scene.creatureMeshDetailStrength = 0.0f;
     if (!render(13, 3, 0)) return 1;
+    memcpy(scaleNormals, normal, sizeof(normal));
     for (int i = 0; i < N; ++i) {
         referenceSamples[i] = hdr[3*i+1];
 #ifdef DM1_CREATURE_RENDER_GL
@@ -517,16 +519,20 @@ int main(void)
     scene.creatureMeshDetailStrength = 0.8f;
     if (!render(13, 3, 0)) return 1;
     {
-        unsigned changed = 0;
+        unsigned changed = 0, tilted = 0;
         for (int i = 0; i < N; ++i) {
+            if (material[i] == 6 &&
+                fabsf(normal[3*i]-scaleNormals[3*i]) +
+                fabsf(normal[3*i+1]-scaleNormals[3*i+1]) +
+                fabsf(normal[3*i+2]-scaleNormals[3*i+2]) > 0.002f) ++tilted;
             if (material[i] != 6 || fabsf(hdr[3*i+1]-referenceSamples[i]) < 0.01f*hdr[3*i+1]) continue;
 #ifdef DM1_CREATURE_RENDER_GL
             if (gpuMaterial[i] != 6 || fabsf(gpuHdr[3*i+1]-referenceSamples[N+i]) < 0.01f*gpuHdr[3*i+1]) continue;
 #endif
             ++changed;
         }
-        if (changed < 40) {
-            fprintf(stderr, "Couatl scale detail changed only %u samples\n", changed);
+        if (changed < 40 || tilted < 40) {
+            fprintf(stderr, "Couatl scale detail changed %u colors and %u normals\n", changed, tilted);
             return 1;
         }
     }
