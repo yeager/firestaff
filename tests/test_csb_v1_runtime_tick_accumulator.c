@@ -15709,9 +15709,9 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 final-creature pit-drop reaches the scheduled boundary");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 final-creature pit-drop dispatches through the explosion handler");
-    CHECK(test_get_le16(raw, 100) == 0xfffeu,
+    CHECK(!(raw[4] & 0x10u),
           "C25 final group pit drop leaves the source pit thing-list empty");
-    CHECK((test_get_le16(raw, 102) & 0x3fffu) == (uint16_t)(5u << 10),
+    CHECK((test_get_le16(raw, 100) & 0x3fffu) == (uint16_t)(5u << 10),
           "C25 final group pit drop moves carried slot thing to the lower level");
     CHECK(test_get_le16(raw, 116) == 0xffffu,
           "C25 final group pit drop marks the real-format group record unused");
@@ -15791,9 +15791,9 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 offset-map pit-drop reaches the scheduled boundary");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 offset-map pit-drop dispatches through the explosion handler");
-    CHECK(test_get_le16(raw, 120) == 0xfffeu,
+    CHECK(!(raw[4] & 0x10u),
           "C25 offset-map pit drop leaves the source pit thing-list empty");
-    CHECK((test_get_le16(raw, 122) & 0x3fffu) == (uint16_t)(5u << 10),
+    CHECK((test_get_le16(raw, 120) & 0x3fffu) == (uint16_t)(5u << 10),
           "C25 offset-map pit drop chooses the F0154 target map, not map_index+1");
     CHECK(test_get_le16(raw, 136) == 0xffffu,
           "C25 offset-map pit drop marks the real-format group record unused");
@@ -15867,9 +15867,9 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
           "C25 final-creature stairs-drop reaches the scheduled boundary");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 final-creature stairs-drop dispatches through the explosion handler");
-    CHECK(test_get_le16(raw, 100) == 0xfffeu,
+    CHECK(!(raw[4] & 0x10u),
           "C25 final group stairs drop leaves the source stairs thing-list empty");
-    CHECK((test_get_le16(raw, 102) & 0x3fffu) == (uint16_t)(5u << 10),
+    CHECK((test_get_le16(raw, 100) & 0x3fffu) == (uint16_t)(5u << 10),
           "C25 final group stairs drop moves carried slot thing to the lower exit square");
     CHECK(test_get_le16(raw, 116) == 0xffffu,
           "C25 final group stairs drop marks the real-format group record unused");

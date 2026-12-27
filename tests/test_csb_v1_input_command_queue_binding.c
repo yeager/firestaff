@@ -1562,6 +1562,8 @@ static void test_empty_party_group_collision(void)
         dungeon.thing_type_counts[4] = 1;
         memset(raw + 112, 1u << 5, 9);
         raw[115] |= 0x10u; /* Corridor immediately north of the party. */
+        /* Column 2 starts after the single Thing on column 1. */
+        put_le16(raw, 64, 1);
         put_le16(raw, 88, 4u << 10);
         put_le16(raw, 90, 0xfffeu);
         put_le16(raw, 92, 0xfffeu);
@@ -1588,6 +1590,8 @@ static void test_empty_party_group_collision(void)
                   "F0366 permits an empty party to enter a group square");
             CHECK(!(raw[115] & 0x10u) && raw[90] == 0xffu && raw[91] == 0xffu,
                   "F0267 removes the destination group on arrival");
+            CHECK(raw[64] == 0 && raw[65] == 0 && raw[88] == 0xff && raw[89] == 0xff,
+                  "F0164 compacts the first-Thing table and column counts");
         } else {
             CHECK(!result.movement_step_applied && result.movement_blocked_by_group &&
                   profile.party_x == 1 && profile.party_y == 1 &&
@@ -1616,7 +1620,8 @@ static int test_original_empty_party_group(const char *path)
                 CSB_V1_InputCommandRuntimeResult result;
                 struct Dm1V1InputCommandQueuePc34Compat queue;
                 const uint8_t *record;
-                int group_offset;
+                int group_offset, later_level = -1, later_x = -1, later_y = -1;
+                int later_thing = -1, count_offset, later_count;
                 if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y + 1) != 0x20 ||
                     !csb_v1_runtime_f0175_group_thing_receipt_pc34(
                         &dungeon, level, x, y, &group)) continue;
@@ -1629,6 +1634,29 @@ static int test_original_empty_party_group(const char *path)
                     continue;
                 found = 1;
                 group_offset = group.group_record_offset;
+                /* F0164 compacts the table. A later square must still resolve
+                 * its own first Thing through the adjusted column counts. */
+                for (int l = level; l < dungeon.level_count && later_level < 0; ++l) {
+                    for (int cx = (l == level ? x + 1 : 0);
+                         cx < dungeon.level_widths[l] && later_level < 0; ++cx) {
+                        for (int cy = 0; cy < dungeon.level_heights[l]; ++cy) {
+                            int first = csb_v1_dungeon_get_first_thing(&dungeon, l, cx, cy);
+                            if (first < 0 || first == 0xfffe || first == 0xffff) continue;
+                            later_level = l; later_x = cx; later_y = cy;
+                            later_thing = first;
+                            break;
+                        }
+                    }
+                }
+                count_offset = 44 + dungeon.level_count * 16;
+                for (int l = 0; l < level; ++l) count_offset += dungeon.level_widths[l] * 2;
+                count_offset += (x + 1) * 2;
+                if (later_level < 0 || x + 1 >= dungeon.level_widths[level]) {
+                    csb_v1_dungeon_free(&dungeon);
+                    return 1;
+                }
+                later_count = dungeon.raw_data[count_offset] |
+                    (dungeon.raw_data[count_offset + 1] << 8);
                 csb_v1_runtime_init(&profile, NULL);
                 make_party(&party);
                 party.ChampionCount = 0;
@@ -1652,9 +1680,12 @@ static int test_original_empty_party_group(const char *path)
                 if (csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) != 1 ||
                     !result.movement_step_applied || result.movement_blocked_by_group ||
                     profile.party_x != x || profile.party_y != y ||
-                    csb_v1_dungeon_get_first_thing(&dungeon, level, x, y) != 0xfffe ||
+                    (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y) & 0x10) ||
+                    csb_v1_dungeon_get_first_thing(&dungeon, level, x, y) != -1 ||
                     dungeon.raw_data[group_offset] != 0xff ||
-                    dungeon.raw_data[group_offset + 1] != 0xff) {
+                    dungeon.raw_data[group_offset + 1] != 0xff ||
+                    csb_v1_dungeon_get_first_thing(&dungeon, later_level, later_x, later_y) != later_thing ||
+                    (dungeon.raw_data[count_offset] | (dungeon.raw_data[count_offset + 1] << 8)) != later_count - 1) {
                     fprintf(stderr, "Original empty-party group arrival failed.\n");
                     csb_v1_dungeon_free(&dungeon);
                     return 1;

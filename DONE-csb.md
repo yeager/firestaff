@@ -1,3 +1,18 @@
+## CSB F0164 group removal and square compaction
+
+ReDMCSB DUNGEON.C F0164:1880–1898 clears the square's ThingList bit
+and removes its first-Thing entry when the last Thing is unlinked.
+Group removal after death and on empty-party arrival now uses the same
+compaction path as object discard. Previously it left a stale square bit
+and cumulative column counts.
+
+The focused input-queue and runtime-tick tests passed 281 and 4,065
+checks respectively. Controlled F31E/J original-dungeon arrivals at
+map 1 (1,11) verified the cleared bit, removed group, decremented next
+column count and lookup of a later populated square. The original-media
+test failed on the previous implementation. Natural encounters and
+fixed-drop allocation under pool exhaustion remain unverified.
+
 ## CSB PC-9801 video vector candidate
 
 The NEC16 static audit now follows the FFh setter call to DOS INT 21h

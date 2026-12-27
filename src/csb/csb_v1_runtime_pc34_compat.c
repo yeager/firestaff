@@ -11986,53 +11986,10 @@ static uint16_t csb_v1_runtime_group_directions_set_value(
     return directions;
 }
 
-static void csb_v1_runtime_unlink_group_thing_from_square(
-    CSB_V1_DungeonData *dungeon,
-    uint16_t group_thing,
-    int level,
-    int map_x,
-    int map_y)
-{
-    uint8_t *first_ptr;
-    uint8_t *record;
-    uint8_t *previous_record;
-    uint16_t thing;
-    uint16_t next_thing;
-    int thing_type;
-    int thing_size;
-    int guard;
-
-    if (!dungeon) return;
-    first_ptr = csb_v1_runtime_square_first_thing_ptr(
-        dungeon,
-        level,
-        map_x,
-        map_y);
-    if (!first_ptr) return;
-
-    previous_record = NULL;
-    thing = csb_v1_runtime_read_u16(first_ptr);
-    for (guard = 0; guard < 128 && thing != 0xFFFEu && thing != 0xFFFFu;
-         ++guard) {
-        record = csb_v1_runtime_mutable_thing_record(
-            dungeon,
-            thing,
-            &thing_type,
-            &thing_size);
-        if (!record || thing_size < 2) return;
-        next_thing = csb_v1_runtime_read_u16(record);
-        if (thing == group_thing && thing_type == 4) {
-            if (previous_record) {
-                csb_v1_runtime_write_u16(previous_record, next_thing);
-            } else {
-                csb_v1_runtime_write_u16(first_ptr, next_thing);
-            }
-            return;
-        }
-        previous_record = record;
-        thing = next_thing;
-    }
-}
+/* F0164 removes the square's first-thing entry when its final Thing
+ * is unlinked, including the square bit and cumulative column counts. */
+static int csb_v1_runtime_unlink_square_thing_f0164_pc34(
+    CSB_V1_DungeonData *dungeon, uint16_t thing, int level, int x, int y);
 
 static int csb_v1_runtime_append_thing_to_square_tail(
     CSB_V1_DungeonData *dungeon,
@@ -14813,12 +14770,8 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
             level,
             map_x,
             map_y);
-        csb_v1_runtime_unlink_group_thing_from_square(
-            dungeon,
-            group_thing,
-            level,
-            map_x,
-            map_y);
+        if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(
+                dungeon, group_thing, level, map_x, map_y)) goto rollback;
         {
             struct DM1CreatureInfo_Compat source_info;
             /* GROUP.C F0189 calls F0267 to remove C04. MOVESENS.C
@@ -24145,7 +24098,7 @@ typedef struct {
     int invalid;
 } CSB_V1_DiscardJunkContextPc34;
 
-static int csb_v1_runtime_discard_object_unlink_f0164_pc34(
+static int csb_v1_runtime_unlink_square_thing_f0164_pc34(
     CSB_V1_DungeonData *d, uint16_t thing, int map, int x, int y)
 {
     uint8_t *first, *record;
@@ -24236,7 +24189,7 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
                         word = csb_v1_runtime_read_u16(record + 2);
                         if (actual_type == 3 && (word & 0x7fu)) break;
                         if (actual_type == type && !(word & 0x80u)) {
-                            if (!csb_v1_runtime_discard_object_unlink_f0164_pc34(
+                            if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(
                                     d, thing, map, x, y)) {
                                 ctx->invalid = 1;
                                 return THING_NONE;
@@ -26987,7 +26940,8 @@ static int csb_v1_runtime_remove_party_destination_group(
     if (!csb_v1_runtime_drop_group_slot_possessions(profile, dungeon, record,
             level, x, y, &rng, CSB_V1_MODE_PLAY_IF_PRIORITIZED)) goto fail;
     memset(record + 6, 0, 8);
-    csb_v1_runtime_unlink_group_thing_from_square(dungeon, group.group_thing, level, x, y);
+    if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(
+            dungeon, group.group_thing, level, x, y)) goto fail;
     if (F0890d_ORCH_GetCreatureInfoPc34Compat(record[4], &info) &&
         !(info.attributes & CREATURE_ATTR_MASK_LEVITATION)) {
         csb_v1_runtime_process_group_creature_floor_sensors_with_party_square_at(
