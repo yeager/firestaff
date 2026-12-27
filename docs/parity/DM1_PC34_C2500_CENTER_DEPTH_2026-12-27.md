@@ -127,6 +127,56 @@ horizontally and four vertically on verified floor. Changing the
 decoded subtype after the D1L draw suppresses the mesh. This route
 does not establish coverage for odd cells, stacked pairs or combat.
 
+## Odd cells and mixed piles
+
+F0115 in `DUNVIEW.C` lines 4826–4837 computes the absolute cell from
+the party direction and view cell. For each floor cell it initializes
+G0217 at 0 or 8 according to the low bit of the absolute cell. Lines
+5077–5090 increment and wrap that counter after each object. At
+lines 1573–1591 and 1825–1837, the difference between the two initial
+X shifts is five, three or two pixels depending on distance.
+The PC34 host used the ordinal in the entire square for near and side
+views. It now applies the distant center rule across the C2500 floor
+passes. Other editions and C2548 alcoves keep their existing behavior.
+
+For the complementary Hall test use the English retail configuration
+above. DOSBox-X ran a local writable copy of the original files. After
+lifting the sandals, drop at (72,133), strafe left, return right and
+pick up at (74,139). Move forward twice and drop at (145,157).
+Back up twice, then move forward and strafe right. Compare occupied
+and empty captures as above.
+
+| View | G554 rectangle origin | Opaque writes | Changed pixels |
+| --- | --- | ---: | ---: |
+| D1C near | 54,133 | 217 | 217 |
+| D1R near | 198,132 | 140 | 140 |
+| D0C | 133,148 | 317 | 317 |
+| D1C far | 124,121 | 127 | 127 |
+| D2C far | 120,104 | 62 | 60 |
+| D1L far | 7,121 | 127 | 127 |
+
+All 990 original G554 writes match the corresponding DOSBox-X RGB
+pixels. Four occupied center viewports match throughout. The D1R
+view differs in 1,694 pixels around the wall mirror at x33–72,
+y60–102. D1L differs in 610 pixels around the grate at x153–184,
+y117–136. Both ornament discrepancies are outside the sandals.
+
+Strafe left, move forward and pick up the sandals at (135,157),
+three pixels left of the old hitbox. Re-equip them, take the Silk
+Shirt and drop it at (145,157). Move the shirt to (78,157), then
+drop the sandals first at (145,157) and then on the shirt at (78,157).
+These four full original 224×136 views match DOSBox-X exactly. The
+shirt starts at x123 on the right and x36 on the left. The sandals
+retain (133,148) in the separate right cell. They advance to (44,149)
+in the same left cell, covering 263 of the shirt's 638 opaque pixels.
+
+In the map 7 regression the adjacent red flask no longer advances
+the two long-neck drops. The projected origins are (145,131) and
+(143,132). The floor restoration test now checks all 47 shared writes,
+including six shadow samples. The 4×4 block at (155,136) had zero color
+difference on CPU and OpenGL. The earlier measurements in this document
+describe the previous pile rule.
+
 ## Separate G555 diagnostic
 
 The Hall has no natural Greave of Darc acquisition on this route.

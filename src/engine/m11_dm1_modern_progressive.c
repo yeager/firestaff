@@ -1799,7 +1799,8 @@ static int progressive_garment_drop(const M11_GameViewState *view)
        r.sourceScaleIndex!=-1 || r.sourceScaleUnits!=32 || r.sourcePaletteIndex ||
        (r.graphicsId!=523 && r.graphicsId!=522) || r.assetWidth!=64 || r.assetHeight!=16 ||
        r.destinationW!=64 || r.destinationH!=16 || r.destinationY!=148 ||
-       r.destinationX!=(cell?128:36) ||
+       /* F0115:4837 initializes G0217 by absolute cell. */
+       r.destinationX!=(cell?126:34)+((r.sourceCell&1)?-3:2) ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
        type!=THING_TYPE_ARMOUR || (r.graphicsId==522 ? subtype!=17u :
            subtype!=10u && dm1_modern_robe_skirt_icon(subtype)<0))return 0;

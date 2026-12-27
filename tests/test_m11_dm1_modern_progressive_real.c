@@ -1974,7 +1974,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     if(subtype==6||subtype==8)checkFloorArmour=&r;
 #endif
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
-       r.destinationX!=(right?128:36)||r.destinationY!=148||
+       r.destinationX!=(right?123:36)||r.destinationY!=148||
        !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers))||
        !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
        creatures||items!=1)return 0;
@@ -4118,12 +4118,13 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     M11_GameView_Draw(s,before,320,200);
     if(!M11_Dm1ModernProgressiveComposeWithObjects(s,before,rgba,1280*800*4,
             &creatures,&items)||creatures||items!=1)return 0;
-    /* F0115 G2030[0] projects both drops at 27/32 scale. The overlap
-     * includes the second shadow at (152,139). The adjacent first
-     * shadow at (153,137) is clear of both 3D silhouettes. */
+    /* F0115:4837 starts this cell at shift 0 despite the red flask in
+     * the adjacent cell. G2030[0] projects both drops at 27/32 scale.
+     * The second shadow overlaps at (155,138). The first shadow at
+     * (155,136) is clear of both 3D silhouettes. */
     uint8_t floor[4][16];
     for(int j=0;j<4;j++)
-        memcpy(floor[j],rgba+((137*4+j)*1280+153*4)*4,16);
+        memcpy(floor[j],rgba+((136*4+j)*1280+155*4)*4,16);
     for(int n=0;n<2;n++){
         int slot=CHAMPION_SLOT_BACKPACK_1+n;
         if(!pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
@@ -4149,7 +4150,7 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
         unsigned w,h;
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,1+n,&r[n],images[n],
              sizeof(images[n]),&w,&h)||w!=13||h!=15||r[n].sourceScaleUnits!=27||
-           r[n].graphicsId!=graphics[n]||
+           r[n].graphicsId!=graphics[n]||r[n].destinationX!=145-2*n||r[n].destinationY!=131+n||
            (r[n].sourceThing&0x3fff)!=(ids[n]&0x3fff))return 0;
     }
     unsigned overlap=0,shadows=0;
@@ -4164,16 +4165,16 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
         overlap++;
         if(x>=10)shadows++;
     }
-    if(writers[(139-33)*224+152]!=3||writers[(137-33)*224+153]!=2||
-       backdrop[(137-33)*224+153]!=2||under[(137-33)*224+153]!=before[137*320+153])return 0;
+    if(writers[(138-33)*224+155]!=3||writers[(136-33)*224+155]!=2||
+       backdrop[(136-33)*224+155]!=2||under[(136-33)*224+155]!=before[136*320+155])return 0;
     for(int j=0;j<4;j++)for(int i=0;i<16;i++)
-        difference+=abs(rgba[((137*4+j)*1280+153*4)*4+i]-floor[j][i]);
+        difference+=abs(rgba[((136*4+j)*1280+155*4)*4+i]-floor[j][i]);
     /* G579 lies in front of the blue G501 body at this source texel.
      * Its opaque gray finish alone has nearly equal channels here. */
     /* The receiver behind the glass must dim with the room. Keep
      * the fixed-light transmission test as an independent control. */
     unsigned faint=0;
-    for(int y=143*4;y<144*4;y++)for(int x=143*4;x<144*4;x++){
+    for(int y=142*4;y<143*4;y++)for(int x=145*4;x<146*4;x++){
         const uint8_t *sample=rgba+(y*1280+x)*4;
         if(sample[2]<32 && sample[2]>sample[1]+5 && sample[2]>sample[0]+5)faint++;
     }
@@ -4181,14 +4182,14 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
        !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,
             &creatures,&items)||creatures||items!=7||!fixed_room_light(0))return 0;
     unsigned blue=0;
-    for(int y=143*4;y<144*4;y++)for(int x=143*4;x<144*4;x++){
+    for(int y=142*4;y<143*4;y++)for(int x=145*4;x<146*4;x++){
         const uint8_t *sample=rgba+(y*1280+x)*4;
         if(sample[2]>sample[1]+28 && sample[2]>sample[0]+28)blue++;
     }
     if(blue<12)return 0;
     printf("PC34 flask overlap %u, shadows %u, 4x4 floor difference %d\n",
            overlap,shadows,difference);
-    return overlap==38 && shadows==4 && difference<=48;
+    return overlap==47 && shadows==6 && difference<=48;
 }
 
 /* Synthetic placement, original PC34 data. There is no G499 alcove on
@@ -5183,7 +5184,7 @@ int main(void)
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&r,p,sizeof(p),&w,&h) ||
            r.sourceThing!=(empty?0x2004:0xe013) || r.graphicsId!=graphic ||
            w!=13 || h!=15 || r.sourceScaleUnits!=27 || r.transparentColor!=10 || r.sourceMirrored ||
-           r.destinationX!=(empty?71:145) || r.destinationY!=131 ||
+           r.destinationX!=(empty?71:140) || r.destinationY!=131 ||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
            !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
@@ -5527,7 +5528,7 @@ int main(void)
                 }
             }
             for(int y=164*4;y<165*4;y++)for(int x=0;x<28;x++){
-                int at=(y*1280+x+(mirror?248:616))*4;
+                int at=(y*1280+x+(mirror?228:616))*4;
                 foot+=rgba[at];
                 gap+=rgba[at-48*4];
             }
@@ -6295,8 +6296,8 @@ int main(void)
             floors+=underOwner[i]==2;
         }
         if(receipt.graphicsId!=525 || receipt.sourceScaleUnits!=21 || width!=19 || height!=10 ||
-           receipt.destinationX!=74 || receipt.destinationY!=121 ||
-           walls!=62 || floors!=64 || itemWalls!=5 || itemFloors!=14 || owned!=19)goto done;
+           receipt.sourceThing!=0xe832 || receipt.destinationX!=71 || receipt.destinationY!=121 ||
+           walls!=62 || floors!=68 || itemWalls!=5 || itemFloors!=10 || owned!=15)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             int beforeRender=renderCalls,beforePresent=presentSuccess;

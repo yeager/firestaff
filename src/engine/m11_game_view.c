@@ -67485,6 +67485,20 @@ static int m11_dm1_pc34_floor_layout_active(const M11_GameViewState* state)
          strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
 }
 
+/* DUNVIEW.C F0115:4826-4837,5077-5090. The object shift counter
+ * resets for each absolute cell. G0217 starts at 8 for odd cells.
+ * Candidate order preserves the original Thing chain within each cell. */
+static int m11_dm1_pc34_floor_pile(const M11_GameViewState* state,
+                                    const M11_ViewportCell* cell, int index)
+{
+    if (!m11_dm1_pc34_floor_layout_active(state)) return index;
+    int pile = (THING_GET_CELL(cell->floorItemThings[index]) & 1) << 3;
+    for (int previous = 0; previous < index; ++previous)
+        if (cell->floorItemCells[previous] == cell->floorItemCells[index])
+            ++pile;
+    return pile & 15;
+}
+
 /* Forward declarations for asset-backed rendering helpers */
 static int m11_draw_door_frame_asset(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
@@ -67834,17 +67848,7 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                      !m11_dm1_f0115_order_includes_cell(
                          f0115CellOrder, cell->floorItemCells[ii]))) continue;
                 if (g_drawState) {
-                    int pile = ii;
-                    /* DUNVIEW.C F0115:4826-4837,5077-5090. Distant C2500
-                     * objects start at shift 8 in odd absolute cells. Only
-                     * preceding objects in the same cell move the pile.
-                     * Leave the separate near pickup routes unchanged. */
-                    if (pc34Center && objectDepth >= 2) {
-                        pile = (THING_GET_CELL(cell->floorItemThings[ii]) & 1) << 3;
-                        for (int previous = 0; previous < ii; ++previous)
-                            if (cell->floorItemCells[previous] == cell->floorItemCells[ii])
-                                ++pile;
-                    }
+                    int pile = m11_dm1_pc34_floor_pile(g_drawState, cell, ii);
                     /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
                      * missing PC34 aspect/material deliberately draws nothing. */
                     (void)m11_draw_dm1_f0115_floor_item_sprite(
@@ -77287,7 +77291,8 @@ static void m11_draw_side_feature(unsigned char* framebuffer,
                         g_drawState, framebuffer, framebufferWidth, framebufferHeight,
                         paneX + 1, itemBaseY, paneW - 2, itemArea,
                         cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                        cell->floorItemCells[ii], ii, depthIndex + 1,
+                        cell->floorItemCells[ii], m11_dm1_pc34_floor_pile(g_drawState, cell, ii),
+                        depthIndex + 1,
                         sourceZoneRow, cell->floorItemThings[ii],
                         cell->mapX, cell->mapY);
                 }
@@ -77474,7 +77479,7 @@ static void m11_draw_dm1_side_contents_at_depth(
                             framebufferHeight, paneX + 1, itemBaseY,
                             paneW - 2, itemArea, cell->floorItemTypes[ii],
                             cell->floorItemSubtypes[ii], cell->floorItemCells[ii],
-                            ii, depth + 1, sourceZoneRow,
+                            m11_dm1_pc34_floor_pile(g_drawState, cell, ii), depth + 1, sourceZoneRow,
                             cell->floorItemThings[ii], cell->mapX, cell->mapY);
                     }
                 }
@@ -77601,7 +77606,7 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
             state, framebuffer, framebufferWidth, framebufferHeight,
             M11_VIEWPORT_X, M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
             cell.floorItemTypes[itemIndex], cell.floorItemSubtypes[itemIndex],
-            sourceCell, itemIndex, 2, sourceZoneRow,
+            sourceCell, m11_dm1_pc34_floor_pile(state, &cell, itemIndex), 2, sourceZoneRow,
             cell.floorItemThings[itemIndex], cell.mapX, cell.mapY);
     }
     if (cell.creatureGroupCount > 0) {
@@ -78040,7 +78045,8 @@ static void m11_draw_dm1_d0c_floor_item_pass(const M11_GameViewState* state,
             state, framebuffer, framebufferWidth, framebufferHeight,
             M11_VIEWPORT_X, M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
             cell.floorItemTypes[itemIndex], cell.floorItemSubtypes[itemIndex],
-            cell.floorItemCells[itemIndex], itemIndex, 0, sourceZoneRow,
+            cell.floorItemCells[itemIndex], m11_dm1_pc34_floor_pile(state, &cell, itemIndex),
+            0, sourceZoneRow,
             cell.floorItemThings[itemIndex], cell.mapX, cell.mapY);
     }
 }

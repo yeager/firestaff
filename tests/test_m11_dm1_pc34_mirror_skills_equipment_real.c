@@ -1012,6 +1012,56 @@ int main(void)
             input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_STRAFE_LEFT) &&
             sandals_draw(&state, 10, 21, 29, 10, 186, 121),
             "far D1C and D1R use G2030[1], D2C uses G2030[3]");
+    /* F0115:4837 starts odd absolute cells at G0217[8]. Check
+     * both side lanes and click the five columns uncovered on the
+     * left of the old D0C rectangle. No injected Things or poses. */
+    REQUIRE(hall_spell_entry(&state, archive, 0) && click(&state, 54, 14) &&
+            click(&state, 42, 127), "take CHANI's sandals for the opposite lane");
+    M11_GameView_HandlePointerButtonRelease(&state, 42, 127, M11_DM1_MOUSE_MASK_LEFT);
+    M11_GameView_PollDm1SourceCommands(&state);
+    REQUIRE(click(&state, 54, 14) && click(&state, 72, 133) &&
+            sandals_draw(&state, 8, 27, 37, 13, 54, 133) &&
+            input(&state, M12_MENU_INPUT_STRAFE_LEFT) &&
+            sandals_draw(&state, 10, 27, 37, 13, 198, 132) &&
+            input(&state, M12_MENU_INPUT_STRAFE_RIGHT) && click(&state, 74, 139) &&
+            input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_UP) &&
+            click(&state, 145, 157) && sandals_draw(&state, 11, 32, 44, 16, 133, 148),
+            "odd-cell D1C, clipped D1R and D0C match DOSBox-X");
+    REQUIRE(input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 8, 21, 29, 10, 124, 121) &&
+            input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 5, 14, 19, 7, 120, 104) &&
+            input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_STRAFE_RIGHT) &&
+            sandals_draw(&state, 9, 21, 29, 10, 7, 121) &&
+            input(&state, M12_MENU_INPUT_STRAFE_LEFT) && input(&state, M12_MENU_INPUT_UP) &&
+            click(&state, 135, 157) && state.leaderHandObjectPresent,
+            "odd-cell D1C, D2C and D1L match DOSBox-X and restore the pickup target");
+    REQUIRE(click(&state, 54, 14) && click(&state, 42, 127), "put back the sandals");
+    M11_GameView_HandlePointerButtonRelease(&state, 42, 127, M11_DM1_MOUSE_MASK_LEFT);
+    M11_GameView_PollDm1SourceCommands(&state);
+    REQUIRE(click(&state, 42, 87), "take the shirt");
+    M11_GameView_HandlePointerButtonRelease(&state, 42, 87, M11_DM1_MOUSE_MASK_LEFT);
+    M11_GameView_PollDm1SourceCommands(&state);
+    REQUIRE(click(&state, 54, 14) && click(&state, 145, 157), "place the right shirt");
+    M11_Dm1FloorItemHostPresentationReceipt drop;
+    M11_GameView_Draw(&state, frame, 320, 200);
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&drop);
+    REQUIRE(drop.valid && drop.sourceThing == 0xd827 && drop.graphicsId == 523 &&
+            drop.destinationX == 123 && drop.destinationY == 148 &&
+            click(&state, 128, 156) && click(&state, 78, 157) &&
+            click(&state, 54, 14) && click(&state, 42, 127), "move shirt left and take sandals");
+    M11_GameView_HandlePointerButtonRelease(&state, 42, 127, M11_DM1_MOUSE_MASK_LEFT);
+    M11_GameView_PollDm1SourceCommands(&state);
+    REQUIRE(click(&state, 54, 14), "close CHANI's inventory");
+    for (int same = 0; same < 2; ++same) {
+        REQUIRE(click(&state, same ? 78 : 145, 157), "place sandals beside or on the shirt");
+        M11_GameView_Draw(&state, frame, 320, 200);
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&drop);
+        REQUIRE(M11_GameView_GetDm1FloorItemDrawCount() == 2 && drop.valid &&
+                drop.sourceThing == (same ? 0x9828 : 0xd828) && drop.graphicsId == 554 &&
+                drop.destinationX == (same ? 44 : 133) && drop.destinationY == (same ? 149 : 148),
+                "only an earlier draw in the same absolute cell advances the pile");
+        if (!same) REQUIRE(click(&state, 135, 157) && state.leaderHandObjectPresent,
+                           "restore the right pickup target beside the shirt");
+    }
     /* Start each cast with the original champion's mana. No coordinate,
      * skill, projectile or RNG setup. The first idle update after CAST
      * enters D1. A direct strafe also advances that first update. */

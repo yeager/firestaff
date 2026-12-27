@@ -778,6 +778,14 @@ and 59 far D2C, matching the original English DOS capture counts.
 record the F0635 origin correction. All six original occupied views
 match the DOSBox-X viewport.
 
+## PC34 floor piles by cell
+
+[The odd-cell Hall check](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#odd-cells-and-mixed-piles)
+covers six opposite-lane placements and two-item drops. F0115 now starts
+each PC34 floor pile in its own absolute cell. DOSBox-X confirmed all
+990 sandal pixels and four complete shirt and mixed-pile views. A click
+at (135,157) picks up the sandals at the corrected edge.
+
 ## Modern Hall sandals
 
 [The native Hall route](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#modern-sandal-ownership)
@@ -989,9 +997,9 @@ See [long-neck flasks](docs/dm1/tripo-item-import.md#long-neck-flasks).
 Recruited TIGGY through her mirror and used normal pointer input to pick up
 G501, G579 and G567 at controlled map approaches. The three backpack slots
 showed the correct meshes once the pointer moved away. Two drops onto the
-same map 7 cell produced 38 overlapping opaque pixels at the corrected
-27/32 scale. CPU and OpenGL restored the original floor indices for
-all 38, including four shadow pixels. Restoration requires models for
+same map 7 cell produced 47 overlapping opaque pixels with the
+corrected cell counter at 27/32 scale. CPU and OpenGL restored the
+original floor indices for all 47, including six shadow pixels. Restoration requires models for
 every draw and no creature writes.
 
 ## Modern long-neck flasks

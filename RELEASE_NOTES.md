@@ -9,6 +9,8 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- In PC DM1, items dropped on opposite sides of a square now land
+  independently. Their pickup areas follow the corrected positions.
 - Dropped sandals in Modern DM1 now point apart, with brown leather
   straps and loose ties between the heels. They remain visible in 3D
   as you step sideways past them in the Hall of Champions.
