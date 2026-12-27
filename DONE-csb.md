@@ -12763,3 +12763,14 @@ tests matched the source submission on 498 vertices and rendered a
 2,022-vertex panoramic packet with 277 walls. The armour probe also
 checks solid, opaque-masked and transparent 77th-wall shadow cases.
 The wide path is not yet enabled in the game presenter.
+
+## CSB Modern direct GGX masking
+
+The active surface and torch shaders now use separable Smith GGX
+masking, matching the geometry term used by the BRDF lookup integration.
+The previous direct-light approximation differed at grazing angles.
+
+A GPU float-framebuffer test compares the production GLSL against the
+Smith equation in double precision for eight roughness and angle pairs.
+F31E/J wide and armour GL probes also pass. This verifies the masking
+term and shader execution, with no measured photographic lighting reference.
