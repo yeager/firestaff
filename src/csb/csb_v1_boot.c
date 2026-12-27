@@ -2377,6 +2377,29 @@ int csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
     return 0;
 }
 
+/* F0107 MEDIA720 uses C696 anchors and G0198/G0199 for FM Towns
+ * wall ornaments. Supply the same source geometry to standalone viewport
+ * consumers as M11 uses. Explicit bindings retain precedence. */
+static int csb_v1_boot_fmtowns_wall_ornament_geometry(
+    void *user_data, int coordinate_set, int view_wall_index,
+    int width, int height, int max_height,
+    int *source_x, int *source_y, int *scale_x32, int *scale_y32,
+    int *x, int *y)
+{
+    const CSB_V1_BootProfile *profile = (const CSB_V1_BootProfile *)user_data;
+    return profile && csb_v1_fmtowns_media720_wall_ornament_geometry(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+        coordinate_set, view_wall_index, width, height, max_height,
+        source_x, source_y, scale_x32, scale_y32, x, y);
+}
+
+static int csb_v1_boot_fmtowns_wall_ornament_palette(
+    void *user_data, int view_wall_index, unsigned char palette[16])
+{
+    return user_data && csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+        view_wall_index, palette);
+}
+
 int csb_v1_boot_render_viewport_frame_pc34(
     void *boot_profile,
     unsigned char *framebuffer,
@@ -2485,6 +2508,20 @@ int csb_v1_boot_render_viewport_frame_pc34(
         profile->post_teleport_projectile_handoff_count;
     if (drawer_binding) {
         csb_v1_viewport_apply_runtime_drawer_binding(&cfg, drawer_binding);
+    }
+    if ((profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         profile->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+        profile->fmtowns_layout696_bytes && profile->fmtowns_layout696_size) {
+        if (!cfg.wall_ornament_geometry_callback) {
+            cfg.wall_ornament_geometry_callback =
+                csb_v1_boot_fmtowns_wall_ornament_geometry;
+            cfg.wall_ornament_geometry_user_data = profile;
+        }
+        if (!cfg.wall_ornament_palette_callback) {
+            cfg.wall_ornament_palette_callback =
+                csb_v1_boot_fmtowns_wall_ornament_palette;
+            cfg.wall_ornament_palette_user_data = profile;
+        }
     }
     if (csb_v1_boot_csbgraphics_viewport_material_current_pc34(profile)) {
         cfg.csbgraphics_plan = csb_v1_boot_csbgraphics_runtime_plan(profile);

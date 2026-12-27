@@ -4281,3 +4281,10 @@ especially their apparent thickness in end-on views.
 
 Review flying wood and stone clubs in natural encounters against F31
 graphics 468–473, including their diagonal pose and reflected views.
+
+## CSB standalone FM Towns route coverage
+
+Compare additional source-confirmed Tsugaru poses on F31J and later
+maps. Investigate the existing packed M11 GAME/Enter inventory-world
+failure on the local host. The focused wall-geometry test passes
+independently of that route.

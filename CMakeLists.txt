@@ -64893,6 +64893,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_archive_launch_
         ENVIRONMENT
             "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=en;FIRESTAFF_AUDIO_ENABLE_SDL=0"
         LABELS "tier2;csb;fmtowns;english;startup;m11;real-media;in-memory;native;skip-safe")
+    add_test(NAME csb_f31_standalone_wall_geometry_real
+        COMMAND test_csb_v1_fmtowns_packed_m11_real)
+    set_tests_properties(csb_f31_standalone_wall_geometry_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT
+            "FIRESTAFF_CSB_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=en;FIRESTAFF_CSB_F31_WALL_PROBE=1;FIRESTAFF_AUDIO_ENABLE_SDL=0"
+        LABELS "tier2;csb;fmtowns;english;render;real-media;in-memory;native;skip-safe")
     add_test(NAME csb_v1_fmtowns_ja_packed_m11_real
         COMMAND test_csb_v1_fmtowns_packed_m11_real)
     set_tests_properties(csb_v1_fmtowns_ja_packed_m11_real PROPERTIES

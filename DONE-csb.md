@@ -11639,3 +11639,23 @@ Original English and Japanese hardware and Mesa sweeps passed for
 front, side, back and attack poses and restored the source state. The
 controlled test establishes visibility and state restoration. Natural
 encounter appearance and close-up shell scale remain open.
+
+## CSB standalone FM Towns wall geometry
+
+The standalone boot viewport now supplies F0107 with the F31 C696
+geometry and G0198/G0199 palette mapping when no explicit binding is
+provided. Explicit callbacks still take precedence. M11 retains its own
+bindings and source interaction context.
+
+The focused original F31E test compared the default frame with an
+explicit source-geometry frame and exercised a rejecting override.
+It failed with the previous boot implementation. A private Tsugaru
+route compared 30 memory-confirmed poses against the standalone renderer.
+All 913,920 logical viewport pixels matched, with no nonuniform 2x
+capture blocks. This covers one route and lighting state. F31J route
+parity and other maps remain unverified.
+
+The broader packed M11 test stopped at GAME/Enter inventory world
+loading on this host. The same failure occurred with the previous
+boot implementation. The focused wall test does not establish that
+the complete startup-to-inventory route works.

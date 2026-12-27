@@ -816,6 +816,111 @@ restore:
     return result;
 }
 
+/* Standalone boot rendering must use F31 F0107's C696 geometry even
+ * when no M11 geometry binding was supplied. Decode only original graphics
+ * requested by this pose. The explicit rejecting callback exercises the
+ * fallback independently of the default. */
+typedef struct F31WallProbe {
+    CSB_V1_BootProfile *profile;
+    uint8_t *pixels[700];
+    int width[700], height[700];
+    unsigned int geometry_calls;
+} F31WallProbe;
+
+static int f31_wall_probe_graphic(void *user, int index,
+                                  const uint8_t **pixels, int *width, int *height)
+{
+    F31WallProbe *probe = user;
+    CSB_V1_DungeonData *d = probe->profile->runtime.dungeon_handle;
+    int floor_set = d->map_floor_set[0], wall_set = d->map_wall_set[0], native = index;
+    if (index == -1) native = 78 + floor_set * 2;
+    else if (index == -2) native = 79 + floor_set * 2;
+    else if (index >= 86 && index <= 92) native = 86 + wall_set * 40 + index - 86;
+    else if (index >= 93 && index <= 107) native = 86 + wall_set * 40 + 7 + index - 93;
+    if (native < 0 || native >= 700) return 0;
+    if (!probe->pixels[native]) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        uint8_t *buffer = malloc(224u * 136u);
+        if (!buffer) return 0;
+        if (!csb_v1_fmtowns_graphics_decode_item(probe->profile->fmtowns_graphics_bytes,
+                probe->profile->fmtowns_graphics_size, native, buffer, 224u * 136u,
+                &receipt)) {
+            free(buffer);
+            return 0;
+        }
+        probe->pixels[native] = buffer;
+        probe->width[native] = receipt.width;
+        probe->height[native] = receipt.height;
+    }
+    *pixels = probe->pixels[native];
+    *width = probe->width[native];
+    *height = probe->height[native];
+    return 1;
+}
+
+static int f31_wall_probe_source_geometry(
+    void *user, int set, int view, int width, int height, int max_height,
+    int *sx, int *sy, int *rx, int *ry, int *x, int *y)
+{
+    F31WallProbe *probe = user;
+    ++probe->geometry_calls;
+    return csb_v1_fmtowns_media720_wall_ornament_geometry(
+        probe->profile->fmtowns_layout696_bytes, probe->profile->fmtowns_layout696_size,
+        set, view, width, height, max_height, sx, sy, rx, ry, x, y);
+}
+
+static int f31_wall_probe_reject_geometry(
+    void *user, int set, int view, int width, int height, int max_height,
+    int *sx, int *sy, int *rx, int *ry, int *x, int *y)
+{
+    F31WallProbe *probe = user;
+    (void)set; (void)view; (void)width; (void)height; (void)max_height;
+    (void)sx; (void)sy; (void)rx; (void)ry; (void)x; (void)y;
+    ++probe->geometry_calls;
+    return 0;
+}
+
+static int test_f31_standalone_wall_geometry(CSB_V1_BootProfile *profile)
+{
+    F31WallProbe probe = {0};
+    CSB_V1_ViewportRuntimeDrawerBinding binding = {0};
+    CSB_V1_ViewportRuntimeDrawCounts counts = {0};
+    CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+    int old_level = runtime->current_level, old_x = runtime->party_x;
+    int old_y = runtime->party_y, old_dir = runtime->party_dir;
+    uint8_t normal[320 * 200] = {0}, rejected[320 * 200] = {0};
+    uint8_t explicit_source[320 * 200] = {0};
+    int ok;
+    probe.profile = profile;
+    runtime->current_level = 0;
+    runtime->party_x = 14; runtime->party_y = 7; runtime->party_dir = 1;
+    csb_v1_dungeon_set_current(runtime->dungeon_handle);
+    csb_v1_dungeon_set_current_level(0);
+    binding.real_graphics_session = 1;
+    binding.graphic_provider_callback = f31_wall_probe_graphic;
+    binding.graphic_provider_user_data = &probe;
+    ok = csb_v1_boot_render_viewport_frame_pc34(profile, normal, 320, 200,
+                                                 &binding, &counts);
+    binding.wall_ornament_geometry_callback = f31_wall_probe_source_geometry;
+    binding.wall_ornament_geometry_user_data = &probe;
+    ok = ok && csb_v1_boot_render_viewport_frame_pc34(profile, explicit_source, 320, 200,
+                                                        &binding, &counts);
+    ok = ok && probe.geometry_calls && memcmp(normal, explicit_source, sizeof(normal)) == 0;
+    probe.geometry_calls = 0;
+    binding.wall_ornament_geometry_callback = f31_wall_probe_reject_geometry;
+    ok = ok && csb_v1_boot_render_viewport_frame_pc34(profile, rejected, 320, 200,
+                                                        &binding, &counts);
+    ok = ok && probe.geometry_calls && memcmp(normal, rejected, sizeof(normal)) != 0;
+    for (int i = 0; i < 700; ++i) free(probe.pixels[i]);
+    runtime->current_level = old_level;
+    runtime->party_x = old_x; runtime->party_y = old_y; runtime->party_dir = old_dir;
+    csb_v1_dungeon_set_current(runtime->dungeon_handle);
+    csb_v1_dungeon_set_current_level(old_level);
+    if (!ok) fprintf(stderr, "FAIL: F31 standalone F0107 geometry or override\n");
+    else puts("PASS: F31 standalone F0107 source geometry and explicit override");
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
@@ -860,6 +965,12 @@ int main(int argc, char **argv)
         return 1;
     }
     profile = (const CSB_V1_BootProfile*)view.csbBootProfile;
+    if (getenv("FIRESTAFF_CSB_F31_WALL_PROBE")) {
+        int ok = !japanese && profile->runtime.dungeon_handle &&
+            test_f31_standalone_wall_geometry((CSB_V1_BootProfile *)profile);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
     if (!japanese) {
         for (int label = 0; label < 3; ++label) {
             int x = 0, y = 0;
