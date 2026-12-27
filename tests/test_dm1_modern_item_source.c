@@ -49,6 +49,32 @@ int main(void)
   if(dm1_modern_item_identity(&things,chest,499,&type,&sub))return 1;
   things.containers=NULL;things.containerCount=0;
  }
+ /* G575 is the boulder, C25 and icon 128. Reject a stale raw Thing
+  * before using the shared rock mesh. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0,0,25,0};
+  unsigned short rock=(unsigned short)(THING_TYPE_JUNK<<10);
+  const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_JUNK,25);
+  things.loaded=1;things.junks=junk;things.junkCount=1;junk[0].type=25;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  if(!asset||asset->materialCount!=1||dm1_item_sprite_index(THING_TYPE_JUNK,25)!=575||
+     dm1_v1_dungeon_get_object_icon_index_pc34(&things,rock,0)!=128||
+     !dm1_modern_item_identity(&things,rock,575,&type,&sub)||
+     type!=THING_TYPE_JUNK||sub!=25||
+     dm1_modern_item_identity(&things,rock,574,&type,&sub))return 1;
+  raw[2]=24;
+  if(dm1_modern_item_identity(&things,rock,575,&type,&sub))return 1;
+  things.junks=NULL;things.junkCount=0;
+  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.graphicsId=575;r.assetWidth=23;r.assetHeight=14;r.sourceMirrored=mirror;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,25,d);
+   if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
+  }
+ }
  /* G523 also serves trousers, capes and other shirts. Only the two
   * robe-body rows share this geometry. */
  {

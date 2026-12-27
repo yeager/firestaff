@@ -100,6 +100,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            icon!=(int)(sub+119u))return 0;
     }
+    /* F0033 selects boulder icon 128 for the G575 rock. */
+    if(type==THING_TYPE_JUNK&&sub==25u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=25||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=128))return 0;
     /* F0033 rotates the compass inventory icon with party direction.
      * The floor remains G533. Validate the raw subtype before binding. */
     if(type==THING_TYPE_JUNK&&sub==0u&&
@@ -136,6 +140,12 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* G575 is the 23x14 boulder. Its Bob geometry sits on the floor. */
+    if(type==THING_TYPE_JUNK&&subtype==25u&&item->graphicsId==575&&
+       item->assetWidth==23&&item->assetHeight==14){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* G523 is a flattened 64x16 robe. */
     if(type==THING_TYPE_ARMOUR&&(subtype==5u||subtype==7u)&&
        item->graphicsId==523&&item->assetWidth==64&&item->assetHeight==16){

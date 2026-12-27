@@ -1026,6 +1026,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.sourceItemDisplayTilt=1;
         p.sourceItemCompassDirection=(uint8_t)(direction&3u);
     }
+    if(type==THING_TYPE_JUNK&&subtype==25u)p.height=p.width*(14.0f/23.0f);
     if(type==THING_TYPE_JUNK&&subtype==45u){
         p.height=p.width*(1.06151f/13.3f);
         p.sourceItemDisplayTilt=1;
