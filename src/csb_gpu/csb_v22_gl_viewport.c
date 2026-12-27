@@ -125,6 +125,7 @@ typedef struct CSB_V22_GLViewportState {
     float *shared_templates[CSB_V22_SHARED_CREATURE_COUNT * 8];
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
+    uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
@@ -320,6 +321,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
+    free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
@@ -3290,6 +3292,16 @@ static int prepare_scene_actors(
                     state->shared_texture_id[asset] = state->next_texture_id;
                     state->shared_texture_valid[asset] = 1;
                 }
+                if (group->creature_type == 21 && !state->oitu_detail) {
+                    state->oitu_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->oitu_detail ||
+                        !csb_v22_oitu_detail(state->oitu_detail,
+                                             CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->oitu_detail);
+                        state->oitu_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (!csb_v22_scene_creature_position_pc34(
                         group, runtime->party_dir, member, &actor_x, &actor_z))
                     return -1;
@@ -3344,6 +3356,10 @@ static int prepare_scene_actors(
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                if (group->creature_type == 21) {
+                    draws[count].detail_rgba = state->oitu_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];

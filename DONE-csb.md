@@ -11509,3 +11509,18 @@ hardware pixels and 16,071 Mesa pixels; removing it restored the image
 exactly. Nonfinite wall bounds were rejected. In a short 640x400 test,
 hardware lit/unlit p50 was 1.869/1.326 ms and Mesa was 2.545/1.995 ms.
 The test includes readback and does not establish 4K performance.
+
+## CSB Modern Oitu shell
+
+F31 G653–G656 identify the Oitu shell and its dominant source indices
+9 and 10. Modern retains the shared geometry and active CSB palette.
+The shell uses rest-space streaks and a linear tangent normal/roughness
+map in place of the generic masonry pattern. The other material bands
+retain distinct roughness values. Streak shape and relief are artistic
+interpretations of the source.
+
+The shared-creature test checked the normal and roughness ranges.
+Original English and Japanese hardware and Mesa sweeps passed for
+front, side, back and attack poses and restored the source state. The
+controlled test establishes visibility and state restoration. Natural
+encounter appearance and close-up shell scale remain open.

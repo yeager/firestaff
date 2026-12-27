@@ -112,6 +112,46 @@ static float slime_field(float u, float v, int period)
     return top*(1-b) + bottom*b;
 }
 
+/* Rest-space streaks follow the shell UVs authored for the shared Oitu.
+ * The field is periodic so filtering across the texture edge stays smooth. */
+static float oitu_shell(float u, float v)
+{
+    const float tau = 6.28318530718f;
+    float warp = sinf(tau*(2.0f*u - 3.0f*v));
+    float streak = sinf(tau*(5.0f*u + 3.0f*v) + 0.75f*warp);
+    float grain = sinf(tau*(23.0f*u + 11.0f*v) + warp);
+    return 0.5f + 0.32f*streak + 0.12f*warp + 0.06f*grain;
+}
+
+int csb_v22_oitu_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            int band = x / 144;
+            float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
+            float nx = 0, ny = 0, roughness;
+            if (band == 0) {
+                const float du = 1.0f/143.0f, dv = 1.0f/383.0f;
+                nx = -2.0f * (oitu_shell(u+du, v) - oitu_shell(u-du, v));
+                ny = -2.0f * (383.0f/143.0f) *
+                    (oitu_shell(u, v+dv) - oitu_shell(u, v-dv));
+                roughness = 0.30f + 0.16f*oitu_shell(u, v);
+            } else {
+                static const float rough[] = {0.36f, 0.51f, 0.21f, 0.19f};
+                roughness = rough[band];
+            }
+            float length = sqrtf(nx*nx + ny*ny + 1.0f);
+            size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x) * 4u;
+            detail[i] = (uint8_t)(127.5f + 127.5f*nx/length + 0.5f);
+            detail[i+1] = (uint8_t)(127.5f + 127.5f*ny/length + 0.5f);
+            detail[i+2] = (uint8_t)(127.5f + 127.5f/length + 0.5f);
+            detail[i+3] = (uint8_t)(roughness*255.0f + 0.5f);
+        }
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -125,7 +165,11 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 1) {
+        if (type == 21) {
+            /* F31 G653/G656 show the striped shell in indices 9 and 10.
+             * Keep the active CSB palette and the shared rest-space streaks. */
+            shade = material == 0 ? 0.82f + 0.18f*oitu_shell(u, v) : 0.96f;
+        } else if (type == 1) {
             /* F31 C01 is a soft, mottled mass. Keep its active DAC
              * colors while varying the surface without masonry seams. */
             float field = 0.55f*slime_field(u,v,4) +

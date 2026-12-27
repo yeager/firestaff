@@ -19,5 +19,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   int *vertex_count);
 int csb_v22_shared_creature_texture(int type, const uint8_t palette_rgb6[16][3],
                                     uint8_t *rgba, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Oitu shell. */
+int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
 
 #endif

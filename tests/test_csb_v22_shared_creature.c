@@ -100,6 +100,19 @@ int main(void)
             assert(texture[i] == 255);
     }
     int count = 0;
+    assert(!csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    unsigned sloped = 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        size_t i = ((size_t)y * 576u + x) * 4u;
+        if (x < 144) {
+            sloped += abs((int)texture[i] - 128) > 5;
+            assert(texture[i+3] >= 76 && texture[i+3] <= 118);
+        } else {
+            assert(texture[i] == 128 && texture[i+1] == 128 && texture[i+2] == 255);
+        }
+    }
+    assert(sloped > 10000);
     assert(!csb_v22_shared_creature_build(27, 0, 0, vertices, capacity, &count));
     assert(!csb_v22_shared_creature_texture(27, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
     palette[0][0] = 64;
