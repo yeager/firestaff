@@ -1268,19 +1268,118 @@ int main(void)
                lo,hi,red/24576u,blue/24576u);
         if(hi-lo<40 || red<blue+10u*24576u)goto done;
     }
-    /* Keep the mixed G901/G654 view guarded. Its D3L sensors are
-     * outside the single-profile case tested above. */
-    {
-        M11_Dm1CreatureHostPresentationReceipt draw={0};
+    /* PC34 map 11. The five C003 sensors on (24,11) write one D3
+     * floor ornament from row 12. On row 13 the same square is
+     * outside the F0108 lanes. Compare the actual final F0115 writers
+     * with the projection, including the fully hidden G901. */
+    for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
+        static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
+        static const unsigned itemPixels[3][2]={{300,173},{330,383},{512,169}};
+        static const unsigned group[3][2][3]={
+            {{0x10ad,0x10ac},{0x10ae,0x10af}},
+            {{0x1087,0x10af},{0x1087,0x10ac}},
+            {{0x10ac,0x1087,0x10af},{0x10af,0x1087,0x10ac}}};
+        static const int graphics[]={654,901,900};
+        static const unsigned opaque[]={2552,1092,485};
+        static const unsigned mask[]={2,3,7};
+        static const int shellCenter[]={291,485,544};
+        static uint8_t plain[320*200],marks[224*136],pixels[112*81*4];
+        unsigned count=row==2?3:2,protected=0,marked=0,changed=0;
+        int shell=0,mark=-1;
         uint64_t creatures=0,items=0;
-        view.world.party.mapX=21;view.world.party.mapY=12;view.world.party.direction=1;
+        view.world.party.mapX=24+(mirror?1:-1)*(row?row:3);
+        view.world.party.mapY=row?13:12;
+        view.world.party.direction=mirror?3:1;
+        for(int k=0;k<5;k++){
+            if(sensorIds[k]>=view.world.things->sensorCount)goto done;
+            struct DungeonSensor_Compat *sensor=&view.world.things->sensors[sensorIds[k]];
+            if(sensor->sensorType!=3 || sensor->ornamentOrdinal!=2)goto done;
+            sensor->ornamentOrdinal=0;
+        }
+        M11_GameView_Draw(&view,plain,320,200);
+        for(int k=0;k<5;k++)view.world.things->sensors[sensorIds[k]].ornamentOrdinal=2;
         M11_GameView_Draw(&view,indexed,320,200);
-        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
-        if(!draw.valid || draw.creatureType!=21 || draw.graphicsId!=654 ||
-           draw.groupThing!=0x10ad || draw.depthIndex!=0 || draw.mirrored ||
-           M11_GameView_GetDm1CreatureDrawCount()!=2 ||
-           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-               &creatures,&items) || creatures || items)goto done;
+        memset(marks,0,sizeof(marks));
+        if((!row && !M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
+                &view,3,mirror?1:-1,marks,sizeof(marks))) ||
+           M11_GameView_GetDm1CreatureDrawCount()!=count ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)))goto done;
+        for(unsigned k=0;k<count;k++){
+            unsigned depth=count-k-1,w,h,visible=0,nearer=0,back=0;
+            M11_Dm1CreatureHostPresentationReceipt draw={0};
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                   &view,k,&draw,pixels,sizeof(pixels),&w,&h) ||
+               !draw.valid || draw.creatureType!=21 || draw.graphicsId!=graphics[depth] ||
+               draw.groupThing!=group[row][mirror][depth] || draw.depthIndex!=(int)depth ||
+               draw.mirrored!=mirror || draw.destinationX<0 || draw.destinationY<33 ||
+               draw.destinationX+w>224 || draw.destinationY+h>169)goto done;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                if(!pixels[(y*w+x)*4+3])continue;
+                int at=(draw.destinationY-33+y)*224+draw.destinationX+x;
+                if(writers[at]==k+1)visible++;
+                else if(writers[at]>k+1)nearer++;
+                else if(owner[at])back++;
+                else goto done;
+            }
+            unsigned expected=depth==0?2552u:depth==1?(row?500u:0u):(mirror?89u:90u);
+            if(visible!=expected || visible+nearer+back!=opaque[depth] ||
+               back!=(!row && depth==1?(mirror?598u:602u):0u))goto done;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items) || creatures!=mask[row] || items)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=33;y<169;y++)for(int x=0;x<224;x++){
+            unsigned at=(y-33)*224+x,src=y*320+x;
+            if(plain[src]!=indexed[src]){
+                if(!marks[at])goto done;
+                changed++;
+            }
+            if(itemWriters[at] || marks[at]){
+                if(writers[at])goto done;
+                if(marks[at]){
+                    if(marks[at]!=indexed[src] || owner[at]!=2 || itemWriters[at])goto done;
+                    marked++;mark=(int)src;
+                }else{
+                    if(owner[at])goto done;
+                    protected++;
+                }
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    int ix=marks[at]?marks[at]:expected_source(indexed,owner,x,y-33,i/2,j/2);
+                    if(memcmp(rgba+((y*4+j)*1280+x*4+i)*4,palette[ix],3))goto done;
+                }
+            }
+            /* Far knees remain visible between the nearer pair. */
+            if(y>=70 && y<100 && x>=100 && x<124){
+                const uint8_t *c=rgba+((y*4+2)*1280+x*4+2)*4;
+                if(c[0]>c[1]+30 && c[0]>c[2]+25)shell++;
+            }
+        }
+        printf("PC34 Oitu x=%d mask=%u items=%u marks=%u changed=%u shell=%d\n",
+               view.world.party.mapX,mask[row],protected,marked,changed,shell);
+        if(protected!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
+           changed!=(row?0u:mirror?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
+        if(!row){
+            /* Reject both a stale F0108 pixel and conflicting sensors. */
+            if(mark<0)goto done;
+            indexed[mark]^=1;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items) || creatures || items)goto done;
+            indexed[mark]^=1;
+            view.world.things->sensors[sensorIds[0]].ornamentOrdinal=1;
+            M11_GameView_Draw(&view,indexed,320,200);
+            int accepted=M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,
+                sizeof(rgba),&creatures,&items);
+            view.world.things->sensors[sensorIds[0]].ornamentOrdinal=2;
+            if(!accepted || creatures || items)goto done;
+        }
     }
     /* The map 2 Trolin has a raised club to the right of its head.
      * Sample the projected tip and feet as well as native owner coverage. */

@@ -66,6 +66,21 @@ Both now show stone with red values from 30 to 147. Separate checks cover
 all four edges with central and lateral rendering. A closed front-facing
 door still sits at depth 1.0 in front of the boundary wall at 1.5.
 
+## Overlapping Oitu profiles on map 11
+
+Original PC34 CPU and OpenGL checks covered six views. At (21,12)
+east and (27,12) west, the foreground G654 and the dungeon cover all
+1,092 G901 pixels. Only G654 enters the scene. The five sensors at
+(24,11) produced 25 and 26 final floor writes. Disabling their ornament
+changed 13 and 10 pixels. The renderer preserves all writes, including
+those matching the floor color. A stale pixel or inconsistent sensor
+ordinal still blocks mesh admission.
+
+At (23,13) east and (25,13) west, 500 G901 pixels remain visible.
+At (22,13) east and (26,13) west, G900 adds 90 and 89 pixels. Checks
+covered the visible knees of the overlapping meshes and every original
+floor item pixel in all six views. Tests used local dependency archives.
+
 ## Modern Oitu profiles on map 11
 
 Both G654 views at (24,13) now show the Oitu mesh. The D3L2 and D3R2

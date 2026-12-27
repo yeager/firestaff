@@ -281,7 +281,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 }
 
 typedef struct ProgressiveFloorSensor {
-    int forward,side,outside;
+    int forward,side,outside,oituProfiles;
 } ProgressiveFloorSensor;
 
 static int progressive_single_item(void)
@@ -308,7 +308,8 @@ static int progressive_source_scope(const M11_GameViewState *view,
     int singleItem=!floorSensor && progressive_single_item();
     int wallOrnamentsVerified=0;
     int oituProfile=0;
-    if(floorSensor && M11_GameView_GetDm1CreatureDrawCount()==1){
+    unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
+    if(floorSensor && drawCount>=1 && drawCount<=3){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
         if(draw.valid && draw.creatureLane && draw.creatureType==21 &&
@@ -347,6 +348,18 @@ static int progressive_source_scope(const M11_GameViewState *view,
             if(schedule.valid && schedule.planReady && schedule.sourcePlanDispatched &&
                schedule.planDrivenContentLoop)continue;
         }
+        /* ReDMCSB DUNVIEW.C F0128:8466-8542 has no text or floor
+         * ornament outside D4L..R, D3L2..R2 or D1L..R. F0678/F0679
+         * at 6837-6900 draw walls and fields only in D2L2/R2. */
+        int remote=oituProfile && drawCount>1 &&
+            (outside || (forward==4 && abs(side)==2) ||
+             (forward<=2 && abs(side)==2)) &&
+            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0;
+        if(remote && forward==3 && abs(side)==3 &&
+           element==DUNGEON_ELEMENT_FAKEWALL && !(square&DUNGEON_SQUARE_MASK_THING_LIST)){
+            floorSensor->oituProfiles=1;
+            continue;
+        }
         if(element!=DUNGEON_ELEMENT_WALL &&
            element!=DUNGEON_ELEMENT_CORRIDOR &&
            element!=DUNGEON_ELEMENT_DOOR) return 0;
@@ -356,14 +369,26 @@ static int progressive_source_scope(const M11_GameViewState *view,
         int guard;
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
+            if(remote && type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
+               things->thingCounts[type]>0 && index<(unsigned)things->thingCounts[type]){
+                floorSensor->oituProfiles=1;
+                thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                continue;
+            }
             if(type==THING_TYPE_SENSOR){
                 if(!things->sensors || things->sensorCount<=0 ||
                    index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
                    index>=(unsigned)things->thingCounts[type])return 0;
+                if(remote && element==DUNGEON_ELEMENT_CORRIDOR){
+                    floorSensor->oituProfiles=1;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 /* ReDMCSB DUNVIEW.C F0128:8466-8542 has no D5 wall
                  * or object step. Still validate the entire chain. */
                 if(oituProfile && forward==5 && element==DUNGEON_ELEMENT_WALL &&
                    M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+                    if(drawCount>1)floorSensor->oituProfiles=1;
                     thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
                     continue;
                 }
@@ -396,7 +421,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                  * DUNVIEW.C F0676:6284 and F0677:6351 send it to F0108,
                  * which skips zero at line 3959. Only allow the single
                  * unornamented outer sensor observed with G654. */
-                if(oituProfile && forward==3 && abs(side)==2 && !guard &&
+                if(oituProfile && drawCount==1 && forward==3 && abs(side)==2 && !guard &&
                    element==DUNGEON_ELEMENT_CORRIDOR &&
                    things->sensors[index].sensorType==6 &&
                    !things->sensors[index].ornamentOrdinal &&
@@ -405,6 +430,21 @@ static int progressive_source_scope(const M11_GameViewState *view,
                    !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
                        view->world.party.mapIndex,x,y,square,
                        view->world.magic.firstScentIndex,view->world.magic.lastScentIndex))break;
+                /* Five C003 sensors may share one D3 side square.
+                 * F0172 produces one M558 value. Require every record
+                 * to agree before checking the final F0108 writer page. */
+                if(oituProfile && drawCount==2 && forward==3 && abs(side)==1 &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   things->sensors[index].ornamentOrdinal==2 && map->floorOrnamentCount>=2 &&
+                   M11_GameView_GetFloorOrnamentOrdinal(view,forward,side)==2 &&
+                   (!floorSensor->side || (floorSensor->forward==forward &&
+                                           floorSensor->side==side))){
+                    floorSensor->oituProfiles=1;
+                    floorSensor->forward=forward;
+                    floorSensor->side=side;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
                  * DUNVIEW.C F0108:3989-3998 uses the native side zones.
                  * Only the creature pass can protect the ornament.
@@ -494,7 +534,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int visible=0,forward;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i]==ordinal+1u){visible=1;break;}
-        if(!visible)continue;
+        if(!visible && !floorSensor->oituProfiles)continue;
         if(used>=sizeof(arena) ||
            !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
               (M11_GameViewState *)view,ordinal,&draw,arena+used,
@@ -511,10 +551,31 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
            width==0 || height==0 ||
            width>(unsigned)(SOURCE_W-draw.destinationX) ||
            height>(unsigned)(VIEW_Y+SOURCE_H-draw.destinationY)) goto fail;
-        /* Leave the central and overlapping cases on the original path.
-         * A protected strip through a creature would cut off its feet. */
-        if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
-           (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
+        if(floorSensor->oituProfiles){
+            static const int profiles[3]={654,901,900};
+            unsigned depth=count-1-ordinal;
+            if(depth>=3 || draw.creatureType!=21 || draw.depthIndex!=(int)depth ||
+               draw.graphicsId!=profiles[depth])goto fail;
+            /* In the D3 ornament view G901 is fully covered by static
+             * geometry and G654. Keep it out of the depth and shadow
+             * passes. Require visible writers for every other profile. */
+            if(floorSensor->forward==3 && depth==1){
+                if(visible)goto fail;
+                continue;
+            }
+            if(!visible)goto fail;
+        }
+        if(floorSensor->forward==3){
+            /* G654's transparent margins can extend into the F0108
+             * strip. Verify the actual projected silhouette. */
+            for(unsigned x=0;x<width;x++){
+                int column=draw.destinationX+(int)x;
+                if(floorSide>0 ? column<floorEdge : column>floorEdge)continue;
+                for(unsigned y=0;y<height;y++)
+                    if(arena[used+(y*width+x)*4u+3u])goto fail;
+            }
+        }else if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
+                 (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
         /* Writer hooks establish ownership. Verify their projected color
          * against the final source page as a supplementary guard against
          * an untracked later write. Equal colors alone never grant ownership. */
@@ -576,9 +637,12 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         /* ReDMCSB DUNVIEW.C G0219:1648. The 112x81 G654 occupies
          * x=5..99 and y=0..80. Project the Bob stance at 47.5 pixels
          * per model unit. The nearest knee and fork lie 0.72 and 1.20
-         * units in front of the center. Mirror the stance with F0115. */
-        if(draw.creatureType==21 && draw.graphicsId==654 && draw.depthIndex==0 &&
-           width==112 && height==81){
+         * units in front of the center. Scale the G901/G900 derivatives
+         * by their projected width and mirror the stance with F0115. */
+        if(draw.creatureType==21 &&
+           ((draw.graphicsId==654 && draw.depthIndex==0 && width==112 && height==81) ||
+            (draw.graphicsId==901 && draw.depthIndex==1 && width==74 && height==53) ||
+            (draw.graphicsId==900 && draw.depthIndex==2 && width==49 && height==35))){
             float pixel=primitive.width/112.0f;
             float scale=47.5f*pixel/(float)forward;
             float top=(primitive.y+0.5f*primitive.height)*(1.0f-0.72f*scale);
@@ -1224,8 +1288,9 @@ static int progressive_compose(const M11_GameViewState *view,
     memset(creatureWriters,0,sizeof(creatureWriters));
     memset(creatureBound,0,sizeof(creatureBound));
     ProgressiveFloorSensor floorSensor={0};
-    /* Reuse the EPX workspace until the mesh visibility masks are ready. */
-    uint8_t *ornaments=sourceEpx;
+    /* Preserve F0108 indices until the final per-pixel source choice. */
+    static uint8_t sourceKind[SOURCE_W*SOURCE_H];
+    uint8_t *ornaments=sourceKind;
     int creatures=progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
         indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor,poseKeys);
     memset(itemWriters,0,sizeof(itemWriters));
@@ -1412,7 +1477,7 @@ static int progressive_compose(const M11_GameViewState *view,
     if(!progressive_hud(indexed,rgba,scale,1))return 0;
     const int repeat=scale/2;
     progressive_source_epx(sourceEpx,owner,indexed);
-    static uint8_t sourceKind[SOURCE_W*SOURCE_H],runEnd[SOURCE_W*SOURCE_H];
+    static uint8_t runEnd[SOURCE_W*SOURCE_H];
     uint32_t packedPalette[256];
     for(int i=0;i<256;i++){
         uint8_t color[4]={palette[i][0],palette[i][1],palette[i][2],255u};
@@ -1425,6 +1490,7 @@ static int progressive_compose(const M11_GameViewState *view,
             int owned=owner[src] ||
                 (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
                 (itemWriters[src] && itemBound[itemWriters[src]-1u]);
+            if(creatures && floorSensor.forward==3 && ornaments[src])owned=0;
             sourceKind[src]=(doorPresented && doorWriters[src])?2u:owned?1u:0u;
             runEnd[src]=(uint8_t)((x+1<SOURCE_W &&
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);

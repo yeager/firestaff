@@ -48,7 +48,8 @@
 - Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
   forked feet and extending sting. Both profile views in the map 11
   corridor now show the near leg on the correct side at the original
-  height.
+  height. Overlapping Oitus appear in depth order, preserving floor
+  markings and keeping fully obscured creatures hidden.
 
 - Give the Modern DM1 Trolin its blue-violet skin, green feet and
   raised club, and correct its profile direction.
