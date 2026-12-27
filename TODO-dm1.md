@@ -18,9 +18,8 @@ Review glass refraction and transmission between overlapping items.
 Check residual sprite shadows where a floor item is fully obscured,
 lacks a model or shares the view with creatures.
 
-Verify the Couatl’s G626 bite during live combat and find an eligible
-G624 profile. The observed map 4 profiles still use the original
-presentation. Compare its wing angles and head size with G623.
+Verify the Couatl’s G626 bite during live combat. Both G624 mirror
+profiles now admit the mesh in the verified map 4 poses.
 
 Check the Oitu’s G656 strike during live combat and find an eligible
 G654 profile on map 11. The sampled profiles use the original sprite
