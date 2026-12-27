@@ -27,6 +27,45 @@ static int repeated_rows_check(void)
     return 1;
 }
 
+static int lateral_scale_check(void)
+{
+    Dm1ModernLateralScale state={0};
+    if(dm1_modern_lateral_begin(&state,11,100,0)!=11)return 0;
+    dm1_modern_lateral_record(&state,500); /* first allocation */
+    dm1_modern_lateral_record(&state,139);
+    if(state.moving!=11)return 0;
+    dm1_modern_lateral_record(&state,12);
+    dm1_modern_lateral_record(&state,139);
+    if(state.moving!=11)return 0;
+    dm1_modern_lateral_record(&state,139);
+    /* Keep a full-size cache hit until the next real change. */
+    if(state.moving!=4 || dm1_modern_lateral_begin(&state,11,100,50)!=11 ||
+       dm1_modern_lateral_begin(&state,11,101,100)!=4)return 0;
+    dm1_modern_lateral_record(&state,50);
+    for(int i=1;i<=8;i++)
+        if(dm1_modern_lateral_begin(&state,11,101,100+i*80)!=4)return 0;
+    if(dm1_modern_lateral_begin(&state,11,101,750)!=11)return 0;
+    dm1_modern_lateral_record(&state,150); /* stationary refinement */
+    if(dm1_modern_lateral_begin(&state,11,102,800)!=4)return 0;
+    for(int i=0;i<5;i++)
+        if(dm1_modern_lateral_begin(&state,11,102,1600+i)!=4)return 0;
+    /* Promotion requires enough time for the next pixel count. */
+    for(int i=0;i<80;i++)dm1_modern_lateral_record(&state,8);
+    if(state.moving!=4)return 0;
+    for(int i=0;i<31;i++)dm1_modern_lateral_record(&state,4);
+    if(state.moving!=4)return 0;
+    dm1_modern_lateral_record(&state,4);
+    if(dm1_modern_lateral_begin(&state,11,103,1700)!=6)return 0;
+    if(dm1_modern_lateral_begin(&state,9,104,1800)!=9)return 0;
+    for(int i=0;i<3;i++)dm1_modern_lateral_record(&state,19);
+    if(state.moving!=8 || dm1_modern_lateral_lower(8)!=6 ||
+       dm1_modern_lateral_lower(6)!=4)return 0;
+    /* A reduced hardware ceiling is also the static limit. */
+    if(dm1_modern_lateral_begin(&state,4,105,1900)!=4)return 0;
+    for(int i=0;i<50;i++)dm1_modern_lateral_record(&state,1);
+    return state.moving==4;
+}
+
 static int dynamic_scale_check(void)
 {
     Dm1ModernDynamicScale state={0};
@@ -97,5 +136,6 @@ int main(void)
        dm1_modern_motion_blur_strength("1.1")!=0.20f ||
        dm1_modern_motion_blur_strength("0.5x")!=0.20f)return 23;
     if(!repeated_rows_check())return 24;
+    if(!lateral_scale_check())return 25;
     return 0;
 }

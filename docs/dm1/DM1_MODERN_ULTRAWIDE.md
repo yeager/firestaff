@@ -37,6 +37,30 @@ and scale remain unchanged. The source visibility gate is still checked
 against the current map on every submission. The bands contain no
 interactive objects.
 
+## Adaptive side resolution
+
+For a target above 4×, the presenter times the independent GPU render and
+readback. It ignores the first draw at each moving scale. Two consecutive
+draws over 18 ms reduce the next changed view, using the expected pixel
+count to skip sizes that would exceed 16 ms. The minimum moving scale is
+4×. Promotion while moving requires 32 consecutive samples that predict
+less than 12 ms for the next size. Each reduced view must pass the source
+visibility check at both sizes with the same side meshes.
+
+An unchanged view keeps its cached image. After at least six repeats and
+650 ms without a change, the renderer refines a reduced image once to the
+highest working scale. Movement resumes at the previous moving scale.
+Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to disable adaptive scaling
+for both the side views and central scene. Allocation fallbacks still apply.
+
+In a controlled camera sweep on PC34 map 0 at 7680 × 2160, two 11× side
+draws measured 139 and 138 ms on the test host. Once the target settled
+at 4×, three draws measured 20, 19 and 17 ms. After a 675 ms pause the
+single 11× refinement took **267 ms**, which can cause a visible hitch.
+With adaptation disabled the same sweep stayed at 11×. These timings
+cover the side adapter including GPU readback, excluding the central
+scene and SDL upload. They do not predict frame rates on other hardware.
+
 ## Maximum canvas verification
 
 With the PC 3.4 archive and an OpenGL-capable test build, set

@@ -242,12 +242,33 @@ static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
     return hash;
 }
 
+static uint64_t lateral_mesh_hash(uint64_t hash,const Dm1ModernPrimitive *mesh,
+    int *count)
+{
+    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
+    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
+    for(int i=0;i<meshCount;i++){
+        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
+        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
+        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
+        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
+        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
+    }
+    *count=meshCount;
+    return hash;
+}
+
 /* A negative result means the source view itself is unsupported. Never
  * hide a rejected side ray by sampling it again at lower resolution. */
 static int lateral_queue_at(const M11_GameViewState *view,
     const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure,
-    int scale,int gpuRequested)
+    int *limit,int gpuRequested)
 {
+    static Dm1ModernLateralScale timing;
+    int scale=*limit;
     static Dm1ModernScene workspace;
     static float *storage;
     static uint16_t *ids;
@@ -258,13 +279,6 @@ static int lateral_queue_at(const M11_GameViewState *view,
     Dm1ModernCamera side;
     Dm1ModernPrimitive mesh[2]={0};
     if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return -1;
-    int width=LATERAL_W*scale,height=LATERAL_H*scale;
-    size_t pixels=(size_t)width*(size_t)height;
-    if(pixels>rgbaPixels){
-        uint8_t *next=(uint8_t *)realloc(rgba,pixels*4u);
-        if(!next)return 0;
-        rgba=next;rgbaPixels=pixels;valid=0;
-    }
     uint64_t hash=UINT64_C(1469598103934665603);
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
@@ -283,20 +297,33 @@ static int lateral_queue_at(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->yawRadians,sizeof(camera->yawRadians));
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
+    int meshCount;
+    uint64_t base=hash;
+    hash=lateral_mesh_hash(base,mesh,&meshCount);
+    int adaptive=scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
+        dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
+    if(adaptive){
+        int target=dm1_modern_lateral_begin(&timing,scale,hash,SDL_GetTicks());
+        if(target!=scale){
+            /* Validate both grids. A reduced sample may see a different
+             * Thing or an unsupported tile through a narrow opening. */
+            Dm1ModernPrimitive reduced[2]={0};
+            int count;
+            if(!lateral_source_visible_at(view,camera,target,reduced,scene) ||
+               lateral_mesh_hash(base,reduced,&count)!=hash || count!=meshCount)return -1;
+            scale=target;
+        }
+    }else timing=(Dm1ModernLateralScale){0};
     hash=lateral_hash(hash,&scale,sizeof(scale));
-    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
-    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
-    for(int i=0;i<meshCount;i++){
-        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
-        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
-        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
-        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
-        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
-        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
-        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
-        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
-    }
     hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
+    int width=LATERAL_W*scale,height=LATERAL_H*scale;
+    size_t pixels=(size_t)width*(size_t)height;
+    if(pixels>rgbaPixels){
+        uint8_t *next=(uint8_t *)realloc(rgba,pixels*4u);
+        if(!next){*limit=scale;return 0;}
+        rgba=next;rgbaPixels=pixels;valid=0;
+    }
     if(!valid||hash!=cached){
         side=*camera;
         side.previousX=side.x;side.previousZ=side.z;
@@ -314,8 +341,12 @@ static int lateral_queue_at(const M11_GameViewState *view,
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
+        Uint64 start=adaptive?SDL_GetTicksNS():0;
         int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
+        if(gpu && adaptive)
+            dm1_modern_lateral_record(&timing,(SDL_GetTicksNS()-start)*1e-6);
         if(!gpu){
+            *limit=scale;
             if(scale>DM1_LATERAL_CPU_MAX_SCALE)goto smaller;
             if(pixels>storagePixels){
                 float *next=(float *)malloc(pixels*9u*sizeof(float));
@@ -341,6 +372,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
     if(M11_Render_QueueDm1LateralRGBA(rgba,width,height,
                                     LATERAL_CENTER_X*scale,320*scale,hash))return 1;
 smaller:
+    *limit=scale;
     if(scale>DM1_LATERAL_CPU_MAX_SCALE){
         free(rgba);rgba=NULL;rgbaPixels=0;valid=0;
     }
@@ -366,9 +398,9 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
      * only when resizing or switching between CPU and GPU targets. */
     if(requestedScale!=scale)requestedScale=workingScale=scale;
     for(;;){
-        int result=lateral_queue_at(view,scene,camera,exposure,workingScale,gpuRequested);
+        int result=lateral_queue_at(view,scene,camera,exposure,&workingScale,gpuRequested);
         if(result || workingScale<=DM1_LATERAL_CPU_MAX_SCALE)return result>0;
-        workingScale=workingScale>8?8:workingScale>6?6:DM1_LATERAL_CPU_MAX_SCALE;
+        workingScale=dm1_modern_lateral_lower(workingScale);
     }
 }
 

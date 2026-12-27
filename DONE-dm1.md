@@ -85,6 +85,12 @@ now covers 1080, 1440 and 2160 drawable lines on OpenGL. Offscreen SDL
 tests on PC34 map 0 checked all three sizes and the 3840×2160 center-only
 control, input bounds, unsupported terrain and forced GPU failures.
 
+[Adaptive side resolution](docs/dm1/DM1_MODERN_ULTRAWIDE.md#adaptive-side-resolution)
+reduces the cost of changing scenes and restores detail after a pause.
+The controlled map 0 camera sweep verified reduction, one refinement,
+renewed motion and the fixed-scale setting. The 11× refinement took
+267 ms on the test host.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)
