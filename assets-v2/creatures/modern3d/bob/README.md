@@ -98,6 +98,22 @@ components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
 coil and motion between the four views are inferred. Some inner teeth
 are concealed by the outer row at game scale.
 
+## Trolin G635–G638
+
+[16-trolin.pipe](16-trolin.pipe) revises the existing DM1 study. The
+front and rear graphics are 64×83 and the profile and strike are 64×74.
+G635 shows a club raised above a ridged head. G636 looks right before
+mirroring. G638 lowers the grip as the free fist rises and the leading
+foot changes. The path between the two poses is inferred.
+
+Keep the 42 mouth vertices first so the renderer can distinguish the
+red mouth from the dark pupils and nostrils. The runtime projects a
+blue and violet pattern onto the resting skin and blends it into green
+at the feet. The studio export uses solid colors. Bob verified 72 closed
+components in the 2,762-vertex, 5,240-triangle runtime mesh at rest,
+at both gait extremes and on contact. The front projection compensates
+for the nearer club tip and toes in G635.
+
 ## Giant Wasp G639–G642
 
 [17-giant-wasp.pipe](17-giant-wasp.pipe) uses the [editable DM1 study](../giant-wasp-blender/README.md).

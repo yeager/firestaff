@@ -12,24 +12,30 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* Only the Demon uses the right-facing unmirrored G658 profile. */
+ /* G636 and G658 look right before mirroring. Each derived depth
+  * must identify the same profile and agree with the source mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=22)
+  for(int t=0;t<27;t++)if(t!=16&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
-  if(relative&1){
-   static const int ids[3]={658,909,908};
-   int mirror=relative==1;
-   for(int depth=0;depth<3;depth++){
-    CHECK(dm1_modern_creature_draw_facing(22,dir,camera,depth,ids[depth],mirror)==((dir+2)&3));
-    CHECK(dm1_modern_creature_draw_facing(22,dir,camera,depth,ids[depth],!mirror)<0);
-    CHECK(dm1_modern_creature_draw_facing(22,dir,camera,depth,ids[(depth+1)%3],mirror)<0);
+  static const struct {int type,ids[3];} profiles[]={{16,{636,865,864}},{22,{658,909,908}}};
+  for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
+   int type=profiles[i].type;
+   const int *ids=profiles[i].ids;
+   if(relative&1){
+    int mirror=relative==1;
+    for(int depth=0;depth<3;depth++){
+     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],mirror)==((dir+2)&3));
+     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],!mirror)<0);
+     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[(depth+1)%3],mirror)<0);
+    }
+   }else{
+    CHECK(dm1_modern_creature_draw_facing(type,dir,camera,0,ids[0]+(relative?-1:1),0)==dir);
+    CHECK(dm1_modern_creature_draw_facing(type,dir,camera,0,ids[0],0)<0);
    }
-  }else{
-   CHECK(dm1_modern_creature_draw_facing(22,dir,camera,0,relative?657:659,0)==dir);
-   CHECK(dm1_modern_creature_draw_facing(22,dir,camera,0,658,0)<0);
   }
  }
+ CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
@@ -426,6 +432,29 @@ int main(void){
     if(p->material==1&&p->y>1.3f&&q->z>p->z+0.3f)arch++;
    }
    CHECK(sting>=40&&left>160&&right>160&&teeth>32&&arch>200);
+  }else if(t==16){
+   /* G635 to G638. Lower the raised club, lift the free fist and
+    * exchange the leading foot without sliding the skin pattern. */
+   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15720);
+   unsigned club=0,eyes=0,fist=0,left=0,right=0;
+   float high=0,low=0,reach=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<42)CHECK(p->material==2&&fabsf(p->x)<0.05f);
+    if(p->material==0){
+     CHECK(p->u==q->u&&p->v==q->v);
+     if(p->x<-0.53f&&q->y>p->y+0.32f)fist++;
+     if(p->y<0.15f&&p->x>0&&q->z>p->z+0.18f)left++;
+     if(p->y<0.15f&&p->x<0&&q->z<p->z-0.18f)right++;
+    }else if(p->material==1){
+     CHECK(p->x>0&&q->y<p->y-0.14f);
+     high=fmaxf(high,p->y);low=fmaxf(low,q->y);
+     reach=fmaxf(reach,q->z-p->z);
+     club++;
+    }else if(p->material==3)eyes++;
+   }
+   CHECK(high>1.79f&&low<1.6f&&reach>0.23f);
+   CHECK(club==78&&eyes==84&&fist>35&&left>60&&right>60);
   }else if(t==17){
    /* G642 moves the sting under the head, raising the forelegs as
     * the banded abdomen turns from the G640 profile. */

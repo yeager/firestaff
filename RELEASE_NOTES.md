@@ -7,6 +7,9 @@
 
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
 
+- Give the Modern DM1 Trolin its blue-violet skin, green feet and
+  raised club, and correct its profile direction.
+
 - Narrow the Modern DM1 Vexirk’s robe and raise its hands under blue
   sparks when it casts, following the original PC34 frames.
 

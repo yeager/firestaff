@@ -13,6 +13,10 @@ source artwork. Verify full live visual parity and frame time on the target
 GPU, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
+Verify the Trolin’s G638 strike in live combat and compare its G864
+far profile with the original. The motion between source frames and
+the blue and violet skin pattern are artistic interpretations.
+
 Verify the Vexirk’s G630 cast during live combat and compare its hood,
 hand motion and sparks at distance. Several map 8 views still use the
 original sprite fallback.

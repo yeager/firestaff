@@ -59,6 +59,11 @@ static unsigned render(int type, unsigned facing, float attack)
         p.y = -0.035f;
         dm1_modern_fit_water_elemental(&p, p.x - camera.x);
     }
+    if (type == 16) {
+        p.width = 0.63f;
+        p.height = p.width * ((facing & 1u) && !attack ? 83.0f : 74.0f) / 64.0f;
+        p.y = -0.018f;
+    }
     if (type == 22) {
         p.width = 0.66f;
         p.height = p.width * ((facing & 1u) && !attack ? 87.0f : 89.0f) / 64.0f;
@@ -224,6 +229,21 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* The G636 wooden club projects in front of the forehead. */
+static int trolin_club(const float *pixels, const uint16_t *ids, int right)
+{
+    unsigned side[2] = {0, 0};
+    for (int i = 0; i < W * (H/2 - 35); ++i) {
+        const float *c = pixels + 3*i;
+        if (ids[i] == 6 && c[0] > 2.0f*c[1] && c[0] > 2.0f*c[2])
+            ++side[i%W >= W/2];
+    }
+    if (side[right] > 50 && !side[!right]) return 1;
+    fprintf(stderr, "G636 club pixels left %u right %u, expected right=%d\n",
+            side[0], side[1], right);
+    return 0;
+}
+
 /* Only the Demon eyes emit gold light above the shoulders. */
 static unsigned demon_eyes(const float *pixels, const uint16_t *ids, int right)
 {
@@ -334,12 +354,12 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
-     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G627-G630 robes, G631-G634 hide,
+     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G627-G630 robes, G631-G634 hide, G635-G638 club,
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
     Dm1ModernSpecularEnvironment specular = {0};
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 15, 17, 18, 20, 22, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 15, 16, 17, 18, 20, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -447,9 +467,15 @@ int main(void)
         return 1;
     }
     scene.creatureMeshDetailStrength = 0.0f;
-    /* Read back both G658 profile orientations under the east-facing camera. */
+    /* Check both G636 and G658 profile orientations under the east-facing camera. */
     for (int mirror = 0; mirror <= 1; mirror++) {
-        int dir = dm1_modern_creature_draw_facing(22, mirror ? 2 : 0, 1, 0, 658, mirror);
+        int dir = dm1_modern_creature_draw_facing(16, mirror ? 2 : 0, 1, 0, 636, mirror);
+        if (dir < 0 || !render(16, (unsigned)dir, 0) ||
+            !trolin_club(hdr, material, !mirror)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (!trolin_club(gpuHdr, gpuMaterial, !mirror)) return 1;
+#endif
+        dir = dm1_modern_creature_draw_facing(22, mirror ? 2 : 0, 1, 0, 658, mirror);
         if (dir < 0 || !render(22, (unsigned)dir, 0) ||
             !demon_eyes(hdr, material, !mirror) || demon_eyes(hdr, material, mirror)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL

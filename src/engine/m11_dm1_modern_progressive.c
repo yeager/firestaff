@@ -471,6 +471,16 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
+        /* ReDMCSB DUNVIEW.C G0219:1643. In the G635 front pose the club and toes are
+         * approximately 0.65 and 0.25 model units nearer than the body.
+         * Project the two ends of the 1.8-unit mesh at those depths. */
+        if (draw.creatureType == 16 && draw.graphicsId == 635) {
+            float scale = primitive.height / (1.8f * (float)forward);
+            float top = (primitive.y + 0.5f * primitive.height) * (1.0f - 0.65f * scale);
+            float bottom = (primitive.y - 0.5f * primitive.height) * (1.0f - 0.25f * scale);
+            primitive.height = top - bottom;
+            primitive.previousY = primitive.y = 0.5f * (top + bottom);
+        }
         if (draw.creatureType == 20)
             dm1_modern_fit_water_elemental(&primitive, (float)forward);
         primitive.sourceMaskX=(int16_t)draw.destinationX;

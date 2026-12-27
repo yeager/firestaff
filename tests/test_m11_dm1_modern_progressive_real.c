@@ -744,6 +744,67 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
+    /* The map 2 Trolin has a raised club to the right of its head.
+     * Sample the projected tip and feet as well as native owner coverage. */
+    view.world.party.mapIndex=view.world.newPartyMapIndex=2;
+    view.world.party.mapX=1;view.world.party.mapY=15;view.world.party.direction=2;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        uint64_t mask=0;
+        unsigned covered=0,blue=0,green=0,wood=0;
+        int top=169,bottom=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.groupThing!=0x109f || draw.creatureType!=16 ||
+           draw.graphicsId!=635 || draw.destinationX!=80 || draw.destinationY!=61 ||
+           draw.destinationW!=64 || draw.destinationH!=83 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=40;y<160;y++)for(int x=80;x<144;x++){
+            const uint8_t *c=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+            if(writers[(y-33)*224+x]==1)covered++;
+            if(y<85 && x>112 && c[0]>c[1]+18 && c[1]>c[2]+7){
+                if(y<top)top=y;
+                wood++;
+            }
+            if(y>125 && c[1]>c[2]+10 && c[1]>c[0]+15){bottom=y;green++;}
+            if(c[2]>c[1]+25 && c[2]>c[0]+10)blue++;
+        }
+        printf("PC34 G635 verified %u blue, %u green, %u wood samples in rows %d..%d\n",
+               blue,green,wood,top,bottom);
+        if(covered!=2522 || blue<900 || green<110 || wood<70 ||
+           top<59 || top>63 || bottom<140 || bottom>145)goto done;
+    }
+    /* Two northbound groups show the right-facing profile from the
+     * eastward camera and the mirrored profile from the westward one. */
+    for(int i=0;i<3;i++){
+        int mirror=i!=0,depth=i==2,dir=mirror?3:1;
+        unsigned directions=0xff;
+        uint64_t mask=0;
+        view.world.party.mapX=mirror?20+depth:29;
+        view.world.party.mapY=mirror?20+depth:19;
+        view.world.party.direction=dir;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.creatureType!=16 || draw.graphicsId!=(depth?865:636) ||
+           draw.groupThing!=(mirror?0x1011:0x1016) || draw.depthIndex!=depth ||
+           draw.mirrored!=mirror ||
+           !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
+              view.world.creatureAICount,view.world.partyMapIndex,2,THING_GET_INDEX(draw.groupThing),
+              &directions) || directions ||
+           dm1_modern_creature_draw_facing(16,0,dir,depth,draw.graphicsId,draw.mirrored)!=2 ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=3u)goto done;
+        printf("PC34 G%d Trolin profile verified at D%d mirror=%d\n",draw.graphicsId,1+depth,mirror);
+    }
     /* G627-G630 have different frame widths. Verify the painted extents
      * and check both G629 robes against the live pair in the east lane. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=8;

@@ -25,6 +25,16 @@ scene at 896×544, forcing the previous camera to face the opposite way
 changed 1,020,177 color channels by more than one level with blur enabled
 before the fix and zero afterward. Normal game camera cuts reset history.
 
+## Modern Trolin front pose and profile direction
+
+On original PC34 map 2 at (1,15) south, group 0x109f retained 2,522
+source-owned pixels. CPU and GL placed the Trolin’s raised club and
+green feet at rows 61 and 143, the endpoints of G635. Two northbound
+groups composed in both G636 orientations and in the mirrored G865
+view. Controlled profile renders checked the club direction on each
+backend. Both 164-frame progressive runs passed with retained local
+objects. The other 26 meshes were byte-identical across nine poses.
+
 ## Modern Vexirk hood and casting pose
 
 Measured all four original PC34 frames. The G629 pair on map 8 at

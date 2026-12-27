@@ -347,6 +347,8 @@ def color_scene(script, creature):
         palette.update(dark="100a0d", light="193bff")
     if creature == 15:
         palette["dark"] = "350713"
+    if creature == 16:
+        palette.update(dark="100a0d", light="f5f8ff", red="ea0a0d", foot="309356")
     if creature == 17:
         palette.update(dark="1b1816", light="e6f0f5", red="dc200f", feeler="4a9f2d")
     if creature == 20:
@@ -366,6 +368,12 @@ def color_scene(script, creature):
                 rough = {"body": 0.89, "accent": 0.57, "dark": 0.96, "light": 0.21}[slot]
             elif creature == 15:
                 rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
+            elif creature == 16:
+                rough = {"body": 0.48, "accent": 0.81, "dark": 0.23, "light": 0.23}[slot]
+                if line.startswith("dark_mouth "):
+                    slot = "red"
+                elif line.startswith(("body_instep_", "body_toe_")):
+                    slot = "foot"
             elif creature == 17:
                 rough = {"body": 0.46, "accent": 0.46, "dark": 0.235, "light": 0.35}[slot]
                 if line.startswith(("dark_sting ", "dark_jaw_")):

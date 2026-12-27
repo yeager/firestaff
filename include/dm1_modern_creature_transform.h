@@ -88,6 +88,9 @@ static inline float dm1_creature_pose_horizontal_scale(
      * in G627/G629, 29 in the 32-wide G628, and 60 including the sparks
      * in G630. Preserve the robe scale across all four frames. */
     if (type == 14) return height / 1.8f;
+    /* G635-G638 all span 64 columns. Keep the 83-row standing
+     * scale as the Trolin lowers the club into the 74-row strike. */
+    if (type == 16) return width / (1.8f * 64.0f/83.0f);
     /* G632 shows the full length of the worm in a 112x43 profile.
      * G631, G633 and G634 keep a narrower 64-pixel frontal width. */
     if (type == 15) {
@@ -214,6 +217,24 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] *= gain;
         mat.baseColor[1] *= gain * (1.0f + 1.2f*belly);
         mat.baseColor[2] *= gain * (1.0f - 0.86f*belly);
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 16 &&
+        !p->sourceItemMesh) {
+        /* ReDMCSB DUNVIEW.C G0219:1643, VIDEODRV.C G8175:819-832.
+         * Map 2 replaces indices 9 and 10 with navy and violet.
+         * G635 adds cobalt highlights, green feet and a small red mouth. */
+        if (point->material == 0) {
+            float wave = sinf(point->u + 32.0f*point->v);
+            float violet = 0.5f + 0.5f*wave;
+            float green = fminf(1.0f, fmaxf(0.0f, 1.16f - 1.84f*point->v));
+            green *= 0.68f + 0.32f*cosf(point->u*1.63f - 19.0f*point->v);
+            mat.baseColor[0] = (1.0f-green)*(0.018f+0.21f*violet);
+            mat.baseColor[1] += green*0.52f;
+            mat.baseColor[2] *= (1.0f-green)*(1.0f-0.59f*violet);
+            mat.roughness += 0.1f*wave;
+        } else if (index < 42) {
+            mat.baseColor[0] = 0.82f;
+        }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 17 &&
         !p->sourceItemMesh) {
