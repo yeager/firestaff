@@ -12301,3 +12301,12 @@ The [CSB Modern skill](.agents/skills/csb-modern-rendering/SKILL.md) was
 created using the local Codex skill-creator guidance and passed its
 structural validator. The upstream [skills catalog](https://github.com/openai/skills)
 is marked deprecated. The project skill records the CSB-specific workflow.
+
+## CSB Modern amulet chain normals
+
+The elliptical chain links now use surface normals perpendicular to both
+parametric tangents. The focused test covers 4,608 chain vertices and
+failed on the previous circular-torus approximation. Original-media
+floor-object checks passed for the amulet subtypes. This establishes
+normal orientation and source aspect selection, with no original 3D
+reference or dedicated visual comparison of the amulet.
