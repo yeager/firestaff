@@ -14706,3 +14706,10 @@ GPT-6.3 Astra authored a distinct Bob dagger and aligned flight to the
 horizontal source aspect. Sword and dagger now retain separate vertex
 counts. Geometry and reproducible export checks passed, as did F31E/J
 Modern GL on default and software GL. Natural combat review remains open.
+
+## CSB native D3C and D2L fakewall viewports
+
+F31E map-1 (18,1,S) matched all 30,464 Tsugaru indices for the D3C
+front stair. Map-0 (13,7,E) likewise matched the closed D2L fakewall.
+Both digests passed the original-media route test. These are controlled
+camera poses and do not verify fakewall traversal or group overlays.

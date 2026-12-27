@@ -102,6 +102,29 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "ea517d623125bf486379be4ea2107a658f97d2cb576eabeddd4889f892d7f0de"):
             raise AssertionError("F31E visible D3 stair viewport changed")
+        # Map 1 exposes the D3C stair at (18,4) without foreground groups.
+        # The F31E Tsugaru VRAM and native indexed rasters agree in full.
+        stair = Path(directory) / "d3-center.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair),
+                              "18", "1", "2", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair.read_bytes()
+        if (run.stdout.strip() != "level=1 x=18 y=1 direction=2" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "4d4b5ade3209c12bf92308b410f4c9d9b5a0d9539e82f16d93baddd48420c960"):
+            raise AssertionError("F31E visible D3 center stair viewport changed")
+        # A closed D2L fakewall at (15,6) is visible from (13,7,E).
+        wall = Path(directory) / "fakewall.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(wall),
+                              "13", "7", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = wall.read_bytes()
+        if (run.stdout.strip() != "level=0 x=13 y=7 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "f281625d35865d6721f457c2b551bfe9b2564a5ea309dee8a8dec431ce0e5d6c"):
+            raise AssertionError("F31E closed fakewall viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
