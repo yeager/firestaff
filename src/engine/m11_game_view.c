@@ -2288,11 +2288,12 @@ static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 /* An opaque D0C flask can cover a D1 creature after its floor capture. */
 static uint8_t s_m11_dm1_creature_under_flask[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
-/* 1 excludes a button. 16..47 encode the open frame and its button.
+/* 1 excludes a button. 2 preserves a thrown G523. 16..47 encode
+ * the open frame and its button.
  * F0113 uses the remaining 192 tags for four writer states (room or
  * F0115 draws 1..3), three room surfaces and sixteen palette entries.
  * Use contiguous ranges here to keep one byte per viewport pixel. */
-enum { M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
+enum { M11_DM1_THROWN_SHIRT = 2, M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
 static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned index)
 {
     if(writer>3 || !owner || owner>3)return 0;
@@ -62919,9 +62920,24 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
             pixels, width, h, width, 0, 0, width, h, slot->pixels,
             slot->width, slot->height, slot->width, 0, 0, scale, scale,
             10, mirror, palette)) return 0;
+    /* F0115:5896-5900 returns to the object raster for the C2900
+     * shirt. Keep its actual opaque writes out of room lighting. The
+     * later wall, door and ornament blits clear this overlay in source
+     * order even when they replace a pixel with the same index. */
+    int shirt = slot->graphicIndex == 523 && s_m11_dm1_modern_static_ownership.owner == state;
     for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
         uint8_t color = pixels[v * width + u];
-        if (color != 255u) frame[(y + v) * stride + x + u] = color;
+        if (color == 255u) continue;
+        frame[(y + v) * stride + x + u] = color;
+        if (shirt) {
+            unsigned at = (y + v - M11_VIEWPORT_Y) * M11_VIEWPORT_W + x + u;
+            if (s_m11_dm1_modern_static_ownership.pixels[at] &&
+                !s_m11_dm1_progressive_overlay_pixels[at] &&
+                !s_m11_dm1_progressive_door_pixels[at] &&
+                !s_m11_dm1_progressive_creature_pixels[at] &&
+                !s_m11_dm1_progressive_item_pixels[at])
+                s_m11_dm1_progressive_overlay_pixels[at] = M11_DM1_THROWN_SHIRT;
+        }
     }
     s_m11_dm1_projectile_projected.owner = state;
     s_m11_dm1_projectile_projected.width = (unsigned)width;
@@ -108984,6 +109000,28 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
        !m11_dm1_modern_static_page_current(state) ||
        s_m11_dm1_progressive_item_invalid)return 0;
     return m11_dm1_copy_progressive_frame_tags(pixels);
+}
+
+int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_projectile_draws.owner!=state ||
+       s_m11_dm1_projectile_draws.count!=1 || s_m11_dm1_projectile_draws.overflow ||
+       s_m11_dm1_creature_draws.count || s_m11_dm1_floor_item_draw_count)return 0;
+    const M11_Dm1ProjectileHostPresentationReceipt *r=&s_m11_dm1_projectile_draws.draws[0].receipt;
+    int slot=r->sourceProjectileSlot;
+    if(!r->valid || !r->objectMaterial || r->graphicsId!=523 ||
+       slot<0 || slot>=PROJECTILE_LIST_CAPACITY || slot>=state->world.projectiles.count ||
+       !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&state->world,slot))return 0;
+    const struct ProjectileInstance_Compat *live=&state->world.projectiles.entries[slot];
+    if(live->mapIndex!=r->sourceMapIndex || live->mapX!=r->sourceMapX ||
+       live->mapY!=r->sourceMapY)return 0;
+    for(size_t i=0;i<224u*136u;i++)
+        pixels[i]=s_m11_dm1_progressive_overlay_pixels[i]==M11_DM1_THROWN_SHIRT;
+    return 1;
 }
 
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(

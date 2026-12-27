@@ -322,6 +322,35 @@ Modern indexed draws. This isolates projection. The DOS side throws
 had independent random states. The progressive scene display is a
 separate check.
 
+## Modern shirt visibility
+
+At 46b2689bdd5 the indexed G523 shirt matched the retail captures.
+The progressive scene still treated it as a lighting sample for the
+underlying room. An offscreen CPU and OpenGL check found that only
+three of 4,640 pixels in the D1R near shirt matched its original colour.
+
+The PC34 F0115 raster now marks the actual opaque G523 writes on the
+progressive overlay page. Later native wall and fitting draws remove
+the marks in source order. The strict static page is unchanged. For a
+single recorded throw over static surfaces with a valid C14 and matching
+camera and tick, EPX omits these samples from edge smoothing. The final
+colour always comes from the current indexed frame. No cached sprite
+is painted over the wall.
+
+Fifteen distinct positions from the three flight tests covered 57,472
+opaque output samples per backend on a 1280 × 800 canvas. Every 4 × 4
+block matched its current PC34 source colour on CPU and OpenGL. The
+committed regression walks to CHANI, checks 638 writes at launch and
+23 after stepping left, then switches to a controlled camera at
+(12,4,E) on the same live throw. The wall there hides 38 of 202 samples
+and then all 23. Every hidden output block matched a pre-throw view
+of the wall byte for byte. A stale camera or invalid C14 slot rejected
+the exact writer mask.
+
+The controlled camera checks native draw order in M11. It is separate
+from the DOSBox-X corridor captures. The source fallback keeps the
+shirt visible without admitting a 3D model.
+
 ## Matched throw timing
 
 The first left throw in DOSBox-X landed after D2C. M11 reached D3C.

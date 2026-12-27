@@ -1674,6 +1674,88 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
     }
 }
 
+/* F0115:5896-5900 writes the thrown shirt before any nearer wall.
+ * Preserve every surviving pixel and check the wall at native resolution. */
+static int shirt_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                      unsigned visible,unsigned hidden,const uint8_t *empty)
+{
+    static uint8_t owner[224*136],shots[224*136];
+    uint8_t pixels[64*16*4];
+    unsigned w,h,count=0,wall=0;
+    M11_Dm1ProjectileHostPresentationReceipt r;
+    M11_GameView_Draw(s,indexed,320,200);
+    if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) ||
+       r.graphicsId!=523 || !r.objectMaterial || r.destinationX<0 || r.destinationY<33 ||
+       r.destinationX+(int)w>224 || r.destinationY+(int)h>169 ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernProgressiveProjectileOwners(s,shots,sizeof(shots)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(!M11_Dm1ModernProgressiveCompose(s,indexed,rgba,1280*800*4))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        unsigned u=x-r.destinationX,v=y+33-r.destinationY;
+        unsigned at=y*224+x;
+        int opaque=u<w && v<h && pixels[4*(v*w+u)+3];
+        if(shots[at]){
+            if(!opaque || owner[at])return 0;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++)
+                if(memcmp(rgba+4*(((y+33)*4+j)*1280+4*x+i),pixels+4*(v*w+u),4))return 0;
+            count++;
+        }else if(opaque){
+            if(!empty || owner[at]!=1)return 0;
+            for(int j=0;j<4;j++){
+                unsigned pixel=4*(((y+33)*4+j)*1280+4*x);
+                if(memcmp(rgba+pixel,empty+pixel,4*4))return 0;
+            }
+            wall++;
+        }
+    }
+    return count==visible && wall==hidden;
+}
+
+static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,indexed,112,83,left)||s->candidateMirrorOrdinal!=5||
+       !pointer_click(s,indexed,130,115,left)||s->world.party.championCount!=1)return 0;
+    torch_walk(s,"66");
+    if(!pointer_click(s,indexed,54,14,left)||!pointer_click(s,indexed,42,87,left)||
+       !pointer_click(s,indexed,54,14,left)||!s->leaderHandObjectPresent)return 0;
+    /* Save a reference for the two controlled wall checks below. */
+    static uint8_t empty[1280*800*4];
+    s->world.party.mapX=12;s->world.party.mapY=4;s->world.party.direction=1;
+    M11_GameView_Draw(s,indexed,320,200);
+    if(!M11_Dm1ModernProgressiveCompose(s,indexed,empty,sizeof(empty)))return 0;
+    s->world.party.mapX=14;s->world.party.mapY=3;s->world.party.direction=2;
+    s->world.masterRng.seed=0x4fe388f2u;
+    if(!pointer_click(s,indexed,142,70,left)||!shirt_view(s,indexed,rgba,638,0,NULL)||
+       M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_LEFT)==M11_GAME_INPUT_IGNORED ||
+       s->world.party.mapX!=15 || s->world.party.mapY!=3)return 0;
+    M11_GameView_AdvanceIdleTick(s);
+    M11_GameView_AdvanceIdleTick(s);
+    if(!shirt_view(s,indexed,rgba,23,0,NULL))return 0;
+    /* A stale C14 slot must leave this pass on the source fallback. */
+    uint8_t stale[224*136];
+    unsigned short saved=s->world.things->projectiles[0].slot;
+    s->world.things->projectiles[0].slot=THING_NONE;
+    int accepted=M11_GameView_CopyDm1ModernProgressiveProjectileOwners(s,stale,sizeof(stale));
+    s->world.things->projectiles[0].slot=saved;
+    if(accepted)return 0;
+    /* Controlled camera on the same live C14. The D2C wall covers
+     * only part of the near half and all of the far half. */
+    s->world.party.mapX=12;s->world.party.mapY=4;s->world.party.direction=1;
+    if(M11_GameView_CopyDm1ModernProgressiveProjectileOwners(s,stale,sizeof(stale)) ||
+       !shirt_view(s,indexed,rgba,164,38,empty))return 0;
+    M11_GameView_AdvanceIdleTick(s);
+    return shirt_view(s,indexed,rgba,0,23,empty);
+}
+
 /* F0107 G272. No injected party pose, ornament ordinal or wall sensor.
  * Compare the actual 4x host page against the original fitting bevel. */
 static int wall_ring_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *reference)
@@ -6395,6 +6477,10 @@ int main(void)
         dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
+    if(!shirt_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
     if(!field_check(&view,indexed,rgba) || !mixed_field_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);

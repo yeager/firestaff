@@ -3906,6 +3906,10 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
  * supplied 320x200 indexed frame. Coordinates are absolute source pixels. */
 int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,
     const uint8_t *indexed,int slot,int *x,int *y,unsigned *type,unsigned *subtype);
+/* Final G523 opaque writes of a single PC34 throw over static surfaces.
+ * A later wall clears the entry. Requires the current source frame. */
+int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* One-based F0115 item draw ordinal at each final opaque write. */
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);

@@ -2889,8 +2889,17 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     if(!progressive_hud(indexed,rgba,scale,1))return 0;
     const int repeat=scale/2;
-    progressive_source_epx(sourceEpx,owner,indexed);
     static uint8_t runEnd[SOURCE_W*SOURCE_H];
+    /* Use the row scratch before building runs. Exclude both room
+     * surfaces and final shirt writers from EPX edge smoothing. The
+     * composition below still takes the shirt from the indexed frame. */
+    const uint8_t *epxMask=owner;
+    if(M11_GameView_GetDm1ProjectileDrawCount() &&
+       M11_GameView_CopyDm1ModernProgressiveProjectileOwners(view,runEnd,sizeof(runEnd))){
+        for(unsigned i=0;i<sizeof(runEnd);i++)runEnd[i]|=owner[i];
+        epxMask=runEnd;
+    }
+    progressive_source_epx(sourceEpx,epxMask,indexed);
     uint32_t packedPalette[256];
     for(int i=0;i<256;i++){
         uint8_t color[4]={palette[i][0],palette[i][1],palette[i][2],255u};

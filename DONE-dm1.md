@@ -48,7 +48,9 @@ and full projectile pool paths passed separate synthetic checks.
 [Silk shirt projection](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-projection)
 matched twelve DOSBox-X views across the two front cells and eight
 [adjacent-corridor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-seen-from-the-adjacent-corridor)
-through D3R in both indexed modes. CPU, OpenGL and
+through D3R in both indexed modes. The [Modern shirt](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#modern-shirt-visibility)
+retained every source colour in fifteen views and preserved the
+nearer wall in two controlled views. CPU, OpenGL and
 the host agreed on the map 1 launch and next-frame masks. Three
 [matched throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#matched-throw-timing)
 reproduced the four, five and six updates to landing with the recorded
