@@ -147,6 +147,10 @@ int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
         }
         ++rendered;
     }
+    /* 06089558..06089562 copies the direct and interrupt work counts
+     * back to the pool state for the next frame. */
+    memcpy(staged + 0x951dc, staged + 0x96940, 4);
+    memcpy(staged + 0x951e8, staged + 0x96970, 4);
     memcpy(ram, staged, size);
     *processed = rendered;
     free(staged);

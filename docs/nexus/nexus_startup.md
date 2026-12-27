@@ -5790,6 +5790,9 @@ renderer context. The title callback helper handles the zero gate at
 `06064608`, which returns immediately from `0601484A`. The active drawing
 path remains unsupported. The SH-2 replay checks both gate outcomes and
 rollback on a stale mesh binding.
+The scene walk also publishes both work counts to `060951DC` and
+`060951E8` after traversal, following `06089558..06089562`. The replay
+compares these stores with the retail instructions.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal

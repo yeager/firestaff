@@ -296,6 +296,13 @@ def verify_render_walk(library, ram):
     for item in (nodes[0], nodes[2]):
         if not walk(expected, len(seed), 1, ctypes.byref(item), record, None):
             raise ValueError("Repeated node walk failed")
+    machine = ContextMachine(expected.raw)
+    machine.r[14], machine.r[12] = 0x06096924, 0x06096954
+    machine.run(0x06089558, {0x06089564})
+    published = bytearray(expected.raw)
+    for pc, addr, width, value in machine.stores:
+        published[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+    ctypes.memmove(expected, bytes(published), len(published))
     expected_calls = calls[:]
     calls.clear()
     node_count = z(99)

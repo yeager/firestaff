@@ -60,6 +60,8 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
         if (!nexus_v1_scene_bounds_walk_node_render(ordered, 0x100000u, 1,
                 &nodes[i], observe_bounds_callback, &ordered_calls)) goto done;
     }
+    memcpy(ordered + 0x951dc, ordered + 0x96940, 4);
+    memcpy(ordered + 0x951e8, ordered + 0x96970, 4);
     if (!meshes || !nexus_v1_scene_bounds_walk_render(scene, 0x100000u, 1,
             nodes, count, observe_bounds_callback, &calls, &processed) ||
         processed != meshes || calls != ordered_calls || memcmp(scene, ordered, 0x100000u))
