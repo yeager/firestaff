@@ -38,10 +38,12 @@ int csb_v22_throwing_star_textures(const uint8_t palette[16][3], uint8_t *color,
                                     uint8_t *detail, size_t capacity);
 int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
                                           int direction, float x, float z);
-/* F31 G547 poison dart, derived from the shared shaft, head and vane mesh. */
+/* F31 G547 poison dart, with a needle, four collars and swept vanes. */
 int csb_v22_dart_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_dart_textures(const uint8_t palette[16][3], uint8_t *color,
                           uint8_t *detail, size_t capacity);
+int csb_v22_dart_flight_transform(float *vertices, int vertex_count,
+                                  int relative_direction, float x, float z);
 int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
                                    int relative_direction, float x, float z);
 int csb_v22_blade_flight_transform(float *vertices, int vertex_count,

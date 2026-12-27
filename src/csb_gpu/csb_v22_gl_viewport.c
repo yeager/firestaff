@@ -1751,7 +1751,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
     if (direction >= 0) {
         if (!(star ? csb_v22_throwing_star_flight_transform(packet->vertices,
                 packet->vertex_count, direction, x, z) :
-                csb_v22_slayer_flight_transform(packet->vertices,
+                csb_v22_dart_flight_transform(packet->vertices,
                 packet->vertex_count, direction, x, z))) return 0;
     } else for (int i = 0; i < packet->vertex_count; ++i) {
         packet->vertices[i*8] += x;
@@ -1765,7 +1765,7 @@ static int prepare_small_weapon(CSB_V22_GLViewportState *state, int star, int di
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = star ? 15u : 2u;
+    draw->metallic_bands = star ? 15u : 10u;
     return 1;
 }
 

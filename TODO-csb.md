@@ -1,3 +1,7 @@
+## CSB Modern Poison Dart review
+
+Compare G547 during natural combat and flight with Tsugaru.
+
 ## CSB Modern throwing star review
 
 Compare G548 floor and flight views in natural combat with Tsugaru.

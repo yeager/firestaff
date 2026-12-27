@@ -1,0 +1,27 @@
+# F31E/J Poison Dart. G547 has a long black needle with a red point,
+# four collars spaced two pixels apart and two short swept vanes.
+# Keep the axis at 0.85 native pixels for the shared C14 flight pose.
+def ring(x,r) = [(x,r*cos(t),0.85+0.54*r*sin(t)) for t in [i*pi/10 for i in range(20)]]
+def turned(profile) = loft([ring(x,r) for (x,r) in profile])
+tip = turned([(-13,0.035),(-12.72,0.16),(-12.38,0.20)])
+    | mat("tip",color="#d30000",metallic=0.65)
+needle = turned([(-12.44,0.18),(-11.75,0.24),(-8,0.35),(-7.35,0.38),
+                 (-7.16,0.54),(-6.72,0.63)])
+    | mat("needle",color="#191919",metallic=0.8)
+shaft = turned([(-6.91,0.61),(-6.64,1.02),(-6.15,1.19),(0.5,1.15),
+    (1.07,1.08),(1.44,0.58),(2,0.44),(6.75,0.41),(9.82,0.34),(10.1,0.26)])
+    | mat("shaft",color="#383838",roughness=0.58)
+# G547 and the broadside G476 both show alternating narrow rings.
+def collar(x) = turned([(x-0.45,0.99),(x-0.35,1.31),(x-0.21,1.44),
+    (x+0.19,1.44),(x+0.35,1.32),(x+0.45,0.97)])
+collars = join([collar(x) for x in [-6,-4,-2,0]])
+    | mat("collars",color="#a4a4a4",metallic=0.82)
+# The outer tips trail the shaft. Shallow creases follow each vane.
+def feather(y,x,w,h) = [(x-w*u,y,0.85+h*v) for (u,v) in
+    [(1,0),(0.81,0.7),(0.5,0.52),(0,1),(-0.5,0.52),(-0.81,0.7),
+     (-1,0),(-0.81,-0.7),(-0.5,-0.52),(0,-1),(0.5,-0.52),(0.81,-0.7)]]
+_fin = loft([feather(y,x,w,h) for (y,x,w,h) in
+    [(0.16,7.9,1.62,0.21),(0.47,8,1.95,0.24),(1,8.05,2.38,0.18),
+     (1.56,8.51,2.31,0.14),(2.14,9.12,2.35,0.09),(2.38,9.28,2.19,0.04)]])
+vanes = join(_fin,_fin | move(0,0,-0.85) | rotate(180,0,0) | move(0,0,0.85))
+    | mat("vanes",color="#42802d",roughness=0.76)

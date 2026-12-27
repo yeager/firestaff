@@ -745,31 +745,58 @@ int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:135 maps weapon 31 to aspect 48.
+ * DUNVIEW.C G0209:1472 and F0115:4927-4933 add 49 to DEFS.H M612:2391.
+ * G0238:294 selects G0210:1519, relative 20 from M613:2388 in flight. */
+#include "csb_v22_dart_mesh.inc"
+
 int csb_v22_dart_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 G547 is 27x5, with a left-facing head and a short vane.
-     * Reuse the Slayer's closed shaft and facets at the source proportions. */
-    const float sx = 27.0f/47.0f, cross = 5.0f/7.0f;
-    if (!csb_v22_slayer_build(vertices, capacity, vertex_count)) return 0;
-    for (int i = 0; i < *vertex_count; ++i) {
-        float *v = vertices + i*8;
-        float nx = v[5]/sx, ny = v[6]/cross, nz = v[7]/cross;
-        float length = sqrtf(nx*nx + ny*ny + nz*nz);
-        v[0] *= sx; v[1] *= cross; v[2] *= cross;
-        v[5] = nx/length; v[6] = ny/length; v[7] = nz/length;
+    size_t faces = sizeof(dart_faces)/sizeof(dart_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, dart_points[dart_faces[i].a],
+                       dart_points[dart_faces[i].b], dart_points[dart_faces[i].c], 0);
+        /* Split each metal-mask band into two 16-texel palette strips. */
+        for (int j = 0; j < 3; ++j)
+            triangle[j*8+3] = 0.125f*dart_faces[i].material + 0.5f*triangle[j*8+3];
     }
+    *vertex_count = (int)(faces*3u);
     return 1;
 }
 
 int csb_v22_dart_textures(const uint8_t palette[16][3], uint8_t *color,
                           uint8_t *detail, size_t capacity)
 {
-    static const int indices[4] = {1, 8, 4, 0};
-    if (!csb_v22_slayer_textures(palette, color, detail, capacity)) return 0;
+    static const int indices[8] = {1,2,8,15,4,0,12,13};
+    static const uint8_t roughness[8] = {145,145,85,85,215,100,114,80};
+    if (!palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
+        return 0;
+    for (int i = 0; i < 16; ++i) for (int c = 0; c < 3; ++c)
+        if (palette[i][c] > 63) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
+        int strip = x/16;
         for (int c = 0; c < 3; ++c)
-            color[i+c] = (uint8_t)(palette[indices[x/32]][c]*255.0f/63.0f + 0.5f);
+            color[i+c] = (uint8_t)(palette[indices[strip]][c]*255.0f/63.0f + 0.5f);
+        color[i+3] = 255;
+        detail[i] = detail[i+1] = 128;
+        detail[i+2] = 255;
+        detail[i+3] = roughness[strip];
+    }
+    return 1;
+}
+
+int csb_v22_dart_flight_transform(float *vertices, int vertex_count,
+                                  int relative_direction, float x, float z)
+{
+    if (!csb_v22_slayer_flight_transform(vertices, vertex_count,
+                                         relative_direction, x, z)) return 0;
+    /* G474-476 use a white point and lighter shaft than G547. */
+    for (int i = 0; i < vertex_count; ++i) {
+        float *u = &vertices[i*8+3];
+        if (*u < 0.125f || (*u >= 0.25f && *u < 0.375f)) *u += 0.125f;
     }
     return 1;
 }

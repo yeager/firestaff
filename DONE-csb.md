@@ -1,3 +1,10 @@
+## CSB Modern Poison Dart
+
+G547 uses an Astra-authored Bob needle, four collars and split tail vanes.
+The source floor and flight colors remain distinct. Geometry and repeat-export
+checks passed, as did controlled agent views and integrated F31E/J GPU tests
+on AMD and software GL. Natural combat remains unreviewed.
+
 ## CSB Modern temporal resolve GPU regression
 
 The production temporal shader now has a focused GPU test. Controlled

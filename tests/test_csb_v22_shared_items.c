@@ -451,16 +451,48 @@ int main(void)
     assert(!csb_v22_throwing_star_flight_transform(mirror, n, 4, 0, 0));
     assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
     assert(!csb_v22_dart_build(front, 1, &n));
-    assert(csb_v22_dart_build(front, capacity, &n) && n == 144);
+    assert(csb_v22_dart_build(front, capacity, &n) && n == 5916);
+    assert(!csb_v22_dart_build(front, (size_t)n*8u-1, &n));
+    unsigned dart_strips = 0, collars = 0;
+    float needle = 0, vane = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[0] >= -0.9f*23/82*(27.0f/47.0f)-0.00001f);
-        assert(v[0] <= 0.9f*22/82*(27.0f/47.0f)+0.00001f);
+        assert(v[1] > 0 && v[1] < 0.018f && v[3] > 0 && v[3] < 1);
+        unsigned strip = (unsigned)(8*v[3]);
+        dart_strips |= 1u << strip;
+        if (strip >= 6) {
+            int ring = (int)roundf(v[0]*82/1.8f)+3;
+            assert(ring >= 0 && ring < 4);
+            collars |= 1u << ring;
+        }
+        if (strip == 2) needle = fminf(needle, v[0]);
+        if (strip == 4) vane = fmaxf(vane, fabsf(v[2]));
     }
+    assert(dart_strips == 0xf5 && collars == 15);
+    assert(fabsf(needle+13*0.9f/82) < 0.00001f && vane > 0.025f);
     assert(!csb_v22_dart_textures(palette, color, detail, 1));
     assert(csb_v22_dart_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[32*4+3] == 85);
+    for (int strip = 0; strip < 8; ++strip) {
+        int index = (int[]){1,2,8,15,4,0,12,13}[strip];
+        for (int c = 0; c < 3; ++c)
+            assert(color[strip*64+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
+    }
+    for (int dir = 0; dir < 4; ++dir) {
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_dart_flight_transform(mirror, n, dir, 0.3f, -0.7f));
+        unsigned strips = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = mirror+i*8;
+            assert(v[3] > 0 && v[3] < 1);
+            strips |= 1u << (unsigned)(8*v[3]);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        }
+        assert(strips == 0xfa);
+    }
+    assert(!csb_v22_dart_flight_transform(front, n, 4, 0, 0));
     {
         for (int club = 0; club < 2; ++club) {
             int object = club ? 543 : 542, first = club ? 468 : 471;
