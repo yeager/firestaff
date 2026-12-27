@@ -11972,3 +11972,12 @@ Controlled original-dungeon F31E/J GL probes and F31E Mesa matched the
 source masks. The previous renderer rejected the mixed fixture.
 A nearer wall and unsupported interleaving still trigger fallback.
 The exact source RNG cadence and natural captures remain open.
+
+## CSB Modern outer flux and inner teleporter fields
+
+The compositor now supports outer D3 fluxcages followed by inner D3
+teleporters in F0676/F0677 and F0116–F0118 order. Controlled original
+F31E/J GL and F31E Mesa probes matched the source masks and rejected an
+intervening wall. The previous renderer rejected the fixture. Combined
+outer teleporter and inner fields, interleaved objects and exact source
+RNG cadence remain open.
