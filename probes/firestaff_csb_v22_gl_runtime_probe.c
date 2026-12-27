@@ -939,6 +939,10 @@ int main(int argc, char **argv)
         glPixelStorei(GL_UNPACK_SKIP_ROWS, 1);
         glPixelStorei(GL_UNPACK_SKIP_PIXELS, 2);
         glBindTexture(GL_TEXTURE_2D, host_texture);
+        GLint prior_shadow_texture;
+        glActiveTexture(GL_TEXTURE8);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_shadow_texture);
+        glBindTexture(GL_TEXTURE_2D, host_texture);
         glActiveTexture(GL_TEXTURE7);
         if (!csb_v22_gl_renderer_create(
                 &opened, WIDTH, HEIGHT, material->albedo_rgba,
@@ -969,6 +973,10 @@ int main(int argc, char **argv)
             !csb_v22_gl_renderer_draw(&opened, &packet, view_projection,
                                       second, pixels, WIDTH * 4) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
+        glActiveTexture(GL_TEXTURE8);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &observed);
+        if (observed != (GLint)host_texture) goto cleanup;
+        glBindTexture(GL_TEXTURE_2D, (GLuint)prior_shadow_texture);
         csb_v22_gl_renderer_destroy(&opened);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prior_draw);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)prior_read);
@@ -1241,6 +1249,70 @@ int main(int argc, char **argv)
                             actor_first, pixels, WIDTH * 4);
                         for (size_t k = 0; drawn && k < pixels; k += 4)
                             shadow_pixels += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                        /* Sample real transparent and opaque door texels.
+                         * A constant UV isolates the shadow-mask branch. */
+                        {
+                            const CSB_V22_AtlasRect *r =
+                                &material->rects[CSB_V22_F31_DOOR_D1C_SET0];
+                            float uv[2][2] = {{0}};
+                            int found[2] = {0, 0};
+                            uint8_t *solid = malloc(pixels), *clear = malloc(pixels);
+                            if (!solid || !clear) drawn = 0;
+                            if (solid && drawn) memcpy(solid, actor_first, pixels);
+                            if (clear && drawn) {
+                                blocked->wall_count = 0;
+                                drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                                    blocked, &couatl_draw, 1, view_projection,
+                                    clear, pixels, WIDTH * 4);
+                                blocked->wall_count = 1;
+                            }
+                            for (int y = 0; y < CSB_V22_F31_ATLAS_HEIGHT; ++y)
+                                for (int x = 0; x < CSB_V22_F31_ATLAS_WIDTH; ++x) {
+                                    float u = (x + 0.5f) / CSB_V22_F31_ATLAS_WIDTH;
+                                    float v = (y + 0.5f) / CSB_V22_F31_ATLAS_HEIGHT;
+                                    if (u < r->u0 || u > r->u1 || v < r->v0 || v > r->v1)
+                                        continue;
+                                    int opaque = material->albedo_rgba[
+                                        ((size_t)y * CSB_V22_F31_ATLAS_WIDTH + x)*4u+3u] >= 128;
+                                    if (x < 2 || y < 2 || x+2 >= CSB_V22_F31_ATLAS_WIDTH ||
+                                        y+2 >= CSB_V22_F31_ATLAS_HEIGHT) continue;
+                                    int uniform = 1;
+                                    for (int dy=-2; dy<=2; ++dy)
+                                        for (int dx=-2; dx<=2; ++dx)
+                                            if ((material->albedo_rgba[
+                                                ((size_t)(y+dy)*CSB_V22_F31_ATLAS_WIDTH+x+dx)*4u+3u] >= 128)
+                                                != opaque) uniform = 0;
+                                    if (uniform && !found[opaque]) {
+                                        uv[opaque][0] = u; uv[opaque][1] = v; found[opaque] = 1;
+                                    }
+                                }
+                            for (int opaque = 0; drawn && opaque < 2; ++opaque) {
+                                if (!found[opaque]) { drawn = 0; break; }
+                                blocked->walls[0].masked = 1;
+                                blocked->walls[0].u0 = blocked->walls[0].u1 = uv[opaque][0];
+                                blocked->walls[0].v0 = blocked->walls[0].v1 = uv[opaque][1];
+                                int rendered_mask = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                                    blocked, &couatl_draw, 1, view_projection,
+                                    actor_first, pixels, WIDTH * 4);
+                                int matched_mask = rendered_mask &&
+                                    !memcmp(actor_first, opaque ? solid : clear, pixels);
+                                if (!matched_mask) {
+                                    size_t ds=0, dc=0;
+                                    for (size_t k=0;k<pixels;k+=4) {
+                                        ds += memcmp(actor_first+k,solid+k,3)!=0;
+                                        dc += memcmp(actor_first+k,clear+k,3)!=0;
+                                    }
+                                    fprintf(stderr,
+                                      "CSB torch mask mismatch opaque=%d found=%d/%d rendered=%d solid=%zu clear=%zu uv=%f,%f\n",
+                                      opaque, found[0], found[1], rendered_mask, ds, dc,
+                                      uv[opaque][0], uv[opaque][1]);
+                                }
+                                drawn = matched_mask;
+                            }
+                            free(solid); free(clear);
+                            blocked->walls[0].masked = 0;
+                            if (drawn) puts("CSB V2.2 torch door mask: transparent/opaque verified");
+                        }
                         blocked->walls[0].top = NAN;
                         if (csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
                                 &couatl_draw, 1, view_projection, actor_first,

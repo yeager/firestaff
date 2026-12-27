@@ -11,14 +11,16 @@
 typedef struct CSB_V22_DrawWall {
     float x0, z0, x1, z1;
     float bottom, top;
+    /* Door coverage uses the source atlas. Zero denotes a solid wall. */
+    int masked;
+    float u0, v0, u1, v1;
 } CSB_V22_DrawWall;
 
 typedef struct CSB_V22_DrawPacket {
     /* Position xyz, atlas uv, world normal xyz; six vertices per quad. */
     float vertices[CSB_V22_DRAW_MAX_VERTICES * CSB_V22_DRAW_VERTEX_FLOATS];
     int vertex_count;
-    /* Solid source walls for Modern local-light visibility. Doors and
-     * cutout surfaces are deliberately excluded. */
+    /* Source walls and alpha-masked door panels for local-light visibility. */
     CSB_V22_DrawWall walls[CSB_V22_DRAW_MAX_WALLS];
     int wall_count;
 } CSB_V22_DrawPacket;

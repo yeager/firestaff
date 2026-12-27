@@ -4237,7 +4237,7 @@ Verify native palette and wall ornament routing against matched Tsugaru
 frames beyond the five controlled poses. Extra lateral non-wall squares
 still use the existing handoff and need a source-order review. The
 controlled comparison is not a full live gameplay parity test. The packed
-startup test also fails at GAME/Enter on the unchanged baseline here.
+startup test now waits for SWITCHTW and passes on both F31 editions.
 
 Review the Modern double-bit axe and Hardcleave during natural CSB
 encounters. Compare the head silhouette and haft with F31 bitmap 512.
@@ -4287,3 +4287,9 @@ graphics 468–473, including their diagonal pose and reflected views.
 Compare additional source-confirmed Tsugaru poses on F31J and later
 maps. The focused wall-geometry test passes independently of the
 packed M11 startup route.
+
+## CSB Modern door shadow review
+
+Review masked torch shadows in a natural encounter with split, sliding
+and destroyed doors. The controlled source-mask test uses constant UVs.
+Evaluate soft penumbrae and shadows from actors and other cutout geometry.

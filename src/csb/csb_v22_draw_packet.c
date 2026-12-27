@@ -93,11 +93,12 @@ int csb_v22_draw_packet_build(
             target[7] = source->normal[2];
             ++next.vertex_count;
         }
-        if (source->surface == CSB_V22_MESH_WALL) {
+        if (source->surface == CSB_V22_MESH_WALL ||
+            source->surface == CSB_V22_MESH_DOOR ||
+            source->surface == CSB_V22_MESH_DOOR_DESTROYED) {
             unsigned a = 0, b = 0;
             float longest = 0.0f;
-            CSB_V22_DrawWall wall;
-            if (next.wall_count >= CSB_V22_DRAW_MAX_WALLS) return 0;
+            CSB_V22_DrawWall wall = {0};
             wall.bottom = wall.top = source->vertices[0].y;
             for (unsigned j = 0; j < 4; ++j) {
                 const CSB_V22_MeshVertex *v = &source->vertices[j];
@@ -115,6 +116,36 @@ int csb_v22_draw_packet_build(
                 wall.z0 = source->vertices[a].z;
                 wall.x1 = source->vertices[b].x;
                 wall.z1 = source->vertices[b].z;
+                if (source->surface != CSB_V22_MESH_WALL) {
+                    int duplicate = 0;
+                    /* The two faces of a panel share a plane. Keep one
+                     * source mask and preserve each independently moving half. */
+                    for (int j = 0; j < next.wall_count; ++j) {
+                        const CSB_V22_DrawWall *old = &next.walls[j];
+                        if (old->masked && old->bottom == wall.bottom &&
+                            old->top == wall.top &&
+                            ((old->x0 == wall.x0 && old->z0 == wall.z0 &&
+                              old->x1 == wall.x1 && old->z1 == wall.z1) ||
+                             (old->x0 == wall.x1 && old->z0 == wall.z1 &&
+                              old->x1 == wall.x0 && old->z1 == wall.z0))) {
+                            duplicate = 1;
+                            break;
+                        }
+                    }
+                    if (duplicate) continue;
+                    wall.masked = 1;
+                    wall.u0 = rect->u0 + (rect->u1 - rect->u0) * source->vertices[0].u;
+                    wall.v0 = rect->v0 + (rect->v1 - rect->v0) * source->vertices[0].v;
+                    wall.u1 = rect->u0 + (rect->u1 - rect->u0) * source->vertices[2].u;
+                    wall.v1 = rect->v0 + (rect->v1 - rect->v0) * source->vertices[2].v;
+                    /* Panel corners 0 and 1 are the horizontal edge. The
+                     * longest diagonal above may have the opposite U order. */
+                    wall.x0 = source->vertices[0].x;
+                    wall.z0 = source->vertices[0].z;
+                    wall.x1 = source->vertices[1].x;
+                    wall.z1 = source->vertices[1].z;
+                }
+                if (next.wall_count >= CSB_V22_DRAW_MAX_WALLS) return 0;
                 next.walls[next.wall_count++] = wall;
             }
         }

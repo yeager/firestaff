@@ -11615,8 +11615,8 @@ flag restored the frame exactly. Close-up visual calibration remains open.
 The scene packet now carries solid wall segments from the source mesh.
 Modern tests each contributing torch ray against nearby wall segments.
 The CPU removes duplicate and out-of-range segments before upload.
-Doors, cutouts, actors and walls outside the visible scene do not cast
-torch shadows yet. The shadow is a hard point-light visibility test.
+At this stage doors, cutouts, actors and walls outside the visible scene
+did not cast torch shadows. The shadow is a hard point-light visibility test.
 
 The draw-packet test passed. English and Japanese original-media sweeps
 passed on hardware and Mesa. A controlled blocking wall changed 16,079
@@ -11668,3 +11668,19 @@ previous fixed delay could click before the source menu was live.
 The English and Japanese packed tests now pass through the original
 MINI.DAT party and inventory world. This resolves the test-harness
 failure recorded above. It does not establish a complete playthrough.
+
+## CSB Modern masked door shadows
+
+The source F0111 door panels now contribute their moving bounds and
+source atlas coordinates to local torch visibility. The shader samples
+the original door transparency and destroyed-door mask at the ray
+intersection. Opposite faces reverse the horizontal coordinate.
+The shadow atlas has a dedicated texture unit so actor textures cannot
+replace the source mask during actor draws.
+
+The draw-packet test checked split-face deduplication, clipped UVs and
+destroyed panels. Original F31E and F31J GL sweeps passed on hardware
+and Mesa. Controlled transparent and opaque source texels reproduced
+the clear and solid shadow frames exactly, including actors. The host
+texture binding was restored. Natural encounters and soft shadows
+remain open, as do shadows from actors and other cutout geometry.

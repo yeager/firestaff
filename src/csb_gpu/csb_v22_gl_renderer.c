@@ -17,7 +17,7 @@ _Static_assert(CSB_V22_DRAW_MAX_WALLS == 76, "Update the wall shader bound");
 #include <string.h>
 
 #define CSB_V22_ENV_CACHE_SLOTS 4
-#define CSB_V22_HOST_TEXTURE_UNITS 8
+#define CSB_V22_HOST_TEXTURE_UNITS 9
 
 typedef struct CSB_V22_GLHostBindings {
     GLint program, vao, array_buffer, active_texture;
@@ -133,7 +133,7 @@ static const char scene_fragment_source[] =
     "in vec2 uv; in vec3 world_pos; in vec3 world_normal;\n"
     "layout(location=0) out vec4 result;"
     "layout(location=1) out vec4 motion;"
-    "uniform sampler2D albedo_atlas;\n"
+    "uniform sampler2D albedo_atlas; uniform sampler2D shadow_atlas;\n"
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
     "uniform sampler2D diffuse_irradiance;\n"
@@ -149,7 +149,7 @@ static const char scene_fragment_source[] =
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
     "uniform int wall_count; uniform vec4 wall_segments[76];"
-    "uniform vec2 wall_heights[76];\n"
+    "uniform vec2 wall_heights[76]; uniform vec4 wall_masks[76];\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "bool torch_visible(vec3 light,vec3 point){"
@@ -161,7 +161,15 @@ static const char scene_fragment_source[] =
     "float t=cross2(a,edge)/denominator,u=cross2(a,ray)/denominator;"
     "if(t<=0.01||t>=0.99||u<0.0||u>1.0)continue;"
     "float y=mix(light.y,point.y,t);vec2 height=wall_heights[j];"
-    "if(y>=height.x&&y<=height.y)return false;}return true;}\n"
+    "if(y>=height.x&&y<=height.y){vec4 mask=wall_masks[j];"
+    "if(mask.x<0.0)return false;"
+    /* Opposite door faces reverse their horizontal source UV. */
+    "if(cross2(edge,light.xz-wall.xy)<0.0)u=1.0-u;"
+    "vec2 f=vec2(u,(y-height.x)/max(height.y-height.x,1e-6));"
+    "vec2 tex=mix(mask.xy,mask.zw,clamp(f,0.0,1.0));"
+    "ivec2 sz=textureSize(shadow_atlas,0);"
+    "ivec2 pos=clamp(ivec2(floor(tex*vec2(sz))),ivec2(0),sz-1);"
+    "if(texelFetch(shadow_atlas,pos,0).a>=0.5)return false;}}return true;}\n"
     /* GGX direct lighting for the bounded, world-space flame sources. */
     "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
@@ -179,7 +187,7 @@ static const char scene_fragment_source[] =
     "vec4 source=texture(albedo_atlas,uv);\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
-    "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
+    "if(source_mask!=0){ivec2 sz=textureSize(shadow_atlas,0);"
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
     "coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(coverage<0.5)discard;\n"
@@ -1287,6 +1295,7 @@ static int draw_internal(
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
     float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
+    float wall_masks[CSB_V22_DRAW_MAX_WALLS * 4];
     int contact_count = 0;
     int torch_light_count = 0;
     int wall_count = 0;
@@ -1369,7 +1378,11 @@ static int draw_internal(
             if (!isfinite(wall->x0) || !isfinite(wall->z0) ||
                 !isfinite(wall->x1) || !isfinite(wall->z1) ||
                 !isfinite(wall->bottom) || !isfinite(wall->top) ||
-                wall->top < wall->bottom) return 0;
+                wall->top < wall->bottom ||
+                (wall->masked && (!isfinite(wall->u0) || !isfinite(wall->v0) ||
+                 !isfinite(wall->u1) || !isfinite(wall->v1) ||
+                 wall->u0 < 0 || wall->u0 > 1 || wall->u1 < 0 || wall->u1 > 1 ||
+                 wall->v0 < 0 || wall->v0 > 1 || wall->v1 < 0 || wall->v1 > 1))) return 0;
             /* A wall outside every flame's influence cannot block a
              * contributing ray. Cull it before the per-pixel test. */
             float dx = wall->x1 - wall->x0, dz = wall->z1 - wall->z0;
@@ -1388,7 +1401,12 @@ static int draw_internal(
             for (int j = 0; j < wall_count; ++j) {
                 const float *s = &wall_segments[j*4];
                 const float *h = &wall_heights[j*2];
-                if (h[0] == wall->bottom && h[1] == wall->top &&
+                const float *m = &wall_masks[j*4];
+                int same_mask = wall->masked
+                    ? (m[0] == wall->u0 && m[1] == wall->v0 &&
+                       m[2] == wall->u1 && m[3] == wall->v1)
+                    : m[0] < 0.0f;
+                if (same_mask && h[0] == wall->bottom && h[1] == wall->top &&
                     ((s[0] == wall->x0 && s[1] == wall->z0 &&
                       s[2] == wall->x1 && s[3] == wall->z1) ||
                      (s[2] == wall->x0 && s[3] == wall->z0 &&
@@ -1403,6 +1421,10 @@ static int draw_internal(
             wall_segments[wall_count*4+3] = wall->z1;
             wall_heights[wall_count*2] = wall->bottom;
             wall_heights[wall_count*2+1] = wall->top;
+            wall_masks[wall_count*4] = wall->masked ? wall->u0 : -1.0f;
+            wall_masks[wall_count*4+1] = wall->masked ? wall->v0 : 0.0f;
+            wall_masks[wall_count*4+2] = wall->masked ? wall->u1 : 0.0f;
+            wall_masks[wall_count*4+3] = wall->masked ? wall->v1 : 0.0f;
             ++wall_count;
         }
     }
@@ -1440,6 +1462,8 @@ static int draw_internal(
                                    (size_t)wall_count * 4u * sizeof(float));
             signature = hash_bytes(signature, wall_heights,
                                    (size_t)wall_count * 2u * sizeof(float));
+            signature = hash_bytes(signature, wall_masks,
+                                   (size_t)wall_count * 4u * sizeof(float));
         }
         for (actor_index = 0; actor_index < actor_count; ++actor_index) {
             const CSB_V22_GLActorDraw *actor =
@@ -1598,6 +1622,11 @@ static int draw_internal(
         glActiveTexture(GL_TEXTURE5 + channel);
         glBindTexture(GL_TEXTURE_2D_ARRAY, state->shared_maps[channel]);
     }
+    /* Actor draws replace texture unit zero. Keep the source door mask
+     * bound separately for shadow rays reaching either actors or scenery. */
+    glActiveTexture(GL_TEXTURE8);
+    glBindTexture(GL_TEXTURE_2D, state->albedo);
+    glUniform1i(glGetUniformLocation(state->scene_program, "shadow_atlas"), 8);
     glUniform1i(glGetUniformLocation(state->scene_program, "albedo_atlas"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "detail_atlas"), 1);
     glUniform1i(glGetUniformLocation(state->scene_program, "environment_map"), 2);
@@ -1626,6 +1655,8 @@ static int draw_internal(
                      wall_count, wall_segments);
         glUniform2fv(glGetUniformLocation(state->scene_program, "wall_heights"),
                      wall_count, wall_heights);
+        glUniform4fv(glGetUniformLocation(state->scene_program, "wall_masks"),
+                     wall_count, wall_masks);
     }
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),

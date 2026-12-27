@@ -68,6 +68,34 @@ int main(void)
         assert(packet.vertices[6 * CSB_V22_DRAW_VERTEX_FLOATS + 3] ==
                rects[destroyed[set]].u0);
     }
+    {
+        CSB_V22_MeshQuad *front = &mesh.quads[0], *back = &mesh.quads[1];
+        memset(front, 0, sizeof(*front));
+        memset(back, 0, sizeof(*back));
+        front->surface = back->surface = CSB_V22_MESH_DOOR;
+        front->door_set = back->door_set = 2;
+        for (int j = 0; j < 4; ++j) {
+            front->vertices[j].x = j == 1 || j == 2 ? 3.0f : 1.0f;
+            front->vertices[j].y = j >= 2 ? 1.0f : 0.5f;
+            front->vertices[j].z = -2.0f;
+            front->vertices[j].u = j == 1 || j == 2 ? 0.75f : 0.25f;
+            front->vertices[j].v = j >= 2 ? 0.5f : 0.0f;
+        }
+        *back = *front;
+        for (int j = 0; j < 4; ++j)
+            back->vertices[j] = front->vertices[(j == 0 ? 1 : j == 1 ? 0 : j == 2 ? 3 : 2)];
+        mesh.quad_count = 2;
+        assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+        assert(packet.wall_count == 1 && packet.walls[0].masked);
+        assert(packet.walls[0].x0 == 1.0f && packet.walls[0].x1 == 3.0f);
+        assert(packet.walls[0].bottom == 0.5f && packet.walls[0].top == 1.0f);
+        assert(packet.walls[0].u0 == rects[9].u0 + (rects[9].u1-rects[9].u0)*0.25f);
+        assert(packet.walls[0].v1 == rects[9].v0 + (rects[9].v1-rects[9].v0)*0.5f);
+        front->surface = CSB_V22_MESH_DOOR_DESTROYED;
+        mesh.quad_count = 1;
+        assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+        assert(packet.wall_count == 1 && packet.walls[0].masked);
+    }
     before = packet;
     mesh.quads[0].door_set = 4;
     assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
