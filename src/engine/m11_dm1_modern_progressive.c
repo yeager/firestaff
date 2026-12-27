@@ -283,6 +283,12 @@ typedef struct ProgressiveFloorSensor {
     int forward,side,outside;
 } ProgressiveFloorSensor;
 
+static int progressive_single_item(void)
+{
+    return M11_GameView_GetDm1FloorItemDrawCount()==1 &&
+           !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
+}
+
 /* A partial frame may contain unsupported source objects. Only admit meshes
  * when the surrounding source writers are covered by the ownership hooks.
  * Unknown things, special terrain, animated door gaps and button/ornament
@@ -298,6 +304,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     if(!things || view->world.lifecycle.status.thievesEyeCount ||
        M11_GameView_GetDm1ProjectileDrawCount() ||
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
+    int singleItem=!floorSensor && progressive_single_item();
     for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
         int vx=x-view->world.party.mapX,vy=y-view->world.party.mapY;
         int forward=vx*dx[direction]+vy*dy[direction];
@@ -306,11 +313,13 @@ static int progressive_source_scope(const M11_GameViewState *view,
         unsigned square=tiles->squareData[x*map->height+y];
         unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
         /* ReDMCSB DUNVIEW.C F0128:8466-8542 dispatches D4L..R,
-         * D3L2..R2, D2L2..R2 and the near rows. Remote teleporters
-         * cannot write a field in this plan. Keep D4C and its neighbors
+         * D3L2..R2, D2L2..R2 and the near rows. For an isolated
+         * floor draw, remote fields, pits and sensors outside those
+         * slots cannot contribute pixels. Keep D4C and its neighbors
          * guarded even if they have no F0115 object row. */
-        if(floorSensor && element==DUNGEON_ELEMENT_TELEPORTER &&
-           (forward>4 || (forward>=2 && abs(side)>2)) &&
+        int outside=forward>4 || (forward>=2 && abs(side)>2);
+        if(((floorSensor && element==DUNGEON_ELEMENT_TELEPORTER && outside) ||
+            (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
             M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
@@ -1138,7 +1147,8 @@ static int progressive_compose(const M11_GameViewState *view,
     if(progressive_source_scope(view,dungeon,map,tiles,NULL))
         progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
                                itemWriters,itemBound);
-    if(creatures){
+    int isolatedItem=itemBound[0] && progressive_single_item();
+    if(creatures || isolatedItem){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
@@ -1150,7 +1160,10 @@ static int progressive_compose(const M11_GameViewState *view,
         memcpy(backdrop,owner,sizeof(backdrop));
         for(unsigned y=0;y<SOURCE_H;y++)
             memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
-        if(!M11_GameView_RestoreDm1ModernCreatureBackground(
+        if(isolatedItem){
+            if(!M11_GameView_RestoreDm1ModernSingleItemBackground(
+                view,backdrop,indices,sizeof(backdrop)))return 0;
+        }else if(!M11_GameView_RestoreDm1ModernCreatureBackground(
             view,admitted,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         scene.sourceSurfaceOwner=backdrop;
         surface=indices;stride=SOURCE_W;

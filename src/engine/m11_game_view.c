@@ -108142,6 +108142,31 @@ int M11_GameView_CopyDm1ModernProgressiveItemOwners(
     return 1;
 }
 
+int M11_GameView_RestoreDm1ModernSingleItemBackground(
+    const M11_GameViewState *state,uint8_t *owners,uint8_t *indices,size_t capacity)
+{
+    if(!state || !owners || !indices || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid || s_m11_dm1_floor_item_draw_count!=1 ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())
+        return 0;
+    /* ReDMCSB DUNVIEW.C F0115:5109. Match the first item's saved
+     * pre-blit samples to its actual final opaque writes. Restoring
+     * the floor here removes the sprite shadow from the light map. */
+    for(size_t i=0;i<224u*136u;i++){
+        if(s_m11_dm1_progressive_item_pixels[i]!=1 ||
+           s_m11_dm1_creature_background_item[i]!=1 ||
+           s_m11_dm1_progressive_creature_pixels[i] ||
+           s_m11_dm1_progressive_overlay_pixels[i] ||
+           s_m11_dm1_progressive_door_pixels[i] ||
+           !s_m11_dm1_modern_static_ownership.pixels[i])continue;
+        owners[i]=s_m11_dm1_modern_static_ownership.pixels[i];
+        indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+    }
+    return 1;
+}
+
 int M11_GameView_CopyDm1ModernProgressiveOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
 {

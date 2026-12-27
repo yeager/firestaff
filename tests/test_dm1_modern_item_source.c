@@ -34,22 +34,25 @@ int main(void)
   potions[0].type=i;
   if(dm1_item_sprite_index(THING_TYPE_POTION,(int)i)!=expected||
      !dm1_modern_item_identity(&things,potion,(int)expected,&type,&sub)||
-     sub!=i||!!dm1_modern_item_import(THING_TYPE_POTION,i)!=(expected==566u||expected==567u))
+     sub!=i||!dm1_modern_item_import_checked(THING_TYPE_POTION,i)||
+     dm1_modern_item_identity(&things,potion,expected==501u?579:501,&type,&sub))
    return 1;
  }
  /* F0129 scales the complete sprite. A mirrored projection swaps the
   * shadow side, while the mask stays in full source coordinates. */
  for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
-  for(int green=0;green<2;green++){
+  for(int variant=0;variant<4;variant++){
+   static const unsigned subtypes[]={3,19,6,20};
+   static const int ids[]={566,567,501,579};
    M11_Dm1FloorItemHostPresentationReceipt r={0};
-   r.graphicsId=green?566:567;r.assetWidth=16;r.assetHeight=green?18:17;
+   r.graphicsId=ids[variant];r.assetWidth=16;r.assetHeight=variant==1?17:18;
    r.destinationX=89;r.destinationY=99;r.drawSequence=3;r.sourceMirrored=mirror;
    Dm1ModernPrimitive p={0};
    p.width=8;p.height=r.assetHeight*0.5f;
    p.sprite.width=10;p.sprite.height=11;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_POTION,green?3:19,d);
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_POTION,subtypes[variant],d);
    float shift=mirror?1.0f:-1.0f;
-   if(p.width!=6||p.height!=8||p.y!=(green?0.0f:0.25f)||
+   if(p.width!=6||p.height!=(variant>=2?9:8)||p.y!=(variant==1?0.25f:0.0f)||
       p.x!=(d==0?shift:d==2?-shift:0)||p.z!=(d==1?shift:d==3?-shift:0)||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
       p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||

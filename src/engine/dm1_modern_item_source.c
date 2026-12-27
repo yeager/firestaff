@@ -47,14 +47,16 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
-    /* PC34 G525 cheese, G526 apple and both flasks have four columns
+    /* PC34 G525 cheese, G526 apple and all four flasks have four columns
      * of cast shadow to the right of the model. The apple's black stem
      * at y=0 belongs to the fruit, so keep its full height. */
     int food=type==THING_TYPE_JUNK &&
         ((subtype==29 && item->graphicsId==526 && item->assetWidth==19 && item->assetHeight==13) ||
          (subtype==32 && item->graphicsId==525 && item->assetWidth==29 && item->assetHeight==15));
     int flask=type==THING_TYPE_POTION && item->assetWidth==16 &&
-        ((item->graphicsId==566 && item->assetHeight==18 && subtype<=5) ||
+        ((item->graphicsId==501 && item->assetHeight==18 && subtype>=6 && subtype<=15) ||
+         (item->graphicsId==579 && item->assetHeight==18 && subtype==20) ||
+         (item->graphicsId==566 && item->assetHeight==18 && subtype<=5) ||
          (item->graphicsId==567 && item->assetHeight==17 && subtype>=16 && subtype<=19));
     if(!food && !flask)return;
     /* F0129 scales and may mirror the full source rectangle. */
@@ -64,7 +66,8 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->z+=side*rightZ[direction&3];
     if(item->graphicsId==567)p->y+=0.5f*p->height/17.0f;
     p->width*=(item->assetWidth-4.0f)/item->assetWidth;
-    if(flask)p->height*=16.0f/item->assetHeight;
+    if(flask && (item->graphicsId==566 || item->graphicsId==567))
+        p->height*=16.0f/item->assetHeight;
     p->previousX=p->x;
     p->previousY=p->y;
     p->previousZ=p->z;

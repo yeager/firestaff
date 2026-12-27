@@ -417,28 +417,31 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
     view->world.gameTick++;
     if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
     view->world.gameTick--;
-    /* A real G566 potion uses the shared flask mesh with its green finish.
-     * Verify the live icon receipt and keep every changed pixel in the slot. */
-    unsigned short green=THING_NONE;
-    for(int i=0;i<view->world.things->potionCount;i++)
-        if(view->world.things->potions[i].type<=5){
-            green=(unsigned short)((THING_TYPE_POTION<<10)|i);break;
+    /* Use genuine potion records in a controlled inventory slot. Keep
+     * G566, G501 and G579 changes within the original icon rectangle. */
+    static const unsigned flasks[]={566,501,579};
+    for(unsigned n=0;n<3;n++){
+        unsigned short flask=THING_NONE;
+        for(int i=0;i<view->world.things->potionCount;i++)
+            if(dm1_item_sprite_index(THING_TYPE_POTION,view->world.things->potions[i].type)==flasks[n]){
+                flask=(unsigned short)((THING_TYPE_POTION<<10)|i);break;
+            }
+        if(flask==THING_NONE)return 0;
+        champ->inventory[slot]=flask;
+        M11_GameView_Draw(view,indexed,320,200);
+        if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+           type!=THING_TYPE_POTION||dm1_item_sprite_index(type,sub)!=flasks[n]||
+           !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+        int flaskChanged=0;
+        for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+            const uint8_t *dst=rgba+(j*1280+i)*4;
+            if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
+            if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
+            flaskChanged++;
         }
-    if(green==THING_NONE)return 0;
-    champ->inventory[slot]=green;
-    M11_GameView_Draw(view,indexed,320,200);
-    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
-       type!=THING_TYPE_POTION||sub>5||
-       !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
-       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
-    int greenChanged=0;
-    for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
-        const uint8_t *dst=rgba+(j*1280+i)*4;
-        if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
-        if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
-        greenChanged++;
+        if(flaskChanged<128)return 0;
     }
-    if(greenChanged<128)return 0;
     champ->inventory[slot]=apple;
     /* The same apple in C507 uses its own hand rectangle. Weapons keep
      * source icons even when the inventory slot receipt is complete. */
@@ -464,14 +467,14 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
 }
 
 /* The first PC34 chest holds a drumstick, corn, cheese, two loaves,
- * a magical box, a scroll and a flask. Only the food has reviewed meshes. */
+ * a magical box, a scroll and an empty flask (0x2003, G579). */
 static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
 {
     static uint8_t base[640*400*4];
     struct ChampionState_Compat *champ=&view->world.party.champions[0];
     const unsigned short chest=THING_TYPE_CONTAINER<<10;
     const unsigned food[5]={35,30,32,31,31};
-    int left[5],top[5],x,y,w,h;
+    int left[6],top[6],x,y,w,h;
     unsigned type,sub;
     champ->inventory[CHAMPION_SLOT_BACKPACK_1]=THING_NONE;
     champ->inventory[CHAMPION_SLOT_ACTION_HAND]=chest;
@@ -482,6 +485,10 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
            !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38+i,&left[i],&top[i],&type,&sub)||
            left[i]!=x||top[i]!=33+y||type!=THING_TYPE_JUNK||sub!=food[i])return 0;
     }
+    if(view->v1OpenChestSlots[7]!=0x2003||
+       !M11_GameView_GetV1ChestSlotBoxZone(7,&x,&y,&w,&h)||w!=16||h!=16||
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,45,&left[5],&top[5],&type,&sub)||
+       left[5]!=x||top[5]!=33+y||type!=THING_TYPE_POTION||sub!=20)return 0;
     for(int overlay=0;overlay<2;overlay++){
         unsigned mask=0;
         if(overlay)indexed[top[0]*320+left[0]]^=1;
@@ -490,11 +497,11 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
         for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
             if(!memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4))continue;
             int k=0;
-            while(k<5&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
-            if(k==5)return 0;
+            while(k<6&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
+            if(k==6)return 0;
             mask|=1u<<k;
         }
-        if(mask!=(overlay?30u:31u))return 0;
+        if(mask!=(overlay?62u:63u))return 0;
     }
     indexed[top[0]*320+left[0]]^=1;
     view->pointerPositionKnown=1;view->pointerX=left[0];view->pointerY=top[0];
@@ -513,7 +520,7 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     view->v1OpenChestSlotsOwner=chest;
     DM1_V1_M11Runtime_CloseOpenChestPc34Compat(view);
     if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
-    puts("PC34 C537-C544 verified five food meshes, holes and overlay exclusions");
+    puts("PC34 C537-C544 verified five food meshes, empty flask, holes and overlay exclusions");
     return 1;
 }
 
@@ -841,6 +848,83 @@ int main(void)
             int edge=4*(right+1)-1;
             if(pixels<1000||lo>inset||hi<edge-inset||hi>edge+4)goto done;
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
+        }
+    }
+    /* DUNGEON.C G0237:89-98,103. The original Ku Potion and empty
+     * flask share their outline. A black cast shadow spans columns
+     * 12..15 and should uncover floor instead of shading the mesh. */
+    for(int empty=0;empty<2;empty++){
+        static uint8_t backdrop[224*136],under[224*136];
+        int map=empty?3:4,graphic=empty?579:501;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=map;
+        view.world.party.mapX=empty?2:8;view.world.party.mapY=empty?18:3;
+        view.world.party.direction=1;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        uint8_t p[16*18*4];
+        unsigned w,h;
+        uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&r,p,sizeof(p),&w,&h) ||
+           r.sourceThing!=(empty?0x2004:0xe013) || r.graphicsId!=graphic ||
+           w!=16 || h!=18 || r.transparentColor!=10 || r.sourceMirrored ||
+           r.destinationX!=(empty?70:144) || r.destinationY!=127 ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items) || creatures || items!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,graphic);
+        if(!asset||!asset->pixels||asset->width!=16||asset->height!=18)goto done;
+        memset(backdrop,0,sizeof(backdrop));memset(under,0,sizeof(under));
+        if(!M11_GameView_RestoreDm1ModernSingleItemBackground(
+            &view,backdrop,under,sizeof(backdrop)))goto done;
+        unsigned shadow=0,blue=0,grey=0,cap=0;
+        for(unsigned i=0;i<224u*136u;i++){
+            if(!itemWriters[i] && (backdrop[i]||under[i]))goto done;
+            if(itemWriters[i] && owner[i])goto done;
+        }
+        for(int y=0;y<18;y++)for(int x=0;x<16;x++){
+            unsigned ix=(r.destinationY-33+y)*224+r.destinationX+x;
+            int color=asset->pixels[y*16+x];
+            if(x>=12 && color!=10){
+                if(color || itemWriters[ix]!=1 || backdrop[ix]!=2 ||
+                   under[ix]<16 || under[ix]>31)goto done;
+                shadow++;
+            }
+            if(y>=4 && y<=8 && x<10 && x!=6 && (color!=10)!=(x>=4 && x<=7))goto done;
+        }
+        for(int y=0;y<72;y++)for(int x=0;x<50;x++){
+            const uint8_t *rgb=rgba+((r.destinationY*4+y)*M11_DM1_PROGRESSIVE_WIDTH+r.destinationX*4+x)*4;
+            if(y>=35 && 2*rgb[2]>3*rgb[1] && 2*rgb[2]>3*rgb[0])blue++;
+            if(y>=35 && rgb[2]+7>rgb[0] && rgb[1]+7>rgb[0] && rgb[0]>48)grey++;
+            if(y<10 && 3*rgb[0]>4*rgb[1] && 2*rgb[0]>3*rgb[2] && rgb[0]>30)cap++;
+        }
+        printf("PC34 G%d blue=%u grey=%u stopper=%u shadow=%u\n",graphic,blue,grey,cap,shadow);
+        if(shadow!=15 || cap<80 || (empty?(blue>10 || grey<500):blue<900))goto done;
+        if(!empty){
+            /* The D3L3 field is outside F0128. A field in D2C must
+             * still keep this exact item on the original path. */
+            unsigned stride=view.world.dungeon->maps[map].height;
+            unsigned char *tiles=view.world.dungeon->tiles[map].squareData;
+            unsigned remote=11*stride,closeCell=10*stride+3;
+            unsigned char saved=tiles[remote],savedClose=tiles[closeCell];
+            static uint8_t plain[320*200];
+            if((saved>>5)!=DUNGEON_ELEMENT_TELEPORTER)goto done;
+            tiles[remote]=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_CORRIDOR<<5));
+            M11_GameView_Draw(&view,plain,320,200);
+            tiles[remote]=saved;
+            if(memcmp(indexed,plain,sizeof(plain)))goto done;
+            tiles[closeCell]=(unsigned char)((savedClose&31u)|(DUNGEON_ELEMENT_TELEPORTER<<5));
+            M11_GameView_Draw(&view,plain,320,200);
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(&view,plain,rgba,sizeof(rgba),
+                                                             &creatures,&items);
+            tiles[closeCell]=savedClose;
+            if(!ok || items)goto done;
         }
     }
     /* Map 11 has isolated G653 and G655 Oitu draws. Check both

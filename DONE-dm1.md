@@ -105,6 +105,16 @@ CPU and OpenGL map 12 probes preserved 206 D1 and 374 D2 side-floor
 pixels. The other 26 creature meshes remained unchanged. The gait is
 inferred and the arm tips are thicker than the source silhouette.
 
+## Modern long-neck flasks
+
+Matched PC34 G501 and G579 to the shared CSB F31 flask profile.
+Potion subtypes 6–15 and 20 now use its geometry with PC34 neck heights,
+blue or pale grey glass and a brown stopper. Original map 4 and map 3
+checks passed on CPU and OpenGL, including all 15 detached shadow samples
+per flask. The isolated floor path restores pre-blit static colors for
+lighting and rejects a nearby teleporter. Controlled inventory and chest
+tests verify slot boundaries, including the first chest’s C544 flask.
+
 ## Modern floor flask alignment
 
 The floor mesh now fits the colored G566 and G567 bounds. Both floor

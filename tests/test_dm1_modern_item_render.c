@@ -35,6 +35,16 @@ static uint16_t material[N];
 static uint8_t mask[224*136*4],occluder[112*136*4];
 #ifdef DM1_ITEM_RED_POTION_TEST
 static unsigned potionSubtype=16;
+static int flask_pixels(const uint16_t *ids)
+{
+ int blue=0,grey=0;
+ for(int i=0;i<N;i++)if(ids[i]==13){
+  const float *c=hdr+3*i;
+  blue+=c[2]>0.02f && c[2]>3*c[1] && c[2]>3*c[0];
+  grey+=c[1]>0.01f && c[2]<2*c[1] && c[0]<2*c[1];
+ }
+ return potionSubtype==20 ? !blue && grey>200 : blue>200;
+}
 static int green_pixels(const uint16_t *ids)
 {
  int count=0;
@@ -89,6 +99,7 @@ static int render(int clipped,unsigned *coverage)
  }
 #ifdef DM1_ITEM_RED_POTION_TEST
  if(potionSubtype==0 && green_pixels(material)<20)return 0;
+ if((potionSubtype==6||potionSubtype==20)&&!flask_pixels(material))return 0;
 #endif
 #ifdef DM1_ITEM_RENDER_GL
  Dm1ModernFrame gpu={W,H,hdr,depth,NULL,NULL,gpuMaterial};
@@ -103,6 +114,7 @@ static int render(int clipped,unsigned *coverage)
  if(difference>*coverage/10+16)return 0;
 #ifdef DM1_ITEM_RED_POTION_TEST
  if(potionSubtype==0 && green_pixels(gpuMaterial)<20)return 0;
+ if((potionSubtype==6||potionSubtype==20)&&!flask_pixels(gpuMaterial))return 0;
 #endif
 #endif
  return clipped==2?*coverage==0:*coverage>20;
@@ -144,13 +156,33 @@ int main(void)
   potionSubtype=0;
   unsigned greenCoverage;
   if(!render(0,&greenCoverage))return 1;
+  const DM1ModernItemImport *blue=dm1_modern_item_import(THING_TYPE_POTION,6);
+  const DM1ModernItemImport *empty=dm1_modern_item_import(THING_TYPE_POTION,20);
+  if(!dm1_modern_item_import_valid(blue)||!dm1_modern_item_import_valid(empty)||
+     blue->rest!=empty->rest||blue->rest==green->rest||blue->surfaces==empty->surfaces||
+     blue->rest->vertexCount!=1408||blue->rest->indexCount!=4032)return 1;
+  for(unsigned i=7;i<=15;i++)
+   if(dm1_modern_item_import(THING_TYPE_POTION,i)!=blue)return 1;
+  float width=0,neck=0;
+  for(unsigned i=0;i<blue->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=blue->rest->vertices+i;
+   float radius=hypotf(v->x,v->z);
+   if(fabsf(v->nx*v->nx+v->ny*v->ny+v->nz*v->nz-1)>0.001f)return 1;
+   if(v->y>0.95f&&v->y<1.46f)neck=fmaxf(neck,2*radius);
+   width=fmaxf(width,2*radius);
+  }
+  if(fabsf(width-1.2f)>0.001f||fabsf(neck-0.36f)>0.001f)return 1;
+  potionSubtype=6;
+  if(!render(0,&full)||!render(1,&clipped)||clipped>=full)return 1;
+  potionSubtype=20;
+  if(!render(0,&smooth)||smooth!=full)return 1;
   potionSubtype=16;
  }
 #endif
 #if defined(DM1_ITEM_RED_POTION_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
     dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
-    dm1_modern_item_import(THING_TYPE_POTION,6)||
+    dm1_modern_item_import(THING_TYPE_POTION,21)||
 #elif defined(DM1_ITEM_CHEST_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_CONTAINER,0))||
 #else

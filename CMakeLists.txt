@@ -9444,7 +9444,6 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_woven_robe.c
             src/csb_gpu/csb_v22_gl_gem.c
             src/csb_gpu/csb_v22_gl_food.c
-            src/csb_gpu/csb_v22_gl_potion.c
             src/csb_gpu/csb_v22_gl_scroll.c
             src/csb_gpu/csb_v22_gl_waterskin.c
             src/csb_gpu/csb_v22_gl_renderer.c
@@ -9488,7 +9487,6 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_woven_robe.c
                 src/csb_gpu/csb_v22_gl_gem.c
                 src/csb_gpu/csb_v22_gl_food.c
-                src/csb_gpu/csb_v22_gl_potion.c
                 src/csb_gpu/csb_v22_gl_scroll.c
                 src/csb_gpu/csb_v22_gl_waterskin.c)
             target_include_directories(test_csb_v22_shared_items PRIVATE
@@ -81104,7 +81102,8 @@ endif()
 add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_creature_mesh.c
     src/engine/dm1_modern_item_mesh.c
-    src/engine/dm1_modern_item_catalog.c)
+    src/engine/dm1_modern_item_catalog.c
+    src/csb_gpu/csb_v22_gl_potion.c)
 target_include_directories(firestaff_dm1_modern_creature_mesh PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)

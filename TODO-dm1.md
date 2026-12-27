@@ -14,6 +14,10 @@ source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
+Check pickup and inventory presentation for G501 and G579 during normal
+play. Slot tests use controlled placement of real PC34 records. Review
+glass transmission and remaining sprite shadows under overlapping items.
+
 Verify the Couatl’s G626 bite during live combat and find an eligible
 G624 profile. The observed map 4 profiles still use the original
 presentation. Compare its wing angles and head size with G623.

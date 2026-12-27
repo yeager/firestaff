@@ -46,6 +46,29 @@ The original PC34 checks face south from map 2 at (27, 8) for the apple
 and east from (26, 19) for the cheese. The four-mummy encounter at
 (28, 11) facing west also exercises the cheese under overlapping writers.
 
+## Long-neck flasks
+
+ReDMCSB DUNGEON.C G0237 lines 89–98 and 103 select G501 for potion
+subtypes 6–15 (including the water flask) and G579 for the empty flask
+of subtype 20. DUNVIEW.C G0209 lines 1426 and 1504 and F0115 lines
+4927–4941 describe the source graphics and their selection. The two PC34
+16×18 graphics have a 12×18 flask outline. The neck occupies columns 4–7
+on rows 4–8, including a transparent gap, and the shoulder starts at row 9.
+
+The CSB F31 G501 model in `src/csb_gpu/csb_v22_gl_potion.c` already
+has the matching body width, neck and stopper. Both games link the same
+32-sided procedural model. DM1 indexes its rings once and adjusts the
+shoulder and lip heights for PC34, correcting the normals with the same
+scale. The filled flask has a polished blue body and the empty flask has
+pale grey glass. Both finishes are opaque. No Tripo generation is needed.
+
+The PC34 checks face east on map 4 at (8, 3) for the Ku potion 0xe013
+and on map 3 at (2, 18) for the empty flask 0x2004. For a single item
+without creatures, the compositor uses the static floor indices saved
+before F0115 line 5109 to light the floor under the old sprite and its
+shadow. The original final writer mask and pointer targets stay intact.
+The first chest also shows an empty flask 0x2003 in C544.
+
 ## Green and red flasks
 
 PC34 potion subtypes 0–5 use G566. Its first row is transparent and the
@@ -57,7 +80,7 @@ this matching shape.
 PC34 bomb subtypes 16–19 in the potion table share graphic G567. Their Modern floor mesh is a
 smooth rotational interpretation of the colored flask and grey stopper.
 The black right and bottom pixels in G567 represent a cast shadow and are
-excluded from the bottle profile. Unregistered potion graphics retain their sprites.
+excluded from the bottle profile.
 
 The floor renderer fits the mesh to the 12×16 colored bounds at (0, 1)
 for G566 and (0, 0) for G567. It scales that offset with the projected

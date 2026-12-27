@@ -3,14 +3,111 @@
 #include "dm1_modern_red_potion.h"
 #include "dm1_modern_food.h"
 #include "dm1_modern_gems.h"
+#include "csb_v22_shared_potion.h"
+#include <math.h>
+#include <stdlib.h>
+
+/* ReDMCSB DUNGEON.C G0237:89-98,103 and DUNVIEW.C G0209:1426,1504.
+ * Both editions use one long-neck silhouette for the liquid and empty
+ * flasks. Fit the shared mesh to the PC34 shoulder at row 9 and rim at
+ * row 3. Coordinates are measured from the base, in tenths of a unit. */
+static float flask_height(int ring)
+{
+    if(ring<=15)return ring*(0.9f/15.0f);
+    if(ring<=19)return 0.9f+(ring-15)*0.15f;
+    return 1.5f+(ring-19)*0.1f;
+}
+
+static const DM1ModernItemImport *long_flask(int empty)
+{
+    enum { SIDES=32, BANDS=22, COUNT=BANDS*SIDES*6, POINTS=BANDS*SIDES*2 };
+    _Static_assert(POINTS<=DM1_MODERN_CREATURE_MAX_VERTICES &&
+                   COUNT<=DM1_MODERN_CREATURE_MAX_INDICES,"Flask exceeds mesh capacity");
+    /* G501 has blue liquid and G579 has grey glass. Both show a
+     * brown plug above a bright lip and a pale, reflective neck. */
+    static const DM1ModernCreatureMaterial finishes[2][4]={
+        {{{0.012f,0.048f,0.89f},0.16f,0.02f,{0}},
+         {{0.31f,0.089f,0.018f},0.72f,0.0f,{0}},
+         {{0.37f,0.46f,0.51f},0.13f,0.08f,{0}},
+         {{0.68f,0.74f,0.76f},0.19f,0.14f,{0}}},
+        {{{0.21f,0.25f,0.29f},0.13f,0.08f,{0}},
+         {{0.31f,0.089f,0.018f},0.72f,0.0f,{0}},
+         {{0.37f,0.46f,0.51f},0.13f,0.08f,{0}},
+         {{0.68f,0.74f,0.76f},0.19f,0.14f,{0}}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[2][POINTS];
+    static const DM1ModernItemImport variants[]={
+        {&mesh,finishes[0],surfaces[0],mesh.indices,4,POINTS},
+        {&mesh,finishes[1],surfaces[1],mesh.indices,4,POINTS}
+    };
+    /* The item catalog is owned by the render thread. Build once,
+     * retaining only the indexed mesh and two sets of surface colors. */
+    if(mesh.vertexCount)return &variants[empty];
+    int count=0;
+    float *raw=malloc(COUNT*8*sizeof(*raw));
+    if(!raw || !csb_v22_shared_potion_build(raw,COUNT*8,&count) || count!=COUNT){
+        free(raw);
+        return NULL;
+    }
+    /* The shared builder uses 0.9/82 world units per native pixel.
+     * Its terminal ring must reach the top of an 18-pixel flask. */
+    const float scale=0.1f/(0.9f/82.0f);
+    if(fabsf(raw[(COUNT-1)*8+1]*scale-1.8f)>0.0001f){
+        free(raw);
+        return NULL;
+    }
+    for(int band=0;band<BANDS;band++)for(int side=0;side<SIDES;side++){
+        int i=band*SIDES+side;
+        unsigned material=band>=20?1u:band>=19?3u:band>=15?2u:0u;
+        /* The shared builder emits two triangles per strip cell.
+         * Corners 0 and 4 are the lower and upper points at this angle.
+         * Keep rings separate across the material boundaries. */
+        for(int top=0;top<=1;top++){
+            const float *v=raw+(6*i+4*top)*8;
+            int ring=band+top,lo=ring?ring-1:ring,hi=ring<BANDS?ring+1:ring;
+            float ny=v[6]*((hi-lo)*(1.8f/BANDS))/(flask_height(hi)-flask_height(lo));
+            float inv=1.0f/sqrtf(v[5]*v[5]+ny*ny+v[7]*v[7]);
+            unsigned j=2*i+top;
+            mesh.vertices[j]=(DM1ModernCreatureVertex){
+                v[0]*scale,flask_height(ring),v[2]*scale,v[5]*inv,ny*inv,v[7]*inv,
+                v[3],v[4],finishes[0][material].roughness,(uint8_t)material};
+            for(int variant=0;variant<2;variant++){
+                const DM1ModernCreatureMaterial *m=&finishes[variant][material];
+                surfaces[variant][j]=(DM1ModernCreatureSurface){
+                    v[3],v[4],m->roughness,m->metallic,
+                    {m->baseColor[0],m->baseColor[1],m->baseColor[2]},
+                    {v[5]*inv,ny*inv,v[7]*inv}};
+            }
+        }
+        /* Preserve the source winding, dropping the collapsed cap triangles. */
+        int a=2*i,b=2*(band*SIDES+(side+1)%SIDES);
+        if(band>0){
+            mesh.indices[mesh.indexCount++]=a;
+            mesh.indices[mesh.indexCount++]=b+1;
+            mesh.indices[mesh.indexCount++]=b;
+        }
+        if(band<BANDS-1){
+            mesh.indices[mesh.indexCount++]=a;
+            mesh.indices[mesh.indexCount++]=a+1;
+            mesh.indices[mesh.indexCount++]=b+1;
+        }
+    }
+    free(raw);
+    mesh.vertexCount=POINTS;
+    return &variants[empty];
+}
+
 /* Reviewed static imports are keyed by PC34 Thing type and subtype.
- * The chest uses a reviewed Tripo export. The flasks follow G566/G567.
+ * The chest uses a reviewed Tripo export. The round flasks follow G566/G567.
  * Other identities retain their authenticated source sprites. */
 const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
 {
     /* DUNGEON.C G0237 rows 2–7 and 18–21 select G566 and G567. */
     if(type==THING_TYPE_POTION&&subtype<=5u)return &dm1_green_potion_import;
     if(type==THING_TYPE_POTION&&subtype>=16u&&subtype<=19u)return &dm1_red_potion_import;
+    if(type==THING_TYPE_POTION&&((subtype>=6u&&subtype<=15u)||subtype==20u))
+        return long_flask(subtype==20u);
     if(type==THING_TYPE_CONTAINER&&subtype==0u)return &dm1_tripo_item_9_00_import;
     /* PC34 gems C26..C28 and food C29..C36 have distinct source graphics. */
     if(type==THING_TYPE_JUNK){
