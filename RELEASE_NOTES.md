@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore default builds of the shared SDL renderer after the DM2 GPU integration.
+
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
 
 - Give the Modern DM1 Water Elemental a low blue and violet pool that

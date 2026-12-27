@@ -31,6 +31,7 @@
 #include "vga_palette_pc34_compat.h"
 #include "dm1v2/dm1_v2_filters.h"
 #include "color_presets_m11.h"
+#include "dm2_v1_boot.h"
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
 #include "dm2_v2_gpu_live_preview.h"
 #include "dm2_v2_gpu_frame_owner.h"
