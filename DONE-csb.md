@@ -11963,3 +11963,12 @@ The private Tsugaru notice, prompt and retry captures matched the
 source-rendered viewport at 121,856 physical pixels each. The complete
 live handoff remains unverified because the local prebuilt handoff
 libraries were incompatible.
+
+## CSB Modern mixed outer D3 fields
+
+The compositor now draws an outer fluxcage before the teleporter on
+the same square, following F0115 and F0113 inside F0676/F0677.
+Controlled original-dungeon F31E/J GL probes and F31E Mesa matched the
+source masks. The previous renderer rejected the mixed fixture.
+A nearer wall and unsupported interleaving still trigger fallback.
+The exact source RNG cadence and natural captures remain open.

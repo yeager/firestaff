@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Compose outer D3 fluxcages and teleporters on the same square in CSB Modern.
+
 - Compose mixed outer and inner D3 fluxcages in CSB Modern.
 
 - Repeat the F31J missing-save notice after a failed resume retry.
