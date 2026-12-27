@@ -244,11 +244,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[12];
-    int weapon_vertex_count[12], weapon_texture_valid[12];
-    uint64_t weapon_texture_id[12];
-    uint8_t weapon_color[12][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t weapon_detail[12][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[13];
+    int weapon_vertex_count[13], weapon_texture_valid[13];
+    uint64_t weapon_texture_id[13];
+    uint8_t weapon_color[13][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t weapon_detail[13][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -367,6 +367,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->weapon_template[9]);
     free(state->weapon_template[10]);
     free(state->weapon_template[11]);
+    free(state->weapon_template[12]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -1606,37 +1607,42 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     return 1;
 }
 
-static int prepare_wooden_implement(CSB_V22_GLViewportState *state, int stick, int flying,
+static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int flying,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
-    const int model = stick ? 11 : 10;
+    static int (*const builds[])(float *, size_t, int *) = {
+        csb_v22_sling_build, csb_v22_stick_build, csb_v22_flamitt_build
+    };
+    static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
+        csb_v22_sling_textures, csb_v22_wood_club_textures, csb_v22_flamitt_textures
+    };
+    static const uint32_t shapes[] = {
+        UINT32_C(0x534c494e), UINT32_C(0x5354494b), UINT32_C(0x464c414d)
+    };
+    if (kind < 0 || kind > 2) return 0;
+    const int model = 10 + kind;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[model]) {
         state->weapon_template[model] = malloc(capacity * sizeof(float));
         if (!state->weapon_template[model] ||
-            !(stick ? csb_v22_stick_build(state->weapon_template[model], capacity,
-                                 &state->weapon_vertex_count[model]) :
-                  csb_v22_sling_build(state->weapon_template[model], capacity,
-                                 &state->weapon_vertex_count[model]))) {
+            !builds[kind](state->weapon_template[model], capacity,
+                          &state->weapon_vertex_count[model])) {
             free(state->weapon_template[model]);
             state->weapon_template[model] = NULL;
             return 0;
         }
     }
     if (!state->weapon_texture_valid[model]) {
-        if (!(stick ? csb_v22_wood_club_textures(palette, state->weapon_color[model],
-                state->weapon_detail[model], sizeof(state->weapon_color[model])) :
-                  csb_v22_sling_textures(palette, state->weapon_color[model],
-                state->weapon_detail[model], sizeof(state->weapon_color[model]))) ||
+        if (!textures[kind](palette, state->weapon_color[model],
+                state->weapon_detail[model], sizeof(state->weapon_color[model])) ||
             ++state->next_texture_id == 0) return 0;
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
     }
     place_small_object(packet, state->weapon_template[model],
         state->weapon_vertex_count[model], flying, x, z);
-    packet->extended_shape_id = (stick ? UINT32_C(0x5354494b) :
-        UINT32_C(0x534c494e)) + (unsigned)flying;
+    packet->extended_shape_id = shapes[kind] + (unsigned)!!flying;
     draw->packet = packet;
     draw->rgba = state->weapon_color[model];
     draw->rgba_size = sizeof(state->weapon_color[model]);
@@ -1645,6 +1651,7 @@ static int prepare_wooden_implement(CSB_V22_GLViewportState *state, int stick, i
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = kind == 2 ? 7u : 0u;
     return 1;
 }
 
@@ -2225,8 +2232,9 @@ static int prepare_scene_actors(
                 continue;
             }
             if (group->type == 5 && ((group->object_subtype == 30 && native_graphic == 546) ||
-                (group->object_subtype == 33 && native_graphic == 549))) {
-                if (!prepare_wooden_implement(state, native_graphic == 549, 0, actor_x, actor_z, active_palette_rgb6,
+                (group->object_subtype == 33 && native_graphic == 549) ||
+                (group->object_subtype == 3 && native_graphic == 536))) {
+                if (!prepare_fixed_weapon(state, native_graphic == 536 ? 2 : native_graphic == 549, 0, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -2932,11 +2940,11 @@ static int prepare_scene_actors(
                 if (!visible) continue;
                 /* G0238 gives the sling no G0210 projectile aspect.
                  * F0115 draws such projectiles as their object aspect. */
-                if (object.thing_type == 5 && (object.subtype_index == 30 || object.subtype_index == 33) &&
+                if (object.thing_type == 5 && (object.subtype_index == 3 || object.subtype_index == 30 || object.subtype_index == 33) &&
                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(5, object.subtype_index) ==
-                        (object.subtype_index == 33 ? 549 : 546) &&
+                        (object.subtype_index == 3 ? 536 : object.subtype_index == 33 ? 549 : 546) &&
                     count < CSB_V22_GL_MAX_ACTORS) {
-                    if (!prepare_wooden_implement(state, object.subtype_index == 33, 1, actor_x, actor_z,
+                    if (!prepare_fixed_weapon(state, object.subtype_index == 3 ? 2 : object.subtype_index == 33, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
                     draws[count].actor_key =

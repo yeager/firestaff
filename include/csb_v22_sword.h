@@ -24,6 +24,10 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
 int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity);
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count);
+/* F31 G536 Flamitt, a short flame-shaped blade. */
+int csb_v22_flamitt_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_flamitt_textures(const uint8_t palette[16][3], uint8_t *color,
+                              uint8_t *detail, size_t capacity);
 /* F31 G549 crooked wooden stick. */
 int csb_v22_stick_build(float *vertices, size_t capacity, int *vertex_count);
 /* F31 G546 sling pouch and cord. */

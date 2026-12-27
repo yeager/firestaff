@@ -1,3 +1,18 @@
+## CSB Modern Flamitt
+
+ReDMCSB DUNGEON.C G0238 identifies C05 subtype 3 as Flamitt.
+F31 G0209 selects G536, a 24x8 aspect with a dark blade and red hilt.
+Its attributes select the object-as-projectile path. Modern uses a
+short, faceted blade with a wavering edge and a colored metal hilt.
+
+The geometry and texture test passed after correcting the expected
+vertex count. F31E/J hardware and Mesa probes passed for the floor
+and controlled projectile. All 180 floor objects drew and the
+viewport was restored.
+
+The blade shape and materials are interpretations of the source
+aspect. Natural motion and close-up appearance remain unreviewed.
+
 ## CSB Modern crooked stick
 
 ReDMCSB DUNGEON.C G0238 identifies C05 subtype 33 as a stick.
