@@ -104,6 +104,21 @@ int main(int argc, char **argv)
     CHECK(!csb_v22_wide_sdl_capture(state,captured,bytes-1,width*4) && world.calls==1);
     CHECK(state->hud_valid &&
           csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+    {
+        int viewport_pixel=32*320+10;
+        uint8_t previous=indices[viewport_pixel];
+        indices[viewport_pixel]^=1;
+        CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+        CHECK(state->hud_indices[viewport_pixel]==previous);
+    }
+    {
+        CSB_V22_WideHud alternate;
+        CHECK(csb_v22_wide_hud_layout(width,height,33,&alternate));
+        CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&alternate,indices,palette,capture,&world));
+        CHECK(state->hud_viewport_y==33);
+        CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+        CHECK(state->hud_viewport_y==31);
+    }
     /* A changed index and then a palette-only change must both invalidate
      * the cached page, including its deferred capture. */
     indices[0]=1;

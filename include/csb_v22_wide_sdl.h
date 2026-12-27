@@ -17,7 +17,7 @@ typedef struct CSB_V22_WideSDL {
     CSB_V22_WideHud layout;
     uint8_t hud_rgba[320 * 200 * 4];
     uint8_t hud_indices[320 * 200], hud_palette[256][3];
-    int hud_valid;
+    int hud_valid, hud_viewport_y;
     CSB_V22_WideCapture capture;
     void *context;
 } CSB_V22_WideSDL;

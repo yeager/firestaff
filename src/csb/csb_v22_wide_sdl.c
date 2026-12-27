@@ -53,6 +53,21 @@ static SDL_Texture *wrap_world(SDL_Renderer *renderer, unsigned int name,
     return texture;
 }
 
+static int hud_page_changed(const CSB_V22_WideSDL *state,
+                            const CSB_V22_WideHud *layout,
+                            const uint8_t indices[320 * 200])
+{
+    if (!state->hud_valid || state->hud_viewport_y != layout->source[0].height) return 1;
+    for (int i=0; i<3; ++i) {
+        const CSB_V22_HudRect *s=&layout->source[i];
+        for (int y=0; y<s->height; ++y) {
+            size_t offset=(size_t)(s->y+y)*320u+(size_t)s->x;
+            if (memcmp(state->hud_indices+offset, indices+offset, (size_t)s->width)) return 1;
+        }
+    }
+    return 0;
+}
+
 int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
     unsigned int world_texture, const CSB_V22_WideHud *layout,
     const uint8_t indices[320 * 200], const uint8_t palette[256][3],
@@ -93,9 +108,9 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
         }
         state->hud_valid = 0;
     }
-    /* The source page often stays unchanged across world frames. Avoid
-     * expanding and uploading it again until either input changes. */
-    if (!state->hud_valid || memcmp(state->hud_indices, indices, sizeof(state->hud_indices)) ||
+    /* Ignore the source viewport when comparing pages. It changes with the
+     * world and is never sampled by the HUD strips. */
+    if (hud_page_changed(state, layout, indices) ||
         memcmp(state->hud_palette, palette, sizeof(state->hud_palette))) {
         state->hud_valid = 0;
         for (int i=0; i<320*200; ++i) {
@@ -108,6 +123,7 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
         if (!SDL_UpdateTexture(state->hud, NULL, state->hud_rgba, 320*4)) return 0;
         memcpy(state->hud_indices, indices, sizeof(state->hud_indices));
         memcpy(state->hud_palette, palette, sizeof(state->hud_palette));
+        state->hud_viewport_y = layout->source[0].height;
         state->hud_valid = 1;
     }
     full = (SDL_FRect){0, 0, (float)layout->width, (float)layout->height};

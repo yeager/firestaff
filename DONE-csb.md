@@ -13305,3 +13305,7 @@ and 3840x2160 verified the composed pixels, changed palette upload and
 deferred capture. Original F31E/J wide viewport composition also passed.
 This does not activate the wide presenter in the game loop or measure
 frame-time gains on a physical display.
+
+The cache compares only the three visible HUD source strips. Changes inside
+the source viewport do not trigger uploads. Switching between the two HUD
+layouts invalidates the cache. Tests cover both cases.
