@@ -11305,3 +11305,15 @@ hardware and Mesa floor sweeps passed, with identical controlled renders
 for all four blue subtypes. The hardware viewport changed 1,367 pixels.
 The scaled construction is an interpretation of the different source
 silhouette. Natural encounters and flight still need visual review.
+
+## CSB F31 aspect helper verification
+
+The local source checker now also compares all 85 native aspect indices
+with the alcove helper and verifies the right-flip and alcove flags from
+G0209. The MEDIA720 source group includes A31 and F31 editions. Its
+shared table supports the source-level relationship across those
+editions, while the F31 memory captures verify the actual F31 data.
+
+Both F31 memory checks passed. A changed native index in a temporary
+mapper was rejected. Focused geometry and original-media tests passed.
+This does not establish pixel identity across different platforms.

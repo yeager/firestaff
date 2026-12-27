@@ -43,6 +43,27 @@ def mapper_values(text, family):
     return list(map(int, re.findall(r"\d+", body)))
 
 
+
+def verify_aspect_helpers(mapper, aspects):
+    """Check the alcove and right-flip helpers against F31 aspect flags."""
+    native = table_body(mapper, "static const unsigned char first_native[85] = {")
+    indices = list(map(int, re.findall(r"\d+", native)))
+    if indices != [row[0] for row in aspects]:
+        print("Alcove native indices differ from G0209")
+        return 1
+    actual_flips = list(map(int, re.findall(r"native_graphic != (\d+)", mapper)))
+    expected_flips = [498 + row[0] for row in aspects if row[2] & 1]
+    if actual_flips != expected_flips:
+        print(f"Right-flip graphics {actual_flips}, expected {expected_flips}")
+        return 1
+    alcoves = [498 + row[0] for row in aspects if row[2] & 0x10]
+    if alcoves != [498]:
+        print(f"Unexpected alcove graphics: {alcoves}")
+        return 1
+    print("G0209: 85 native indices, right-flip and alcove flags verified")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True,
@@ -54,7 +75,7 @@ def main():
     try:
         info, aspects = source_tables(args.source)
         mapper = args.mapper.read_text()
-        errors = 0
+        errors = verify_aspect_helpers(mapper, aspects)
         for family, start, count in FAMILIES:
             actual = mapper_values(mapper, family)
             if len(actual) != count:

@@ -1556,7 +1556,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && (native_graphic == 522 || native_graphic == 506)) {
+            if (group->type == 6 && (native_graphic == 522 || native_graphic == 506)) {
                 if (!prepare_leather_jerkin(state, native_graphic == 506, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1565,7 +1565,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 555) {
+            if (group->type == 6 && native_graphic == 555) {
                 if (!prepare_plate_greaves(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1574,7 +1574,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 521) {
+            if (group->type == 6 && native_graphic == 521) {
                 if (!prepare_plate_gauntlets(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1583,7 +1583,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 519) {
+            if (group->type == 6 && native_graphic == 519) {
                 if (!prepare_plate_cuirass(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1592,7 +1592,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 518) {
+            if (group->type == 6 && native_graphic == 518) {
                 if (!prepare_mail_aketon(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1619,7 +1619,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 508 &&
+            if (group->type == 6 && native_graphic == 508 &&
                 (group->object_subtype == 25 || group->object_subtype == 26 ||
                  group->object_subtype == 27 || group->object_subtype == 36)) {
                 if (!prepare_iron_helmet(state, 0, actor_x, actor_z,

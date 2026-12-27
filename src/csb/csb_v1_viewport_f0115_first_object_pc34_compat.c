@@ -24,8 +24,6 @@ static const int armour_graphics[58] = {
     551, 519, 521, 555, 509, 551, 518, 521, 580, 583
 };
 
-/* ReDMCSB DUNGEON.C G0237 row 179 maps the final JUNK subtype (Bones)
- * through ObjectAspectIndex 41; DUNVIEW.C G0209 row 41 selects M612 + 41. */
 /* ReDMCSB DUNGEON.C G0237:205-259 and DUNVIEW.C G0209:1423-1508.
  * F0141:1156 selects C127 + subtype, then F0115:4927-4933
  * adds the F31 M612 base (DEFS.H:2391) to the native index. */
