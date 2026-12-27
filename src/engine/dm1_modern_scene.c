@@ -795,6 +795,7 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  if(!s)return;
  memset(s,0,sizeof(*s));
  s->sourceStaticHdrScale=1.0f;
+ s->sourceRoomWhite=255;
  for(x=0;x<256;x++)s->srgbToLinear[x]=powf(x/255.0f,2.2f);
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++)
  {
@@ -1073,6 +1074,10 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  d=alpha2/(3.14159265f*powf(ndoth*ndoth*(alpha2-1.0f)+1.0f,2.0f));
  g=(2.0f*ndotv/(ndotv+sqrtf(alpha2+(1.0f-alpha2)*ndotv*ndotv)))*
    (2.0f*ndotl/(ndotl+sqrtf(alpha2+(1.0f-alpha2)*ndotl*ndotl)+0.0001f));
+ /* The directional and environment terms light real geometry. The torch
+  * and emission have independent power, and G79 has its own response. */
+ float room=(id==0u||id==1u||emissive||(id==12u&&s->sourceFramePaint)||
+             (id==7u&&!s->sourceCeilingLight))?s->srgbToLinear[s->sourceRoomWhite]:1.0f;
  fog=1.0f-expf(-depth*0.025f);
  for(c=0;c<3;c++){
   float f0=0.04f*(1.0f-metal)+base[c]*metal;
@@ -1099,9 +1104,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   }
   float ceilingBounce=id==7u?
       base[c]*(s->sourceCeilingLight?1.0f:fmaxf(0.0f,s->sourceCeilingBounce)):0.0f;
-  out[c]=(direct+ambient+pointDirect+pointSpecular+ceilingBounce+
+  out[c]=((direct+ambient)*room+pointDirect+pointSpecular+ceilingBounce+
           (emissive?emissive[c]:0.0f))*(1.0f-fog)+
-      s->environmentColor[c]*fog;
+      s->environmentColor[c]*room*fog;
  }
  if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
   float density=limit(s->atmosphere.density,0.0f,0.25f);
@@ -1110,7 +1115,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float cap=limit(s->atmosphere.maxOpacity,0.0f,id>=2?0.15f:0.35f);
   float opacity=fminf(1.0f-expf(-depth*density*expf(-falloff*height)),cap);
   for(c=0;c<3;c++)
-   out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*opacity;
+   out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*room*opacity;
  }
 }
 
@@ -1507,6 +1512,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   float direct=fmaxf(light[1],0.0f)*scene->lightIntensity/3.14159265f;
   for(int k=0;k<3;k++)
    floorDiffuse[k]=scene->materials[1].baseColor[k]*scene->sourceStaticHdrScale*
+       scene->srgbToLinear[scene->sourceRoomWhite]*
        (direct*scene->lightColor[k]+scene->environmentColor[k]*0.55f);
  }
  for(unsigned i=0;i<mesh->indexCount;i+=3){

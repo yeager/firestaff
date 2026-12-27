@@ -81,7 +81,7 @@ OpenGL for all six lighting and direction samples. The largest
 per-view mean absolute RGB difference was 0.60 levels or less.
 After waiting at the grate, Chani's equipped torch weakened from
 100 to 97 at tick 512. The palette changed from 0 to 1 and the mean
-viewport level fell from 133 to 111. This is the ordinary
+viewport level fell from 133 to 104. This is the ordinary
 `GAMELOOP.C` line 126 call to `PANEL.C` F0338, observed separately
 from manually removing the torch.
 
@@ -90,7 +90,50 @@ at viewport x=76–147, y=112–131 rose from 17 to 156. The lower
 grate opening at x=94–105, y=82–93 rose from 17 to 136. The
 original-media test checks every output sample of all 4,454
 opaque grate pixels against the source scaler on both renderers.
-With the torch removed, these Modern floor patches still average
-about 97 and 89. The original palette is much darker. These checks
-cover the fixed camera and closed grate. Torch burnout, moving
-creatures and dark-scene parity remain open.
+
+### Torch burnout and room lighting
+
+Removing the torch used to leave the foreground and aperture near
+97 and 89. The directional and environment light still simulated a
+bright room even when F0337 selected the darkest dungeon palette.
+
+For the built-in G78, G79 and wall materials, both Modern presenters
+now read color 15 in the current PC34 dungeon bank. Its six-bit VGA
+white levels are 63, 54, 45, 36, 27 and 18. The renderer converts
+this white to linear light with the existing color table. It scales
+the directional light, diffuse and specular environment and fog on
+the floor, walls, 3D items, creatures and undimmed open door frame.
+The glass fallback uses the same room light. The G79 ceiling already
+follows its own palette luminance. Projected source art, the HUD,
+independent emission and the torch point light keep their own values.
+This response is a Modern approximation. F0337 supplies the palette.
+
+The original-media test follows the route above and waits at the closed
+grate using ordinary idle ticks. It checks all 15 F0338 charge losses
+at 512-tick intervals. The same torch remains in Chani's hand at zero
+charge. At each new palette, the test checks the foreground, the
+opening and every protected grate pixel on CPU and OpenGL.
+
+| First tick sampled | Palette | Power | PC34 foreground | Modern foreground | Modern opening |
+| --- | --- | --- | --- | --- | --- |
+| 447 | 0 | 100 | 182 | 156 | 136 |
+| 512 | 1 | 97 | 146 | 126 | 105 |
+| 3072 | 2 | 68 | 109 | 95 | 75 |
+| 4608 | 3 | 46 | 73 | 66 | 46 |
+| 6144 | 4 | 24 | 41 | 39 | 25 |
+| 7680 | 5 | 0 | 13 | 18 | 14 |
+
+These are mean RGB levels rounded to the nearest display value.
+The application run covered removal, replacement and the first
+natural drop. The native input test continued through burnout.
+
+A separate controlled map 11 view at (26,13,W) checks G654, G580
+and G78 in the unlit room. Geometry tests that count specific colors
+use `FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT=0` to hold the room light
+fixed. The torch cycle, dark-room samples and bright-floor comparison
+run with ordinary lighting. The original-media suite also repeats
+the open first door and overlapping G579/G501 glass checks under
+both fixed and ordinary lighting. Through the empty flask, all 16
+samples of the blue potion stayed below 32 in the blue channel in
+the unlit room. Neither path changes the PC34 palette
+selection, equipment, charge schedule or original pixel ownership.

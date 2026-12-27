@@ -641,7 +641,8 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
 
 /* F0124 draws G091, G087, mirrored G087, then F0110 G315.
  * Replay their keyed footprints independently for the open first door. */
-static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,const uint8_t *rgba)
+static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,
+                            const uint8_t *rgba,int fixed)
 {
     static uint8_t expected[224*136],actual[224*136];
     const DM1_WallFrame *button=dm1_v1_viewport_get_native_pc34_door_button_frame(
@@ -660,7 +661,7 @@ static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,const
             if(pixel!=10)expected[(y+b[2])*224+x+b[1]]=(part==3?32u:16u)|pixel;
         }
     }
-    unsigned lit=0,green=0,mask=0,keys=0;
+    unsigned lit=0,green=0,mask=0,keys=0,red=0;
     for(int y=0;y<136;y++)for(int x=0;x<224;x++){
         unsigned at=y*224+x;
         if(expected[at]!=actual[at])return 0;
@@ -668,10 +669,11 @@ static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,const
         if((16u|(actual[at]&15u))!=indexed[(y+33)*320+x])return 0;
         const uint8_t *p=rgba+(((y+33)*4+2)*1280+x*4+2)*4;
         if(actual[at]>=32u){++keys;green+=p[1]>p[0]+40;}
-        else{++mask;lit+=p[0]>75;}
+        else{++mask;lit+=p[0]>75;red+=p[0];}
     }
     printf("PC34 open frame pixels=%u button=%u lit=%u green=%u\n",mask,keys,lit,green);
-    return mask==4916 && keys==60 && lit>3000 && green>=4;
+    if(mask!=4916 || keys!=60)return 0;
+    return fixed ? lit>3000 && green>=4 : red/mask>2 && red/mask<32;
 }
 
 static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int button)
@@ -680,6 +682,18 @@ static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int but
     int result=M11_GameView_HandlePointerButton(s,x,y,button);
     M11_GameView_HandlePointerButtonRelease(s,x,y,button);
     return result!=M11_GAME_INPUT_IGNORED;
+}
+
+/* Isolate the older absolute material color probes from F0337 without
+ * changing the installed PC34 palette or any native owner receipts. */
+static int fixed_room_light(int fixed)
+{
+    const char *name="FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT";
+#ifdef _WIN32
+    return !_putenv_s(name,fixed?"0":"");
+#else
+    return fixed?!setenv(name,"0",1):!unsetenv(name);
+#endif
 }
 
 /* Native route to Chani, C013 torch and the first G248 grate. Public
@@ -714,9 +728,23 @@ static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t 
            s->world.party.mapY!=0||s->world.party.direction!=dir)return 0;
         /* East uses the full presenter. South uses progressive. At a
          * fixed camera remove, then replace, the actual equipped torch. */
-        for(int step=0;step<(dir==2?4:3);step++){
-            int dark=step==1,level=dark?5:0,w,h;
-            if(step==3){
+        static const int power[]={100,97,94,89,82,76,68,59,51,46,40,33,24,12,5,0};
+        static const int bank[]={0,1,1,1,1,1,2,2,2,3,3,3,4,4,4,5};
+        for(int step=0;step<(dir==2?19:3);step++){
+            int drop=step>3?step-3:0,removed=step==1,w,h;
+            int level=removed?5:bank[drop];
+            if(drop){
+                /* GAMELOOP.C:126, PANEL.C F0338. Wait in place through
+                 * all 15 native charge decrements, including burnout. */
+                unsigned tick=512u*drop;
+                for(int i=0;i<512 && s->world.gameTick<tick;i++)
+                    M11_GameView_AdvanceIdleTick(s);
+                if(s->world.gameTick!=tick || s->world.party.championCount!=1 ||
+                   s->world.party.champions[0].hp.current<=0 ||
+                   THING_GET_INDEX(0x5463)>=(unsigned)s->world.things->weaponCount ||
+                   s->world.things->weapons[THING_GET_INDEX(0x5463)].chargeCount!=15-drop)
+                    return 0;
+            }else if(step==3){
                 /* Waiting at the closed grate used to admit an unrelated
                  * Mummy probe for one frame at tick 447. */
                 for(int tick=0;tick<100 && s->world.gameTick<447;tick++)
@@ -724,10 +752,11 @@ static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t 
                 if(s->world.gameTick!=447)return 0;
             }else if(step&&!pointer_click(s,indexed,33,19,left))return 0;
             if(s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=
-                   (dark?THING_NONE:0x5463) || !!s->leaderHandObjectPresent!=dark ||
-               M11_GameView_GetLightLevel(s)!=(dark?0:100) ||
-               M11_GameView_GetDungeonPaletteIndex(s)!=level ||
-               !dm1_viewport_3d_build_pc34_indexed_palette_for_map(level,
+                   (removed?THING_NONE:0x5463) || !!s->leaderHandObjectPresent!=removed ||
+               M11_GameView_GetLightLevel(s)!=(removed?0:power[drop]) ||
+               M11_GameView_GetDungeonPaletteIndex(s)!=level)return 0;
+            if(drop && level==bank[drop-1])continue;
+            if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(level,
                    &s->world.dungeon->maps[1],palette6) ||
                M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
                !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
@@ -745,7 +774,16 @@ static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t 
                 if(step==2&&memcmp(first+4*896*(y-132),row,4*896))return 0;
             }
             int x,y,grate=M11_GameView_GetDm1ModernFrontGrate(s,&x,&y);
-            if(dir==1&&grate)return 0;
+            if(dir==1){
+                unsigned sum=0,count=0;
+                if(grate || !M11_GameView_CopyDm1ModernProgressiveOwnership(
+                        s,owner,sizeof(owner)))return 0;
+                for(int v=0;v<136;v++)for(int u=0;u<224;u++)if(owner[v*224+u]==2){
+                    const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
+                    sum+=p[0]+p[1]+p[2];count+=3;
+                }
+                if(!count || (removed?sum/count>25:sum/count<130))return 0;
+            }
             if(dir==2){
                 if(grate!=0x9c || x!=6 || y!=1 ||
                    !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
@@ -771,7 +809,10 @@ static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t 
                 }
                 unsigned base=sums[0]/(72*20*16*3),slot=sums[1]/(12*12*16*3);
                 printf("PC34 G248 LIGHT%d bars=%u floor=%u aperture=%u\n",level,count,base,slot);
-                if(count!=4454 || (dark?(base>=120||slot>=110):(base<140||slot<120)))return 0;
+                static const int foreground[]={156,126,95,66,39,18};
+                static const int opening[]={136,105,75,46,25,14};
+                if(count!=4454 || abs((int)base-foreground[level])>5 ||
+                   abs((int)slot-opening[level])>5)return 0;
             }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
@@ -1021,6 +1062,16 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
         difference+=abs(rgba[((137*4+j)*1280+153*4)*4+i]-floor[j][i]);
     /* G579 lies in front of the blue G501 body at this source texel.
      * Its opaque gray finish alone has nearly equal channels here. */
+    /* The receiver behind the glass must dim with the room. Keep
+     * the fixed-light transmission test as an independent control. */
+    unsigned faint=0;
+    for(int y=143*4;y<144*4;y++)for(int x=143*4;x<144*4;x++){
+        const uint8_t *sample=rgba+(y*1280+x)*4;
+        if(sample[2]<32 && sample[2]>sample[1]+5 && sample[2]>sample[0]+5)faint++;
+    }
+    if(faint<12 || !fixed_room_light(1) ||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,
+            &creatures,&items)||creatures||items!=7||!fixed_room_light(0))return 0;
     unsigned blue=0;
     for(int y=143*4;y<144*4;y++)for(int x=143*4;x<144*4;x++){
         const uint8_t *sample=rgba+(y*1280+x)*4;
@@ -1779,6 +1830,10 @@ int main(void)
         puts("PC34 progressive GPU temporal history, jitter, blur and cuts verified");
     }
 #endif
+    /* Keep the established geometry and material controls under fixed
+     * room light. Their absolute color thresholds measure projected
+     * silhouettes independently of F0337. Test both extremes below. */
+    if(!fixed_room_light(1))goto done;
     /* Each native image extends four columns beyond the colored body.
      * Check both the atlas and the actual projected color envelope. */
     static const struct FloorPose {
@@ -2267,6 +2322,27 @@ int main(void)
             if(!accepted || creatures || items)goto done;
         }
     }
+    if(!fixed_room_light(0))goto done;
+    /* The same map 11 (26,13,W) with its unmodified LIGHT5 palette.
+     * Sample the G654 shell, G580 boots and G78 floor. Dimming the
+     * static stone alone leaves brilliant orange legs in the dark. */
+    {
+        uint64_t creatures=0,items=0;
+        if(M11_GameView_GetDungeonPaletteIndex(&view)!=5 ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                 &creatures,&items) || creatures!=7 || items!=2)goto done;
+        static const int patches[][6]={{360,260,160,64,21,31},
+            {185,285,50,17,3,11},{430,425,118,54,11,21}};
+        for(unsigned n=0;n<3;n++){
+            const int *p=patches[n];
+            int sum=0;
+            for(int y=p[1];y<p[1]+p[3];y++)for(int x=p[0];x<p[0]+p[2];x++)
+                sum+=rgba[((y+132)*1280+x)*4];
+            int red=sum/(p[2]*p[3]);
+            printf("PC34 LIGHT5 patch=%u red=%d\n",n,red);
+            if(red<p[4] || red>p[5])goto done;
+        }
+    }
     /* Same map 11 (26,13,W) at LIGHT0. Raise only magical light
      * for this controlled comparison. G78 dithers three native
      * indices across the floor to the right of G580. */
@@ -2339,6 +2415,7 @@ int main(void)
         view.world.magic.magicalLightAmount=light;
         if(M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
     }
+    if(!fixed_room_light(1))goto done;
     /* The map 2 Trolin has a raised club to the right of its head.
      * Sample the projected tip and feet as well as native owner coverage. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=2;
@@ -2946,6 +3023,7 @@ int main(void)
         }
 #endif
     }
+    if(!fixed_room_light(0))goto done;
     /* Closed PC34 D1C and D3C panels, including a separately drawn
      * F0110 button. The original source remains authoritative outside them. */
     static const int doorPoses[3][4]={{1,6,2,0},{3,0,1,2},{1,5,13,1}};
@@ -3195,6 +3273,7 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
+    if(!fixed_room_light(1))goto done;
     /* Map 4 has remote teleporters on both sides of 0x102d. F0128
      * cannot draw those fields at D3L4/R4 and beyond. Check the
      * corresponding front and rear views at all three distances. */
@@ -3308,6 +3387,7 @@ int main(void)
             if(!same)goto done;
         }
     }
+    if(!fixed_room_light(0))goto done;
     /* The three weapons retain their indexed artwork. G561, drawn
      * third, is a floor key partially covered by the final weapon. */
     view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
@@ -3423,7 +3503,10 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
 #endif
-            if(!open_mummy_frame(&view,indexed,rgba))goto done;
+            if(!open_mummy_frame(&view,indexed,rgba,0) || !fixed_room_light(1) ||
+               !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                   &creatures,&items) || creatures!=1 || items ||
+               !open_mummy_frame(&view,indexed,rgba,1) || !fixed_room_light(0))goto done;
             unsigned covered=0,protected=0,bright=0;
             for(int y=0;y<136;y++)for(int x=0;x<224;x++){
                 int at=y*224+x;

@@ -4361,6 +4361,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     scene.sourceStoneLight=M11_GameView_ApplyDm1ModernWallLight(
                         view,sourceStaticLuminance,sourceStaticOwnership,
                         sizeof(sourceStaticLuminance),palette);
+                if (dm1_modern_source_feature_requested(view->presentationMode,
+                        getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT"), enabled))
+                    dm1_modern_source_room_light(&scene,palette);
             }
         }
         {

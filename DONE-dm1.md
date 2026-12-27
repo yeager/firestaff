@@ -1,3 +1,11 @@
+## Modern torch burnout
+
+On PC34 map 1, Chani retained the original torch through 15 charge
+losses at the closed grate. CPU and OpenGL checks covered all six
+dungeon palettes and the 4,454 opaque grate pixels. The foreground
+floor fell from 156 to 18 at zero charge, compared with 97 before the
+lighting change. See the [route and measurements](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting).
+
 ## Modern Lord Chaos materials
 
 The PC34 map 12 group 0x105f at (15,0) retained its source ownership

@@ -338,6 +338,35 @@ int main(void){
       (x<224?gpuHdr[at*3]<0.05f:x>=226&&gpuHdr[at*3]!=0))return 85;
 #endif
   }
+  /* F0337 white scales the room, never the already calibrated G79.
+   * Neither partial material binding nor a colored entry is valid. */
+  uint8_t palette[256][3]={{0}};
+  memset(palette[31],73,3);
+  dm1_modern_source_room_light(&scene,palette);
+  if(scene.sourceRoomWhite!=255)return 92;
+  scene.sourceStoneLight=1;
+  palette[31][2]=72;
+  dm1_modern_source_room_light(&scene,palette);
+  if(scene.sourceRoomWhite!=255)return 93;
+  palette[31][2]=73;
+  dm1_modern_source_room_light(&scene,palette);
+  if(scene.sourceRoomWhite!=73)return 94;
+  memcpy(baseline,hdr,sizeof(hdr));
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 95;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 96;
+#endif
+  for(int x=210;x<238;x++){
+   int c=(40*W+x)*3,f=(220*W+x)*3;
+   if(material[f/3]!=1 || hdr[f]<=0 || hdr[f]>baseline[f]*0.25f ||
+      (x/2!=112 && hdr[c]!=baseline[c]))return 97;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[f/3]!=1 || gpuHdr[f]<=0 || gpuHdr[f]>gpuBaseline[f]*0.25f ||
+      (x/2!=112 && gpuHdr[c]!=gpuBaseline[c]))return 98;
+#endif
+  }
+  scene.sourceRoomWhite=255;scene.sourceStoneLight=0;
   scene.sourceCeilingLight=0;
   scene.sourcePlaneLuminance=NULL;scene.sourceFloorRelief=NULL;
  }

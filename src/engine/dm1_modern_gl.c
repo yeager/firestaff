@@ -329,6 +329,8 @@ static const char fragment_shader[]=
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
+ "uniform int sourceFramePaint;\n"
+ "uniform float roomScale;\n"
  "uniform float sourceStaticHdrScale;\n"
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
@@ -617,7 +619,7 @@ static const char fragment_shader[]=
  "   float luma=sourceSmoothSurfaces==1?smoothSource(sourceSurfaceMap,at,2,false).b:floorSample.b;\n"
  "   float y=pow(luma,2.2),a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
- "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
+ "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*roomScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
  "   incoming=mix(vec3(min(target,1.0)),floorDiffuse,0.4);}\n"
  "   float pass=0.96*(1.0-pow(1.0-clamp(dot(normalize(vNormal),v),0.0,1.0),5.0));\n"
  "   float transmission=0.69*pass*pass*pass*pass;\n"
@@ -634,6 +636,9 @@ static const char fragment_shader[]=
  " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
+ "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
+ " linear*=room;\n"
  " if(sourceMaterial==7.0)linear+=base*max(sourceCeilingBounce,0.0);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
@@ -667,14 +672,14 @@ static const char fragment_shader[]=
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
  " pointIntensity*attenuation*pNl*visibility; }\n"
- " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
+ " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
  " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
  " float density=clamp(atmosphereDensity,0.0,0.25);\n"
  " float falloff=clamp(atmosphereHeightFalloff,0.0,4.0);\n"
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
- " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
+ " shaded=mix(shaded,max(atmosphereColor,vec3(0.0))*room,opacity);}\n"
  " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
  "  shaded*=sourceStaticHdrScale*sourceDetail;\n"
  "  if(sourceLuminance>=0.0){float y=pow(sourceLuminance,2.2);\n"
@@ -2603,9 +2608,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
- clearColor[0]=scene->environmentColor[0]*scene->sourceStaticHdrScale;
- clearColor[1]=scene->environmentColor[1]*scene->sourceStaticHdrScale;
- clearColor[2]=scene->environmentColor[2]*scene->sourceStaticHdrScale;clearColor[3]=1.0f;
+ float roomScale=scene->srgbToLinear[scene->sourceRoomWhite];
+ for(int c=0;c<3;c++)
+  clearColor[c]=scene->environmentColor[c]*scene->sourceStaticHdrScale*roomScale;
+ clearColor[3]=1.0f;
  g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
  g->Viewport(0,0,state->width,state->height);
  g->ClearBufferfv(GL_COLOR,0,clearColor);
@@ -2686,6 +2692,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
  uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingLight?1.0f:scene->sourceCeilingBounce);
  uniform1(g,state->program,"sourceCeilingReference",dm1_modern_ceiling_reference(scene));
+ uniform_integer(g,state->program,"sourceFramePaint",scene->sourceFramePaint);
+ uniform1(g,state->program,"roomScale",roomScale);
  uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",

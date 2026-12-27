@@ -196,7 +196,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     uint64_t hash=UINT64_C(1469598103934665603);
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
-    HASH_FIELD(sourceSmoothSurfaces);
+    HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
     HASH_FIELD(pointLightPosition);HASH_FIELD(pointLightColor);
@@ -1614,6 +1614,9 @@ static int progressive_compose(const M11_GameViewState *view,
         if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA") &&
            !getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE"))
             dm1_modern_source_ceiling_light(&scene,luminance);
+        if(dm1_modern_source_feature_requested(view->presentationMode,
+               getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT"),getenv("FIRESTAFF_DM1_MODERN_3D")))
+            dm1_modern_source_room_light(&scene,palette);
     }
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes
@@ -1665,6 +1668,7 @@ static int progressive_compose(const M11_GameViewState *view,
             frameBevel[i]=frameOwners[i]>=32u?68u:184u;
         }
         if(openFrame){
+            scene.sourceFramePaint=1;
             scene.sourceWallOrnamentsRgba=framePaint;
             scene.sourceWallBevel=frameBevel;
         }

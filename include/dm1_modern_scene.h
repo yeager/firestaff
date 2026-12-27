@@ -145,6 +145,8 @@ typedef struct Dm1ModernScene {
     const uint8_t *sourceSurfaceOwner;
     unsigned int sourceSurfaceOwnerStride;
     uint8_t sourceStoneLight; /* Current F0104/F0105 wall material luminance. */
+    uint8_t sourceRoomWhite; /* Active PC34 white for built-in room light. */
+    uint8_t sourceFramePaint; /* Undimmed door jambs occupy the ornament page. */
     /* Optional native 224x136 RGBA wall-ornament page. Alpha marks source
      * ornament pixels; later dynamic geometry still depth-tests normally. */
     const uint8_t *sourceWallOrnamentsRgba;
@@ -215,6 +217,15 @@ typedef struct Dm1ModernScene {
      * calibrates other materials separately. */
     const uint8_t *sourcePlaneLuminance;
 } Dm1ModernScene;
+
+/* F0337 selects the active VGA dungeon bank. Its white is index 15
+ * in that bank. Do not reapply the display palette to source art. */
+static inline void dm1_modern_source_room_light(Dm1ModernScene *s,const uint8_t palette[256][3])
+{
+    const uint8_t *white=palette[16+15];
+    if(s->sourceStoneLight && s->sourceCeilingLight && white[0] &&
+       white[0]==white[1] && white[0]==white[2])s->sourceRoomWhite=white[0];
+}
 
 static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
 {

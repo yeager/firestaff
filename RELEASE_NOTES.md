@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Dim Modern DM1 walls, floors and 3D models as the torch burns down.
+  Removing the torch at the first grate now darkens the corridor.
+
 - Restore the red glow around Lord Chaos’s eyes and deepen the shadows
   on the back of his robe in Modern DM1.
 

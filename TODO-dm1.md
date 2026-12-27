@@ -47,8 +47,9 @@ to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
 at moving ornament edges and during torch burnout in combat.
-The [first grate](docs/dm1/modern_source_local_light.md#grate-transparency)
-still shows a brighter floor than PC34 when the torch is removed.
+At the [first grate](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting)
+the foreground averages 18 after burnout against 13 in PC34. Review
+the remaining brightness difference across more maps and moving lights.
 Check partial grates with moving creatures and compare shadowing.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
