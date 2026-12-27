@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void dm2_v1_runtime_test_hand_skill_exp(int, int);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
@@ -53,8 +54,21 @@ int main(void)
     original_head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     now = (uint32_t)dm2_v1_runtime_get_tick_count();
     REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
-    REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
-    REQUIRE(receipt.cloud_created && !receipt.fail_closed);
+    {
+        int32_t before[20], after;
+        int changed = 0;
+        for (int skill = 0; skill < 20; ++skill)
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &before[skill]));
+        dm2_v1_runtime_test_hand_skill_exp(7, 12);
+        REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+        REQUIRE(receipt.cloud_created && !receipt.fail_closed &&
+                receipt.skill_exp_gained == 12);
+        for (int skill = 0; skill < 20; ++skill) {
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &after));
+            if (after > before[skill]) ++changed;
+        }
+        REQUIRE(changed > 0);
+    }
     {
         size_t count = dm2_v1_runtime_copy_source_timers(timers, indices, DM2_V1_SOURCE_TIMER_MAX);
         for (size_t i = 0; i < count; ++i) {

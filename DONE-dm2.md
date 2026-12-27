@@ -5282,3 +5282,12 @@ one-tick cooldown and awards no skill experience. Adapter rejection
 restores the pre-dispatch state. The seeded DOS test checks bounds,
 destination word preservation, hand flags, successful XP and rollback.
 The nonzero XP field is supplied by the test fixture.
+
+## Live hand skill experience
+
+The live PC hand dispatcher now awards source field-9 skill experience
+for cloud, light, party healing, self-enchantment and interface commands.
+Seeded DOS menu tests verify skill changes and enchantment/light queue
+rollback. The light test covers retail actions 6 and 38. Action 39 lacks
+a discovered retail DOS hand row. Test-only field-9 overrides provide
+nonzero XP where retail rows omit it.

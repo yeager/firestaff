@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void dm2_v1_runtime_test_hand_skill_exp(int, int);
+extern uint32_t dm2_v1_runtime_test_hand_dispatch_fingerprint(void);
 extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
@@ -23,7 +25,7 @@ int main(void)
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     DM2_V1_SourceTimer timer;
     uint32_t previous_tick = 0;
-    int ok = 0;
+    int ok = 0, last_menu = -1;
 #define REQUIRE(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d\n", __LINE__); goto cleanup; } } while (0)
     if (!archive || !save) return 77;
     memset(&launch, 0, sizeof(launch));
@@ -80,7 +82,8 @@ int main(void)
         REQUIRE(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader));
         REQUIRE(dm2_v1_runtime_activate_action_hand(0, 0));
         for (int action = 12; action <= 15; ++action) {
-            int menu = -1;
+            int menu = -1, changed = 0;
+            int32_t before[20], after;
             uint16_t selected = 0xffffu;
             /* Empty hand may itself carry a champion command. */
             REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, 0xffffu) == 0);
@@ -97,9 +100,19 @@ int main(void)
                 }
             }
             REQUIRE(menu >= 0);
+            last_menu = menu;
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+            for (int skill = 0; skill < 20; ++skill)
+                REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &before[skill]));
+            dm2_v1_runtime_test_hand_skill_exp(action, 12);
             REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
-            REQUIRE(receipt.enchantment_cast && !receipt.fail_closed);
+            REQUIRE(receipt.enchantment_cast && !receipt.fail_closed &&
+                    receipt.skill_exp_gained > 0);
+            for (int skill = 0; skill < 20; ++skill) {
+                REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &after));
+                if (after > before[skill]) ++changed;
+            }
+            REQUIRE(changed > 0);
             REQUIRE(dm2_v1_runtime_get_source_hero_state(0, &hero));
             REQUIRE(hero.ench_aura == aura[action - 12]);
             printf("PASS: action %d via compacted hand slot %d, item %04x\n",
@@ -122,6 +135,50 @@ int main(void)
         REQUIRE(hero.ench_aura == before.ench_aura &&
                 hero.ench_power == before.ench_power);
         REQUIRE(dm2_v1_runtime_test_timer_queue_fingerprint() == queue_before);
+    }
+    {
+        uint32_t hand_before;
+        int32_t before[20], after;
+        REQUIRE(last_menu >= 0 && dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+        for (int skill = 0; skill < 20; ++skill)
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &before[skill]));
+        hand_before = dm2_v1_runtime_test_hand_dispatch_fingerprint();
+        REQUIRE(!dm2_v1_runtime_proceed_hand_command(last_menu, &receipt));
+        REQUIRE(receipt.fail_closed && !receipt.skill_exp_gained);
+        REQUIRE(dm2_v1_runtime_test_hand_dispatch_fingerprint() == hand_before);
+        for (int skill = 0; skill < 20; ++skill) {
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &after));
+            REQUIRE(after == before[skill]);
+        }
+    }
+    {
+        const DM2_V1_DungeonData *dungeon;
+        const DM2_V1_RecordPoolSet *pools;
+        const DM2_V1_AssetLoader *loader;
+        int menu = -1, changed = 0;
+        int32_t before[20], after;
+        REQUIRE(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader));
+        for (int type = 5; type <= 10 && menu < 0; ++type)
+            for (int index = 0; index < 1024 && menu < 0; ++index) {
+                uint16_t item = (uint16_t)((type << 10) | index);
+                if (!dm2_v1_record_pool_address(pools, item) ||
+                    !dm2_v1_dungeon_get_thing_record(dungeon, item, NULL, NULL, NULL))
+                    continue;
+                REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, item) == 0);
+                menu = dm2_v1_runtime_test_hand_menu_slot(0, 0, 9);
+            }
+        REQUIRE(menu >= 0);
+        REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+        for (int skill = 0; skill < 20; ++skill)
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &before[skill]));
+        dm2_v1_runtime_test_hand_skill_exp(9, 12);
+        REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+        REQUIRE(!receipt.fail_closed && receipt.skill_exp_gained == 12);
+        for (int skill = 0; skill < 20; ++skill) {
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &after));
+            if (after > before[skill]) ++changed;
+        }
+        REQUIRE(changed > 0);
     }
     puts("PASS: four seeded DOS self-enchantments update aura and timer");
     ok = 1;

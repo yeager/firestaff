@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+extern void dm2_v1_runtime_test_hand_skill_exp(int, int);
 extern int dm2_v1_runtime_test_interface_fixture(int);
 extern int dm2_v1_runtime_test_interface_window(int);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
@@ -51,10 +52,23 @@ int main(void)
             menu = dm2_v1_runtime_test_hand_menu_slot(0, 0, 54);
         }
     REQUIRE(menu >= 0);
-    REQUIRE(dm2_v1_runtime_test_interface_fixture(0));
-    REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
-    REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
-    REQUIRE(!receipt.interface_loaded && !receipt.fail_closed);
+    {
+        int32_t before[20], after;
+        int changed = 0;
+        for (int skill = 0; skill < 20; ++skill)
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &before[skill]));
+        dm2_v1_runtime_test_hand_skill_exp(54, 12);
+        REQUIRE(dm2_v1_runtime_test_interface_fixture(0));
+        REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+        REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
+        REQUIRE(!receipt.interface_loaded && !receipt.fail_closed);
+        REQUIRE(receipt.skill_exp_gained == 12);
+        for (int skill = 0; skill < 20; ++skill) {
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &after));
+            if (after > before[skill]) ++changed;
+        }
+        REQUIRE(changed > 0);
+    }
     REQUIRE(dm2_v1_runtime_test_interface_window(-1) == 7);
     (void)dm2_v1_runtime_test_interface_window(7);
     REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));

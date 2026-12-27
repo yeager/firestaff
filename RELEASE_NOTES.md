@@ -10505,3 +10505,5 @@ through $D1F6. Interactive native movement remains under verification.
 - DM2 binds the bounded same-map LOAD_GDAT_INTERFACE hand action, including source no-match feedback.
 
 - DM2 preserves source destination bounds failure, hand flags and skill experience handling.
+
+- DM2 applies source hand-command skill experience for light, cloud, healing, enchantments and interfaces.

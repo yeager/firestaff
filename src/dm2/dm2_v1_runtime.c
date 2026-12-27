@@ -35938,7 +35938,19 @@ static int dm2_runtime_interface_plain_floor(
 
 /* Test-only override of field 9 for the minion destination command. */
 /* Test-only observation of the source interface failure window. */
+int dm2_v1_runtime_test_light_level(void)
+{
+    return g_dm2_runtime.source_light_level;
+}
+
 static int dm2_test_minion_skill_exp = -1;
+static int dm2_test_hand_skill_action = -1;
+static int dm2_test_hand_skill_exp = 0;
+void dm2_v1_runtime_test_hand_skill_exp(int action, int value)
+{
+    dm2_test_hand_skill_action = action;
+    dm2_test_hand_skill_exp = value;
+}
 void dm2_v1_runtime_test_minion_skill_exp(int value)
 {
     dm2_test_minion_skill_exp = value;
@@ -36749,7 +36761,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
      * return zero for absent CMDSTR fields (c_querydb.cpp:344-361). */
     where = 0;
     if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         (!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 9 &&
@@ -36757,7 +36771,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
            !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
            !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
            request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-           request.cmd.action_id != 54 && request.cmd.action_id != 36 && request.cmd.action_id != 44) ||
+           request.cmd.action_id != 54 && request.cmd.action_id != 36 && request.cmd.action_id != 44 &&
+           request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+           request.cmd.action_id != 39) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
@@ -36786,15 +36802,21 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0,
                                      &request.cmd.skill_type) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 3,
                                      &request.cmd.power_base) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 4,
                                      &request.cmd.power_random) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
@@ -36802,15 +36824,21 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
          !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 36 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 36 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
                                      &request.cmd.skill_exp) &&
          request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 8 &&
@@ -36820,7 +36848,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 54 && request.cmd.action_id != 36 &&
-         request.cmd.action_id != 44)) {
+         request.cmd.action_id != 44 &&
+         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
+         request.cmd.action_id != 39)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -36829,6 +36859,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
      * of the retail map item's absent field. */
     if (request.cmd.action_id == 44 && dm2_test_minion_skill_exp >= 0)
         request.cmd.skill_exp = (int16_t)dm2_test_minion_skill_exp;
+    if (request.cmd.action_id == dm2_test_hand_skill_action)
+        request.cmd.skill_exp = (int16_t)dm2_test_hand_skill_exp;
 #endif
     /* CMDSTR field 8 (NC) is optional. DOS queries an absent field as zero,
      * which means the action has no charge requirement or charge cost. */
@@ -36848,7 +36880,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
      * zero-based command slot. Keep the slot separately for bounded runtime
      * lookups that need the original CMDSTR row. */
     if (request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
+        request.cmd.action_id == 6 || request.cmd.action_id == 38 ||
+        request.cmd.action_id == 39 ||
         request.cmd.action_id == 44 ||
+        (request.cmd.action_id >= 12 && request.cmd.action_id <= 15) ||
         (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) {
         cloud_hand_before = rt->source_command_hand[
             rt->source_party.curacthero - 1][rt->source_party.curactmode];
@@ -36977,7 +37012,10 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* A rejected cloud owner is an adapter failure. Restore the source
      * pre-dispatch state before the charge, repeat and cost epilogues. */
     if ((request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
+         request.cmd.action_id == 6 || request.cmd.action_id == 38 ||
+         request.cmd.action_id == 39 ||
          request.cmd.action_id == 44 ||
+         (request.cmd.action_id >= 12 && request.cmd.action_id <= 15) ||
          (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) &&
         receipt->fail_closed) {
         rt->source_command_hand[rt->source_party.curacthero - 1]
@@ -37117,16 +37155,24 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             hero->heroflag = (int16_t)signed_flag;
         }
     }
-    /* SKULLWIN/c_engage.cpp:839-854 awards command skill XP after
-     * stamina. HEAL_SELF replaces field 9 with its per-chunk XP. */
+    /* SKULLWIN/c_engage.cpp:849-852 awards nonzero field 9 after
+     * stamina, including self-enchantments, cloud, light and interface.
+     * HEAL_SELF replaces field 9 with its per-chunk XP. */
     if (!repeated && (request.cmd.action_id == 5 ||
+                      request.cmd.action_id == 6 ||
+                      request.cmd.action_id == 7 ||
+                      request.cmd.action_id == 9 ||
+                      request.cmd.action_id == 38 ||
+                      request.cmd.action_id == 39 ||
                       request.cmd.action_id == 10 ||
                       request.cmd.action_id == 11 ||
+                      (request.cmd.action_id >= 12 && request.cmd.action_id <= 15) ||
                       request.cmd.action_id == 16 ||
                       request.cmd.action_id == 17 ||
                       (request.cmd.action_id >= 33 && request.cmd.action_id <= 35) ||
                       request.cmd.action_id == 36 ||
-                      request.cmd.action_id == 44) &&
+                      request.cmd.action_id == 44 ||
+                      request.cmd.action_id == 54) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
         if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,
                 receipt->skill_exp_gained, &dm2_runtime_adjust_skills_callbacks,
