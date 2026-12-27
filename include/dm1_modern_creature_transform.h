@@ -300,6 +300,19 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 11 &&
+        !p->sourceItemMesh && point->material == 0) {
+        /* Grey ash (12) traces the black forks of G617. Follow one
+         * edge of each six-sided Bob tube above the ember bed. G618
+         * replaces much of the grey with amber and red. */
+        enum { SHEETS = 1310, COALS = SHEETS + 9*(11+6+6)*6 };
+        if (index >= SHEETS && index < COALS && (index-SHEETS)%6 == 0) {
+            float rise = fminf(1.0f, fmaxf(0.0f, (point->y-0.31f)*3.0f));
+            float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+            float ash = 0.075f*rise*(1.0f-0.56f*strike);
+            mat.emissive[0] = mat.emissive[1] = mat.emissive[2] = ash;
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 11 &&
         !p->sourceItemMesh && (point->material == 1 || point->material == 2)) {
         /* Let the heat climb each fork at a different phase. Coals
          * shimmer more slowly and keep a red core throughout. */

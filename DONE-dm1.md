@@ -114,6 +114,15 @@ original-media profiles looking east from (23,9), (22,9) and (21,9)
 retained G666, G925 and G924 under the existing floor sensor checks.
 Those views do not exercise the 3D attack.
 
+## Modern Black Flame ash
+
+Compared the PC34 G617 and G618 seams against Bob's nine curling
+sheets and eighteen branches. CPU and OpenGL check the grey streaks
+and red flare over sixteen phases at rest and on attack. Seven idle
+views of map 12 groups `0x1081` and `0x1082` retained their original
+source ownership masks with room lighting on and off. Two G617 views
+covered 2,023 pixels each and five G827 views covered 899 each.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

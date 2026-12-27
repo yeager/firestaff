@@ -452,6 +452,14 @@ Both renderers apply the same rising ripple to the upper forks, with a
 moving red peak along each amber seam. The exposed edges beneath the
 charred coals glow at a slower rate throughout both poses.
 
+Index 12 traces grey seams over the black branches in G617 (387
+of 2,023 visible pixels) and G618 (293 of 3,743). After the 1,310
+Tripo vertices, each of Bob's nine sheets has eleven six-point rings.
+The eighteen branches have six rings each. One edge per ring carries
+the ash streak on unlit soot. The intensity and falloff are inferred.
+Changing the ring order requires checking the vertex range in
+`dm1_creature_vertex_material` against the generated mesh.
+
 Bob reports 51 closed components, 2,804 vertices and 5,456 triangles at
 rest, during the strike and at both gait extremes. The original resting
 views repeat G617, so the profile and

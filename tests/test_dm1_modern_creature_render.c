@@ -556,6 +556,23 @@ static unsigned ghost_mouth(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* The grey streaks of G617 recede between the red forks in G618.
+ * Sample the unlit scene so only the material's own light remains. */
+static int flame_ash(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned grey = 0, bright = 0;
+    for (int i = 0; i < N; ++i) {
+        const float *c = pixels + 3*i;
+        if (ids[i] != 6 || c[1] < 0.02f ||
+            fabsf(c[0]-c[1]) > 0.002f || fabsf(c[2]-c[1]) > 0.002f) continue;
+        ++grey;
+        if (c[1] > 0.04f) ++bright;
+    }
+    if (grey > 70 && (strike ? !bright : bright > 100)) return 1;
+    fprintf(stderr,"Black Flame ash strike=%d grey=%u bright=%u\n",strike,grey,bright);
+    return 0;
+}
+
 /* Count only the bright red forks above the coals. The faint amber
  * streaks in G617 stay well below the G618 emission level. */
 static unsigned flame_forks(const float *pixels, const uint16_t *ids)
@@ -1163,9 +1180,11 @@ int main(void)
         flamePhase = (phase + 0.5f) * (6.28318530718f / 16);
         for (int strike = 0; strike < 2; ++strike) {
             if (!render(11, 3, (float)strike) || red_pixels(hdr, material) < 70 ||
+                !flame_ash(hdr, material, strike) ||
                 (flame_forks(hdr, material) > 80) != strike) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (red_pixels(gpuHdr, gpuMaterial) < 70 ||
+                !flame_ash(gpuHdr, gpuMaterial, strike) ||
                 (flame_forks(gpuHdr, gpuMaterial) > 80) != strike) return 1;
 #endif
         }
