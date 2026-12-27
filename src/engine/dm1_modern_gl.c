@@ -117,6 +117,7 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture,contactGroundTexture;
  GLuint reflectionProgram,reflectionCompositeProgram,reflectionTraceFbo,reflectionTrace;
  GLuint reflectionFbo,reflectionTexture;
+ GLuint planarFbo,planarColor,planarDepth;
  int reflectionApplied,geometryValid;
  GLuint sampleFbo,sampleColor,sampleDepth;
  GLuint flaskUnderlay;
@@ -281,11 +282,13 @@ static const char vertex_shader[]=
  "layout(location=8) in vec3 emission;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
  "uniform vec2 jitterClip;\n"
+ "uniform int planarPass;uniform float planarHeight;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "out vec3 vPreviousPosition; out vec3 vModelPosition; out vec3 vEmission; out float vTint; flat out float vSpriteLayer;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
- " gl_Position=vec4(right/tanHalf+jitterClip.x*f,position.y*aspect/tanHalf+jitterClip.y*f,\n"
+ " float projectedY=planarPass!=0?2.0*planarHeight-position.y:position.y;\n"
+ " gl_Position=vec4(right/tanHalf+jitterClip.x*f,projectedY*aspect/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
  " vPreviousPosition=previousPosition;vModelPosition=modelPosition;vEmission=emission;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
@@ -337,6 +340,8 @@ static const char fragment_shader[]=
  "uniform float sourceStaticHdrScale;\n"
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
+ "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
+ "uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
  /* Weighted comparison filtering around the light-to-receiver direction. */
  "float meshVisibility(vec3 d,float distanceToLight){\n"
  " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n"
@@ -377,7 +382,8 @@ static const char fragment_shader[]=
   * vertical directions, including flat facets of the G620 Skeleton. */
  "float longitude(vec2 d){if(all(equal(d,vec2(0))))return 0.5;\n"
  " return atan(d.y,d.x)/6.2831853+0.5;}\n"
- "void main(){ vec3 n=normalize(vNormal);\n"
+ "void main(){ if(planarPass!=0&&vWorldPosition.y<=planarHeight+0.001)discard;\n"
+ " vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
  " bool sourceFloor=false; vec2 floorSlope=vec2(0);float joint=0.0;\n"
  " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
@@ -428,7 +434,7 @@ static const char fragment_shader[]=
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
  " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}\n"
  " if(sourceSmoothSurfaces==1)uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
- " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
+ " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
  " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
  " sourceFloor=sourceFloor&&sourceMaterial==1.0;\n"
@@ -601,6 +607,17 @@ static const char fragment_shader[]=
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
+ " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
+ "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
+ "  ivec2 cell=ivec2(floor(vWorldPosition.xz));\n"
+ "  waterSurface=all(greaterThanEqual(cell,ivec2(0)))&&all(lessThan(cell,ivec2(32)));\n"
+ "  if(waterSurface)waterSurface=(int(planarRows[cell.y][cell.x/8])&(1<<(cell.x%8)))!=0;\n"
+ "  if(waterSurface){vec2 p=vWorldPosition.xz;float t=waterTime;\n"
+ "   waterRipple=vec2(sin(17.0*p.x+11.0*p.y+1.3*t)+0.4*sin(31.0*p.y-2.0*t),\n"
+ "                    cos(13.0*p.y-7.0*p.x+1.1*t)+0.4*cos(27.0*p.x+1.7*t));\n"
+ "   n=normalize(vec3(0.055*waterRipple.x,1.0,0.055*waterRipple.y));\n"
+ "   base=vec3(0.018,0.055,0.052);rough=0.12;metal=0.0;}}\n"
  " if(vTint< -12.5){base*=1.0+mailGain*(-0.046+0.046*clothThread);\n"
  "  rough=clamp(rough+mailGain*0.045*clothThread,0.04,1.0); }\n"
  " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
@@ -645,7 +662,7 @@ static const char fragment_shader[]=
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
- " vec3 f0=mix(vec3(0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
+ " vec3 f0=mix(vec3(waterSurface?0.02:0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
  " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
@@ -732,6 +749,12 @@ static const char fragment_shader[]=
  "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
+ " if(waterSurface){\n"
+ "   vec2 uvp=gl_FragCoord.xy/viewportSize+waterRipple*0.003;\n"
+ "   if(all(greaterThanEqual(uvp,vec2(0)))&&all(lessThanEqual(uvp,vec2(1)))){\n"
+ "    vec3 reflected=texture(planarColorMap,uvp).rgb;\n"
+ "    float fresnel=0.02+0.98*pow(1.0-max(dot(v,n),0.0),5.0);\n"
+ "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
@@ -1278,11 +1301,12 @@ static void release_viewport_targets(GlState *s){
  GlApi *g=&s->gl;
  GLuint textures[]={s->hdr,s->presentTexture,s->material,s->normal,s->velocity,s->depth,
                     s->sampleColor,s->sampleDepth,s->contactTexture,s->reflectionTrace,s->reflectionTexture,
+                    s->planarColor,s->planarDepth,
                     s->temporalColor[0],s->temporalColor[1],
                     s->temporalMeta[0],s->temporalMeta[1],
                     s->temporalMaterial[0],s->temporalMaterial[1]};
  GLuint fbos[]={s->fbo,s->presentFbo,s->sampleFbo,s->contactFbo,
-                s->temporalFbo[0],s->temporalFbo[1],s->reflectionTraceFbo,s->reflectionFbo};
+                s->temporalFbo[0],s->temporalFbo[1],s->reflectionTraceFbo,s->reflectionFbo,s->planarFbo};
  for(size_t i=0;i<sizeof(textures)/sizeof(textures[0]);i++)
   if(textures[i])g->DeleteTextures(1,&textures[i]);
  for(size_t i=0;i<sizeof(fbos)/sizeof(fbos[0]);i++)
@@ -1291,6 +1315,7 @@ static void release_viewport_targets(GlState *s){
  s->sampleColor=s->sampleDepth=s->sampleFbo=s->contactTexture=s->contactFbo=0;
  s->fbo=s->presentFbo=0;
  s->reflectionTrace=s->reflectionTexture=s->reflectionTraceFbo=s->reflectionFbo=0;
+ s->planarColor=s->planarDepth=s->planarFbo=0;
  s->reflectionApplied=s->geometryValid=0;
  memset(s->temporalColor,0,sizeof(s->temporalColor));
  memset(s->temporalMeta,0,sizeof(s->temporalMeta));
@@ -2533,6 +2558,69 @@ static void draw_geometry(GlState *state,const VertexList *list,int factor){
  }
 }
 
+/* Render the scene reflected across the authored floor plane. The mirrored
+ * projection retains off-screen geometry, unlike the screen-space trace.
+ * The ordinary dungeon has no horizontal water cells unless explicitly
+ * authored. Source-page projection cannot be reused in the reflected view. */
+static int render_planar_water(GlState *s,const Dm1ModernScene *scene,
+                               const VertexList *list){
+ GlApi *g=&s->gl;
+ GLfloat rows[32*4]={0};
+ int enabled=0;
+ if(scene->sourceSurfaceOwner||scene->floorMaterialId!=1)return 0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  int wet=scene->planarWater[z][x]&&!scene->solid[z][x]&&
+          scene->sourceClass[z][x]!=2&&scene->sourceClass[z][x]!=3;
+  if(wet)rows[z*4+x/8]+=(float)(1<<(x%8));
+  enabled|=wet;
+ }
+ if(!enabled)return 0;
+ {GLint location=g->GetUniformLocation(s->program,"planarRows[0]");
+  if(location>=0)g->Uniform4fv(location,32,rows);}
+ if(!s->planarFbo){
+  g->ActiveTexture(GL_TEXTURE0+15);
+  s->planarColor=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  s->planarDepth=make_texture(g,s->width,s->height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+  if(!s->planarColor||!s->planarDepth)goto fail;
+  g->BindTexture(GL_TEXTURE_2D,s->planarColor);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  g->GenFramebuffers(1,&s->planarFbo);
+  if(!s->planarFbo)goto fail;
+  g->BindFramebuffer(GL_FRAMEBUFFER,s->planarFbo);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->planarColor,0);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->planarDepth,0);
+  {GLenum attachment=GL_COLOR_ATTACHMENT0;g->DrawBuffers(1,&attachment);}
+  if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
+ }
+ g->ActiveTexture(GL_TEXTURE0+15);g->BindTexture(GL_TEXTURE_2D,0);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->planarFbo);
+ g->Viewport(0,0,s->width,s->height);
+ {const GLfloat black[4]={0,0,0,1},depth=1.0f;
+  g->ClearBufferfv(GL_COLOR,0,black);g->ClearBufferfv(GL_DEPTH,0,&depth);}
+ uniform_integer(g,s->program,"planarPass",1);
+ uniform1(g,s->program,"viewHeight",-1.0f);
+ uniform_integer(g,s->program,"sourceSurfaceActive",0);
+ uniform_integer(g,s->program,"sourceOrnamentActive",0);
+ uniform_integer(g,s->program,"sourceLuminanceActive",0);
+ uniform_integer(g,s->program,"samplePass",0);
+ g->DrawArrays(GL_TRIANGLES,0,list->count);
+ uniform_integer(g,s->program,"planarPass",0);
+ uniform1(g,s->program,"viewHeight",0.0f);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ g->ActiveTexture(GL_TEXTURE0+15);g->BindTexture(GL_TEXTURE_2D,s->planarColor);
+ return 1;
+fail:
+ if(s->planarFbo)g->DeleteFramebuffers(1,&s->planarFbo);
+ if(s->planarColor)g->DeleteTextures(1,&s->planarColor);
+ if(s->planarDepth)g->DeleteTextures(1,&s->planarDepth);
+ s->planarFbo=s->planarColor=s->planarDepth=0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ return 0;
+}
+
 int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera,Dm1ModernFrame *readback){
  GlState *state;
@@ -2830,6 +2918,18 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
  render_mesh_shadows(state,&list,scene);
+ uniform_integer(g,state->program,"planarColorMap",15);
+ uniform_integer(g,state->program,"planarPass",0);
+ uniform_integer(g,state->program,"planarReady",0);
+ uniform1(g,state->program,"planarHeight",-0.5f);
+ uniform1(g,state->program,"viewHeight",0.0f);
+ uniform1(g,state->program,"waterTime",isfinite(scene->waterTimeSeconds)?scene->waterTimeSeconds:0.0f);
+ if(render_planar_water(state,scene,&list)){
+  uniform_integer(g,state->program,"planarReady",1);
+  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
+  uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
+  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
+ }
  /* Reuse the camera (including jitter in clip space), VBO and overlay order.
   * Only linear color is supersampled. The base draw produces all readback
   * IDs, normals, depth and motion for contacts, temporal resolve and the HUD. */

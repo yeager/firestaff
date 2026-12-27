@@ -2096,6 +2096,23 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     float position[3]={x,y,z};
     Dm1ModernMaterial wallMaterial;
     const Dm1ModernMaterial *override=NULL;
+    float waterNormal[3]={0,1,0};
+    int wet=0;
+    if(!s->sourceSurfaceOwner&&s->floorMaterialId==1&&material==1&&
+       fabsf(y+0.5f)<0.001f&&n[1]>0.9f){
+     int wx=(int)floorf(x),wz=(int)floorf(z);
+     if(wx>=0&&wz>=0&&wx<DM1_MODERN_GRID_SIZE&&wz<DM1_MODERN_GRID_SIZE&&
+        s->planarWater[wz][wx]&&!s->solid[wz][wx]&&
+        s->sourceClass[wz][wx]!=2&&s->sourceClass[wz][wx]!=3){
+      float t=isfinite(s->waterTimeSeconds)?s->waterTimeSeconds:0.0f;
+      waterNormal[0]=0.055f*(sinf(17*x+11*z+1.3f*t)+0.4f*sinf(31*z-2*t));
+      waterNormal[2]=0.055f*(cosf(13*z-7*x+1.1f*t)+0.4f*cosf(27*x+1.7f*t));
+      unit(waterNormal);
+      wallMaterial=(Dm1ModernMaterial){{0.018f,0.055f,0.052f},0.12f,0,{0},{0},{0}};
+      override=&wallMaterial;
+      wet=1;
+     }
+    }
     if(s->sourceSmoothSurfaces&&ornament&&material==12u){
      /* The source supplies pigment and ownership. Wall-space PBR maps
       * supply relief and roughness under the current lighting. */
@@ -2123,8 +2140,37 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      }
      override=&wallMaterial;
     }
-    shade(s,material,n,view,position,u,v,distance,pointShadowValues,
+    shade(s,material,wet?waterNormal:n,view,position,u,v,distance,pointShadowValues,
           ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope);
+    if(wet){
+     /* Trace the reflected direction against the static dungeon. The GPU
+      * mirror pass additionally includes posed geometry. */
+     float nd=-dot(view,waterNormal);
+     float ray[3],hitX,hitZ,wallN[3],hitY,refView[3],refNormal[3],refColor[3];
+     unsigned hitMaterial=0;
+     int door=0;
+     float local=0,wallDistance,hitDistance,fresnel;
+     for(int c=0;c<3;c++)ray[c]=-view[c]-2.0f*nd*waterNormal[c];
+     if(ray[1]>0.0001f){
+      wallDistance=wall_hit(s,x,z,ray[0],ray[2],fabsf(ray[0])>=fabsf(ray[2]),
+                            &hitX,&hitZ,wallN,&hitMaterial,&door,&local);
+      hitDistance=(0.5f-y)/ray[1];
+      if(wallDistance<hitDistance){
+       hitDistance=wallDistance;hitY=y+ray[1]*hitDistance;
+      }else{
+       hitX=x+ray[0]*hitDistance;hitZ=z+ray[2]*hitDistance;hitY=0.5f;
+       wallN[0]=wallN[2]=0;wallN[1]=-1;hitMaterial=s->ceilingMaterialId;
+      }
+      if(hitMaterial>=DM1_MODERN_MATERIAL_CAPACITY)hitMaterial=0;
+      float hit[3]={hitX,hitY,hitZ};
+      for(int c=0;c<3;c++)refView[c]=-ray[c];
+      shade(s,hitMaterial,wallN,refView,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
+            fabsf(wallN[1])>0.5f?hitZ:hitY+0.5f,distance+hitDistance,
+            pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL);
+      fresnel=0.02f+0.98f*powf(1.0f-limit(dot(view,waterNormal),0,1),5.0f);
+      for(int c=0;c<3;c++)color[c]=color[c]*(1-fresnel)+refColor[c]*fresnel;
+     }
+    }
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;

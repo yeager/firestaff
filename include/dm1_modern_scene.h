@@ -143,6 +143,10 @@ typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    /* Optional horizontal water surfaces at the ordinary floor height.
+     * Zero-initialized scenes retain their original dungeon geometry. */
+    uint8_t planarWater[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    float waterTimeSeconds;
     /* Optional final 224x136 PC34 wall/floor/ceiling owner page. */
     const uint8_t *sourceSurfaceOwner;
     unsigned int sourceSurfaceOwnerStride;

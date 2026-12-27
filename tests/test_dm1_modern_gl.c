@@ -89,6 +89,37 @@ int main(void){
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ {
+  float baseline[N*3],first[N*3],cpuRgb[N*3],cpuDepth[N],cpuNormal[N*3],cpuVelocity[N*2];
+  uint16_t cpuIds[N];
+  Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};
+  int changed=0,other=0,animated=0,cpuChanged=0;
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  float cpuBaseline[N*3];memcpy(cpuBaseline,cpuRgb,sizeof(cpuBaseline));
+  memcpy(baseline,frame.hdrRgb,sizeof(baseline));
+  for(int z=3;z<8;z++)for(int x=5;x<8;x++)scene.planarWater[z][x]=1;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  for(int p=0;p<N;p++){
+   float delta=0;
+   for(int c=0;c<3;c++)delta+=fabsf(cpuRgb[3*p+c]-cpuBaseline[3*p+c]);
+   if(delta>0.0001f){assert(cpuIds[p]==scene.floorMaterialId);cpuChanged++;}
+  }
+  memcpy(first,frame.hdrRgb,sizeof(first));
+  for(int p=0;p<N;p++){
+   float delta=0;
+   for(int c=0;c<3;c++)delta+=fabsf(first[3*p+c]-baseline[3*p+c]);
+   if(delta>0.0001f){if(frame.materialId[p]==scene.floorMaterialId)changed++;else other++;}
+  }
+  scene.waterTimeSeconds=1.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int p=0;p<N*3;p++)animated+=fabsf(frame.hdrRgb[p]-first[p])>0.0001f;
+  printf("Planar water changed %d floor, %d other, %d animated channels\n",changed,other,animated);
+  assert(changed>10&&other==0&&animated>10&&cpuChanged>10);
+  memset(scene.planarWater,0,sizeof(scene.planarWater));
+  scene.waterTimeSeconds=0.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
  check_material_anisotropy(&backend,&scene,&camera,&frame);
  {
   /* A smooth floor can reflect the visible wall. Pixels belonging to the
