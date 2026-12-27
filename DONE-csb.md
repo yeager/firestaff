@@ -13124,3 +13124,14 @@ rejected.
 Synthetic and original F31E/J tests passed, including controlled placements
 at authentic Thing positions. These tests substitute Thing types in memory.
 Projectile aspect selection, wall occlusion and live GPU integration remain open.
+
+## CSB wide pointer routing
+
+The standalone pointer adapter resolves HUD strips to source coordinates
+or unprojects world pixels through the supplied projection. It also maps
+integer window pixels to drawable pixels for an unletterboxed HiDPI surface.
+Invalid and outside hits leave the output unchanged.
+
+The focused geometry test covers both F31 HUD offsets, boundary pixels,
+4K and 32:9 layouts, projection round trips and malformed inputs. The
+adapter is not yet connected to M11 input or the active wide presenter.

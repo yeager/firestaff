@@ -8249,6 +8249,16 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME csb_v22_wide_hud COMMAND test_csb_v22_wide_hud)
 
+    add_executable(test_csb_v22_wide_pointer
+        tests/test_csb_v22_wide_pointer.c src/csb/csb_v22_wide_pointer.c
+        src/csb/csb_v22_wide_hud.c src/csb/csb_v22_world_pick.c)
+    target_include_directories(test_csb_v22_wide_pointer PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_wide_pointer PRIVATE -UNDEBUG)
+    endif()
+    target_link_libraries(test_csb_v22_wide_pointer PRIVATE m)
+    add_test(NAME csb_v22_wide_pointer COMMAND test_csb_v22_wide_pointer)
+
     add_executable(test_csb_v22_wide_visible_packet
         tests/test_csb_v22_wide_visible_packet.c src/csb/csb_v22_wide_visible_packet.c
         src/csb/csb_v22_wide_visibility.c src/csb/csb_v22_wide_draw_packet.c
