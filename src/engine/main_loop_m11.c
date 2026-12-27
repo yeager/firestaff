@@ -3609,7 +3609,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     unsigned itemType, itemSubtype;
                     if (dm1_modern_item_identity(things, thing, item->graphicsId,
                             &itemType, &itemSubtype) &&
-                        dm1_modern_item_import_checked(itemType, itemSubtype)) {
+                        dm1_modern_floor_item_import_checked(itemType, itemSubtype)) {
                         dm1_modern_bind_floor_mesh(&sprite, item, itemType, itemSubtype, d);
                         sourceItemMeshBound |= UINT64_C(1) << ordinal;
                     }

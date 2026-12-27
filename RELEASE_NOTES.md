@@ -24,6 +24,7 @@
 - Show the four large DM1 shields with modeled planks, metal rims and raised grips in Modern mode.
 - Render the Buckler, Hide Shield and Small Shield with their round proportions in Modern DM1.
 - Render the DM1 halter with a gold chain and two faceted jewels in Modern mode.
+- Show iron and gold key models on Modern DM1 floors while keeping the distinct inventory and cursor icons.
 
 - Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
   drawing for split and lifting panels.

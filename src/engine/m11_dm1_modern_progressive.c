@@ -810,7 +810,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         if(THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON ||
            !dm1_modern_item_identity(things,item.sourceThing,item.graphicsId,
                                      &type,&subtype) ||
-           !dm1_modern_item_import_checked(type,subtype))continue;
+           !dm1_modern_floor_item_import_checked(type,subtype))continue;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
             dungeon,things,view->world.party.mapIndex,item.sourceMapX,item.sourceMapY);
         int found=0;

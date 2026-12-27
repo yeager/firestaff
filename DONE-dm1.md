@@ -12093,3 +12093,18 @@ G555 magical greaves now rest in a V on a shared local plane. The
 inventory and cursor models retain the parallel arrangement. Both
 finishes passed support and CPU/OpenGL tests. The original-media map 11
 probe admitted the pair in three views on both renderers.
+
+## Modern PC34 floor keys
+
+Junk rows 9–24 use the shared CSB beveled key on the floor. G517 and
+G561 retain separate metal finishes. Inventory and leader-cursor paths
+retain icons 176–191. Bob inspected the 420 triangles exported from the
+procedural C builder and found no open or non-manifold edges. Focused
+tests checked all sixteen raw identities, mirroring, support, clipping
+and CPU/OpenGL projection.
+
+Original-media CPU and OpenGL probes admitted the Solid Key at map 1
+(14,8,N) and Gold Keys at map 1 (13,4,S) and map 2 (18,28,W). Other
+probed views retained source presentation. The bow and two teeth are
+interpretations of the small source graphics. These probes do not
+establish every key placement or inventory pixel parity.

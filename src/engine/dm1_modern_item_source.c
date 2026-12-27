@@ -118,6 +118,11 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            icon!=(int)(sub+119u))return 0;
     }
+    /* DUNGEON.C G0237:217-232 and OBJECT.C F0033:147-213. The raw
+     * subtype distinguishes keys sharing the same floor silhouette. */
+    if(type==THING_TYPE_JUNK&&sub>=9u&&sub<=24u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+167))return 0;
     /* F0033 selects boulder icon 128 for the G575 rock. */
     if(type==THING_TYPE_JUNK&&sub==25u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=25||
@@ -159,6 +164,20 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* F0115 C2500. G517 and G561 differ in color and native height. */
+    if(type==THING_TYPE_JUNK&&subtype>=9u&&subtype<=24u){
+        int gold=subtype>=17u;
+        if(item->sourceZone!=2500||item->graphicsId!=(gold?561:517)||
+           item->assetWidth!=16||item->assetHeight!=(gold?5:4)){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->height=p->width*DM1_MODERN_KEY_HEIGHT_RATIO;
+        p->y+=0.5f*p->height;
+        p->previousY=p->y;
+        return;
+    }
     /* G575 is the 23x14 boulder. Its Bob geometry sits on the floor. */
     if(type==THING_TYPE_JUNK&&subtype==25u&&item->graphicsId==575&&
        item->assetWidth==23&&item->assetHeight==14){

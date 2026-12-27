@@ -49,6 +49,45 @@ int main(void)
   if(dm1_modern_item_identity(&things,chest,499,&type,&sub))return 1;
   things.containers=NULL;things.containerCount=0;
  }
+ /* The two floor key shapes must never mask sixteen inventory icons. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short key=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  for(unsigned v=9;v<=24;v++){
+   int gold=v>=17,graphic=gold?561:517;
+   junk[0].type=v;raw[2]=(unsigned char)v;
+   if(dm1_item_sprite_index(THING_TYPE_JUNK,v)!=(unsigned)graphic||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,key,0)!=(int)(v+167)||
+      !dm1_modern_item_identity(&things,key,graphic,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=v||dm1_modern_item_import_checked(type,sub)||
+      !dm1_modern_floor_item_import_checked(type,sub)||
+      dm1_modern_item_identity(&things,key,gold?517:561,&type,&sub))return 1;
+   raw[2]=(unsigned char)(v==16||v==24?v-1:v+1);
+   if(dm1_modern_item_identity(&things,key,graphic,&type,&sub))return 1;
+   for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.sourceZone=2500;r.graphicsId=graphic;r.assetWidth=16;
+    r.assetHeight=gold?5:4;r.sourceMirrored=mirror;
+    p.width=16;p.height=r.assetHeight;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,d);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+       p.sourceItemDisplayTilt||p.previousY!=p.y||p.y!=0.5f*p.height||
+       fabsf(p.height-1.1745f)>0.001f)return 1;
+    r.sourceZone=2548;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,d);
+    if(p.sourceItemMesh)return 1;
+    r.sourceZone=2500;r.assetHeight=gold?4:5;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,d);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
+  things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
+ }
  /* G575 is the boulder, C25 and icon 128. Reject a stale raw Thing
   * before using the shared rock mesh. */
  {
