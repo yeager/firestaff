@@ -10093,6 +10093,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb/csb_v22_fmtowns_material.c src/csb/csb_v22_material.c)
             target_link_libraries(test_csb_v22_wide_gl_original PRIVATE
                 firestaff_csb_v22_gpu)
+            add_executable(test_csb_v22_wide_viewport_shared_gl_original
+                tests/test_csb_v22_wide_viewport_shared_gl_original.c)
+            target_link_libraries(test_csb_v22_wide_viewport_shared_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
             add_executable(test_csb_v22_wide_shared_gl
                 tests/test_csb_v22_wide_shared_gl.c)
             target_link_libraries(test_csb_v22_wide_shared_gl PRIVATE
@@ -10126,6 +10130,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP")
                 set_tests_properties(csb_v22_wide_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77)
+                add_test(NAME csb_v22_wide_viewport_shared_gl_original_${_edition}
+                    COMMAND test_csb_v22_wide_viewport_shared_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
+                    "${_edition}")
+                set_tests_properties(csb_v22_wide_viewport_shared_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
                 add_test(NAME csb_v22_wide_shared_gl_original_${_edition}
                     COMMAND test_csb_v22_wide_shared_gl
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT"

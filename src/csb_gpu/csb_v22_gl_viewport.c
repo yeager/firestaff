@@ -4198,11 +4198,11 @@ static int prepare_scene_actors(
     return count;
 }
 
-int csb_v22_gl_viewport_draw_wide_contents(
+static int draw_wide_contents_internal(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
     const float view_projection[16], uint8_t *output_rgba,
-    size_t output_size, int output_stride, int *out_quads)
+    size_t output_size, int output_stride, int *out_quads, unsigned int *texture)
 {
     CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
     CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS];
@@ -4213,7 +4213,7 @@ int csb_v22_gl_viewport_draw_wide_contents(
     static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
     if (!state || !state->healthy || state->shared_output || !profile ||
         !runtime || !runtime->dungeon_handle || !active_palette_rgb6 ||
-        !view_projection || !output_rgba || !out_quads) return 0;
+        !view_projection || (!texture && !output_rgba) || !out_quads) return 0;
     level = runtime->current_level;
     if (level < 0 || level >= runtime->dungeon_handle->level_count ||
         runtime->dungeon_view_palette_index >= 6) return 0;
@@ -4272,12 +4272,41 @@ int csb_v22_gl_viewport_draw_wide_contents(
                                                runtime->party_dir)) ||
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
-        if (!csb_v22_gl_renderer_draw_wide_with_actors(&state->renderer,
+        if (texture) {
+            unsigned int result = csb_v22_gl_renderer_draw_wide_shared(
+                &state->renderer, &scene->packet, draws, count, view_projection);
+            if (!result) return 0;
+            *texture = result;
+        } else if (!csb_v22_gl_renderer_draw_wide_with_actors(&state->renderer,
                 &scene->packet, draws, count, view_projection, output_rgba,
                 output_size, output_stride)) return 0;
         *out_quads = scene->packet.vertex_count / 6;
     }
     return 1;
+}
+
+
+int csb_v22_gl_viewport_draw_wide_contents(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads)
+{
+    return draw_wide_contents_internal(viewport, profile, runtime,
+        active_palette_rgb6, view_projection, output_rgba, output_size,
+        output_stride, out_quads, NULL);
+}
+
+unsigned int csb_v22_gl_viewport_draw_wide_contents_shared(
+    CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16], int *out_quads)
+{
+    unsigned int texture = 0;
+    if (!draw_wide_contents_internal(viewport, profile, runtime,
+            active_palette_rgb6, view_projection, NULL, 0, 0, out_quads, &texture))
+        return 0;
+    return texture;
 }
 
 int csb_v22_gl_viewport_draw(

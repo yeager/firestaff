@@ -13247,3 +13247,11 @@ normals and material ranges. F31E/J full GL smoke tests passed. A bundled
 Modern door scene was inspected visually. This is an artistic 3D
 interpretation of the ceiling and has not been validated on physical 4K
 hardware.
+
+## CSB wide viewport shared texture
+
+The viewport exposes the same bounded wide admission path as a borrowed
+GPU texture. Controlled F31E/J scenes matched CPU readback byte for byte
+and rejected a changed palette and missing output. This supplies the world
+texture for the standalone SDL compositor. Live presentation and context
+synchronization remain to be integrated.
