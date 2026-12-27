@@ -251,6 +251,30 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
     return facing;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1650, F0115:5314-5344 and STARTUP2.C
+ * F0460:907-926. Only G664 and its derivatives lift the casting hand.
+ * A latched attack must not change the side or rear silhouette. */
+static inline void m11_dm1_pc34_chaos_pose(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw, float depth)
+{
+    /* The hem extends about 80% of the fitted radius towards the
+     * camera. Keep its projection on the bottom row. In profile the
+     * near edge of the mantle also passes in front of the crown. */
+    int side=draw->graphicsId==662 || draw->graphicsId==917 || draw->graphicsId==916;
+    int rear=draw->graphicsId==663 || draw->graphicsId==919 || draw->graphicsId==918;
+    float scale=0.5f*p->width/depth;
+    float top=(p->y+0.5f*p->height)*(1.0f-(side?0.86f:rear?0.28f:0.0f)*scale);
+    float bottom=(p->y-0.5f*p->height)*(1.0f-0.80f*scale);
+    /* The ragged edges are behind the projection plane from the
+     * front and in front of it from the back. */
+    p->width*=1.0f+(rear?-0.33f:0.36f)*scale;
+    p->height=top-bottom;
+    p->previousY=p->y=0.5f*(top+bottom);
+    p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
+    p->creatureAttack=(float)(draw->graphicsId==664 || draw->graphicsId==921 ||
+                               draw->graphicsId==920);
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1651, F0115:5314-5344 and
  * STARTUP2.C F0460:907-926. Only the selected G668 or its two
  * derivatives open the jaw. Side and back take precedence. */

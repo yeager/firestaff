@@ -295,8 +295,8 @@ static int materializer_receipts(void)
 }
 
 /* G661 and G664 have two red eyes with warm centers. The back
- * of the hood occludes both lights in G663. */
-static int chaos_eyes(const float *pixels, const uint16_t *ids, int rear)
+ * of the hood occludes both lights in G663. G662 exposes one. */
+static int chaos_eyes(const float *pixels, const uint16_t *ids, int expected)
 {
     int red=0,warm=0,runs=0,previous=0;
     for (int x=0;x<W;x++) {
@@ -312,8 +312,8 @@ static int chaos_eyes(const float *pixels, const uint16_t *ids, int rear)
         if (lit && !previous) runs++;
         previous=lit;
     }
-    if (rear ? runs==0 : (runs==2 && red>=4 && warm>=2)) return 1;
-    fprintf(stderr,"Lord Chaos rear=%d runs=%d red=%d warm=%d\n",rear,runs,red,warm);
+    if (runs==expected && (expected<2 || (red>=4 && warm>=2))) return 1;
+    fprintf(stderr,"Lord Chaos expected=%d runs=%d red=%d warm=%d\n",expected,runs,red,warm);
     return 0;
 }
 
@@ -1802,11 +1802,12 @@ int main(void)
             !ghost_glints(gpuHdr, gpuMaterial) || (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
 #endif
     }
-    for (int view=0;view<3;view++) {
-        int rear=view==1;
-        if (!render(23,rear ? 1 : 3,view==2) || !chaos_eyes(hdr,material,rear)) return 1;
+    for (int view=0;view<5;view++) {
+        const unsigned facing[5]={3,1,3,0,2};
+        int eyes=view==1 ? 0 : view>=3 ? 1 : 2;
+        if (!render(23,facing[view],view==2) || !chaos_eyes(hdr,material,eyes)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-        if (!chaos_eyes(gpuHdr,gpuMaterial,rear)) return 1;
+        if (!chaos_eyes(gpuHdr,gpuMaterial,eyes)) return 1;
 #endif
     }
     for (unsigned view=0;view<4;view++) {

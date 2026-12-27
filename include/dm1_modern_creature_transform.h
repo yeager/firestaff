@@ -104,6 +104,9 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G657-G660 are 64 wide and 87-89 high. Keep the span as the Demon
      * uncurls both arms and leans forward in the attack pose. */
     if (type == 22) return width / (1.8f * 64.0f/89.0f);
+    /* G661-G664 are 64 columns wide. Fit the front and back to the
+     * same 96-row frame as the cuffs rise and both edges billow. */
+    if (type == 23) return width / (1.8f * 64.0f/96.0f);
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);
@@ -171,7 +174,7 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-            p->sourceCreatureType == 15 ||
+            p->sourceCreatureType == 15 || p->sourceCreatureType == 23 ||
             p->sourceCreatureType == 21 || p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
@@ -823,15 +826,11 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 23 &&
         !p->sourceItemMesh && point->material < 2) {
-        /* G663 is entirely black. Fade the G661/G662 grey folds (12,1)
-         * and mask (2) into the back in model space. Bob places the six
-         * pleats after the robe and the sleeve bands after both sleeves. */
-        int pleat = index >= 110 && index < 302;
-        int trim = point->material == 1 && index >= 774;
-        float front = fminf(1.0f, fmaxf(0.0f, 0.30f + 0.86f*point->nz));
-        float gain = 0.042f + front*front*(3.0f-2.0f*front);
-        if (pleat) gain *= 2.25f;
-        if (trim) gain *= 0.39f;
+        /* G663 is entirely black. Only the raised faces of the woven
+         * G661/G662 folds and the burnished mask catch the light. */
+        float front = fminf(1.0f, fmaxf(0.0f, 0.29f + 0.85f*point->nz));
+        float gain = 0.009f + front*front*(3.0f-2.0f*front);
+        if (!point->material) gain *= 1.74f;
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
         mat.roughness += (1.0f-mat.roughness)*(1.0f-front);
     }

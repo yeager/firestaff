@@ -1,3 +1,10 @@
+## PC34 Lord Chaos
+
+Compare the derived D2 and D3 silhouettes on map 12 and follow a
+natural turn into a cast through the encounter. The controlled D1
+checks cover all five views, with the largest differences along the
+ragged profile of the cloak.
+
 ## PC34 Dragon palette and projectile
 
 Check the indexed D1 colors against a live VGA capture on map 13.

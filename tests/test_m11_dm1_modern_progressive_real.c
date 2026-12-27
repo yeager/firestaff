@@ -233,7 +233,7 @@ static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
-static int observedDragonFacing,observedDragonMirror,observedDragonAttack;
+static int observedSingleFacing,observedSingleMirror,observedSingleAttack;
 static int observedGigglerFacing,observedGigglerMirror;
 static int observedEyeFacing,observedEyeMirror,observedEyeAttack;
 static const uint8_t *silhouetteWriters;
@@ -339,6 +339,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType==23)
+                minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
                 minimum=(p->sourceCreatureFacing&1)?61:p->sourceCreatureFacing==2?72:65;
             else if(p->sourceCreatureType!=3)return 0;
@@ -464,13 +466,13 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedBlur=post->motionBlurStrength;
     memset(observedScreamerDepth,0,sizeof(observedScreamerDepth));
     memset(observedTrioX,0,sizeof(observedTrioX));
-    observedDragonFacing=-1;
+    observedSingleFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
-       scene->primitives[0].sourceCreatureType==24){
+       (scene->primitives[0].sourceCreatureType==23 || scene->primitives[0].sourceCreatureType==24)){
         const Dm1ModernPrimitive *p=scene->primitives;
-        observedDragonFacing=p->sourceCreatureFacing;
-        observedDragonMirror=dm1_creature_mirrors_stance(p);
-        observedDragonAttack=p->creatureAttack>0.5f;
+        observedSingleFacing=p->sourceCreatureFacing;
+        observedSingleMirror=dm1_creature_mirrors_stance(p);
+        observedSingleAttack=p->creatureAttack>0.5f;
     }
     observedGigglerFacing=-1;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
@@ -3529,8 +3531,57 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
         if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedDragonFacing!=dir||observedDragonMirror!=r.mirrored||
-            observedDragonAttack!=(r.graphicsId==668)))return 0;
+           (presentSuccess!=before+1||observedSingleFacing!=dir||observedSingleMirror!=r.mirrored||
+            observedSingleAttack!=(r.graphicsId==668)))return 0;
+#endif
+    }
+    return 1;
+}
+
+/* Map 12, controlled views of the original single Lord Chaos.
+ * Hold the attack through both profiles and the rear. F0115:5321-5330
+ * selects the attack bitmap only when he faces the party. */
+static int chaos_pose_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,12,15,1,0))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x5f)ai++;
+    if(ai==s->world.creatureAICount)return 0;
+    static const struct {int facing,attack,graphic,mirror;} cases[]={
+        {2,0,661,0},{2,1,664,0},{3,1,662,0},{0,1,663,0},{1,1,662,1}
+    };
+    for(unsigned k=0;k<sizeof(cases)/sizeof(*cases);k++){
+        int dir=cases[k].facing,attack=cases[k].attack;
+        s->world.creatureAI[ai].groupDirection=dir;
+        s->world.pc34ActiveGroupDirections[ai]=(uint8_t)dir;
+        s->world.things->groups[0x5f].direction=dir;
+        s->world.creatureAI[ai].aspect[0]=attack?0x80:0;
+        s->attackCueTimer=attack;
+        s->attackCueCreatureType=23;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid||r.groupThing!=0x105f||r.creatureType!=23||r.graphicsId!=cases[k].graphic||
+           r.mirrored!=cases[k].mirror||r.destinationX!=80||r.destinationY!=((dir&1)?58:56)||
+           r.destinationW!=64||r.destinationH!=((dir&1)?94:96)||
+           M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        uint8_t writers[224*136];
+        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        silhouetteWriters=writers;
+        int before=presentSuccess;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+#endif
+        if(!ok||meshes!=1||items)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1||observedSingleFacing!=((4-dir)&3)||observedSingleMirror!=r.mirrored||
+            observedSingleAttack!=(r.graphicsId==664)))return 0;
 #endif
     }
     return 1;
@@ -7675,6 +7726,7 @@ int main(void)
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);

@@ -365,6 +365,16 @@ dungeon palettes and the 4,454 opaque grate pixels. The foreground
 floor fell from 156 to 18 at zero charge, compared with 97 before the
 lighting change. See the [route and measurements](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting).
 
+## Modern Lord Chaos silhouette and casting pose
+
+The separate [Bob model](assets-v2/creatures/modern3d/bob/README.md#lord-chaos-g661g664)
+follows G662 to the right before mirroring. G664 raises the cuff and
+claws across the chest. In controlled D1 views of map 12 group 0x105f,
+the modern and PC34 silhouettes overlapped by 85% from the front,
+83% during the attack, 77% from either side and 85% from the rear
+(intersection over union). CPU and OpenGL differed by at most one
+material-mask pixel at 896×544. The other Lords keep their shared robe.
+
 ## Modern Lord Chaos materials
 
 The PC34 map 12 group 0x105f at (15,0) retained its source ownership

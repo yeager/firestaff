@@ -473,6 +473,8 @@ def color_scene(script, creature):
         palette.update(dark="100a0d", light="f5f8ff")
     if creature == 22:
         palette.update(dark="262134", light="ffe630")
+    if creature == 23:
+        palette.update(dark="070707", light="ff210b")
     lines = []
     source_lines = iter(script.read_text().splitlines())
     for line in source_lines:
@@ -525,6 +527,8 @@ def color_scene(script, creature):
                 rough = {"body": 0.36, "accent": 0.51, "dark": 0.21, "light": 0.19}[slot]
             elif creature == 22:
                 rough = {"body": 0.57, "accent": 0.43, "dark": 0.34, "light": 0.23}[slot]
+            elif creature == 23:
+                rough = {"body": 0.94, "accent": 0.47, "dark": 0.98, "light": 0.31}[slot]
             elif creature == 24 and line.startswith("dark_tongue "):
                 slot, rough = "tongue", 0.49
                 palette[slot] = "605254"

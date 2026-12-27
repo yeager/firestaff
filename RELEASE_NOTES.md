@@ -109,6 +109,8 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- In Modern DM1, Lord Chaos now faces the correct way in profile and raises a clawed hand from his torn cloak to cast.
+
 - The Modern DM1 Red Dragon now crouches over splayed talons, curls its tail around its haunch and shows overlapping throat and shoulder scales.
 
 - The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile.

@@ -91,15 +91,16 @@ int dm1_modern_wizard_eye_pose(int depthIndex,int graphicsId)
 
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
- /* ReDMCSB DUNVIEW.C G0219:1627,1642, F0115:5314-5379,5529-5533
+ /* ReDMCSB DUNVIEW.C G0219:1627,1642,1650, F0115:5314-5379,5529-5533
   * and STARTUP2.C F0460:907-926.
   * G585 Scorpion, G614 Mummy, G624 Couatl, G632 Worm, G636 Trolin,
-  * G654 Oitu and G658 Demon look right. Their derived views retain that
-  * orientation. Require the bitmap and F0115 mirror flag before
+  * G654 Oitu, G658 Demon and G662 Lord Chaos look right. Their derived
+  * views retain that orientation. Require the bitmap and F0115 mirror flag before
   * mapping a profile to screen space. */
  static const int scorpion[3]={585,765,764};
  static const int mummy[3]={614,821,820},couatl[3]={624,841,840},worm[3]={632,857,856};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
+ static const int chaos[3]={662,917,916};
  const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
@@ -129,6 +130,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 16:profile=trolin;break;
   case 21:profile=oitu;break;
   case 22:profile=demon;break;
+  case 23:profile=chaos;break;
   default:return facing;
  }
  int relative=(facing+4-partyFacing)&3;

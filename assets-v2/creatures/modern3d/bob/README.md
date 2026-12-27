@@ -573,13 +573,22 @@ leaves group directions and attack decisions unchanged.
 
 ## Lord Chaos G661–G664
 
-[23-lord-chaos.pipe](23-lord-chaos.pipe) uses six robe folds from
+[23-lord-chaos.pipe](23-lord-chaos.pipe) builds a separate mantle,
+fluted robe, bell sleeves and horned visor. The other Lords still use
 [lords.pipe](lords.pipe). G661 and G664 have two eyes, each with
 three dark red samples (9) around a center (8). Map 12 D1 draws
 the G661 centers at (28,16) and (34,16) in palette entry 5. G662
-exposes one eye. G663 uses black for all 5,031 opaque samples.
-Modern darkens the back using posed normals and keeps some reflected
-light on the cloth. The smooth transition and eye glow are inferred.
+exposes one eye on the right before mirroring. G663 uses black for
+all 5,031 opaque samples. G664 adds four white samples at the hand.
+The lifted cuff exposes four pale claws across the front of the robe.
+
+ReDMCSB DUNVIEW.C G0219:1650 and F0115:5321–5344 select the
+64×94 side or the 64×96 back ahead of the attack. STARTUP2.C
+F0460:907–926 allocates the derived pairs. The D2/D3 profiles
+are 917/916 and the raised hand appears only for 664, 921 and 920.
+Bob 1.3.1 checks 2,782 vertices and 5,300 triangles in four poses.
+The depth of the folds, the motion of the torn edges and the
+reflection on the back of the cloak are Modern interpretations.
 
 ## Red Dragon G665–G668
 
