@@ -753,9 +753,8 @@ void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
                                         int selectedScale, int integerScaling,
                                         int *aspect, int *scale, int *integer)
 {
-    /* A 32:9 desktop does not make the authored 16:10 HUD or dungeon
-     * geometry wider. Fit the complete Modern canvas until the renderer
-     * supports independent ultrawide scene and HUD composition. */
+    /* Fit the authored canvas without stretching the HUD. The separate
+     * Modern side pass fills the available width when it can be verified. */
     if (modern && selectedAspect == M11_DISPLAY_ASPECT_32_9) {
         selectedAspect = M11_DISPLAY_ASPECT_CONTENT;
         selectedScale = M11_SCALE_FIT;
