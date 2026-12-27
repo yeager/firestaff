@@ -1,3 +1,15 @@
+## CSB Tsugaru scaled-pixel verification
+
+The F31 viewport comparison now checks every pixel in each scaled
+capture block. A nonuniform block fails even if the sampled corner
+matches. Synthetic tests cover a single corrupted subpixel, a uniform
+wrong color and invalid geometry.
+
+The 13 existing Tsugaru F31E captures were compared again using the
+source poses from their memory dumps. All 396,032 native pixels matched,
+and all 2x capture blocks were uniform. This covers the recorded early
+corridor poses. Combat, other light rows and complex overlap remain open.
+
 ## CSB Modern torch flicker and flame motion
 
 Source-lit F31 torches now vary their emissive strength and local

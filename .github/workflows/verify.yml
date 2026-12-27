@@ -58,6 +58,8 @@ jobs:
         run: |
           python3 tests/test_paired_capture_diff.py
           python3 tests/test_theron_huc6280_trace_diff.py
+          python3 tests/test_compare_csb_fmtowns_viewport.py
+          python3 tests/test_csb_tsugaru_capture.py
 
   nexus-tooling-regressions:
     runs-on: ubuntu-24.04

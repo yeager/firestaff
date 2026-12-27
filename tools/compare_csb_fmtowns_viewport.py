@@ -41,6 +41,30 @@ def capture_origin(layout, scale):
     return (0, (native_y + 20) * scale)
 
 
+def compare_viewport(indices, palette, reference, origin, scale):
+    """Count differing native pixels, checking every scaled capture pixel."""
+    if len(indices) != 224 * 136 or any(i > 15 for i in indices):
+        raise ValueError("indexed input must contain 224x136 four-bit indices")
+    if not isinstance(scale, int) or isinstance(scale, bool) or scale < 1:
+        raise ValueError("scale must be a positive integer")
+    x, y = origin
+    reference = reference.convert("RGB")
+    if x < 0 or y < 0 or x + 224 * scale > reference.width or y + 136 * scale > reference.height:
+        raise ValueError("viewport lies outside the reference image")
+    pixels = reference.load()
+    mismatches, nonuniform = [], 0
+    for row in range(136):
+        for col in range(224):
+            px, py = x + col*scale, y + row*scale
+            first = pixels[px, py]
+            uniform = all(pixels[px+dx, py+dy] == first
+                          for dy in range(scale) for dx in range(scale))
+            nonuniform += not uniform
+            if not uniform or first != palette[indices[row*224+col]]:
+                mismatches.append((col, row))
+    return mismatches, nonuniform
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True)
@@ -65,15 +89,12 @@ def main():
         parser.error("LIGHT3 uses register 7 without defining its previous value")
     palette = dungeon_palette(args.executable.read_bytes(), args.light)
     x, y = args.origin or capture_origin(args.capture_layout, args.scale)
-    reference = Image.open(args.reference).convert("RGB")
-    if x < 0 or y < 0 or x + 224 * args.scale > reference.width or y + 136 * args.scale > reference.height:
-        parser.error("viewport lies outside the reference image")
-    pixels = reference.load()
-    mismatches = []
-    for row in range(136):
-        for col in range(224):
-            if pixels[x + col * args.scale, y + row * args.scale] != palette[indices[row * 224 + col]]:
-                mismatches.append((col, row))
+    with Image.open(args.reference) as reference:
+        try:
+            mismatches, nonuniform = compare_viewport(indices, palette, reference, (x, y), args.scale)
+        except ValueError as exc:
+            parser.error(str(exc))
+    print(f"Nonuniform scaled blocks: {nonuniform}")
     print(f"Different pixels: {len(mismatches)}/30464")
     if mismatches:
         print(f"Bounds: {min(p[0] for p in mismatches)},{min(p[1] for p in mismatches)}"
