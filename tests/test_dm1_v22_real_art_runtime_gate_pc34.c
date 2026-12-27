@@ -144,6 +144,20 @@ int main(void) {
     CHECK(boot_receipt.resolved_mode == DM1_V2_PM_V21_UPSCALED &&
           !boot_receipt.v22_real_art_runtime_gate.admitted,
           "boot falls back to V2.1 before the review receipt arrives");
+    CHECK(dm1_v2_boot_startup_prepare_source_pc34("dm1", data_dir, 3,
+              "fa6b1aa29e191418713bf2cda93d962e", &boot_receipt) &&
+          boot_receipt.resolved_mode == DM1_V2_PM_V22_MODERN &&
+          !boot_receipt.v22_real_art_runtime_gate.admitted &&
+          !boot_receipt.modern_pack_available,
+          "authenticated I34E source admits Modern without a reviewed art pack");
+    CHECK(dm1_v2_boot_startup_prepare_source_pc34("dm1", data_dir, 3,
+              "unverified", &boot_receipt) &&
+          boot_receipt.resolved_mode == DM1_V2_PM_V21_UPSCALED,
+          "unrecognized source retains the V2.1 fallback");
+    CHECK(dm1_v2_boot_startup_prepare_source_pc34("dm1", data_dir, 0,
+              "fa6b1aa29e191418713bf2cda93d962e", &boot_receipt) &&
+          boot_receipt.resolved_mode == DM1_V2_PM_V1_FAITHFUL,
+          "source admission preserves an explicit Original selection");
     CHECK(write_receipt(modern_dir), "wrote matching review receipt");
     CHECK(dm1_v22_real_art_runtime_gate_refresh_pc34(data_dir, &gate),
           "reviewed real pack is admitted");

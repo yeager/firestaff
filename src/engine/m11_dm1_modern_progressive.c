@@ -32,6 +32,8 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
 {
     static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
         {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
+        {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
+        {571,32,15,THING_TYPE_JUNK,45},    /* Rope */
         {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
         {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
     };
@@ -52,6 +54,10 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
         p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
         p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
         p->width=assets[i].width/focal;p->height=assets[i].height/focal;
+        if(type==THING_TYPE_JUNK&&subtype==0u)
+            p->height=p->width*(2.9327929f/15.388f);
+        if(type==THING_TYPE_JUNK&&subtype==45u)
+            p->height=p->width*(1.06151f/13.3f);
         p->y=p->previousY=-0.5f+p->height*0.5f;
         float dx=p->x-camera->x,dz=p->z-camera->z;
         float depth=dx*fx+dz*fz,radius=p->width*0.5f;
@@ -930,10 +936,11 @@ static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale,int sk
 enum { ICON_SIDE=192 };
 typedef struct {
     const DM1ModernItemImport *asset;
+    unsigned compassDirection;
     uint8_t rgba[ICON_SIDE*ICON_SIDE*4];
 } InventoryModel;
 
-static const InventoryModel *inventory_model(unsigned type,unsigned subtype,
+static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsigned direction,
     Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
 {
     enum { W=448,H=272,N=W*H };
@@ -941,7 +948,9 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,
     static unsigned cursor;
     const DM1ModernItemImport *asset=dm1_modern_item_import_checked(type,subtype);
     if(!asset||type==THING_TYPE_WEAPON)return NULL;
-    for(unsigned i=0;i<16;i++)if(cache[i].asset==asset)return cache+i;
+    if(type!=THING_TYPE_JUNK||subtype!=0u)direction=0;
+    for(unsigned i=0;i<16;i++)
+        if(cache[i].asset==asset&&cache[i].compassDirection==direction)return cache+i;
     Dm1ModernFrame frame={W,H,storage,storage+3*N,storage+4*N,storage+7*N,ids};
     Dm1ModernCamera camera={0};
     Dm1ModernPrimitive p={0};
@@ -952,6 +961,15 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,
     p.sourceItemType=(uint8_t)type;p.sourceItemSubtype=(uint8_t)subtype;
     p.sourceItemFacing=3;p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;
     p.width=0.8f;p.height=0.75f;p.sourceMaskY=VIEW_Y;
+    if(type==THING_TYPE_JUNK&&subtype==0u){
+        p.height=p.width*(2.9327929f/15.388f);
+        p.sourceItemDisplayTilt=1;
+        p.sourceItemCompassDirection=(uint8_t)(direction&3u);
+    }
+    if(type==THING_TYPE_JUNK&&subtype==45u){
+        p.height=p.width*(1.06151f/13.3f);
+        p.sourceItemDisplayTilt=1;
+    }
     p.sprite=(Dm1ModernTexture){clear,1,1,4};
     dm1_modern_scene_init(scene);
     /* Neutral light from above the camera keeps small icons legible. */
@@ -979,7 +997,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,
         int at=sy*W+sx;
         memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
     }
-    entry->asset=asset;
+    entry->asset=asset;entry->compassDirection=direction;
     return entry;
 }
 
@@ -1004,7 +1022,8 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
                 if(y>b)b=y;
             }
         if(l>=r||t>=b)continue;
-        const InventoryModel *model=inventory_model(type,sub,scene,storage,ids,viewport);
+        const InventoryModel *model=inventory_model(type,sub,
+            (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
         if(!model)continue;
         if(!drawn&&!progressive_hud(indexed,rgba,scale,0))return 0;
         drawn++;

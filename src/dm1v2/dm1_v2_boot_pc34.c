@@ -18,15 +18,15 @@ void dm1_v2_boot_startup_receipt_clear_pc34(
     memset(receipt, 0, sizeof(*receipt));
 }
 
-int dm1_v2_boot_startup_prepare_pc34(
-    const char *game_id,
-    const char *data_dir,
-    int m12_presentation_mode,
+int dm1_v2_boot_startup_prepare_source_pc34(
+    const char *game_id, const char *data_dir, int m12_presentation_mode,
+    const char *verified_graphics_md5,
     DM1_V2_BootStartupReceipt_PC34 *out_receipt)
 {
     DM1_V2_PhaseGateConfig gate;
     const DM1_V2_PresentationModeState *mode_state;
     DM1_V22_RealArtRuntimeGate_PC34 v22_gate;
+    int source_admitted = 0;
 
     if (out_receipt) {
         dm1_v2_boot_startup_receipt_clear_pc34(out_receipt);
@@ -44,10 +44,15 @@ int dm1_v2_boot_startup_prepare_pc34(
 
     dm1_v2_presentation_mode_set_m12(m12_presentation_mode);
     mode_state = dm1_v2_presentation_mode_state();
+    if (m12_presentation_mode == DM1_V2_PM_V22_MODERN &&
+        (source_admitted = dm1_v2_presentation_mode_set_source_modern_pc34(
+            verified_graphics_md5))) {
+        mode_state = dm1_v2_presentation_mode_state();
+    }
     if (mode_state && mode_state->kind == DM1_V2_PM_V22_MODERN &&
-        !v22_gate.admitted) {
-        /* A complete-looking manifest is insufficient at runtime. Keep V22
-         * off until the reviewed receipt binds to this renderer root. */
+        !v22_gate.admitted && !source_admitted) {
+        /* Other editions require a reviewed receipt bound to this renderer
+         * root. Keep V22 off when neither admission path succeeds. */
         dm1_v2_presentation_mode_set(DM1_V2_PM_V21_UPSCALED);
         mode_state = dm1_v2_presentation_mode_state();
     }
@@ -96,12 +101,20 @@ int dm1_v2_boot_startup_prepare_pc34(
     return 1;
 }
 
+int dm1_v2_boot_startup_prepare_pc34(
+    const char *game_id, const char *data_dir, int m12_presentation_mode,
+    DM1_V2_BootStartupReceipt_PC34 *out_receipt)
+{
+    return dm1_v2_boot_startup_prepare_source_pc34(
+        game_id, data_dir, m12_presentation_mode, NULL, out_receipt);
+}
+
 const char *dm1_v2_boot_source_evidence_pc34(void)
 {
     return
         "DM1 V2 boot startup prepare: sets DM1 V2/V22 asset roots before "
-        "presentation-mode resolve, admits V2.2 only through the reviewed "
-        "real-art asset-root receipt and records its finished-pack review, "
+        "presentation-mode resolve, admits V2.2 through authenticated I34E "
+        "graphics or the reviewed real-art asset-root receipt, "
         "then gates V2 render/input/config through "
         "dm1_v2_phase_gate_pc34. Source-lock anchors: ReDMCSB COMMAND.C "
         "F0359 LoadGameSettings and DUNVIEW.C F0128 viewport presentation.";

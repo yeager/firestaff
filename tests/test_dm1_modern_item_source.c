@@ -99,6 +99,75 @@ int main(void)
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
   if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
+ /* Rope C45 uses icon 136 and the 32x15 G571 floor graphic. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short rope=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=45;raw[2]=45;
+  if(!dm1_modern_item_import_checked(THING_TYPE_JUNK,45)||
+     dm1_item_sprite_index(THING_TYPE_JUNK,45)!=571)return 1;
+  for(unsigned charge=0;charge<4;charge++){
+   raw[3]=(unsigned char)(charge<<6);
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,rope,0)!=136||
+      !dm1_modern_item_identity(&things,rope,571,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=45||
+      dm1_modern_item_identity(&things,rope,533,&type,&sub))return 1;
+  }
+  raw[2]=44;
+  if(dm1_modern_item_identity(&things,rope,571,&type,&sub))return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  r.graphicsId=571;r.assetWidth=32;r.assetHeight=15;r.sourceMirrored=mirror;
+  r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+  p.width=32;p.height=15;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,d);
+  if(p.width!=32||fabsf(p.height-32*1.06151f/13.3f)>0.0001f||
+     p.y!=0.5f*p.height||p.previousY!=p.y||p.sourceItemMirror!=mirror||
+     p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
+     p.sourceItemFacing!=((d+2)&3))return 1;
+  p=(Dm1ModernPrimitive){0};p.width=32;p.height=15;r.assetWidth=31;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,45,d);
+  if(p.width!=32||p.height!=15||p.y!=0||p.sourceItemMirror)return 1;
+ }
+ /* The compass has a direction-dependent inventory icon and fixed G533. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short compass=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  if(!dm1_modern_item_import_checked(THING_TYPE_JUNK,0)||
+     dm1_item_sprite_index(THING_TYPE_JUNK,0)!=533)return 1;
+  for(int direction=0;direction<4;direction++){
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,compass,direction)!=direction||
+      !dm1_modern_item_identity(&things,compass,533,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=0||
+      dm1_modern_item_identity(&things,compass,503,&type,&sub))return 1;
+  }
+  raw[2]=1;
+  if(dm1_modern_item_identity(&things,compass,533,&type,&sub))return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  r.graphicsId=533;r.assetWidth=16;r.assetHeight=7;r.sourceMirrored=mirror;
+  r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+  p.width=16;p.height=7;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,0,d);
+  if(p.width!=16||fabsf(p.height-16*2.9327929f/15.388f)>0.0001f||
+     p.y!=0.5f*p.height||p.previousY!=p.y||p.sourceItemMirror!=mirror||
+     p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
+     p.sourceItemFacing!=((d+2)&3))return 1;
+  p=(Dm1ModernPrimitive){0};p.width=16;p.height=7;r.assetWidth=15;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,0,d);
+  if(p.width!=16||p.height!=7||p.y!=0||p.sourceItemMirror)return 1;
+ }
  /* F0033 icons 125..127 identify SAR, silver and gold.
   * Silver uses G582; the other two use G503 regardless of charge bits. */
  {

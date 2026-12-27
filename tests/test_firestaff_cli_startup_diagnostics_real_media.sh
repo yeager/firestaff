@@ -690,9 +690,16 @@ for game_id in dm1 csb dm2 nexus theron; do
             printf '%s\n' "$v22_output" >&2
             exit 1
         }
-        if ! printf '%s\n' "$v22_output" | \
+        if [ "$game_id" = dm1 ] && printf '%s\n' "$v22_output" | \
+                grep -Fq 'edition=pc34-en'; then
+            if ! printf '%s\n' "$v22_output" | \
+                    grep -Fq 'presentation phase=game-handoff game=dm1 requested=v22 resolved=v22 framebuffer='; then
+                printf 'FAIL: authenticated I34E source did not admit Modern\n%s\n' "$v22_output" >&2
+                exit 1
+            fi
+        elif ! printf '%s\n' "$v22_output" | \
                 grep -Fq "presentation phase=game-handoff game=$game_id requested=v22 resolved=v21 framebuffer=" ||
-           ! printf '%s\n' "$v22_output" | \
+             ! printf '%s\n' "$v22_output" | \
                 grep -Fq " fallback=1 fallback_reason=$expected_v22_fallback_reason"; then
             printf '%s\n' "$v22_output" >&2
             printf 'FAIL: authentic %s V2.2 request did not report its V2.1 renderer fallback\n' \
@@ -701,7 +708,7 @@ for game_id in dm1 csb dm2 nexus theron; do
         fi
         printf 'PASS: bare --game %s resolves original %s media and reports its source-bound startup trace from ~/.firestaff/data/%s\n' \
             "$game_id" "$expected_platform" "$game_id"
-        printf 'PASS: authentic %s V2.2 request reports the implemented V2.1 renderer fallback\n' \
+        printf 'PASS: authentic %s V2.2 request reports its source-bound resolution\n' \
             "$game_id"
     fi
 done

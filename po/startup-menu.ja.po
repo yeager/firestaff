@@ -84,7 +84,7 @@ msgid "GAME"
 msgstr "ゲーム"
 
 #: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6568
-#: src/ui/menu_startup_m12.c:11851
+#: src/ui/menu_startup_m12.c:11863
 msgid "GRAPHICS"
 msgstr "グラフィック"
 
@@ -412,8 +412,8 @@ msgstr "Vulkan"
 msgid "AVAILABLE"
 msgstr "利用可能"
 
-#: src/ui/menu_startup_m12.c:562 src/ui/menu_startup_m12.c:11876
-#: src/ui/menu_startup_m12.c:14060 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:562 src/ui/menu_startup_m12.c:11888
+#: src/ui/menu_startup_m12.c:14072 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr "利用不可"
 
@@ -526,14 +526,14 @@ msgid "REMASTERED"
 msgstr "リマスター版"
 
 #: src/ui/menu_startup_m12.c:859 src/ui/menu_startup_m12.c:880
-#: src/ui/menu_startup_m12.c:11291 src/ui/menu_startup_m12.c:11734
+#: src/ui/menu_startup_m12.c:11303 src/ui/menu_startup_m12.c:11746
 #: src/ui/menu_startup_render_modern_m12.c:1622
 #: src/ui/menu_startup_render_modern_m12.c:2919
 msgid "DUNGEON MASTER"
 msgstr "Dungeon Master"
 
 #: src/ui/menu_startup_m12.c:860 src/ui/menu_startup_m12.c:890
-#: src/ui/menu_startup_m12.c:11293 src/ui/menu_startup_m12.c:11748
+#: src/ui/menu_startup_m12.c:11305 src/ui/menu_startup_m12.c:11760
 #: src/ui/menu_startup_render_modern_m12.c:1624
 #: src/ui/menu_startup_render_modern_m12.c:2922
 msgid "CHAOS STRIKES BACK"
@@ -560,15 +560,15 @@ msgstr "CSB ユーティリティディスク (FM TOWNS)"
 msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "CSB ユーティリティ ディスク — ヒント オラクル"
 
-#: src/ui/menu_startup_m12.c:867 src/ui/menu_startup_m12.c:12832
-#: src/ui/menu_startup_m12.c:12835 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_m12.c:867 src/ui/menu_startup_m12.c:12844
+#: src/ui/menu_startup_m12.c:12847 src/ui/menu_startup_render_modern_m12.c:1996
 #: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr "伝承の博物館"
 
 #: src/ui/menu_startup_m12.c:868 src/ui/menu_startup_m12.c:9609
-#: src/ui/menu_startup_m12.c:11487 src/ui/menu_startup_m12.c:12867
-#: src/ui/menu_startup_m12.c:12870 src/ui/menu_startup_m12.c:13017
+#: src/ui/menu_startup_m12.c:11499 src/ui/menu_startup_m12.c:12879
+#: src/ui/menu_startup_m12.c:12882 src/ui/menu_startup_m12.c:13029
 msgid "SETTINGS"
 msgstr "設定"
 
@@ -788,8 +788,8 @@ msgstr "V1 は基準となる挙動を保持する"
 msgid "CHRISTOPHE FONTANEL DOCUMENTED VITAL HISTORY"
 msgstr "クリストフ・フォンタネルが貴重な歴史を記録した"
 
-#: src/ui/menu_startup_m12.c:914 src/ui/menu_startup_m12.c:12849
-#: src/ui/menu_startup_m12.c:12852
+#: src/ui/menu_startup_m12.c:914 src/ui/menu_startup_m12.c:12861
+#: src/ui/menu_startup_m12.c:12864
 msgid "CREDITS"
 msgstr "クレジット"
 
@@ -933,8 +933,8 @@ msgstr "上下で移動   ENTERで開く   ESCで終了"
 msgid "PERSISTED OPTIONS"
 msgstr "保存されたオプション"
 
-#: src/ui/menu_startup_m12.c:1138 src/ui/menu_startup_m12.c:11849
-#: src/ui/menu_startup_m12.c:14072
+#: src/ui/menu_startup_m12.c:1138 src/ui/menu_startup_m12.c:11861
+#: src/ui/menu_startup_m12.c:14084
 msgid "LANGUAGE"
 msgstr "言語"
 
@@ -958,8 +958,8 @@ msgstr "ウィンドウ モード"
 msgid "CHANGES SAVE IMMEDIATELY TO CONFIG"
 msgstr "変更は即座に設定に保存"
 
-#: src/ui/menu_startup_m12.c:1144 src/ui/menu_startup_m12.c:12182
-#: src/ui/menu_startup_m12.c:12225
+#: src/ui/menu_startup_m12.c:1144 src/ui/menu_startup_m12.c:12194
+#: src/ui/menu_startup_m12.c:12237
 msgid "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 msgstr "左右で切替   ENTERで進行   ESCで戻る"
 
@@ -1083,7 +1083,7 @@ msgid "BUILDING SEARCH ROOTS"
 msgstr "建物探索ルーツ"
 
 #: src/ui/menu_startup_m12.c:2153 src/ui/menu_startup_m12.c:2155
-#: src/ui/menu_startup_m12.c:11027
+#: src/ui/menu_startup_m12.c:11023
 msgid "CHECKING ORIGINAL FILE CANDIDATES"
 msgstr "オリジナルファイル候補の確認"
 
@@ -1098,9 +1098,9 @@ msgstr "必要なファイルの一致"
 #: src/ui/menu_startup_m12.c:2166 src/ui/menu_startup_m12.c:2171
 #: src/ui/menu_startup_m12.c:2548 src/ui/menu_startup_m12.c:2663
 #: src/ui/menu_startup_m12.c:2922 src/ui/menu_startup_m12.c:3031
-#: src/ui/menu_startup_m12.c:11025 src/ui/menu_startup_m12.c:11035
-#: src/ui/menu_startup_m12.c:12173 src/ui/menu_startup_m12.c:12219
-#: src/ui/menu_startup_m12.c:14937
+#: src/ui/menu_startup_m12.c:11021 src/ui/menu_startup_m12.c:11031
+#: src/ui/menu_startup_m12.c:12185 src/ui/menu_startup_m12.c:12231
+#: src/ui/menu_startup_m12.c:14949
 msgid "SCANNING GAME DATA"
 msgstr "ゲームデータをスキャン中"
 
@@ -1113,7 +1113,7 @@ msgid "SCAN COMPLETE"
 msgstr "スキャン完了"
 
 #: src/ui/menu_startup_m12.c:2175 src/ui/menu_startup_m12.c:2832
-#: src/ui/menu_startup_m12.c:3059 src/ui/menu_startup_m12.c:14890
+#: src/ui/menu_startup_m12.c:3059 src/ui/menu_startup_m12.c:14902
 msgid "DATA SCAN CANCELLED"
 msgstr "データスキャンがキャンセルされました"
 
@@ -1148,7 +1148,7 @@ msgid "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 msgstr "システム設定でフォルダーへのアクセスを許可して再スキャンしてください"
 
 #: src/ui/menu_startup_m12.c:2457 src/ui/menu_startup_m12.c:10941
-#: src/ui/menu_startup_m12.c:11094
+#: src/ui/menu_startup_m12.c:11090
 msgid "TITLE START AVAILABLE"
 msgstr "TITLE START AVAILABLE"
 
@@ -1169,7 +1169,7 @@ msgid "WAITING FOR CURRENT FILE CHECK TO FINISH"
 msgstr "現在のファイルのチェックが完了するのを待っています"
 
 #: src/ui/menu_startup_m12.c:2833 src/ui/menu_startup_m12.c:3062
-#: src/ui/menu_startup_m12.c:11037 src/ui/menu_startup_m12.c:14893
+#: src/ui/menu_startup_m12.c:11033 src/ui/menu_startup_m12.c:14905
 msgid "GAME AVAILABILITY WAS NOT UPDATED"
 msgstr "ゲームの可用性は更新されませんでした"
 
@@ -1178,11 +1178,11 @@ msgid "DATA DIRECTORY NOT FOUND"
 msgstr "ゲームデータが見つかりません"
 
 #: src/ui/menu_startup_m12.c:2875 src/ui/menu_startup_m12.c:3015
-#: src/ui/menu_startup_m12.c:3063 src/ui/menu_startup_m12.c:14894
+#: src/ui/menu_startup_m12.c:3063 src/ui/menu_startup_m12.c:14906
 msgid "CHOOSE AN EXISTING FOLDER"
 msgstr "既存のフォルダーを選択してください"
 
-#: src/ui/menu_startup_m12.c:3060 src/ui/menu_startup_m12.c:14891
+#: src/ui/menu_startup_m12.c:3060 src/ui/menu_startup_m12.c:14903
 msgid "DATA SCAN FAILED"
 msgstr "データスキャンに失敗しました"
 
@@ -1214,7 +1214,7 @@ msgstr "PC34 エクスポートに失敗しました"
 msgid "CHECK QUICK RESUME SAVE"
 msgstr "クイックレジュームを確認 保存"
 
-#: src/ui/menu_startup_m12.c:3238 src/ui/menu_startup_m12.c:14361
+#: src/ui/menu_startup_m12.c:3238 src/ui/menu_startup_m12.c:14373
 msgid "NO SAVES FOUND"
 msgstr "ゲームデータが見つかりません"
 
@@ -1255,7 +1255,7 @@ msgid "CUSTOM MUSIC"
 msgstr "カスタム"
 
 #: src/ui/menu_startup_m12.c:3601 src/ui/menu_startup_m12.c:3610
-#: src/ui/menu_startup_m12.c:14596 src/ui/menu_startup_m12.c:14601
+#: src/ui/menu_startup_m12.c:14608 src/ui/menu_startup_m12.c:14613
 msgid "CUSTOM MUSIC FOLDER UNCHANGED"
 msgstr "CUSTOM MUSIC FOLDER UNCHANGED"
 
@@ -1278,7 +1278,7 @@ msgid "SELECT A BROAD TTF OR OTF FONT"
 msgstr "幅広い TTF または OTF フォントを選択してください"
 
 #: src/ui/menu_startup_m12.c:3638 src/ui/menu_startup_m12.c:3646
-#: src/ui/menu_startup_m12.c:14633
+#: src/ui/menu_startup_m12.c:14645
 msgid "UNICODE FONT UNCHANGED"
 msgstr "Unicode フォントは変更されません"
 
@@ -1291,7 +1291,7 @@ msgid "SELECT A .FSART FILE"
 msgstr "行き先を選択"
 
 #: src/ui/menu_startup_m12.c:3696 src/ui/menu_startup_m12.c:3704
-#: src/ui/menu_startup_m12.c:14674
+#: src/ui/menu_startup_m12.c:14686
 msgid "V2.2 ARTPACK UNCHANGED"
 msgstr "V2.2 アートパックは変更されていません"
 
@@ -1299,8 +1299,8 @@ msgstr "V2.2 アートパックは変更されていません"
 msgid "NEEDS LOGIN"
 msgstr "ログインが必要です"
 
-#: src/ui/menu_startup_m12.c:6263 src/ui/menu_startup_m12.c:12174
-#: src/ui/menu_startup_m12.c:12220
+#: src/ui/menu_startup_m12.c:6263 src/ui/menu_startup_m12.c:12186
+#: src/ui/menu_startup_m12.c:12232
 msgid "READY"
 msgstr "準備完了"
 
@@ -1320,7 +1320,7 @@ msgstr "設定"
 msgid "SCALE"
 msgstr "スケール"
 
-#: src/ui/menu_startup_m12.c:6413 src/ui/menu_startup_m12.c:14120
+#: src/ui/menu_startup_m12.c:6413 src/ui/menu_startup_m12.c:14132
 msgid "ASPECT RATIO"
 msgstr "アスペクト比"
 
@@ -1456,7 +1456,7 @@ msgstr "レトロアチーブメント API トークン"
 msgid "RETROACHIEVEMENTS SERVER"
 msgstr "レトロアチーブメントサーバー"
 
-#: src/ui/menu_startup_m12.c:6448 src/ui/menu_startup_m12.c:14316
+#: src/ui/menu_startup_m12.c:6448 src/ui/menu_startup_m12.c:14328
 msgid "SAVE BROWSER"
 msgstr "ブラウザを保存"
 
@@ -1544,7 +1544,7 @@ msgstr "読む..."
 msgid "GENERAL"
 msgstr "全般"
 
-#: src/ui/menu_startup_m12.c:6571 src/ui/menu_startup_m12.c:14011
+#: src/ui/menu_startup_m12.c:6571 src/ui/menu_startup_m12.c:14023
 msgid "RENDERER"
 msgstr "レンダラー"
 
@@ -1565,7 +1565,7 @@ msgid "APPEARANCE"
 msgstr "外観"
 
 #: src/ui/menu_startup_m12.c:7129 src/ui/menu_startup_m12.c:7230
-#: src/ui/menu_startup_m12.c:12175 src/ui/menu_startup_m12.c:12221
+#: src/ui/menu_startup_m12.c:12187 src/ui/menu_startup_m12.c:12233
 msgid "DATA FILES NOT FOUND"
 msgstr "オリジナルファイルが見つかりません"
 
@@ -1679,183 +1679,183 @@ msgstr "タイトルを開始"
 msgid "VERIFIED SOURCE DATA"
 msgstr "検証済みゲームデータ"
 
-#: src/ui/menu_startup_m12.c:11098
+#: src/ui/menu_startup_m12.c:11094
 msgid "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 msgstr "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 
-#: src/ui/menu_startup_m12.c:11136
+#: src/ui/menu_startup_m12.c:11148
 msgid "New Game (Original)"
 msgstr "ニューゲーム（オリジナル）"
 
-#: src/ui/menu_startup_m12.c:11137
+#: src/ui/menu_startup_m12.c:11149
 msgid "New Game (Original + Filters)"
 msgstr "ニューゲーム（オリジナル＋フィルター）"
 
-#: src/ui/menu_startup_m12.c:11138
+#: src/ui/menu_startup_m12.c:11150
 msgid "New Game (Original 10x Upscale)"
 msgstr "ニューゲーム（オリジナル 10倍アップスケール）"
 
-#: src/ui/menu_startup_m12.c:11139
+#: src/ui/menu_startup_m12.c:11151
 msgid "Continue Saved Game"
 msgstr "セーブデータから再開"
 
-#: src/ui/menu_startup_m12.c:11140
+#: src/ui/menu_startup_m12.c:11152
 msgid "New Game (Modern Graphics)"
 msgstr "ニューゲーム（モダングラフィック）"
 
-#: src/ui/menu_startup_m12.c:11148
+#: src/ui/menu_startup_m12.c:11160
 msgid "Museum of Lore"
 msgstr "伝承の博物館"
 
-#: src/ui/menu_startup_m12.c:11149
+#: src/ui/menu_startup_m12.c:11161
 msgid "Manual / Docs"
 msgstr "マニュアル / ドキュメント"
 
-#: src/ui/menu_startup_m12.c:11150
+#: src/ui/menu_startup_m12.c:11162
 msgid "Bestiary"
 msgstr "モンスター図鑑"
 
-#: src/ui/menu_startup_m12.c:11151
+#: src/ui/menu_startup_m12.c:11163
 msgid "Spell Reference"
 msgstr "呪文リファレンス"
 
-#: src/ui/menu_startup_m12.c:11152
+#: src/ui/menu_startup_m12.c:11164
 msgid "Map Viewer"
 msgstr "マップビューアー"
 
-#: src/ui/menu_startup_m12.c:11153
+#: src/ui/menu_startup_m12.c:11165
 msgid "Item Encyclopedia"
 msgstr "アイテム図鑑"
 
-#: src/ui/menu_startup_m12.c:11154
+#: src/ui/menu_startup_m12.c:11166
 msgid "Changelog"
 msgstr "更新履歴"
 
-#: src/ui/menu_startup_m12.c:11155
+#: src/ui/menu_startup_m12.c:11167
 msgid "Screenshot Gallery"
 msgstr "スクリーンショットギャラリー"
 
-#: src/ui/menu_startup_m12.c:11184
+#: src/ui/menu_startup_m12.c:11196
 msgid "NO DATA SOURCE YET"
 msgstr "ソースなし"
 
-#: src/ui/menu_startup_m12.c:11257
+#: src/ui/menu_startup_m12.c:11269
 msgid "Up/Down Navigate  |  Enter Select"
 msgstr "上下 移動  |  Enter 選択"
 
-#: src/ui/menu_startup_m12.c:11281
+#: src/ui/menu_startup_m12.c:11293
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Select"
 msgstr "Escape 戻る  |  上下 移動  |  Enter 選択"
 
-#: src/ui/menu_startup_m12.c:11310
+#: src/ui/menu_startup_m12.c:11322
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Start"
 msgstr "Escape 戻る  |  上下 移動  |  Enter 開始"
 
-#: src/ui/menu_startup_m12.c:11334
+#: src/ui/menu_startup_m12.c:11346
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Open"
 msgstr "Escape 戻る  |  上下 移動  |  Enter 開く"
 
-#: src/ui/menu_startup_m12.c:11478
+#: src/ui/menu_startup_m12.c:11490
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > タブ切替   上下 移動   Enter 変更"
 
-#: src/ui/menu_startup_m12.c:12137 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12149 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "サポートされているネイティブ プラットフォームはありません"
 
-#: src/ui/menu_startup_m12.c:12138
+#: src/ui/menu_startup_m12.c:12150
 msgid "ESC BACK"
 msgstr "ESC BACK"
 
-#: src/ui/menu_startup_m12.c:12161 src/ui/menu_startup_m12.c:13997
+#: src/ui/menu_startup_m12.c:12173 src/ui/menu_startup_m12.c:14009
 msgid "V2.1 UPSCALED"
 msgstr "V2.1 アップスケール"
 
-#: src/ui/menu_startup_m12.c:13984
+#: src/ui/menu_startup_m12.c:13996
 msgid "GAME OPTIONS"
 msgstr "ゲームオプション"
 
-#: src/ui/menu_startup_m12.c:14025
+#: src/ui/menu_startup_m12.c:14037
 msgid "ARCHITECTURE"
 msgstr "アーカイブ状況"
 
-#: src/ui/menu_startup_m12.c:14038
+#: src/ui/menu_startup_m12.c:14050
 msgid "VERSION"
 msgstr "バージョン"
 
-#: src/ui/menu_startup_m12.c:14059
+#: src/ui/menu_startup_m12.c:14071
 msgid "PATCH"
 msgstr "パッチ"
 
-#: src/ui/menu_startup_m12.c:14085
+#: src/ui/menu_startup_m12.c:14097
 msgid "CHEATS"
 msgstr "チート"
 
-#: src/ui/menu_startup_m12.c:14098
+#: src/ui/menu_startup_m12.c:14110
 msgid "SPEED"
 msgstr "速度"
 
-#: src/ui/menu_startup_m12.c:14110
+#: src/ui/menu_startup_m12.c:14122
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
 msgstr "チートを有効にすると速度／ホットキーが解放されます"
 
-#: src/ui/menu_startup_m12.c:14132
+#: src/ui/menu_startup_m12.c:14144
 msgid "LOCKED BY V1 ORIGINAL MODE"
 msgstr "V1 オリジナルモードによりロック中"
 
-#: src/ui/menu_startup_m12.c:14142
+#: src/ui/menu_startup_m12.c:14154
 msgid "RESOLUTION"
 msgstr "解像度"
 
-#: src/ui/menu_startup_m12.c:14156
+#: src/ui/menu_startup_m12.c:14168
 msgid "LOCKED BY V2.0 FILTERED MODE"
 msgstr "V1 オリジナルモードによりロック中"
 
-#: src/ui/menu_startup_m12.c:14177
+#: src/ui/menu_startup_m12.c:14189
 msgid "> DATA FILES NOT FOUND"
 msgstr "オリジナルファイルが見つかりません"
 
-#: src/ui/menu_startup_m12.c:14179
+#: src/ui/menu_startup_m12.c:14191
 msgid "> RENDERER UNAVAILABLE"
 msgstr "レンダラーバックエンドが利用できません"
 
-#: src/ui/menu_startup_m12.c:14180
+#: src/ui/menu_startup_m12.c:14192
 msgid "> LAUNCH"
 msgstr "> 起動"
 
-#: src/ui/menu_startup_m12.c:14193
+#: src/ui/menu_startup_m12.c:14205
 msgid "ESC: BACK  ARROWS: NAVIGATE  ENTER: SELECT"
 msgstr "ESC: 戻る  矢印キー: 移動  ENTER: 選択"
 
-#: src/ui/menu_startup_m12.c:14591
+#: src/ui/menu_startup_m12.c:14603
 msgid "CUSTOM MUSIC FOLDER SELECTED"
 msgstr "CUSTOM MUSIC FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14597
+#: src/ui/menu_startup_m12.c:14609
 msgid "NO FOLDER SELECTED"
 msgstr "NO FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14602
+#: src/ui/menu_startup_m12.c:14614
 msgid "FOLDER MISSING OR PATH TOO LONG"
 msgstr "FOLDER MISSING OR PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14627
+#: src/ui/menu_startup_m12.c:14639
 msgid "UNICODE FONT SELECTED"
 msgstr "UNICODEフォントが選択されました"
 
-#: src/ui/menu_startup_m12.c:14635 src/ui/menu_startup_m12.c:14676
+#: src/ui/menu_startup_m12.c:14647 src/ui/menu_startup_m12.c:14688
 msgid "NO FILE SELECTED"
 msgstr "ファイルが選択されていません"
 
-#: src/ui/menu_startup_m12.c:14636 src/ui/menu_startup_m12.c:14677
+#: src/ui/menu_startup_m12.c:14648 src/ui/menu_startup_m12.c:14689
 msgid "FILE PATH TOO LONG"
 msgstr "FILE PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14661
+#: src/ui/menu_startup_m12.c:14673
 msgid "V2.2 ARTPACK SELECTED"
 msgstr "V2.2 アートパックが選択されました"
 
-#: src/ui/menu_startup_m12.c:14667
+#: src/ui/menu_startup_m12.c:14679
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 アートパックが拒否されました"
 

@@ -44,6 +44,16 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            icon!=(int)(sub+119u))return 0;
     }
+    /* F0033 rotates the compass inventory icon with party direction.
+     * The floor remains G533. Validate the raw subtype before binding. */
+    if(type==THING_TYPE_JUNK&&sub==0u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=0||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=0))return 0;
+    /* F0033 selects rope icon 136. Its raw subtype must agree with the
+     * decoded Thing before replacing the G571 floor graphic. */
+    if(type==THING_TYPE_JUNK&&sub==45u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=45||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=136))return 0;
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected||expected!=(unsigned)graphic)return 0;
     *outType=type;*outSubtype=sub;return 1;
@@ -59,9 +69,33 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceItemType=(uint8_t)type;
     p->sourceItemSubtype=(uint8_t)subtype;
     p->sourceItemFacing=(uint8_t)((direction+2)&3);
+    p->sourceItemMirror=0;
+    p->sourceItemDisplayTilt=0;
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G571 is 32x15. Preserve the full coiled silhouette and reflect
+     * its spiral with the source. The authored rope rests on the floor. */
+    if(type==THING_TYPE_JUNK&&subtype==45u&&item->graphicsId==571&&
+       item->assetWidth==32&&item->assetHeight==15){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->height=p->width*(1.06151f/13.3f);
+        p->y+=0.5f*p->height;
+        p->previousY=p->y;
+        return;
+    }
+
+    /* G533 is 16x7. Its asymmetric suspension loop follows the source
+     * mirror. Use the authored case's physical depth for thickness. */
+    if(type==THING_TYPE_JUNK&&subtype==0u&&item->graphicsId==533&&
+       item->assetWidth==16&&item->assetHeight==7){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->height=p->width*(2.9327929f/15.388f);
+        p->y+=0.5f*p->height;
+        p->previousY=p->y;
+        return;
+    }
 
     /* G582 is 9x4. Its eight-column silver disc lies to the left of
      * the final cast-shadow column. Mirror the half-column offset too. */

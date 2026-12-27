@@ -1,3 +1,11 @@
+## Modern compass
+
+PC34 G533 reuses the CSB compass case and dial with DM1 source binding.
+The inventory needle follows the party direction. CPU/OpenGL projection,
+mirror, source identity and Bob export checks passed, as did the integrated
+164-frame PC34 regression. The dial and needle retain a small clearance
+in the shared model.
+
 ## Normal-resource direct map9 arrival
 
 The original-media direct-stair profile reaches map9 at (12,0,S), tick
@@ -11895,3 +11903,15 @@ poses. Captured F0107/F0791 wall ornaments remain protected source pixels.
 The active F0128 plan excludes the outer D2 pit/stairs floor passes.
 Original-media tests replace those tiles with corridors and confirm identical
 native pixels and ownership, then check CPU and OpenGL mesh presentation.
+
+## Native Modern launch admission
+
+Authenticated PC34 English I34E graphics can launch the source-bound V2.2
+renderer without an external reviewed art pack. Other editions retain the
+reviewed-pack gate and V2.1 fallback. This admission does not establish full
+3D coverage or visual parity for every scene.
+
+## Modern braided rope
+
+PC34 G571 uses a Bob-authored three-strand rope with source-bound placement.
+Focused source, inventory and CPU/OpenGL projection checks cover the model.

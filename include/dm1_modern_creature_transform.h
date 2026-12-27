@@ -2,6 +2,7 @@
 #define DM1_MODERN_CREATURE_TRANSFORM_H
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_scene.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -137,6 +138,7 @@ static inline void dm1_creature_transform(
     unsigned facing = p->sourceCreatureFacing & 3u;
     float forwardX = fx[facing], forwardZ = fz[facing];
     float rightX = forwardZ, rightZ = -forwardX;
+    float lateral = p->sourceItemMesh && p->sourceItemMirror ? -1.0f : 1.0f;
     /* ReDMCSB DUNVIEW.C F0115:5314-5379 mirrors G654 as a whole.
      * Facing alone swaps which of the two splayed legs is nearest.
      * Reflect the local lateral axis for positions and normals alike. */
@@ -144,13 +146,38 @@ static inline void dm1_creature_transform(
         rightX = -rightX;
         rightZ = -rightZ;
     }
-    position[0] = p->x + horizontalScale * (rightX * v->x + forwardX * v->z);
-    position[1] = p->y + (v->y / 1.8f - 0.5f) * p->height;
-    position[2] = p->z + horizontalScale * (rightZ * v->x + forwardZ * v->z);
+    float vx = v->x, vz = v->z, nx = v->nx, nz = v->nz;
+    if (p->sourceItemMesh && p->sourceItemDisplayTilt &&
+        p->sourceItemType == THING_TYPE_JUNK && p->sourceItemSubtype == 0 &&
+        v->material == 2) {
+        /* F0033 rotates the inventory compass with the party. Rotate
+         * only its needle around the pivot in the local horizontal plane. */
+        unsigned direction = p->sourceItemCompassDirection & 3u;
+        float c = direction == 1 ? 1.0f : direction == 3 ? -1.0f : 0.0f;
+        float s = direction == 0 ? -1.0f : direction == 2 ? 1.0f : 0.0f;
+        float x = vx, n = nx;
+        vx = c*x - s*vz; vz = s*x + c*vz;
+        nx = c*n - s*nz; nz = s*n + c*nz;
+    }
+    float localY = (v->y / 1.8f - 0.5f) * p->height;
+    float localZ = horizontalScale * vz;
+    float normalY = v->ny * (1.8f / p->height);
+    float normalZ = nz / horizontalScale;
+    if (p->sourceItemMesh && p->sourceItemDisplayTilt) {
+        /* 55 degrees toward the viewer exposes the dial in inventory. */
+        float y = localY, ny = normalY;
+        localY = 0.5735764f*y - 0.8191520f*localZ;
+        localZ = 0.8191520f*y + 0.5735764f*localZ;
+        normalY = 0.5735764f*ny - 0.8191520f*normalZ;
+        normalZ = 0.8191520f*ny + 0.5735764f*normalZ;
+    }
+    position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;
+    position[1] = p->y + localY;
+    position[2] = p->z + horizontalScale * rightZ * vx * lateral + forwardZ * localZ;
     /* Normals use the inverse transpose of the nonuniform position scale. */
-    normal[0] = (rightX * v->nx + forwardX * v->nz) / horizontalScale;
-    normal[1] = v->ny * (1.8f / p->height);
-    normal[2] = (rightZ * v->nx + forwardZ * v->nz) / horizontalScale;
+    normal[0] = rightX * nx * lateral / horizontalScale + forwardX * normalZ;
+    normal[1] = normalY;
+    normal[2] = rightZ * nx * lateral / horizontalScale + forwardZ * normalZ;
     {
         float length = sqrtf(normal[0]*normal[0] + normal[1]*normal[1] +
                              normal[2]*normal[2]);

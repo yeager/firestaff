@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Launch source-bound Modern directly for authenticated PC34 English graphics;
+  retain reviewed-pack admission for other editions.
+- Add source-bound braided rope and compass models to Modern DM1.
+
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.
 

@@ -40284,10 +40284,10 @@ static void m11_apply_launcher_options_handoff(
     (void)M11_Audio_SetVolumes(&state->audioState, master, sfx, music, sfx);
 }
 
-/* Resolve DM1's requested presentation against the selected media and the
- * finished real-art gate. The normal DM1 path reinitializes GameView after it
- * has decoded the selected dungeon, so apply this after that reset as well as
- * at the initial handoff. */
+/* Resolve DM1's requested presentation against the authenticated source
+ * renderer or the finished real-art gate. The normal DM1 path reinitializes
+ * GameView after decoding the dungeon, so apply this after that reset as well
+ * as at the initial handoff. */
 static void m11_apply_dm1_presentation_mode_resolution(
     M11_GameViewState* state,
     const M11_GameLaunchSpec* spec,
@@ -40298,10 +40298,10 @@ static void m11_apply_dm1_presentation_mode_resolution(
                sizeof(state->dm1ModernRealArtGate));
     if (!state || !spec || !spec->gameId ||
         strcmp(spec->gameId, "dm1") != 0 ||
-        !dm1_v2_boot_startup_prepare_pc34(spec->gameId,
-                                          spec->dataDir,
-                                          spec->presentationMode,
-                                          &receipt)) {
+        !dm1_v2_boot_startup_prepare_source_pc34(spec->gameId,
+            spec->dataDir,
+            spec->presentationMode,
+            spec->verifiedAssetMd5, &receipt)) {
         return;
     }
     state->dm1ModernRealArtGate = receipt.v22_real_art_runtime_gate;

@@ -84,7 +84,7 @@ msgid "GAME"
 msgstr "OYUN"
 
 #: src/ui/menu_startup_m12.c:326 src/ui/menu_startup_m12.c:6568
-#: src/ui/menu_startup_m12.c:11851
+#: src/ui/menu_startup_m12.c:11863
 msgid "GRAPHICS"
 msgstr "GRAFİKLER"
 
@@ -412,8 +412,8 @@ msgstr "VULKAN"
 msgid "AVAILABLE"
 msgstr "AVAILABLE"
 
-#: src/ui/menu_startup_m12.c:562 src/ui/menu_startup_m12.c:11876
-#: src/ui/menu_startup_m12.c:14060 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:562 src/ui/menu_startup_m12.c:11888
+#: src/ui/menu_startup_m12.c:14072 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr "UNAVAILABLE"
 
@@ -526,14 +526,14 @@ msgid "REMASTERED"
 msgstr "YENİDEN DÜZENLENMİŞ"
 
 #: src/ui/menu_startup_m12.c:859 src/ui/menu_startup_m12.c:880
-#: src/ui/menu_startup_m12.c:11291 src/ui/menu_startup_m12.c:11734
+#: src/ui/menu_startup_m12.c:11303 src/ui/menu_startup_m12.c:11746
 #: src/ui/menu_startup_render_modern_m12.c:1622
 #: src/ui/menu_startup_render_modern_m12.c:2919
 msgid "DUNGEON MASTER"
 msgstr "Dungeon Master"
 
 #: src/ui/menu_startup_m12.c:860 src/ui/menu_startup_m12.c:890
-#: src/ui/menu_startup_m12.c:11293 src/ui/menu_startup_m12.c:11748
+#: src/ui/menu_startup_m12.c:11305 src/ui/menu_startup_m12.c:11760
 #: src/ui/menu_startup_render_modern_m12.c:1624
 #: src/ui/menu_startup_render_modern_m12.c:2922
 msgid "CHAOS STRIKES BACK"
@@ -560,15 +560,15 @@ msgstr "CSB YARDIMCI DİSK (FM ŞEHİRLERİ)"
 msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "CSB YARDIMCI DİSK — HINT ORACLE"
 
-#: src/ui/menu_startup_m12.c:867 src/ui/menu_startup_m12.c:12832
-#: src/ui/menu_startup_m12.c:12835 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_m12.c:867 src/ui/menu_startup_m12.c:12844
+#: src/ui/menu_startup_m12.c:12847 src/ui/menu_startup_render_modern_m12.c:1996
 #: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr "TARİH MÜZESİ"
 
 #: src/ui/menu_startup_m12.c:868 src/ui/menu_startup_m12.c:9609
-#: src/ui/menu_startup_m12.c:11487 src/ui/menu_startup_m12.c:12867
-#: src/ui/menu_startup_m12.c:12870 src/ui/menu_startup_m12.c:13017
+#: src/ui/menu_startup_m12.c:11499 src/ui/menu_startup_m12.c:12879
+#: src/ui/menu_startup_m12.c:12882 src/ui/menu_startup_m12.c:13029
 msgid "SETTINGS"
 msgstr "SETTINGS"
 
@@ -788,8 +788,8 @@ msgstr "V1 TEMEL DAVRANIŞI KORUR"
 msgid "CHRISTOPHE FONTANEL DOCUMENTED VITAL HISTORY"
 msgstr "CHRISTOPHE FONTANEL HAYATİ TARİHİ BELGELEDİ"
 
-#: src/ui/menu_startup_m12.c:914 src/ui/menu_startup_m12.c:12849
-#: src/ui/menu_startup_m12.c:12852
+#: src/ui/menu_startup_m12.c:914 src/ui/menu_startup_m12.c:12861
+#: src/ui/menu_startup_m12.c:12864
 msgid "CREDITS"
 msgstr "EMEĞİ GEÇENLER"
 
@@ -933,8 +933,8 @@ msgstr "UP/DOWN MOVE   ENTER OPEN   ESC EXIT"
 msgid "PERSISTED OPTIONS"
 msgstr "PERSISTED OPTIONS"
 
-#: src/ui/menu_startup_m12.c:1138 src/ui/menu_startup_m12.c:11849
-#: src/ui/menu_startup_m12.c:14072
+#: src/ui/menu_startup_m12.c:1138 src/ui/menu_startup_m12.c:11861
+#: src/ui/menu_startup_m12.c:14084
 msgid "LANGUAGE"
 msgstr "LANGUAGE"
 
@@ -958,8 +958,8 @@ msgstr "WINDOW MODE"
 msgid "CHANGES SAVE IMMEDIATELY TO CONFIG"
 msgstr "CHANGES SAVE IMMEDIATELY TO CONFIG"
 
-#: src/ui/menu_startup_m12.c:1144 src/ui/menu_startup_m12.c:12182
-#: src/ui/menu_startup_m12.c:12225
+#: src/ui/menu_startup_m12.c:1144 src/ui/menu_startup_m12.c:12194
+#: src/ui/menu_startup_m12.c:12237
 msgid "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 msgstr "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 
@@ -1083,7 +1083,7 @@ msgid "BUILDING SEARCH ROOTS"
 msgstr "ARAMA KÖKLERİNİ OLUŞTURMAK"
 
 #: src/ui/menu_startup_m12.c:2153 src/ui/menu_startup_m12.c:2155
-#: src/ui/menu_startup_m12.c:11027
+#: src/ui/menu_startup_m12.c:11023
 msgid "CHECKING ORIGINAL FILE CANDIDATES"
 msgstr "ORİJİNAL DOSYA ADAYLARININ KONTROLÜ"
 
@@ -1098,9 +1098,9 @@ msgstr "GEREKLİ DOSYALARIN EŞLEŞTİRİLMESİ"
 #: src/ui/menu_startup_m12.c:2166 src/ui/menu_startup_m12.c:2171
 #: src/ui/menu_startup_m12.c:2548 src/ui/menu_startup_m12.c:2663
 #: src/ui/menu_startup_m12.c:2922 src/ui/menu_startup_m12.c:3031
-#: src/ui/menu_startup_m12.c:11025 src/ui/menu_startup_m12.c:11035
-#: src/ui/menu_startup_m12.c:12173 src/ui/menu_startup_m12.c:12219
-#: src/ui/menu_startup_m12.c:14937
+#: src/ui/menu_startup_m12.c:11021 src/ui/menu_startup_m12.c:11031
+#: src/ui/menu_startup_m12.c:12185 src/ui/menu_startup_m12.c:12231
+#: src/ui/menu_startup_m12.c:14949
 msgid "SCANNING GAME DATA"
 msgstr "OYUN VERİLERİ TARANIYOR"
 
@@ -1113,7 +1113,7 @@ msgid "SCAN COMPLETE"
 msgstr "TARAMA TAMAMLANDI"
 
 #: src/ui/menu_startup_m12.c:2175 src/ui/menu_startup_m12.c:2832
-#: src/ui/menu_startup_m12.c:3059 src/ui/menu_startup_m12.c:14890
+#: src/ui/menu_startup_m12.c:3059 src/ui/menu_startup_m12.c:14902
 msgid "DATA SCAN CANCELLED"
 msgstr "VERİ TARAMA İPTAL EDİLDİ"
 
@@ -1148,7 +1148,7 @@ msgid "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 msgstr "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 
 #: src/ui/menu_startup_m12.c:2457 src/ui/menu_startup_m12.c:10941
-#: src/ui/menu_startup_m12.c:11094
+#: src/ui/menu_startup_m12.c:11090
 msgid "TITLE START AVAILABLE"
 msgstr "TITLE START AVAILABLE"
 
@@ -1169,7 +1169,7 @@ msgid "WAITING FOR CURRENT FILE CHECK TO FINISH"
 msgstr "MEVCUT DOSYA KONTROLÜNÜN BİTMESİ BEKLENİYOR"
 
 #: src/ui/menu_startup_m12.c:2833 src/ui/menu_startup_m12.c:3062
-#: src/ui/menu_startup_m12.c:11037 src/ui/menu_startup_m12.c:14893
+#: src/ui/menu_startup_m12.c:11033 src/ui/menu_startup_m12.c:14905
 msgid "GAME AVAILABILITY WAS NOT UPDATED"
 msgstr "OYUN KULLANILABİLİRLİĞİ GÜNCELLENDİ"
 
@@ -1178,11 +1178,11 @@ msgid "DATA DIRECTORY NOT FOUND"
 msgstr "OYUN VERİLERİ BULUNAMADI"
 
 #: src/ui/menu_startup_m12.c:2875 src/ui/menu_startup_m12.c:3015
-#: src/ui/menu_startup_m12.c:3063 src/ui/menu_startup_m12.c:14894
+#: src/ui/menu_startup_m12.c:3063 src/ui/menu_startup_m12.c:14906
 msgid "CHOOSE AN EXISTING FOLDER"
 msgstr "MEVCUT BİR KLASÖR SEÇİN"
 
-#: src/ui/menu_startup_m12.c:3060 src/ui/menu_startup_m12.c:14891
+#: src/ui/menu_startup_m12.c:3060 src/ui/menu_startup_m12.c:14903
 msgid "DATA SCAN FAILED"
 msgstr "VERİ TARAMA BAŞARISIZ"
 
@@ -1214,7 +1214,7 @@ msgstr "PC34 DIŞA AKTARMA BAŞARISIZ OLDU"
 msgid "CHECK QUICK RESUME SAVE"
 msgstr "HIZLI DEVAM ET KAYDETMEYİ KONTROL EDİN"
 
-#: src/ui/menu_startup_m12.c:3238 src/ui/menu_startup_m12.c:14361
+#: src/ui/menu_startup_m12.c:3238 src/ui/menu_startup_m12.c:14373
 msgid "NO SAVES FOUND"
 msgstr "HİÇ KAYIT BULUNAMADI"
 
@@ -1255,7 +1255,7 @@ msgid "CUSTOM MUSIC"
 msgstr "ÖZEL"
 
 #: src/ui/menu_startup_m12.c:3601 src/ui/menu_startup_m12.c:3610
-#: src/ui/menu_startup_m12.c:14596 src/ui/menu_startup_m12.c:14601
+#: src/ui/menu_startup_m12.c:14608 src/ui/menu_startup_m12.c:14613
 msgid "CUSTOM MUSIC FOLDER UNCHANGED"
 msgstr "CUSTOM MUSIC FOLDER UNCHANGED"
 
@@ -1278,7 +1278,7 @@ msgid "SELECT A BROAD TTF OR OTF FONT"
 msgstr "GENİŞ BİR TTF VEYA OTF YAZI TİPİ SEÇİN"
 
 #: src/ui/menu_startup_m12.c:3638 src/ui/menu_startup_m12.c:3646
-#: src/ui/menu_startup_m12.c:14633
+#: src/ui/menu_startup_m12.c:14645
 msgid "UNICODE FONT UNCHANGED"
 msgstr "UNICODE YAZI TİPİ DEĞİŞTİRİLMEDİ"
 
@@ -1291,7 +1291,7 @@ msgid "SELECT A .FSART FILE"
 msgstr "BİR HEDEF SEÇİN"
 
 #: src/ui/menu_startup_m12.c:3696 src/ui/menu_startup_m12.c:3704
-#: src/ui/menu_startup_m12.c:14674
+#: src/ui/menu_startup_m12.c:14686
 msgid "V2.2 ARTPACK UNCHANGED"
 msgstr "V2.2 ARTPACK DEĞİŞMEDİ"
 
@@ -1299,8 +1299,8 @@ msgstr "V2.2 ARTPACK DEĞİŞMEDİ"
 msgid "NEEDS LOGIN"
 msgstr "GİRİŞ YAPILMASI GEREKİYOR"
 
-#: src/ui/menu_startup_m12.c:6263 src/ui/menu_startup_m12.c:12174
-#: src/ui/menu_startup_m12.c:12220
+#: src/ui/menu_startup_m12.c:6263 src/ui/menu_startup_m12.c:12186
+#: src/ui/menu_startup_m12.c:12232
 msgid "READY"
 msgstr "HAZIR"
 
@@ -1320,7 +1320,7 @@ msgstr "AYARLAR"
 msgid "SCALE"
 msgstr "SCALE"
 
-#: src/ui/menu_startup_m12.c:6413 src/ui/menu_startup_m12.c:14120
+#: src/ui/menu_startup_m12.c:6413 src/ui/menu_startup_m12.c:14132
 msgid "ASPECT RATIO"
 msgstr "ASPECT RATIO"
 
@@ -1456,7 +1456,7 @@ msgstr "GERİ BAŞARILAR API JETONU"
 msgid "RETROACHIEVEMENTS SERVER"
 msgstr "GERİ BAŞARILAR SUNUCUSU"
 
-#: src/ui/menu_startup_m12.c:6448 src/ui/menu_startup_m12.c:14316
+#: src/ui/menu_startup_m12.c:6448 src/ui/menu_startup_m12.c:14328
 msgid "SAVE BROWSER"
 msgstr "TARAYICIYI KAYDET"
 
@@ -1544,7 +1544,7 @@ msgstr "OKU..."
 msgid "GENERAL"
 msgstr "GENEL"
 
-#: src/ui/menu_startup_m12.c:6571 src/ui/menu_startup_m12.c:14011
+#: src/ui/menu_startup_m12.c:6571 src/ui/menu_startup_m12.c:14023
 msgid "RENDERER"
 msgstr "RENDERER"
 
@@ -1565,7 +1565,7 @@ msgid "APPEARANCE"
 msgstr "GÖRÜNÜM"
 
 #: src/ui/menu_startup_m12.c:7129 src/ui/menu_startup_m12.c:7230
-#: src/ui/menu_startup_m12.c:12175 src/ui/menu_startup_m12.c:12221
+#: src/ui/menu_startup_m12.c:12187 src/ui/menu_startup_m12.c:12233
 msgid "DATA FILES NOT FOUND"
 msgstr "ORİJİNAL DOSYALAR BULUNAMADI"
 
@@ -1679,183 +1679,183 @@ msgstr "TITLE START"
 msgid "VERIFIED SOURCE DATA"
 msgstr "VERIFIED SOURCE DATA"
 
-#: src/ui/menu_startup_m12.c:11098
+#: src/ui/menu_startup_m12.c:11094
 msgid "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 msgstr "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 
-#: src/ui/menu_startup_m12.c:11136
+#: src/ui/menu_startup_m12.c:11148
 msgid "New Game (Original)"
 msgstr "Yeni Oyun (Orijinal)"
 
-#: src/ui/menu_startup_m12.c:11137
+#: src/ui/menu_startup_m12.c:11149
 msgid "New Game (Original + Filters)"
 msgstr "Yeni Oyun (Orijinal + Filtreler)"
 
-#: src/ui/menu_startup_m12.c:11138
+#: src/ui/menu_startup_m12.c:11150
 msgid "New Game (Original 10x Upscale)"
 msgstr "Yeni Oyun (Orijinal 10x Ölçekleme)"
 
-#: src/ui/menu_startup_m12.c:11139
+#: src/ui/menu_startup_m12.c:11151
 msgid "Continue Saved Game"
 msgstr "Kayıtlı Oyuna Devam Et"
 
-#: src/ui/menu_startup_m12.c:11140
+#: src/ui/menu_startup_m12.c:11152
 msgid "New Game (Modern Graphics)"
 msgstr "Yeni Oyun (Modern Grafikler)"
 
-#: src/ui/menu_startup_m12.c:11148
+#: src/ui/menu_startup_m12.c:11160
 msgid "Museum of Lore"
 msgstr "Tarih Müzesi"
 
-#: src/ui/menu_startup_m12.c:11149
+#: src/ui/menu_startup_m12.c:11161
 msgid "Manual / Docs"
 msgstr "Kılavuz / Belgeler"
 
-#: src/ui/menu_startup_m12.c:11150
+#: src/ui/menu_startup_m12.c:11162
 msgid "Bestiary"
 msgstr "Canavar Rehberi"
 
-#: src/ui/menu_startup_m12.c:11151
+#: src/ui/menu_startup_m12.c:11163
 msgid "Spell Reference"
 msgstr "Büyü Referansı"
 
-#: src/ui/menu_startup_m12.c:11152
+#: src/ui/menu_startup_m12.c:11164
 msgid "Map Viewer"
 msgstr "Harita Görüntüleyici"
 
-#: src/ui/menu_startup_m12.c:11153
+#: src/ui/menu_startup_m12.c:11165
 msgid "Item Encyclopedia"
 msgstr "Eşya Ansiklopedisi"
 
-#: src/ui/menu_startup_m12.c:11154
+#: src/ui/menu_startup_m12.c:11166
 msgid "Changelog"
 msgstr "Değişiklik Günlüğü"
 
-#: src/ui/menu_startup_m12.c:11155
+#: src/ui/menu_startup_m12.c:11167
 msgid "Screenshot Gallery"
 msgstr "Ekran Görüntüsü Galerisi"
 
-#: src/ui/menu_startup_m12.c:11184
+#: src/ui/menu_startup_m12.c:11196
 msgid "NO DATA SOURCE YET"
 msgstr "KAYNAK YOK"
 
-#: src/ui/menu_startup_m12.c:11257
+#: src/ui/menu_startup_m12.c:11269
 msgid "Up/Down Navigate  |  Enter Select"
 msgstr "Yukarı/Aşağı Gezinme |  Gir Seç"
 
-#: src/ui/menu_startup_m12.c:11281
+#: src/ui/menu_startup_m12.c:11293
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Select"
 msgstr "Geri Kaçış |  Yukarı/Aşağı Gezinme |  Gir Seç"
 
-#: src/ui/menu_startup_m12.c:11310
+#: src/ui/menu_startup_m12.c:11322
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Start"
 msgstr "Geri Kaçış |  Yukarı/Aşağı Gezinme |  Başlat'a girin"
 
-#: src/ui/menu_startup_m12.c:11334
+#: src/ui/menu_startup_m12.c:11346
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Open"
 msgstr "Geri Kaçış |  Yukarı/Aşağı Gezinme |  Açık girin"
 
-#: src/ui/menu_startup_m12.c:11478
+#: src/ui/menu_startup_m12.c:11490
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > Sekmeyi değiştir Yukarı/Aşağı Gezin Enter Değiştir"
 
-#: src/ui/menu_startup_m12.c:12137 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12149 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "DESTEKLENEN YEREL PLATFORM YOK"
 
-#: src/ui/menu_startup_m12.c:12138
+#: src/ui/menu_startup_m12.c:12150
 msgid "ESC BACK"
 msgstr "ESC BACK"
 
-#: src/ui/menu_startup_m12.c:12161 src/ui/menu_startup_m12.c:13997
+#: src/ui/menu_startup_m12.c:12173 src/ui/menu_startup_m12.c:14009
 msgid "V2.1 UPSCALED"
 msgstr "V2.1 UPSCALED"
 
-#: src/ui/menu_startup_m12.c:13984
+#: src/ui/menu_startup_m12.c:13996
 msgid "GAME OPTIONS"
 msgstr "KALICI SEÇENEKLER"
 
-#: src/ui/menu_startup_m12.c:14025
+#: src/ui/menu_startup_m12.c:14037
 msgid "ARCHITECTURE"
 msgstr "ARŞİV DURUMU"
 
-#: src/ui/menu_startup_m12.c:14038
+#: src/ui/menu_startup_m12.c:14050
 msgid "VERSION"
 msgstr "VERSİYON"
 
-#: src/ui/menu_startup_m12.c:14059
+#: src/ui/menu_startup_m12.c:14071
 msgid "PATCH"
 msgstr "PATCH"
 
-#: src/ui/menu_startup_m12.c:14085
+#: src/ui/menu_startup_m12.c:14097
 msgid "CHEATS"
 msgstr "CHEATS"
 
-#: src/ui/menu_startup_m12.c:14098
+#: src/ui/menu_startup_m12.c:14110
 msgid "SPEED"
 msgstr "SPEED"
 
-#: src/ui/menu_startup_m12.c:14110
+#: src/ui/menu_startup_m12.c:14122
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
 msgstr "HIZIN / KISA TUŞLARIN KİLİDİNİ AÇMAK İÇİN HİLELERİ ETKİNLEŞTİRİN"
 
-#: src/ui/menu_startup_m12.c:14132
+#: src/ui/menu_startup_m12.c:14144
 msgid "LOCKED BY V1 ORIGINAL MODE"
 msgstr "V1 ORİJİNAL MOD TARAFINDAN KİLİTLENMİŞTİR"
 
-#: src/ui/menu_startup_m12.c:14142
+#: src/ui/menu_startup_m12.c:14154
 msgid "RESOLUTION"
 msgstr "RESOLUTION"
 
-#: src/ui/menu_startup_m12.c:14156
+#: src/ui/menu_startup_m12.c:14168
 msgid "LOCKED BY V2.0 FILTERED MODE"
 msgstr "V2.0 FİLTRELENMİŞ MOD İLE KİLİTLENMİŞTİR"
 
-#: src/ui/menu_startup_m12.c:14177
+#: src/ui/menu_startup_m12.c:14189
 msgid "> DATA FILES NOT FOUND"
 msgstr "ORİJİNAL DOSYALAR BULUNAMADI"
 
-#: src/ui/menu_startup_m12.c:14179
+#: src/ui/menu_startup_m12.c:14191
 msgid "> RENDERER UNAVAILABLE"
 msgstr "İŞLEME ARKA UCU KULLANILAMIYOR"
 
-#: src/ui/menu_startup_m12.c:14180
+#: src/ui/menu_startup_m12.c:14192
 msgid "> LAUNCH"
 msgstr "BAŞLATMAYA HAZIR"
 
-#: src/ui/menu_startup_m12.c:14193
+#: src/ui/menu_startup_m12.c:14205
 msgid "ESC: BACK  ARROWS: NAVIGATE  ENTER: SELECT"
 msgstr "ESC: GERİ OKLAR: GEZİN GİRİŞ: SEÇ"
 
-#: src/ui/menu_startup_m12.c:14591
+#: src/ui/menu_startup_m12.c:14603
 msgid "CUSTOM MUSIC FOLDER SELECTED"
 msgstr "CUSTOM MUSIC FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14597
+#: src/ui/menu_startup_m12.c:14609
 msgid "NO FOLDER SELECTED"
 msgstr "NO FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14602
+#: src/ui/menu_startup_m12.c:14614
 msgid "FOLDER MISSING OR PATH TOO LONG"
 msgstr "FOLDER MISSING OR PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14627
+#: src/ui/menu_startup_m12.c:14639
 msgid "UNICODE FONT SELECTED"
 msgstr "UNICODE YAZI TİPİ SEÇİLDİ"
 
-#: src/ui/menu_startup_m12.c:14635 src/ui/menu_startup_m12.c:14676
+#: src/ui/menu_startup_m12.c:14647 src/ui/menu_startup_m12.c:14688
 msgid "NO FILE SELECTED"
 msgstr "HİÇBİR DOSYA SEÇİLMEDİ"
 
-#: src/ui/menu_startup_m12.c:14636 src/ui/menu_startup_m12.c:14677
+#: src/ui/menu_startup_m12.c:14648 src/ui/menu_startup_m12.c:14689
 msgid "FILE PATH TOO LONG"
 msgstr "FILE PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14661
+#: src/ui/menu_startup_m12.c:14673
 msgid "V2.2 ARTPACK SELECTED"
 msgstr "V2.2 ARTPACK SEÇİLDİ"
 
-#: src/ui/menu_startup_m12.c:14667
+#: src/ui/menu_startup_m12.c:14679
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK REDDEDİLDİ"
 

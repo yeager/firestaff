@@ -22,6 +22,9 @@ typedef struct {
 } DM1_V2_PresentationModeState;
 void dm1_v2_presentation_mode_set(DM1_V2_PresentationModeKind kind);
 void dm1_v2_presentation_mode_set_m12(int m12PresentationMode);
+/* Admit the native source-bound renderer independently of a finished art pack.
+ * The caller supplies the authenticated graphics hash from the launch receipt. */
+int dm1_v2_presentation_mode_set_source_modern_pc34(const char *graphicsMd5);
 DM1_V2_PresentationModeKind dm1_v2_presentation_mode_get(void);
 const DM1_V2_PresentationModeState* dm1_v2_presentation_mode_state(void);
 void dm1_v2_presentation_mode_reset(void);

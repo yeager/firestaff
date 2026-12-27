@@ -101,6 +101,9 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceSpriteLuminance; /* Guarded source floor/projectile receipt. */
     uint8_t sourceItemMesh, sourceItemType, sourceItemSubtype;
     uint8_t sourceItemFacing; /* Stable source cell orientation for static items. */
+    uint8_t sourceItemMirror; /* Reflect asymmetric source item geometry laterally. */
+    uint8_t sourceItemDisplayTilt; /* Tilt a static item toward the inventory camera. */
+    uint8_t sourceItemCompassDirection; /* Party direction for the inventory compass. */
     uint8_t sourceCreatureMesh; /* Source-bounded procedural geometry. */
     uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
     uint8_t sourceOituProfileMirror; /* Reflect the asymmetric G654 leg stance. */
