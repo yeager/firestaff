@@ -2499,7 +2499,7 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     };
     const unsigned *expected=samples[west+strike+turn];
     uint64_t creatures=0,items=0;
-    unsigned tint[2]={0},covered=0,side=0,stale=0,plate=0,foreground=0;
+    unsigned covered=0,side=0,stale=0,plate=0,foreground=0;
     if(M11_GameView_GetDm1CreatureDrawCount()!=count ||
        !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
@@ -2528,11 +2528,9 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
         }
         if(!writers[i])continue;
         if(writers[i]<count-1 || writers[i]>count || owner[i] || !back[i])return 0;
-        const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
-        tint[count-writers[i]]+=p[0]>12 && p[0]>p[1]+8;
         if(writers[i]==count && frame[y*320+x]==16)stale=y*320+x;
     }
-    if(!stale || tint[0]<900 || tint[1]<(turn?300u:strike?330u:450u) || plate!=(west?26u:25u) ||
+    if(!stale || plate!=(west?26u:25u) ||
        foreground!=(west?4235u:4234u))return 0;
     for(unsigned j=0;j<count;j++){
         M11_Dm1CreatureHostPresentationReceipt r={0};
@@ -2570,6 +2568,15 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     if(!fixed_room_light(1))return 0;
     int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
     if(!fixed_room_light(0) || !ok || creatures!=(west?6u:3u))return 0;
+    /* The red coverage thresholds also use the fixed room. The
+     * source masks above still come from the default cellar. */
+    unsigned tint[2]={0};
+    for(unsigned i=0;i<224*136;i++)if(writers[i]){
+        unsigned x=i%224,y=i/224+33;
+        const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
+        tint[count-writers[i]]+=p[0]>12 && p[0]>p[1]+8;
+    }
+    if(tint[0]<900 || tint[1]<(turn?300u:strike?330u:450u))return 0;
     unsigned red=0;
     int fx=strike?272:west?360:528,fy=strike?328:296;
     for(int y=0;y<8;y++)for(int x=0;x<8;x++)
