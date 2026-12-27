@@ -1,5 +1,6 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_dof.h"
+#include "dm1_modern_skin_detail.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -57,6 +58,18 @@ int main(void){
  ids[3*W+3]=0;
  CHECK(dm1_modern_dof_radius(0.5f,1.0f,3.0f,448)==0.0f);
  CHECK(dm1_modern_dof_radius(100.0f,1.0f,100.0f,448)==12.0f);
+ {
+  float dx,dy,variation=dm1_modern_skin_detail(0.35f,0.61f,&dx,&dy);
+  CHECK(isfinite(variation)&&fabsf(variation)<=0.81f&&fabsf(dx)<=0.071f&&fabsf(dy)<=0.067f);
+  CHECK(dm1_modern_vexirk_skin(14,4055,84,2));
+  CHECK(dm1_modern_vexirk_skin(14,4055,1175,2));
+  CHECK(dm1_modern_vexirk_skin(14,4055,2779,1));
+  CHECK(dm1_modern_vexirk_skin(14,4055,3544,1));
+  CHECK(!dm1_modern_vexirk_skin(14,4055,83,3));
+  CHECK(!dm1_modern_vexirk_skin(14,4055,3545,2));
+  CHECK(!dm1_modern_vexirk_skin(14,3143,84,2));
+  CHECK(!dm1_modern_vexirk_skin(16,4055,84,2));
+ }
  {
   static Dm1ModernScene scene;
   Dm1ModernCamera camera={0};Dm1ModernPostFx fx={0};

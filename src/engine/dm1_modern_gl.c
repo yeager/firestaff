@@ -8,6 +8,7 @@
 #include "dm1_modern_sunlight.h"
 #include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
+#include "dm1_modern_skin_detail.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -470,7 +471,7 @@ static const char fragment_shader[]=
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
- " bool streaks=vTint< -13.5&&vSpriteLayer>=0.0;\n"
+ " bool streaks=vTint< -13.5&&vTint> -21.5&&vSpriteLayer>=0.0;\n"
  " bool tree=vTint< -8.5&&vTint> -10.5&&vSpriteLayer>=0.0;\n"
  " if(tree||vTint< -11.5)mapNormal=vec3(0,0,1);\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
@@ -578,7 +579,7 @@ static const char fragment_shader[]=
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  /* Mail rings and woven cloth match the CPU surface detail functions. */
  " float mailHeight=0.0,mailGain=0.0,clothThread=0.0;\n"
- " if(!streaks&&vTint< -11.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ " if(!streaks&&vTint< -11.5&&vTint> -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
  "  if(vTint< -13.125){vec2 q=vUv*8.0;\n"
  "   float a=68.32964*q.x+1.6*sin(4.712389*q.x+2.7*q.y);\n"
@@ -597,6 +598,19 @@ static const char fragment_shader[]=
  "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
  "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
  "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*mailGain);}}\n"
+ " float skinVariation=0.0,skinGain=0.0;\n"
+ " if(vTint< -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "  float u=vUv.x,v=vUv.y,a=91.0*u+1.7*sin(31.0*v+7.0*u);\n"
+ "  float b=113.0*v+1.3*sin(27.0*u-9.0*v),c=173.0*u-139.0*v+0.8*sin(43.0*v);\n"
+ "  float sa=sin(a),sb=sin(b);skinVariation=0.55*sa*sb+0.25*sin(c);\n"
+ "  vec2 slope=vec2(0.052*cos(a)*sb+0.018*cos(c),0.052*sa*cos(b)-0.014*cos(c));\n"
+ "  skinGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
+ "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*skinGain);}}\n"
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
  " if(bevel==253.0)n=vec3(0,1,0);\n"
  " else if(bevel<253.0){float code=bevel>=144.0?bevel-144.0:bevel,radix=bevel>=144.0?9.0:16.0;\n"
@@ -616,6 +630,7 @@ static const char fragment_shader[]=
  " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
  "  metal*=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " base*=1.0+0.045*skinGain*skinVariation;rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
  "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
@@ -2001,6 +2016,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
      dm1_modern_woven_surface(p->sourceItemSubtype,point->material))v.tint=-13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
+  if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
+      mesh->vertexCount,i,point->material))v.tint=-22.0f;
   /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
   if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
      (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&

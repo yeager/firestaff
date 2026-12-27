@@ -8,6 +8,7 @@
 #include "dm1_modern_cloth_detail.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_atmosphere.h"
+#include "dm1_modern_skin_detail.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1605,6 +1606,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
            dm1_modern_mail_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material);
   int robe=!p->sourceItemMesh&&p->sourceCreatureType==14&&
            mesh->vertices[mesh->indices[i]].material==0;
+  int skin=!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
+           mesh->vertexCount,mesh->indices[i],mesh->vertices[mesh->indices[i]].material);
   int cloth=p->sourceItemMesh?
             (p->sourceItemType==THING_TYPE_ARMOUR&&
              dm1_modern_woven_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material)):robe;
@@ -1616,7 +1619,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||plate||eye||worm||demon||streaks||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||plate||eye||worm||demon||streaks||mail||cloth||skin){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1727,6 +1730,21 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*(-0.046f+0.046f*thread);
      mat.roughness=limit(mat.roughness+gain*0.045f*thread,0.04f,1.0f);
+     if(scaleFrame){
+      float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
+      for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
+      unit(t);unit(b);
+      for(int k=0;k<3;k++)normal[k]-=(t[k]*dx+b[k]*dy)*gain;
+      unit(normal);
+     }
+    }
+    if(skin&&distance<3.8f&&s->creatureMeshDetailStrength>0.0f){
+     float dx,dy,variation=dm1_modern_skin_detail(u*0.125f,v*0.125f,&dx,&dy);
+     float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
+     float gain=limit(s->creatureMeshDetailStrength,0.0f,1.0f)*
+                (1.0f-fade*fade*(3.0f-2.0f*fade));
+     for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+0.045f*gain*variation;
+     mat.roughness=limit(mat.roughness+0.035f*gain*variation,0.04f,1.0f);
      if(scaleFrame){
       float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
       for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
