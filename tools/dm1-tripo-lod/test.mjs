@@ -90,7 +90,7 @@ test('reject invalid inputs and impossible budgets', async () => {
 
 test('optional GPU ordering preserves oriented triangles and all vertex streams', async () => {
     const input = await grid(false, null, true);
-    const baseline = await prepare(input, 500);
+    const baseline = await prepare(input, 500, {gpuOrder: false});
     const optimized = await prepare(input, 500, {gpuOrder: true});
     assert.equal(baseline.report.gpuOrder, undefined);
     assert.ok(optimized.report.gpuOrder.missesAfter < optimized.report.gpuOrder.missesBefore);
@@ -115,7 +115,7 @@ test('optional GPU ordering preserves oriented triangles and all vertex streams'
     }
     assert.deepEqual(await triangles(optimized.output), await triangles(baseline.output));
     const reduced = await prepare(input, 100, {gpuOrder: true});
-    assert.deepEqual(await triangles(reduced.output), await triangles((await prepare(input, 100)).output));
+    assert.deepEqual(await triangles(reduced.output), await triangles((await prepare(input, 100, {gpuOrder: false})).output));
 });
 
 test('vertex ordering preserves every oriented triangle without reduction', async () => {

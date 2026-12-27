@@ -25,19 +25,19 @@ counts, welded positions and material/texture counts. Pass the resulting
 GLB to the Python importer with `--weld-seams`. No Node dependencies are
 needed to build or run the game.
 
-For a generic indexed GLB intended for a GPU consumer, add
-`--gpu-order` to the preparation command. This opt-in uses meshoptimizer's
-GPU-oriented triangle order and remaps every vertex attribute. The report
+The default preparation uses meshoptimizer's
+GPU-oriented triangle order and remaps every vertex attribute. Pass
+`--no-gpu-order` to disable this pass. The report
 includes a 16-entry LRU cache simulation before and after ordering. This is
 an offline diagnostic, and does not establish a frame-time improvement.
-Keep the default order for reviewed DM1 imports with index-sensitive
+Use `--no-gpu-order` for reviewed DM1 imports with index-sensitive
 corrections. The current native Modern renderer expands triangles into
 draw arrays, so this option does not accelerate its existing draw path.
 The [meshoptimizer JavaScript API](https://github.com/zeux/meshoptimizer/blob/master/js/README.md)
 and [MIT license](https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md)
 describe the remapping and licensing terms.
 
-This optional pass accepts a single static indexed triangle primitive with
+This pass accepts a single static indexed triangle primitive with
 embedded resources, including `EXT_meshopt_compression` and
 `KHR_mesh_quantization`. It decodes and dequantizes the data, welds exact
 duplicates and fits a budget of 1–5,461 triangles (default 5,000).

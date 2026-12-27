@@ -14,7 +14,8 @@ Use the existing Tripo and Bob workflow for authored creatures and objects.
 Check the Tripo price before each paid operation and stay within the project
 credit limit. Keep editable sources and verify exported geometry.
 
-Use the opt-in mesh ordering path only for reviewed indexed assets. Preserve
+Review mesh ordering for indexed assets. Disable it for index-sensitive
+imports when needed. Preserve
 all vertex streams and compare oriented triangles after remapping. The current
 draw-array renderer does not establish a cache-order speedup by itself.
 

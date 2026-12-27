@@ -124,7 +124,7 @@ function orderForGpu(primitive) {
     return {cacheSize: 16, missesBefore: before, missesAfter: cacheMisses(indices)};
 }
 
-export async function prepare(bytes, budget = 5000, {gpuOrder = false} = {}) {
+export async function prepare(bytes, budget = 5000, {gpuOrder = true} = {}) {
     requireValue(Number.isInteger(budget) && budget >= 1 && budget <= 5461,
         'Triangle budget must be 1..5461');
     preflight(bytes);
@@ -169,11 +169,14 @@ export async function prepare(bytes, budget = 5000, {gpuOrder = false} = {}) {
 
 async function main() {
     const args = process.argv.slice(2);
-    const gpuOrder = args.includes('--gpu-order');
-    const positional = args.filter(arg => arg !== '--gpu-order');
+    const enableOrder = args.includes('--gpu-order');
+    const disableOrder = args.includes('--no-gpu-order');
+    const gpuOrder = !disableOrder;
+    const positional = args.filter(arg => arg !== '--gpu-order' && arg !== '--no-gpu-order');
     const [source, dest, target = '5000', extra] = positional;
-    requireValue(source && dest && !extra && args.length === positional.length + Number(gpuOrder),
-        'Usage: node prepare.mjs input.glb output.glb [triangles] [--gpu-order]');
+    requireValue(source && dest && !extra && !(enableOrder && disableOrder) &&
+        args.length === positional.length + Number(enableOrder) + Number(disableOrder),
+        'Usage: node prepare.mjs input.glb output.glb [triangles] [--no-gpu-order]');
     requireValue((await stat(source)).size <= maxBytes, 'Input exceeds 256 MiB');
     const {output, report} = await prepare(await readFile(source), Number(target), {gpuOrder});
     await writeFile(dest, output, {flag: 'wx'});

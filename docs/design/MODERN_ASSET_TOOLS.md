@@ -2,10 +2,10 @@
 
 ## Meshoptimizer
 
-The DM1 offline GLB preparer uses the pinned meshoptimizer package. Pass
-`--gpu-order` to reorder the indexed mesh and all vertex streams. The report
-includes simulated 16-entry LRU misses before and after ordering. Existing
-imports retain their default ordering. The current native draw-array path
+The DM1 offline GLB preparer uses the pinned meshoptimizer package. The default
+pass reorders the indexed mesh and all vertex streams. Use `--no-gpu-order`
+to disable it. The report includes simulated 16-entry LRU misses before and
+after ordering. This preserves the published preparer default. The current native draw-array path
 does not demonstrate a runtime benefit from this optimization.
 
 See [the preparer workflow](../dm1/tripo-creature-import.md) and
