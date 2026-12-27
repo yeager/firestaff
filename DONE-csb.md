@@ -12881,3 +12881,15 @@ The local test covers object types, subtypes, directions and cells.
 F31E/J decode six source graphics and test controlled object candidates
 at original group locations. The initial dungeons contain no C05–C10
 floor records. Model drawing and natural encounters remain unverified.
+
+## CSB F0330 restored action timer ownership
+
+CHAMPION.C F0330 deletes and recreates the C11 action timer.
+Restored champions reference a CSBWin TIMER handle, which can differ
+from the materialized EVENT slot. Rescheduling now stages both owners,
+updates the successor slot and restores queue order before publication.
+
+The tick regression verifies time, slot ordinal and TIMER ownership.
+It passed with 4,120 assertions. The previous code failed three new
+assertions. F31E/J dungeon smoke checks passed independently, but an
+authentic restored C11 action timer has not been verified.

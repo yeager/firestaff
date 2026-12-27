@@ -21764,6 +21764,57 @@ static int test_f0283_inventory_variant(int variant, uint16_t item,
     return ok;
 }
 
+/* CHAMPION.C F0330:2229-2251. A restored C11 is addressed by
+ * its TIMER handle, independently of its materialized EVENT slot. */
+static void test_csb_f0330_restored_action(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    int event_index, timer_index, slot;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.game_time = 10;
+    p.timeline_queue.gameTick = 10;
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_num_timer = p.csbwin_timer_queue_summary_count = 2;
+    p.csbwin_max_timers = p.csbwin_timer_summary_count = 3;
+    p.csbwin_timer_summary_total = 3;
+    p.csbwin_timer_queue_summary_total = 2;
+    p.csbwin_first_avail_timer = 1;
+    p.csbwin_timer_queue[0] = 0;
+    p.csbwin_timer_queue[1] = 2;
+    for (int i = 0; i < 3; ++i) {
+        p.csbwin_timers[i].valid = 1;
+        p.csbwin_timers[i].source_index = (uint16_t)i;
+    }
+    p.csbwin_timers[0].function = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+    p.csbwin_timers[0].time = 18;
+    p.csbwin_timers[2].function = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+    p.csbwin_timers[2].time = 20;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = 100;
+    c->EnableActionEventIndex = 2;
+    CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 2,
+          "F0330 restores two source timers");
+    CHECK(csb_v1_runtime_schedule_enable_action_pc34(&p, 0, 4),
+          "F0330 reschedules a restored action");
+    CHECK(csb_v1_runtime_mark_enable_action_slot_pc34(&p, 0, 3),
+          "F0330 records the slot on the restored successor");
+    timer_index = c->EnableActionEventIndex;
+    event_index = find_queued_event_type(&p, DM1_EVENT_ENABLE_CHAMPION_ACTION);
+    slot = event_index >= 0 ? p.csbwin_timeline_event_queue_slot[event_index] : -1;
+    CHECK(timer_index == 1 && event_index >= 0 && slot >= 0 &&
+          slot < p.csbwin_timer_queue_summary_count &&
+          p.csbwin_timer_queue[slot] == timer_index &&
+          p.csbwin_timers[timer_index].time == 22 &&
+          p.csbwin_timers[timer_index].ubyte6 == 3 &&
+          p.timeline_queue.events[event_index].b_mapX == 3 &&
+          p.csbwin_num_timer == 2,
+          "F0330 retains source time, slot and TIMER ownership");
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0283_inventory_variant(void)
 {
     static const int variants[] = {
@@ -23565,6 +23616,7 @@ int main(int argc, char **argv)
     test_csb_f0284_compass_status_refresh();
     test_csb_f0338_torch_icon_tiers();
     test_csb_f0329_cursor_throw_ownership();
+    test_csb_f0330_restored_action();
     test_csb_f0283_inventory_variant();
     test_native_champion_panel_is_not_death();
     test_f0314_wake_queue();

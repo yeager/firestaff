@@ -24124,6 +24124,78 @@ int csb_v1_runtime_add_action_defense_pc34(
     return 1;
 }
 
+/* F0330 deletes and recreates an existing C11. A restored champion
+ * stores a CSBWin TIMER handle, which need not equal its materialized EVENT
+ * index. Timer.cpp DeleteTimer/SetTimer must retain both owners. */
+static int csb_v1_runtime_reschedule_saved_c11(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int ticks)
+{
+    CSB_V1_Champion *champion = &profile->party_state.Champions[champion_index];
+    int timer_index = champion->EnableActionEventIndex;
+    int event_index = -1, slot, next_index;
+    uint32_t now = profile->game_time, target;
+    CSB_V1_RuntimeProfile *staged;
+    CSB_V1_CSBWin512TimerSummary successor;
+    struct DM1_Event_V1 event;
+    if (!profile->csbwin_body_runtime_summary_valid || timer_index < 0 ||
+        timer_index >= profile->csbwin_timer_summary_count) return -1;
+    successor = profile->csbwin_timers[timer_index];
+    if (!successor.valid || successor.truncated ||
+        successor.source_index != timer_index ||
+        successor.function != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+        successor.ubyte5 != champion_index) return -1;
+    for (slot = 0; slot < profile->timeline_queue.eventCount; ++slot) {
+        int candidate = profile->timeline_queue.timeline[slot];
+        uint16_t mapped;
+        if (candidate < 0 || candidate >= DM1_EVENT_MAX_COUNT) return 0;
+        mapped = profile->csbwin_timeline_event_queue_slot[candidate];
+        if (mapped >= profile->csbwin_timer_queue_summary_count ||
+            profile->csbwin_timer_queue[mapped] != timer_index) continue;
+        if (event_index >= 0) return 0;
+        event_index = candidate;
+    }
+    if (event_index < 0 ||
+        profile->timeline_queue.events[event_index].type != successor.function ||
+        profile->timeline_queue.events[event_index].map_time !=
+            DM1_MAP_TIME_MAKE(successor.level, successor.time) ||
+        profile->timeline_queue.events[event_index].priority != champion_index ||
+        successor.time < now || now > 0x00ffffffu ||
+        (uint32_t)ticks > 0x00ffffffu - now) return 0;
+    target = now + (uint32_t)ticks;
+    if (target >= successor.time) target += (successor.time - now) >> 1;
+    else target = successor.time + ((uint32_t)ticks >> 1);
+    if (target > 0x00ffffffu) return 0;
+    if (!(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
+    *staged = *profile;
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(profile->current_level, target);
+    event.type = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+    event.priority = (uint8_t)champion_index;
+    /* Reserve a distinct EVENT before releasing the old one. A full
+     * materialized queue is left unchanged. */
+    next_index = dm1v1_event_add(&staged->timeline_queue, &event);
+    if (next_index < 0) goto fail;
+    successor.time = target;
+    successor.level = (uint8_t)profile->current_level;
+    successor.ubyte6 = successor.ubyte7 = 0u;
+    successor.ubyte8 = successor.ubyte9 = 0u;
+    if (!csb_v1_runtime_replace_dispatched_csbwin_timer(
+            staged, profile->csbwin_timeline_event_queue_slot[event_index],
+            (uint16_t)timer_index, &successor, next_index) ||
+        !dm1v1_event_delete(&staged->timeline_queue, event_index) ||
+        !csb_v1_runtime_reheapify_live_csbwin_timer_queue(staged)) goto fail;
+    slot = staged->csbwin_timeline_event_queue_slot[next_index];
+    if (slot >= staged->csbwin_timer_queue_summary_count) goto fail;
+    staged->party_state.Champions[champion_index].EnableActionEventIndex =
+        (int16_t)staged->csbwin_timer_queue[slot];
+    *profile = *staged;
+    free(staged);
+    return 1;
+fail:
+    free(staged);
+    return 0;
+}
+
 /* CHAMPION.C F0330 replaces the existing C11 with a delayed event.
  * Preserve its physical index and heap ownership until the replacement
  * succeeds. B.SlotOrdinal starts at zero on every new event. */
@@ -24142,6 +24214,10 @@ int csb_v1_runtime_schedule_enable_action_pc34(
         return 0;
     champion = &profile->party_state.Champions[champion_index];
     old_index = champion->EnableActionEventIndex;
+    if (old_index >= 0) {
+        int saved = csb_v1_runtime_reschedule_saved_c11(profile, champion_index, ticks);
+        if (saved >= 0) return saved;
+    }
     target = now + (uint32_t)ticks;
     staged = profile->timeline_queue;
     if (old_index >= 0) {
@@ -24178,6 +24254,29 @@ int csb_v1_runtime_mark_enable_action_slot_pc34(
     if (!csb_v1_runtime_c11_champion_valid(profile, champion_index) ||
         slot_ordinal <= 0 || slot_ordinal > CSB_V1_SLOT_COUNT) return 0;
     index = profile->party_state.Champions[champion_index].EnableActionEventIndex;
+    if (profile->csbwin_body_runtime_summary_valid && index >= 0 &&
+        index < profile->csbwin_timer_summary_count &&
+        profile->csbwin_timers[index].valid &&
+        profile->csbwin_timers[index].source_index == index &&
+        profile->csbwin_timers[index].function == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+        profile->csbwin_timers[index].ubyte5 == champion_index) {
+        for (int i = 0; i < profile->timeline_queue.eventCount; ++i) {
+            int candidate = profile->timeline_queue.timeline[i];
+            uint16_t slot;
+            if (candidate < 0 || candidate >= DM1_EVENT_MAX_COUNT) return 0;
+            slot = profile->csbwin_timeline_event_queue_slot[candidate];
+            if (slot < profile->csbwin_timer_queue_summary_count &&
+                profile->csbwin_timer_queue[slot] == index &&
+                profile->timeline_queue.events[candidate].type ==
+                    DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                profile->timeline_queue.events[candidate].priority == champion_index) {
+                profile->timeline_queue.events[candidate].b_mapX = (uint8_t)slot_ordinal;
+                profile->csbwin_timers[index].ubyte6 = (uint8_t)slot_ordinal;
+                return 1;
+            }
+        }
+        return 0;
+    }
     if (index < 0 || index >= profile->timeline_queue.maxEvents ||
         index >= DM1_EVENT_MAX_COUNT ||
         profile->timeline_queue.events[index].type != DM1_EVENT_ENABLE_CHAMPION_ACTION ||

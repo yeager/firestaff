@@ -29,6 +29,12 @@
   Native PC34 rooms retain their existing lighting.
 - CSB creatures can move onto closed teleporter squares in the supported
   isolated case. Open teleporters and mixed destination lists remain guarded.
+- CSB Modern uses perspective-based cinematic focus and matching Smith
+  GGX masking for direct and environment lighting.
+
+- CSB restored action timers retain their source ownership when
+  rescheduled. Atari altar rebirth preserves the source inventory state.
+
 - CSB Modern shared creatures face the correct side when turning.
 
 - CSB antivenin and death clear restored poison timer handles for the
