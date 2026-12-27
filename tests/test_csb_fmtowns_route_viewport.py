@@ -35,6 +35,17 @@ def main():
             raster = output.read_bytes()
             if len(raster) != 224 * 136 or hashlib.sha256(raster).hexdigest() != digest:
                 raise AssertionError(f"F31E route {suffix} raster changed")
+        # Tsugaru reached (17,6) east via normal movement. Its complete
+        # viewport matched this canonical raster, including the door button
+        # whose native framebuffer uses palette registers 0x10..0x1f.
+        door = Path(directory) / "door.raw"
+        subprocess.run([probe, "en", data, "--new-game", str(door),
+                        "17", "6", "1"], capture_output=True, check=True)
+        raster = door.read_bytes()
+        if (len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "b913ddbf611fc0a82553be55316138a56147ec83e2871054eea24d1f341cf354"):
+            raise AssertionError("F31E natural door viewport changed")
         output = Path(directory) / "invalid.raw"
         for route in ("F" * 11, "F" * 33, "X"):
             run = subprocess.run([probe, "en", data, "--route", str(output), route],
