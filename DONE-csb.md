@@ -12925,3 +12925,10 @@ Original F31E/J tests cover four natural doors and two buttons each,
 plus 72 controlled graphic/state placements. The starting dungeons
 contain no natural door ornaments. Geometry clipping, moving-panel
 interpolation and renderer submission remain unconnected.
+
+## CSB flight-transform regression checks
+
+The shared-item tests now compare source vertices in the reversed triangle
+order used by the reflected blade and throwing-star flight transforms.
+The dedicated winding test and shared-item test pass for all four directions.
+This checks mesh geometry and normals, with no claim about in-game flight timing.

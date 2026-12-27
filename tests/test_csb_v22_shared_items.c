@@ -368,7 +368,9 @@ int main(void)
         memcpy(mirror, front, (size_t)n*8u*sizeof(float));
         assert(csb_v22_throwing_star_flight_transform(mirror, n, dir, 0.3f, -0.7f));
         for (int i = 0; i < n; ++i) {
-            const float *a = front+i*8, *b = mirror+i*8;
+            /* Flight reflection reverses each triangle's winding. */
+            int source = i - i%3 + (i%3 ? 3-i%3 : 0);
+            const float *a = front+source*8, *b = mirror+i*8;
             assert(fabsf((b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir]-a[0]) < 0.00001f);
             assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
         }
@@ -421,7 +423,8 @@ int main(void)
                 assert(csb_v22_blade_flight_transform(
                     mirror, n, graphics[model], dir, 0.3f, -0.7f));
                 for (int i = 0; i < n; ++i) {
-                    const float *a = front+i*8, *b = mirror+i*8;
+                    int source = i - i%3 + (i%3 ? 3-i%3 : 0);
+                    const float *a = front+source*8, *b = mirror+i*8;
                     float forward = (b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir];
                     assert(fabsf(forward-a[0]) < 0.00001f);
                     assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
