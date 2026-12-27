@@ -6661,6 +6661,21 @@ int main(int argc, char **argv)
                 if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                     initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
                     valid = 0;
+                /* The first outer square owns both a fluxcage and a
+                 * teleporter, and the second owns a teleporter. F0676
+                 * must not be lost when the paired-teleporter route is selected. */
+                dungeon.raw_data[offsets[1]] = 0x20u;
+                dungeon.raw_data[offsets[14]] = 0xbcu;
+                dungeon.raw_data[offsets[15]] = 0xbcu;
+                for (int side = 1; side < 5; ++side) {
+                    dungeon.raw_data[heads[side]] = 0xfeu;
+                    dungeon.raw_data[heads[side] + 1] = 0xffu;
+                }
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads)) {
+                    fprintf(stderr, "paired outer teleporters with fluxcage were accepted\n");
+                    valid = 0;
+                }
             }
         }
         for (int side = 0; side < 5; ++side) if (heads[side] >= 0) {
