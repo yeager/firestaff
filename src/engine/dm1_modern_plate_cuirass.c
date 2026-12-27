@@ -2,6 +2,7 @@
  * in XZ; orient its breastplate toward the camera for the floor view.
  * DUNGEON.C G0237 and DUNVIEW.C G0209 select the source graphic. */
 #include "dm1_modern_item_mesh.h"
+#include "dm1_modern_item_normals.h"
 #include "csb_v22_plate_cuirass.h"
 #include <math.h>
 #include <string.h>
@@ -82,6 +83,7 @@ const DM1ModernItemImport *dm1_modern_plate_cuirass_import(unsigned subtype)
             mesh.indices[i]=(uint16_t)vertex;
         }
         mesh.vertexCount=vertices;mesh.indexCount=(unsigned)count;
+        dm1_modern_item_smooth_normals(&mesh,0.82f);
     }
     for(unsigned i=0;i<mesh.vertexCount;i++){
         const DM1ModernCreatureVertex *v=mesh.vertices+i;

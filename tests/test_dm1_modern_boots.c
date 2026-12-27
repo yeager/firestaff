@@ -1,5 +1,6 @@
 /* Validate the shared Bob footwear meshes and DM1 material variants. */
 #include "dm1_modern_item_mesh.h"
+#include "dm1_modern_item_normals.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -10,6 +11,19 @@
 
 int main(void)
 {
+    {
+        /* Coincident corners smooth across shallow angles and retain
+         * material boundaries and sharp edges. */
+        static DM1ModernCreatureMesh mesh;
+        mesh.vertexCount=4;
+        mesh.vertices[0].nx=1;
+        mesh.vertices[1].nx=0.8f;mesh.vertices[1].ny=0.6f;
+        mesh.vertices[2].nz=1;
+        mesh.vertices[3].ny=1;mesh.vertices[3].material=1;
+        dm1_modern_item_smooth_normals(&mesh,0.72f);
+        CHECK(mesh.vertices[0].ny>0.2f && mesh.vertices[1].ny<0.6f);
+        CHECK(mesh.vertices[2].nz==1 && mesh.vertices[3].ny==1);
+    }
     static const unsigned types[]={4,18,15,56,3};
     static const unsigned counts[]={2592,2592,2736,2736,1488};
     for(unsigned k=0;k<sizeof(types)/sizeof(types[0]);k++){

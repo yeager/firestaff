@@ -81109,6 +81109,7 @@ endif()
 add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_creature_mesh.c
     src/engine/dm1_modern_item_mesh.c
+    src/engine/dm1_modern_item_normals.c
     src/engine/dm1_modern_item_catalog.c
     src/engine/dm1_modern_waterskin.c
     src/engine/dm1_modern_coins.c
