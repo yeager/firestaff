@@ -12052,3 +12052,9 @@ probes verified hidden and visible pixels on both outer sides. Another
 wall or random ornaments still force fallback. This tests the source mask
 against the GL wall baseline, not original wall RGB parity. Other wall
 sets and fluxcages remain open.
+
+## CSB Modern outer fluxcage behind a D1C wall
+
+The same bounded wall mask now handles one outer D3 fluxcage. F31E/J
+native GL and F31E Mesa probes passed for the source mask over the GL
+wall baseline. Other wall sets and mixed fields remain guarded.
