@@ -28,6 +28,19 @@ static int read_source(const CSB_V1_FmtownsGameHandoffReceipt *game,
     }
     return out[source->size - 1u] == 0u && source_hash(out, source->size) == source->hash;
 }
+CSB_V1_FmtownsResumePhase csb_v1_fmtowns_resume_dialog_failure_phase(
+    int load_result, int japanese)
+{
+    /* F0435 repeats the missing-save message after a failed open.
+     * The F31J capture presents it as a separate acknowledgement before
+     * returning to the load prompt. A damaged save ends at its own notice. */
+    if (load_result == -1) return CSB_FMTOWNS_RESUME_DAMAGED_NOTICE;
+    if (load_result == 0)
+        return japanese ? CSB_FMTOWNS_RESUME_MISSING_NOTICE
+                        : CSB_FMTOWNS_RESUME_PROMPT;
+    return CSB_FMTOWNS_RESUME_CLOSED;
+}
+
 int csb_v1_fmtowns_resume_dialog_text_open(
     const CSB_V1_FmtownsGameHandoffReceipt *game,
     CSB_V1_FmtownsResumeDialogText *out)

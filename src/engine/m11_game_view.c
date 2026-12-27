@@ -46748,9 +46748,10 @@ static M11_GameInputResult m11_csb_fmtowns_finish_resume_request(
     result = m11_csb_fmtowns_resume_attempt(state);
     if (result > 0) return M11_GAME_INPUT_REDRAW;
     if (result == -1 || result == 0) {
-        state->csbFmtownsResumeDialogActive = result == -1 ? 3 :
-            (state->csbFmtownsGameHandoffReceipt.language ==
-                CSB_FMTOWNS_SWITCH_JAPANESE ? 2 : 1);
+        state->csbFmtownsResumeDialogActive =
+            csb_v1_fmtowns_resume_dialog_failure_phase(result,
+                state->csbFmtownsGameHandoffReceipt.language ==
+                    CSB_FMTOWNS_SWITCH_JAPANESE);
         if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
             state->csbFmtownsResumeDialogActive = 0;
             return M11_GAME_INPUT_IGNORED;
@@ -59038,6 +59039,22 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 if (choice == CSB_FMTOWNS_RESUME_RETRY) {
                     int result = m11_csb_fmtowns_resume_attempt(state);
                     if (result > 0) return M11_GAME_INPUT_REDRAW;
+                    /* F0435 repeats the missing-save message after each
+                     * failed load. F31J presents it as the separate
+                     * one-choice notice before returning to the prompt. */
+                    if (result == 0 &&
+                        csb_v1_fmtowns_resume_dialog_failure_phase(result,
+                            state->csbFmtownsGameHandoffReceipt.language ==
+                                CSB_FMTOWNS_SWITCH_JAPANESE) ==
+                            CSB_FMTOWNS_RESUME_MISSING_NOTICE) {
+                        state->csbFmtownsResumeDialogActive =
+                            CSB_FMTOWNS_RESUME_MISSING_NOTICE;
+                        if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {
+                            state->csbFmtownsResumeDialogActive = 1;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
+                        return M11_GAME_INPUT_REDRAW;
+                    }
                     if (result == -1) {
                         state->csbFmtownsResumeDialogActive = 3;
                         if (!m11_csb_fmtowns_prepare_resume_dialog(state)) {

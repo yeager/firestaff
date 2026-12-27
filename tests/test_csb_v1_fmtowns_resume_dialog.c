@@ -72,6 +72,19 @@ int main(int argc, char **argv)
 {
     CSB_V1_FmtownsGameHandoffReceipt game;
     CSB_V1_FmtownsResumeDialogText text;
+    /* F31J repeats the missing notice on retry. The English prompt
+     * contains both messages, while a damaged save has its own notice. */
+    for (int attempt = 0; attempt < 2; ++attempt)
+        assert(csb_v1_fmtowns_resume_dialog_failure_phase(0, 1) ==
+               CSB_FMTOWNS_RESUME_MISSING_NOTICE);
+    assert(csb_v1_fmtowns_resume_dialog_failure_phase(0, 0) ==
+           CSB_FMTOWNS_RESUME_PROMPT);
+    assert(csb_v1_fmtowns_resume_dialog_failure_phase(-1, 1) ==
+           CSB_FMTOWNS_RESUME_DAMAGED_NOTICE);
+    assert(csb_v1_fmtowns_resume_dialog_failure_phase(-1, 0) ==
+           CSB_FMTOWNS_RESUME_DAMAGED_NOTICE);
+    assert(csb_v1_fmtowns_resume_dialog_failure_phase(-2, 1) ==
+           CSB_FMTOWNS_RESUME_CLOSED);
     /* Both F31 editions start with the screen dialog set (G0475/G0476). */
     assert(csb_v1_fmtowns_resume_dialog_choice(63, 101, 1, 0) == CSB_FMTOWNS_RESUME_RETRY);
     assert(csb_v1_fmtowns_resume_dialog_choice(254, 115, 1, 0) == CSB_FMTOWNS_RESUME_RETRY);

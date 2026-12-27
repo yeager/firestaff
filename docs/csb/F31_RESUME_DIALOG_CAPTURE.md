@@ -19,5 +19,15 @@ the source palette indices to the capture RGB colors. Before the fix,
 the Japanese text was 17 native pixels too high. No game media, ROM or
 capture is included in the repository.
 
-This checks the damaged-game notice only. Matched captures for the
-two-choice missing-save prompt and English notice remain open.
+The same crop and palette also matched the English damaged-game notice
+and English two-choice missing-save prompt. A separate Japanese Tsugaru
+run used a private copy of the save disk with its CSBGAME.DAT directory
+entry removed. It displayed the missing-save notice, then the insert/load
+prompt after acknowledgement, then the same notice after retry.
+Both Japanese frames matched all 121,856 viewport pixels against the
+source renderer with the original CJDATA graphics, CHTWJ text and font ROM.
+
+The live retry path now returns to the Japanese missing notice when the
+file is still absent. Damaged saves retain their separate terminal notice.
+The focused test checks the failure-to-presentation mapping. The complete
+live handoff and other media/drive configurations require separate testing.
