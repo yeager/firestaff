@@ -9,6 +9,7 @@
 #include "nexus_v1_scene_resources.h"
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_bounds_walk.h"
+#include "nexus_v1_scene_packet_plan.h"
 #include "nexus_v1_scene_vdp1_raster.h"
 #include "nexus_v1_scene_light.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
@@ -19,6 +20,8 @@
 
 #include <stdlib.h>
 #include <string.h>
+
+static uint32_t title_session_read_long(const uint8_t *p);
 
 struct Nexus_V1_TitleSession {
     Nexus_V1_TitleHostBinding host;
@@ -233,6 +236,49 @@ int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     if (!title || !(session = title->owned_scene_session) ||
         title->scene_binding != &session->host) return 0;
     return title_session_render_scene(title, session, &session->host, rgba, capacity);
+}
+
+int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *title,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    struct Nexus_V1_TitleSession *session;
+    const Nexus_V1_TitleSceneRenderInput *scene;
+    Nexus_V1_ScenePacketOrigin *origins = NULL;
+    Nexus_V1_SceneVdp1WordSurface *scratch = NULL;
+    Nexus_V1_SceneVdp1RasterWorkspace workspace = {0};
+    uint8_t *ram = NULL;
+    uint32_t directory;
+    size_t processed = 0, count = 0;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) || title->scene_binding != &session->host ||
+        !(scene = session->host.scene) || !scene->source_hash_verified || !scene->dgn ||
+        scene->dgn_size <= 0 || !session->host.dm || !session->ram || !output || !receipt ||
+        !nexus_v1_title_scene_directory_base(scene->dgn, (size_t)scene->dgn_size,
+            title_session_read_long(session->ram + 0x6457c), &directory)) return 0;
+    ram = malloc(0x100000u);
+    origins = malloc(65534u * sizeof(*origins));
+    scratch = malloc(sizeof(*scratch));
+    workspace.decoded_capacity = workspace.packed_capacity = 504u * 255u * 2u;
+    workspace.decoded_pixels = malloc(workspace.decoded_capacity);
+    workspace.packed_image = malloc(workspace.packed_capacity);
+    if (!ram || !origins || !scratch || !workspace.decoded_pixels || !workspace.packed_image) goto done;
+    memcpy(ram, session->ram, 0x100000u);
+    if (!nexus_v1_scene_depth_begin(ram, 0x100000u, 1) ||
+        !nexus_v1_scene_bounds_render_frame_recorded(ram, 0x100000u, 1,
+            session->host.dm, session->host.dm_size, UINT32_C(0x06049b10),
+            session->camera_parent, session->scene_parent, nexus_v1_scene_bounds_title_callback_idle,
+            NULL, &processed, origins, 65534u, &count) || !processed ||
+        !nexus_v1_title_rasterize_recorded_packets(output, scratch, ram, 0x100000u, 1,
+            directory, scene->dgn, (size_t)scene->dgn_size, session->host.dm, session->host.dm_size,
+            origins, count, &session->bank, &session->raster, &workspace, receipt)) goto done;
+    ok = 1;
+done:
+    free(workspace.packed_image);
+    free(workspace.decoded_pixels);
+    free(scratch);
+    free(origins);
+    free(ram);
+    return ok;
 }
 
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title)

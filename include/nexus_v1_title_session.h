@@ -7,6 +7,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_graph.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -184,6 +185,14 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
  * the owned camera and window. Failure leaves them and RGBA unchanged. */
 int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     uint8_t *rgba, size_t capacity);
+
+/* Render the session's recorded retail title walk into VDP1 words. This
+ * preview uses the current owned RAM and source resources without advancing
+ * the session. The caller initializes the destination framebuffer. The walk
+ * derives provisional depth bounds and currently requires an idle callback.
+ * Output and receipt remain unchanged on failure. */
+int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *title,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt);
 
 /* Execute state zero and publish after render validation. The session handles
  * the admitted NBG0 clear and TITL transfer, fade, normal layers and zoom.

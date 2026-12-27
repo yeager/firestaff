@@ -6252,3 +6252,16 @@ walk. Its 137,699 pixel writes match individual checked draws and the complete
 word and owner surfaces compare equal. A changed face address rejects the
 frame without publishing. This test does not establish parity with a specific
 retail display frame or advance the title session.
+
+### Owned title session packet preview
+
+`nexus_v1_title_session_render_recorded_packets` provides an opt-in preview
+of the current owned title RAM. It stages the depth and scene walk, records
+packet origins and invokes the checked ordered raster path. It leaves the
+session and caller output unchanged on failure. The caller initializes the
+VDP1 word surface before drawing.
+
+The platform integration test compares the preview with the independently
+assembled packet draws. The preview uses provisional depth bounds and the
+session's supplied raster state. The existing presentation path remains in
+place while frame timing, display composition and pixel parity are verified.

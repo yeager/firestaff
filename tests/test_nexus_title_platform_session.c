@@ -770,6 +770,17 @@ int main(int argc, char **argv)
             goto done;
         }
         {
+            Nexus_V1_SceneVdp1BatchReceipt receipt = {0};
+            memset(&title_plan_surface, 0, sizeof(title_plan_surface));
+            memset(title_plan_surface.command_owner, 0xff, sizeof(title_plan_surface.command_owner));
+            if (!nexus_v1_title_session_render_recorded_packets(&title, &title_plan_surface, &receipt) ||
+                !receipt.commands || !receipt.pixels_written ||
+                memcmp(&title_plan_surface, &title_reference_surface, sizeof(title_plan_surface))) {
+                fprintf(stderr, "Owned title recorded raster differs\n");
+                goto done;
+            }
+        }
+        {
             Nexus_TitleScreen derived = {0};
             derived.retail_menu_source_bytes = title.retail_menu_source_bytes;
             derived.retail_menu_source_region = title.retail_menu_source_region;
