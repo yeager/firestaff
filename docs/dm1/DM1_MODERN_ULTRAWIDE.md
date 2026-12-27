@@ -333,7 +333,7 @@ the ordinary solid wall.
 
 The compact and decoded sensor records must agree. The wall byte must
 be 0x10, indicating a Thing list without random ornament flags. A
-second Thing, an exposed fitting, Thieves' Eye or a mismatch between
+second Thing on the wall, an exposed fitting, Thieves' Eye or a mismatch between
 the source wall and the rendered grid prevents this exception.
 
 The original-media regression compares four PC34 fixtures from both
@@ -351,6 +351,37 @@ At the controlled Hall position (4,13,E), a left turn followed by
 two right turns moves the blank west face between the two side views.
 At (4,13,N), 3840 × 1080 SDL readback filled both 1056-pixel margins
 and preserved every pixel of the 1728 × 1080 center.
+
+### A hidden fitting and an unmarked floor sensor
+
+F0172 checks each wall face separately from the floor ornament.
+The side pass accepts only two combinations with one sensor on each
+square. A hidden C001 fitting can share the view with an unmarked
+C003 party plate. A hidden C004 fitting can share it with an unmarked
+C006 generator. Both squares must match the current grid. No other
+special terrain or Thing is allowed on these rays.
+
+The PC34 test recruits Chani before controlled placement. On map 2,
+strafe left from (23,28,S) onto the generator at (24,28). The plain
+back of the wall moves from the left band into the right. On map 11,
+step forward from (22,8,N) onto the plate and turn left. In both
+cases the test uses normal input after placement. Map 9 has a
+separate stationary check. Each pose preserves all 1280 × 800 centre
+pixels. Removing only the wall in a test grid changed these samples
+at matching CPU and OpenGL ray centres.
+
+| Map and pose | Wall | Floor | Band | CPU | OpenGL | Both |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 2 (23,28,S) | 0x8C0C | 0x0E21 | Left | 13,434 | 13,429 | 13,335 |
+| 2 (24,28,S) | 0x8C0C | 0x0E21 | Right | 39,199 | 39,200 | 39,199 |
+| 9 (25,28,W) | 0xCD22 | 0x0DD9 | Left | 24,970 | 24,980 | 24,953 |
+| 11 (22,8,N) | 0x0C73 | 0x0DD7 | Left | 14,143 | 14,135 | 14,097 |
+| 11 (22,7,W) | 0x0C73 | 0x0DD7 | Left | 14,199 | 14,199 | 14,199 |
+
+Separate controls turn the fitting towards the camera, add a floor
+ornament, switch the floor sensor type or change either grid class.
+Each rejects the cached view. Turning the fitting on a wall directly
+ahead exposes ordinal 5 on map 2 and ordinal 14 on map 11.
 
 ## Unmarked party sensors
 

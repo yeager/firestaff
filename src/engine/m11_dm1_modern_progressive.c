@@ -328,8 +328,9 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
  * wall fitting, one closed fake wall, unmarked floor sensors
- * or bare terrain (two teleporters or four closed pits). A closed fake
- * wall may share the view with one independently checked plate. */
+ * or bare terrain (two teleporters or four closed pits). A hidden
+ * fitting, closed fake wall or single bare cover may share the view
+ * with one independently checked plate. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene,const M11_Dm1LateralTarget *target)
@@ -448,19 +449,19 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
                 if(element==DUNGEON_ELEMENT_WALL){
                     if(fitting.thing==THING_NONE){
-                        if(!step || found!=THING_NONE || sensorCount ||
+                        if(!step || found!=THING_NONE ||
                            !lateral_hidden_fitting(view,camera,thing,x,z,tiles[x*map->height+z],
                                                    map->wallOrnamentCount))return 0;
                         fitting=(LateralSensor){x,z,thing};
                     }else if(fitting.thing!=thing || fitting.x!=x || fitting.z!=z)return 0;
                     break;
                 }
-                if(fitting.thing!=THING_NONE)return 0;
                 if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
                     if(found!=THING_NONE || !lateral_unmarked_sensors(view,thing,x,z,
                         tiles[x*map->height+z],sensors,&sensorCount))return 0;
                 }else if(found==THING_NONE){
-                    if(sensorCount || F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST ||
+                    if(sensorCount || fitting.thing!=THING_NONE ||
+                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST ||
                        !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh))return 0;
                     found=thing;meshX=x;meshZ=z;
                 }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
@@ -470,6 +471,18 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             else {z+=sz;edgeZ+=deltaZ;}
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
+    }
+    if(fitting.thing!=THING_NONE && sensorCount){
+        /* F0172 checks the decorated wall face and the adjacent floor
+         * independently. Both chains must end after their first sensor. */
+        const LateralSensor *plate=sensors;
+        if(sensorCount!=1 || pitCount || fakeWall>=0 || portals[0]>=0 ||
+           wallMismatch || found!=THING_NONE || !lateral_pc34_pose(view,camera,fx,fz) ||
+           (scene && (scene->sourceClass[fitting.z][fitting.x]!=0 ||
+                      scene->sourceClass[plate->z][plate->x]!=1)))return 0;
+        int wallType=things->sensors[THING_GET_INDEX(fitting.thing)].sensorType;
+        int floorType=things->sensors[THING_GET_INDEX(plate->thing)].sensorType;
+        return (wallType==1 && floorType==3) || (wallType==4 && floorType==6);
     }
     if(pitCount && (fakeWall>=0 || portals[0]>=0))return 0;
     if(pitCount && sensorCount){

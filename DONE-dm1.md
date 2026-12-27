@@ -163,6 +163,9 @@ The side views now remain visible behind a single
 Original-media CPU and OpenGL checks covered four mounting directions,
 both sides of each wall and turns behind the Hall mirror. The 3840 × 1080
 Hall capture preserved the central image pixel for pixel.
+[Mixed wall and floor sensors](docs/dm1/DM1_MODERN_ULTRAWIDE.md#a-hidden-fitting-and-an-unmarked-floor-sensor)
+also retain the sides in five checked views on maps 2, 9 and 11.
+Turning the fitting towards the party restores the fitted centre.
 
 ## Modern 32:9 unmarked floor sensor
 

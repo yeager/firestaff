@@ -37,6 +37,7 @@ static unsigned lateralAttempts;
 static int lateralExpected,lateralVerified;
 static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
 typedef struct LateralTerrain { int kind,x,z,left; } LateralTerrain;
+enum { LATERAL_WALL_FITTING = -1 };
 static LateralTerrain sideTerrain[2];
 static int sideCropWidth;
 static int coinSubtype,coinCell;
@@ -140,7 +141,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             static Dm1ModernScene control;
             uint8_t *base=malloc((size_t)width*height*4u),*without=malloc(n*4u);
             control=*scene;
-            int wall=tile->kind==DUNGEON_ELEMENT_FAKEWALL;
+            int wall=tile->kind==DUNGEON_ELEMENT_FAKEWALL || tile->kind==LATERAL_WALL_FITTING;
             if(!base || !without || control.solid[tile->z][tile->x]!=wall ||
                control.sourceClass[tile->z][tile->x]!=(sideCropWidth?tile->kind:!wall))exit(1);
             control.solid[tile->z][tile->x]=!wall;control.sourceClass[tile->z][tile->x]=wall;
@@ -184,6 +185,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             free(base);free(without);
             fprintf(stderr,"%s (%d,%d) CPU %u GL %u overlap %u\n",
                     sideCropWidth?"Cropped terrain":
+                    tile->kind==LATERAL_WALL_FITTING?"Wall fitting":
                     wall?"Fake wall":tile->kind==DUNGEON_ELEMENT_PIT?"Closed pit":"Teleporter",
                     tile->x,tile->z,hits,changes,both);
             /* The distant map 2 pit occupies a smaller off-screen strip. */
@@ -2558,7 +2560,7 @@ static int lateral_portal_pair_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
-static int lateral_pit_grid(Dm1ModernScene *grid,const struct DungeonDatState_Compat *d,int m)
+static int lateral_plain_floor_grid(Dm1ModernScene *grid,const struct DungeonDatState_Compat *d,int m)
 {
     const struct DungeonMapDesc_Compat *map=&d->maps[m];
     const unsigned char *tiles=d->tiles[m].squareData;
@@ -2569,6 +2571,107 @@ static int lateral_pit_grid(Dm1ModernScene *grid,const struct DungeonDatState_Co
         if(!dm1_modern_scene_set_cell(grid,k,j,!floor,0))return 0;
         grid->sourceClass[j][k]=floor;
     }
+    return 1;
+}
+
+/* F0172 handles the wall face and unmarked floor independently.
+ * Map 2's native strafe moves the wall between the left and right bands.
+ * On map 11, step onto the plate and turn to face the blank wall. */
+static int lateral_wall_plate_check(M11_GameViewState *s,const char *archive,
+                                    uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {
+        int m,x,z,dir,wx,wz,wall,ordinal,sx,sz,plate;
+        const char *input;
+    } poses[]={
+        {2,23,28,2,23,29,0x8c0c,5,24,28,0x0e21,"1"},
+        {9,25,28,3,24,29,0xcd22,12,24,27,0x0dd9,""},
+        {11,22,8,0,21,7,0x0c73,14,22,7,0x0dd7,"54"}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        int left=M11_DM1_MOUSE_MASK_LEFT;
+        torch_walk(s,"5555511122222115115111112166");
+        if(!pointer_click(s,indexed,112,83,left) || s->candidateMirrorOrdinal!=5 ||
+           !pointer_click(s,indexed,130,115,left) || s->world.party.championCount!=1)return 0;
+        int m=poses[i].m,wx=poses[i].wx,wz=poses[i].wz,wall=poses[i].wall;
+        int sx=poses[i].sx,sz=poses[i].sz,plate=poses[i].plate;
+        s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=poses[i].x;s->world.party.mapY=poses[i].z;
+        s->world.party.direction=poses[i].dir;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        struct DungeonThings_Compat *t=s->world.things;
+        int wi=THING_GET_INDEX(wall),si=THING_GET_INDEX(plate);
+        if(!t->squareFirstThings || !t->sensors ||
+           wi>=t->sensorCount || si>=t->sensorCount ||
+           F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,sx,sz)!=plate ||
+           t->sensors[wi].sensorType!=(m==2?4:1) ||
+           t->sensors[wi].ornamentOrdinal!=poses[i].ordinal ||
+           t->sensors[si].sensorType!=(m==2?6:3) || t->sensors[si].ornamentOrdinal)return 0;
+        static Dm1ModernScene grid;
+        if(!lateral_plain_floor_grid(&grid,d,m))return 0;
+        for(int k=0;k<(*poses[i].input?2:1);k++){
+            if(k)torch_walk(s,poses[i].input);
+            M11_GameView_Draw(s,indexed,320,200);
+            int x=k?sx:poses[i].x,z=k?sz:poses[i].z,dir=k && m==11?3:poses[i].dir;
+            if(s->world.party.mapIndex!=m || s->world.party.mapX!=x ||
+               s->world.party.mapY!=z || s->world.party.direction!=dir ||
+               M11_GameView_GetDm1FloorItemDrawCount())return 0;
+            /* A trigger can move the packed first-Thing slots. Resolve
+             * the wall anew before moving its fitting in the control. */
+            int slot=F0510_DUNGEON_GetSquareFirstThingIndex_Compat(d,m,wx,wz);
+            if(slot<0 || slot>=t->squareFirstThingCount || t->squareFirstThings[slot]!=wall ||
+               F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,sx,sz)!=plate)return 0;
+            static const int dx[]={0,1,0,-1},dz[]={-1,0,1,0};
+            int side=(wz-z)*dx[dir]-(wx-x)*dz[dir],mx,mz,element,ordinal;
+            int forward=(sx-x)*dx[dir]+(sz-z)*dz[dir];
+            int across=(sz-z)*dx[dir]-(sx-x)*dz[dir];
+            if(!M11_GameView_ProbeViewportRenderMetadata(s,1,side,&mx,&mz,&element,
+                    &ordinal,NULL,NULL,NULL) || mx!=wx || mz!=wz ||
+               element!=DUNGEON_ELEMENT_WALL || ordinal!=-1 ||
+               M11_GameView_GetFloorOrnamentOrdinal(s,forward,across))return 0;
+            Dm1ModernCamera camera={0};
+            camera.x=x+0.5f;camera.z=z+0.5f;
+            camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+            if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+               !M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            grid.sourceClass[wz][wx]=1;
+            int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            grid.sourceClass[wz][wx]=0;
+            grid.sourceClass[sz][sx]=2;
+            reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            grid.sourceClass[sz][sx]=1;
+            unsigned char *raw=t->rawThingData[THING_TYPE_SENSOR]+si*s_thingDataByteCount[THING_TYPE_SENSOR];
+            unsigned char saved=raw[5];
+            raw[5]|=0x10;t->sensors[si].ornamentOrdinal=1;
+            reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            raw[5]=saved;t->sensors[si].ornamentOrdinal=0;
+            /* The other unmarked sensor type is not a verified pair. */
+            unsigned char type=raw[2];
+            t->sensors[si].sensorType=m==2?3:6;
+            raw[2]=(type&0x80)|t->sensors[si].sensorType;
+            reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            raw[2]=type;t->sensors[si].sensorType=type&0x7f;
+            /* Move only the fitting to the face towards the same camera. */
+            t->squareFirstThings[slot]=(wall&0x3fff)|((dir^2)<<14);
+            reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            if(!side && (!M11_GameView_ProbeViewportRenderMetadata(s,1,0,NULL,NULL,NULL,
+                 &ordinal,NULL,NULL,NULL) || ordinal!=poses[i].ordinal))reused=1;
+            t->squareFirstThings[slot]=wall;
+            if(reused)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            sideTerrain[0]=(LateralTerrain){LATERAL_WALL_FITTING,wx,wz,side<=0};
+#endif
+            if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            sideTerrain[0].kind=0;
+#endif
+        }
+    }
+    printf("PC34 32:9 hidden wall fittings with unmarked floor sensors on maps 2, 9 and 11\n");
     return 1;
 }
 
@@ -2643,7 +2746,7 @@ static int lateral_pit_check(M11_GameViewState *s,const char *archive,
         /* The cached scene stays unchanged while a source pit opens.
          * Even the far end of the row must invalidate both bands. */
         static Dm1ModernScene grid;
-        if(!lateral_pit_grid(&grid,d,m))return 0;
+        if(!lateral_plain_floor_grid(&grid,d,m))return 0;
         if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
         for(int k=0;k<count;k++){
             pit[k]|=DM1_PIT_MASK_OPEN;
@@ -2712,7 +2815,7 @@ static int lateral_pit_plate_check(M11_GameViewState *s,const char *archive,
        t->sensors[0xf1].ornamentOrdinal || t->sensors[0xf5].ornamentOrdinal)return 0;
     const unsigned char *pit=d->tiles[7].squareData+21*d->maps[7].height+17;
     static Dm1ModernScene grid;
-    if(*pit!=0x40 || !lateral_pit_grid(&grid,d,7))return 0;
+    if(*pit!=0x40 || !lateral_plain_floor_grid(&grid,d,7))return 0;
     static const struct { const char *input; int x,z,dir,plate; } route[]={
         {"",21,16,2,0xcf1},     /* Generator only. */
         {"5",21,17,2,0},        /* Two separate sensor squares. */
@@ -6534,6 +6637,7 @@ int main(void)
         if(!lateral_sensor_check(&view,indexed,rgba) ||
            !lateral_sensor_pair_check(&view,archive,indexed,rgba) ||
            !lateral_wall_sensor_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_wall_plate_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_fake_wall_check(&view,archive,indexed,rgba) ||
            !lateral_teleporter_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_portal_pair_check(&view,archive,indexed,rgba))goto done;
