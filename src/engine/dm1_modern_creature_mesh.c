@@ -4,6 +4,7 @@
  * Geometry and colors are authored interpretations of the indexed sprites.
  * They do not replace the source gameplay or visibility owners. */
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_vexirk_skin.inc"
 #include <math.h>
 #include <string.h>
 
@@ -583,11 +584,17 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    p->u=(rest->x+0.73f*rest->z)/BOB_SCALE;
    p->v=(rest->y-0.37f*rest->z)/BOB_SCALE;
   }else if(t==14&&((i>=84&&i<1176)||(i>=2779&&i<3465))){
-   /* Anchor skin detail to the resting face and palms. */
+   /* The face retains the rest UVs. Both hands sample the open palm
+    * pose even during flexion. Strike shear affects only model Z. */
    const BobPoint *rest=bobPoints+model->point+i;
-   float x=rest->x/BOB_SCALE;
-   p->u=0.5f+2.0f*(x-(i>=2779?copysignf(0.276f,x):0.0f));
-   p->v=2.0f*(rest->y/BOB_SCALE-(i>=2779?0.53f:1.10f));
+   if(i>=2779){
+    const BobMotion *open=bobMotions+rest->motion;
+    p->u=0.5f+3.0f*(fabsf((rest->x+open->ax)/BOB_SCALE)-0.62f);
+    p->v=0.38f+2.7f*((rest->y+open->ay)/BOB_SCALE-1.513f);
+   }else{
+    p->u=0.5f+2.0f*rest->x/BOB_SCALE;
+    p->v=2.0f*(rest->y/BOB_SCALE-1.10f);
+   }
   }else if(t==14&&p->material==0){
    /* G627–630. Wrap the weave around the hood and flared robe in
     * the resting Bob pose so the sleeves retain it during casting. */

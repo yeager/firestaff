@@ -1376,15 +1376,37 @@ int main(void)
     for (unsigned model = 0; model < sizeof(surfaces)/sizeof(*surfaces); ++model)
     for (int strike = 0; strike < 2; strike++) {
         int type = surfaces[model];
-        unsigned relief = 0, hem = 0, strong = 0;
+        unsigned relief = 0, hem = 0, strong = 0, lighter = 0, darker = 0;
         scene.creatureMeshDetailStrength = 0.0f;
         if (!render(type, 3, strike)) return 1;
         memcpy(scaleNormals, normal, sizeof(normal));
         memcpy(referenceSamples, depth, sizeof(depth));
+        if (type==14) for (int i=0; i<N; i++) {
+            referenceSamples[N+i] = hdr[3*i];
+#ifdef DM1_CREATURE_RENDER_GL
+            referenceSamples[2*N+i] = gpuHdr[3*i];
+#endif
+        }
         scene.creatureMeshDetailStrength = 0.8f;
         if (!render(type, 3, strike) || memcmp(referenceSamples, depth, sizeof(depth))) return 1;
         for (int i = 0; i < N; i++) {
             if (material[i] != 6) continue;
+            /* The forehead and cheeks straddle the blue or white eyes.
+             * Require matching light and dark skin variation in both paths.
+             * Pore slopes alone affect only about ten pixels per sign. */
+            int dy = i/W - (strike ? 105 : 92);
+            if (type==14 && abs(i%W-W/2)<12 && dy>=-9 && dy<=11 && abs(dy)>=2) {
+                float before = referenceSamples[N+i];
+                int light = hdr[3*i] > 1.09f*before;
+                int dark = hdr[3*i] < 0.91f*before;
+#ifdef DM1_CREATURE_RENDER_GL
+                float gpuBefore = referenceSamples[2*N+i];
+                light &= gpuMaterial[i]==6 && gpuHdr[3*i] > 1.09f*gpuBefore;
+                dark &= gpuMaterial[i]==6 && gpuHdr[3*i] < 0.91f*gpuBefore;
+#endif
+                lighter += light;
+                darker += dark;
+            }
             float change = 0;
             for (int j = 0; j < 3; j++)
                 change += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
@@ -1410,6 +1432,10 @@ int main(void)
                 if (i/W>170) hem++;
                 if (i/W>170 && change>=0.07f) strong++;
             }
+        }
+        if (type==14 && (lighter<70 || darker<50)) {
+            fprintf(stderr, "Vexirk skin strike=%d light=%u dark=%u\n",strike,lighter,darker);
+            return 1;
         }
         /* G646 narrows the torso behind the forward sword. Only the
          * upper plates carry flutes, and only the Wasp eyes have lenses. */

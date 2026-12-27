@@ -609,11 +609,14 @@ static const char fragment_shader[]=
  "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
  "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
  "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*mailGain);}}\n"
- " float skinVariation=0.0,skinGain=0.0;\n"
+ " float skinVariation=0.0,skinGain=0.0,skinTone=1.0;\n"
  " if(vTint< -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
  "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
  "  float c=skinNoise(vUv*23.0+vec2(9,4),dc);\n"
+ "  vec2 facePalm=textureLod(albedoMaps,vec3(clamp(vUv,0.004,0.996)*0.5,\n"
+ "    float(textureSize(albedoMaps,0).z-1)),0.0).rg;\n"
+ "  skinTone=(vTint< -22.25?facePalm.g:facePalm.r)*255.0/128.0;\n"
  "  skinVariation=0.35*a+0.15*b+0.30*c;vec2 slope=0.018*da+0.008*db;\n"
  "  skinGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
  "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
@@ -641,7 +644,7 @@ static const char fragment_shader[]=
  " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
  "  metal*=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
- " base*=1.0+0.045*skinGain*skinVariation;rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
+ " base*=1.0+skinGain*((skinTone-1.0)+0.045*skinVariation);rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
  "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
@@ -669,7 +672,7 @@ static const char fragment_shader[]=
  "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
  "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
  " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
- "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1)));\n"
+ "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-2)));\n"
  "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
  "  if(rat&&vTint< -5.1)contrast=1.0;\n"
  "  if(linen){float f=fract(vModelPosition.z);\n"
@@ -1311,7 +1314,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY*2,1,
                                      GL_RGBA32F,GL_RGBA,GL_FLOAT);
  if(!allocate_viewport_targets(s,width,height))goto fail;
- s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+1,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+2,DM1_MODERN_SURFACE_TILE_SIZE);
  s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  material_anisotropy_init(s);
@@ -1528,7 +1531,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
-  /* The last albedo layer packs scalar atlas contrast into separate
+  /* The first extra albedo layer packs scalar atlas contrast into separate
    * channels, independent of the source material and sprite ID ranges. */
   _Static_assert(SIDE==DM1_MODERN_CREATURE_ATLAS_SIZE,"Creature atlas size mismatch");
   if(kind==0){
@@ -1539,6 +1542,19 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
     surface[4*i+3]=dm1_modern_wizard_iris[i];
    }
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY,
+                    SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
+   /* Repeat each 128-square Vexirk map across the final layer.
+    * R and G carry face and open-palm contrast. B and A are neutral. */
+   _Static_assert(SIDE==256,"Vexirk skin atlas dimensions");
+   for(y=0;y<SIDE;y++)for(x=0;x<SIDE;x++){
+    int i=(y&127)*128+(x&127);
+    uint8_t *pixel=surface+4*(y*SIDE+x);
+    pixel[0]=dm1_vexirk_face[i];
+    pixel[1]=dm1_vexirk_palm[i];
+    pixel[2]=128;
+    pixel[3]=128;
+   }
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY+1,
                     SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
   /* Filter material detail over its screen footprint to prevent distant
@@ -2037,7 +2053,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
   if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
-      mesh->vertexCount,i,point->material))v.tint=-22.0f;
+      mesh->vertexCount,i,point->material))v.tint=point->material==1?-22.5f:-22.0f;
   /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
   if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
      (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&

@@ -494,6 +494,8 @@ int main(void){
     for(unsigned j=first;j<first+343;j++){
      const DM1ModernCreatureVertex *p=a.vertices+j,*q=b.vertices+j;
      CHECK(p->material==1&&q->material==1);
+     CHECK(p->u==q->u&&p->v==q->v);
+     CHECK(p->u>0&&p->u<1&&p->v>0&&p->v<1);
      low=fminf(low,p->y);high=fmaxf(high,p->y);
      raisedLow=fminf(raisedLow,q->y);raisedHigh=fmaxf(raisedHigh,q->y);
      bent+=dm1_modern_vexirk_visibility[0][j];

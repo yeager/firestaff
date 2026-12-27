@@ -30,7 +30,7 @@ def base_mesh(directory):
     body = source[source.index("g body"):source.index("g helper-tights")]
     quads = np.array([[int(c.split("/")[0]) - 1 for c in line.split()[1:]]
                       for line in body if line.startswith("f ")])
-    return points[:quads.max()+1], quads
+    return points[:quads.max()+1], quads, source, body
 
 
 def reduce_part(points, quads, mask, budget):
@@ -74,11 +74,7 @@ def unit(vector):
     return vector / np.linalg.norm(vector)
 
 
-def fit(directory, output):
-    if fast_simplification.__version__ != "0.2.0":
-        raise ValueError("Expected fast-simplification 0.2.0")
-    points, quads = base_mesh(directory)
-    face, faces = reduce_part(points, quads, points[:, 1] > 6.44, 2180)
+def fitted_face(face):
     x, y, z = face.T
     # Register the sockets, lift the mouth corners, draw in the inner
     # brows and pull the crown inside the wool hood.
@@ -88,20 +84,37 @@ def fit(directory, output):
     face[:, 2] -= 0.008*np.exp(-((abs(x)-0.17)/0.23)**2-((y-7.9)/0.1)**2)
     face[:, 1] += 0.019*np.exp(-((y-8.18)/0.21)**2)
     face[:, 2] -= np.maximum(face[:, 2]-1.56, 0)*0.62
-    write(output, "face", face, faces)
+    return face
 
+
+def hand_axes(hand):
     # Align to the left wrist, middle finger and knuckle span. Bob
     # mirrors this hand and carries each wrist through its sleeve pose.
-    hand, faces = reduce_part(points, quads, (points[:, 0] > 3.7) & (points[:, 2] > 1.45), 682)
     wrist = np.array([4.509, 2.746, 1.828])
     up = unit([0.47, -1.09, 1.26])
     back = unit(np.cross(up, [0.341, -0.297, -0.511]))
     side = np.cross(back, up)
     x, y, z = ((hand-wrist) @ np.column_stack((side, back, up))).T
     x, y, z = 0.178*x, 0.154*y-0.024, 0.157*z-0.062
+    return x, y, z
+
+
+def open_hand(x, y, z):
     join = np.clip((-z-0.022)/0.113, 0, 1)
     casting = np.column_stack((x*(1-0.42*join)+0.001*join,
                                y*(1-0.63*join)+0.073*join, z+0.048*join))
+    return casting
+
+
+def fit(directory, output):
+    if fast_simplification.__version__ != "0.2.0":
+        raise ValueError("Expected fast-simplification 0.2.0")
+    points, quads, _, _ = base_mesh(directory)
+    face, faces = reduce_part(points, quads, points[:, 1] > 6.44, 2180)
+    write(output, "face", fitted_face(face), faces)
+    hand, faces = reduce_part(points, quads, (points[:, 0] > 3.7) & (points[:, 2] > 1.45), 682)
+    x, y, z = hand_axes(hand)
+    casting = open_hand(x, y, z)
     write(output, "hand", casting, faces)
 
     # At rest flex the wrist back into the cuff, then curl the fingertips

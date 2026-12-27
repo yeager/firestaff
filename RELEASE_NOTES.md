@@ -25,8 +25,8 @@
 - Lone PC34 Vexirks now turn and cast with their active animation.
   Modern restores the wall and floor behind their spell trails.
 
-- Modern DM1 Vexirks have a more detailed face beneath the hood.
-  Their fingers uncurl from gathered sleeves and catch golden light
+- Modern DM1 Vexirks have finer creases across their brows, cheeks
+  and palms. Their fingers uncurl from gathered sleeves and catch golden light
   as their eyes flash white. The robes retain the ochre colors seen
   under torchlight on map 8.
 

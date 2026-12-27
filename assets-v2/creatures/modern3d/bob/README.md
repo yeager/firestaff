@@ -217,6 +217,32 @@ fingers for the resting pose. Bob mirrors the hands and applies the
 arm transforms. The checked-in OBJ files remain directly editable.
 Only the optional fitter reads the upstream assets.
 
+### Vexirk face and palm detail
+
+The [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
+list the `old_caucasian_male` skin by `makehuman_system` as CC0.
+The material in the [system pack](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip)
+also carries the September 2020 CC0 notice from Data Collection AB,
+Joel Palmius and Jonas Hauquier and identifies its 2048×2048 diffuse
+texture. The [skin baker](../../../../tools/bob/bake_dm1_vexirk_skin.py)
+checks both files against their SHA-256 hashes. Put the files
+`old_caucasian_male.mhmat` and `old_lightskinned_male_diffuse.png`
+from `skins/old_caucasian_male/` beside the two pinned geometry inputs.
+Using the fitter's dependencies plus SciPy 1.17.1 and Pillow 12.3.0, run
+
+```sh
+python3 -B tools/bob/bake_dm1_vexirk_skin.py "$INPUT" src/engine/dm1_modern_vexirk_skin.inc
+```
+
+The baker samples the original per-corner UVs on the unreduced head
+and open palm, then projects the visible surface to two 128×128
+contrast maps. The maps preserve the game palette, the grey lip
+highlight and the separate irises. Both hands use the same open-hand
+coordinates throughout the curl. Detail on hidden surfaces is approximate.
+Only the two derived maps ship with the game. CPU bilinear sampling
+matches the level-zero GL samples in the red and green channels of
+the final albedo layer. The source visibility masks are unchanged.
+
 ## Magenta Worm G631–G634
 
 [15-magenta-worm.pipe](15-magenta-worm.pipe) adapts the [DM1 study](../magenta-worm-blender/README.md).

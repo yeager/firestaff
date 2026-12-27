@@ -1768,7 +1768,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=limit(s->creatureMeshDetailStrength,0.0f,1.0f)*
                 (1.0f-fade*fade*(3.0f-2.0f*fade));
-     for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+0.045f*gain*variation;
+     const uint8_t *map=mesh->indices[i]>=2779?dm1_vexirk_palm:dm1_vexirk_face;
+     float skinTone=creature_contrast(map,128,limit(u*0.125f,0.004f,0.996f),
+                                              limit(v*0.125f,0.004f,0.996f));
+     for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*((skinTone-1.0f)+0.045f*variation);
      mat.roughness=limit(mat.roughness+0.035f*gain*variation,0.04f,1.0f);
      if(scaleFrame){
       float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
