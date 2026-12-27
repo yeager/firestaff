@@ -151,6 +151,10 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * 89.0f / 64.0f;
         p.y = 0.04f;
     }
+    if (type == 25 || type == 26) {
+        p.width = 0.54f;
+        p.height = p.width * 93.0f/64.0f;
+    }
     if (type == 24) {
         p.width = 1.05f * ((facing & 1u) ? 128.0f : 144.0f) / 128.0f;
         p.height = 1.05f * 94.0f / 128.0f;
@@ -485,6 +489,55 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* Sample outside the gold abdomen and face in G639 and G642. */
+static int wasp_legs(const float *pixels, const uint16_t *ids)
+{
+    unsigned gold[2] = {0, 0};
+    for (int i = 0; i < W*H; ++i) {
+        const float *c = pixels + 3*i;
+        int x = i%W;
+        if (x >= W/2-29 && x < W/2+29) continue;
+        if (ids[i] == 6 && c[0] > c[1] && c[1] > 0.69f*c[0] &&
+            c[1] > 3*c[2] && c[1] > 0.012f) ++gold[x >= W/2];
+    }
+    if (gold[0] >= 80 && gold[1] >= 80) return 1;
+    fprintf(stderr, "Wasp gold leg pixels left %u right %u\n", gold[0], gold[1]);
+    return 0;
+}
+
+/* Blue at both hinges in G584, with more cyan exposed in G587. */
+static int scorpion_claws(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned blue[2] = {0, 0}, cyan[2] = {0, 0};
+    for (int i = W*H/2; i < W*H; ++i) {
+        const float *c = pixels + 3*i;
+        int right = i%W >= W/2;
+        if (ids[i] == 6 && c[2] > 0.02f && c[2] > 2*c[0] && c[2] > c[1]) {
+            ++blue[right];
+            if (c[1] > 0.028f && c[1] > 0.6f*c[2]) ++cyan[right];
+        }
+    }
+    if (blue[0] >= 50 && blue[1] >= 50 &&
+        (!strike || (cyan[0] >= 18 && cyan[1] >= 18))) return 1;
+    fprintf(stderr, "Scorpion strike=%d blue %u/%u cyan %u/%u\n",
+            strike, blue[0], blue[1], cyan[0], cyan[1]);
+    return 0;
+}
+
+/* G635 and G638 carry green up both shins, above the toes. */
+static int trolin_shins(const float *pixels, const uint16_t *ids)
+{
+    unsigned green[2] = {0, 0};
+    for (int i = W*175; i < W*211; ++i) {
+        const float *c = pixels + 3*i;
+        if (ids[i] == 6 && c[1] > 0.014f && c[1] > 2*c[0] && c[1] > 2*c[2])
+            ++green[i%W >= W/2];
+    }
+    if (green[0] >= 16 && green[1] >= 16) return 1;
+    fprintf(stderr, "Trolin green shin pixels left %u right %u\n", green[0], green[1]);
+    return 0;
+}
+
 /* The G636 wooden club projects in front of the forehead. */
 static int trolin_club(const float *pixels, const uint16_t *ids, int right)
 {
@@ -584,6 +637,107 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* The upper 24 rows in G603/G604 contain 22 and 83 black pixels.
+ * Compare only the crown above the yellow stalks in the D1 fixture. */
+static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
+{
+    unsigned count=0;
+    for (int i=0; i<W*113; ++i)
+        if (ids[i]==6 && pixels[3*i+1]<0.012f) ++count;
+    return count;
+}
+
+/* Sample each orbit separately. The G622 strike lowers the skull
+ * and tips the right socket down relative to the left one. */
+static int skeleton_sockets(const float *pixels, const uint16_t *ids, int strike)
+{
+    static const int centers[2][2][2] = {
+        {{217,50},{233,49}}, {{226,68},{242,72}}
+    };
+    for (int eye=0; eye<2; ++eye) {
+        const int *center=centers[strike][eye];
+        unsigned dark=0;
+        for (int y=center[1]-4; y<=center[1]+4; ++y)
+            for (int x=center[0]-5; x<=center[0]+5; ++x) {
+                unsigned i=y*W+x;
+                const float *c=pixels+3*i;
+                if (ids[i]==6 && c[0]+c[1]+c[2]<0.022f) ++dark;
+            }
+        if (dark<15) {
+            fprintf(stderr,"Skeleton strike=%d socket=%d dark=%u\n",strike,eye,dark);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Both wings sweep down in cyan in G626. The blue edges
+ * remain visible above the tail fin. */
+static int couatl_strike(const float *pixels, const uint16_t *ids)
+{
+    unsigned cyan[2] = {0, 0}, blue[2] = {0, 0}, palate = 0;
+    for (int y=10; y<30; ++y)
+        for (int x=W/2-14; x<W/2+14; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            if (ids[i]==6 && c[0]>0.012f && c[0]>1.3f*c[1] && c[0]>1.1f*c[2])
+                ++palate;
+        }
+    if (palate<200) return 0;
+    for (int i=0; i<W*160; ++i) {
+        const float *c = pixels+3*i;
+        if (ids[i]!=6 || c[2]<0.02f || c[2]<1.5f*c[0]) continue;
+        int wing = i%W >= W/2;
+        if (c[1]>0.02f && c[1]>1.5f*c[0] && c[1]>0.55f*c[2]) ++cyan[wing];
+        if (c[2]>2.0f*c[1]) ++blue[wing];
+    }
+    for (int k=0; k<2; ++k)
+        if (cyan[k]<400 || blue[k]<15 || cyan[k]<3*blue[k]) return 0;
+    return 1;
+}
+
+/* Compare the G613/G616 mouth to the wraps on either side.
+ * The lunge moves the same band eight pixels up in this camera. */
+static int mummy_mouth(const float *pixels, const uint16_t *ids, int strike)
+{
+    int row = strike ? 14 : 22;
+    float light[3] = {0};
+    for (int y=row-5; y<row+5; ++y)
+        for (int x=W/2+1; x<W/2+8; ++x)
+            for (int k=0; k<3; ++k) {
+                int i=y*W+x+7*(k-1);
+                if (ids[i]!=6) return 0;
+                light[k] += pixels[3*i]+pixels[3*i+1]+pixels[3*i+2];
+            }
+    if (2*light[1] < (strike ? 0.60f : 0.69f)*(light[0]+light[2])) return 1;
+    fprintf(stderr,"Mummy mouth strike=%d bands=%g,%g,%g\n",strike,light[0],light[1],light[2]);
+    return 0;
+}
+
+/* G669 puts blue at the shoulders. G670 has blue eyes above
+ * a gold border on each sleeve and along the hem. */
+static int lord_colors(const float *pixels, const uint16_t *ids, int type)
+{
+    unsigned blue = 0, face = 0, cuffs[2] = {0, 0}, hem = 0;
+    for (int i=0; i<N; ++i) {
+        if (ids[i]!=6) continue;
+        const float *c = pixels+3*i;
+        int y=i/W;
+        if (c[2]>0.025f && c[2]>1.8f*c[0] && c[2]>1.8f*c[1] &&
+            (type==25 ? y>=85 && y<115 : y<80)) ++blue;
+        if (y<85 && c[0]>0.019f && c[0]>1.6f*c[1] && c[1]>1.25f*c[2]) ++face;
+        if (c[1]>0.025f && c[1]>2*c[2] && c[0]>2*c[2] && c[0]<1.6f*c[1]) {
+            if (y>=200) ++hem;
+            else if (y>=110) ++cuffs[i%W>=W/2];
+        }
+    }
+    if (face>40 && blue>(type==25 ? 60u : 8u) &&
+        (type==25 || (cuffs[0]>10 && cuffs[1]>10 && hem>10))) return 1;
+    fprintf(stderr,"Lord %d face=%u blue=%u cuffs=%u,%u hem=%u\n",
+            type,face,blue,cuffs[0],cuffs[1],hem);
+    return 0;
+}
+
 static unsigned creature_span(const uint16_t *ids)
 {
     int left = W, right = -1;
@@ -662,7 +816,17 @@ int main(void)
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G653-G656 claws, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
+    for (int type=25; type<=26; ++type) {
+        if (!render(type,3,0) || !lord_colors(hdr,material,type)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (!lord_colors(gpuHdr,gpuMaterial,type)) return 1;
+#endif
+    }
     Dm1ModernSpecularEnvironment specular = {0};
+    unsigned idleSpots=0;
+#ifdef DM1_CREATURE_RENDER_GL
+    unsigned idleGpuSpots=0;
+#endif
     const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
@@ -749,18 +913,48 @@ int main(void)
             dm1_modern_specular_environment_destroy(&specular);
         }
         if (type == 0 && (view == 0 || view == 3)) {
+            if (!scorpion_claws(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!scorpion_claws(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
             unsigned span = creature_span(material);
             if (span < 230 || span > 340) return 1;
         }
         /* G626 opens the jaw and exposes the broad red tongue. */
+        if (type == 6 && view == 0) {
+            idleSpots=screamer_spots(hdr,material);
+#ifdef DM1_CREATURE_RENDER_GL
+            idleGpuSpots=screamer_spots(gpuHdr,gpuMaterial);
+#endif
+        }
+        if (type == 6 && view == 3) {
+            if (!idleSpots || screamer_spots(hdr,material)<2*idleSpots) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!idleGpuSpots || screamer_spots(gpuHdr,gpuMaterial)<2*idleGpuSpots) return 1;
+#endif
+        }
+        if (type == 16 && (view == 0 || view == 3)) {
+            if (!trolin_shins(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!trolin_shins(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 12 && (view == 0 || view == 3)) {
+            if (!skeleton_sockets(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!skeleton_sockets(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
+        }
         if (type == 13 && (view == 0 || view == 3)) {
             unsigned red = red_pixels(hdr, material);
+            if (view == 3 && !couatl_strike(hdr, material)) return 1;
             if (view == 0 ? red > 140 : red < 180) {
                 fprintf(stderr, "Couatl view %u red pixels %u\n", view, red);
                 return 1;
             }
 #ifdef DM1_CREATURE_RENDER_GL
             red = red_pixels(gpuHdr, gpuMaterial);
+            if (view == 3 && !couatl_strike(gpuHdr, gpuMaterial)) return 1;
             if (view == 0 ? red > 140 : red < 180) return 1;
 #endif
         }
@@ -789,6 +983,12 @@ int main(void)
 #endif
         }
         if (type == 17) {
+            if (view == 0 || view == 3) {
+                if (!wasp_legs(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+                if (!wasp_legs(gpuHdr,gpuMaterial)) return 1;
+#endif
+            }
             /* The red sting is visible from behind. Facing the player,
              * the two mandibles add a larger red patch below the eyes. */
             unsigned minimum = view == 0 || view == 3 ? 45 : 6;
@@ -986,6 +1186,12 @@ int main(void)
         unsigned common = 0;
 #endif
         if (!render(10, 3, motionMode == 3 ? 1.0f : 0.0f)) return 1;
+        if (motionMode == 1 || motionMode == 3) {
+            if (!mummy_mouth(hdr,material,motionMode == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!mummy_mouth(gpuHdr,gpuMaterial,motionMode == 3)) return 1;
+#endif
+        }
         for (int i = 0; i < N; ++i) {
             if (material[i] != 6) continue;
             float m = hypotf(velocity[i*2], velocity[i*2+1]);

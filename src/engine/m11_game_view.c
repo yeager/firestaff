@@ -2284,8 +2284,17 @@ static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
 /* 1 excludes a button. 16..47 encode the open frame and its button.
- * F0113 saves the covered room owner and index in the low six bits. */
-enum { M11_DM1_FIELD_UNDERLAY = 64 };
+ * F0113 uses the remaining 192 tags for four writer states (room or
+ * F0115 draws 1..3), three room surfaces and sixteen palette entries.
+ * Use contiguous ranges here to keep one byte per viewport pixel. */
+enum { M11_DM1_FIELD_UNDERLAY = 64, M11_DM1_FIELD_WRITER_RANGE = 3 * 16 };
+static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned index)
+{
+    if(writer>3 || !owner || owner>3)return 0;
+    return (uint8_t)(M11_DM1_FIELD_UNDERLAY + writer*M11_DM1_FIELD_WRITER_RANGE +
+                     (owner-1u)*16u + (index&15u));
+}
+
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
 /* The source floor still owns these pixels for lighting. Track F0108
@@ -2392,7 +2401,13 @@ static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
          * Count opaque G2107 wall blits before later overlays. The
          * final wall writer selects a material, even on equal colors. */
         unsigned face=graphic>=93 && graphic<=107?(unsigned)graphic-92u:0u;
-        s_m11_dm1_modern_static_ownership.wall[viewportY*224+x]=(uint8_t)face;
+        /* F0128 can interleave these wall blits with F0115. Record
+         * their draw order across the full wall, including where a
+         * mesh extends beyond its original opaque silhouette. */
+        unsigned order=s_m11_dm1_creature_draws.owner==state?s_m11_dm1_creature_draws.count:0;
+        if(order>15u)order=15u;
+        s_m11_dm1_modern_static_ownership.wall[viewportY*224+x]=
+            face?(uint8_t)((order<<4)|face):0;
         if(face)s_m11_dm1_modern_static_ownership.wallColors[face][pixel&15u]++;
         s_m11_dm1_progressive_door_pixels[
             (size_t)viewportY * 224u + (size_t)x] = 0u;
@@ -69451,8 +69466,18 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                 if (!tag && owner && !s_m11_dm1_progressive_door_pixels[at] &&
                     !s_m11_dm1_progressive_item_pixels[at] &&
                     !s_m11_dm1_progressive_creature_pixels[at])
-                    tag=(uint8_t)(M11_DM1_FIELD_UNDERLAY | (owner<<4) |
-                                  (framebuffer[fbY*fbW+fbX]&15u));
+                    tag=m11_dm1_field_underlay(0,owner,framebuffer[fbY*fbW+fbX]);
+                /* A nearer F0113 can replace an opaque F0115 write.
+                 * Keep that exact intersection and its pre-creature
+                 * surface. Never infer it from equal palette colours. */
+                unsigned writer=s_m11_dm1_progressive_creature_pixels[at];
+                if (!tag && !owner && writer &&
+                    !s_m11_dm1_progressive_door_pixels[at] &&
+                    !s_m11_dm1_progressive_item_pixels[at] &&
+                    !s_m11_dm1_creature_background_item[at] &&
+                    s_m11_dm1_creature_background_owner[at])
+                    tag=m11_dm1_field_underlay(writer,s_m11_dm1_creature_background_owner[at],
+                        s_m11_dm1_creature_background_index[at]);
                 m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
                 if (tag>=M11_DM1_FIELD_UNDERLAY) {
                     s_m11_dm1_progressive_overlay_pixels[at]=tag;
@@ -108514,7 +108539,7 @@ int M11_GameView_ApplyDm1ModernWallLight(
      * source pixels. Fade the tone over an eight-pixel radius within
      * each unbroken wall span, behind any later foreground draws. */
     uint8_t light[224u*136u];
-    for(unsigned i=0;i<224u*136u;i++)light[i]=tone[wall[i]];
+    for(unsigned i=0;i<224u*136u;i++)light[i]=tone[wall[i]&15u];
     for(unsigned axis=0;axis<2;axis++){
         unsigned step=axis?224u:1u, length=axis?136u:224u;
         for(unsigned row=0;row<(axis?224u:136u);row++){
@@ -108538,6 +108563,16 @@ int M11_GameView_ApplyDm1ModernWallLight(
             }
         }
     }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernWallCreatureOrder(
+    const M11_GameViewState *state,uint8_t *order,size_t capacity)
+{
+    if(!order || capacity<224u*136u || !m11_dm1_progressive_creature_page_current(state) ||
+       s_m11_dm1_creature_draws.count>15u)return 0;
+    for(unsigned i=0;i<224u*136u;i++)
+        order[i]=s_m11_dm1_modern_static_ownership.wall[i]>>4;
     return 1;
 }
 
@@ -108608,7 +108643,12 @@ int M11_GameView_CopyDm1ModernFieldBackground(
     int any=0;
     for(size_t i=0;i<224u*136u;i++){
         uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
-        pixels[i]=tag>=M11_DM1_FIELD_UNDERLAY?tag&63u:0;
+        pixels[i]=0;
+        if(tag>=M11_DM1_FIELD_UNDERLAY){
+            unsigned packed=tag-M11_DM1_FIELD_UNDERLAY;
+            unsigned writer=packed/M11_DM1_FIELD_WRITER_RANGE;
+            pixels[i]=(uint8_t)((writer<<6) | (16u+packed%M11_DM1_FIELD_WRITER_RANGE));
+        }
         any|=pixels[i];
     }
     return any!=0;

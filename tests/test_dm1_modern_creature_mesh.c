@@ -48,6 +48,14 @@ int main(void){
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
+  if(t==25||t==26){
+   DM1ModernCreatureMaterial eyes;
+   CHECK(!asset&&a.vertexCount==(t==25?912:1518));
+   CHECK(dm1_modern_creature_material(t,3,&eyes));
+   for(int c=0;c<3;c++)CHECK(eyes.emissive[c]==0);
+   CHECK(eyes.baseColor[0]<0.01f&&eyes.baseColor[1]<0.01f);
+   CHECK((eyes.baseColor[2]>0.9f)==(t==26));
+  }
   if(t==1){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2793&&a.indexCount==16338);
@@ -500,6 +508,8 @@ int main(void){
      if(i<504&&q->z>p->z+1.0f)sting++;
      if(i>=504&&i<624)CHECK(p->y<0.82f);
      if(i>=624)CHECK(p->y>0.82f);
+    }else if(i>=1464&&i<2176){
+     CHECK(p->material==0&&q->v==p->v);
     }
     if(i>=1061&&i<1229){
      CHECK(p->material==2&&p->u==q->u&&p->v==q->v);

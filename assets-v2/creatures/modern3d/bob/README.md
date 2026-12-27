@@ -38,6 +38,12 @@ Keep the shield, plates and brow first, then the smooth eyes and mouth.
 The legs through the venom bulb form the second shell group. The sting
 stays smooth. The fine pits and ridges are inferred.
 
+G584 and G587 show blue (14) and cyan (4) at both pincer joints.
+Keep the two 75-vertex opposing fingers at offsets 2179 and 2254.
+Their mirrored texture coordinates start at different positions.
+The renderer aligns the bands on the resting fingers and widens
+them during the strike. The band width and transition are inferred.
+
 ## Screamer G603–G604
 
 [06-screamer.pipe](06-screamer.pipe) reworks the existing DM1 Bob study.
@@ -57,6 +63,13 @@ setting and fade with distance. Rest-pose coordinates keep the surface
 pattern attached as the roots turn. The projection stretches
 over some edges of the crown. The radial layout and motion between
 poses are inferred because PC34 supplies only the two views.
+
+The first 24 rows of G603 contain 22 black pixels. G604 expands
+the same clusters to 83 pixels. At close range the renderer darkens
+spots in the crown's existing UV coordinates and suppresses cyan
+highlights inside them. Their radius nearly doubles on attack and
+their placement on the curved cap is inferred. The bark and collar
+use separate materials.
 
 ## Skeleton G619–G622
 
@@ -78,7 +91,11 @@ The joint angles and intermediate gait are inferred.
 The study GLB omits Blender's procedural grain. Both Modern renderers
 approximate the aged bone finish with shallow pores and mottling in
 rest coordinates. Only the bone material receives this finish. The
-sockets, falchion and shield retain their existing surfaces.
+falchion and shield retain their existing surfaces. G619 and G622 use
+black for the eye and nose openings. Their rough, black material keeps
+reflections from looking like eyes. Bob's `dark_socket` starts with
+30 jaw vertices at index 629, followed by two 25-point orbits and a
+17-point nose. Recheck that order when reducing the study again.
 
 ## Couatl G623–G626
 
@@ -90,6 +107,13 @@ materials. The underside of the coil has alternating gold plates.
 Five flight feathers follow each leading spar into the downward
 stroke as the jaws separate. The fin on the returning tail stays
 below the neck. The wing motion and reach are inferred.
+
+G626 uses 343 cyan pixels and 47 blue pixels in its original bitmap.
+When the wings sweep down, the last ring of each 24-point feather
+retains its cobalt shade. The fin starts at vertex 2,623 and keeps the
+resting material. Three 42-point parts beginning at vertex 2,057 form
+the throat, palate and mouth floor. Index 3 guides the brown interior.
+The exact color transition and surface roughness are inferred.
 
 G623 has nine rows of shadow below the green scales. The progressive
 renderer fits the floating coil above those rows. The unmirrored G624
@@ -161,6 +185,12 @@ units and must stay unwrapped as the limbs move. The small folds are an
 interpretation of the mottled skin. They fade with distance and leave
 the eyes, mouth and club materials unchanged.
 
+All four map 2 views use palette entries 6 and 7 above the feet.
+The placement of the green streaks on the rounded knees and haunches
+and along each shin tendon is inferred. Keep the four 42-vertex
+kneecap and haunch parts together at offset 2012, followed by the two
+32-vertex tendons. The raised head spurs start at offset 2244.
+
 ## Giant Wasp G639–G642
 
 [17-giant-wasp.pipe](17-giant-wasp.pipe) uses the [editable DM1 study](../giant-wasp-blender/README.md).
@@ -184,6 +214,12 @@ The two dark eyes occupy vertices 1,061 through 1,228 after the head.
 The Modern renderers wrap small convex lenses around each eye's rest
 centre. Their highlights move with the lighting. Facet spacing is
 inferred. The eyes keep their PC34 dark pigment through the strike.
+
+All four PC34 views show yellow (11) on the legs. Keep the three
+pairs of legs at offsets 1464, 1706 and 1934 before the pale feet
+at offset 2176. The renderer measures each pair from foot to knee in
+the resting pose. The exact widths of the brown and yellow bands are
+inferred.
 
 ## Animated Armour G643–G646
 
@@ -319,6 +355,21 @@ channel of the existing mesh detail texture. The oblique projection
 stays fixed in the rest pose and stretches on some side surfaces.
 The jaw arc, throat depth and tail motion are inferred. The profile
 retains a higher tail loop and a more turned head than G666.
+
+## Lord Order G669 and Grey Lord G670
+
+The two 64×93 PC34 fronts share brown skin (index 5). G669 has black
+eyes and 38 blue shoulder pixels. G670 uses blue only at (28,13) and
+(34,13). Yellow trim follows the cuffs and hem. Both robes use neutral
+greys, with more white in G669. The Grey Lord's beard is white.
+
+[lords.pipe](lords.pipe) supplies the common face, eyes and pleats.
+[Lord Order](25-lord-order.pipe) and the [Grey Lord](26-grey-lord.pipe)
+each add two sleeves with four eight-point rings. Their first sleeve
+vertices are 470 and 638 respectively. The two cuffs wind in opposite
+directions. Recheck the ranges in `dm1_creature_vertex_material` if
+the part order changes. The extent of the trim is inferred from the
+fronts. Neither creature has a separate source profile or attack.
 
 ## Rebuild or inspect
 

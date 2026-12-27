@@ -542,7 +542,13 @@ static const char fragment_shader[]=
  "   float seed=floor(x)*0.7548777+floor(y)*0.5698403,offset=fract(y)-0.34;\n"
  "   if(fract(seed)<0.31)fleck=max(0.0,1.0-8.0*fold*fold-9.0*offset*offset);\n"
  "   dy=-0.23*sin(5.3*tip-1.6);dx=3.8*fold*dy;\n"
- "   surfaceVariation=0.57*cos(5.3*tip-1.6)+0.19*sin(13.0*abs(fold)+tip);\n"
+ "   float row=14.0*vUv.y+0.14*sin(31.0*vUv.x);\n"
+ "   float col=15.0*vUv.x+0.47*floor(row)+0.19*sin(29.0*vUv.y);\n"
+ "   vec2 q=fract(vec2(col,row))-0.5;\n"
+ "   float radius=0.095+0.092*clamp((vTint+9.0)*4.0,0.0,1.0);\n"
+ "   float spot=clamp(0.5+74.0*(radius*radius-dot(q,q)),0.0,1.0);\n"
+ "   fleck*=1.0-spot;\n"
+ "   surfaceVariation=mix(0.57*cos(5.3*tip-1.6)+0.19*sin(13.0*abs(fold)+tip),-0.99,spot);\n"
  "  }\n"
  "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
  "  if(abs(det)>0.00000001){\n"
@@ -1898,7 +1904,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
    * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
-         p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
+         /* Encode the sweep within the leaf tint range [-9,-8.75]. */
+         p->sourceCreatureType==6&&point->material!=3?
+          (point->material==0?-10.0f:-9.0f+0.25f*fminf(1.0f,fmaxf(0.0f,p->creatureAttack))):
          p->sourceCreatureType==12&&point->material==0?-19.0f:
          p->sourceCreatureType==14&&point->material==0?-13.0f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:

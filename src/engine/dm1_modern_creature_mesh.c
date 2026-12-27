@@ -98,7 +98,7 @@ static const unsigned char colors[27][6]={
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
- {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
+ {151,39,30,232,224,201},{224,224,224,182,182,182},{164,164,164,255,255,255}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
 int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
@@ -201,6 +201,12 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==23&&m==3){
   out->baseColor[0]=1.0f;out->baseColor[1]=out->baseColor[2]=0.0f;
   out->emissive[0]=0.32f;out->emissive[1]=out->emissive[2]=0.0f;
+ }
+ /* G669 has black eyes and G670 has blue eyes. Neither glows. */
+ if(m==3&&(t==25||t==26)){
+  out->baseColor[0]=out->baseColor[1]=0.002f;
+  out->baseColor[2]=t==26?1.0f:0.002f;
+  memset(out->emissive,0,sizeof(out->emissive));
  }
  if(m==3&&t==9)for(int c=0;c<3;c++){
   out->baseColor[c]=0.91f;out->emissive[c]=0.65f;
@@ -565,6 +571,12 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(17.0f*rest->x+11.0f*rest->z)/BOB_SCALE;
    p->v=rest->y/BOB_SCALE;
+  }else if(dm1_modern_wasp_leg(t,i)){
+   /* Measure from foot to knee on each pair of resting Bob legs.
+    * The front pair swings up to the wings during G642. */
+   float foot=i<1706?1.01f:i<1934?0.74f:0.76f;
+   float knee=i<1706?1.72f:i<1934?1.48f:1.65f;
+   p->v=(bobPoints[model->point+i].y/BOB_SCALE-foot)/(knee-foot);
   }else if(dm1_modern_wasp_eye(t,i)){
    /* Wrap each compound eye around its own centre in the Bob rest
     * pose. The seam faces the back of the head. */

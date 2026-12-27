@@ -26,6 +26,23 @@
   on actuator tiles. Correct cloud timer catch-up and bones identification.
   DOS save and startup fixtures cover these paths.
 
+- Render the four Screamers in the map 1 corridor in two rows in
+  Modern DM1. An inscription on a hidden wall face no longer forces
+  the group back to sprites.
+
+- Show the approaching Ghost in 3D between the two map 7 teleporters
+  in Modern DM1 while preserving the original shimmer on both sides.
+
+- Keep up to three moving Ghosts in 3D behind the teleporter shimmer
+  on map 7 in Modern DM1. The nearer wall hides the far Ghost’s
+  eyes and wisps where it blocks the view.
+
+- Keep the Mummy in 3D when you return through the second teleporter
+  during the HOLD encounter in Modern DM1.
+
+- Keep the map 7 Ghost in 3D as it walks into a teleporter in
+  Modern DM1. The original blue shimmer stays in front.
+
 - Keep a lone creature in 3D beside a separate teleporter field in
   Modern DM1 and correct which way the Mummy faces from the side.
 
@@ -68,6 +85,29 @@
 
 - Restore the gray streaks along the Black Flame’s curling branches
   in Modern DM1. They fade as the red attack flares up.
+
+- Restore Lord Order’s blue shoulders and the Grey Lord’s gold trim
+  in Modern DM1. Both faces now have natural skin tones, and their
+  eyes no longer glow amber.
+
+- Show the Couatl’s cyan wings, blue feather tips and brown palate
+  during its Modern DM1 attack.
+
+- Show the small opening in the Mummy’s face wraps and darken it as
+  the Mummy raises its arms in Modern DM1.
+
+- Remove the brown highlights inside the Skeleton’s empty eye sockets
+  and nose in Modern DM1.
+
+- Expand the dark spots on the Screamer’s green crown as it attacks
+  in Modern DM1.
+
+- Restore the yellow bands on all six Giant Wasp legs in Modern DM1.
+
+- Show the blue joints of the Giant Scorpion’s pincers in Modern DM1.
+  More cyan shows as the pincers turn forward to strike.
+
+- Restore green streaks on the Trolin’s knees and shins in Modern DM1.
 
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.

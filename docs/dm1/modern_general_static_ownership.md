@@ -306,7 +306,8 @@ active D1L or D1R field. F0128 must own the draw schedule. The portal
 must be the only Thing on its square. The complete F0113 field zone
 and the creature's F0115 rectangle must be horizontally separate.
 Every viewport texel must have exactly one final writer among the
-static room, field and creature. All surviving field writes must lie
+static room, field, creature and any separately verified D2 inscription.
+All surviving field writes must lie
 inside the matching PC34 zone. This permits restoring the two
 backgrounds independently. The final field still uses its indexed
 colours. Intersecting rectangles, missing underlays, extra overlays
@@ -343,7 +344,8 @@ tests both G821 mirrors and G613. A control hides the field to
 measure native creature coverage before F0113. Two intentionally
 overlapping placements put the group inside the portal. The field
 covered 2 side-view pixels and 178 central pixels. Both retained
-the original art. The live route covers the left field only.
+the original art. This approach covers the left field. The
+[return route](#returning-through-portal-4) below covers the right field.
 
 A separate local control moved portal 3 to the opposite side of the
 corridor in memory. An additional wall sensor then contributed 94
@@ -351,3 +353,273 @@ unclassified pixels in the first G821 view, so the mesh stayed off.
 Removing that sensor in the control admitted both G821 mirrors and
 G613. The right-hand field occupied 563–569 pixels. These synthetic
 placements do not establish an ordinary right-hand encounter.
+
+### A creature behind or inside a field
+
+The map 7 Ghost demonstrates an actual F0113 and F0115 intersection.
+The field can cover a creature on its own square or one square
+farther from the party. ReDMCSB `DUNVIEW.C` F0128 visits D3C before
+D2C and D2C before D1C. F0113 writes the field after F0115 on the
+same square.
+
+The progressive presenter accepts a single scheduled creature in
+the centre lane, with one active D1C or D2C field. When the creature
+occupies the portal, the teleporter must link directly to the single
+group and the chain must end there. Otherwise the teleporter must be
+alone. A field over a verified creature write saves the room surface
+from before F0115. The top two bits of the field receipt identify the
+covered writer. Every opaque projected creature texel must match a
+surviving writer, a later creature or one of these intersections.
+All 30,464 viewport pixels must have exactly one final owner among
+the room, creature and field. Every field pixel must lie inside its
+source zone.
+
+Both renderers draw the complete 3D surface behind the field. OpenGL
+checks the pre-field creature silhouette for history changes, so each
+new shimmer phase can reuse the previous pose. Movement to another
+square still cuts history. The indexed shimmer stays on top through
+the final EPX pass.
+
+The original-media test starts with a controlled camera at map 7
+(12,22,E). It leaves Ghost 66 at (15,22) and portal 93 at (14,22).
+An ordinary forward input at tick 1 and two idle ticks let the Ghost
+walk onto the portal. A backward input at tick 16 changes the depth.
+A second draw with just the visibility bit suppressed supplies the
+reference silhouette for each sample. CPU and OpenGL matched every
+output sample of the field, including the covered creature pixels.
+
+| Tick | Image | Field pixels | Intersections | OpenGL history |
+| --- | --- | ---: | ---: | --- |
+| 0 | G806 | 715 | 8 | Start |
+| 1 | G807 | 1,611 | 16 | Party step |
+| 2 | G807 | 1,612 | 22 | Reused |
+| 3 | G607 | 1,607 | 38 | Ghost step |
+| 16 | G807 | 709 | 18 | Party step |
+| 17 | G807 | 716 | 26 | Reused |
+
+This fixture exercises the native input and simulation after camera
+placement. It does not establish a campaign route to map 7.
+
+### Returning through portal 4
+
+The normal-resource I34E campaign probe follows the HOLD route through
+the food weight. At tick 3252 the party is on map 1 at (29,3,E), with
+Mummy 3 at (29,4). One forward command takes portal 3. After the five
+ordinary idle ticks in the input helper and ten additional idle ticks,
+a right strafe takes portal 4 to (29,4,E) at tick 3269. Five idle ticks
+and a left turn reveal the Mummy facing north at (29,3). No party,
+creature or portal data was changed for this run.
+
+ReDMCSB `DUNVIEW.C` F0113 places the D3R2 field zone entirely inside
+D1R. The mirrored D3L2 zone likewise fits inside D1L. Both teleporters
+must be the only Thing on their own square. The D3 sensor four squares
+to the side is outside the F0128 schedule. The D2 wall between the
+actor and the near field carries TextString 28. F0107 and F0791 select
+G259 and leave 29 opaque samples in its 6 by 17 box. The presenter
+checks the current inscription draw, its indexed material and the
+final wall writers. Every viewport pixel must belong to exactly one
+of the room, creature, field or inscription. The original EPX pass
+preserves the inscription and field. The mesh remains disjoint from
+both rectangles.
+
+| Tick | G615 writers | Field pixels | OpenGL history |
+| --- | ---: | ---: | --- |
+| 3275 | 1,747 | 231 | Party turn |
+| 3276 | 1,747 | 230 | Reused |
+| 3279 | 1,747 | 230 | Reused |
+| 3286 | 1,747 | 223 | Reused |
+| 3289 | 1,747 | 227 | Reused |
+| 3290 | 0 | 204 | Mummy teleported |
+| 3293 | 0 | 208 | Reused |
+
+The Mummy moved directly to (30,1) at tick 3290. No intervening
+sprite on the field was observed. In four paired captures through
+tick 3286 the native indexed viewport, owner page and every output
+pixel of the inscription and field matched the earlier version on
+both renderers. A separate automated fixture positions the original
+group for the return view. It checks every field and inscription
+sample and rejects the mesh if one inscription index is changed.
+The mirrored multi-portal layout has no equivalent campaign capture.
+
+### Two Ghosts at portal 93
+
+ReDMCSB `DUNVIEW.C` F0128 visits D1L and D1R before D1C. A
+central field can cover a creature approaching from either side.
+F0115 can also place a second creature above the first before F0113
+draws the field. The presenter now records which of the two writers
+was immediately below each field pixel. It checks every opaque texel
+in draw order and requires visible source pixels for each creature.
+The two-creature case requires separate single-member groups, with
+the last draw on the D1C portal. The other group must be within the
+first two rows and one lane of the centre.
+
+The original D3C plate has three C003 sensors selecting ornament 4.
+The renderer retains its final opaque F0108 samples and keeps them
+out of the stone relief calculation. The side pit is closed and
+F0172 treats it as a corridor. Any unclassified foreground pixels,
+including those from the outer stair, still block the mesh pass.
+
+The original-media fixture uses two controlled starting cameras.
+A forward input from (14,20,S) shows Ghost 66 to the left of the
+field. From (14,23,N), ordinary idle ticks show the same Ghost on
+the right before it enters the portal. The latter run draws each
+of the first eleven ticks, then ticks 13, 17 and every fourth tick
+through 197. This keeps the original field random calls reproducible.
+No group, plate or portal is repositioned.
+
+| View | Tick | First draw under field | Second draw under field | Plate samples |
+| --- | ---: | ---: | ---: | ---: |
+| Left | 1 | 27 | 0 | 0 |
+| Right | 1 | 38 | 0 | 35 |
+| Centre | 3 | 41 | 0 | 43 |
+| G607 and G607 | 81 | 34 | 37 | 37 |
+| G607 and G607 | 85 | 35 | 28 | 37 |
+| G807 and G607 | 93 | 13 | 21 | 37 |
+
+CPU and OpenGL matched the reconstructed F0115 order, every final
+field sample and every visible plate sample. A separate live
+presentation replay cut OpenGL history when Ghost 64 arrived at tick
+81. Ticks 85 and 89 reused both previous poses. Tick 93 cut history
+as Ghost 64 stepped back. By tick 149 Ghost 63 supplied a third draw,
+which requires the [wall order check](#third-ghost-behind-the-wall).
+
+These are mirrored approaches to one central field. A scan of the
+initial PC34 corridor squares found no simple left-hand mirror of
+the paired D1R and D3R2 portals on map 1. The four D1L and D3L2
+matches on map 4 contained six to nine active field zones each.
+The scan excludes later puzzle changes.
+
+
+### Third Ghost behind the wall
+
+At tick 149 the PC34 viewport draws G806 for Ghost 63 at (15,20),
+G807 for Ghost 64 at (14,21) and G607 for Ghost 66 on portal 93.
+A nearer wall covers 39 of the original G806 pixels, including
+viewport pixel (75,38). F0113 covers two of those wall pixels later.
+Recovering only the final room and creature colours would lose the
+order of these writes.
+
+For each opaque G93–G107 wall pixel, the upper nibble now records how
+many F0115 draws had completed when F0104 or F0105 wrote that wall.
+The lower nibble still selects the wall material. The field receipt
+can identify any of three preceding creature writers. Its internal
+byte has 192 available values, enough for four writer states, three
+surfaces and sixteen colours. The same layout still exposes the
+room owner, palette index and writer to the presenter.
+
+The three-draw pass requires separate single-member groups, a D1C
+field with a group on its own square, and visible pixels from every
+creature. All draws must be within the first three rows and one lane
+of the centre. A missing opaque texel is accepted only if a verified
+later write accounts for it. The final mesh mask also clips new
+geometry outside the old sprite against the complete later wall.
+Nearer creatures remain visible in front of it. The native field and
+plate are composited last.
+
+| Tick | First draw under field | Second | Third | Wall covers | Plate samples |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 149 | 3 | 21 | 33 | 39 | 38 |
+| 153 | 3 | 13 | 37 | 39 | 39 |
+| 197 | 12 | 42 | 31 | 0 | 33 |
+
+The original-media regression compares the projected creatures with
+the field and wall writers, checks every field and plate sample and
+checks the covered area for green wisps or red eye pixels. The
+separate live CPU and OpenGL replay sampled ticks 149, 153, 157,
+165, 177 and 197. The wall order agreed with the independent
+`FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC=1` page at all 39
+covered pixels on ticks 149, 153, 157 and 177. With the diagnostic
+off, both renderers preserved the earlier indexed viewport, owner
+page, palette and field pixels. The largest mean absolute RGB
+difference between backends was 0.74 levels. At tick 153 OpenGL
+reused all three poses. At tick 157 a step cut history.
+
+### Ghost between two separate fields
+
+Start a fresh PC34 game with a controlled camera on map 7 at
+(15,19,S) or (16,19,S). Step forward once and advance the native
+timeline. Neither route changes a creature, portal or sensor. Ghost 66
+moves from (15,22) to the row in front of the party. From the first
+column, portals 94 and 93 occupy D2L2 and D2R. From the second column
+they occupy D2L and D2R2.
+
+ReDMCSB DUNVIEW.C F0678/F0679 and F0128 visit the outer D2 lanes
+before the inner ones. The PC34 F0113 plans place the outer shimmer
+in eight columns and the opposite shimmer in 78 columns. Both must
+leave visible writers and both teleporter lists must end immediately
+after the portal. The projected actor must fit between those zones.
+Check the entire F0115 alpha mask against the final creature writers
+and require a single owner at every viewport pixel. The D3 side
+sensor selects ornament 4 but no F0108 samples survive. Any visible
+plate, clipped actor or field over a creature blocks this path.
+
+| Party x | Tick | Graphic | Actor pixels | D2 side field | D2 outer field |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 15 | 1 | G807 | 186 | 510 | 35 |
+| 15 | 3 | G607 | 388 | 503 | 38 |
+| 16 | 1 | G807 | 186 | 96 | 38 |
+| 16 | 17 | G607 | 388 | 100 | 37 |
+
+The original-media regression compares all 16 output samples for each
+field pixel with the indexed EPX result in CPU and OpenGL mode. A
+negative control clears each portal's visibility bit in turn after
+the draw and checks that the renderer falls back to native artwork.
+These checks exercise public movement and idle updates from controlled
+positions. They do not establish an uninterrupted campaign route.
+
+A separate replay through the game presenter sampled ticks 1, 3
+and 17 at both positions. Compared with e0698f88383, the indexed
+frame, palette, ownership and every visible field sample remained
+byte-identical on each backend. At x=16 on tick 3 the Ghost is out
+of view and the full viewport also matched. Mean absolute RGB
+differences between CPU and OpenGL peaked at 0.52 levels across
+the six viewports. On tick 17 at x=16 the model faces east with
+the moving group, while PC34 still uses its G607 front sprite.
+
+### Four Screamers in the map 1 corridor
+
+A fresh PC34 game with a controlled start at (24,29,W) on map 1
+reaches Screamer group 153 through three forward inputs at ticks
+1, 7 and 13. Advance idle ticks between commands and draw every tick.
+The group remains at (20,29). No group, item or wall record changes
+in this replay. The camera start does not establish a campaign route.
+
+The old presentation rejected all four meshes because of TextString
+34 at (18,27). The first two views put the text outside the F0128
+wall schedule. In the third view the square is D3R2. ReDMCSB
+DUNGEON.C F0172 line 2573 maps the north cell to the right face
+when looking west. DUNVIEW.C F0677 line 6330 reads only the left
+face. F0676 line 6263 reads the opposite face in D3L2. The renderer
+requires a single TextString on the wall and a current empty F0107
+inscription list. A visible face still blocks the new path.
+
+F0145 returns packed cells 198, with all four subcells occupied.
+DUNVIEW.C lines 6813, 7356 and 7925 draw the back row first. F0115
+selects C3200 anchors for each member. Modern projects each source
+rectangle through its own quarter-cell centre, one quarter tile behind
+or ahead of the square centre. This separates the roots and crowns
+in depth without moving the projected anchors. It is a presentation
+choice and changes no dungeon coordinates or combat calculations.
+
+| Tick | Graphic | Back left | Back right | Front right | Front left |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | G798 | 138 | 156 | 380 | 380 |
+| 7 | G799 | 293 | 285 | 864 | 864 |
+| 13 and 15 | G603 | 856 | 807 | 2014 | 2014 |
+
+Counts follow draw order, with left and right taken from screen
+positions. The original-media test rebuilds every F0115 writer from the projected
+alpha masks. Each opaque pixel belongs to that draw or a later
+member. All other pixels must belong to the room. OpenGL checks the
+four submitted depths, resets history on each party step and reuses
+all four poses on tick 15. Negative controls collapse the four
+subcells into one and move the inscription to the visible wall face.
+Each control restores the indexed creature presentation.
+
+A separate game-presenter replay preserved the indexed frame, owner
+page, projected writer order and palette byte for byte against the
+previous renderer at all four ticks. The largest mean absolute RGB
+difference between CPU and OpenGL was 0.44 levels across the viewport.
+This test covers the four-member centre formation at a hidden wall
+inscription. The nearby portal at (26,29) lies behind the camera.
+No field or other group overlaps the four Screamers here.

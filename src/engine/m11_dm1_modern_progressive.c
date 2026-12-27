@@ -299,7 +299,10 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 }
 
 typedef struct ProgressiveFloorSensor {
-    int forward,side,outside,oituProfiles,mummyRear,fieldSide;
+    int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
+    int fieldPlate,splitField;
+    unsigned short screamerGroup;
+    const uint8_t *plateWriters,*wallOrder;
 } ProgressiveFloorSensor;
 
 static int progressive_single_item(void)
@@ -334,6 +337,15 @@ static int progressive_alcove_chest(const M11_GameViewState *view,
     return 0;
 }
 
+static int progressive_visible_field(const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,int x,int y)
+{
+    if(x<0 || x>=map->width || y<0 || y>=map->height)return 0;
+    unsigned cell=tiles->squareData[x*map->height+y];
+    return ((cell&DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_TELEPORTER &&
+           dm1_v1_field_square_is_visible_open_pc34(cell);
+}
+
 static int progressive_source_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
@@ -346,10 +358,12 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawCount() ||
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
-    int wallOrnamentsVerified=0;
-    int oituProfile=0,mummyLane=0,singleCreature=0;
+    unsigned short fieldActor=THING_ENDOFLIST;
+    int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
+    int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
-    if(floorSensor && drawCount>=1 && drawCount<=3){
+    unsigned short fullGroup=0;
+    if(floorSensor && drawCount>=1 && drawCount<=4){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
         if(draw.valid && draw.creatureLane){
@@ -357,8 +371,46 @@ static int progressive_source_scope(const M11_GameViewState *view,
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
             int planned=schedule.valid && schedule.planReady &&
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            if(planned && drawCount==4 && !M11_GameView_GetDm1FloorItemDrawCount() &&
+               draw.creatureType==6 && draw.creatureOrdinal==3 && draw.depthIndex>=0 &&
+               draw.depthIndex<=2 && draw.sourceMapIndex==view->world.party.mapIndex &&
+               draw.sourceMapX==view->world.party.mapX+(1+draw.depthIndex)*dx[direction] &&
+               draw.sourceMapY==view->world.party.mapY+(1+draw.depthIndex)*dy[direction])
+                fullGroup=draw.groupThing;
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
-            oituProfile=planned && draw.creatureType==21 &&
+            /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
+             * before D1C. A central field can therefore cover a
+             * lateral actor as well as a group in the same lane. */
+            if(planned && drawCount<=3 && !M11_GameView_GetDm1FloorItemDrawCount() &&
+               !draw.creatureOrdinal && draw.sourceMapIndex==view->world.party.mapIndex &&
+               draw.depthIndex>=0 && draw.depthIndex<=2){
+                int vx=draw.sourceMapX-view->world.party.mapX;
+                int vy=draw.sourceMapY-view->world.party.mapY;
+                int depth=vx*dx[direction]+vy*dy[direction];
+                int lane=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
+                for(int d=1;d<=2;d++){
+                    if(depth!=draw.depthIndex+1 || (depth!=d && depth!=d+1))continue;
+                    if(lane && (abs(lane)!=1 || depth!=d || d!=1))continue;
+                    if(drawCount>1 && (lane || depth!=1))continue;
+                    int x=view->world.party.mapX+d*dx[direction];
+                    int y=view->world.party.mapY+d*dy[direction];
+                    if(!progressive_visible_field(map,tiles,x,y))continue;
+                    centerField=d;
+                    if(depth==d && !lane)fieldActor=draw.groupThing;
+                }
+                /* F0678/F0679 draw D2L2/R2 before the D2 side lanes.
+                 * Look for a side field beside a single D1/D2 actor.
+                 * Require a bare opposite outer field below, too. */
+                if(singleCreature && !centerField && depth==draw.depthIndex+1 &&
+                   depth<=2 && abs(lane)<=1){
+                    for(int s=-1;s<=1;s+=2){
+                        int x=view->world.party.mapX+2*dx[direction]+s*dx[(direction+1)&3];
+                        int y=view->world.party.mapY+2*dy[direction]+s*dy[(direction+1)&3];
+                        if(progressive_visible_field(map,tiles,x,y))splitSide=s;
+                    }
+                }
+            }
+            oituProfile=planned && drawCount<=3 && draw.creatureType==21 &&
                 draw.graphicsId==654 && draw.depthIndex==0;
             /* The same D4 exclusions apply when the first Mummy
              * presents its back in D3C before turning toward the party. */
@@ -413,18 +465,55 @@ static int progressive_source_scope(const M11_GameViewState *view,
             floorSensor->oituProfiles=1;
             continue;
         }
-        /* F0128 draws a D1L or D1R field after that square's F0115.
-         * Admit a single bare side portal provisionally. The actual field
-         * writes must still be separate from the creature below. */
-        if(singleCreature && element==DUNGEON_ELEMENT_TELEPORTER &&
-           forward==1 && abs(side)==1 && !floorSensor->fieldSide &&
+        /* DUNVIEW.C F0128:8466-8542 dispatches no F0113 or F0108
+         * outside the three near rows. Check all F0115 receipts and
+         * every final pixel below. */
+        if((centerField || splitSide) && (forward>=4 || abs(side)>2 ||
+           (forward==1 && abs(side)==2)))continue;
+        /* Bare closed fake walls in the outer lanes draw as walls. */
+        if(centerField && (abs(side)==2 || (forward==3 && abs(side)==1)) &&
+           element==DUNGEON_ELEMENT_FAKEWALL &&
+           !(square&(4u|DUNGEON_SQUARE_MASK_THING_LIST)))continue;
+        /* DUNGEON.C F0172 treats closed pits as corridors. Check
+         * their Things normally. DUNVIEW.C F0676/F0677 may also draw
+         * an outer stair. Reject any unclassified writes below. */
+        if(centerField==1 && forward==3){
+            if(abs(side)==1 && element==DUNGEON_ELEMENT_PIT && !(square&8u))
+                element=DUNGEON_ELEMENT_CORRIDOR;
+            if(abs(side)==2 && element==DUNGEON_ELEMENT_STAIRS &&
+               !(square&DUNGEON_SQUARE_MASK_THING_LIST))continue;
+        }
+        /* F0113's bare D3L2/R2 zone lies entirely inside the
+         * matching D1 side zone. Require that near field below and
+         * keep both disjoint from the actor. A central D1C/D2C
+         * field must cover the actor with verified F0113 writes. */
+        int outerPortal=!centerField && forward==3 && abs(side)==2 && !outerFieldSide;
+        int nearPortal=centerField?(forward==centerField && !side):(forward==1 && abs(side)==1);
+        if(splitSide){
+            outerPortal=forward==2 && side==-2*splitSide;
+            nearPortal=forward==2 && side==splitSide;
+        }
+        if((singleCreature || centerField) && element==DUNGEON_ELEMENT_TELEPORTER &&
+           (outerPortal || (nearPortal && !floorSensor->fieldForward)) &&
            dm1_v1_field_square_is_visible_open_pc34(square)){
             unsigned short portal=F0511_DUNGEON_GetSquareFirstThing_Compat(
                 dungeon,things,view->world.party.mapIndex,x,y);
             unsigned index=THING_GET_INDEX(portal);
             if(THING_GET_TYPE(portal)!=THING_TYPE_TELEPORTER || !things->teleporters ||
                things->teleporterCount<=0 || index>=(unsigned)things->teleporterCount ||
-               things->teleporters[index].next!=THING_ENDOFLIST)return 0;
+               things->teleporters[index].next!=fieldActor)return 0;
+            if(outerPortal){
+                outerFieldSide=side/2;
+                continue;
+            }
+            if(fieldActor!=THING_ENDOFLIST){
+                unsigned group=THING_GET_INDEX(fieldActor);
+                if(THING_GET_TYPE(fieldActor)!=THING_TYPE_GROUP || !things->groups ||
+                   things->groupCount<=0 || group>=(unsigned)things->groupCount ||
+                   things->groups[group].count ||
+                   F0512_DUNGEON_GetThingNext_Compat(things,fieldActor)!=THING_ENDOFLIST)return 0;
+            }
+            floorSensor->fieldForward=forward;
             floorSensor->fieldSide=side;
             continue;
         }
@@ -453,6 +542,45 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
                 continue;
             }
+            /* DUNGEON.C F0172:2573 maps cells relative to the party.
+             * DUNVIEW.C F0676:6263 and F0677:6330 draw only the right
+             * face of D3L2 and left face of D3R2. There is no D4L2/R2
+             * or D5 wall pass. Require the actual F0107 list to agree. */
+            if(fullGroup && type==THING_TYPE_TEXTSTRING && !guard &&
+               element==DUNGEON_ELEMENT_WALL && forward>=3 && abs(side)==2 &&
+               things->textStrings && things->textStringCount>0 &&
+               index<(unsigned)things->textStringCount &&
+               F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST){
+                int face=(THING_GET_CELL(thing)+4-direction)&3;
+                M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+                if((forward==3 && face==(side<0?1:3)) || !frame.valid ||
+                   frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
+                   frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
+                   frame.count || frame.overflow)return 0;
+                floorSensor->screamerGroup=fullGroup;
+                break;
+            }
+            /* F0107 draws the unreadable inscription on the D2 side
+             * wall. Match the actual draw and its TextString before
+             * verifying the final F0791 raster below. */
+            if(singleCreature && !centerField && forward==2 && abs(side)==1 &&
+               type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
+               !floorSensor->fieldTextSide){
+                M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+                if(!frame.valid || frame.overflow || frame.count!=1 ||
+                   frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
+                   frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
+                   frame.entries[0].mapX!=x || frame.entries[0].mapY!=y ||
+                   frame.entries[0].textStringIndex!=(int)index || !frame.entries[0].materialAvailable ||
+                   !things->textStrings || things->textStringCount<=0 ||
+                   index>=(unsigned)things->textStringCount || !things->textStrings[index].visible ||
+                   things->textStrings[index].next!=THING_ENDOFLIST)return 0;
+                floorSensor->fieldTextSide=side;
+                thing=THING_ENDOFLIST;
+                continue;
+            }
             if(remote && type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
                things->thingCounts[type]>0 && index<(unsigned)things->thingCounts[type]){
                 floorSensor->oituProfiles=1;
@@ -463,6 +591,33 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(!things->sensors || things->sensorCount<=0 ||
                    index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
                    index>=(unsigned)things->thingCounts[type])return 0;
+                /* F0172 supplies no M558 ornament for ordinal zero.
+                 * D2L2/R2 have no F0108 step. */
+                if((centerField || splitSide) && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   (!things->sensors[index].ornamentOrdinal || (forward==2 && abs(side)==2))){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* A D3 side plate can be entirely hidden. Check that
+                 * no F0108 marks survived in either split-field view. */
+                if(splitSide && forward==3 && side &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   things->sensors[index].ornamentOrdinal<=map->floorOrnamentCount &&
+                   M11_GameView_GetFloorOrnamentOrdinal(view,forward,side)==things->sensors[index].ornamentOrdinal){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* Several C003 sensors may select one D3C F0108
+                 * plate. Require a consistent source selection. */
+                if(centerField==1 && forward==3 && !side &&
+                   element==DUNGEON_ELEMENT_CORRIDOR && things->sensors[index].sensorType==3 &&
+                   things->sensors[index].ornamentOrdinal &&
+                   things->sensors[index].ornamentOrdinal<=map->floorOrnamentCount &&
+                   M11_GameView_GetFloorOrnamentOrdinal(view,3,0)==things->sensors[index].ornamentOrdinal){
+                    floorSensor->fieldPlate=1;
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 if(remote && element==DUNGEON_ELEMENT_CORRIDOR){
                     floorSensor->oituProfiles=1;
                     thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
@@ -571,7 +726,51 @@ static int progressive_source_scope(const M11_GameViewState *view,
         }
         if(guard==64)return 0;
     }
+    if(centerField && !floorSensor->fieldForward)return 0;
+    if(splitSide){
+        if(floorSensor->fieldSide!=splitSide || outerFieldSide!=-splitSide)return 0;
+        floorSensor->splitField=1;
+    }else if(outerFieldSide){
+        if(floorSensor->fieldSide!=outerFieldSide)return 0;
+        /* The remote D3 sensor passed the schedule check above.
+         * It has no F0108 or F0115 slot in this field view. */
+        floorSensor->outside=0;
+    }
+    if(floorSensor && floorSensor->fieldTextSide &&
+       floorSensor->fieldTextSide!=floorSensor->fieldSide)return 0;
     return !floorSensor || !floorSensor->outside || floorSensor->forward==2;
+}
+
+/* Authenticate the single F0107 inscription against all final wall
+ * writers. Reuse the pending primitive's mask until the field and
+ * creature pages have also passed the full partition check. */
+static int progressive_field_inscription(const M11_GameViewState *view,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,const uint8_t *indexed,
+    const uint8_t palette[256][3],uint8_t *mask)
+{
+    M11_Dm1ViewportInscriptionIndexedMaterial text;
+    unsigned count=0,matched=0;
+    if(!M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(0,&text) ||
+       !text.valid || text.width<1 || text.height<1 ||
+       text.width>M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+       text.height>M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+       text.destinationX<0 || text.destinationX>SOURCE_W-text.width ||
+       text.destinationY<VIEW_Y || text.destinationY>VIEW_Y+SOURCE_H-text.height ||
+       (draw->destinationX<text.destinationX+text.width &&
+        draw->destinationX+draw->destinationW>text.destinationX) ||
+       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+           view,mask,SOURCE_W*SOURCE_H*4u,&count) || !count)return 0;
+    for(int y=0;y<text.height;y++)for(int x=0;x<text.width;x++){
+        int at=y*M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE+x;
+        if(!text.alpha[at])continue;
+        int px=text.destinationX+x,py=text.destinationY+y;
+        const uint8_t *sample=mask+4*((py-VIEW_Y)*SOURCE_W+px);
+        unsigned color=indexed[py*320+px];
+        if(!sample[3] || color!=(16u|text.indexed[at]) ||
+           memcmp(sample,palette[color],3))return 0;
+        matched++;
+    }
+    return count==matched;
 }
 
 /* Source receipts identify the group/member. The writer page restricts
@@ -597,8 +796,27 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
                                                             SOURCE_W*SOURCE_H) ||
        !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
-    if(floorSensor->fieldSide && (floorSensor->side || floorSensor->oituProfiles ||
+    if(floorSensor->fieldForward && (floorSensor->side || floorSensor->oituProfiles ||
        !M11_GameView_CopyDm1ModernFieldBackground(view,ornaments,SOURCE_W*SOURCE_H)))return 0;
+    if(floorSensor->fieldForward && count==3){
+        static uint8_t order[SOURCE_W*SOURCE_H];
+        if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
+        floorSensor->wallOrder=order;
+    }
+    const uint8_t *wallOrder=floorSensor->wallOrder;
+    if(floorSensor->screamerGroup && (floorSensor->side || floorSensor->fieldForward))return 0;
+    if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup){
+        static uint8_t marks[SOURCE_W*SOURCE_H];
+        if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
+        int marked=0;
+        for(unsigned i=0;i<sizeof(marks);i++)if(marks[i]){
+            if(writers[i] || ornaments[i] || scene->sourceSurfaceOwner[i]!=2u ||
+               marks[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])return 0;
+            marked=1;
+        }
+        if(marked!=floorSensor->fieldPlate)return 0;
+        if(marked)floorSensor->plateWriters=marks;
+    }
     int floorSide=floorSensor->side;
     int floorEdge=floorSide>0?SOURCE_W:-1;
     if(floorSide){
@@ -622,6 +840,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int visible=0,forward;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i]==ordinal+1u){visible=1;break;}
+        if(!visible && (floorSensor->fieldForward || floorSensor->screamerGroup))goto fail;
         if(!visible && !floorSensor->oituProfiles)continue;
         if(used>=sizeof(arena) ||
            !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
@@ -639,22 +858,52 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
            width==0 || height==0 ||
            width>(unsigned)(SOURCE_W-draw.destinationX) ||
            height>(unsigned)(VIEW_Y+SOURCE_H-draw.destinationY)) goto fail;
-        if(floorSensor->fieldSide){
+        if(floorSensor->fieldForward){
             DM1_FieldRenderPlanPc34 field;
-            if(!dm1_v1_field_render_plan_for_relative_pc34(1,floorSensor->fieldSide,&field) ||
-               (draw.destinationX<field.dstX+field.dstW &&
+            int side=floorSensor->fieldSide,intersections=0;
+            if(!dm1_v1_field_render_plan_for_relative_pc34(floorSensor->fieldForward,side,&field) ||
+               (side && draw.destinationX<field.dstX+field.dstW &&
                 draw.destinationX+(int)width>field.dstX))goto fail;
-            /* No field texel may be missing its static underlay, occupy a
-             * different zone, or share a final writer. This also rejects
-             * hidden field writes over another sprite and unknown masks. */
+            DM1_FieldRenderPlanPc34 outer={0};
+            int split=floorSensor->splitField,seenSide=0,seenOuter=0;
+            if(split && (!dm1_v1_field_render_plan_for_relative_pc34(2,-2*side,&outer) ||
+               (draw.destinationX<outer.dstX+outer.dstW &&
+                draw.destinationX+(int)width>outer.dstX)))goto fail;
+            int inscription=floorSensor->fieldTextSide!=0;
+            if(inscription && !progressive_field_inscription(
+                view,&draw,indexed,palette,masks[ordinal]))goto fail;
+            /* Each final pixel belongs to exactly one writer. Every
+             * opaque F0115 texel must survive, be covered by a later
+             * verified creature or wall, or be recorded beneath F0113. */
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
-                if((ornaments[i]!=0)+(writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)
-                    goto fail;
-                if(!ornaments[i])continue;
                 int x=(int)(i%SOURCE_W),y=(int)(i/SOURCE_W);
-                if(x<field.dstX || x>=field.dstX+field.dstW ||
-                   y<field.dstY || y>=field.dstY+field.dstH)goto fail;
+                int wall=inscription && masks[ordinal][4u*i+3u];
+                if(wall+(ornaments[i]!=0)+(writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)
+                    goto fail;
+                if(ornaments[i]){
+                    if(x>=field.dstX && x<field.dstX+field.dstW &&
+                       y>=field.dstY && y<field.dstY+field.dstH)seenSide=1;
+                    else if(split && x>=outer.dstX && x<outer.dstX+outer.dstW &&
+                            y>=outer.dstY && y<outer.dstY+outer.dstH)seenOuter=1;
+                    else goto fail;
+                }
+                unsigned covered=ornaments[i]>>6;
+                intersections+=covered!=0;
+                if(!side || split){
+                    unsigned sx=(unsigned)(x-draw.destinationX);
+                    unsigned sy=(unsigned)(y+VIEW_Y-draw.destinationY);
+                    int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
+                    unsigned last=covered?covered:writers[i];
+                    unsigned wallAfter=wallOrder?wallOrder[i]:0;
+                    unsigned surface=ornaments[i]?(ornaments[i]>>4)&3u:scene->sourceSurfaceOwner[i];
+                    int clipped=!last && wallAfter>ordinal && surface==1u;
+                    if(last>count || wallAfter>count || (last && last<=wallAfter) ||
+                       (opaque && last<=ordinal && !clipped) ||
+                       (!opaque && last==ordinal+1u))goto fail;
+                }
             }
+            if(split && (!seenSide || !seenOuter))goto fail;
+            if(side?intersections!=0:intersections==0)goto fail;
         }
         if(floorSensor->oituProfiles){
             static const int profiles[3]={654,901,900};
@@ -715,9 +964,46 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
+        if(floorSensor->fieldForward && count>1){
+            int side=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
+                     (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
+            if(forward>(wallOrder?3:2) || abs(side)>1 || draw.depthIndex!=forward-1 ||
+               draw.creatureOrdinal || things->groups[index].count)goto fail;
+        }
         Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
         Dm1ModernPrimitive primitive;
-        if(!dm1_modern_source_creature_from_pc34_rect(camera,(float)forward,
+        float depth=(float)forward;
+        if(floorSensor->screamerGroup){
+            static const int graphics[3]={603,799,798};
+            int x,y;
+            if(draw.groupThing!=floorSensor->screamerGroup || draw.creatureType!=6 ||
+               draw.creatureOrdinal!=(int)ordinal || things->groups[index].count!=3 ||
+               forward>3 || draw.depthIndex!=forward-1 || draw.graphicsId!=graphics[forward-1] ||
+               !dm1_viewport_3d_c3200_creature_zone_point(0,forward-1,4,(int)ordinal,&x,&y) ||
+               draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)goto fail;
+            if(!ordinal){
+                unsigned cells,occupied=0;
+                if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+                     view->world.creatureAICount,view->world.partyMapIndex,
+                     view->world.party.mapIndex,(int)index,&cells))goto fail;
+                for(unsigned j=0;j<4;j++)occupied|=1u<<((cells>>(j*2u))&3u);
+                if(occupied!=15u)goto fail;
+            }
+            /* Every opaque sample must survive or belong to a later
+             * member. No extra wall, object or ornament may cover it. */
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                unsigned sx=i%SOURCE_W-draw.destinationX;
+                unsigned sy=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
+                if((writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1 || writers[i]>count ||
+                   (opaque && writers[i]<=ordinal) || (!opaque && writers[i]==ordinal+1u))goto fail;
+            }
+            /* F0115 C3200 slots 0/1 are the back row and 2/3 the
+             * front. Project each rectangle at its quarter-cell centre
+             * so the two rows do not share a depth plane. */
+            depth+=ordinal<2?0.25f:-0.25f;
+        }
+        if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
@@ -814,8 +1100,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
             masks[ordinal][i*4u+2u]=255u;
-            masks[ordinal][i*4u+3u]=(writers[i]==ordinal+1u ||
-                (writers[i]==0u && scene->sourceSurfaceOwner[i]!=0u))?255u:0u;
+            masks[ordinal][i*4u+3u]=0u; /* Filled after all mesh admissions. */
         }
         primitive.sourceVisibility=(Dm1ModernTexture){
             masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
@@ -1644,7 +1929,7 @@ static int progressive_compose(const M11_GameViewState *view,
     if(!allItems)scene.sourceFlaskStack=0;
     /* Keep the native field on top. Its changing F0113 phase must
      * neither relight the floor nor invalidate static room history. */
-    int field=creatures?floorSensor.fieldSide!=0:
+    int field=creatures?floorSensor.fieldForward!=0:
         !allItems && M11_GameView_CopyDm1ModernFieldBackground(view,sourceKind,sizeof(sourceKind));
     if(creatures || allItems || field){
         /* Calibrate newly exposed surfaces from the pixels underneath the
@@ -1660,7 +1945,8 @@ static int progressive_compose(const M11_GameViewState *view,
             memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
         if(field){
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(sourceKind[i] && !owner[i]){
-                backdrop[i]=sourceKind[i]>>4;
+                if(!creatures && (sourceKind[i]&M11_DM1_FIELD_CREATURE_UNDERLAY))continue;
+                backdrop[i]=(sourceKind[i]>>4)&3u;
                 indices[i]=16u|(sourceKind[i]&15u);
             }
         }
@@ -1675,8 +1961,9 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     if(!dm1_modern_source_luminance_build(luminance,SOURCE_W,scene.sourceSurfaceOwner,
             SOURCE_W,surface,stride,palette))return 0;
+    const uint8_t *floorMarks=creatures?(floorSensor.side?ornaments:floorSensor.plateWriters):NULL;
     dm1_modern_filter_distant_floor(luminance,scene.sourceSurfaceOwner,
-        creatures && floorSensor.side?ornaments:NULL,camera.fieldOfViewRadians);
+        floorMarks,camera.fieldOfViewRadians);
     scene.sourceSurfaceLuminance=luminance;
     /* ReDMCSB DUNVIEW.C F0098:2962-3000 uses G78 for PC34 floor set
      * zero. Derive relief only after restoring admitted sprite underlays. */
@@ -1685,7 +1972,7 @@ static int progressive_compose(const M11_GameViewState *view,
     if(!map->floorSet && havePigment){
         static uint8_t slopes[SOURCE_W*SOURCE_H*3];
         dm1_modern_source_floor_relief(slopes,luminance,scene.sourceSurfaceOwner,
-            creatures && floorSensor.side?ornaments:NULL,surface,stride,pigment,
+            floorMarks,surface,stride,pigment,
             direction,camera.fieldOfViewRadians);
         scene.sourceFloorRelief=slopes;
         if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
@@ -1716,6 +2003,15 @@ static int progressive_compose(const M11_GameViewState *view,
             int admitted=owner[i]!=0u ||
                 (creatureWriters[i] && creatureBound[creatureWriters[i]-1u]) ||
                 (itemWriters[i] && itemBound[itemWriters[i]-1u]);
+            /* Keep the native field as the final EPX overlay, with
+             * complete geometry behind its changing shimmer. This pass
+             * admits every F0115 draw in order. A later F0104 wall
+             * blocks the full mesh, including newly exposed edges. */
+            if(creatures && field && primitive->sourceCreatureMesh){
+                if(sourceKind[i])admitted=1;
+                if(floorSensor.wallOrder && floorSensor.wallOrder[i]>(unsigned)p)
+                    admitted=0;
+            }
             if(behindWall && owner[i]==1u)admitted=0;
             if(creatures && floorSensor.side && ornaments[i])admitted=0;
             mask[i*4u+3u]=admitted?255u:0u;
@@ -1776,7 +2072,16 @@ static int progressive_compose(const M11_GameViewState *view,
         /* Dynamic writer pages and admission masks can change while the
          * static owner page stays identical. Reject history across those
          * changes even when depth and material happen to match. */
-        ownership=lateral_hash(ownership,creatureWriters,sizeof(creatureWriters));
+        /* F0113 changes the final writers each tick. Hash the verified
+         * pre-field silhouette for the 3D pass. Keep creatureWriters
+         * untouched for the final native composition below. */
+        const uint8_t *silhouette=creatureWriters;
+        if(creatures && field && !floorSensor.fieldSide){
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
+                sourceKind[i]=(uint8_t)(creatureWriters[i] | (sourceKind[i]>>6));
+            silhouette=sourceKind;
+        }
+        ownership=lateral_hash(ownership,silhouette,sizeof(creatureWriters));
         ownership=lateral_hash(ownership,itemWriters,sizeof(itemWriters));
         ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
         ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
@@ -1915,7 +2220,7 @@ static int progressive_compose(const M11_GameViewState *view,
             int owned=owner[src] || (openFrame && frameOwners[src]) ||
                 (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
                 (itemWriters[src] && itemBound[itemWriters[src]-1u]);
-            if(creatures && floorSensor.forward==3 && ornaments[src])owned=0;
+            if(floorMarks && (floorSensor.forward==3 || floorSensor.fieldPlate) && floorMarks[src])owned=0;
             sourceKind[src]=(doorPresented && doorWriters[src])?2u:owned?1u:0u;
             runEnd[src]=(uint8_t)((x+1<SOURCE_W &&
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);

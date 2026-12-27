@@ -26,6 +26,11 @@ static inline int dm1_modern_fluted_plate(int type,unsigned index){
     return type==18 && index<DM1_MODERN_ARMET_START+278u;
 }
 
+/* All three Bob leg pairs between the thorax and pale feet. */
+static inline int dm1_modern_wasp_leg(int type,unsigned index){
+    return type==17 && index>=1464u && index<2176u;
+}
+
 /* G639–642. The two compound eyes follow the Bob head. */
 static inline int dm1_modern_wasp_eye(int type,unsigned index){
     return type==17 && index>=1061u && index<1061u+168u;

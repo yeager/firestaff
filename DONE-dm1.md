@@ -1,3 +1,40 @@
+## Four Screamers in the map 1 corridor
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
+verified both rows of group 153 at three distances and fallback
+when the wall text faces the party or the group loses a subcell.
+
+## Ghost between separate teleporter fields
+
+[Map 7 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
+verified G807 and G607 on both approaches between portals 93 and 94,
+including every visible field sample and fallback after a portal change.
+
+## Third Ghost and wall clipping
+
+[Original-media checks](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
+verified all 39 covered G806 pixels and the original teleporter shimmer
+over three moving Ghosts on map 7.
+
+## Two Ghosts at portal 93
+
+[Controlled original-media checks](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+verified the left and right approaches and two moving Ghosts under
+one field. CPU and OpenGL preserved every visible plate sample.
+
+## Mummy after portal 4
+
+[Original-media CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
+kept the rear-facing Mummy in 3D until it teleported at tick 3290.
+The wall inscription and right-side field retained their source pixels.
+
+## Ghost and teleporter
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-behind-or-inside-a-field)
+kept Ghost 66 in 3D as it walked onto portal 93. From a controlled
+map 7 start, the native field covered 8–38 original creature pixels
+per sample. Each retained its exact indexed foreground.
+
 ## Mummy and teleporter
 
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
@@ -122,6 +159,70 @@ and red flare over sixteen phases at rest and on attack. Seven idle
 views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
+
+## Modern Lord Order and Grey Lord colors
+
+Decoded the 64×93 PC34 fronts G669 and G670. Bob 1.3.1 reproduces the
+912 and 1,518 vertices at rest and in the baked motion poses. The
+material test checks that neither pair of eyes emits light. CPU and GL
+fixtures check both faces, Lord Order's blue shoulders and the Grey
+Lord's blue eyes, gold cuffs and gold hem. These are isolated front
+views. The fusion sequence was not exercised.
+
+## Modern Couatl attack colors
+
+In a controlled original-media probe on map 4 at (28,15) south,
+setting the attack cue and active aspect for group `0x102d` produced
+G626 with 2,557 source pixels. CPU and OpenGL showed cyan wings with
+blue tips and a brown palate in front of the darker throat. Seven
+non-attacking views of groups `0x102a` and `0x102d` retained identical
+frame bytes on each backend. The probe did not wait for an AI attack.
+
+## Modern Mummy face
+
+G613 and G616 have a small black opening below the eye sockets.
+CPU and OpenGL check its contrast against the adjacent linen. Nine
+original-media views on map 1 retained their coverage, with both rear
+views unchanged byte for byte under fixed lighting. A controlled
+attack cue and active aspect for group `0x1009` from (1,18) south
+produced G616 with 4,152 source pixels across the two Mummies.
+
+## Modern Skeleton sockets
+
+In an original-media probe on map 9 at (3,12) north, controlling
+group `0x107e`'s direction, attack cue and active aspect produced
+G619 and G622. CPU and OpenGL changed 176 and 160 pixels respectively
+around the eye and nose openings. Both retained the 1,490 and 1,558
+source pixels. Three rear views stayed byte-identical in fixed light.
+
+## Modern Screamer crown spots
+
+Verified the G603 and G604 crown against PC34 and the 2,987-point Bob
+mesh. A controlled map 1 view of group `0x1004` from (31,10) north
+used the attack cue and active aspect for G604. CPU and OpenGL kept
+the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
+idle views with normal room lighting also kept their source masks.
+
+## Modern Giant Wasp leg markings
+
+Both Modern renderers follow the yellow bands on the three pairs of
+legs in PC34 G639–G642. Eight map 10 views and a controlled front and
+strike comparison at (25,13) facing south kept the original ownership
+masks. The raised forelegs retain their markings during the strike.
+
+## Modern Giant Scorpion pincer joints
+
+The blue and cyan markings stay on both moving fingers in G584 and
+G587. Four map 9 views and a controlled guard and strike comparison
+at (18,30) facing south kept the original ownership masks on CPU and
+OpenGL. Only the two claws changed in the controlled pair.
+
+## Modern Trolin leg markings
+
+Both Modern renderers follow the green streaks above the feet in
+PC34 G635–G638. Ten map 2 views and a controlled front and strike
+comparison at (1,15) facing south retained the same native ownership
+masks. Only the legs changed in the two controlled views.
 
 ## Modern Materializer rear view
 

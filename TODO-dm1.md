@@ -47,10 +47,21 @@ to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
 at moving ornament edges and in encounters beyond the first Mummy.
-Check lateral creature steps, the right-side field in live combat,
-and groups crossing a visible portal. [The Mummy route](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
-covers a moving group beside a left-side field. Actual overlap
-still uses the original artwork.
+Check overlapping fields and a multi-member group inside a field.
+[Four Screamers](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
+cover a full group in the centre lane without a teleporter. Verify
+partially occupied groups and lateral views separately.
+[Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
+cover one moving Ghost with a fully visible silhouette. Verify views
+where the fields or a foreground wall obstruct the actor.
+[Two map 7 Ghosts](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+cover lateral approaches and two single-member groups at one field.
+[The third Ghost](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
+covers clipping behind a nearer wall. Verify other occluders, including
+doors, before extending this path.
+The [portal 4 return](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
+covers two nested right-side fields. Verify a mirrored encounter with
+the same wall inscription checks.
 Review distant creature contacts in other corridors. The
 [first Mummy](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
 is the only verified case for projecting soles directly onto G78.

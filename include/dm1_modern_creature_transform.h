@@ -285,6 +285,19 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
 {
     DM1ModernCreatureMaterial mat = materials[point->material];
     mat.roughness = point->roughness;
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 0 &&
+        !p->sourceItemMesh && index >= 2179 && index < 2329) {
+        /* Cyan and blue mark the opposing finger joints in G584 and
+         * G587. The right thumb starts 1.6 units lower in the mirrored
+         * rest projection. Follow the hinges as both claws turn. */
+        float root = point->u + (index >= 2254 ? 1.6f : 0.0f);
+        /* G587 exposes a wider band when the thumb rotates forward. */
+        float blue = fminf(1.0f, fmaxf(0.0f, root-3.5f+2.1f*p->creatureAttack));
+        float cyan = fminf(1.0f, fmaxf(0.0f, 5.0f-root));
+        mat.baseColor[0] *= 1.0f-blue;
+        mat.baseColor[1] += blue*(0.78f*cyan-mat.baseColor[1]);
+        mat.baseColor[2] += blue*(1.0f-mat.baseColor[2]);
+    }
     /* Each red eye has one yellow pixel in both G607 and G608.
      * Slot 3 belongs to those glints on the original 1,946 vertices
      * and to the green mouth on the appended Bob shroud. */
@@ -328,6 +341,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.emissive[1] += 0.31f*strike*heat*(1.0f-heat);
         }
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
+        !p->sourceItemMesh && point->material == 2 && index >= 659 && index < 726) {
+        /* G619 and G622 have black eye and nose openings. Skip
+         * the first 30 jaw points of Bob's dark_socket group. The
+         * two orbits use 25 points each and the nose uses 17. */
+        mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.0f;
+        mat.roughness = 1.0f;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 13 &&
         !p->sourceItemMesh) {
         /* G623-G626 show alternating dark scales over gold belly plates.
@@ -352,8 +373,26 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] = 0.95f;
             mat.baseColor[2] = 0.86f;
             mat.roughness = 0.23f;
+        } else if (index >= 2057 && index < 2183) {
+            /* The three 42-point mouth parts follow the jaw. Shade
+             * the G626 palate and floor brown (3), keeping the throat
+             * dark between them and the socket material unchanged. */
+            float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+            float rim = index < 2099 ? 0.17f : 1.0f;
+            mat.baseColor[0] += 0.148f*rim*strike;
+            mat.baseColor[1] += 0.010f*rim*strike;
+            mat.roughness += 0.28f*strike;
         } else if (point->material == 1) {
             float underside = fminf(1.0f, fmaxf(0.0f, 0.5f-point->ny));
+            /* G626 shows both wings swept down in cyan, with a
+             * narrow cobalt fringe. Keep the profile and tail fin
+             * colors intact. Each Bob feather ends in an 8-point ring. */
+            enum { VANES=2383, FIN=VANES+2*5*24 };
+            if (index < FIN) {
+                int fringe = index >= VANES && (index-VANES)%24 >= 16;
+                float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+                if (!fringe) underside *= 1.0f-0.90f*strike;
+            }
             mat.baseColor[1] *= 1.0f - 0.95f*underside;
             mat.baseColor[2] += 0.14f*underside;
         }
@@ -389,6 +428,16 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float violet = 0.5f + 0.5f*wave;
             float green = fminf(1.0f, fmaxf(0.0f, 1.16f - 1.84f*point->v));
             green *= 0.68f + 0.32f*cosf(point->u*1.63f - 19.0f*point->v);
+            /* Green streaks cross the knees and run down the shins
+             * in G635–638. Follow Bob's paired kneecaps, haunches and
+             * tendons, keeping the skin between them blue. */
+            enum { KNEES = 2012, TENDONS = KNEES+4*42, SPURS = TENDONS+2*32 };
+            if (index >= KNEES && index < TENDONS) {
+                float streak = 0.96f - 1.65f*fabsf(point->nx+0.31f*point->ny);
+                green = fmaxf(green, streak);
+            } else if (index >= TENDONS && index < SPURS) {
+                green = 0.88f + 0.12f*wave;
+            }
             mat.baseColor[0] = (1.0f-green)*(0.018f+0.21f*violet);
             mat.baseColor[1] += green*0.52f;
             mat.baseColor[2] *= (1.0f-green)*(1.0f-0.59f*violet);
@@ -419,6 +468,12 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] = 0.36f;
             mat.baseColor[2] = 0.026f;
             mat.roughness = 0.51f;
+        } else if (dm1_modern_wasp_leg(p->sourceCreatureType,index)) {
+            /* Yellow (11) appears at the knees and above the pale
+             * feet in G639–642. Leave a brown band between them. */
+            float gold = fminf(1.0f, fmaxf(0.0f, 4.5f*fabsf(point->v-0.64f)-0.58f));
+            mat.baseColor[0] += gold*(1.0f-mat.baseColor[0]);
+            mat.baseColor[1] += gold*(0.84f-mat.baseColor[1]);
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
@@ -492,6 +547,36 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
         mat.roughness = 0.53f - 0.16f*ridge;
     }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        (p->sourceCreatureType == 25 || p->sourceCreatureType == 26)) {
+        /* G669/G670 share Bob's face. Only the Grey Lord exposes
+         * his hands. Leave the dark robe seam, cord and belt alone. */
+        int grey = p->sourceCreatureType == 26;
+        if (point->material == 2 && ((index >= 344 && index < 386) ||
+            (grey && index >= 702 && index < 1206))) {
+            mat.baseColor[0] = 0.287f;
+            mat.baseColor[1] = 0.067f;
+            mat.baseColor[2] = 0.0f;
+        }
+        /* Each sleeve has four eight-point rings from shoulder to
+         * wrist. The gold border of G670 continues around the hem. */
+        unsigned sleeve = grey ? 638 : 470;
+        if (index >= sleeve && index < sleeve+64) {
+            unsigned ring = (index-sleeve)%32 / 8;
+            if (!grey && ring == 0) {
+                mat.baseColor[0] = mat.baseColor[1] = 0.0f;
+                mat.baseColor[2] = 1.0f;
+            } else if (grey && ring == 3) {
+                mat.baseColor[0] = mat.baseColor[1] = 1.0f;
+                /* The two cuffs wind in opposite directions. */
+                unsigned rim = (index-sleeve)%8;
+                if (index >= sleeve+32) rim = (8-rim)%8;
+                mat.baseColor[2] = rim < 4 ? 1.0f : 0.0f;
+            }
+        }
+        if (grey && index >= 1374 && point->material == 1 && point->ny < 0.0f)
+            mat.baseColor[2] = 0.0f;
+    }
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
         mat.roughness = finish[index].roughness / 255.0f;
@@ -561,6 +646,19 @@ static inline void dm1_creature_surface_color(
         p->sourceItemSubtype == 56 && rest->material < 2) {
         float gain = 1.0f - p->sourceItemNeutralLoss / 255.0f;
         for (int k = 0; k < 3; k++) color[k] *= gain;
+    }
+    /* The black gap below the G613 sockets opens one row taller in
+     * G616. Keep the shading on the original lower face as Bob lifts
+     * the wrists past it, including vertices on the linen UV seams. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 10 &&
+        !p->sourceItemMesh && rest->z > 0.145f && rest->y > 1.53f &&
+        rest->y < 1.61f && fabsf(rest->x) < 0.047f) {
+        float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+        float dx = rest->x / 0.044f;
+        float dy = ((rest->y-1.575f)-0.005f*strike)/(0.018f+0.015f*strike);
+        float edge = fminf(1.0f, dx*dx+dy*dy);
+        float gain = 0.01f+0.99f*edge;
+        for (int k=0;k<3;k++) color[k] *= gain;
     }
     /* G588/G589 pair green mantle folds with deep blue (10 maps to
      * 14 on map 4). Follow the cool grooves already in the Tripo
