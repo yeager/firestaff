@@ -12655,3 +12655,14 @@ The geometric shaft now samples the central 60 percent of the wall
 texture across its inset width. The mesh regression and original F31E/J
 atlas checks pass. The original pit image is projected artwork and does
 not specify shaft UVs. This crop is a Modern scale interpretation.
+
+## CSB Modern packed wall uniform block
+
+A standalone std140 packer stores up to 372 wall segments and 186
+masked-panel UVs in 14,880 bytes, below the GL 3.3 minimum block limit.
+Each segment stores its height bounds and optional mask index.
+Invalid input and mask overflow leave the output unchanged.
+
+The unit test covers capacity and validation. Each original F31E/J
+test packed 517 wall entries across poses and checked exact masked UV
+preservation. The active renderer still uses its source-framed layout.
