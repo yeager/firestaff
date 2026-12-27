@@ -2801,8 +2801,14 @@ static int prepare_scene_actors(
                 native_graphic =
                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         object.thing_type, object.subtype_index);
-                if (native_graphic < 498 || native_graphic > 583 ||
-                    !csb_v22_scene_projectile_position_pc34(
+                if (native_graphic < 498 || native_graphic > 583) return -1;
+                if (wide) {
+                    CSB_V22_WideEffectPlacement placement;
+                    if (!csb_v22_wide_effect_placement(wide,item,cells,
+                            runtime->party_dir,&placement)) return -1;
+                    visible=placement.visible;
+                    actor_x=placement.x; actor_z=placement.z;
+                } else if (!csb_v22_scene_projectile_position_pc34(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
@@ -4734,10 +4740,23 @@ static int draw_wide_contents_internal(
                 int slot=thing->projectile_slot;
                 int type=raw>>5;
                 CSB_V22_WideEffectPlacement placement;
+                CSB_V1_RuntimeObjectOverlayInfo object;
+                int fixed = slot==0xff80 || slot==0xff83 || slot==0xff84 ||
+                    slot==0xff81 || slot==0xff86 || slot==0xff87;
+                int carried=0;
+                if (!fixed && csb_v22_scene_projectile_object_pc34(
+                        thing,runtime,&object)) {
+                    int graphic=csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        object.thing_type,object.subtype_index);
+                    carried=(object.thing_type==7 && object.subtype_index==0 && graphic==500) ||
+                        (object.thing_type==10 && object.subtype_index>=9 &&
+                         object.subtype_index<=23 &&
+                         graphic==(object.subtype_index<=16 ? 517 : 561)) ||
+                        (object.thing_type==5 && object.subtype_index==7 && graphic==538);
+                }
                 if (scene->cells.cells[ci].depth>3 ||
                     !(type==1 || type==5 || (type==6 && (raw&4))) ||
-                    !(slot==0xff80 || slot==0xff83 || slot==0xff84 ||
-                      slot==0xff81 || slot==0xff86 || slot==0xff87) ||
+                    !(fixed || carried) ||
                     !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
                         runtime->party_dir,&placement)) return 0;
             } else if ((thing->type == 4 && !thing->active_group_resolved) ||

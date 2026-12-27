@@ -1,3 +1,9 @@
+## CSB Modern carried projectile coverage
+
+Extend the source-backed wide C14 admission beyond scrolls, keys and
+the Firestaff only when the corresponding source aspect and direction
+rules are verified. Review natural encounters in the emulator.
+
 ## CSB Modern distant special surfaces
 
 Review D4 doors, stairs and pit surfaces against the F0128 object-only

@@ -1,3 +1,15 @@
+## CSB Modern carried projectiles
+
+Wide Modern now positions source-resolved carried scrolls, keys and the
+Firestaff using the wide cell projection. Native graphic checks remain
+in place and unsupported carried objects still fall back to narrow.
+
+The F31E/J GPU tests passed with controlled original-format dungeon
+records, including an off-center D3 projectile, CPU/shared reference
+checks and wall occlusion. Other carried objects and directional
+weapon aspects remain open. These tests do not establish natural
+encounter or full scene parity.
+
 ## CSB Modern distant wall horizon
 
 F0128 draws D4 objects only. Wide Modern now omits D4 wall faces while
