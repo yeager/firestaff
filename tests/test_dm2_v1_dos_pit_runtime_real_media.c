@@ -402,6 +402,11 @@ static int exercise_authentic_door(
                     type != 0)
                     continue;
                 for (int dir = 0; dir < 4; ++dir) {
+                    DM2_V1_SourceTimer timers_before[DM2_V1_SOURCE_TIMER_MAX];
+                    DM2_V1_SourceTimer timers_after[DM2_V1_SOURCE_TIMER_MAX];
+                    uint16_t indices_before[DM2_V1_SOURCE_TIMER_MAX];
+                    uint16_t indices_after[DM2_V1_SOURCE_TIMER_MAX];
+                    size_t count_before, count_after;
                     int px = x + dx[dir];
                     int py = y + dy[dir];
                     int neighbor = dm2_v1_dungeon_get_tile_raw(
@@ -410,8 +415,31 @@ static int exercise_authentic_door(
                             dungeon, map, px, py) == 0)
                         continue;
                     dm2_v1_runtime_set_position(map, px, py, 0);
+                    count_before = dm2_v1_runtime_copy_source_timers(
+                        timers_before, indices_before, DM2_V1_SOURCE_TIMER_MAX);
                     if (dm2_v1_runtime_door_action(map, x, y, 0, 0) != 0)
                         continue;
+                    count_after = dm2_v1_runtime_copy_source_timers(
+                        timers_after, indices_after, DM2_V1_SOURCE_TIMER_MAX);
+                    if (count_after != count_before + 1u) {
+                        fprintf(stderr, "Door action did not add one timer\n");
+                        return 0;
+                    }
+                    {
+                        size_t new_slots = 0u;
+                        for (size_t i = 0; i < count_after; ++i) {
+                            int existed = 0;
+                            for (size_t j = 0; j < count_before; ++j)
+                                if (indices_after[i] == indices_before[j]) existed = 1;
+                            if (!existed) ++new_slots;
+                        }
+                        /* Imported legacy owners may already share slots.
+                         * This action must allocate a previously unused one. */
+                        if (new_slots != 1u) {
+                            fprintf(stderr, "Door action allocated %zu new slots\n", new_slots);
+                            return 0;
+                        }
+                    }
                     {
                         int before = dm2_v1_runtime_get_door_state(map, x, y);
                         DM2_V1_RuntimeActuatorTileReceipt actuator;

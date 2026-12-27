@@ -4788,3 +4788,15 @@ squad-drag pixel assertion on both the previous and new builds. The
 portrait test now checks the selected inventory owner instead of an obsolete
 compatibility HUD trace. Matched original-executable inventory captures and the remaining DOS
 inventory interactions still need verification.
+
+## Door and shooter timer ownership
+
+Door actions and delayed collision/shooter sounds now allocate a free
+source timer slot. Door continuations also allocate after sounds, since
+SKULLWIN/c_sfx.cpp:326-330 queues an independent timer and can reuse the
+just-freed triggering slot. SKULLWIN/c_timer.cpp:235-256 owns allocation.
+
+The DOS real-media pit/door runtime test passed, including the new check
+that a door action adds a previously unused source slot. Reverting just
+the door-action allocation in a temporary build made the check fail.
+This does not establish matched sound timing or every timer producer.

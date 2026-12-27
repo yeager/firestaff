@@ -1563,6 +1563,10 @@ int dm2_v1_runtime_last_timer_post_load_receipt(
  * dm2_v1_runtime_tick; no host-side behavioural substitution. */
 DM2_V1_SourceTimerResult dm2_v1_runtime_enqueue_source_timer(
     const DM2_V1_SourceTimer *timer, uint16_t source_index);
+/* Copy pending timers and their source slots in dispatch order. Returns the
+ * number copied, bounded by capacity. Both output arrays must be supplied. */
+size_t dm2_v1_runtime_copy_source_timers(DM2_V1_SourceTimer *timers,
+                                         uint16_t *indices, size_t capacity);
 int dm2_v1_runtime_last_proceed_timers_receipt(
     DM2_V1_ProceedTimersReceipt *out_receipt);
 /* DM2-003 follow-up: 1 while a producer-bound type-0x54 weather timer

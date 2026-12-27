@@ -12031,7 +12031,7 @@ static int dm2_runtime_update_weather_timer(void *user,
 static int dm2_runtime_queue_door_collision_noise(
     DM2_V1_RuntimeState *rt, int map, int x, int y,
     int cls1, int cls2, int cls3, int cls_alt, int volume, int delay,
-    uint32_t game_tick, uint16_t source_index)
+    uint32_t game_tick)
 {
     DM2_V1_SoundQueueEnv env;
     DM2_V1_SoundQueueReceipt sound;
@@ -12058,8 +12058,11 @@ static int dm2_runtime_queue_door_collision_noise(
         timer.type = sound.timer_type;
         timer.actor = sound.timer_actor;
         timer.value_a = (uint16_t)sound.timer_a;
-        if (dm2_v1_source_timer_enqueue(
-                &rt->timer_queue, &timer, source_index) !=
+        /* SKULLWIN/c_sfx.cpp:326-330 calls DM2_QUEUE_TIMER for a
+         * separate sound owner. The triggering timer may already have
+         * released its slot, which this sound is allowed to reuse. */
+        if (dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &timer, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK)
             return 0;
     }
@@ -12068,7 +12071,6 @@ static int dm2_runtime_queue_door_collision_noise(
 
 typedef struct {
     DM2_V1_RuntimeState *runtime;
-    uint16_t source_index;
 } DM2_RuntimeShooterNoiseContext;
 
 /* skproject c_item.cpp:1097-1100 DM2_SHOOT_ITEM queries the selected
@@ -12099,7 +12101,7 @@ static int dm2_runtime_queue_shooter_noise(
     timer_queue_before = rt->timer_queue;
     if (dm2_runtime_queue_door_collision_noise(
             rt, map, x, y, cls1, 0x86, 0xfe, cls2, 0x6e, 0x80,
-            game_tick, noise->source_index))
+            game_tick))
         return 1;
     rt->sound_queue = sound_queue_before;
     rt->timer_queue = timer_queue_before;
@@ -12126,7 +12128,7 @@ static int dm2_runtime_queue_shooter_noise(
  */
 static int dm2_runtime_door_step_timer(void *user,
                                        const DM2_V1_SourceTimer *timer,
-                                       uint16_t source_index,
+                                       uint16_t source_index __attribute__((unused)),
                                        DM2_V1_ProceedTimersReceipt *receipt) {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)user;
     DM2_V1_DungeonData *dungeon;
@@ -12320,8 +12322,7 @@ static int dm2_runtime_door_step_timer(void *user,
                     rt, map, x, y, DM2_GDAT_CATEGORY_CHAMPIONS,
                     DM2_SOUND_CHAMPION_BUMP, 0xfe, hero_type,
                     0x64, 0xC8,
-                    receipt ? receipt->game_tick : (uint32_t)rt->tick_count,
-                    source_index)) {
+                    receipt ? receipt->game_tick : (uint32_t)rt->tick_count)) {
                 rt->source_party = party_before;
                 memcpy(rt->source_pending_hero_damage,
                        pending_damage_before, sizeof(pending_damage_before));
@@ -12350,7 +12351,7 @@ static int dm2_runtime_door_step_timer(void *user,
              DM2_V1_SOURCE_TIMER_TICK_MASK);
         door_attributes |= 0x1000u;
         dm2_runtime_record_wr16(rt, live_door_record + 2, door_attributes);
-        if (dm2_v1_runtime_enqueue_source_timer(&next, source_index) != 0) {
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &next, NULL, NULL) != 0) {
             rt->source_party = party_before;
             memcpy(rt->source_pending_hero_damage,
                    pending_damage_before, sizeof(pending_damage_before));
@@ -12509,13 +12510,13 @@ static int dm2_runtime_door_step_timer(void *user,
                             rt, map, x, y, DM2_GDAT_CATEGORY_CREATURES,
                             DM2_SOUND_CREATURE_GET_HIT, 0xfe,
                             creature_cls2, 0x46, 0x80,
-                            game_tick, source_index) ||
+                            game_tick) ||
                         !dm2_runtime_queue_door_collision_noise(
                             rt, map, x, y,
                             DM2_GDAT_CATEGORY_MISCELLANEOUS,
                             DM2_SOUND_STD_KNOCK, 0xfe, 0xfe,
                             0x46, 0x80,
-                            game_tick, source_index))
+                            game_tick))
                         goto door_creature_rollback;
 
                     door_attributes |= 0x1000u;
@@ -12527,8 +12528,8 @@ static int dm2_runtime_door_step_timer(void *user,
                         (((timer->ticks_and_map &
                            DM2_V1_SOURCE_TIMER_TICK_MASK) + 2u) &
                          DM2_V1_SOURCE_TIMER_TICK_MASK);
-                    if (dm2_v1_source_timer_enqueue(
-                            &rt->timer_queue, &next, source_index) !=
+                    if (dm2_v1_source_timer_enqueue_allocated(
+                            &rt->timer_queue, &next, NULL, NULL) !=
                         DM2_V1_SOURCE_TIMER_OK)
                         goto door_creature_rollback;
 
@@ -12590,7 +12591,10 @@ door_creature_rollback:
                       new_state == DM2_DOOR_STATE_CLOSED);
     /* SKWINDOS/dm2byf.cpp::SKW_STEP_DOOR selects 0x8f only when the
      * resulting state is 4; all other states use 0x8e. */
-    if (rt->sound_queue_ready && rt->sound_queue.ssound_entries &&
+    /* A delayed sound may allocate the slot released by STEP_DOOR.
+     * Keep one slot available for the next physical door step. */
+    if ((reached_target || rt->timer_queue.count + 1u < DM2_V1_SOURCE_TIMER_MAX) &&
+        rt->sound_queue_ready && rt->sound_queue.ssound_entries &&
         rt->sound_queue.ssound_entries_capacity > 0u) {
         DM2_V1_SkprojectRebirthAltarReceipt altar_receipt;
         DM2_V1_SoundQueueState sound_before = rt->sound_queue;
@@ -12617,8 +12621,7 @@ door_creature_rollback:
                      new_state == DM2_DOOR_STATE_CLOSED) ? 0x8f : 0x8e,
                     0xfe, cls_alt,
                     0x5f, 0x80,
-                    receipt ? receipt->game_tick : (uint32_t)rt->tick_count,
-                    source_index)) {
+                    receipt ? receipt->game_tick : (uint32_t)rt->tick_count)) {
                 rt->sound_queue = sound_before;
                 memcpy(sound_before.ssound_entries, entries_before,
                        entries_bytes);
@@ -12646,8 +12649,9 @@ door_creature_rollback:
             ((uint32_t)(map & 0xff) << 24) |
             (((timer->ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK) + 1u) &
              DM2_V1_SOURCE_TIMER_TICK_MASK);
-        rt->door_step_requeues++;
-        (void)dm2_v1_runtime_enqueue_source_timer(&next, source_index);
+        if (dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &next, NULL, NULL) == DM2_V1_SOURCE_TIMER_OK)
+            rt->door_step_requeues++;
     }
 
     return 1;
@@ -13026,7 +13030,8 @@ static int dm2_runtime_wall_generator_noise(
     void *context, int map, int x, int y, uint32_t game_tick);
 
 static int dm2_runtime_actuate_wall_mecha_timer(
-    void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
+    void *user, const DM2_V1_SourceTimer *timer,
+    uint16_t source_index __attribute__((unused)),
     DM2_V1_ProceedTimersReceipt *receipt)
 {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)user;
@@ -13066,7 +13071,6 @@ static int dm2_runtime_actuate_wall_mecha_timer(
     action = (int)(uint8_t)((timer->value_b >> 8) & 0xff);
     game = (DM2_V1_GameState *)rt->boot->dm2_state;
     shooter_noise_ctx.runtime = rt;
-    shooter_noise_ctx.source_index = source_index;
     rng_backup = rt->session_rng;
     memset(&creature_killer_cb, 0, sizeof(creature_killer_cb));
     memset(&creature_killer_ctx, 0, sizeof(creature_killer_ctx));
@@ -17268,6 +17272,17 @@ DM2_V1_SourceTimerResult dm2_v1_runtime_enqueue_source_timer(
      * dispatch happens in dm2_v1_runtime_tick through dm2_v1_proceed_timers. */
     return dm2_v1_source_timer_enqueue(&g_dm2_runtime.timer_queue, timer,
                                        source_index);
+}
+
+size_t dm2_v1_runtime_copy_source_timers(DM2_V1_SourceTimer *timers,
+                                         uint16_t *indices, size_t capacity)
+{
+    const DM2_V1_SourceTimerQueue *queue = &g_dm2_runtime.timer_queue;
+    size_t count = queue->count < capacity ? queue->count : capacity;
+    if (!timers || !indices) return 0u;
+    memcpy(timers, queue->timers, count * sizeof(*timers));
+    memcpy(indices, queue->source_indices, count * sizeof(*indices));
+    return count;
 }
 
 int dm2_v1_runtime_last_proceed_timers_receipt(
@@ -32296,7 +32311,8 @@ int dm2_v1_runtime_door_action(int level,
     timer.value_a = (int16_t)((uint8_t)x | ((uint16_t)(uint8_t)y << 8));
     timer.value_b = (int16_t)((uint8_t)(facing_dir & 3) |
                               ((uint16_t)(action == 0 ? 2 : action) << 8));
-    result = dm2_v1_runtime_enqueue_source_timer(&timer, 0u);
+    result = dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer,
+                                                   NULL, NULL);
     return result == DM2_V1_SOURCE_TIMER_OK ? 0 : -1;
 }
 
