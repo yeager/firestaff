@@ -214,5 +214,8 @@ int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
  ok=dm1_modern_gl_adapter_render(adapter,scene,camera,revision,&frame)&&
     dm1_modern_gl_adapter_present(adapter,scene,camera,rgba,width*4,
                                    exposure,&post,0.0f,1);
+ /* A large target can exceed device limits. Permit the bounded fallback
+  * to create a smaller context after an allocation failure. */
+ if(!ok && adapter->unavailable)dm1_modern_gl_adapter_destroy(adapter);
  return ok;
 }
