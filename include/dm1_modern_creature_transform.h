@@ -285,6 +285,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
 {
     DM1ModernCreatureMaterial mat = materials[point->material];
     mat.roughness = point->roughness;
+    /* Each red eye has one yellow pixel in both G607 and G608.
+     * Slot 3 belongs to those glints on the original 1,946 vertices
+     * and to the green mouth on the appended Bob shroud. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 8 &&
+        !p->sourceItemMesh && point->material == 3 && index < 1946) {
+        mat.emissive[0] = 1.51f;
+        mat.emissive[1] = 1.51f;
+        mat.emissive[2] = 0.001f;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
         !p->sourceItemMesh && point->material == 0) {
         float gain = dm1_golem_stone_gain(point,index,p->creatureAttack);

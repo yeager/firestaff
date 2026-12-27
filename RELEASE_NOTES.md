@@ -26,6 +26,9 @@
 
 - Give the Rockpile’s moving stones more distinct faces in Modern DM1.
 
+- Keep the Ghost’s yellow eye highlights visible in dark corridors in
+  Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

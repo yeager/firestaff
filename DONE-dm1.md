@@ -77,6 +77,14 @@ The replays cover G605 and its D2 and D3 derivatives. Bob reproduced
 all 1,590 added vertices and their strike deltas. The G605 render test
 checks normal changes between adjacent stone faces at similar depth.
 
+## Modern Ghost eye highlights
+
+PC34 G607 and G608 each have two yellow pixels among 36 red eye
+pixels. The CPU and OpenGL fixtures check both yellow highlights in
+darkness at rest and on attack, along with the green mouth opening.
+Map 7 group `0x1073` retained its 388 source pixels from (21,14) east
+and (22,15) north on both renderers.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

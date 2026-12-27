@@ -512,6 +512,20 @@ static unsigned demon_eyes(const float *pixels, const uint16_t *ids, int right)
     return count;
 }
 
+/* The small yellow cores in G607 and G608 stay visible in the dark. */
+static int ghost_glints(const float *pixels, const uint16_t *ids)
+{
+    unsigned eyes[2] = {0, 0};
+    for (int y = 0; y < H/4; ++y)
+        for (int x = W/2-32; x < W/2+32; ++x) {
+            unsigned i = (unsigned)(y*W+x);
+            if (ids[i] == 6 && pixels[3*i] > 0.8f &&
+                pixels[3*i+1] > 0.7f && pixels[3*i+2] < 0.1f)
+                ++eyes[x >= W/2];
+        }
+    return eyes[0] >= 10 && eyes[1] >= 10;
+}
+
 /* G608 opens a bright green mouth between the strands below its red eyes. */
 static unsigned ghost_mouth(const float *pixels, const uint16_t *ids)
 {
@@ -1091,10 +1105,10 @@ int main(void)
 #endif
     for (int strike = 0; strike < 2; ++strike) {
         if (!render(8, 3, (float)strike) || red_pixels(hdr, material) < 40 ||
-            (ghost_mouth(hdr, material) > 60) != strike) return 1;
+            !ghost_glints(hdr, material) || (ghost_mouth(hdr, material) > 60) != strike) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
         if (red_pixels(gpuHdr, gpuMaterial) < 40 ||
-            (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
+            !ghost_glints(gpuHdr, gpuMaterial) || (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
 #endif
     }
     for (int view=0;view<3;view++) {

@@ -285,6 +285,13 @@ normals during the strike. Both renderers keep the resting horizontal
 scale. The lower wisps drift as the creature moves. The displacement and
 its slope go to zero at the waist so the hood and eyes remain unaffected.
 
+G607 and G608 each use index 11 for one yellow pixel per red eye.
+The 20 Tripo eye highlight vertices and the Bob mouth share material
+slot 3. Only the highlights among the first 1,946 vertices emit yellow.
+The remaining 852 vertices come from Bob and retain their green shading.
+If the import order changes, update the boundary in
+`dm1_creature_vertex_material` and check both poses in darkness.
+
 Bob reports 40 closed components across 2,798 vertices and 5,444
 triangles at rest, on attack and at both gait extremes. G607 repeats for
 all resting views. Side and back depth are interpretations, and the fine
