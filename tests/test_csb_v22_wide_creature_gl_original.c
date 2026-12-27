@@ -3,10 +3,12 @@
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_frame_bridge.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_potion.h"
 #include "csb_v22_wide_visibility.h"
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +26,7 @@ enum { W = 768, H = 216 };
 static CSB_V22_WideScene scene;
 static CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
 static uint8_t first[W*H*4], second[W*H*4];
+static uint8_t layout[65536];
 static uint8_t *read_file(const char *path, size_t *size)
 {
     FILE *f = fopen(path, "rb");
@@ -146,9 +149,10 @@ int main(int argc, char **argv)
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     uint8_t palette[256][3] = {{0}};
-    uint8_t *graphics = NULL, *exe = NULL;
+    uint8_t *graphics = NULL, *exe = NULL, *backup = NULL;
     size_t graphics_size = 0, exe_size = 0, changed = 0;
     float projection[16];
+    CSB_V1_FmtownsItemDecodeReceipt layout_receipt;
     int result = 1, quads = 0, found = 0;
     if (argc != 5) return 1;
     graphics = read_file(argv[2], &graphics_size);
@@ -162,11 +166,12 @@ int main(int argc, char **argv)
     if (csb_v1_dungeon_load_from_file(&dungeon, argv[1]) ||
         csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) ||
-        !csb_v22_fmtowns_base_palette_rgb6(exe, exe_size, 0, palette) ||
-        !(runtime = calloc(1, sizeof(*runtime)))) goto done;
+        !csb_v22_fmtowns_base_palette_rgb6(exe, exe_size, 0, palette)) goto done;
+    runtime = &profile.runtime;
     csb_v1_runtime_init(runtime, NULL);
     runtime->variant_id = strcmp(argv[4], "J") == 0
         ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    profile.variant_id = runtime->variant_id;
     runtime->dungeon_handle = &dungeon;
     runtime->current_level = 1;
     runtime->dungeon_view_palette_index = 0;
@@ -174,6 +179,11 @@ int main(int argc, char **argv)
     profile.fmtowns_graphics_size = graphics_size;
     profile.fmtowns_executable_bytes = exe;
     profile.fmtowns_executable_size = exe_size;
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(graphics, graphics_size,
+            696, layout, sizeof(layout), &layout_receipt) || !layout_receipt.valid)
+        goto done;
+    profile.fmtowns_layout696_bytes = layout;
+    profile.fmtowns_layout696_size = layout_receipt.stream_byte_count;
     for (int i = 0; i < CSB_V22_F31_SURFACE_COUNT; ++i) {
         rects[i].width = rects[i].height = 16;
         rects[i].u0 = rects[i].v0 = 0.1f;
@@ -190,56 +200,75 @@ int main(int argc, char **argv)
     }
     if (!csb_v22_gl_viewport_open(&viewport, W, H, &profile, palette) ||
         !csb_v22_gl_frame_bridge_projection(W, H, projection)) goto done;
-    /* Search a small area around the original F31 map 1 group. Populate
-     * only the live owner table; never alter the source dungeon records. */
-    for (int y = 10; y <= 11 && !found; ++y)
-        for (int x = 0; x <= 4 && !found; ++x) {
-            int extra = -1;
-            CSB_V22_WideVisibility visibility;
-            runtime->party_x = x; runtime->party_y = y; runtime->party_dir = 0;
-            runtime->active_group_state_count = 0;
-            if (!csb_v22_wide_scene_prepare(runtime, W, H, rects, &scene) ||
-                !csb_v22_wide_visibility_build(&scene.cells, &visibility)) continue;
-            for (int i = 0; i < scene.things.count; ++i) {
-                const CSB_V22_SceneThing *g = &scene.things.items[i];
-                CSB_V1_RuntimeActiveGroupState *a;
-                if (g->type != 4 ||
-                    runtime->active_group_state_count >= CSB_V1_RUNTIME_ACTIVE_GROUP_CAP)
-                    break;
-                a = &runtime->active_group_state[runtime->active_group_state_count++];
-                memset(a, 0, sizeof(*a));
-                a->valid = 1; a->group_thing = g->handle;
-                a->map_index = runtime->current_level;
-                a->map_x = g->map_x; a->map_y = g->map_y;
-                a->cells = g->group_cells; a->directions = 0xaau;
-                if (g->view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE &&
-                    visibility.blocker[scene.things.cell_indices[i]] < 0)
-                    extra = runtime->active_group_state_count - 1;
+    /* The original map does not provide an unobstructed off-source
+     * group pose. Carve a temporary corridor around the original L1
+     * group at (15,5), preserving the Thing-index flags. */
+    backup=malloc((size_t)dungeon.raw_size);
+    if (!backup || dungeon.level_count<=1 ||
+        dungeon.level_widths[1]<=15 || dungeon.level_heights[1]<=8) goto done;
+    memcpy(backup,dungeon.raw_data,(size_t)dungeon.raw_size);
+    const int level=1, gx=15, gy=5;
+    int handle=csb_v1_dungeon_get_first_thing(&dungeon,level,gx,gy);
+    int group_offset=first_thing_offset(&dungeon,level,gx,gy), bytes=0;
+    const uint8_t *record=csb_v1_dungeon_get_thing_record(
+        &dungeon,(uint16_t)handle,NULL,NULL,&bytes);
+    if (handle<0 || handle>=0xfffe || ((handle>>10)&15)!=4 ||
+        group_offset<0 || !record || bytes<4) goto done;
+    size_t record_offset=(size_t)(record-dungeon.raw_data);
+    if (record<dungeon.raw_data || record_offset+4>(size_t)dungeon.raw_size) goto done;
+    for (int x=0;x<dungeon.level_widths[level];++x)
+        for (int y=0;y<dungeon.level_heights[level];++y) {
+            int offset=first_thing_offset(&dungeon,level,x,y);
+            int sq=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y;
+            dungeon.raw_data[sq]=(dungeon.raw_data[sq]&0x10)|0x20;
+            if (offset>=0 && offset!=group_offset) {
+                dungeon.raw_data[offset]=0xfe; dungeon.raw_data[offset+1]=0xff;
             }
-            if (extra < 0 || !csb_v22_gl_viewport_draw_wide_contents(&viewport,
-                    &profile, runtime, palette, projection, first, sizeof(first),
-                    W*4, &quads)) continue;
-            memset(runtime->active_group_state[extra].aspect, 0x80,
-                   sizeof(runtime->active_group_state[extra].aspect));
-            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport, &profile,
-                    runtime, palette, projection, second, sizeof(second),
-                    W*4, &quads)) goto done;
-            for (size_t i = 0; i < sizeof(first); i += 4)
-                changed += memcmp(first+i, second+i, 3) != 0;
-            if (changed >= 20) found = 1;
         }
-    if (!found) goto done;
+    dungeon.raw_data[record_offset]=0xfe; dungeon.raw_data[record_offset+1]=0xff;
+    runtime->current_level=level; runtime->party_x=12; runtime->party_y=8;
+    runtime->party_dir=0; runtime->active_group_state_count=0;
+    CSB_V22_WideVisibility visibility;
+    if (!csb_v22_wide_scene_prepare(runtime,W,H,rects,&scene) ||
+        scene.things.count!=1 ||
+        !csb_v22_wide_visibility_build(&scene.cells,&visibility)) goto done;
+    const CSB_V22_SceneThing *g=&scene.things.items[0];
+    if (g->type!=4 || g->view_square!=CSB_V22_NO_SOURCE_VIEW_SQUARE ||
+        visibility.blocker[scene.things.cell_indices[0]]>=0) goto done;
+    CSB_V1_RuntimeActiveGroupState *owner=&runtime->active_group_state[0];
+    memset(owner,0,sizeof(*owner)); owner->valid=1; owner->group_thing=g->handle;
+    owner->map_index=level; owner->map_x=gx; owner->map_y=gy;
+    owner->cells=g->group_cells; owner->directions=0xaa;
+    runtime->active_group_state_count=1;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,first,sizeof(first),W*4,&quads)) goto done;
+    dungeon.raw_data[group_offset]=0xfe; dungeon.raw_data[group_offset+1]=0xff;
+    runtime->active_group_state_count=0;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,second,sizeof(second),W*4,&quads)) goto done;
+    dungeon.raw_data[group_offset]=(uint8_t)handle;
+    dungeon.raw_data[group_offset+1]=(uint8_t)(handle>>8);
+    /* Check contrast in the projected right-side group region. */
+    for (int y=75;y<115;++y) for (int x=610;x<756;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        int delta=0;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)first[i+c]-(int)second[i+c]);
+            if (v>delta) delta=v;
+        }
+        changed+=delta>=40;
+    }
+    if (changed<500) goto done;
     /* Unresolved owners must reject without touching the output. */
-    memset(first, 0x53, sizeof(first));
-    runtime->active_group_state_count = 0;
-    if (csb_v22_gl_viewport_draw_wide_contents(&viewport, &profile, runtime,
-            palette, projection, first, sizeof(first), W*4, &quads)) goto done;
-    for (size_t i = 0; i < sizeof(first); ++i) if (first[i] != 0x53) goto done;
+    memset(first,0x53,sizeof(first));
+    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+            palette,projection,first,sizeof(first),W*4,&quads)) goto done;
+    for (size_t i=0;i<sizeof(first);++i) if (first[i]!=0x53) goto done;
     printf("F31%s wide GPU: off-source creature changed=%zu quads=%d unresolved=rejected\n",
-           argv[4], changed, quads);
-    if (!check_floor_object(&dungeon, &profile, runtime, &viewport, palette, projection, 0) ||
-        !check_floor_object(&dungeon, &profile, runtime, &viewport, palette, projection, 1))
-        goto done;
+           argv[4],changed,quads);
+    memcpy(dungeon.raw_data,backup,(size_t)dungeon.raw_size);
+    if (!check_floor_object(&dungeon,&profile,runtime,&viewport,palette,projection,0) ||
+        !check_floor_object(&dungeon,&profile,runtime,&viewport,palette,projection,1)) goto done;
     result = 0;
 done:
     csb_v22_gl_viewport_close(&viewport);
@@ -248,9 +277,9 @@ done:
     SDL_Quit();
     if (runtime) {
         runtime->dungeon_handle = NULL;
-        csb_v1_runtime_cleanup(runtime); free(runtime);
+        csb_v1_runtime_cleanup(runtime);
     }
     csb_v1_dungeon_free(&dungeon);
-    free(graphics); free(exe);
+    free(graphics); free(exe); free(backup);
     return result;
 }

@@ -13993,3 +13993,13 @@ and controlled light fixed. The corrected scattering produces 5,850
 dimmer pixels in the fixture, while disabling scattering removes the
 difference. The former shader produced no difference. These shadows
 remain bounded ellipsoid approximations.
+
+## CSB wide creature GPU fixture
+
+The off-source creature GPU fixture now uses the runtime owned by the
+boot profile. Its former natural-pose search could not produce an
+unobstructed off-source group. The replacement temporarily carves a
+corridor around an original group, checks its projected contrast and
+restores the original dungeon before floor-object checks. F31E/J passed.
+This proves controlled off-source rendering and rejection of unresolved
+owners. It does not establish a naturally reachable encounter.
