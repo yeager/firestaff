@@ -14293,3 +14293,14 @@ with controlled Chaos substitutions and both victory states.
 
 These checks do not establish a naturally reachable post-victory cast
 or an emulator-matched Chaos encounter.
+
+## CSB Modern iron grate contours
+
+Modern interpolates G248 alpha between native texel centers before
+the cutout test. The original source palette remains independent of
+coverage. Other masks and Original mode retain their existing behavior.
+
+The F31E/J GPU tests passed on default and software GL. The production
+filter matched CPU bilinear interpolation within one byte over 67,584
+samples, including 242 threshold changes relative to nearest sampling.
+The shadow mask still uses nearest coverage and may differ at corners.

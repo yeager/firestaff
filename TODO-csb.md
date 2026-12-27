@@ -4528,3 +4528,8 @@ Review the set-zero grate at oblique angles and during opening and
 destruction in natural encounters. Closed front panels have relief.
 The other states retain their existing geometry, and distant panels
 scale the G248 mask.
+
+## CSB Modern grate shadow contours
+
+Review the small mismatch between interpolated G248 scene contours
+and nearest-sampled shadow coverage at oblique angles.

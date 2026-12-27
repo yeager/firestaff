@@ -302,9 +302,10 @@ static const char scene_fragment_source[] =
 #include "csb_v22_normal_filter_glsl.inc"
 #include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
+#include "csb_v22_grate_mask_glsl.inc"
     /* Quadratic B-spline on visible source colours only. G248's empty
      * cells store palette 10 (flesh), which must never tint their edges.
-     * Coverage still comes from the nearest native texel. */
+     * Coverage uses the source alpha independently of its color. */
     "vec4 grate_tint(sampler2D atlas,vec2 uv,vec4 rect){"
     "vec2 sz=vec2(textureSize(atlas,0));"
     "ivec2 lo=ivec2(rect.xy*sz),hi=ivec2(rect.zw*sz);"
@@ -363,14 +364,20 @@ static const char scene_fragment_source[] =
      * Their pixel gradients are not world-space heights. Use the
      * map-space PBR normals for relief on both horizontal surfaces. */
     "}}\n"
-    /* Preserve the source coverage while filtering Modern color and detail. */
+    /* Preserve source coverage except for the closed set-zero grate.
+     * Modern interpolates its alpha contour between native texel centers
+     * so diagonal corners do not become large square steps. */
     "float coverage=source.a;"
     "if(decal_mode!=0){ivec2 sz=textureSize(albedo_atlas,0);"
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
     "coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
-    "coverage=texelFetch(albedo_atlas,p,0).a;}"
+    "vec4 grate_rect=shared_rects[3];"
+    "if(decal_mode==0&&all(greaterThanEqual(uv,grate_rect.xy))&&"
+    "all(lessThanEqual(uv,grate_rect.zw)))"
+    "coverage=grate_coverage(albedo_atlas,uv,grate_rect);"
+    "else coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(coverage<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);float normal_length=actor_detail_mips!=0?filtered_normal_length(detail.rgb):1.0;\n"

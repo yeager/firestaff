@@ -1,6 +1,7 @@
 /* Natural F31 front door, with controlled in-memory selector changes. */
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
+#include <GL/glext.h>
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_fmtowns_material.h"
@@ -8,6 +9,7 @@
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +32,91 @@ static uint8_t *read_file(const char *path, size_t *size)
 
 #define FAIL() do { fprintf(stderr,"Door button viewport failed at line %d: %s\n", \
     __LINE__,SDL_GetError()); goto done; } while (0)
+
+/* Compare the production contour filter with bilinear interpolation of
+ * every decoded G248 texel. The original source has index 10 in its holes. */
+static int check_grate_contour(const uint8_t *indices)
+{
+    enum { SW=96, SH=88, TW=384, TH=176 };
+    static uint8_t rgba[SW*SH*4];
+    static const char *vertex =
+        "#version 330 core\n"
+        "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+        "gl_Position=vec4(p*2.0-1.0,0,1);}";
+    static const char *fragment =
+        "#version 330 core\n"
+        "uniform sampler2D atlas;out vec4 color;"
+#include "../src/csb_gpu/csb_v22_grate_mask_glsl.inc"
+        "void main(){vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
+        "float a=grate_coverage(atlas,gl_FragCoord.xy/vec2(384,176),r);"
+        "color=vec4(a,0,0,1);}";
+    GLuint vs=0,fs=0,program=0,vao=0,texture=0,target=0,fbo=0;
+    GLint ok=0;
+    int success=0, fractional=0, contour_changes=0, max_error=0;
+    GLboolean dither=glIsEnabled(GL_DITHER);
+    for (int y=0;y<SH;++y) for (int x=0;x<SW;++x) {
+        size_t p=(size_t)(y*SW+x)*4;
+        rgba[p]=rgba[p+1]=rgba[p+2]=0;
+        rgba[p+3]=indices[(SH-1-y)*SW+x]==10 ? 0 : 255;
+    }
+    vs=glCreateShader(GL_VERTEX_SHADER); fs=glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(vs,1,&vertex,NULL); glCompileShader(vs);
+    glGetShaderiv(vs,GL_COMPILE_STATUS,&ok); if (!ok) goto done;
+    glShaderSource(fs,1,&fragment,NULL); glCompileShader(fs);
+    glGetShaderiv(fs,GL_COMPILE_STATUS,&ok); if (!ok) goto done;
+    program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs);
+    glLinkProgram(program); glGetProgramiv(program,GL_LINK_STATUS,&ok);
+    if (!ok) goto done;
+    glGenTextures(1,&texture); glBindTexture(GL_TEXTURE_2D,texture);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SW,SH,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+    glGenTextures(1,&target); glBindTexture(GL_TEXTURE_2D,target);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,TW,TH,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+    glGenFramebuffers(1,&fbo); glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,target,0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto done;
+    glGenVertexArrays(1,&vao); glBindVertexArray(vao);
+    glUseProgram(program); glBindTexture(GL_TEXTURE_2D,texture);
+    glViewport(0,0,TW,TH); glDisable(GL_DITHER);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    for (int y=0;y<TH;++y) for (int x=0;x<TW;++x) {
+        float u=fminf(SW-1,fmaxf(0,(x+0.5f)*SW/TW-0.5f));
+        float v=fminf(SH-1,fmaxf(0,(y+0.5f)*SH/TH-0.5f));
+        int x0=(int)u,y0=(int)v,x1=x0+1<SW?x0+1:x0,y1=y0+1<SH?y0+1:y0;
+        float fx=u-x0,fy=v-y0;
+        float a=rgba[(y0*SW+x0)*4+3]*(1-fx)+rgba[(y0*SW+x1)*4+3]*fx;
+        float b=rgba[(y1*SW+x0)*4+3]*(1-fx)+rgba[(y1*SW+x1)*4+3]*fx;
+        int expected=(int)lroundf(a*(1-fy)+b*fy);
+        int actual=plain[(y*TW+x)*4];
+        int error=abs(actual-expected);
+        if (error>max_error) max_error=error;
+        if (error>2) goto done;
+        fractional+=actual>0 && actual<255;
+        int nearest=rgba[((y*SH/TH)*SW+x*SW/TW)*4+3];
+        contour_changes+=(actual>=128)!=(nearest>=128);
+    }
+    success=fractional>100 && contour_changes>0;
+    printf("G248 contour: fractional=%d, threshold changes=%d, max error=%d\n",
+           fractional,contour_changes,max_error);
+done:
+    if (dither) glEnable(GL_DITHER);
+    glBindFramebuffer(GL_FRAMEBUFFER,0); glUseProgram(0);
+    glBindVertexArray(0); glBindTexture(GL_TEXTURE_2D,0);
+    if (vao) glDeleteVertexArrays(1,&vao);
+    if (fbo) glDeleteFramebuffers(1,&fbo);
+    if (texture) glDeleteTextures(1,&texture);
+    if (target) glDeleteTextures(1,&target);
+    if (program) glDeleteProgram(program);
+    if (vs) glDeleteShader(vs);
+    if (fs) glDeleteShader(fs);
+    return success;
+}
 
 static int draw_frame(CSB_V22_GLViewport *viewport, CSB_V1_BootProfile *profile,
                       CSB_V1_RuntimeProfile *runtime, uint8_t palette[256][3],
@@ -143,6 +230,9 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide door button",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
+            decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
+        part.pixel_fnv1a!=0xdee3684au || !check_grate_contour(decoded)) FAIL();
     if (!csb_v22_source_projection(W,H,projection) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
     /* G453 has five beveled bands of four quads and one front cap. */

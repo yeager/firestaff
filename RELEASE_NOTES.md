@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern smooths the closed iron grate contour between source texels.
 - CSB suppresses direct Chaos group reactions after victory on the party map.
 - CSB Modern adds a raised switch and recessed surround to front-door buttons.
 - CSB Modern adds source-fitted iron relief to closed front grates.
