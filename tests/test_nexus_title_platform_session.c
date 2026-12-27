@@ -35,10 +35,11 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
     Nexus_V1_SceneTransform nodes[256];
     Nexus_V1_SceneCamera camera;
     int32_t view[12];
-    uint8_t *scene = malloc(0x100000u), *ordered = malloc(0x100000u);
+    uint8_t *scene = malloc(0x100000u), *ordered = malloc(0x100000u), *frame = malloc(0x100000u);
     size_t count = 0, processed = 0, calls = 0, ordered_calls = 0, meshes = 0;
+    size_t frame_count = 0, frame_calls = 0;
     int ok = 0;
-    if (!scene || !ordered || !nexus_v1_scene_camera_decode(high + 0x9707c, 36, &camera) ||
+    if (!scene || !ordered || !frame || !nexus_v1_scene_camera_decode(high + 0x9707c, 36, &camera) ||
         !nexus_v1_scene_camera_transform(&camera, dm, dm_size, parent, view) ||
         !nexus_v1_scene_node_transforms(high, 0x100000u, 0x06000000u, 0x06049b10u,
             dm, dm_size, parent, nodes, 256, &count)) goto done;
@@ -52,10 +53,23 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
         if (p[0] != (uint8_t)(v >> 24) || p[1] != (uint8_t)(v >> 16) ||
             p[2] != (uint8_t)(v >> 8) || p[3] != (uint8_t)v) goto done;
     }
+    if (!nexus_v1_scene_depth_begin(scene, 0x100000u, 1)) goto done;
+    memcpy(frame, scene, 0x100000u);
+    frame_count = 99;
+    if (nexus_v1_scene_bounds_render_frame(frame, 0x100000u, 1, dm, dm_size,
+            0x060ffffcu, parent, parent, observe_bounds_callback, &frame_calls, &frame_count) ||
+        frame_count != 99 || memcmp(frame, scene, 0x100000u)) goto done;
+    frame_count = 0;
+    if (!nexus_v1_scene_bounds_render_frame(frame, 0x100000u, 1, dm, dm_size,
+            0x06049b10u, parent, parent, observe_bounds_callback, &frame_calls, &frame_count)) {
+        fprintf(stderr, "Retail bounds frame setup failed\n");
+        goto done;
+    }
     /* A provisional context exercises the graph and packet work. It does
      * not establish the original frame's depth bounds or pixel parity. */
-    if (!nexus_v1_scene_depth_begin(scene, 0x100000u, 1) ||
-        !nexus_v1_scene_context_finalize(scene, 0x100000u, 1)) goto done;
+    if (!nexus_v1_scene_context_finalize(scene, 0x100000u, 1)) goto done;
+    memset(scene + 0x971d4, 0, 4);
+    memset(scene + 0x971d8, 0, 4);
     memcpy(ordered, scene, 0x100000u);
     for (size_t i = 0; i < count; ++i) {
         if (!nodes[i].mesh_address) continue;
@@ -67,10 +81,18 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
     memcpy(ordered + 0x951e8, ordered + 0x96970, 4);
     if (!meshes || !nexus_v1_scene_bounds_walk_render(scene, 0x100000u, 1,
             nodes, count, observe_bounds_callback, &calls, &processed) ||
-        processed != meshes || calls != ordered_calls || memcmp(scene, ordered, 0x100000u))
+        processed != meshes || calls != ordered_calls || memcmp(scene, ordered, 0x100000u) ||
+        frame_count != processed || frame_calls != calls || memcmp(frame, scene, 0x100000u)) {
+        for (size_t i = 0; i < 0x100000u; ++i) if (frame[i] != scene[i]) {
+            fprintf(stderr, "Bounds frame differs at %zx, flag=%02x%02x%02x%02x\n", i,
+                high[0x97058], high[0x97059], high[0x9705a], high[0x9705b]);
+            break;
+        }
         goto done;
+    }
     ok = 1;
 done:
+    free(frame);
     free(ordered);
     free(scene);
     return ok;

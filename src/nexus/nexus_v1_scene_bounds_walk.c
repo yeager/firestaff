@@ -1,5 +1,6 @@
 #include "nexus_v1_scene_bounds_walk.h"
 #include "nexus_v1_scene_face_live.h"
+#include "nexus_v1_scene_camera.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -155,4 +156,41 @@ int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
     *processed = rendered;
     free(staged);
     return 1;
+}
+
+int nexus_v1_scene_bounds_render_frame(uint8_t *ram, size_t size, int verified,
+    const uint8_t *dm, size_t dm_size, uint32_t root,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed)
+{
+    Nexus_V1_SceneTransform *nodes = NULL;
+    uint8_t *staged = NULL;
+    size_t count = 0, rendered = 0;
+    int ok = 0;
+    if (!verified || !ram || size != 0x100000u || !dm || dm_size != 555144u || !camera_parent ||
+        !scene_parent || !processed) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    /* 06089516 checks 06097058 before publishing camera and context. */
+    if ((staged[0x97058] | staged[0x97059] | staged[0x9705a] | staged[0x9705b]) &&
+        (!nexus_v1_scene_camera_publish_bounds(staged, size, 1, dm, dm_size, camera_parent) ||
+         !nexus_v1_scene_context_finalize(staged, size, 1))) goto done;
+    /* 06089526..0608952C resets the matrix stack state. */
+    memset(staged + 0x971d4, 0, 4);
+    memset(staged + 0x971d8, 0, 4);
+    if (!nexus_v1_scene_node_transforms(staged, size, UINT32_C(0x06000000), root,
+            dm, dm_size, scene_parent, NULL, 0, &count) || !count ||
+        count > 4096u || !(nodes = malloc(count * sizeof(*nodes))) ||
+        !nexus_v1_scene_node_transforms(staged, size, UINT32_C(0x06000000), root,
+            dm, dm_size, scene_parent, nodes, count, &count) ||
+        !nexus_v1_scene_bounds_walk_render(staged, size, 1, nodes, count,
+            call, context, &rendered)) goto done;
+    memcpy(ram, staged, size);
+    *processed = rendered;
+    ok = 1;
+done:
+    free(nodes);
+    free(staged);
+    return ok;
 }

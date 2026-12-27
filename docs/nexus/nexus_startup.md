@@ -5796,6 +5796,12 @@ compares these stores with the retail instructions.
 `nexus_v1_scene_camera_publish_bounds` publishes the computed camera matrix
 at `060969D4` for the node walk. The platform test checks its output against
 the camera transform and rejects an unverified call without changing RAM.
+`nexus_v1_scene_bounds_render_frame` composes the conditional camera and
+context update, matrix-stack reset and ordered scene walk. It requires the
+scene's depth accumulator to be initialized. The platform test compares
+the complete RAM image with the individual operations and checks rollback
+for an invalid root. The test uses a provisional depth context and does not
+establish title pixel parity.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal

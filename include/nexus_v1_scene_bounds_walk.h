@@ -57,4 +57,12 @@ int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *nodes, size_t count,
     Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed);
 
+/* Execute the frame setup at 060894D0..06089562 and the ordered scene walk.
+ * The caller supplies the scene root, DMA parents and any active callback.
+ * The depth accumulator must already be initialized for the scene. */
+int nexus_v1_scene_bounds_render_frame(uint8_t *ram, size_t size, int verified,
+    const uint8_t *dm, size_t dm_size, uint32_t root,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed);
+
 #endif
