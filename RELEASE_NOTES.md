@@ -109,6 +109,8 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile.
+
 - Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
 
 - Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.

@@ -1,3 +1,8 @@
+## Modern Mummy
+
+Check alternating foot plants and cloth motion against PC34 views before
+replacing the fixed split stance.
+
 ## Modern Giggler
 
 Check the G774–G779 silhouettes in live distant groups.

@@ -794,17 +794,36 @@ def pose_mummy(data, indices, seams):
         e, wrist = guides["bind_elbow"], guides["bind_wrist"]
         elbow = guides["elbow"]
         top = p + rotate(body[:, 1:]-p, e-p, elbow-p)
-        fore = elbow + rotate(body[:, 1:]-e, wrist-e, guides["wrist"]-elbow)
+        # Pad the thin radius/ulna along the transverse axis. Blend out
+        # at both joints so the fingers and shoulder keep their proportions.
+        bone = wrist-e
+        along = (body[:, 1:]-e) @ bone / (bone @ bone)
+        pad = .30*ramp(.04, .37, along)*ramp(1.02, .72, along)
+        forearm = body[:, 1:]-e
+        forearm += pad[:, None]*(forearm-along[:, None]*bone)
+        high = rotate(forearm, bone, guides["wrist_high"]-elbow)
+        low = rotate(forearm, bone, guides["wrist_low"]-elbow)
+        fore = elbow + np.where(x[:, None] < 0, high, low)
         weight = ramp(.972, 1.128, y)[:, None]
         arm = np.where(arms, 1., ramp(.14, .226, abs(x))*ramp(1.40, 1.26, y)*ramp(1.20, 1.265, y))
         out = body.copy()
         out[:, 1:] += arm[:, None]*(weight*top + (1-weight)*fore - out[:, 1:])
-        out[:, 2] += np.sign(x)*(1-ramp(.08, .78, y))*guides["ankle"][1]
+        out[:, 0] += arm*pad*(out[:, 0]-.289*np.sign(x))
+        # Keep the trailing knee visible without moving the soles away
+        # from their floor contacts.
+        leg = 1-ramp(.08, .78, y)
+        knee = ramp(.10, .49, y)*ramp(.82, .51, y)
+        out[:, 2] += np.sign(x)*(leg*guides["ankle"][1]+knee*guides["knee"][1])
+        out[:, 0] *= 1 + .085*(1-arm)*ramp(.18, .64, y)*ramp(1.50, 1.32, y)
         out[:, 2] += ramp(1.09, 1.78, y)*guides["crown"][1]
         return out
 
-    rest, strike = {}, {}
-    for part, block, _, offset in bob_detail_parts("10-mummy.pipe"):
+    rest, strike, wraps = {}, {}, []
+    for part, block, triangles, offset in bob_detail_parts("10-mummy.pipe"):
+        if part.startswith("wrap_"):
+            require(not offset.any() and len(block) % 4 == 0, "expected four static rings in " + part)
+            wraps.append((block, triangles))
+            continue
         rest[part] = block[:, 1:3].mean(axis=0)
         strike[part] = rest[part] + offset[:, 1:3].mean(axis=0)
     data[:, :3] = pose(rest)
@@ -829,17 +848,35 @@ def pose_mummy(data, indices, seams):
 
     def linen(colors, mask):
         light = colors @ np.array([.2126, .7152, .0722])
-        ivory = np.minimum(.025 + 1.23*light**.69, 1)*(1-.65*mask)
-        colors[:] = ivory[:, None]*[1, .965, .89]
+        ivory = np.minimum(.052 + 1.20*light**.66, 1)*(1-.86*mask)
+        colors[:] = ivory[:, None]*[1, .972, .910]
 
     linen(data[:, 10:13], eye)
+    # Desiccated linen is a rough dielectric, including on UV boundaries.
+    data[:, 8] = .49 + .50*data[:, 8]
+    data[:, 13] = 0
     samples = np.stack([sample for _, sample in seams])
     corners = np.array([indices[c] for c, _ in seams])
     linen(samples[:, 4:7], eye[corners])
+    samples[:, 2] = .49 + .50*samples[:, 2]
+    samples[:, 3] = 0
     samples[:, 7:10] = normal[corners]
     for (_, sample), adjusted in zip(seams, samples):
         sample[:] = adjusted
-    return [(i, row) for i, row in enumerate(motion) if row.any()]
+    for block, triangles in wraps:
+        # Keep the inset rims darker than the rolled edges.
+        n = len(block)//4
+        # Prevent the hidden end caps from flattening the fold normals.
+        rim = block[:, :3].reshape(4, n, 3)
+        radial = rim-rim.mean(axis=1, keepdims=True)
+        radial[:, :, 1] = 0
+        block[:, 3:6] = normalized(.48*block[:, 3:6] + .52*normalized(radial.reshape(-1, 3)))
+        block[:, 8] = .95
+        block[:, 10:13] = np.repeat([.33, .85, .65, .40], n)[:, None]*[1, .972, .910]
+        indices.extend((triangles+len(data)).tolist())
+        data = np.vstack((data, block))
+    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Mummy exceeds native limits")
+    return data, [(i, row) for i, row in enumerate(motion) if row.any()]
 
 
 def combine_ruster(data, indices, materials, seams):
@@ -1785,9 +1822,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         data, moving = combine_swamp_slime(data, indices, materials, seams)
         options.append("G588-G589 Swamp Slime with four-pass hull relaxation, Bob hood and five curling siphons")
     if realistic_mummy:
-        moving = pose_mummy(data, indices, seams)
+        data, moving = pose_mummy(data, indices, seams)
         contrast = surface_contrast(Glb(raw), 138, 1.72)
-        options.append("Mummy with three-pass partial relaxation, Bob arm poses and G613-G616 linen")
+        options.append("Mummy with three-pass partial relaxation, Bob wrist poses and rolled G613-G616 wraps")
     if wizard_eye:
         data, moving = combine_wizard_eye(data, indices, materials, seams)
         contrast = wizard_iris_contrast()

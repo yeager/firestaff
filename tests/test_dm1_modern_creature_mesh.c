@@ -136,7 +136,7 @@ int main(void){
   }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2222&&a.indexCount==13452);
+   CHECK(a.vertexCount==2726&&a.indexCount==16356);
   }
   if(t==4){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
@@ -201,7 +201,10 @@ int main(void){
     CHECK(blueArm>100&&greenLeg>100&&redBody>100&&roughMax-roughMin>0.05f);
     CHECK(whiteEyes[0]>5&&whiteEyes[1]>5&&brownRear>100);
    }
-   if(t==10)CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f&&metalMax>0.1f);
+   if(t==10){
+    CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f);
+    CHECK(roughMin>0.70f&&metalMax==0.0f);
+   }
   }
   for(int m=0;m<4;m++){
    DM1ModernCreatureMaterial mat;
@@ -295,14 +298,22 @@ int main(void){
   if(t==10){
    /* G614's forearms reach past the chest. Both fists rise beside the
     * head in G616 while the split stance stays grounded. */
-   unsigned raised[2]={0};
+   unsigned raised[2]={0},hands[2]={0},knees[2]={0};
+   float height[2]={0},reach[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    int side=p->x>0;
     if(p->y<0.7f)CHECK(p->y==q->y);
+    if(p->z>0.31f&&fabsf(p->x)>0.20f){height[side]+=p->y;hands[side]++;}
+    if(fabsf(p->y-0.50f)<0.055f){reach[side]+=p->z;knees[side]++;}
     if(p->z>0.31f&&p->y>0.9f&&p->y<1.17f&&q->y>1.59f&&fabsf(q->x)>0.18f)
      ++raised[q->x>0];
    }
    CHECK(raised[0]>25&&raised[1]>25);
+   /* G614 separates the hands vertically and the knees in depth. */
+   CHECK(hands[0]>40&&hands[1]>40&&knees[0]>30&&knees[1]>30);
+   CHECK(height[0]/hands[0]-height[1]/hands[1]>0.13f);
+   CHECK(reach[1]/knees[1]-reach[0]/knees[0]>0.17f);
    unsigned shadow=0,highlight=0;
    for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
     unsigned value=dm1_modern_mummy_cloth[i];

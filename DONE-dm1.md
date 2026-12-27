@@ -1,3 +1,12 @@
+## Modern Mummy anatomy and linen
+
+The existing realistic Tripo body now carries ten modeled Bob linen
+turns. The G614 profile separates the wrists and knees. Both hands
+rise for the attack. The fabric is rough and nonmetallic on both sides
+of the UV seams. Bob verified closed geometry in four poses. Focused
+PC34 CPU and OpenGL checks covered the trio, torch combat, both sidesteps,
+the threshold and the descending grate.
+
 ## Modern source-creature focus
 
 Autofocus considers the projected lower edge of a source creature when

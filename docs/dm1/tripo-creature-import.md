@@ -390,8 +390,9 @@ and the sculpt retains angular stone plates.
 
 ## Mummy (ID 10) and Python setup
 
-The Mummy retains the 4,484 triangles and 2,222 welded positions of the
-realistic Tripo study. Its local GLB has SHA-256
+The Mummy adds 968 triangles of rolled linen to the 4,484 triangles
+of the realistic Tripo study. The combined mesh uses 2,726 positions
+and 5,452 triangles. The local GLB has SHA-256
 `78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
 The original G613–G616 views guide its pale linen, dark sockets, forward
 reach, split stance and raised hands. The importer blends three relaxation
@@ -400,12 +401,17 @@ single-channel contrast map derived from the Tripo atlas follows the
 original corner UVs. CPU and GL apply it over the sampled vertex colors.
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/10-mummy.pipe`
-to position the shoulders, elbows and wrists. The importer bakes the two
-arm poses and their normal changes. The existing gait and a reduced forward
-lunge still move the full body. This is a fixed split stance with upper-body
-animation. The legs do not alternate as in a full walking rig. Bob reported
-watertight rest and strike meshes. The comparison used controlled native
-renderer views, including a four-member overlap, outside the campaign.
+to position the shoulders, elbows, wrists and knees. G614 shows one wrist
+above the other. The forearms rotate separately and the two hands rise
+together for the strike. Ten closed Bob lofts form the brow, collar,
+crossed chest, waist, hip, thigh and calf turns. The inset rims darken the
+folds and the linen uses zero metallic weight across the UV seams.
+
+The native checks cover the Mummy trio, both sidesteps, torch combat,
+the doorstep and the grate on the original PC34 data. Bob reported
+watertight geometry for rest, two gait extremes and the strike. The wraps
+overlap the body and remain fixed relative to it. The knees separate in
+profile, but the soles still move with the body in a fixed split stance.
 
 G613 has two black pixels at columns 33–34 on row 14 below the eye
 sockets. G616 extends the opening to row 13. The renderer shades the
