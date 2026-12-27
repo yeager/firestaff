@@ -12,6 +12,10 @@ world-space door placement, physical frames, source-depth composition for
 other overlays, and continuous opening-motion verification. Validate against matched DOS executable captures before
 claiming visual parity. Greatstone's DM2 gallery is a visual reference only.
 Keep game assets sourced from the installed original media.
+Use `tools/compare_greatstone_dm2.py` to identify candidate cross-platform
+matches by label. Verify local pixels, palettes and pose before reusing a
+model or texture across editions. Matching catalogue labels alone do not
+establish identical assets.
 
 ## DOS HMP playback
 
