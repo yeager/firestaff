@@ -631,6 +631,14 @@ Across the first four Hall views, the near ceiling varied by four
 levels instead of 122. The native walk and six controlled map 11
 light settings were checked on CPU and with OpenGL enabled.
 
+## Modern wall relief
+
+The [built-in masonry](docs/dm1/modern_general_static_ownership.md#wall-relief-under-torchlight)
+now lights raised edges consistently on all four sides. The previous
+renderer inverted the vertical slope on two sides. A four-sided
+test caught the inversion on CPU and OpenGL. The native PC34 Hall,
+torchlit map 8 and controlled map 11 checks passed on both paths.
+
 ## Modern wall lighting
 
 [PC34 walls](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)

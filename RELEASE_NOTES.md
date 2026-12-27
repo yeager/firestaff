@@ -8,7 +8,8 @@
 - The Oitu’s raised brows now curve into a single shell that lifts
   with its needle strike in Modern DM1.
 - Nearby Modern stone has stronger scanned surface detail and smoother
-  transitions across the original masonry joints.
+  transitions across the original masonry joints. Raised stone edges
+  now catch the light consistently on all four sides of a wall.
 
 - The Vexirk pair on DM1 map 8 now turns and casts independently in
   centred views. Modern shows one robe passing in front of the other

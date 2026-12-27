@@ -238,6 +238,25 @@ in sequence from 132 to 84 on both renderers. These checks cover
 the English PC34 media and offscreen host. They do not measure torch
 transitions during combat.
 
+### Wall relief under torchlight
+
+The vertical texture coordinate increases with world height on all
+four walls. The old normal transform reversed it on walls facing +X
+and −Z. Built-in Modern masonry now uses world up on every side.
+A second sample of the same rock scan supplies broader slopes and
+pigment on the block faces. This layer fades into the mortar and
+between two and six cells from the camera. The depth buffer, original
+wall palette and source ownership rules are unchanged.
+
+In the 1280×800 PC34 host, the torchlit view from map 8 (1,1,W)
+on tick 7 showed the Vexirk casting in front of a wall. On the block
+at output x=35–214, y=303–385 the standard deviation of displayed
+Rec. 709 luma rose from 3.33 to 6.77 on OpenGL. The mean changed
+from 137.01 to 136.28 on the 0–255 scale. The mean absolute CPU
+versus OpenGL luma difference across x=8–299, y=214–496 was 0.14.
+These measurements used the default cellar lighting and focus.
+The block texture is a material interpretation of PC34 masonry.
+
 ## Visible teleporter fields
 
 ReDMCSB `DUNVIEW.C` F0113 draws a visible open teleporter after its
