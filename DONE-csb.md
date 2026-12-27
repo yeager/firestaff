@@ -12280,3 +12280,24 @@ not measure a sustained gameplay speedup.
 The [LYGIA assessment](docs/csb/LYGIA_SHADER_ASSESSMENT.md) records the
 license constraints and a private GLSL 330 compilation smoke check.
 The independent CSB shader remains unchanged.
+
+## CSB Modern authoring tools
+
+The optional [meshoptimizer](tools/csb_models/README-meshoptimizer.md)
+import step uses a pinned, CSB-local authoring dependency. The test
+preserves the oriented Golem triangles and reduces simulated 16-entry
+FIFO misses per triangle from 1.521 to 0.651. The subprocess interface
+also checks valid and invalid input. The shipped mesh is unchanged.
+The current renderer submits expanded triangles, so this is not a GPU
+speedup measurement. A full Blender import of the Tripo GLB was not run.
+
+The [Infinigen study](docs/csb/modern-infinigen.md) documents a possible
+offline workflow and its unverified environment requirements. The
+[LYGIA assessment](docs/csb/LYGIA_SHADER_ASSESSMENT.md) records GLSL 330
+compilation checks and licensing constraints. No restricted shader code
+or Infinigen runtime dependency was added.
+
+The [CSB Modern skill](.agents/skills/csb-modern-rendering/SKILL.md) was
+created using the local Codex skill-creator guidance and passed its
+structural validator. The upstream [skills catalog](https://github.com/openai/skills)
+is marked deprecated. The project skill records the CSB-specific workflow.
