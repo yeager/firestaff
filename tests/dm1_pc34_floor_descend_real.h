@@ -171,6 +171,106 @@ static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
  }
  return s->world.party.mapIndex==map&&s->world.party.mapX==x&&s->world.party.mapY==y;
 }
+/* ReDMCSB MENU.C:44-49,65 and SYMBOL.C:F0399:17-39 define
+ * the paid power and Ya symbols for the original stamina potion. */
+static int dm1fd_prepare_ya(M11_GameViewState *s,unsigned char *fb)
+{
+ int slot=-1;
+ unsigned short flask=THING_NONE;
+ for(int i=0;i<CHAMPION_SLOT_COUNT;i++){
+  unsigned short t=s->world.party.champions[2].inventory[i];
+  if(t!=THING_NONE&&(t&0x3fff)==0x2015){slot=i;flask=t;break;}
+ }
+ unsigned mana=s->world.party.champions[2].mana.current;
+ int skill=M11_GameView_GetSkillLevel(s,2,13);
+ fprintf(stderr,"Map8 native Ya resources caster2 mana%u skill%d flaskSlot%d type%d flask%04x owners%d cursor%04x T%u\n",
+  mana,skill,slot,s->world.things->potions[21].type,flask,slot>=0?dm1cavern_owners(s,flask):-1,
+  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),s->world.gameTick);
+ FD_REQUIRE(slot>=0&&s->world.things->potions[21].type==20&&mana>=5u&&skill>=2&&
+  dm1cavern_owners(s,flask)==1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+  "original empty flask, actual Healing skill and finite mana admit Lo Ya");
+ unsigned short hand=s->world.party.champions[2].inventory[CHAMPION_SLOT_ACTION_HAND];
+ if(slot!=CHAMPION_SLOT_ACTION_HAND){
+  FD_REQUIRE(dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,slot)&&
+   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==hand,"actual inventory equips WUUF's original empty flask");
+  if(hand!=THING_NONE)FD_REQUIRE(dm1heal_click_slot(s,fb,slot)&&
+   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"original action-hand object uses the vacated flask slot");
+ }
+ FD_REQUIRE(dm1heal_close_inventory(s,fb,2)&&s->world.party.champions[2].inventory[CHAMPION_SLOT_ACTION_HAND]==flask,
+  "the real caster action hand owns the original flask");
+ if(!s->spellPanelOpen)FD_REQUIRE(dm1heal_click(s,fb,319,74),"open original rune panel");
+ if(s->dm1SpellCasting.magicCasterIndex!=2)FD_REQUIRE(dm1heal_click(s,fb,295,43)&&
+  s->dm1SpellCasting.magicCasterIndex==2,"actual caster tab selects WUUF");
+ FD_REQUIRE(s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,250,52)&&
+  s->world.party.champions[2].mana.current==mana-2&&dm1heal_click(s,fb,236,52)&&
+  s->world.party.champions[2].mana.current==mana-5u&&dm1heal_click(s,fb,250,68)&&
+  s->spellBuffer.runeCount==0&&s->world.things->potions[21].type==11&&
+  s->world.things->potions[21].power>=80&&s->world.things->potions[21].power<=95,
+  "real Lo Ya pays exact rune costs and creates a source-bounded native stamina potion");
+ if(slot!=CHAMPION_SLOT_ACTION_HAND){
+  FD_REQUIRE(dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1heal_click_slot(s,fb,slot)&&
+   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==hand,"prepared original flask returns to its carried slot");
+  if(hand!=THING_NONE)FD_REQUIRE(dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"restore WUUF's original action-hand object");
+ }
+ FD_REQUIRE(dm1heal_close_inventory(s,fb,2)&&dm1wt_poison(s)&&dm1cavern_owners(s,flask)==1&&
+  s->world.party.champions[2].inventory[slot]==flask&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+  "paid casting time preserves living original champions, native poison and unique flask ownership");
+ fprintf(stderr,"actual %s caster2 mana%u->%u power%u T%u\n","Lo Ya",mana,s->world.party.champions[2].mana.current,s->world.things->potions[21].power,s->world.gameTick);
+ return 1;
+}
+
+static int dm1fd_drink_ya(M11_GameViewState *s,unsigned char *fb,int recipient)
+{
+ int slot=-1;unsigned short flask=THING_NONE;
+ for(int i=0;i<CHAMPION_SLOT_COUNT;i++){
+  unsigned short t=s->world.party.champions[2].inventory[i];
+  if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&s->world.things->potions[THING_GET_INDEX(t)].type==11){slot=i;flask=t;break;}
+ }
+ if(slot<0)return 0;
+ unsigned before=s->world.party.champions[recipient].stamina.current;
+ if(!dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,slot)||
+  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=flask||!dm1heal_open_inventory(s,fb,recipient)||
+  !dm1heal_click(s,fb,64,54)||s->world.things->potions[THING_GET_INDEX(flask)].type!=20||
+  s->world.party.champions[recipient].stamina.current<=before||
+  !dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,slot)||!dm1heal_close_inventory(s,fb,2))return 0;
+ fprintf(stderr,"Map8 native Ya recipient%d stamina%u->%u T%u\n",recipient,before,s->world.party.champions[recipient].stamina.current,s->world.gameTick);
+ return 1;
+}
+/* Follow the source terrain route through the southern passage. Stop if a
+ * live group blocks a step; the caller must not install a pose or clear it. */
+static int dm1fd_map8_door122_route(M11_GameViewState *s,unsigned char *fb)
+{
+ static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
+ static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
+ for(int step=0;step<600;step++){
+  if(s->world.party.mapIndex!=8||!dm1iron_party_alive(s)||!dm1wt_poison(s))return 0;
+  if(s->world.party.mapX==3&&s->world.party.mapY==23)return 1;
+  if(!dm1cavern_wait_step_gate(s))return 0;
+  int action=-1;
+  if(!dm1fd_plan_square(s,8,3,23,&action,1)||action<0)return 0;
+  struct PartyState_Compat p=s->world.party;struct MovementResult_Compat edge;
+  if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,moves[action],&edge)||edge.newMapIndex!=8)return 0;
+  int group=action<4?dm1m4_group(s,8,edge.newMapX,edge.newMapY):-1;
+  if(group>=0){
+   fprintf(stderr,"Map8 Door122 blocked by native group%d at%d,%d GT%u\n",
+    group,edge.newMapX,edge.newMapY,s->world.gameTick);
+   return 0;
+  }
+  int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection;
+  if(action<4){
+   p.mapX=nx;p.mapY=ny;p.direction=nd;struct PostMoveResolution_Compat post;
+   if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post)||post.finalMapIndex!=8)return 0;
+   nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;
+  }
+  uint32_t tick=s->world.gameTick;
+  if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!pose(s,8,nx,ny,nd))return 0;
+  fprintf(stderr,"Map8 Door122 native step%d party%d,%d GT%u HP%u/%u/%u stamina%u/%u/%u\n",step,nx,ny,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].stamina.current,s->world.party.champions[1].stamina.current,s->world.party.champions[2].stamina.current);
+ }
+ return 0;
+}
 static int dm1fd_approach_group_one(M11_GameViewState *s,int map,int gx,int gy)
 {
  enum{SIDE=32,N=SIDE*SIDE*4};int q[N],prev[N],via[N],head=0,tail=0,goal=-1;
@@ -597,16 +697,52 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")||
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
       (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")||getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY"))){
-    unsigned hp=s->world.party.champions[0].hp.current;
-    FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
-     dm1cavern_drink_ready_vi(s,fb,0)&&
-     s->world.party.champions[0].hp.current>hp,
-     "WUUF pays for one original-flask Vi dose after the scroll");
-    fprintf(stderr,"Map8 normal post-scroll Vi CHANI HP%u->%u WUUF mana%u T%u\n",
-     hp,s->world.party.champions[0].hp.current,
-     s->world.party.champions[2].mana.current,s->world.gameTick);
+    if(getenv("FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE")){
+     FD_REQUIRE(dm1fd_prepare_ya(s,fb)&&dm1fd_drink_ya(s,fb,2),
+      "WUUF pays for an original flask of Lo Ya and drinks it through the native mouth");
+    } else {
+     unsigned hp=s->world.party.champions[0].hp.current;
+     FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
+      dm1cavern_drink_ready_vi(s,fb,0)&&
+      s->world.party.champions[0].hp.current>hp,
+      "WUUF pays for one original-flask Vi dose after the scroll");
+     fprintf(stderr,"Map8 normal post-scroll Vi CHANI HP%u->%u WUUF mana%u T%u\n",
+      hp,s->world.party.champions[0].hp.current,
+      s->world.party.champions[2].mana.current,s->world.gameTick);
+    }
    }
 
+   if(getenv("FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE")){
+    fprintf(stderr,"Map8 pre-route food%d/%d/%d water%d/%d/%d HP%u/%u/%u\n",
+     s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
+     s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water,
+     s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+    int fed=0;
+    for(int h=0;h<3&&!fed;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT&&!fed;slot++){
+     unsigned short t=s->world.party.champions[h].inventory[slot];
+     if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_JUNK&&dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))>0)
+      fed=dm1gem_retrieve(s,fb,t)&&dm1west_eat_cursor(s,fb,t,2);
+    }
+    if(!fed&&dm1heal_open_inventory(s,fb,0)){
+     if(!s->v1OpenChestSlotsValid){
+      (void)dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND);
+      (void)dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND);
+     }
+     if(s->v1OpenChestSlotsValid&&(s->v1OpenChestThing&0x3fff)==0x2401){
+      for(int slot=0;slot<8&&!fed;slot++){
+       unsigned short t=s->v1OpenChestSlots[slot];int x,y,w,h;
+       if(t==THING_NONE||THING_GET_TYPE(t)!=THING_TYPE_JUNK||dm1_inventory_food_amount_from_icon_pc34(M11_GameView_GetObjectIconIndexForThing(s,t))<=0)continue;
+       if(M11_GameView_GetV1ChestSlotBoxZone(slot,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&
+          DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==t&&dm1heal_close_inventory(s,fb,0))
+        fed=dm1west_eat_cursor(s,fb,t,2);
+      }
+     }
+     if(s->inventoryPanelActive)(void)dm1heal_close_inventory(s,fb,0);
+    }
+    fprintf(stderr,"Map8 pre-route targeted native feed%d food%d/%d/%d water%d/%d/%d\n",fed,
+     s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,
+     s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water);
+   }
    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY"))return 1;
    if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")){
     int action=-1;
@@ -632,7 +768,7 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       !getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE"))return 1;
    {
     unsigned char *door122=&s->world.dungeon->tiles[map].squareData[3*s->world.dungeon->maps[map].height+22];
-    int approach=dm1fd_walk_to_square(s,map,3,23);
+    int approach=getenv("FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE")?dm1fd_map8_door122_route(s,fb):dm1fd_walk_to_square(s,map,3,23);
     if(!approach&&(getenv("FIRESTAFF_TEST_DM1_LEVEL9_GEM_ROUTE")||
                    getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE"))){
      int terrainAction=-1,liveAction=-1,g70x=-1,g70y=-1;
