@@ -4374,6 +4374,7 @@ anchor. The current focus uses projected upper-body geometry.
 
 CSB's fountain is a wall ornament and the Water Elemental is a creature.
 The current scene has no independent water plane for real-time planar
-reflections, or tree canopy for sunlight shafts. Revisit planar reflections
-if a source-backed water surface is identified. Existing environment
-reflections remain available on PBR materials.
+reflections, or tree canopy for sunlight shafts. The opt-in planar pass
+and ripple controls have been tested on controlled source floor geometry.
+Connect them only if a source-backed water surface is identified.
+Existing environment reflections remain available on PBR materials.

@@ -78,6 +78,9 @@
   subtle creature-focused depth of field.
 - CSB Modern gives animated armour a brushed normal and roughness
   material and accepts bounded 32:9 output up to 7680x2160.
+- The CSB Modern renderer exposes an optional horizontal planar
+  reflection pass with animated ripple controls. Live CSB has no water
+  plane using it yet.
 
 - Preserve CSB launcher objects when a wall-sensor effect cannot be queued.
 
