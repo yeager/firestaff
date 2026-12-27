@@ -32,3 +32,28 @@ boundaries, 13 unresolved indirect transfers, 33 assumed-return interrupts
 and 71 returns/stops with Capstone 5.0.9. The instruction limit was not reached.
 No original bytes or captured media are stored in the repository. The existing
 `verify_csb_pcrecomp.py` remains a separate differential instruction check.
+
+## Compare selected candidates
+
+The bounded differential wrapper selects distinct, unrelocated candidate
+instructions that the local pcrecomp harness accepts individually. It
+rechecks the selected instruction and vector counts because the upstream
+harness can exit successfully with no comparisons.
+
+```sh
+python3 tools/verify_csb_pcrecomp_reachable.py \
+  --pcrecomp /path/to/pcrecomp --exe /path/to/CSB.EXE \
+  --work-dir /path/to/private/build --limit 8 --vectors 2
+```
+
+The local checkout, Capstone, Unicorn and a C compiler are required. The
+work directory must already exist and is used for temporary files containing
+original bytes. `--scan-limit` bounds the candidate search. The wrapper uses
+the same temporary checksum and CS-override adjustments as the window check.
+It preserves the standalone window checker.
+
+With the original 3.1 load module, eight instructions at offsets 0x8, 0xc,
+0x10, 0x16, 0x19, 0x1d, 0x21 and 0x25 produced 16 agreeing vector pairs.
+These are isolated instruction tests with synthetic register and memory
+values. The harness excludes control transfers and other unsupported
+instructions. It does not execute the program or validate video output.

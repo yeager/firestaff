@@ -57,6 +57,11 @@ relocated ordinary operands and stops at unresolved control transfers.
 Five focused synthetic tests passed. This static traversal does not prove
 execution or video parity. See [the audit guide](docs/csb/PC9801_ENTRY_AUDIT.md).
 
+The bounded pcrecomp wrapper also compared eight distinct unrelocated
+candidate instructions from the original module against Unicorn. All
+16 vector pairs agreed. The harness uses synthetic machine states and
+excludes control transfers. Three focused selection/result tests passed.
+
 ## CSB Modern actor torch shadows
 
 Modern derives a bounded ellipsoid from the middle-height vertices of
