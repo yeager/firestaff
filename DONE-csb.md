@@ -12082,3 +12082,13 @@ The focused M11 sources compiled. An isolated C harness exercised the
 actual pointer, clock and idle-continuation blocks with stubbed file
 existence and redraw, including the 83+1 ms boundary and input while
 waiting. The full integrated handoff test was not run against a clean build.
+
+## CSB Modern disjoint D2C wall and outer D3 fields
+
+An undecorated wall-set-zero D2C wall occupies x=59..164 in the source
+raster. The outer D3 field masks occupy x=0..35 or x=188..223, so the
+source footprints are disjoint. The bounded compositor accepts this
+single wall with one outer teleporter or fluxcage. F31E/J native GL and
+F31E Mesa probes pass, including rejection of a second wall and random
+ornaments. The previous renderer rejected the fixture. Other geometries
+and mixed fields remain guarded.

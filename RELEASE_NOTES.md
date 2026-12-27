@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Allow disjoint outer CSB Modern fields behind the supported D2C wall.
+
 - Hold the F31J utility disk-choice highlight for five VBlanks.
 
 - Apply the supported D1C wall mask to outer CSB Modern fluxcages.
