@@ -9,6 +9,17 @@ static int fake_glyph(void *context, uint8_t lead, uint8_t trail, uint8_t out[32
     memset(out, 0x80, 32);
     return 1;
 }
+static void check_ink_rows(const uint8_t *pixels, uint8_t ink, int first, int last)
+{
+    int x, y, min_y = 136, max_y = -1;
+    for (y = 0; y < 136; ++y)
+        for (x = 0; x < 224; ++x)
+            if (pixels[y * 224 + x] == ink) {
+                if (y < min_y) min_y = y;
+                if (y > max_y) max_y = y;
+            }
+    assert(min_y == first && max_y == last);
+}
 static void render_test(void)
 {
     uint8_t graphic[224 * 136], pixels[224 * 136], font[768];
@@ -38,6 +49,24 @@ static void render_test(void)
         font, sizeof(font), fake_glyph, NULL, pixels, sizeof(pixels)));
     assert(!csb_v1_fmtowns_resume_dialog_render(&text, 0, graphic, sizeof(graphic),
         font, sizeof(font), NULL, NULL, pixels, sizeof(pixels)));
+
+    /* F0427 selects C469 (188x73, top 12) for one choice and
+     * C471 (188x36, top 14) for two. Use solid glyphs to expose
+     * the measured text baselines independently of font artwork. */
+    memset(&text, 0, sizeof(text));
+    strcpy((char *)text.missing, "A");
+    strcpy((char *)text.insert_disk, "B");
+    strcpy((char *)text.load, "L");
+    strcpy((char *)text.cancel, "C");
+    strcpy((char *)text.ok, "O");
+    memset(graphic, 4, sizeof(graphic));
+    memset(font, 0xff, sizeof(font));
+    assert(csb_v1_fmtowns_resume_dialog_render(&text, 1, graphic, sizeof(graphic),
+        font, sizeof(font), fake_glyph, NULL, pixels, sizeof(pixels)));
+    check_ink_rows(pixels, 11, 47, 52);
+    assert(csb_v1_fmtowns_resume_dialog_render(&text, 0, graphic, sizeof(graphic),
+        font, sizeof(font), fake_glyph, NULL, pixels, sizeof(pixels)));
+    check_ink_rows(pixels, 11, 27, 32);
 }
 int main(int argc, char **argv)
 {
@@ -83,9 +112,15 @@ int main(int argc, char **argv)
                 sizeof(graphic), font, sizeof(font), fake_glyph, NULL,
                 pixels, sizeof(pixels)));
             if (game.language == CSB_FMTOWNS_SWITCH_JAPANESE)
+            {
                 assert(csb_v1_fmtowns_resume_dialog_render(&text, 1, graphic,
                     sizeof(graphic), font, sizeof(font), fake_glyph, NULL,
                     pixels, sizeof(pixels)));
+                /* The original F31J damaged-game text is a single
+                 * Japanese-font line. Tsugaru places its ink at rows 40..55
+                 * of the viewport, with the original C469 zone. */
+                check_ink_rows(pixels, 11, 40, 55);
+            }
         }
         game.executable_size = 100;
         assert(!csb_v1_fmtowns_resume_dialog_text_open(&game, &text));

@@ -11919,3 +11919,12 @@ SWITCHTW test passed 402/402 assertions. Comparing the unselected page
 against the same capture produced 1,038 mismatches. The capture stays
 local. See [the comparison procedure](docs/csb/TSUGARU_SWITCH_CAPTURE.md).
 Other menu states and timing remain unverified.
+
+## CSB F31 resume message placement
+
+Corrected the one-choice and two-choice message zones using C696.
+The Japanese one-choice resume capture matches all 121,856 physical
+viewport pixels with the original graphics and font ROM. The previous
+renderer placed the message 17 native pixels too high. Focused original
+English and Japanese checks pass. See
+[F31 resume capture evidence](docs/csb/F31_RESUME_DIALOG_CAPTURE.md).

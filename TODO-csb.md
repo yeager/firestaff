@@ -4357,3 +4357,8 @@ walls and physically sampled area-light visibility remain open.
 
 Verify a naturally displayed leading-space wrap against Tsugaru.
 The source-backed raster regression uses a synthetic narrow plaque.
+
+## CSB F31 resume dialog captures
+
+Compare the two-choice and English resume dialogs with matched Tsugaru
+captures. The verified Japanese capture covers the one-choice notice.
