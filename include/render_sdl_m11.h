@@ -33,6 +33,10 @@ extern "C" {
 #define M11_FB_HEIGHT  200
 #define M11_FB_BYTES   (M11_FB_WIDTH * M11_FB_HEIGHT)
 
+/* A 32:9 display at 2160 pixels high is 7680 pixels wide. */
+#define M11_MAX_WINDOW_WIDTH 8192
+#define M11_MAX_WINDOW_HEIGHT 4096
+
 /* Palette brightness levels supported by the VGA palette.
    0 = brightest, 5 = darkest. */
 #define M11_PALETTE_LEVELS 6

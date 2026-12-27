@@ -3345,10 +3345,9 @@ int M11_Render_SetWindowSize(int width, int height) {
     if (!g_state.initialised) {
         return M11_RENDER_ERR_NOT_INIT;
     }
-    /* Wide displays may exceed 4096 pixels horizontally. Retain the
-     * previous maximum pixel budget while admitting 5120x1440 and 32:9. */
-    if (width <= 0 || height <= 0 || width > 8192 || height > 4096 ||
-        (int64_t)width * height > 16777216) {
+    /* Preserve the pixel budget while admitting 4K-height ultrawide windows. */
+    if (width <= 0 || height <= 0 || width > M11_MAX_WINDOW_WIDTH ||
+        height > M11_MAX_WINDOW_HEIGHT || (int64_t)width * height > 16777216) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     if (g_state.windowMode != M11_WINDOW_MODE_WINDOWED) {

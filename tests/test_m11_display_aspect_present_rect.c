@@ -245,6 +245,45 @@ static void check_ultrawide_startup_progress_fit(void) {
     CHECK(x == 960 && y == 0 && w == 1920 && h == 1080);
 }
 
+static void check_modern_high_resolution_mapping(void)
+{
+    static const struct { int width, height, x, canvasWidth; } cases[] = {
+        {3840, 2160, 192, 3456},
+        {3840, 1080, 1056, 1728},
+        {5120, 1440, 1408, 2304},
+        {7680, 2160, 2112, 3456}
+    };
+    int aspect, scale, integer;
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_32_9,
+        M11_SCALE_FIT, 0, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_CONTENT && scale == M11_SCALE_FIT && !integer);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int x, y, w, h, fx, fy;
+        int sw = cases[i].width, sh = cases[i].height;
+        CHECK(M11_Render_ComputeDrawablePresentationRect(sw, sh, sw, sh,
+            1280, 800, scale, integer, aspect, &x, &y, &w, &h) == M11_RENDER_OK);
+        CHECK(x == cases[i].x && y == 0 && w == cases[i].canvasWidth && h == sh);
+        CHECK(M11_Render_MapPointToFramebuffer(sw / 2, sh / 2, sw, sh,
+            1280, 800, scale, integer, aspect, &fx, &fy));
+        CHECK(fx == 640 && fy == 400);
+        CHECK(!M11_Render_MapPointToFramebuffer(x - 1, sh / 2, sw, sh,
+            1280, 800, scale, integer, aspect, &fx, &fy));
+    }
+}
+
+static void check_wide_window_limits(void)
+{
+    /* Avoid resizing a real desktop window in the test. */
+    if (M11_Render_Init(640, 400, M11_SCALE_FIT) != M11_RENDER_OK) return;
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && strcmp(driver, "dummy") == 0) {
+        CHECK(M11_Render_SetWindowSize(7680, 2160) == M11_RENDER_OK);
+        CHECK(M11_Render_SetWindowSize(M11_MAX_WINDOW_WIDTH + 1, 2160) == M11_RENDER_ERR_INVALID_ARG);
+        CHECK(M11_Render_SetWindowSize(7680, M11_MAX_WINDOW_HEIGHT + 1) == M11_RENDER_ERR_INVALID_ARG);
+    }
+    M11_Render_Shutdown();
+}
+
 static void check_map_edges(int windowW,
                             int windowH,
                             int scaleMode,
@@ -2012,6 +2051,8 @@ int main(void) {
     check_scaled_letterbox_rejection();
     check_fill_window_mapping();
     check_ultrawide_startup_progress_fit();
+    check_modern_high_resolution_mapping();
+    check_wide_window_limits();
     check_modern_ultrawide_policy();
     check_rgba_canvas_ownership();
     check_modern_active_mapping();
