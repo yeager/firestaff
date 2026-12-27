@@ -20,7 +20,9 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
-    "void main(){if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
+    "void main(){if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+    "color=horizontal_floor_smooth_tint(atlas,p,floor_rect);return;}"
+    "if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
     "gl_FragCoord.y*0.25-2.0);color=vec4(fract(horizontal_map_uv(p,map_pose)),0,1);return;}"
     "if(filtered>=5){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "float v=(filtered==5?horizontal_filtered_tint(atlas,p,floor_rect,1.0):"
@@ -68,6 +70,15 @@ static float sample_linear(const uint8_t *base,int stride,int height,float x,flo
     float a=base[y0*stride+x0]*(1-tx)+base[y0*stride+x1]*tx;
     float b=base[y1*stride+x0]*(1-tx)+base[y1*stride+x1]*tx;
     return a*(1-ty)+b*ty;
+}
+
+static void spline_weights(float f,float w[4])
+{
+    float f2=f*f,f3=f2*f,g=1.0f-f;
+    w[0]=g*g*g/6.0f;
+    w[1]=(3.0f*f3-6.0f*f2+4.0f)/6.0f;
+    w[2]=(-3.0f*f3+3.0f*f2+3.0f*f+1.0f)/6.0f;
+    w[3]=f3/6.0f;
 }
 
 int main(int argc,char **argv)
@@ -309,6 +320,33 @@ int main(int argc,char **argv)
         if (glGetError()!=GL_NO_ERROR || delta>2) {
             fprintf(stderr,"Inset floor filter error: %d\\n",delta);
             goto done;
+        }
+        /* Compare paired bilinear spline taps against a direct 16-tap
+         * convolution, including the inset atlas edges. */
+        glUniform1i(glGetUniformLocation(program,"filtered"),8);
+        glUniform2f(glGetUniformLocation(program,"extent"),128,64);
+        glViewport(0,0,128,64);glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,128,64,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        for (int y=0;y<64;++y) for (int x=0;x<128;++x) {
+            float tx=1.0f+7.0f*(x+0.5f)/128.0f;
+            float ty=1.0f+7.0f*(y+0.5f)/64.0f;
+            int bx=(int)floorf(tx),by=(int)floorf(ty);
+            float wx[4],wy[4],sum=0;
+            spline_weights(tx-bx,wx);spline_weights(ty-by,wy);
+            for (int j=0;j<4;++j) for (int k=0;k<4;++k) {
+                int sx=bx+k-1,sy=by+j-1;
+                if (sx<1) sx=1;
+                if (sx>8) sx=8;
+                if (sy<1) sy=1;
+                if (sy>8) sy=8;
+                sum+=pattern[sy*10+sx]*wx[k]*wy[j];
+            }
+            int want=(int)floorf(sum+0.5f);
+            if (abs((int)result_pixels[(y*128+x)*4]-want)>2) {
+                fprintf(stderr,"Floor spline error at %d,%d\n",x,y);
+                goto done;
+            }
         }
     }
     puts("F31 horizontal tint: source and inset filter comparisons passed");

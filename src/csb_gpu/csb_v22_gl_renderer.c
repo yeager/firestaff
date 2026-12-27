@@ -295,7 +295,6 @@ static const char scene_fragment_source[] =
 #include "csb_v22_normal_filter_glsl.inc"
 #include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
-#include "csb_v22_horizontal_relief_glsl.inc"
 #include "csb_v22_horizontal_map_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
@@ -319,7 +318,6 @@ static const char scene_fragment_source[] =
     "uv=wall_parallax_uv(albedo_atlas,uv,wr,world_pos,normalize(world_normal),"
     "scene_eye,wall_px,wall_py,wall_ux,wall_uy);}"
     "vec4 source=texture(albedo_atlas,uv);\n"
-    "float horizontal_height=0.0;bool horizontal_relief=false;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
      * Reflections retain their ordinary UVs in the mirrored pass. */
@@ -330,12 +328,11 @@ static const char scene_fragment_source[] =
     "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
     "source=world_normal.y<0.0?horizontal_ceiling_tint(albedo_atlas,tint_uv,r):"
-    "horizontal_floor_tint(albedo_atlas,tint_uv,r);"
-    "horizontal_height=dot(source.rgb,vec3(0.2126,0.7152,0.0722));"
-    /* The ceiling raster is stipple, not a height field. Its
-     * independent world-space rock normals provide relief without
-     * turning the projected source stipple into grazing-angle stripes. */
-    "horizontal_relief=world_normal.y>0.0;}}\n"
+    "horizontal_floor_smooth_tint(albedo_atlas,tint_uv,r);"
+    /* F0098 copies perspective-painted floor and ceiling rasters.
+     * Their pixel gradients are not world-space heights. Use the
+     * map-space PBR normals for relief on both horizontal surfaces. */
+    "}}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
     "if(decal_mode!=0){ivec2 sz=textureSize(albedo_atlas,0);"
@@ -417,13 +414,6 @@ static const char scene_fragment_source[] =
     "float footprint=max(length(dpdx),length(dpdy));"
     "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
-    /* Reconstruct the source joints' surface gradient in world space.
-     * The height is a small Modern interpretation of source luminance.
-     * Keep the grain normal and bound steep gradients at pixel edges. */
-    "float hx=dFdx(horizontal_height),hy=dFdy(horizontal_height);"
-    "if(horizontal_relief&&planar_pass==0){"
-    "vec3 relief_n=horizontal_relief_normal(n0,dpdx,dpdy,hx,hy);"
-    "n=normalize(n+relief_n-n0);}\n"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
      * the diffuse/F0 split, not the authored microfacet distribution. */
     "float rough=clamp(detail.a,0.08,1.0);"

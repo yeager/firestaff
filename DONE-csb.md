@@ -14044,3 +14044,13 @@ to 3840x2160 and 3840x1080. Both passed world variation, source HUD
 pixel checks, input mapping and fallback checks. This is an offscreen
 functional test and does not measure sustained frame rate or dedicated
 GPU performance.
+
+## CSB Modern smooth floor tint
+
+F0098 copies a perspective-painted floor raster. Differentiating its
+projected luminance as a height field introduced visible blocks at high
+resolution. The floor tint now uses a cubic B-spline reconstruction and
+both horizontal surfaces obtain relief from the map-space PBR normals.
+F31E/J GPU tests compare the spline against a 16-tap CPU convolution and
+exercise the wide floor renderer. A 1920x1080 source pose was inspected
+locally. The source-painted perspective pattern remains in the tint.

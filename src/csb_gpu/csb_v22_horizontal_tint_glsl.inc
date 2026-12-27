@@ -41,6 +41,24 @@
 "vec4 d=texture(atlas,clamp(vec2(r.x,r.y),rect.xy,rect.zw));"
 "return (a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y)/16.0;}\n"
 
+/* Cubic B-spline reconstruction keeps the first derivative continuous
+ * across source texels when floor luminance drives the surface normal.
+ * Pair four weights per axis into two linear samples. */
+"vec4 horizontal_floor_smooth_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 size=vec2(textureSize(atlas,0)),t=p*size-0.5;"
+"vec2 base=floor(t),f=fract(t),f2=f*f,f3=f2*f;"
+"vec2 w0=pow(1.0-f,vec2(3.0))/6.0;"
+"vec2 w1=(3.0*f3-6.0*f2+4.0)/6.0;"
+"vec2 w2=(-3.0*f3+3.0*f2+3.0*f+1.0)/6.0,w3=f3/6.0;"
+"vec2 wl=w0+w1,wr=w2+w3;"
+"vec2 l=(base-1.0+w1/wl+0.5)/size;"
+"vec2 r=(base+1.0+w3/wr+0.5)/size;"
+"vec4 a=texture(atlas,clamp(vec2(l.x,l.y),rect.xy,rect.zw));"
+"vec4 b=texture(atlas,clamp(vec2(r.x,l.y),rect.xy,rect.zw));"
+"vec4 c=texture(atlas,clamp(vec2(l.x,r.y),rect.xy,rect.zw));"
+"vec4 d=texture(atlas,clamp(vec2(r.x,r.y),rect.xy,rect.zw));"
+"return a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y;}\n"
+
 /* A contiguous 5x5 binomial kernel, evaluated with nine bilinear taps.
  * The old spaced taps could retain the ceiling's alternating stipple.
  * The paired weights [1,4,6,4,1]/16 suppress that source pixel pattern
