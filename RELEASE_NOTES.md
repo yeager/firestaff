@@ -77,6 +77,9 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Keep the Vexirk’s smile grey and show red streaks inside its blue
+  spell arcs in Modern DM1.
+
 - Restore the yellow bands on all six Giant Wasp legs in Modern DM1.
 
 - Show the blue joints of the Giant Scorpion’s pincers in Modern DM1.

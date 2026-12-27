@@ -133,10 +133,15 @@ emerge from inside the robe. Keep the two 42-point eyes first so only
 they change from blue to white during the cast.
 
 The game changes the robe from brown to red and the hands to yellow.
-Bob’s studio view uses the resting palette. The arcs and folds simplify
-the source art, the smile shares the hand finish, and motion between
-poses is inferred. Bob verified 55 closed components in the 2,805-vertex,
-5,398-triangle mesh at rest, strike and both gait extremes.
+The runtime keeps the smile grey like the seven pixels at index 12
+in G627 and G630. Keep the 40 smile vertices at offset 270 and the
+two 30-vertex inner trails at offset 2697. The red streaks (8) in
+G630 follow the first three rings of each inner trail. Their length
+is inferred. Bob’s studio view uses the resting palette and shares
+the hand finish with the smile. The arcs and folds simplify the source
+art, and motion between poses is inferred. Bob verified 55 closed
+components in the 2,805-vertex, 5,398-triangle mesh at rest, strike
+and both gait extremes.
 
 The Modern renderers wrap the same weave used by robe items around
 the Vexirk's hood, sleeves and robe. Resting coordinates keep the

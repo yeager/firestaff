@@ -468,22 +468,31 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 }
 
 /* G627 has blue eyes in the center of the face. The two blue
- * arcs outside the hood and the white eyes appear only on G630. */
+ * arcs with red streaks and the white eyes appear only on G630.
+ * The smile stays grey below the nose in both views. */
 static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
 {
     unsigned eyes=0,arcs[2]={0},red=0;
+    unsigned trails[2]={0},smile=0;
+    int mouthY = strike ? 123 : 110;
     for (int i=0;i<N;i++) {
         if (ids[i]!=6) continue;
         int x=i%W-W/2;
         const float *c=pixels+3*i;
         if (c[0]>0.04f && c[0]>c[1]*9 && c[0]>c[2]*9) red++;
+        if ((x < -45 || x > 45) && i/W < 100 &&
+            c[0]>0.7f && c[1]<0.2f && c[2]<0.2f) trails[x>0]++;
+        if (x>=-8 && x<8 && i/W>=mouthY && i/W<mouthY+5 &&
+            c[2]>0.021f && c[0]>0.012f && c[0]<0.055f && c[2]>0.82f*c[0]) smile++;
         if (i>=N/2 || c[2]<0.7f) continue;
         if (x>=-20 && x<=20 && ((c[0]>0.6f)==strike)) eyes++;
         if ((x< -32 || x>32) && c[0]<0.2f) arcs[x>0]++;
     }
     int ok = strike ? arcs[0]>50 && arcs[1]>50 && red>1000 :
                       arcs[0]==0 && arcs[1]==0 && red<50;
-    if (eyes>=6 && ok) return 1;
+    if (eyes>=6 && ok && smile>=12 &&
+        (strike ? trails[0]>35 && trails[1]>35 : !trails[0] && !trails[1])) return 1;
+    fprintf(stderr, "Vexirk red trails %u/%u grey smile %u\n",trails[0],trails[1],smile);
     fprintf(stderr, "Vexirk strike=%d eyes=%u arcs=%u,%u red=%u\n",
             strike, eyes, arcs[0], arcs[1], red);
     return 0;

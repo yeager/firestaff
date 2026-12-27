@@ -398,12 +398,25 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 14 &&
-        !p->sourceItemMesh && point->material == 3 && index < 84 &&
-        p->creatureAttack >= 0.5f) {
-        /* Only the two 42-point eyes flash white. The arcs stay blue. */
-        for (int c = 0; c < 3; c++) {
-            mat.baseColor[c] = 1.0f;
-            mat.emissive[c] = 0.74f;
+        !p->sourceItemMesh) {
+        int cast = p->creatureAttack >= 0.5f;
+        if (index >= 270 && index < 310) {
+            /* The seven grey smile pixels (12) in G627 and G630
+             * keep their color when the nose and hands turn yellow. */
+            for (int c = 0; c < 3; c++) mat.baseColor[c] = 0.18f;
+        } else if (cast && index < 84) {
+            /* Only the two 42-point eyes flash white. */
+            for (int c = 0; c < 3; c++) {
+                mat.baseColor[c] = 1.0f;
+                mat.emissive[c] = 0.74f;
+            }
+        } else if (cast && index >= 2697 && index < 2757 &&
+                   (index-2697)%30 < 18) {
+            /* Red (8) inside the two blue G630 arcs. Follow the
+             * first three six-point rings of each inner trail. */
+            mat.baseColor[0] = mat.emissive[0] = 1.0f;
+            mat.baseColor[1] = mat.emissive[1] = 0.012f;
+            mat.baseColor[2] = mat.emissive[2] = 0.008f;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&

@@ -205,6 +205,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Vexirk smile and spell arcs
+
+The smile stays grey as the Vexirk casts. Red streaks appear inside
+the two blue arcs. CPU and OpenGL retained the original ownership masks
+in two map 8 profile and rear views and a controlled front and cast
+comparison at (23,26) facing north.
+
 ## Modern Giant Wasp leg markings
 
 Both Modern renderers follow the yellow bands on the three pairs of
