@@ -15,9 +15,16 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform sampler2D atlas;uniform vec2 extent;"
-    "uniform int flipped,filtered;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
+    "uniform int flipped,filtered,relief_test;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
-    "void main(){int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
+#include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
+    "void main(){if(relief_test!=0){"
+    "vec3 p=vec3(gl_FragCoord.x*0.01*(flipped!=0?-1.0:1.0),0,gl_FragCoord.y*0.01);"
+    "vec3 n=vec3(0,relief_test==2?-1.0:1.0,0);"
+    "float h=relief_test==3?40.0*p.x+30.0*p.z:2.0*p.x+3.0*p.z;"
+    "vec3 r=horizontal_relief_normal(n,dFdx(p),dFdy(p),dFdx(h),dFdy(h));"
+    "color=vec4(r*0.5+0.5,1);return;}"
+    "int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
     "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
     "vec4 r=c!=0?ceiling_rect:floor_rect;"
     "float v=(filtered==2?source_linear_tint(atlas,p,r):"
@@ -104,6 +111,31 @@ int main(int argc,char **argv)
         for (int dir=0;dir<4;++dir)
             if (csb_v22_source_horizontal_flip(x,y,dir) != ((x+y+dir)&1))
                 goto done;
+    /* A known world-space height field must produce the same normal under
+     * mirrored screen coordinates, on both horizontal faces. Steep slopes
+     * are bounded before normalization. */
+    for (int mode=1;mode<=3;++mode) for (int flip=0;flip<2;++flip) {
+        float gx=mode==3 ? 0.28f : 0.05f;
+        float gz=mode==3 ? 0.21f : 0.075f;
+        float inv=1.0f/sqrtf(1.0f+gx*gx+gz*gz);
+        float expected[3]={-gx*inv,(mode==2?-1.0f:1.0f)*inv,-gz*inv};
+        glUniform1i(glGetUniformLocation(program,"relief_test"),mode);
+        glUniform1i(glGetUniformLocation(program,"flipped"),flip);
+        glBindTexture(GL_TEXTURE_2D,target);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,16,16,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+        glViewport(0,0,16,16);glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        for (int p=0;p<16*16;++p) for (int c=0;c<3;++c) {
+            int want=(int)floorf((expected[c]*0.5f+0.5f)*255.0f+0.5f);
+            if (abs((int)result_pixels[p*4+c]-want)>1) {
+                fprintf(stderr,"relief mode %d flip %d channel %d: %u != %d\\n",
+                        mode,flip,c,result_pixels[p*4+c],want);
+                goto done;
+            }
+        }
+    }
+    glUniform1i(glGetUniformLocation(program,"relief_test"),0);
     for (int filtered=0;filtered<3;++filtered)
     for (int flipped=0;flipped<2;++flipped)
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i) {

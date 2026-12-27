@@ -141,6 +141,7 @@ typedef struct CSB_V22_GLViewportState {
     int floor_width[CSB_V22_GL_MAX_FLOOR_DECALS];
     int floor_height[CSB_V22_GL_MAX_FLOOR_DECALS];
     CSB_V22_WallOrnamentWorld wall_world[CSB_V22_GL_MAX_WALL_DECALS];
+    CSB_V22_WallClippedOrnament wall_clips[CSB_V22_GL_MAX_WALL_DECALS];
     uint8_t *wall_rgba[CSB_V22_GL_MAX_WALL_DECALS];
     int wall_graphic[CSB_V22_GL_MAX_WALL_DECALS];
     int wall_width[CSB_V22_GL_MAX_WALL_DECALS];
@@ -4417,7 +4418,10 @@ static int prepare_wide_wall_decals(
             if (!csb_v22_wall_ornament_world_build(profile->fmtowns_layout696_bytes,
                     profile->fmtowns_layout696_size, f31_wall_coordinate_sets[global],
                     cell, face, width, height, 0, &state->wall_world[count]) ||
-                state->wall_world[count].source_slot != slot) return -1;
+                state->wall_world[count].source_slot != slot ||
+                !csb_v22_wall_ornament_clip(&state->wall_world[count], cell, face,
+                    &state->wall_clips[count])) return -1;
+            if (!state->wall_clips[count].count) continue;
             draws[count].world = &state->wall_world[count];
             draws[count].rgba = state->wall_rgba[count];
             draws[count].rgba_size = (size_t)width * height * 4u;
@@ -4495,14 +4499,14 @@ static int draw_wide_contents_internal(
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
         if (texture) {
-            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_decals(
+            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
                 &state->renderer, &scene->packet, draws, count, decals,
-                decal_count, wall_decals, wall_count, view_projection);
+                decal_count, wall_decals, state->wall_clips, wall_count, view_projection);
             if (!result) return 0;
             *texture = result;
-        } else if (!csb_v22_gl_renderer_draw_wide_with_decals(&state->renderer,
+        } else if (!csb_v22_gl_renderer_draw_wide_with_clipped_decals(&state->renderer,
                 &scene->packet, draws, count, decals, decal_count,
-                wall_decals, wall_count, view_projection,
+                wall_decals, state->wall_clips, wall_count, view_projection,
                 output_rgba, output_size, output_stride)) return 0;
         *out_quads = scene->packet.vertex_count / 6;
     }

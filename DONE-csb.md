@@ -13470,3 +13470,18 @@ F31E/J offscreen GL tests each found 1,866 changed pixels in a controlled
 scene. CPU and shared-texture composition matched byte for byte. The combined
 pass differs from either decal alone. Natural scent progression and live
 panoramic presentation remain unverified.
+
+## CSB Modern horizontal relief and wall edges
+
+Projected wall ornaments now clip to the physical wall face before GPU
+submission. The clipped polygon retains homogeneous UVs and uses a triangle
+fan. Floor and ceiling shading additionally derive a bounded world-space
+normal gradient from the filtered source luminance, on top of the existing
+PBR grain. This relief is a Modern interpretation of the source artwork.
+
+Eight focused wall clipping and GPU tests passed, including original F31E/J
+viewport scenes. The synthetic GPU test checks an eight-vertex polygon,
+exterior exclusion and CPU/shared equality. Five horizontal tint and wall
+decal tests passed, including analytic normal gradients, mirrored screen
+coordinates, both horizontal faces and slope limiting. These tests do not
+establish natural inscription visibility or full live scene parity.

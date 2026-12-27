@@ -4460,8 +4460,8 @@ texture sampling, depth bias and wall occlusion. Verify natural scenes.
 
 ## CSB wide wall ornament drawing
 
-Connect projected wall decals with wall clipping and depth bias. Verify
-source mirroring and special wall overlays in natural scenes.
+Verify clipped wall decals and source mirroring in natural scenes.
+Connect special wall overlays and inscription plaques.
 
 ## CSB floor decal viewport hookup
 

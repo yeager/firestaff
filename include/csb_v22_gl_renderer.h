@@ -7,6 +7,7 @@
 #include "csb_v22_source_environment.h"
 #include "csb_v22_floor_ornament_world.h"
 #include "csb_v22_wall_ornament_world.h"
+#include "csb_v22_wall_ornament_clip.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -295,6 +296,22 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
     const CSB_V22_GLFloorDecal *floors, int floor_count,
     const CSB_V22_GLWallDecal *walls, int wall_count,
     const float projection[16]);
+
+/* Optional face-clipped wall polygons, one per wall decal in the same order.
+ * The original decal APIs retain their uncut quad behavior. The caller owns
+ * the polygons for the duration of the draw. */
+int csb_v22_gl_renderer_draw_wide_with_clipped_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const float projection[16], uint8_t *rgba, size_t size, int stride);
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const float projection[16]);
 
 /* Draw the same wide scene directly into the renderer's display texture.
  * The renderer must have been created at the full drawable extent and

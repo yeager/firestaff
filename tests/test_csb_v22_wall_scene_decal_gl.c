@@ -66,6 +66,55 @@ static int shared_matches(CSB_V22_GLRenderer *r,const float p[16],
     return glGetError()==GL_NO_ERROR && !memcmp(before,after,sizeof(before));
 }
 
+static int clipped_synthetic(CSB_V22_GLRenderer *r)
+{
+    float p[16]={0}; p[0]=p[5]=p[10]=p[15]=1;
+    CSB_V22_WideCell cell={1,0,0,0,0};
+    CSB_V22_WallOrnamentWorld world={0};
+    CSB_V22_WallClippedOrnament clip,invalid;
+    const float xy[4][2]={{0,1.25f},{.75f,.5f},{0,-.25f},{-.75f,.5f}};
+    world.normal[2]=1;
+    for (int i=0;i<4;++i) {
+        world.position[i][0]=xy[i][0]; world.position[i][1]=xy[i][1];
+        world.position[i][2]=-.5f; world.q[i]=1;
+        world.uv[i][0]=(xy[i][0]+.75f)/1.5f;
+        world.uv[i][1]=(1.25f-xy[i][1])/1.5f;
+    }
+    for (int i=0;i<8*8;++i) {
+        image[4*i]=220; image[4*i+1]=60; image[4*i+2]=20; image[4*i+3]=255;
+    }
+    CSB_V22_GLWallDecal d={&world,image,8*8*4,8,8};
+    if (!csb_v22_wall_ornament_clip(&world,&cell,CSB_V22_WALL_ORNAMENT_FRONT,&clip) ||
+        clip.count!=8) return 0;
+    memset(&packet,0,sizeof(packet)); quad(-1,1,-1,1,.5f);
+    if (!draw(r,p,NULL,0,before) ||
+        !csb_v22_gl_renderer_draw_wide_with_clipped_decals(r,&packet,NULL,0,
+            NULL,0,&d,&clip,1,p,after,sizeof(after),W*4)) return 0;
+    unsigned texture=csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
+        r,&packet,NULL,0,NULL,0,&d,&clip,1,p);
+    if (!texture) return 0;
+    GLint previous;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D,&previous);
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,blocked);
+    glBindTexture(GL_TEXTURE_2D,(GLuint)previous);
+    if (glGetError()!=GL_NO_ERROR || memcmp(after,blocked,sizeof(after))) return 0;
+    int interior=0, exterior=0;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        float wx=2*(x+.5f)/W-1, wy=1-2*(y+.5f)/H;
+        int changed=memcmp(before+4*(y*W+x),after+4*(y*W+x),3)!=0;
+        if (fabsf(wx)>.55f || wy<-.05f || wy>1.05f) exterior+=changed;
+        if (fabsf(wx)<.45f && wy>.05f && wy<.95f) interior+=changed;
+    }
+    invalid=clip; invalid.count=9;
+    if (csb_v22_gl_renderer_draw_wide_with_clipped_decals(r,&packet,NULL,0,
+            NULL,0,&d,&invalid,1,p,blocked,sizeof(blocked),W*4) ||
+        csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
+            r,&packet,NULL,0,NULL,0,&d,&invalid,1,p)) return 0;
+    printf("Clipped wall fan interior=%d exterior=%d CPU/shared=exact\n",interior,exterior);
+    return interior>1000 && exterior==0;
+}
+
 static int synthetic(CSB_V22_GLRenderer *r)
 {
     float p[16]={0}; p[0]=p[5]=p[10]=p[15]=1;
@@ -213,7 +262,8 @@ int main(int argc,char **argv)
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; goto done; }
     if (!csb_v22_gl_renderer_create(&renderer,W,H,albedo,sizeof(albedo),
             detail,sizeof(detail),environment,CSB_V22_ENV_FLOATS) ||
-        !csb_v22_gl_renderer_set_bloom(&renderer,0) || !synthetic(&renderer)) goto done;
+        !csb_v22_gl_renderer_set_bloom(&renderer,0) || !synthetic(&renderer) ||
+        !clipped_synthetic(&renderer)) goto done;
     result=argc==2 && !strcmp(argv[1],"--local")?0:
            argc==3?original(&renderer,argv[1],argv[2]):1;
 done:

@@ -286,12 +286,14 @@ static const char scene_fragment_source[] =
     "return (albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl;}\n"
 #include "csb_v22_normal_filter_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
+#include "csb_v22_horizontal_relief_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
     "vec2 uv=decal_mode!=0?decal_uvq.xy/max(decal_uvq.z,1e-8):vertex_uv;"
     "vec4 source=texture(albedo_atlas,uv);\n"
+    "float horizontal_height=0.0;bool horizontal_relief=false;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
      * Reflections retain their ordinary UVs in the mirrored pass. */
@@ -301,7 +303,9 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,r.zw+0.000001))){"
     "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
-    "source=horizontal_filtered_tint(albedo_atlas,tint_uv,r,world_normal.y<0.0?2.0:1.0);}}\n"
+    "source=horizontal_filtered_tint(albedo_atlas,tint_uv,r,world_normal.y<0.0?2.0:1.0);"
+    "horizontal_height=dot(source.rgb,vec3(0.2126,0.7152,0.0722));"
+    "horizontal_relief=true;}}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
     "if(decal_mode!=0){ivec2 sz=textureSize(albedo_atlas,0);"
@@ -377,6 +381,13 @@ static const char scene_fragment_source[] =
     "bitangent*=dot(bitangent,bitangent_ref)<0.0?-1.0:1.0;"
     "vec3 map_n=normalize(detail.rgb*2.0-1.0);"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
+    /* Reconstruct the source joints' surface gradient in world space.
+     * The height is a small Modern interpretation of source luminance.
+     * Keep the grain normal and bound steep gradients at pixel edges. */
+    "float hx=dFdx(horizontal_height),hy=dFdy(horizontal_height);"
+    "if(horizontal_relief&&planar_pass==0){"
+    "vec3 relief_n=horizontal_relief_normal(n0,dpdx,dpdy,hx,hy);"
+    "n=normalize(n+relief_n-n0);}\n"
     "float rough=clamp(mix(detail.a,0.32,metal),0.08,1.0);"
     "rough=filtered_roughness(rough,normal_length);\n"
     "if(planar_pass!=0 && world_pos.y<=planar_height+0.001) discard;"
@@ -1869,6 +1880,7 @@ static int draw_internal(
     const CSB_V22_GLActorDraw *actors, int actor_count,
     const CSB_V22_GLFloorDecal *decals, int decal_count,
     const CSB_V22_GLWallDecal *wall_decals, int wall_decal_count,
+    const CSB_V22_WallClippedOrnament *wall_clips,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
@@ -1948,6 +1960,22 @@ static int draw_internal(
         if (!decal->world || !decal->rgba ||
             !csb_v22_actor_texture_size_valid(decal->width, decal->height) ||
             decal->rgba_size < (size_t)decal->width * decal->height * 4u) return 0;
+        if (wall_clips) {
+            const CSB_V22_WallClippedOrnament *clip = &wall_clips[d];
+            if (clip->count < 3 || clip->count > CSB_V22_WALL_CLIP_MAX_VERTICES) return 0;
+            for (int c = 0; c < 3; ++c)
+                if (!isfinite(clip->normal[c]) ||
+                    fabsf(clip->normal[c] - decal->world->normal[c]) > 0.00001f) return 0;
+            for (int v = 0; v < clip->count; ++v) {
+                const CSB_V22_WallClipVertex *vertex = &clip->vertex[v];
+                if (!isfinite(vertex->q) || vertex->q <= 0.000001f) return 0;
+                for (int c = 0; c < 3; ++c)
+                    if (!isfinite(vertex->position[c])) return 0;
+                for (int c = 0; c < 2; ++c)
+                    if (!isfinite(vertex->uv[c]) || vertex->uv[c] < -0.00001f ||
+                        vertex->uv[c] > 1.00001f) return 0;
+            }
+        }
         float norm = 0.0f;
         for (int c = 0; c < 3; ++c) {
             float n = decal->world->normal[c];
@@ -2142,6 +2170,11 @@ static int draw_internal(
         }
         signature = hash_bytes(signature, &wall_decal_count, sizeof(wall_decal_count));
         for (int d = 0; d < wall_decal_count; ++d) {
+            if (wall_clips) {
+                signature = hash_bytes(signature, &wall_clips[d].count, sizeof(wall_clips[d].count));
+                signature = hash_bytes(signature, wall_clips[d].vertex,
+                    (size_t)wall_clips[d].count * sizeof(wall_clips[d].vertex[0]));
+            }
             signature = hash_bytes(signature, wall_decals[d].world, sizeof(*wall_decals[d].world));
             signature = hash_bytes(signature, &wall_decals[d].width, sizeof(wall_decals[d].width));
             signature = hash_bytes(signature, &wall_decals[d].height, sizeof(wall_decals[d].height));
@@ -2489,7 +2522,9 @@ static int draw_internal(
             static const float floor_normal[3] = {0, 1, 0};
             CSB_V22_GLActorDraw image = {0};
             GLuint detail, texture;
-            float vertices[6 * CSB_V22_DRAW_VERTEX_FLOATS];
+            float vertices[(CSB_V22_WALL_CLIP_MAX_VERTICES - 2) * 3 * CSB_V22_DRAW_VERTEX_FLOATS];
+            int vertex_count = 6;
+            const CSB_V22_WallClippedOrnament *clip = NULL;
             if (d < decal_count) {
                 const CSB_V22_GLFloorDecal *decal = &decals[d];
                 position = decal->world->position; uv = decal->world->uv;
@@ -2500,6 +2535,10 @@ static int draw_internal(
                 const CSB_V22_GLWallDecal *decal = &wall_decals[d - decal_count];
                 position = decal->world->position; uv = decal->world->uv;
                 q = decal->world->q; normal = decal->world->normal;
+                if (wall_clips) {
+                    clip = &wall_clips[d - decal_count];
+                    vertex_count = (clip->count - 2) * 3;
+                }
                 image.rgba = decal->rgba; image.rgba_size = decal->rgba_size;
                 image.width = decal->width; image.height = decal->height;
             }
@@ -2511,16 +2550,28 @@ static int draw_internal(
             if (!texture) { decal_failed = 1; break; }
             glBindTexture(GL_TEXTURE_2D, texture);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, detail);
-            for (int v = 0; v < 6; ++v) {
-                int k = corners[v];
+            for (int v = 0; v < vertex_count; ++v) {
                 float *out = vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
-                memcpy(out, position[k], 3 * sizeof(float));
-                out[3] = uv[k][0] * q[k]; out[4] = uv[k][1] * q[k];
-                out[5] = q[k]; out[6] = out[7] = 0;
+                if (clip) {
+                    /* Match the original quad submission winding. */
+                    int k = v % 3 == 0 ? 0 : v / 3 + 3 - v % 3;
+                    const CSB_V22_WallClipVertex *vertex = &clip->vertex[k];
+                    memcpy(out, vertex->position, 3 * sizeof(float));
+                    out[3] = vertex->uv[0] * vertex->q;
+                    out[4] = vertex->uv[1] * vertex->q;
+                    out[5] = vertex->q;
+                } else {
+                    int k = corners[v];
+                    memcpy(out, position[k], 3 * sizeof(float));
+                    out[3] = uv[k][0] * q[k]; out[4] = uv[k][1] * q[k];
+                    out[5] = q[k];
+                }
+                out[6] = out[7] = 0;
             }
             glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
-            glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
-            glDrawArrays(GL_TRIANGLES, 0, 6);
+            glBufferData(GL_ARRAY_BUFFER, (size_t)vertex_count * CSB_V22_DRAW_VERTEX_FLOATS *
+                         sizeof(float), vertices, GL_DYNAMIC_DRAW);
+            glDrawArrays(GL_TRIANGLES, 0, vertex_count);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
         glPolygonOffset(host_offset_factor, host_offset_units);
@@ -2809,7 +2860,7 @@ static int draw_source(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_DRAW_MAX_VERTICES, CSB_V22_DRAW_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0,
+    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0, NULL,
                          projection, rgba, size, stride);
 }
 
@@ -2823,7 +2874,7 @@ int csb_v22_gl_renderer_draw_wide_with_actors(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0,
+    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0, NULL, 0, NULL,
                          projection, rgba, size, stride);
 }
 
@@ -2838,7 +2889,7 @@ int csb_v22_gl_renderer_draw_wide_with_floor_decals(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count, decals, decal_count, NULL, 0,
+    return draw_internal(renderer, &submission, actors, actor_count, decals, decal_count, NULL, 0, NULL,
                          projection, rgba, size, stride);
 }
 
@@ -2855,7 +2906,41 @@ int csb_v22_gl_renderer_draw_wide_with_decals(
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
     return draw_internal(renderer, &submission, actors, actor_count,
-        floors, floor_count, walls, wall_count, projection, rgba, size, stride);
+        floors, floor_count, walls, wall_count, NULL, projection, rgba, size, stride);
+}
+
+int csb_v22_gl_renderer_draw_wide_with_clipped_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const float projection[16], uint8_t *rgba, size_t size, int stride)
+{
+    if (!packet || (wall_count && !clips)) return 0;
+    CSB_V22_Submission submission = {
+        packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
+        CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
+    };
+    return draw_internal(renderer, &submission, actors, actor_count,
+        floors, floor_count, walls, wall_count, clips, projection, rgba, size, stride);
+}
+
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const float projection[16])
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    int previous_shared, drawn;
+    if (!state || !packet) return 0;
+    previous_shared = state->shared_output; state->shared_output = 1;
+    drawn = csb_v22_gl_renderer_draw_wide_with_clipped_decals(renderer, packet,
+        actors, actor_count, floors, floor_count, walls, clips, wall_count,
+        projection, NULL, 0, 0);
+    state->shared_output = previous_shared;
+    return drawn ? state->display_color : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
