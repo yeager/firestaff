@@ -1,3 +1,12 @@
+## CSB PC-9801 NEC16 graphics initialization audit
+
+The original NEC16 driver has a source-matched graphics initialization
+sequence at decoded module offset 0x2e83. A bounded static walk reaches
+it via a relocated far call. Five ordinary instructions passed 80
+pcrecomp/Unicorn vector pairs, and three diagnostic tests passed.
+BIOS behavior, driver vector installation and frame output remain unverified.
+See the [audit guide](docs/csb/PC9801_ENTRY_AUDIT.md).
+
 ## CSB F31J utility text controls
 
 The utility dialog renderer now treats ESC and | as zero-width controls

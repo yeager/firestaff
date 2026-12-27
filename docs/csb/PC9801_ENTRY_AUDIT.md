@@ -95,3 +95,38 @@ in-memory LZ91 reader. It writes no decoded media. A PC-98 emulator trace
 through driver initialization, interrupt installation and video writes,
 followed by a matched Firestaff frame, remains necessary. The current CSB
 runtime does not admit PC-98 as a supported architecture.
+
+## NEC16 video initialization
+
+The HDM also contains a separate `NEC16` driver. ReDMCSB
+`COMPILE.H` lines 534–537 identify it as `C21_NEC16`. Its packed SHA-256
+is `05ad75081685844bd8628972ccae74a5fdce09078b4a90749fa7cd4e00c87a8b`.
+Its decoded module is 13,698 bytes, SHA-256
+`c6c1059b26860218e0e77b0f747bcfb851cc6da547f212a094462742888e309a`.
+The local pcrecomp unpacker independently reconstructed 70 relocations.
+
+```sh
+python3 tools/audit_csb_pc9801_video_init.py --driver /path/to/NEC16
+```
+
+With Capstone, the diagnostic finds the source-defined sequence at module
+offset 0x2e83. Its bounded direct-transfer walk reaches the sequence from
+the driver entry, including a far call from 0000:00e7 to 0031:2b41.
+The relative segment values assume the load base is zero. Calls and interrupts
+are assumed to return, conditional branches are explored both ways, and
+indirect transfers are not resolved. This is a candidate path, not execution.
+
+The sequence matches ReDMCSB `NEC816.C` lines 2972–2981. It requests
+graphics display through INT 18h with AH=40h, graphics mode with AH=42h
+and CH=C0h, hides the cursor with AH=12h, then writes 1 to port 6Ah to
+enable 16-color mode. The same source installs the video driver vector at
+interrupt FFh at line 3016, and `NECIO.C` retrieves it at line 3590.
+The vector installation and subsequent game calls still need an emulator
+trace. The static path does not prove that the BIOS accepted the requests.
+
+Five unrelocated instructions in this sequence at offsets 0x2e83, 0x2e87,
+0x2e89, 0x2e8d and 0x2e91 passed 80 isolated pcrecomp/Unicorn vector
+pairs using the temporary harness corrections described above. The
+interrupts and port write were excluded from those differential tests.
+Three synthetic diagnostic tests passed. No PC-98 framebuffer or matched
+Firestaff frame was captured.
