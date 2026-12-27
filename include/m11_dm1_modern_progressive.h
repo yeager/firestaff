@@ -27,6 +27,9 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,
     uint64_t *creatureMask,uint64_t *itemMask,int *panelBound);
 
+/* Discard display history when another presenter takes over. */
+void M11_Dm1ModernProgressiveResetTemporal(void);
+
 /* The host may lower only the present-only GPU scene. The canvas and
  * its HUD, source pixels and panel overlay always use canvasScale. */
 int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,

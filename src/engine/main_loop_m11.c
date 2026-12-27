@@ -4880,13 +4880,14 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     }
     resolution=(Dm1ModernDynamicScale){0};
     if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
+        M11_Dm1ModernProgressiveResetTemporal();
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
     }
     {
         static uint8_t progressiveRgba[1280u * 800u * 4u];
-        if (M11_Dm1ModernProgressiveCompose(gameView, presented_frame,
-                progressiveRgba, sizeof(progressiveRgba))) {
+        if (M11_Dm1ModernProgressiveComposeForDisplay(gameView, presented_frame,
+                progressiveRgba, sizeof(progressiveRgba), 4, 4)) {
             int filter = M11_Render_GetScaleFilter();
             M11_Render_SetV2PresentationActive(0);
             M11_Render_SetModernPresentationActive(1);

@@ -380,7 +380,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     const struct DungeonMapDesc_Compat *map,
     const struct DungeonMapTiles_Compat *tiles,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,uint8_t *ornaments,ProgressiveFloorSensor *floorSensor)
+    uint8_t *writers,uint8_t *bound,uint8_t *ornaments,ProgressiveFloorSensor *floorSensor,
+    uint64_t *poseKeys)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
     static uint8_t masks[M11_DM1_CREATURE_DRAW_MAX][SOURCE_W*SOURCE_H*4];
@@ -529,7 +530,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         primitive.sourceVisibility=(Dm1ModernTexture){
             masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
+        int primitiveIndex=scene->primitiveCount;
         if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
+        /* Group identity and member slot survive changes in draw order. */
+        poseKeys[primitiveIndex]=((uint64_t)draw.groupThing<<16) |
+            ((uint64_t)(unsigned)draw.creatureType<<8) | (unsigned)draw.creatureOrdinal;
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;
     }
@@ -891,12 +896,91 @@ static int progressive_cpu_frame(Dm1ModernFrame *frame,float **storage,
     return 1;
 }
 
+/* Only the display path advances temporal state. Diagnostic composition is
+ * deterministic and must never inherit the display renderer's history. */
+typedef struct ProgressiveTemporal {
+    int valid,map,x,z,direction,width,height,taa;
+    const void *dungeon;
+    uint32_t frame;
+    float jitterX,jitterY;
+    uint64_t ownership;
+    unsigned count;
+    struct { uint64_t key; Dm1ModernPrimitive pose; } poses[M11_DM1_CREATURE_DRAW_MAX];
+} ProgressiveTemporal;
+
+static ProgressiveTemporal progressiveTemporal;
+
+void M11_Dm1ModernProgressiveResetTemporal(void)
+{
+    memset(&progressiveTemporal,0,sizeof(progressiveTemporal));
+}
+
+static int progressive_temporal_prepare(const M11_GameViewState *view,
+    Dm1ModernCamera *camera,Dm1ModernScene *scene,const uint64_t *keys,
+    int width,int height,uint64_t ownership,int taa)
+{
+    ProgressiveTemporal *t=&progressiveTemporal;
+    int cut=!t->valid || t->dungeon!=view->world.dungeon ||
+        t->map!=view->world.party.mapIndex || t->x!=view->world.party.mapX ||
+        t->z!=view->world.party.mapY || t->direction!=(view->world.party.direction&3) ||
+        t->width!=width || t->height!=height || t->taa!=taa;
+    if(cut){
+        t->frame=0;
+        camera->jitterX=camera->jitterY=0.0f;
+    }else{
+        camera->jitterX=t->jitterX;
+        camera->jitterY=t->jitterY;
+    }
+    if(taa)dm1_modern_camera_advance_jitter(camera,t->frame);
+    else camera->jitterX=camera->jitterY=0.0f;
+    if(cut){
+        camera->previousJitterX=camera->jitterX;
+        camera->previousJitterY=camera->jitterY;
+    }else{
+        for(int i=0;i<scene->primitiveCount;i++){
+            Dm1ModernPrimitive *p=&scene->primitives[i];
+            if(!keys[i] || !p->sourceCreatureMesh)continue;
+            for(unsigned j=0;j<t->count;j++){
+                const Dm1ModernPrimitive *old=&t->poses[j].pose;
+                if(t->poses[j].key!=keys[i] ||
+                   old->sourceCreatureFacing!=p->sourceCreatureFacing)continue;
+                p->hasPreviousCreaturePose=1;
+                p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;
+                p->previousCreatureFacing=old->sourceCreatureFacing;
+                p->previousCreaturePhase=old->creaturePhase;
+                p->previousCreatureAttack=old->creatureAttack;
+                p->previousCreatureWidth=old->width;p->previousCreatureHeight=old->height;
+                break;
+            }
+        }
+    }
+    /* A changed owner page cannot safely reuse the old pixel history. */
+    return cut || t->ownership!=ownership;
+}
+
+static void progressive_temporal_commit(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,const Dm1ModernScene *scene,const uint64_t *keys,
+    int width,int height,uint64_t ownership,int taa)
+{
+    ProgressiveTemporal *t=&progressiveTemporal;
+    t->taa=taa;t->valid=1;t->dungeon=view->world.dungeon;t->map=view->world.party.mapIndex;
+    t->x=view->world.party.mapX;t->z=view->world.party.mapY;
+    t->direction=view->world.party.direction&3;t->width=width;t->height=height;
+    t->ownership=ownership;t->jitterX=camera->jitterX;t->jitterY=camera->jitterY;
+    ++t->frame;t->count=0;
+    for(int i=0;i<scene->primitiveCount && t->count<M11_DM1_CREATURE_DRAW_MAX;i++){
+        if(!keys[i] || !scene->primitives[i].sourceCreatureMesh)continue;
+        t->poses[t->count].key=keys[i];
+        t->poses[t->count++].pose=scene->primitives[i];
+    }
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
 static int progressive_compose(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,int sceneScale,uint64_t *drawMask,
-    uint64_t *itemMask,int *panelBound)
+    uint64_t *itemMask,int *panelBound,int live)
 {
     if(scale!=4 && scale!=6 && scale!=8 && scale!=10 && scale!=12)return 0;
     if(sceneScale!=scale && (sceneScale<6 || sceneScale>scale || sceneScale%2 ||
@@ -931,6 +1015,7 @@ static int progressive_compose(const M11_GameViewState *view,
     static Dm1ModernScene scene;
     Dm1ModernFrame frame={W,H,NULL,NULL,NULL,NULL,NULL};
     if(view->inventoryPanelActive){
+        if(live)M11_Dm1ModernProgressiveResetTemporal();
         const size_t iconPixels=448u*272u;
         if(!dm1_modern_scene_requested(view->presentationMode,
                getenv("FIRESTAFF_DM1_MODERN_3D")) ||
@@ -945,6 +1030,14 @@ static int progressive_compose(const M11_GameViewState *view,
         return progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
     }
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
+    const char *blur=getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+    if(live && blur){
+        char *end=NULL;
+        float value=strtof(blur,&end);
+        if(end!=blur && *end=='\0' && isfinite(value) && value>=0.0f && value<=1.0f)
+            fx.motionBlurStrength=value;
+    }
+    uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
     static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
     static Dm1ModernEnvironment atrium;
     static Dm1ModernSpecularEnvironment specular;
@@ -1039,7 +1132,7 @@ static int progressive_compose(const M11_GameViewState *view,
     /* Reuse the EPX workspace until the mesh visibility masks are ready. */
     uint8_t *ornaments=sourceEpx;
     int creatures=progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
-        indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor);
+        indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor,poseKeys);
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
     if(progressive_source_scope(view,dungeon,map,tiles,NULL))
@@ -1082,6 +1175,19 @@ static int progressive_compose(const M11_GameViewState *view,
             mask[i*4u+3u]=admitted?255u:0u;
         }
     }
+    uint64_t ownership=UINT64_C(1469598103934665603);
+    int taa=0,temporalCut=1;
+    if(live){
+        const char *setting=getenv("FIRESTAFF_DM1_MODERN_TAA");
+        taa=setting?strcmp(setting,"1")==0:
+            dm1_modern_source_feature_requested(view->presentationMode,NULL,
+                getenv("FIRESTAFF_DM1_MODERN_3D"));
+        ownership=lateral_hash(ownership,scene.sourceSurfaceOwner,SOURCE_W*SOURCE_H);
+        temporalCut=progressive_temporal_prepare(view,&camera,&scene,poseKeys,
+            SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);
+        fx.motionJitterX=camera.jitterX-camera.previousJitterX;
+        fx.motionJitterY=camera.jitterY-camera.previousJitterY;
+    }
     {
         uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,pixels,4u);
         if(!nextViewport)return 0;
@@ -1104,12 +1210,30 @@ static int progressive_compose(const M11_GameViewState *view,
         }
         if(rendered)
             gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,SOURCE_W*sceneScale*4,
-                                                    1.0f,&fx,0.0f,1);
+                                                    1.0f,&fx,taa?0.85f:0.0f,temporalCut);
+        if(live){
+            if(gpuPresented)
+                progressive_temporal_commit(view,&camera,&scene,poseKeys,
+                    SOURCE_W*sceneScale,SOURCE_H*sceneScale,ownership,taa);
+            else M11_Dm1ModernProgressiveResetTemporal();
+        }
     }
     /* Large frames require the GPU. Retry at the established scale if the
      * GPU cannot allocate or present the requested target. */
+    if(live && !gpuPresented)M11_Dm1ModernProgressiveResetTemporal();
     if(scale>4 && !gpuPresented)return 0;
     if(!gpuPresented){
+        if(live){
+            /* The CPU fallback has no temporal history or jitter resolve. */
+            camera.jitterX=camera.jitterY=0.0f;
+            camera.previousJitterX=camera.previousJitterY=0.0f;
+            fx.motionJitterX=fx.motionJitterY=0.0f;
+            for(int i=0;i<scene.primitiveCount;i++){
+                Dm1ModernPrimitive *p=&scene.primitives[i];
+                p->hasPreviousCreaturePose=0;
+                p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+            }
+        }
         uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
         if(!nextIds)return 0;
         ids=nextIds;frame.materialId=ids;
@@ -1150,7 +1274,12 @@ static int progressive_compose(const M11_GameViewState *view,
                 if(gpuPresented)memset(frame.hdrRgb+at*3u,0,count*3u*sizeof(float));
             }
         }
-        if(doorSliceCount && dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,doorSliceCount,&frame)){
+        /* Panel texels are composited on the fixed source grid. They are
+         * outside the temporal resolve and must use the unjittered camera. */
+        Dm1ModernCamera panelCamera=camera;
+        panelCamera.jitterX=panelCamera.jitterY=0.0f;
+        panelCamera.previousJitterX=panelCamera.previousJitterY=0.0f;
+        if(doorSliceCount && dm1_modern_scene_overlay_panel_preview(&scene,&panelCamera,doorSlices,doorSliceCount,&frame)){
             /* Tone-map only the panel bounds. The source writer and material
              * IDs below prevent transparent or unrelated samples being used. */
             doorPresented=1;
@@ -1259,14 +1388,17 @@ static int progressive_compose(const M11_GameViewState *view,
 int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale)
 {
-    return progressive_compose(view,indexed,rgba,capacity,canvasScale,sceneScale,NULL,NULL,NULL);
+    int ok=progressive_compose(view,indexed,rgba,capacity,canvasScale,sceneScale,NULL,NULL,NULL,1);
+    if(!ok)M11_Dm1ModernProgressiveResetTemporal();
+    return ok;
 }
 
 int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,uint64_t *drawMask,
     uint64_t *itemMask,int *panelBound)
 {
-    return progressive_compose(view,indexed,rgba,capacity,scale,scale,drawMask,itemMask,panelBound);
+    M11_Dm1ModernProgressiveResetTemporal();
+    return progressive_compose(view,indexed,rgba,capacity,scale,scale,drawMask,itemMask,panelBound,0);
 }
 
 int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,

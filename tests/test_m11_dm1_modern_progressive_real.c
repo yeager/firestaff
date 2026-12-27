@@ -96,6 +96,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 }
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int renderedWidth,renderedHeight;
+static int observedCut,observedPreviousPoses,observedPoseMotion;
+static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
 static const uint8_t *checkOrnament;
 static int ornamentCreatures;
@@ -196,11 +198,27 @@ static int render_present_only(void *user,const Dm1ModernScene *scene,
     if(mixedMaterials)mixedPresentOnly++;
     return render_gpu(user,scene,camera,revision,frame);
 }
+static int render_temporal_gpu(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
+{
+    return dm1_modern_gl_adapter_render(user,scene,camera,revision,frame);
+}
 static int present_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint8_t *rgba,int stride,float exposure,
     const Dm1ModernPostFx *post,float weight,int cut)
 {
     ++presentCalls;
+    observedCut=cut;observedWeight=weight;
+    observedJitterX=camera->jitterX;observedJitterY=camera->jitterY;
+    observedBlur=post->motionBlurStrength;
+    observedPreviousPoses=observedPoseMotion=0;
+    for(int i=0;i<scene->primitiveCount;i++){
+        const Dm1ModernPrimitive *p=&scene->primitives[i];
+        if(p->hasPreviousCreaturePose){
+            ++observedPreviousPoses;
+            observedPoseMotion+=p->previousCreaturePhase!=p->creaturePhase;
+        }
+    }
     if(failPresent)return 0;
     int ok=dm1_modern_gl_adapter_present(user,scene,camera,rgba,stride,
                                           exposure,post,weight,cut);
@@ -234,6 +252,8 @@ static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
 static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
                     uint8_t palette[256][3])
 {
+    const char *taaSetting=getenv("FIRESTAFF_DM1_MODERN_TAA");
+    char *savedTaa=taaSetting?strdup(taaSetting):NULL;
     const size_t bytes=320u*200u*MIX_SCALE*MIX_SCALE*4u;
     uint8_t *reference=malloc(bytes),*native=malloc(bytes);
     int ok=0;
@@ -295,6 +315,9 @@ static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
     if(M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes,12,7) ||
        M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes,8,10) ||
        M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes-1,12,6))goto done;
+    /* Fixed-scale diagnostics are unjittered. Compare like sample positions
+     * here; the display temporal sequence is tested separately. */
+    setenv("FIRESTAFF_DM1_MODERN_TAA","0",1);
     for(int low=10;low>=6;low-=2){
         int before=presentSuccess;
         unionPass=0;
@@ -318,6 +341,8 @@ static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
     }
     ok=creatureChanges && itemChanges && protectedPixels;
 done:
+    if(savedTaa){setenv("FIRESTAFF_DM1_MODERN_TAA",savedTaa,1);free(savedTaa);}
+    else unsetenv("FIRESTAFF_DM1_MODERN_TAA");
     dm1_modern_backend_register_present_only(NULL,NULL);
     free(mixedMaterials);mixedMaterials=NULL;
     free(native);free(reference);
@@ -707,6 +732,38 @@ int main(void)
     if(gpuTest){
         dm1_modern_backend_register_materials(render_gpu,&adapter);
         dm1_modern_backend_register_present(present_gpu,&adapter);
+    }
+#endif
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(gpuTest){
+        /* The display path advances jitter only after a successful GPU
+         * presentation. Discrete movement, resizing and failures cut history. */
+        setenv("FIRESTAFF_DM1_MODERN_TAA","1",1);
+        setenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR","0.35",1);
+        view.world.party.mapIndex=view.world.newPartyMapIndex=7;
+        view.world.party.mapX=30;view.world.party.mapY=20;
+        view.world.party.direction=2;
+        M11_GameView_Draw(&view,indexed,320,200);
+        int before=presentSuccess;
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           presentSuccess!=before+1 || !observedCut || observedWeight!=0.85f ||
+           observedBlur!=0.35f)goto done;
+        float firstX=observedJitterX,firstY=observedJitterY;
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           observedCut || (firstX==observedJitterX && firstY==observedJitterY))goto done;
+        failPresent=1;
+        (void)M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4);
+        failPresent=0;
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           !observedCut)goto done;
+        view.world.party.direction=1;
+        M11_GameView_Draw(&view,indexed,320,200);
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+           !observedCut)goto done;
+        unsetenv("FIRESTAFF_DM1_MODERN_TAA");
+        unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+        M11_Dm1ModernProgressiveResetTemporal();
+        puts("PC34 progressive GPU temporal history, jitter, blur and cuts verified");
     }
 #endif
     /* Each native image extends four columns beyond the colored body.
@@ -1403,6 +1460,18 @@ int main(void)
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_4K") &&
                !mixed_4k(&view,indexed,palette))goto done;
             checkUnion=0;
+            /* The same PC34 group members retain their pose identity across
+             * frames, enabling velocity blur without moving the camera. */
+            dm1_modern_backend_register_materials(render_temporal_gpu,&adapter);
+            unsigned savedTick=view.world.gameTick;
+            if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+               !observedCut || observedPreviousPoses)goto done;
+            ++view.world.gameTick;
+            M11_GameView_Draw(&view,indexed,320,200);
+            if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+               !observedPreviousPoses || !observedPoseMotion)goto done;
+            view.world.gameTick=savedTick;
+            M11_Dm1ModernProgressiveResetTemporal();
             dm1_modern_backend_register_materials(NULL,NULL);
             dm1_modern_backend_register_present(NULL,NULL);
             dm1_modern_gl_adapter_destroy(&adapter);
