@@ -1066,15 +1066,30 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         if(y>b)b=y;
     }
     if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)return NULL;
+    /* The two greaves have different horizontal extents in the floor
+     * pose. Fit each leg independently before turning the inventory icon. */
+    int greaves=type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u);
+    int xmin[2]={W,W},xmax[2]={-1,-1};
+    if(greaves){
+        for(int y=t;y<=b;y++)for(int x=l;x<=r;x++)if(ids[y*W+x]==13){
+            int half=2*y>t+b;
+            if(x<xmin[half])xmin[half]=x;
+            if(x>xmax[half])xmax[half]=x;
+        }
+        if(xmin[0]>=xmax[0]||xmin[1]>=xmax[1])return NULL;
+    }
     InventoryModel *entry=&cache[cursor++%16];
     for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
         /* G522 jerkin and G519 cuirasses have their necks at the top
          * of the inventory icons. Preserve the independent floor poses. */
         int upright=type==THING_TYPE_ARMOUR&&
-            (subtype==16u||subtype==39u||subtype==44u||subtype==49u);
+            (subtype==16u||subtype==39u||subtype==44u||subtype==49u||
+             subtype==46u||subtype==51u);
         int ix=upright?ICON_SIDE-1-y:x;
         int iy=upright?x:y;
-        int sx=l+(2*ix+1)*(r-l+1)/(2*ICON_SIDE);
+        int half=x>=ICON_SIDE/2;
+        int x0=greaves?xmin[half]:l,x1=greaves?xmax[half]:r;
+        int sx=x0+(2*ix+1)*(x1-x0+1)/(2*ICON_SIDE);
         int sy=t+(2*iy+1)*(b-t+1)/(2*ICON_SIDE);
         int at=sy*W+sx;
         memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
