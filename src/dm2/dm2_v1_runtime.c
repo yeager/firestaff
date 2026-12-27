@@ -35910,6 +35910,15 @@ uint32_t dm2_v1_runtime_test_hand_dispatch_fingerprint(void)
     return hash;
 }
 
+int dm2_v1_runtime_test_set_hero_mp(int index, int16_t mp)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party || mp < 0) return 0;
+    rt->source_party.hero[index].curMP = mp;
+    return 1;
+}
+
 int dm2_v1_runtime_test_clear_hand_cooldown(int index, int hand)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36265,16 +36274,22 @@ int dm2_v1_runtime_engage_command(
         patched.create_cloud_cb = dm2_runtime_hand_create_cloud;
         patched.create_cloud_ctx = rt;
     }
-    if (patched.cmd.action_id >= 12 && patched.cmd.action_id <= 15) {
-        /* These actions do not spend champion MP. The compatibility helper
-         * needs a hero argument but does not mutate it without MP cost. */
+    if ((patched.cmd.action_id >= 12 && patched.cmd.action_id <= 15) ||
+        (patched.cmd.action_id >= 33 && patched.cmd.action_id <= 35)) {
+        /* HERO_ACT spends MP on a local copy until the enchantment
+         * transaction succeeds. Ordinary abilities have no MP cost. */
         if (!rt->source_party_valid || request->hero_index < 0 ||
             request->hero_index >= rt->source_party.heros_in_party ||
             request->hero_index >= DM2_MAX_HEROES ||
-            request->cmd.delay < 0 || request->cmd.delay > 8191) {
+            request->cmd.delay < 0 ||
+            request->cmd.delay > (patched.cmd.action_id >= 33 ? 10922 : 8191)) {
             memset(receipt, 0, sizeof(*receipt));
             receipt->fail_closed = 1;
             return 0;
+        }
+        if (patched.cmd.action_id >= 33) {
+            enchant_hero.cur_mp = rt->source_party.hero[request->hero_index].curMP;
+            patched.timer_type = patched.cmd.action_id;
         }
         patched.hero = &enchant_hero;
         patched.enchant_cb = &enchant_cb;
@@ -36299,6 +36314,8 @@ int dm2_v1_runtime_engage_command(
         receipt->skill_exp_gained = 0;
         return 0;
     }
+    if (result && patched.cmd.action_id >= 33 && patched.cmd.action_id <= 35)
+        rt->source_party.hero[request->hero_index].curMP = enchant_hero.cur_mp;
     if (result && receipt->healed_self) {
         DM2_V1_Hero *hero = &rt->source_party.hero[request->hero_index];
         hero->curHP += receipt->healed_hp;
@@ -36486,7 +36503,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 9 &&
            request.cmd.action_id != 10 && request.cmd.action_id != 11 &&
-           !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) && request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
+           !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
+           !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
+           request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
            request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
@@ -36500,6 +36519,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 10 && /* STEP_FORWARD, source case 9 */
          request.cmd.action_id != 11 && /* MANA_GAIN, source case 10 */
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
+         !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 && /* CONSUME, source case 15 */
          request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
@@ -36525,6 +36545,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
          request.cmd.action_id != 10 &&
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
+         !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 36) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
@@ -36539,6 +36560,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 9 && request.cmd.action_id != 10 &&
          request.cmd.action_id != 11 &&
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
+         !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
          request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
@@ -36561,7 +36583,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* c_engage.cpp stores CMDSTR field 2 (the action id) in handcmd, not the
      * zero-based command slot. Keep the slot separately for bounded runtime
      * lookups that need the original CMDSTR row. */
-    if (request.cmd.action_id == 7) {
+    if (request.cmd.action_id == 7 ||
+        (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) {
         cloud_hand_before = rt->source_command_hand[
             rt->source_party.curacthero - 1][rt->source_party.curactmode];
         cloud_rng_before = rt->session_rng;
@@ -36688,7 +36711,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     result = dm2_v1_runtime_engage_command(&request, receipt);
     /* A rejected cloud owner is an adapter failure. Restore the source
      * pre-dispatch state before the charge, repeat and cost epilogues. */
-    if (request.cmd.action_id == 7 && receipt->fail_closed) {
+    if ((request.cmd.action_id == 7 ||
+         (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) &&
+        receipt->fail_closed) {
         rt->source_command_hand[rt->source_party.curacthero - 1]
                                [rt->source_party.curactmode] = cloud_hand_before;
         rt->session_rng = cloud_rng_before;
@@ -36830,6 +36855,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                       request.cmd.action_id == 11 ||
                       request.cmd.action_id == 16 ||
                       request.cmd.action_id == 17 ||
+                      (request.cmd.action_id >= 33 && request.cmd.action_id <= 35) ||
                       request.cmd.action_id == 36) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
         if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,

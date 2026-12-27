@@ -5246,3 +5246,12 @@ owner for subtype 0xff8e. Hand power retains its source word duration.
 A rejected owner restores hand state, flags and RNG before costs or
 charges are applied. The seeded DOS test exercises the retail compacted
 menu, expiry, the 256-power boundary and full-queue rollback.
+
+## HERO_ACT hand commands
+
+PC actions 33–35 bind source auras 1, 0 and 2. Zero mana skips the
+effect, partial mana drains the remainder and halves the duration,
+and full cost spends four mana. Partial and zero-mana commands
+quarter the source skill experience. The seeded DOS test exercises
+all three retail menus, MP 0/1/3/4, timer values and queue rejection.
+The bounded adapter rejects delays above 10922.

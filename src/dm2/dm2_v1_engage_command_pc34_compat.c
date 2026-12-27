@@ -57,6 +57,7 @@ int dm2_v1_engage_command(
     DM2_V1_EngageCommandReceipt *receipt)
 {
     int action_case;
+    int enchant_partial = 0;
 
     if (!receipt) return 0;
     memset(receipt, 0, sizeof(*receipt));
@@ -351,6 +352,7 @@ int dm2_v1_engage_command(
         else
             ench_type = 2;
         if (request->hero && request->enchant_cb) {
+            int had_mp = ((DM2_V1_HeroState *)request->hero)->cur_mp != 0;
             int r = request->spx_v4_enchantment_mp_semantics
                 ? dm2_v1_hero_cast_enchantment_spx_v4(
                     (DM2_V1_HeroState *)request->hero, ench_type, delay, 1,
@@ -360,8 +362,8 @@ int dm2_v1_engage_command(
                     (DM2_V1_HeroState *)request->hero, ench_type, delay, 1,
                     (const DM2_V1_CastEnchantCallbacks *)request->enchant_cb,
                     request->enchant_ctx);
-            receipt->enchantment_cast = 1;
-            if (!r) receipt->skill_exp_gained >>= 2;
+            receipt->enchantment_cast = had_mp;
+            enchant_partial = !r;
         } else {
             receipt->fail_closed = 1;
         }
@@ -523,7 +525,8 @@ int dm2_v1_engage_command(
         if (!receipt->healed_self) {
             receipt->skill_exp_gained = request->cmd.skill_exp;
             /* CONFUSE_CREATURE quarters field 9 on an ordinary miss. */
-            if (action_case == 4 && !receipt->creature_confused)
+            if ((action_case == 4 && !receipt->creature_confused) ||
+                enchant_partial)
                 receipt->skill_exp_gained >>= 2;
         }
     }

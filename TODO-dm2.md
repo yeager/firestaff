@@ -6125,3 +6125,7 @@ rollback checks now pass.
 
 Verify CREATE_CLOUD in a naturally encountered DOS hand slot. The
 seeded retail menu and queue-full rollback are covered.
+
+Verify HERO_ACT selection during natural play and source behavior
+outside the bounded delay range. Seeded retail menus and mana
+boundaries are covered.
