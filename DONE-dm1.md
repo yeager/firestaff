@@ -63,6 +63,14 @@ and fixed lighting. The G588 and G589 fixtures check deep blue in the
 folds and on the siphons while retaining green and cyan. Bob reproduced
 the pose deltas of all 1,292 additions to the imported mantle.
 
+## Modern Rockpile facets
+
+Seven map 2 views of PC34 groups 0x100e and 0x1015 kept identical
+ownership masks on CPU and OpenGL under source and fixed lighting.
+The replays cover G605 and its D2 and D3 derivatives. Bob reproduced
+all 1,590 added vertices and their strike deltas. The G605 render test
+checks normal changes between adjacent stone faces at similar depth.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

@@ -243,6 +243,11 @@ baked contact shading and its own grain orientation. When mesh detail is
 enabled, both renderers reuse the built-in wall material's mineral grain.
 They skip this step for a custom wall texture.
 
+For the 29 Bob stones, both renderers blend the normal of the posed
+triangle with the original vertex normal. This keeps the broad planes
+visible while softening the bevels. The blend is inferred from G605
+and G606. The core, timber, eye and lightning retain their own normals.
+
 During G606 the front stones part and darken, the timber turns to the
 opposite diagonal and the eye and bolts emerge. The position and normal
 deltas for the Bob parts use units of 1/8192. G606 grows to 64 rows from

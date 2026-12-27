@@ -1968,6 +1968,14 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
+  float face[3];
+  if(asset && dm1_rockpile_facet(p,mesh,i,scale,face)){
+   for(int k=0;k<3;k++){
+    float normal[3]={triangle[k].nx,triangle[k].ny,triangle[k].nz};
+    dm1_rockpile_normal(face,normal);
+    triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
+   }
+  }
   if(triangle[0].tint==-11.0f&&!asset&&hi-lo>0.5f)
    for(unsigned k=0;k<3;k++)if(triangle[k].u<0.5f)triangle[k].u+=1.0f;
   if(((triangle[0].tint<=-4.0f&&triangle[0].tint>=-6.0f)||

@@ -1546,6 +1546,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     corners[k].u=surface->u;corners[k].v=surface->v;
     corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
    }
+   float face[3];
+   if(dm1_rockpile_facet(p,mesh,i,scale,face))
+    for(int k=0;k<3;k++)dm1_rockpile_normal(face,corners[k].normal);
    a=corners;b=corners+1;c=corners+2;
   }
   float au=a->u,bu=b->u,cu=c->u;

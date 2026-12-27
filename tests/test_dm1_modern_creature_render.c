@@ -196,7 +196,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            checks_surface_normals(type) && motionMode ? gpuNormals : NULL,
+            (checks_surface_normals(type) || type == 7) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -436,6 +436,22 @@ static int wizard_gold(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G605. Count breaks between nearby planes within the stones.
+ * The depth cutoff excludes silhouettes and most overlapping layers. */
+static int rockpile_planes(const float *normals, const float *z, const uint16_t *ids)
+{
+    unsigned planes=0;
+    for (int i=1;i<N;i++) {
+        if (i%W==0 || ids[i]!=6 || ids[i-1]!=6 || fabsf(z[i]-z[i-1])>=0.003f) continue;
+        float dot=0;
+        for (int k=0;k<3;k++) dot+=normals[3*i+k]*normals[3*(i-1)+k];
+        if (dot<0.98f) planes++;
+    }
+    if (planes>=1300) return 1;
+    fprintf(stderr,"G605 facet transitions %u\n",planes);
+    return 0;
+}
+
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 {
     unsigned count = 0;
@@ -659,6 +675,12 @@ int main(void)
             if (!rat_tail_rings(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!rat_tail_rings(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 7 && view == 0) {
+            if (!rockpile_planes(normal,depth,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!rockpile_planes(gpuNormals,gpuDepth,gpuMaterial)) return 1;
 #endif
         }
         if (type == 5 && view == 1) {

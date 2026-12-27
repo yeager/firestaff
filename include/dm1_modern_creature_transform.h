@@ -643,6 +643,36 @@ static inline void dm1_ruster_rim(unsigned index, const Dm1ModernCamera *camera,
     color[2]+=(0.69f-color[2])*rim;
 }
 
+/* G605/G606 show squared planes on the stones, even when they
+ * part around the eye. Bob's 29 stones follow the reduced Tripo
+ * core and precede the timber. Keep their beveled edges soft. */
+static inline int dm1_rockpile_facet(const Dm1ModernPrimitive *p,
+    const DM1ModernCreatureMesh *mesh, unsigned i, float scale, float face[3])
+{
+    enum { STONES=1114, TIMBER=2014 };
+    if (p->kind!=DM1_MODERN_CREATURE || p->sourceCreatureType!=7 ||
+        mesh->indices[i]<STONES || mesh->indices[i]>=TIMBER) return 0;
+    const DM1ModernCreatureVertex *a=mesh->vertices+mesh->indices[i];
+    const DM1ModernCreatureVertex *b=mesh->vertices+mesh->indices[i+1];
+    const DM1ModernCreatureVertex *c=mesh->vertices+mesh->indices[i+2];
+    float ux=b->x-a->x,uy=b->y-a->y,uz=b->z-a->z;
+    float vx=c->x-a->x,vy=c->y-a->y,vz=c->z-a->z;
+    DM1ModernCreatureVertex v={0};
+    v.nx=uy*vz-uz*vy;
+    v.ny=uz*vx-ux*vz;
+    v.nz=ux*vy-uy*vx;
+    float ignored[3];
+    dm1_creature_transform(p,&v,scale,ignored,face);
+    return 1;
+}
+
+static inline void dm1_rockpile_normal(const float face[3],float n[3])
+{
+    for (int c=0;c<3;c++) n[c]=0.57f*n[c]+0.43f*face[c];
+    float length=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+    if (length>0.00001f) for (int c=0;c<3;c++) n[c]/=length;
+}
+
 static inline void dm1_creature_surface_normal(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureMesh *mesh,
     const DM1ModernCreatureSurface *surface, float horizontalScale, float normal[3])

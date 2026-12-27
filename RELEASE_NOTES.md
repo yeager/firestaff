@@ -21,6 +21,8 @@
 - Restore the deep blue folds and siphon shading on the Swamp Slime
   in Modern DM1.
 
+- Give the Rockpile’s moving stones more distinct faces in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
