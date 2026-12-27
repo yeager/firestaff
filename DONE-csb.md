@@ -1,3 +1,13 @@
+## CSB empty-party arrival with possessions
+
+MOVESENS.C F0267:810–817 calls GROUP.C F0188 before F0189. The focused
+original-dungeon check now gives a group two carried weapons and verifies
+their order after fixed drops, and separately checks a group without fixed
+drops. Both F31E and F31J passed. The square retains its ThingList bit,
+the removed group is unused, the next-column count is unchanged and a
+later populated square still resolves correctly. These are controlled
+in-memory arrivals, not naturally reached encounters.
+
 ## CSB fixed-drop pool exhaustion
 
 ReDMCSB GROUP.C F0186:610–643 calls DUNGEON.C F0166 for each fixed

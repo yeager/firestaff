@@ -1729,6 +1729,9 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                 uint16_t first;
                 uint8_t *reclaimed_from_tail = NULL;
                 int reclaimed_index = -1;
+                int later_level = -1, later_x = -1, later_y = -1, later_thing = -1;
+                int count_offset = -1, count_before = -1;
+                uint16_t carried = 0xffffu, carried_second = 0xffffu;
                 int expected_item = drop_type == THING_TYPE_JUNK ? 25 :
                     drop_type == THING_TYPE_WEAPON ? 23 : 41;
                 if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y + 1) != 0x20 ||
@@ -1736,8 +1739,10 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                         &dungeon, level, x, y, &group)) continue;
                 record = dungeon.raw_data + group.group_record_offset;
                 creature = CREATURE_GetProfile_Compat(record[4]);
-                if (!creature || !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
-                    record[4] != 7 || /* Rockpile has a guaranteed rock. */
+                if (!creature ||
+                    (exhaust == 4 ? (creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) != 0
+                                  : (!(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
+                                     record[4] != CREATURE_TYPE_ROCKPILE)) ||
                     record[0] != 0xfe || record[1] != 0xff ||
                     record[2] != 0xfe || record[3] != 0xff ||
                     csb_v1_dungeon_get_first_thing(&dungeon, level, x, y) != group.group_thing)
@@ -1747,7 +1752,55 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                     dungeon.raw_data[group.group_record_offset + 4] = CREATURE_TYPE_TROLIN;
                 else if (drop_type == THING_TYPE_ARMOUR)
                     dungeon.raw_data[group.group_record_offset + 4] = CREATURE_TYPE_ANIMATED_ARMOUR;
-                if (exhaust) {
+                if (exhaust == 3 || exhaust == 4) {
+                    /* The group square stays occupied by the dropped items,
+                     * so its first-Thing table entry and counts must remain. */
+                    for (int l = level; l < dungeon.level_count && later_level < 0; ++l) {
+                        for (int cx = l == level ? x + 1 : 0;
+                             cx < dungeon.level_widths[l] && later_level < 0; ++cx) {
+                            for (int cy = 0; cy < dungeon.level_heights[l]; ++cy) {
+                                int next = csb_v1_dungeon_get_first_thing(&dungeon, l, cx, cy);
+                                if (next < 0 || next == 0xfffe || next == 0xffff) continue;
+                                later_level = l; later_x = cx; later_y = cy;
+                                later_thing = next;
+                                break;
+                            }
+                        }
+                    }
+                    if (later_level < 0 || x + 1 >= dungeon.level_widths[level]) {
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    count_offset = 44 + dungeon.level_count * 16;
+                    for (int l = 0; l < level; ++l) count_offset += dungeon.level_widths[l] * 2;
+                    count_offset += (x + 1) * 2;
+                    count_before = dungeon.raw_data[count_offset] |
+                        (dungeon.raw_data[count_offset + 1] << 8);
+                    uint8_t *item, *second;
+                    carried = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                        &dungeon, THING_TYPE_WEAPON, NULL, NULL);
+                    item = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                        &dungeon, carried, NULL, NULL, NULL);
+                    if (carried == 0xffffu || !item) {
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    carried_second = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                        &dungeon, THING_TYPE_WEAPON, NULL, NULL);
+                    second = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                        &dungeon, carried_second, NULL, NULL, NULL);
+                    if (carried_second == 0xffffu || !second || carried == carried_second) {
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    item[0] = (uint8_t)carried_second;
+                    item[1] = (uint8_t)(carried_second >> 8);
+                    item[2] = 8; item[3] = 0; /* Distinct carried dagger. */
+                    second[2] = 9; second[3] = 0;
+                    dungeon.raw_data[group.group_record_offset + 2] = (uint8_t)carried;
+                    dungeon.raw_data[group.group_record_offset + 3] = (uint8_t)(carried >> 8);
+                }
+                if (exhaust == 1 || exhaust == 2) {
                     int placed = 0;
                     /* Force F0166 into F0165 while retaining one reclaimable
                      * object on a different map. No source file is written. */
@@ -1855,14 +1908,54 @@ static int test_original_fixed_drop(const char *path, int exhaust, int drop_type
                     continue;
                 }
                 dropped = csb_v1_dungeon_get_thing_record(&dungeon, first, &type, NULL, &size);
-                if (!dropped || type != drop_type || size < 4 ||
+                if (exhaust != 4 && (!dropped || type != drop_type || size < 4 ||
                     (dropped[2] & 0x7fu) != expected_item ||
-                    (exhaust && (!reclaimed_from_tail ||
+                    (exhaust == 1 && (!reclaimed_from_tail ||
                         reclaimed_from_tail[0] != 0xfe || reclaimed_from_tail[1] != 0xff ||
-                        (first & 0x03ffu) != reclaimed_index))) {
+                        (first & 0x03ffu) != reclaimed_index)))) {
                     fprintf(stderr, "Original fixed drop missing or not reclaimed.\n");
                     csb_v1_dungeon_free(&dungeon);
                     return 1;
+                }
+                if (exhaust == 3 || exhaust == 4) {
+                    uint16_t current = first;
+                    int guard, found_carried = 0;
+                    for (guard = 0; guard < 128 && current != 0xfffeu &&
+                         current != 0xffffu; ++guard) {
+                        int actual_type;
+                        const uint8_t *item = csb_v1_dungeon_get_thing_record(
+                            &dungeon, current, &actual_type, NULL, NULL);
+                        if (!item || (current & 0x3fffu) == group.group_thing) break;
+                        if ((current & 0x3fffu) == carried) {
+                            const uint8_t *second = csb_v1_dungeon_get_thing_record(
+                                &dungeon, carried_second, &actual_type, NULL, NULL);
+                            found_carried = actual_type == THING_TYPE_WEAPON &&
+                                (item[2] & 0x7fu) == 8u &&
+                                ((uint16_t)(item[0] | (item[1] << 8)) & 0x3fffu) == carried_second &&
+                                second && (second[2] & 0x7fu) == 9u &&
+                                second[0] == 0xfe && second[1] == 0xff;
+                            if (exhaust == 4 && (first & 0x3fffu) != carried)
+                                found_carried = 0;
+                            break;
+                        }
+                        current = (uint16_t)(item[0] | (item[1] << 8));
+                    }
+                    if (!found_carried || !(csb_v1_dungeon_get_raw_square(
+                            &dungeon, level, x, y) & 0x10) ||
+                        dungeon.raw_data[group_offset + 2] != 0xfe ||
+                        dungeon.raw_data[group_offset + 3] != 0xff ||
+                        (dungeon.raw_data[count_offset] |
+                         (dungeon.raw_data[count_offset + 1] << 8)) != count_before ||
+                        csb_v1_dungeon_get_first_thing(&dungeon, later_level,
+                            later_x, later_y) != later_thing) {
+                        fprintf(stderr, "Carried item was not last after fixed drops.\n");
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    printf("Original %s.\n", exhaust == 3
+                        ? "fixed drops precede the carried chain"
+                        : "carried-only chain remains in order");
+                    continue;
                 }
                 printf("Original fixed drop type %d matched at map %d (%d,%d)%s.\n",
                        drop_type, level, x, y, exhaust ? " after distant reclamation" : "");
@@ -1950,6 +2043,10 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--original-victorious-archenemy") == 0)
         return test_original_victorious_archenemy(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-carried-only") == 0)
+        return test_original_fixed_drop(argv[2], 4, THING_TYPE_JUNK);
+    if (argc == 3 && strcmp(argv[1], "--original-fixed-and-carried") == 0)
+        return test_original_fixed_drop(argv[2], 3, THING_TYPE_JUNK);
     if (argc == 3 && strcmp(argv[1], "--original-fixed-drop-no-candidate") == 0)
         return test_original_fixed_drop(argv[2], 2, THING_TYPE_JUNK);
     if (argc == 3 && strcmp(argv[1], "--original-weapon-drop-exhausted") == 0)

@@ -20,7 +20,7 @@ was occluded by a nearer wall.
 
 Verify naturally reached empty-party arrivals and groups with carried
 possessions or fixed drops against the original. The focused original
-dungeon check uses a controlled group without possessions or drops.
+dungeon checks use controlled groups with fixed drops and carried possessions.
 Compare F0165 discard effects on naturally reached sensor-bearing squares
 and verify fixed-drop allocation during combat against original captures.
 
