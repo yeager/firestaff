@@ -13,7 +13,7 @@
   independently. Their pickup areas follow the corrected positions.
 - Dropped sandals in Modern DM1 now point apart, with brown leather
   straps and loose ties between the heels. They remain visible in 3D
-  as you step sideways past them in the Hall of Champions.
+  as you pass them on either side in the Hall of Champions.
 - In Modern DM1, the Kirtle, Gunna, Blue Pants and Tunic now show
   blue folds and cyan edging when dropped on the dungeon floor.
 - Dropping the lower half of a Robe or Fine Robe in Modern DM1 now

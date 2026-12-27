@@ -43,7 +43,7 @@ distinct profile.
 
 Check side-facing mirror and grate artwork on the [odd-cell Hall route](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#odd-cells-and-mixed-piles).
 Verify Modern clipping, per-item floor restoration and occlusion for
-opposite-lane and stacked G554/G523 drops.
+separate and stacked G554/G523 pairs in the same square.
 
 Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
 in left lanes and mixed groups. Check the squared toe on the D1R

@@ -1727,6 +1727,7 @@ static int progressive_bare_item_floor(const M11_GameViewState *view,
     int left=r->destinationX<6?0:r->destinationX-6;
     int right=r->destinationX+r->destinationW+6;
     int top=r->destinationY-VIEW_Y-padY,bottom=top+r->destinationH+2*padY;
+    if(right>SOURCE_W && r->graphicsId==554)right=SOURCE_W;
     if(right>SOURCE_W || top<0 || bottom>SOURCE_H ||
        !M11_GameView_CopyDm1ModernProgressiveOwnership(view,under,sizeof(under)) ||
        !M11_GameView_RestoreDm1ModernItemBackground(view,1,under,indices,sizeof(under)))return 0;
@@ -1735,8 +1736,8 @@ static int progressive_bare_item_floor(const M11_GameViewState *view,
     return 1;
 }
 
-/* DUNVIEW.C F0115:4923,5004-5039,5109. The six reviewed G554 views
- * in the Hall include the first 12 columns clipped by F0791 in D1L. */
+/* DUNVIEW.C F0115:4923,5004-5039,5109. The twelve reviewed G554
+ * Hall views include F0791 clipping 12 columns in D1L and 11 in D1R. */
 static int progressive_sandal_drop(const M11_GameViewState *view)
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -1755,12 +1756,12 @@ static int progressive_sandal_drop(const M11_GameViewState *view)
     int x=r.sourceMapX-view->world.party.mapX,y=r.sourceMapY-view->world.party.mapY;
     int depth=x*dx[direction]+y*dy[direction],side=y*dx[direction]-x*dy[direction];
     int cell=(r.sourceCell+4-direction)&3;
-    int reviewed=(depth==0 && side==0 && cell==0) ||
-        (depth==1 && cell==2 && (side==-1 || side==0)) ||
-        (depth==1 && cell==0 && (side==0 || side==1)) ||
-        (depth==2 && side==0 && cell==0);
+    int far=cell<2;
+    int sideLane=cell==0 || cell==3 ? 1 : -1;
+    int reviewed=(depth==1 && (!side || side==sideLane)) ||
+        (far && !side && (depth==0 || depth==2));
     int zx,zy,sx,sy;
-    if(!reviewed || (r.sourceCell&1) ||
+    if(!reviewed ||
        r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(depth,side) ||
        !dm1_viewport_3d_c2500_object_raw_zone_point(r.sourceZoneRow,cell,&zx,&zy))return 0;
     int index=depth?2*depth-1-(cell>>1):-1;
@@ -1769,9 +1770,9 @@ static int progressive_sandal_drop(const M11_GameViewState *view)
        r.sourcePaletteIndex!=(index+1)/2 ||
        r.destinationW!=((44*scale+(scale>>1))>>5) ||
        r.destinationH!=((16*scale+(scale>>1))>>5))return 0;
-    /* F0115:4826-4837,5075-5090 starts even cells at pile zero.
+    /* F0115:4826-4837,5075-5090 seeds G0217 by absolute cell.
      * COORD.C F0635:2355-2357 rounds the half-width up. */
-    dm1_viewport_3d_object_pile_shift_indices(0,&sx,&sy);
+    dm1_viewport_3d_object_pile_shift_indices((r.sourceCell&1)<<3,&sx,&sy);
     zx+=dm1_viewport_3d_object_source_shift_value(r.sourcePaletteIndex,sx);
     zy+=dm1_viewport_3d_object_source_shift_value(r.sourcePaletteIndex,sy);
     return r.destinationX==zx-((r.destinationW+1)>>1) &&
@@ -1874,7 +1875,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* G580 projects past the right edge in the near right lane.
          * Verify the full sprite against the surviving F0115 writes. */
         int clipped=item.destinationX+(int)width-SOURCE_W;
-        if(clipped>0 && !(oituOnly && item.graphicsId==580))goto fail;
+        if(clipped>0 && !(oituOnly && item.graphicsId==580) &&
+           !(sandals && item.graphicsId==554 && item.destinationX==198))goto fail;
         /* F0127:8294 dispatches D0C after the other squares. F0115
          * uses G2028 row 11 and an unscaled image for the two cells
          * in front of the party. The Oitu lane allows flasks only. */
@@ -1955,7 +1957,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
         if(sandals){
             if(!primitive.sourceItemMesh)goto fail;
-            for(unsigned y=0;y<height;y++)for(unsigned x=(unsigned)left;x<width;x++){
+            unsigned end=(unsigned)(left+texture.width);
+            for(unsigned y=0;y<height;y++)for(unsigned x=(unsigned)left;x<end;x++){
                 int sx=item.destinationX+(int)x,sy=item.destinationY-VIEW_Y+(int)y;
                 int opaque=arena[used+4u*(y*width+x)+3u]!=0;
                 if((writers[sy*SOURCE_W+sx]==1u)!=opaque)goto fail;

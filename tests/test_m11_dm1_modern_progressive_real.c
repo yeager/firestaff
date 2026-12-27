@@ -263,9 +263,11 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
             int x=r->destinationX,y=r->destinationY;
             unsigned opaque=r->graphicsId==523?638:r->graphicsId==568?667:0;
+            int left=x<0?0:x,right=x+r->destinationW;
+            if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
-               p->sourceMaskX!=(x<0?0:x) || p->sourceMaskY!=y ||
-               p->sprite.width!=r->destinationW+(x<0?x:0) ||
+               p->sourceMaskX!=left || p->sourceMaskY!=y ||
+               p->sprite.width!=right-left || p->sprite.strideBytes!=4*r->destinationW ||
                !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
                (r->graphicsId==523 && (p->sprite.width!=64 || p->sprite.height!=16)) ||
                (r->graphicsId==568 && (p->sprite.width!=61 || p->sprite.height!=18)) ||
@@ -1724,8 +1726,8 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
     }
 }
 
-/* The six observed PC34 sandal poses include a left-clipped F0791
- * bitmap. Check every original floor index, even where an opaque
+/* The twelve PC34 sandal poses include both F0791 clipping edges.
+ * Check every original floor index, even where an opaque
  * sandal pixel and its background share the same palette colour. */
 static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                        const uint8_t *empty,int expected,int changed,int x,int y)
@@ -1758,7 +1760,7 @@ static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     checkFloorArmour=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
 #endif
-    if(x>=0)return 1;
+    if(x>=0 && x+r.destinationW<=224)return 1;
     struct DungeonArmour_Compat *pair=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
     if(pair->type!=3)return 0;
     pair->type=4;
@@ -1767,9 +1769,10 @@ static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     return ok && !creatures && !items;
 }
 
-static int sandals_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+static int sandals_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int odd)
 {
     static uint8_t empty[6][320*200];
+    const char *out=odd?"1":"3",*back=odd?"3":"1";
     int left=M11_DM1_MOUSE_MASK_LEFT;
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
     torch_walk(s,"5555511122222115115111112166");
@@ -1779,27 +1782,28 @@ static int sandals_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
     if(!pointer_click(s,indexed,54,14,left)||!pointer_click(s,indexed,42,127,left)||
        !pointer_click(s,indexed,54,14,left)||!s->leaderHandObjectPresent)return 0;
     M11_GameView_HandlePointerMove(s,225,32);
-    torch_walk(s,"3");M11_GameView_Draw(s,empty[1],320,200);
-    torch_walk(s,"1");M11_GameView_Draw(s,empty[0],320,200);
-    if(!pointer_click(s,indexed,120,133,left) ||
-       !sandal_view(s,indexed,rgba,empty[0],217,217,133,133))return 0;
-    torch_walk(s,"3");
-    if(!sandal_view(s,indexed,rgba,empty[1],155,155,-12,132))return 0;
-    torch_walk(s,"1");
-    if(!pointer_click(s,indexed,151,139,left)||!s->leaderHandObjectPresent)return 0;
+    torch_walk(s,out);M11_GameView_Draw(s,empty[1],320,200);
+    torch_walk(s,back);M11_GameView_Draw(s,empty[0],320,200);
+    if(!pointer_click(s,indexed,odd?72:120,133,left) ||
+       !sandal_view(s,indexed,rgba,empty[0],217,217,odd?54:133,133))return 0;
+    torch_walk(s,out);
+    int clipped=odd?140:155;
+    if(!sandal_view(s,indexed,rgba,empty[1],clipped,clipped,odd?198:-12,132))return 0;
+    torch_walk(s,back);
+    if(!pointer_click(s,indexed,odd?74:151,139,left)||!s->leaderHandObjectPresent)return 0;
     M11_GameView_HandlePointerMove(s,225,32);
     M11_GameView_Draw(s,empty[4],320,200);
     torch_walk(s,"5");M11_GameView_Draw(s,empty[3],320,200);
-    torch_walk(s,"1");M11_GameView_Draw(s,empty[5],320,200);
-    torch_walk(s,"35");M11_GameView_Draw(s,empty[2],320,200);
-    if(!pointer_click(s,indexed,78,157,left) ||
-       !sandal_view(s,indexed,rgba,empty[2],317,317,46,148))return 0;
+    torch_walk(s,back);M11_GameView_Draw(s,empty[5],320,200);
+    torch_walk(s,out);torch_walk(s,"5");M11_GameView_Draw(s,empty[2],320,200);
+    if(!pointer_click(s,indexed,odd?145:78,157,left) ||
+       !sandal_view(s,indexed,rgba,empty[2],317,317,odd?133:46,148))return 0;
     torch_walk(s,"2");
-    if(!sandal_view(s,indexed,rgba,empty[3],127,127,69,121))return 0;
+    if(!sandal_view(s,indexed,rgba,empty[3],127,127,odd?124:69,121))return 0;
     torch_walk(s,"2");
-    if(!sandal_view(s,indexed,rgba,empty[4],62,59,85,104))return 0;
-    torch_walk(s,"51");
-    return sandal_view(s,indexed,rgba,empty[5],127,127,186,121);
+    if(!sandal_view(s,indexed,rgba,empty[4],62,odd?60:59,odd?120:85,104))return 0;
+    torch_walk(s,"5");torch_walk(s,back);
+    return sandal_view(s,indexed,rgba,empty[5],127,127,odd?7:186,121);
 }
 
 /* F0115:5896-5900 writes the thrown shirt before any nearer wall.
@@ -6844,10 +6848,12 @@ int main(void)
         dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
-    if(!sandals_check(&view,indexed,rgba))goto done;
-    M11_GameView_Shutdown(&view);
-    M11_GameView_Init(&view);
-    if(!M11_GameView_StartDm1(&view,archive))goto done;
+    for(int odd=0;odd<2;odd++){
+        if(!sandals_check(&view,indexed,rgba,odd))goto done;
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive))goto done;
+    }
     for(int route=0;route<3;route++){
         if(!shirt_check(&view,indexed,rgba,route))goto done;
         M11_GameView_Shutdown(&view);

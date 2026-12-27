@@ -789,10 +789,10 @@ at (135,157) picks up the sandals at the corrected edge.
 ## Modern Hall sandals
 
 [The native Hall route](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#modern-sandal-ownership)
-now shows the G554 pair on verified floor in six views, including a
-left-clipped D1L draw. The pickup and drop test checks all 1,005
-original background samples and rejects a stale armour subtype.
-CPU and OpenGL agreed on the item sample counts in all six views.
+now shows the G554 pair on verified floor in twelve views, including
+the clipped D1L and D1R draws. The pickup and drop test checks all
+1,995 original background samples and rejects a stale armour subtype
+at either edge. CPU and OpenGL agreed on every item sample.
 
 ## Modern screen-space floor reflections
 

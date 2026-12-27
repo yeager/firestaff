@@ -161,6 +161,15 @@ view differs in 1,694 pixels around the wall mirror at x33–72,
 y60–102. D1L differs in 610 pixels around the grate at x153–184,
 y117–136. Both ornament discrepancies are outside the sandals.
 
+Modern uses the same validated first pile for the complementary G554
+views above. D1R crops the final 11 columns and D1L crops the first 12
+in the opposite route. Both keep the full 37-column stride and world
+projection. The test restores all 1,995 opaque floor samples across
+the two routes and checks a stale subtype at both edges. At 4× the
+six odd-cell item masks matched between CPU and OpenGL with 3,032,
+2,144, 4,820, 1,745, 672 and 1,768 samples respectively. The two
+mixed-item views below still use the original presentation.
+
 Strafe left, move forward and pick up the sandals at (135,157),
 three pixels left of the old hitbox. Re-equip them, take the Silk
 Shirt and drop it at (145,157). Move the shirt to (78,157), then
