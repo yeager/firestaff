@@ -31,6 +31,29 @@ static void check_source_detail(void)
  REQUIRE(!dm1_modern_source_luminance_build(detail,224,owner,224,indexed,224,palette));
  REQUIRE(!dm1_modern_source_luminance_build(detail,223,owner,224,indexed,224,palette));
 }
+static void check_water_elemental_projection(void){
+ static unsigned char pixels[112*80*4];
+ Dm1ModernCamera camera={0};
+ camera.fieldOfViewRadians=1.10f;
+ for(int attack=0;attack<=1;attack++){
+  int height=attack?80:27;
+  Dm1ModernTexture sprite={pixels,112,height,112*4};
+  Dm1ModernPrimitive shape;
+  REQUIRE(dm1_modern_source_creature_from_pc34_rect(
+      &camera,1.0f,56,152-height,112,height,20,&sprite,&shape));
+  Dm1ModernPrimitive original=shape;
+  dm1_modern_fit_water_elemental(&shape,1.0f);
+  REQUIRE(shape.height==original.height&&shape.width==original.width);
+  shape.sourceCreatureMesh=1;
+  dm1_modern_fit_water_elemental(&shape,1.0f);
+  float focal=112.0f/tanf(camera.fieldOfViewRadians*0.5f);
+  float top=101.0f-(shape.y+shape.height*0.5f)*focal;
+  float bottom=101.0f-(shape.y-shape.height*0.5f)*focal/(1.0f-shape.width*0.5f);
+  REQUIRE(fabsf(top-(152-height))<0.001f&&fabsf(bottom-152.0f)<0.001f);
+  REQUIRE(fabsf(shape.width*focal-(attack?85.0f:95.0f))<0.001f);
+  REQUIRE(shape.previousY==shape.y);
+ }
+}
 static void check_pc34_mummy_projection(void){
  enum { W=448,H=272,SW=64,SH=82 };
  static unsigned char pixels[SW*SH*4];
@@ -118,6 +141,7 @@ int main(void) {
  unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0, sawPrimitive=0;
  Dm1ModernPrimitive primitive={0};
  check_source_detail();
+ check_water_elemental_projection();
  check_pc34_mummy_projection();
  float plainDepth,pitDepth,stairDepth;
  dm1_modern_scene_init(&scene);

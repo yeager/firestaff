@@ -83,7 +83,7 @@ static const unsigned char colors[27][6]={
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {221,219,207,149,140,115},{46,111,58,68,147,178},{136,67,30,106,51,26},
  {158,43,123,136,59,32},{107,109,55,157,122,60},{215,148,33,255,223,46},
- {207,211,217,169,154,124},{86,108,58,114,151,73},{65,117,144,115,172,184},
+ {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
  {70,118,48,124,91,36},{146,69,32,48,62,151},{54,54,57,121,118,114},
  {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
 };
@@ -134,6 +134,16 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->baseColor[0]=0.79f;out->baseColor[1]=0.87f;out->baseColor[2]=0.91f;
   memset(out->emissive,0,sizeof(out->emissive));
  }
+ if(t==20&&m==2){
+  /* ReDMCSB VIDEODRV.C G8175:783, F8160:3543-3560.
+   * PC34 G651/G652 use deep blue and violet replacement colors 9/10
+   * on map 10, with saturated blue (14) and white (15) highlights. */
+  out->baseColor[0]=linear(26);out->baseColor[1]=linear(30);out->baseColor[2]=linear(139);
+ }
+ if(t==20&&m==3){
+  out->baseColor[0]=0.89f;out->baseColor[1]=0.94f;out->baseColor[2]=1.0f;
+  memset(out->emissive,0,sizeof(out->emissive));
+ }
  if(m==2&&t==22){
   out->baseColor[0]=linear(38);out->baseColor[1]=linear(33);out->baseColor[2]=linear(52);
  }
@@ -168,7 +178,8 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->roughness=m?0.32f:0.36f;
  }
  if((t==7||t==9||t==10)&&m<2)out->roughness=0.88f;
- if(t==1||t==3||t==20)out->roughness=m<2?0.28f:out->roughness;
+ if((t==1||t==3)&&m<2)out->roughness=0.28f;
+ if(t==20)out->roughness=m==3?0.21f:m==1?0.17f:0.26f;
  return 1;
 }
 

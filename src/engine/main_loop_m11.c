@@ -3781,6 +3781,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        if (draw->creatureType == 20)
+                            dm1_modern_fit_water_elemental(&primitive, sourceDepth);
                         primitive.sourceMaskX = (int16_t)draw->destinationX;
                         primitive.sourceMaskY = (int16_t)draw->destinationY;
                         /* F0179/F0209 latch the attacking aspect per member.

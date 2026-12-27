@@ -795,6 +795,23 @@ int dm1_modern_source_creature_from_pc34_rect(
  return 1;
 }
 
+void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p,float sourceDepth){
+ /* ReDMCSB DUNVIEW.C G0219:1647. G651 occupies columns 10..104
+  * and G652 occupies 16..100, both in 112 columns. The near rim
+  * projects at depth minus radius. Lift it to the bitmap baseline
+  * while leaving the crest at the original top of the rectangle. */
+ if(!p||!p->sourceCreatureMesh||p->sourceCreatureType!=20||
+    !isfinite(sourceDepth)||sourceDepth<=0.0f)return;
+ float span=p->height>0.5f*p->width?85.0f:95.0f;
+ float width=p->width*(span/112.0f);
+ float lift=(0.5f*p->height-p->y)*(0.5f*width/sourceDepth);
+ if(lift<0.0f||lift>=p->height)return;
+ p->width=width;
+ p->height-=lift;
+ p->y+=0.5f*lift;
+ p->previousY=p->y;
+}
+
 /* The relief trace samples only the alpha of the fixed, power-of-two
  * built-in tile. Match the color sampler's texel centres and rounding. */
 static float stone_sample_height(const uint8_t *map,float u,float v){

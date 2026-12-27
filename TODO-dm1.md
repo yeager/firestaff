@@ -13,6 +13,10 @@ source artwork. Verify full live visual parity and frame time on the target
 GPU, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
+Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
+animated rim at distance and compare the opaque spray with the original
+under several light levels.
+
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.
 A local captured corridor raster equals Firestaff's isolated C255

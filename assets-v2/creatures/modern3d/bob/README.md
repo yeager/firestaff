@@ -118,6 +118,21 @@ The leg motion and joint angles are inferred. Bob verifies 137 closed
 components in the 2,983-vertex, 5,418-triangle mesh at rest, strike
 and both gait extremes.
 
+## Water Elemental G651–G652
+
+[20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1
+study. The 112×27 pool pulls its rim inward as the central swell and twelve
+ridges rise into the 112×80 splash. The highest jet sits left of center.
+Map 10 supplies navy and violet for indices 9 and 10. Cobalt ridges and
+white spray follow indices 14 and 15. The native renderers vary the gloss
+and color of the rising water together. Studio exports use fixed swatches.
+
+The rim spans 95 source columns at rest and 85 on attack. Both presenters
+account for the shorter camera distance to the near rim when fitting the
+height. Bob verified 62 closed components in the 2,809-vertex,
+5,370-triangle mesh at rest, strike and both gait extremes. The water is
+opaque. Its depth and motion between the two frames are inferred.
+
 ## Demon G657–G660
 
 [22-demon.pipe](22-demon.pipe) revises the existing DM1 Bob study.

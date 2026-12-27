@@ -471,6 +471,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
+        if (draw.creatureType == 20)
+            dm1_modern_fit_water_elemental(&primitive, (float)forward);
         primitive.sourceMaskX=(int16_t)draw.destinationX;
         primitive.sourceMaskY=(int16_t)draw.destinationY;
         primitive.creatureDrawSequence=draw.drawSequence;

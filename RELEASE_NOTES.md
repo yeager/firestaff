@@ -2,6 +2,9 @@
 
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
 
+- Give the Modern DM1 Water Elemental a low blue and violet pool that
+  rises into a fan of spray on attack.
+
 - Shape Modern DM1 Screamer roots, stalks and foliage after PC34.
 
 - Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.

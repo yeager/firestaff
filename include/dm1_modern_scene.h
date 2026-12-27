@@ -289,6 +289,8 @@ int dm1_modern_source_creature_from_pc34_rect(
     int sourceX, int sourceY, int sourceW, int sourceH,
     uint8_t creatureType, const Dm1ModernTexture *sprite,
     Dm1ModernPrimitive *outPrimitive);
+/* Apply only to the mesh after binding the source rectangle. */
+void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p, float sourceDepth);
 int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
                                     const Dm1ModernEnvironment *environment,
                                     const float fallbackRgb[3]);

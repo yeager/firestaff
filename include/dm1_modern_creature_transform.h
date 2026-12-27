@@ -213,6 +213,17 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.roughness = 0.51f;
         }
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 20 &&
+        !p->sourceItemMesh && point->material == 0) {
+        /* G651 and G652 break up the violet surface with narrow navy
+         * currents. Sweep the color and gloss together up the surge. */
+        float wave = sinf(17.0f*point->y + 6.0f*point->x + 4.0f*point->z -
+                          2.0f*p->creaturePhase);
+        float blend = 0.5f + 0.46f*wave;
+        for (int c = 0; c < 3; c++)
+            mat.baseColor[c] += blend*(materials[2].baseColor[c] - mat.baseColor[c]);
+        mat.roughness -= 0.07f*wave;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 2 && index < 90u) {
         /* The first Bob part is the tongue exposed in G668. Leave

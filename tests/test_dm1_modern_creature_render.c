@@ -53,6 +53,12 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * 60.0f / 64.0f;
         p.y = -0.018f;
     }
+    if (type == 20) {
+        p.width = 1.16f;
+        p.height = p.width * (attack ? 80.0f : 27.0f) / 112.0f;
+        p.y = -0.035f;
+        dm1_modern_fit_water_elemental(&p, p.x - camera.x);
+    }
     if (type == 22) {
         p.width = 0.66f;
         p.height = p.width * ((facing & 1u) && !attack ? 87.0f : 89.0f) / 64.0f;
@@ -302,11 +308,11 @@ int main(void)
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
      * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G631-G634 hide,
-     * G639-G642 wing veins, G643-G646 steel, G657-G660 coils and G665-G668 scales at front,
+     * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
     Dm1ModernSpecularEnvironment specular = {0};
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 17, 18, 22, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 17, 18, 20, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];

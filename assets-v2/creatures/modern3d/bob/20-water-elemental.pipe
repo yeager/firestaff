@@ -1,14 +1,33 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.23)
-# G651. Shallow agitated pool at rest. The source strike is a tall splash.
-body_pool = icosphere(1,2) | scale(0.913,0.673,0.069) | move(0,0,0.066)
-body_swell = egg(0,0,0.094,0.601,0.437,0.153+0.031*s) | scale(1,1,1+0.86*hit) | move(0,0,0.059*0.86*hit)
-accent_foam = hoop(0,0,0.128,0.499,0.362,0.068) | deform(noise,amount=0.028,scale=6,seed=12)
-body_ripple = hoop(0,0,0.079,0.777,0.582,0.049)
-inst(stud(0.112,0.102,0.043),at=[(0.795*cos(a),0.543*sin(a),0.044) for a in linspace(0,2*pi*14/15,15)],name="accent_ripple")
-inst(stud(0.058,0.061,0.048),at=[(0.353*cos(a),0.224*sin(a),0.186+0.041*s*sin(a)) for a in linspace(0,2*pi*8/9,9)],name="accent_foamlet")
-inst(stud(0.029,0.031,0.047),at=[(0.273*cos(a),0.133*sin(a),0.277+0.048*s*cos(a)) for a in linspace(0,2*pi*4/5,5)],name="accent_spray")
-# Thin jets turn into a wall of spray on G652.
-def jet(d) = stem([(d*0.104,0,0.101),(d*0.127,0,0.234),(d*0.196,-0.031,0.397),(d*0.201,-0.063,0.627)],[0.043+hit*0.061,0.027+hit*0.072,0.018+hit*0.044,0.006+hit*0.018])
-body_spray_l = jet(1)
-body_spray_r = jet(-1)
-inst(stud(0.016,0.017,0.027),at=[(d*0.219,-0.047,0.721+0.036*s*d) for d in sides],name="accent_droplet")
+#strike deform(shear,axis=z,dir=-y,factor=0.062)
+#closed
+# G651/G652. The violet dome rises into a column with a torn crown.
+# The cobalt hem stays low and draws inward as water feeds the surge.
+h = hit
+rim = 1-0.123*h
+body_pool = revolve([(0,0),(0.426,0.008),(0.669,0.035),(0.746-0.085*h,0.071),(0.666-0.061*h,0.137),(0.579-0.079*h,0.221+0.006*s),(0.463-0.021*h,0.317+0.162*h),(0.336+0.096*h,0.391+0.315*h),(0.187+0.238*h,0.414+0.485*h),(0.08+0.267*h,0.429+0.709*h),(0,0.443+0.83*h)],segs=33) | deform(noise,amount=0.045,scale=11,seed=8)
+def wash(d) = tube([(0.453,0.02*d,0.131),(0.589,0.045*d,0.083),(0.698,0.018*d,0.077),(0.847,0.026*d,0.051),(0.968,d*0.073,0.037)],r=[0.009,0.046,0.058,0.043,0.007],segs=7) | scale(rim,1,1)
+accent_wash_a = wash(1) | radial(5)
+dark_wash_b = wash(-1) | scale(0.94,1,1.1) | rot(0,0,36) | radial(5)
+
+# The curved ridges of the pool turn upwards at different heights.
+def crest(z,d) = tube([(0.736-0.053*h,0,0.056),(0.579-0.055*h,d*0.046,0.132),(0.498-0.099*h,d*0.033,0.227+0.093*h),(0.365+0.037*h,-d*0.028,0.322+0.247*h),(0.248+0.169*h,-d*0.078,0.378+0.459*h),(0.182+0.276*h,-d*0.023,0.414+z*h+s*d*0.018),(0.195+0.334*h,d*0.009,0.437+(z+0.138)*h+s*d*0.021),(0.221+0.348*h,d*0.012,0.464+(z+0.178)*h+s*d*0.018)],r=[0.012,0.053,0.067+0.059*h,0.067+0.043*h,0.041+0.071*h,0.028+0.047*h,0.015+0.039*h,0.004+0.011*h],segs=9)
+body_surge = crest(0.762,1) | radial(4)
+accent_surge = crest(0.465,-1) | rot(0,0,29) | radial(4)
+dark_surge = crest(0.636,1) | rot(0,0,61) | radial(4)
+
+# Offset the highest finger from the centre. Leave gaps between jets.
+def jet(x,y,z) = tube([(0,0,0.29+0.36*h),(0.57*x,0.57*y,0.342+0.561*h),(0.75*x,0.76*y,0.378+0.75*h),(0.91*x,0.88*y,0.401+(z-0.098)*h),(x,y,0.423+z*h),(x*1.04,y,0.438+(z+0.032)*h)],r=[0.043+0.192*h,0.054+0.164*h,0.049+0.103*h,0.041+0.058*h,0.023+0.048*h,0.007+0.026*h],segs=10)
+body_spout = jet(-0.174,0.114,1.183)
+accent_spout = jet(-0.314,-0.069,1.098)
+body_fork = jet(0.085,-0.228,1.015)
+dark_fork = jet(0.242,0.208,1.075)
+body_arc = jet(0.368,-0.143,0.923)
+inst(stud(0.032,0.034,0.039+0.024*h),at=[((0.413+0.413*h)*cos(a),(0.338+0.369*h)*sin(a),0.344+0.038*sin(5*a)+h*(0.714+0.322*sin(5*a))+0.031*s*cos(4*a)) for a in linspace(0.22,0.22+2*pi*8/9,9)],name="accent_drops")
+light_tip = egg(-0.093,-0.058,0.506+0.962*h,0.022,0.021,0.034)
+
+# Narrow streams of cobalt and white follow the leading edges.
+def foam(z,d) = tube([(0.636-0.045*h,d*0.09,0.133),(0.512-0.018*h,d*0.076,0.24+0.084*h),(0.394+0.102*h,d*0.026,0.363+0.214*h),(0.266+0.243*h,-d*0.052,0.409+0.436*h),(0.209+0.314*h,-d*0.016,0.423+z*h+s*d*0.018),(0.208+0.356*h,d*0.011,0.446+(z+0.139)*h+s*d*0.021)],r=[0.004,0.009,0.018,0.015,0.011,0.004],segs=5)
+light_sheen = foam(0.762,1) | radial(4)
+accent_sheen = foam(0.636,1) | rot(0,0,61) | radial(4)
+light_flecks = foam(0.465,-1) | rot(0,0,29) | radial(4)
+inst(icosphere(1,0) | scale(0.014,0.017,0.018+0.018*h),at=[((0.511+0.235*h)*cos(a),(0.522+0.203*h)*sin(a),0.313+0.05*cos(6*a)+h*(0.774+0.314*sin(4*a))+0.031*s*sin(5*a)) for a in linspace(0.19,0.19+2*pi*11/12,12)],name="light_spray")

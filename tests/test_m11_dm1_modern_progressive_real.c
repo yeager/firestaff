@@ -686,6 +686,51 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
+    /* The original map 10 Water Elemental at D1. Verify both source
+     * envelopes, then check the pool and rim in the live rest pose. */
+    view.world.party.mapIndex=view.world.newPartyMapIndex=10;
+    view.world.party.mapX=8;view.world.party.mapY=28;view.world.party.direction=3;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        uint64_t mask=0;
+        unsigned covered=0,violet=0,blue=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.groupThing!=0x1096 || draw.creatureType!=20 ||
+           draw.graphicsId!=651 || draw.destinationX!=56 || draw.destinationY!=125 ||
+           draw.destinationW!=112 || draw.destinationH!=27 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int g=651;g<=652;g++){
+            const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,g);
+            if(!asset||!asset->pixels||asset->width!=112||asset->height!=(g==651?27:80))goto done;
+            int left=112,right=-1;
+            for(int y=0;y<asset->height;y++)for(int x=0;x<112;x++){
+                if(asset->pixels[y*112+x]==4)continue;
+                if(x<left)left=x;
+                if(x>right)right=x;
+            }
+            if(left!=(g==651?10:16)||right!=(g==651?104:100))goto done;
+        }
+        int bottom=0;
+        for(int y=125;y<169;y++)for(int x=56;x<168;x++){
+            const uint8_t *pixel=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+            if(pixel[2]>pixel[1]+25)bottom=y;
+            if(writers[(y-33)*224+x]!=1)continue;
+            if(pixel[2]>pixel[1]+25 && pixel[0]>pixel[1]+34)violet++;
+            if(pixel[2]>pixel[1]+27 && pixel[2]>pixel[0]+15)blue++;
+            covered++;
+        }
+        printf("PC34 G651 verified %u violet and %u blue samples, rim row %d\n",violet,blue,bottom);
+        if(covered!=1288 || violet<180 || blue<100 || bottom<145 || bottom>152)goto done;
+    }
     /* A single G603 Screamer in the westward corridor. Its head and
      * branching collar sit above the root fan in a 64 by 60 source draw. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=1;

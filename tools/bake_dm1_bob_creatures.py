@@ -347,6 +347,8 @@ def color_scene(script, creature):
         palette["dark"] = "350713"
     if creature == 17:
         palette.update(dark="1b1816", light="e6f0f5", red="dc200f", feeler="4a9f2d")
+    if creature == 20:
+        palette.update(dark="1a1e8b", light="f2f8ff")
     if creature == 22:
         palette.update(dark="262134", light="ffe630")
     lines = []
@@ -370,6 +372,8 @@ def color_scene(script, creature):
                 rough = {"body": 0.86, "accent": 0.64, "dark": 0.64, "light": 0.67}[slot]
             elif creature == 18 and slot == "body":
                 metal, rough = 0.58, 0.36
+            elif creature == 20:
+                rough = {"body": 0.26, "accent": 0.17, "dark": 0.26, "light": 0.21}[slot]
             elif creature == 22:
                 rough = {"body": 0.57, "accent": 0.43, "dark": 0.34, "light": 0.23}[slot]
             elif creature == 24 and line.startswith("dark_tongue "):
@@ -379,7 +383,7 @@ def color_scene(script, creature):
                 rough = 0.54 if slot == "body" else 0.34
             elif slot in ("body", "accent"):
                 metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
-                rough = 0.28 if creature in (1, 3, 20) else 0.78
+                rough = 0.28 if creature in (1, 3) else 0.78
             elif slot == "light" and creature == 12:
                 rough = 0.75
             else:

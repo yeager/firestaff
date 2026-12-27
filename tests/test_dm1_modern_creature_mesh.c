@@ -458,6 +458,25 @@ int main(void){
     }
    }
    CHECK(swords==380&&visor==136&&lean>=125&&grip>=90&&front-back>0.72f);
+  }else if(t==20){
+   /* G651 spreads close to the floor. G652 has a narrower base,
+    * with a broad fan of raised streams on both sides of the crest. */
+   CHECK(!asset&&a.vertexCount==2809&&a.indexCount==16110);
+   DM1ModernCreatureMaterial pool,blue,foam;
+   CHECK(dm1_modern_creature_material(t,0,&pool)&&dm1_modern_creature_material(t,1,&blue)&&
+         dm1_modern_creature_material(t,3,&foam));
+   CHECK(pool.baseColor[0]>pool.baseColor[1]*5&&pool.baseColor[2]>pool.baseColor[0]);
+   CHECK(blue.baseColor[2]>blue.baseColor[0]*10&&blue.roughness<pool.roughness);
+   CHECK(foam.baseColor[0]>0.8f&&foam.baseColor[2]>0.9f&&!foam.emissive[0]);
+   float rest=0,strike=0;
+   unsigned jets[2]={0};
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    rest=fmaxf(rest,fabsf(p->x));
+    strike=fmaxf(strike,fabsf(q->x));
+    if(q->y>1.28f&&fabsf(q->x)>0.18f)jets[q->x>0]++;
+   }
+   CHECK(rest>3.0f&&strike<1.0f&&jets[0]>150&&jets[1]>150);
   }else if(t==22){
    /* G660 uncurls the G657 cobalt forearms and lunges. */
    CHECK(!asset&&a.vertexCount==2787&&a.indexCount==16086);
@@ -505,9 +524,9 @@ int main(void){
    }
    CHECK(seams>600&&scales>1600);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  /* Check the Golem club and Dragon fangs above. The middle vertex
-   * can recede as the trailing leg bends or the muzzle turns. */
-  if(t!=9&&t!=24)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
+  /* Check the Golem club, rising Water Elemental and Dragon fangs
+   * above. Their middle vertices can recede during the strike. */
+  if(t!=9&&t!=20&&t!=24)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   /* Baked contact deltas must preserve the indexed mesh and material slots
    * across gait extrema, including clamped and intermediate attacks. */
   for(int phase=-1;phase<=1;phase++){

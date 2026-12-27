@@ -17,6 +17,15 @@ scene at 896×544, forcing the previous camera to face the opposite way
 changed 1,020,177 color channels by more than one level with blur enabled
 before the fix and zero afterward. Normal game camera cuts reset history.
 
+## Modern Water Elemental pool and spray
+
+The revised Bob mesh follows the G651 pool and G652 surge. On map 10
+at (8,28) west, the CPU and GL presenters bound group 0x1096 to all
+1,288 G651 source pixels. The colored rim reached row 148 in both.
+Both native images were measured in the original PC34 archive. The
+G652 strike was tested in the mesh renderers. Natural combat playback
+of that pose remains unverified.
+
 ## Modern Screamer roots and foliage
 
 The revised Bob Screamer has forked roots, a branching ochre collar and
