@@ -103,6 +103,10 @@ static int dm1gem_place_formation(M11_GameViewState *s,unsigned char *fb)
       (s->world.party.mapX>=25&&s->world.party.mapY<=15))){
    targets[1]=3;targets[2]=0;
   }
+  /* Split front-cell attacks during the southwest Rockpile approach. */
+  if(s->world.party.mapIndex==3&&s->world.party.mapX<=8&&s->world.party.mapY>=21) {
+   targets[1]=3;targets[2]=0;
+  }
  }
  for(int step=0;step<3;step++) {
   int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;

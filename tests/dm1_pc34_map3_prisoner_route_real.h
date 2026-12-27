@@ -239,18 +239,12 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   for(int n=0;n<128&&!pose(s,3,goals[k][0],goals[k][1],goals[k][2]);n++) {
    if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
    if(!dm1m3_walk_one(s,goals[k][0],goals[k][1],goals[k][2],0)) {
-    dm1p_frontier(s,goals[k][0],goals[k][1],goals[k][2]);
-    fprintf(stderr,"PRISONER genuine blocked edge: ordinary retreat and bounded live lure\n");
-    if(!dm1p_walk(s,fb,5,25,0))return 0;
-    int opened=0;
-    for(int wait=0;wait<64;wait++) {
-     if(!dm1wt_poison(s))return 0;
-     if(dm1m3_walk_one(s,goals[k][0],goals[k][1],goals[k][2],0)){opened=1;break;}
-     if(dm1wt_nearest(s,5,25)<2){dm1p_frontier(s,goals[k][0],goals[k][1],goals[k][2]);fprintf(stderr,"PRISONER observed native Worm on Door55: actual source button crush attempt\n");
-      if(!dm1_prisoner_door55_crush(s,fb))return 0;opened=1;break;}
-     if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
-    }
-    if(!opened){dm1p_frontier(s,goals[k][0],goals[k][1],goals[k][2]);return 0;}
+    /* Move away from the living blocker and replan each source edge.
+     * Waiting beside the open doorway exposes the wounded fighter to attacks. */
+    uint32_t before=s->world.gameTick;
+    if(!dm1wt_retreat(s)||!dm1wt_poison(s))return 0;
+    if(s->world.gameTick==before&&
+       (M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s)))return 0;
     continue;
    }
    if(!dm1m3_walk_one(s,goals[k][0],goals[k][1],goals[k][2],1))return 0;
