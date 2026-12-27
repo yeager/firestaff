@@ -11930,3 +11930,9 @@ PC34 G613 can use the authored front Mummy when remote D4 wall records do
 not contribute drawable pixels. The guard checks the source scheduler and
 record types. Focused CPU/OpenGL tests preserve floor-item writers. A live
 no-pack session confirmed the mesh and native controls at map 1 (6,0,S).
+
+## Modern jewel amulets
+
+PC34 G514 Jewel Symal and Illumulet reuse the CSB chain and the reviewed
+faceted gem. Raw subtype and charge icons gate the model. Focused source,
+inventory, mirror and CPU/OpenGL projection checks passed.
