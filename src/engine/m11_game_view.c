@@ -879,6 +879,18 @@ static int m11_creature_palette_for_depth(
         for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
         return 1;
     }
+    /* PC34 DUNVIEW.C F0115 copies D1 indices directly. F0093/F8160
+     * changes the viewport DAC entries 9 and 10 for the whole map.
+     * Keep those indices intact for the later viewport bank selection. */
+    if (depthIndex == 0 && state &&
+        (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
+         state->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
+         state->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON) &&
+        (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
+         !strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611"))) {
+        for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
+        return 1;
+    }
     for (i = 0; i < 16; ++i) palette[i] = src[i];
 
     /* ReDMCSB DUNVIEW.C F0093/F0695 changes the active VGA palette entries
