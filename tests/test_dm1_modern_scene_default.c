@@ -10,6 +10,7 @@ static int repeated_rows_check(void)
         uint32_t previous[8*12],actual[8*12];
         for(int y=0;y<136*canvas;y++){
             int reuse=dm1_modern_dynamic_scale_reuses_row(y,canvas,scene);
+            if(reuse && y==0)return 0;
             if(reuse){memcpy(actual,previous,(size_t)8*canvas*sizeof(*actual));reused++;}
             for(int x=0;x<8*canvas;x++){
                 int sourceY=y/canvas,epxY=y/(canvas/2);
