@@ -623,3 +623,53 @@ difference between CPU and OpenGL was 0.44 levels across the viewport.
 This test covers the four-member centre formation at a hidden wall
 inscription. The nearby portal at (26,29) lies behind the camera.
 No field or other group overlaps the four Screamers here.
+
+### Screamers moving to either side
+
+The same full group can move into a side lane, or the party can
+strafe beside it. Group 153 still occupies four cells. The host
+F0115 side plan records three draws in the views below.
+`dm1_creature_side_draw_plan` caps the number of placements at three.
+`dm1_viewport_3d_c3200_creature_side_zone_point` selects the original
+anchors from the side rows of ReDMCSB DUNVIEW.C G0224, lines 1836–1848.
+Modern accepts only matching current draws with all four F0145
+cells occupied. It never fills an absent placement. This verifies
+the host's indexed projection without claiming retail DOS parity.
+
+Start each trial with a fresh game and a controlled camera at map 1
+(x,29,W). Use the native timeline and commands below. Draw each tick
+in the first two trials. In the last trial draw ticks 1–11 and then
+13, 17 and every fourth tick through 133.
+
+| Starting x | Input | Recorded transition |
+| --- | --- | --- |
+| 21 | Back up at ticks 9 and 17 | The group moves from D1C to D1L on tick 2, then recedes to D2L and D3L |
+| 22 | Strafe left on tick 1 and right on tick 9 | D2R behind the wall, then D2C |
+| 23 | Idle | D3C at tick 121, D3R at ticks 125 and 133 |
+
+| View | Graphic | Draw 1 | Draw 2 | Draw 3 | Later wall covers |
+| --- | --- | ---: | ---: | ---: | ---: |
+| D1L | G603 | 2014 | 1279 | 2014 | 0 |
+| D2L | G799 | 864 | 521 | 864 | 0 |
+| D3L | G798 | 380 | 179 | 380 | 0 |
+| D2R | G799 | 860 | 703 | 864 | 4 |
+| D3R | G798 | 380 | 363 | 380 | 0 |
+
+The CPU and OpenGL checks rebuild the original frontmost writer at
+each pixel, then apply later F0104/F0105 wall writes. The wall masks
+the entire mesh, including leaves outside the original silhouette.
+The D2R wall covers four opaque samples from the first draw. A separate
+game-presenter replay with the independent creature wall diagnostic
+confirmed those four samples at ticks 1 and 2. OpenGL resets history
+on the lane change and reuses the three D3R poses on tick 133.
+
+With diagnostics disabled the game presenter matched the previous
+indexed frame, palette, owner page and projected writer order at
+14 samples. Centre views also matched the previous rendered viewport.
+The largest mean absolute RGB difference between CPU and OpenGL
+was 0.36 levels. The extra samples include a forward step from
+(22,29,W) on tick 1 followed by a backward step on tick 9.
+
+The nearby D1R strafe produced no F0115 draws in the measured view.
+There is no D1R mesh claim. The partially occupied group case and
+multiple members behind a teleporter remain open.

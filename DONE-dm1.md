@@ -3,6 +3,8 @@
 [CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
 verified both rows of group 153 at three distances and fallback
 when the wall text faces the party or the group loses a subcell.
+[Side movement](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
+verified five lateral views and four source pixels hidden by a nearer wall.
 
 ## Ghost between separate teleporter fields
 

@@ -49,8 +49,10 @@ Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-tra
 at moving ornament edges and in encounters beyond the first Mummy.
 Check overlapping fields and a multi-member group inside a field.
 [Four Screamers](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
-cover a full group in the centre lane without a teleporter. Verify
-partially occupied groups and lateral views separately.
+cover a full group in the centre lane without a teleporter.
+[Side views](docs/dm1/modern_general_static_ownership.md#screamers-moving-to-either-side)
+cover three recorded draws in both lanes. Verify partially occupied
+groups and a D1R view with actual indexed creature draws.
 [Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
 cover one moving Ghost with a fully visible silhouette. Verify views
 where the fields or a foreground wall obstruct the actor.

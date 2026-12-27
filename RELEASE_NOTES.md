@@ -2,7 +2,8 @@
 
 - Render the four Screamers in the map 1 corridor in two rows in
   Modern DM1. An inscription on a hidden wall face no longer forces
-  the group back to sprites.
+  the group back to sprites. The Screamers stay in 3D when they
+  move to either side, with the nearer wall hiding their roots.
 
 - Show the approaching Ghost in 3D between the two map 7 teleporters
   in Modern DM1 while preserving the original shimmer on both sides.
