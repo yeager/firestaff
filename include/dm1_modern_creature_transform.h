@@ -352,6 +352,20 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.roughness = 0.51f;
         }
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
+        !p->sourceItemMesh && point->material == 3) {
+        /* G647–650 put cyan (4) above deep blue (14), with a small
+         * white glint (15) high on the front of G647 and G650. */
+        float cyan = fminf(1.0f, fmaxf(0.0f, (point->ny+0.68f)*1.8f));
+        float attack = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+        float light = 0.9f*point->nz + 0.43589f*point->ny;
+        float spot = fmaxf(0.0f, 1.0f-(1.0f-light)*(17.0f-7.0f*attack));
+        cyan *= cyan*(3.0f-2.0f*cyan);
+        mat.baseColor[1] = 0.015f+0.65f*cyan;
+        mat.emissive[0] = 0.76f*spot*spot;
+        mat.emissive[1] = 0.018f+0.44f*cyan+0.33f*spot;
+        mat.emissive[2] = 0.52f+0.28f*spot;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 20 &&
         !p->sourceItemMesh && point->material == 0) {
         /* G651 and G652 break up the violet surface with narrow navy

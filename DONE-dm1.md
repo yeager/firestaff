@@ -12399,3 +12399,15 @@ Six original PC34 map 11 views of groups 0x103e, 0x1014 and 0x108b
 retained byte-identical ownership masks across G643 through G645,
 including (27,2,E) with two floor items. Four adjacent views did not
 admit Modern creatures before or after this change.
+
+## Modern DM1 Materializer core
+
+Bob reproduced all 1,836 vertices and motion deltas. Mesh and both
+27-creature render tests passed. The unlit checks measure the blue
+and cyan centroids and the white highlight in all four poses.
+
+The PC34 map 11 probes retained byte-identical ownership masks in
+four G647 through G649 views of groups 0x1084, 0x108a and 0x1089.
+Eight other nearby views did not admit Modern creatures before or
+after this change. G650 was checked against the indexed source and
+rendered in the test scene. G649 still has extra strands in Modern.

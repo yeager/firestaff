@@ -65,6 +65,12 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * 60.0f / 64.0f;
         p.y = -0.018f;
     }
+    if (type == 19) {
+        /* G647–650 share the 64 by 84 frame. Keep the high core
+         * inside the test camera at the same angular size as D1. */
+        p.width = 0.525f;
+        p.height = p.width * 84.0f / 64.0f;
+    }
     if (type == 20) {
         p.width = 1.16f;
         p.height = p.width * (attack ? 80.0f : 27.0f) / 112.0f;
@@ -216,6 +222,23 @@ static unsigned render(int type, unsigned facing, float attack)
     }
 #endif
     return farthest - nearest > 0.01f ? count : 0;
+}
+
+/* G647–650. Both colors survive without incident lighting and the
+ * blue centroid lies below the cyan one. G647 and G650 face us. */
+static int materializer_core(const float *pixels, const uint16_t *ids, int front)
+{
+    unsigned blue=0,cyan=0,white=0,blueY=0,cyanY=0;
+    for (int i=0;i<N;i++) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6 || c[2]<0.40f) continue;
+        if (c[0]>0.25f) white++;
+        else if (c[1]<0.15f) {blue++;blueY+=i/W;}
+        else if (c[1]>0.35f) {cyan++;cyanY+=i/W;}
+    }
+    if (cyan>40 && blue>20 && blueY*cyan>cyanY*blue && (white>=3)==front) return 1;
+    fprintf(stderr,"Materializer front=%d cyan=%u blue=%u white=%u\n",front,cyan,blue,white);
+    return 0;
 }
 
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
@@ -381,7 +404,7 @@ int main(void)
      * profile, back and attack. */
     motionMode = 1;
     Dm1ModernSpecularEnvironment specular = {0};
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -825,6 +848,15 @@ int main(void)
 #ifdef DM1_CREATURE_RENDER_GL
         if (red_pixels(gpuHdr, gpuMaterial) < 40 ||
             (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
+#endif
+    }
+    for (unsigned view=0;view<4;view++) {
+        const unsigned facing[4]={3,2,1,3};
+        int front=view==0 || view==3;
+        if (!render(19,facing[view],view==3) ||
+            !materializer_core(hdr,material,front)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (!materializer_core(gpuHdr,gpuMaterial,front)) return 1;
 #endif
     }
     /* The coal bed remains lit throughout the cycle. Red branches

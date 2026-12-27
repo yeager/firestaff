@@ -208,6 +208,16 @@ Slopes follow the study's radial amplitudes of 0.012, 0.021 and
 0.029. The blends between sections and polish marks are inferred.
 The crest, visor, slots, limbs and both swords retain their finishes.
 
+## Materializer G647–G650
+
+[19-materializer.pipe](19-materializer.pipe) uses three coiled strands,
+two rings and 24 specks around a 162-vertex core. Only the core uses
+the light material. The Modern renderers interpret index 4 as cyan
+above the blue lower edge (14). The white spot (15) occupies four
+pixels in G647 and eight in G650. Its smooth falloff is inferred.
+G649 has just 58 opaque pixels, all in the core. The Bob model
+currently retains the strands and rings in that view.
+
 ## Water Elemental G651–G652
 
 [20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1

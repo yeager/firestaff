@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the Materializer’s floating core a cyan upper glow, deep blue
+  lower edge and a brighter spot during attacks in Modern DM1.
+
 - Let highlights follow the fluted breastplate, waist and helmet of
   the Animated Armour in Modern DM1.
 
