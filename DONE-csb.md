@@ -11446,3 +11446,22 @@ radeonsi, 3840x2160 direct measured 53.889 ms p50 / 55.511 ms p95, and
 staged medians were 56.273 ms and 26.313 ms. This is a short static scene
 measurement. Sustained gameplay, physical displays and GPU-only presentation
 remain unverified.
+
+## CSB Modern scene resolution scaling
+
+The HDR scene, depth, motion, temporal and bloom targets can render at
+0.5 to 1.0 of the output dimensions. The display pass retains the full
+output size. The CSB viewport reads `FIRESTAFF_CSB_RENDER_SCALE` on open
+and defaults to native resolution for missing or invalid values.
+
+Native scale matched the previous constructor exactly. The scaled output
+was stable, temporal rendering completed, and invalid scales were rejected.
+English and Japanese hardware and Mesa live-scale checks and all 180
+controlled floor objects passed. The live invalid setting reproduced native
+output exactly.
+
+In a short local radeonsi static-scene readback benchmark, 3840x2160 direct
+p50 measured 53.555 ms at scale 1.0, 28.392 ms at 0.67 and 21.028 ms at 0.5.
+At 3840x1080 the corresponding medians were 23.548, 17.443 and 11.507 ms.
+These samples include synchronous readback. Sustained gameplay and image
+quality on physical 4K and 32:9 displays remain open.

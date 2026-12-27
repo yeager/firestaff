@@ -1627,6 +1627,22 @@ static int prewarm_source_light_rows(
     return 1;
 }
 
+/* Optional Modern scene resolution. Invalid values retain native rendering. */
+static float csb_modern_scene_scale(void)
+{
+    const char *value = getenv("FIRESTAFF_CSB_RENDER_SCALE");
+    char *end;
+    float scale;
+    if (!value || !*value) return 1.0f;
+    scale = strtof(value, &end);
+    if (*end || !(scale >= 0.5f && scale <= 1.0f)) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,
+            "Invalid CSB render scale; using native resolution.");
+        return 1.0f;
+    }
+    return scale;
+}
+
 int csb_v22_gl_viewport_open(
     CSB_V22_GLViewport *viewport, int width, int height,
     const CSB_V1_BootProfile *profile,
@@ -1668,8 +1684,8 @@ int csb_v22_gl_viewport_open(
                                           &state->material_cache[0].material) ||
         !viewport_environment(state, state->material_cache[0].material,
                               environment) ||
-        !csb_v22_gl_renderer_create(
-            &state->renderer, width, height,
+        !csb_v22_gl_renderer_create_scaled(
+            &state->renderer, width, height, csb_modern_scene_scale(),
             state->material_cache[0].material->albedo_rgba,
             sizeof(state->material_cache[0].material->albedo_rgba),
             state->material_cache[0].material->detail_rgba,

@@ -47,6 +47,14 @@ int csb_v22_gl_renderer_create(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Render the HDR scene at 0.5..1.0 of the output dimensions. The display
+ * pass still writes the full output size. The native constructor uses 1.0. */
+int csb_v22_gl_renderer_create_scaled(
+    CSB_V22_GLRenderer *renderer, int width, int height, float scene_scale,
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const uint8_t *detail_rgba, size_t detail_size,
+    const float *environment_rgb, size_t environment_count);
+
 /* Optional Modern art study. Loads the shared dungeon PBR pack from its
  * maps directory. Failure leaves the existing source materials active. */
 int csb_v22_gl_renderer_load_shared_dungeon(

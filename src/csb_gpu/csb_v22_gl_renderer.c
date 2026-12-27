@@ -64,6 +64,7 @@ typedef struct CSB_V22_GLActorTexture {
 
 typedef struct CSB_V22_GLState {
     int width, height;
+    int scene_width, scene_height;
     float atmosphere_density;
     int environment_quarter_turn;
     int hdr_lighting;
@@ -585,8 +586,8 @@ static void upload_environment_levels(const float *pixels, int allocate)
     }
 }
 
-int csb_v22_gl_renderer_create(
-    CSB_V22_GLRenderer *renderer, int width, int height,
+int csb_v22_gl_renderer_create_scaled(
+    CSB_V22_GLRenderer *renderer, int width, int height, float scene_scale,
     const uint8_t *albedo_rgba, size_t albedo_size,
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count)
@@ -606,6 +607,7 @@ int csb_v22_gl_renderer_create(
     const uint8_t flat_detail[4] = {128,128,255,230};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
         width < 1 || height < 1 || width > 4096 || height > 4096 ||
+        !isfinite(scene_scale) || scene_scale < 0.5f || scene_scale > 1.0f ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
         !detail_rgba || detail_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
         !environment_rgb || environment_count < CSB_V22_ENV_FLOATS ||
@@ -642,6 +644,8 @@ int csb_v22_gl_renderer_create(
     state->hdr_lighting = environment_is_hdr(environment_rgb);
     state->width = width;
     state->height = height;
+    state->scene_width = (int)ceilf(width * scene_scale);
+    state->scene_height = (int)ceilf(height * scene_scale);
     state->exposure = 0.45f;
     state->bloom_strength = 0.04f;
     state->reflection_blur = 1.0f;
@@ -728,22 +732,23 @@ int csb_v22_gl_renderer_create(
                    GL_RG, GL_FLOAT, brdf_lut,
                    GL_LINEAR, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE0);
-    upload_texture(state->hdr_color, GL_RGBA16F, width, height,
-                   GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
+    upload_texture(state->hdr_color, GL_RGBA16F, state->scene_width, state->scene_height,
+                   GL_RGBA, GL_FLOAT, NULL,
+                   scene_scale < 1.0f ? GL_LINEAR : GL_NEAREST, GL_CLAMP_TO_EDGE);
     upload_texture(state->display_color, GL_RGBA8, width, height,
                    GL_RGBA, GL_UNSIGNED_BYTE, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
-    upload_texture(state->motion_color, GL_RGBA16F, width, height,
+    upload_texture(state->motion_color, GL_RGBA16F, state->scene_width, state->scene_height,
                    GL_RGBA, GL_FLOAT, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
     for (int i = 0; i < 2; ++i)
-        upload_texture(state->temporal_color[i], GL_RGBA16F, width, height,
+        upload_texture(state->temporal_color[i], GL_RGBA16F, state->scene_width, state->scene_height,
                        GL_RGBA, GL_FLOAT, NULL,
                        GL_LINEAR, GL_CLAMP_TO_EDGE);
-    upload_texture(state->hdr_depth, GL_DEPTH_COMPONENT24, width, height,
+    upload_texture(state->hdr_depth, GL_DEPTH_COMPONENT24, state->scene_width, state->scene_height,
                    GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
-    upload_texture(state->history_depth, GL_DEPTH_COMPONENT24, width, height,
+    upload_texture(state->history_depth, GL_DEPTH_COMPONENT24, state->scene_width, state->scene_height,
                    GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
@@ -755,7 +760,8 @@ int csb_v22_gl_renderer_create(
                        GL_LINEAR, GL_CLAMP_TO_EDGE);
     }
     glGenTextures(1, &state->bloom_color);
-    upload_texture(state->bloom_color, GL_RGBA16F, (width+3)/4, (height+3)/4,
+    upload_texture(state->bloom_color, GL_RGBA16F, (state->scene_width+3)/4,
+                   (state->scene_height+3)/4,
                    GL_RGBA, GL_FLOAT, NULL, GL_LINEAR,
                    GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -810,6 +816,17 @@ failed:
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)host_unpack_buffer);
     return 0;
+}
+
+int csb_v22_gl_renderer_create(
+    CSB_V22_GLRenderer *renderer, int width, int height,
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const uint8_t *detail_rgba, size_t detail_size,
+    const float *environment_rgb, size_t environment_count)
+{
+    return csb_v22_gl_renderer_create_scaled(renderer, width, height, 1.0f,
+        albedo_rgba, albedo_size, detail_rgba, detail_size,
+        environment_rgb, environment_count);
 }
 
 int csb_v22_gl_renderer_update_materials(
@@ -1370,9 +1387,9 @@ static int draw_internal(
                 }
             }
         jitter[0] = 2.0f * (halton(state->jitter_index + 1u, 2u) - 0.5f) /
-                    state->width;
+                    state->scene_width;
         jitter[1] = 2.0f * (halton(state->jitter_index + 1u, 3u) - 0.5f) /
-                    state->height;
+                    state->scene_height;
     }
     host_scissor = glIsEnabled(GL_SCISSOR_TEST);
     host_blend = glIsEnabled(GL_BLEND);
@@ -1427,7 +1444,7 @@ static int draw_internal(
                  (GLsizeiptr)packet->vertex_count *
                      CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                  packet->vertices, GL_DYNAMIC_DRAW);
-    glViewport(0, 0, state->width, state->height);
+    glViewport(0, 0, state->scene_width, state->scene_height);
     glBindFramebuffer(GL_FRAMEBUFFER, state->hdr_fbo);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -1618,7 +1635,7 @@ static int draw_internal(
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, state->history_depth);
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
-                            state->width, state->height);
+                            state->scene_width, state->scene_height);
     }
     /* The display shader already applies the sRGB transfer to its RGBA8
      * target. SDL's host context may have automatic framebuffer encoding
@@ -1629,7 +1646,7 @@ static int draw_internal(
     glDisable(GL_CULL_FACE);
     if (state->bloom_strength > 0.0f) {
         glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_fbo);
-        glViewport(0, 0, (state->width+3)/4, (state->height+3)/4);
+        glViewport(0, 0, (state->scene_width+3)/4, (state->scene_height+3)/4);
         glUseProgram(state->bloom_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, state->temporal_aa

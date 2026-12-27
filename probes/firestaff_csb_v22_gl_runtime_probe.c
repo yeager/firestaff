@@ -167,6 +167,42 @@ static int compare_milliseconds(const void *left, const void *right)
     return (a > b) - (a < b);
 }
 
+static int check_scene_scale(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment,
+    const float projection[16], const uint8_t *native, uint8_t *scaled,
+    uint8_t *repeat, size_t size)
+{
+    CSB_V22_GLRenderer renderer = {0};
+    const uint8_t *albedo = material->albedo_rgba, *detail = material->detail_rgba;
+    size_t albedo_size = sizeof(material->albedo_rgba);
+    size_t detail_size = sizeof(material->detail_rgba);
+    int ok = !csb_v22_gl_renderer_create_scaled(&renderer, WIDTH, HEIGHT, NAN,
+                 albedo, albedo_size, detail, detail_size, environment, CSB_V22_ENV_FLOATS) &&
+             !csb_v22_gl_renderer_create_scaled(&renderer, WIDTH, HEIGHT, 0.49f,
+                 albedo, albedo_size, detail, detail_size, environment, CSB_V22_ENV_FLOATS) &&
+             !csb_v22_gl_renderer_create_scaled(&renderer, WIDTH, HEIGHT, 1.01f,
+                 albedo, albedo_size, detail, detail_size, environment, CSB_V22_ENV_FLOATS) &&
+             csb_v22_gl_renderer_create_scaled(&renderer, WIDTH, HEIGHT, 1.0f,
+                 albedo, albedo_size, detail, detail_size, environment, CSB_V22_ENV_FLOATS) &&
+             csb_v22_gl_renderer_set_exposure(&renderer, 1.0f) &&
+             csb_v22_gl_renderer_draw(&renderer, packet, projection, scaled, size, WIDTH*4) &&
+             memcmp(native, scaled, size) == 0;
+    csb_v22_gl_renderer_destroy(&renderer);
+    if (!ok) return 0;
+    ok = csb_v22_gl_renderer_create_scaled(&renderer, WIDTH, HEIGHT, 0.75f,
+             albedo, albedo_size, detail, detail_size, environment, CSB_V22_ENV_FLOATS) &&
+         csb_v22_gl_renderer_set_exposure(&renderer, 1.0f) &&
+         csb_v22_gl_renderer_draw(&renderer, packet, projection, scaled, size, WIDTH*4) &&
+         csb_v22_gl_renderer_draw(&renderer, packet, projection, repeat, size, WIDTH*4) &&
+         memcmp(scaled, repeat, size) == 0 && memcmp(native, scaled, size) != 0 &&
+         csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) &&
+         csb_v22_gl_renderer_draw(&renderer, packet, projection, scaled, size, WIDTH*4) &&
+         csb_v22_gl_renderer_draw(&renderer, packet, projection, repeat, size, WIDTH*4);
+    csb_v22_gl_renderer_destroy(&renderer);
+    if (ok) puts("CSB scene scale: native=exact scaled=stable temporal=valid invalid=rejected");
+    return ok;
+}
+
 /* Compare directly packed and byte-stride output on the same source scene.
  * The timings include synchronous GPU readback and any staging copy. */
 static int bench_readback(const CSB_V22_DrawPacket *packet,
@@ -174,6 +210,8 @@ static int bench_readback(const CSB_V22_DrawPacket *packet,
 {
     static const int sizes[][2] = {{3840, 2160}, {3840, 1080}};
     uint64_t frequency = SDL_GetPerformanceFrequency();
+    const char *scale_text = getenv("FIRESTAFF_CSB_BENCH_SCENE_SCALE");
+    float scene_scale = scale_text ? strtof(scale_text, NULL) : 1.0f;
     for (size_t size_index = 0; size_index < 2; ++size_index) {
         int width = sizes[size_index][0], height = sizes[size_index][1];
         int tight_stride = width * 4, padded_stride = tight_stride + 1;
@@ -185,7 +223,7 @@ static int bench_readback(const CSB_V22_DrawPacket *packet,
         double times[2][20];
         int ok = tight && padded &&
             csb_v22_gl_frame_bridge_projection(width, height, projection) &&
-            csb_v22_gl_renderer_create(&renderer, width, height,
+            csb_v22_gl_renderer_create_scaled(&renderer, width, height, scene_scale,
                 material->albedo_rgba, sizeof(material->albedo_rgba),
                 material->detail_rgba, sizeof(material->detail_rgba),
                 environment, CSB_V22_ENV_FLOATS);
@@ -209,8 +247,8 @@ static int bench_readback(const CSB_V22_DrawPacket *packet,
         if (ok) {
             for (int path = 0; path < 2; ++path) {
                 qsort(times[path], 20, sizeof(double), compare_milliseconds);
-                printf("CSB readback %dx%d %s: p50=%.3fms p95=%.3fms renderer=%s\n",
-                    width, height, path ? "staged" : "direct", times[path][10],
+                printf("CSB readback %dx%d scale=%.2f %s: p50=%.3fms p95=%.3fms renderer=%s\n",
+                    width, height, scene_scale, path ? "staged" : "direct", times[path][10],
                     times[path][18], (const char *)glGetString(GL_RENDERER));
             }
         }
@@ -360,7 +398,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback | --check-live-scale]\n",
               stderr);
         return 2;
     }
@@ -425,6 +463,31 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
     if (argc == 5 && strcmp(argv[4], "--bench-readback") == 0) {
         ok = bench_readback(&packet, material, environment);
+        goto cleanup;
+    }
+    if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                   first, pixels, WIDTH*4) ||
+        !check_scene_scale(&packet, material, environment, view_projection,
+                           first, second, saved, pixels)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-live-scale") == 0) {
+        SDL_setenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE", "1", 1);
+        if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH*4, &viewport_quads)) goto cleanup;
+        csb_v22_gl_viewport_close(&viewport);
+        SDL_setenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE", "0.75", 1);
+        if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH*4, &viewport_quads) ||
+            viewport_quads != 79 || memcmp(first, second, pixels) == 0) goto cleanup;
+        csb_v22_gl_viewport_close(&viewport);
+        SDL_setenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE", "invalid", 1);
+        if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH*4, &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        puts("CSB live scene scale: scaled=changed invalid=native");
+        ok = 1;
         goto cleanup;
     }
     if (!check_mirrored_normal(&renderer, material, view_projection,

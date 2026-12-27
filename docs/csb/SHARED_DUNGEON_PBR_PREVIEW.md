@@ -50,3 +50,18 @@ verify high radiance, rejection, lighting changes and source restoration.
 Set FIRESTAFF_CSB_PBR_TEST_DIR to exercise loading and restoration of the
 shared maps. Set FIRESTAFF_CSB_PBR_CAPTURE to a private PPM path to inspect
 the preview.
+
+## Modern scene resolution
+
+Modern defaults to native scene resolution. Set `FIRESTAFF_CSB_RENDER_SCALE`
+to a value from `0.5` through `1.0` before starting Firestaff to render the
+HDR scene at a lower resolution. For example, `0.75` renders each scene
+dimension at 75 percent. The display pass still writes the requested output
+dimensions. Invalid values use native resolution. Original mode is unaffected.
+
+The scaled scene uses linear filtering. Fine geometry and depth effects can
+lose detail at lower scales. The setting is read when the CSB viewport opens.
+
+The original-media GL probe supports `--check-live-scale` and
+`--bench-readback`. For the latter, set `FIRESTAFF_CSB_BENCH_SCENE_SCALE`
+to compare scene scales at 3840x2160 and 3840x1080.
