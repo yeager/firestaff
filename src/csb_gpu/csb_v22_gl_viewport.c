@@ -30,6 +30,7 @@
 #include "csb_v22_closed_helmet.h"
 #include "csb_v22_jeweled_crown.h"
 #include "csb_v22_leather_sandals.h"
+#include "csb_v22_upright_boots.h"
 #include "csb_v22_plate_cuirass.h"
 #include "csb_v22_plate_gauntlets.h"
 #include "csb_v22_plate_greaves.h"
@@ -148,6 +149,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t iron_helmet_texture_id;
     uint8_t iron_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t iron_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *upright_boots_template, *white_boots_template;
+    int upright_boots_vertex_count, upright_boots_texture_valid[2];
+    uint64_t upright_boots_texture_id[2];
+    uint8_t upright_boots_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t upright_boots_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
     float *leather_sandals_template;
     int leather_sandals_vertex_count, leather_sandals_texture_valid;
     uint64_t leather_sandals_texture_id;
@@ -293,6 +299,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->key_template);
     free(state->wooden_shield_template);
     free(state->round_shield_template);
+    free(state->white_boots_template);
+    free(state->upright_boots_template);
     free(state->leather_sandals_template);
     free(state->jeweled_crown_template);
     free(state->closed_helmet_template);
@@ -512,6 +520,60 @@ static int prepare_closed_helmet(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 3u;
+    return 1;
+}
+
+static int prepare_upright_boots(CSB_V22_GLViewportState *state, int white,
+    int flying, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (white < 0 || white > 1) return 0;
+    if (!state->upright_boots_template) {
+        state->upright_boots_template = malloc(capacity * sizeof(float));
+        if (!state->upright_boots_template ||
+            !csb_v22_upright_boots_build(state->upright_boots_template, capacity,
+                &state->upright_boots_vertex_count)) {
+            free(state->upright_boots_template);
+            state->upright_boots_template = NULL;
+            return 0;
+        }
+    }
+    if (white && !state->white_boots_template) {
+        const float sy = 28.0f/25.0f;
+        int n = state->upright_boots_vertex_count;
+        float *shape = malloc((size_t)n * 8u * sizeof(float));
+        if (!shape) return 0;
+        memcpy(shape, state->upright_boots_template, (size_t)n * 8u * sizeof(float));
+        for (int i = 0; i < n; ++i) {
+            float *p = shape + i*8;
+            float nx = p[5], ny = p[6]/sy, nz = p[7];
+            float length = sqrtf(nx*nx + ny*ny + nz*nz);
+            p[1] *= sy;
+            p[5] = nx/length; p[6] = ny/length; p[7] = nz/length;
+        }
+        state->white_boots_template = shape;
+    }
+    if (!state->upright_boots_texture_valid[white]) {
+        if (!csb_v22_upright_boots_textures(white, palette,
+                state->upright_boots_color[white], state->upright_boots_detail[white],
+                sizeof(state->upright_boots_color[white])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->upright_boots_texture_id[white] = state->next_texture_id;
+        state->upright_boots_texture_valid[white] = 1;
+    }
+    place_small_object(packet, white ? state->white_boots_template :
+        state->upright_boots_template, state->upright_boots_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x55504254) + (unsigned)(2*white + !!flying);
+    draw->packet = packet;
+    draw->rgba = state->upright_boots_color[white];
+    draw->detail_rgba = state->upright_boots_detail[white];
+    draw->rgba_size = sizeof(state->upright_boots_color[white]);
+    draw->detail_size = sizeof(state->upright_boots_detail[white]);
+    draw->texture_id = state->upright_boots_texture_id[white];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 4u;
     return 1;
 }
 
@@ -1562,6 +1624,7 @@ static int prepare_scene_actors(
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
         state->wooden_shield_texture_valid = 0;
+        memset(state->upright_boots_texture_valid, 0, sizeof(state->upright_boots_texture_valid));
         state->leather_sandals_texture_valid = 0;
         state->jeweled_crown_texture_valid = 0;
         state->closed_helmet_texture_valid = 0;
@@ -1700,7 +1763,16 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 6 && native_graphic == 554) {
+            if (group->type == 6 && (native_graphic == 556 || native_graphic == 580)) {
+                if (!prepare_upright_boots(state, native_graphic == 580, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+                        if (group->type == 6 && native_graphic == 554) {
                 if (!prepare_leather_sandals(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -2184,7 +2256,16 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 6 && native_graphic == 554) {
+                if (object.thing_type == 6 && (native_graphic == 556 || native_graphic == 580)) {
+                    if (!prepare_upright_boots(state, native_graphic == 580, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                                if (object.thing_type == 6 && native_graphic == 554) {
                     if (!prepare_leather_sandals(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;

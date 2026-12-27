@@ -124,6 +124,15 @@ static int check_edition(const char *graphics_path, const char *executable_path)
         printf("original F31 blue robe: %dx%d blue pixels=%d\n",
                width, height, blue_pixels);
     }
+    for (int white = 0; white <= 1; ++white) {
+        int subtype = white ? 56 : 15;
+        if (!csb_v22_fmtowns_floor_object_build(graphics, graphics_size,
+                palette, 6, subtype, rgba, sizeof(rgba), &width, &height) ||
+            width != 48 || height != (white ? 28 : 25) ||
+            csb_v1_viewport_f0115_first_object_native_graphic_pc34(6, subtype) !=
+                (white ? 580 : 556)) goto cleanup;
+    }
+    puts("original F31 upright boots: 48x25 and 48x28");
     {
         static const int family_count[11] = {
             0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53

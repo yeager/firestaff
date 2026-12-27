@@ -11341,3 +11341,18 @@ changed hardware pixels in the controlled viewport. Injected model
 failure was rejected cleanly under AddressSanitizer. Strap depth and
 buckle construction are interpretations. Natural encounters and
 flight still need visual review.
+
+## CSB Modern upright boots
+
+F31 G556 and G580 select the upright footwear at C06 subtypes 15 and
+56. The source dimensions are 48 by 25 and 48 by 28. Modern shares a
+Bob-authored paired boot mesh, with a taller white variant and separate
+green and white palette materials. The taller variant transforms normals
+with the geometry.
+
+Geometry and original-media dimension tests passed, as did a repeatable
+Bob export. English and Japanese hardware and Mesa floor sweeps passed.
+The controlled hardware views changed 925 and 1,165 pixels. An injected
+construction failure was rejected cleanly under AddressSanitizer. The
+shared shape is an interpretation of the two source silhouettes.
+Natural encounters and flight still need visual review.
