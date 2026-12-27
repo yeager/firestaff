@@ -1,3 +1,11 @@
+## First Mummy and torch transitions
+
+Original-media CPU and OpenGL runs followed group `0x10a9` through
+G822, G819 and G613 at the first open door. The rear view retained
+337 source owner pixels. The [combat replay](docs/dm1/modern_source_local_light.md#first-mummy-encounter)
+covered torch removal and replacement during attacks. A separate
+run reached burnout between two attacks.
+
 ## Modern torch burnout
 
 On PC34 map 1, Chani retained the original torch through 15 charge

@@ -46,7 +46,10 @@ Extend the [G78/G79 walk](docs/dm1/modern_general_static_ownership.md#live-ceili
 to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
-at moving ornament edges and during torch burnout in combat.
+at moving ornament edges and in encounters beyond the first Mummy.
+Check distant Mummy ground contact. The D3 sole projects too near
+the horizon for the current floor test and the D2 projection reaches
+a wall. The close D1 pose has two verified sole contacts.
 At the [first grate](docs/dm1/modern_source_local_light.md#torch-burnout-and-room-lighting)
 the foreground averages 18 after burnout against 13 in PC34. Review
 the remaining brightness difference across more maps and moving lights.

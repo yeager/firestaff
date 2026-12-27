@@ -298,7 +298,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 }
 
 typedef struct ProgressiveFloorSensor {
-    int forward,side,outside,oituProfiles;
+    int forward,side,outside,oituProfiles,mummyRear;
 } ProgressiveFloorSensor;
 
 static int progressive_single_item(void)
@@ -346,7 +346,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
     int wallOrnamentsVerified=0;
-    int oituProfile=0,mummyFront=0;
+    int oituProfile=0,mummyLane=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     if(floorSensor && drawCount>=1 && drawCount<=3){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
@@ -358,9 +358,17 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
             oituProfile=planned && draw.creatureType==21 &&
                 draw.graphicsId==654 && draw.depthIndex==0;
-            mummyFront=planned && drawCount==1 && draw.creatureType==10 &&
-                ((draw.graphicsId==613 && draw.depthIndex==0) ||
-                 (draw.graphicsId==819 && draw.depthIndex==1));
+            /* The same D4 exclusions apply when the first Mummy
+             * presents its back in D3C before turning toward the party. */
+            floorSensor->mummyRear=planned && drawCount==1 && draw.creatureType==10 &&
+                draw.sourceMapIndex==1 && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
+                draw.graphicsId==822 && draw.depthIndex==2 && !draw.mirrored &&
+                draw.destinationW==28 && draw.destinationH==36 &&
+                draw.sourceMapX==view->world.party.mapX+3*dx[direction] &&
+                draw.sourceMapY==view->world.party.mapY+3*dy[direction];
+            mummyLane=floorSensor->mummyRear || (planned && drawCount==1 &&
+                draw.creatureType==10 && ((draw.graphicsId==613 && draw.depthIndex==0) ||
+                (draw.graphicsId==819 && draw.depthIndex==1)));
         }
     }
     for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
@@ -417,7 +425,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
              * G2028[16..18] is -1, so a D4 weapon cannot reach C2500
              * (DUNVIEW.C:373,4811,4923). Keep visiting the chain and
              * protect all nearer item and door writers as usual. */
-            if(mummyFront && forward==4 && element==DUNGEON_ELEMENT_WALL &&
+            if(mummyLane && forward==4 && element==DUNGEON_ELEMENT_WALL &&
                dm1_viewport_3d_f0115_c2500_c2900_row(forward,side)<0 &&
                (type==THING_TYPE_SENSOR || type==THING_TYPE_WEAPON)){
                 if(things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
@@ -680,6 +688,17 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int meshFacing=dm1_modern_creature_draw_facing(draw.creatureType,
             (directions>>(draw.creatureOrdinal*2))&3u,direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
+        if(floorSensor->mummyRear){
+            /* F0115:5330 and F0460:917-920 select the D3 back view.
+             * The indexed draw uses the stored GROUP direction, which
+             * can differ from ACTIVE during the turn. Match the actual
+             * selection and reject a stale group instead of rotating G822. */
+            int mirror=0;
+            meshFacing=things->groups[index].direction;
+            if(meshFacing!=direction || things->groups[index].count ||
+               M11_GameView_GetCreatureSpriteForView(10,2,meshFacing,direction,0,&mirror)!=822 ||
+               mirror)goto fail;
+        }
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
         /* ReDMCSB DUNVIEW.C G0219:1643,1648. Project the top and

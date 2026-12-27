@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Keep the first Mummy in 3D when it faces away at the far end of
+  the corridor in Modern DM1.
+
 - Dim Modern DM1 walls, floors and 3D models as the torch burns down.
   Removing the torch at the first grate now darkens the corridor.
 

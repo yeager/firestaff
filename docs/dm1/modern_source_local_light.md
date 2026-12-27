@@ -137,3 +137,49 @@ both fixed and ordinary lighting. Through the empty flask, all 16
 samples of the blue potion stayed below 32 in the blue channel in
 the unlit room. Neither path changes the PC34 palette
 selection, equipment, charge schedule or original pixel ownership.
+
+### First Mummy encounter
+
+A second native input run follows the same route, leaving the torch
+equipped on the eastward approach. Turn south, wait until game tick
+411 and press the first door button at logical (167,81). In the
+original-media test, five idle ticks follow each movement command.
+The results below are from the game view and the live presentation
+entry point. They do not establish matching DOSBox timing.
+
+Group `0x10a9` on map 1 first shows its back in D3C. F0115 in
+ReDMCSB `DUNVIEW.C` lines 5330 and 5356–5368 selects the rear image
+when the directions agree. F0460 in `STARTUP2.C` lines 907–926
+allocates the D3 and D2 pairs in front, side and rear order.
+The Mummy's D3 rear key is 818 + 4, or G822. It owns 337 pixels in
+a 28×36 rectangle at (98,69). The stored group direction used by
+the indexed renderer is south. The active AI direction is west at
+this instant. The Modern renderer now verifies the same stored
+direction and back image before turning the existing mesh. Changing
+one indexed pixel or withdrawing that direction rejects the binding.
+The D4 sensor and weapon exclusions remain subject to the same
+source schedule and bounds checks as G819 and G613.
+
+| Tick | Image | Torch power | Mean red on CPU / OpenGL |
+| --- | --- | --- | --- |
+| 415 | G822 rear | 100 | 81 / 81 |
+| 427 | G819 front | 100 | 101 / 101 |
+| 435 | G819 front | 0 | 15 / 15 |
+| 439 | G819 front | 100 | 101 / 101 |
+| 446 | G613 front | 100 | 124 / 133 |
+| 460 | G613 front | 0 | 20 / 20 |
+| 464 | G613 front | 100 | 130 / 130 |
+
+These integer means cover x=420–475, y=160–279 relative to the
+896×544 viewport. Click Chani's action hand at (33,19) on ticks
+435, 439, 460 and 464. Chani lost 25 HP during the last switch.
+A second attack registered at tick 479.
+
+A separate local replay opened the grate at tick 7604 with the
+original torch still equipped. Chani fell from 47 to 30 HP before
+burnout. Group attacks registered at 7672 and 7689. Across ticks
+7679 and 7680 the OpenGL torso sample fell from 40 to 21 and the
+foreground floor from 39 to 18. OpenGL discarded history at 7680
+and resumed it at 7681. CPU and OpenGL differed by 0.15 RGB levels
+on average at burnout. The automated combat check uses the short
+route. The existing closed-grate check covers all 15 charge drops.
