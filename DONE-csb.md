@@ -11410,3 +11410,17 @@ passed for all 180 objects, with 1,353 and 1,341 changed pixels respectively
 for the Firestaff. Injected construction failure was rejected cleanly under
 AddressSanitizer. The setting and core are interpretations. Natural encounters
 and projectile appearance still need visual review.
+
+## CSB Modern emissive material bands
+
+The Modern HDR scene shader accepts an optional emissive mask over the four
+existing material UV bands. The Firestaff core uses a bounded linear
+radiance contribution before atmospheric attenuation and bloom. Other actors
+and the environment retain zero emission by default. Material changes
+participate in the frame history signature.
+
+Original English and Japanese hardware and Mesa probes passed. A controlled
+source-actor test changed 1,861 English and 1,842 Japanese pixels with
+emission enabled and rejected an invalid mask and a nonfinite strength.
+All 180 floor objects remained visible. The core intensity is an artistic
+choice. Natural-scene glow and performance at 4K still need review.

@@ -29,6 +29,10 @@ typedef struct CSB_V22_GLActorDraw {
     /* Optional four-band material mask for textures laid out in quarters.
      * Zero keeps the uniform metallic value for the entire actor. */
     unsigned metallic_bands;
+    /* Optional emissive material bands in the same UV quarters.
+     * Strength is linear HDR radiance relative to the albedo. */
+    unsigned emissive_bands;
+    float emissive_strength;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

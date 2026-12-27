@@ -676,6 +676,8 @@ static int prepare_firestaff(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 2u;
+    draw->emissive_bands = 4u;
+    draw->emissive_strength = 2.5f;
     return 1;
 }
 

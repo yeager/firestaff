@@ -1064,6 +1064,41 @@ int main(int argc, char **argv)
             if (actor_ok) printf("CSB V2.2 metallic material bands: changed=%zu invalid=rejected\n",
                                  changed_bands);
         }
+        if (actor_ok) {
+            couatl_draw.metallic_bands = 0;
+            for (step = 0; step < 2; ++step) {
+                CSB_V22_GLRenderer fresh = {0};
+                couatl_draw.emissive_bands = step ? 4u : 0u;
+                couatl_draw.emissive_strength = 2.5f;
+                int drawn = csb_v22_gl_renderer_create(
+                    &fresh, WIDTH, HEIGHT,
+                    material->albedo_rgba, sizeof(material->albedo_rgba),
+                    material->detail_rgba, sizeof(material->detail_rgba),
+                    environment, CSB_V22_ENV_FLOATS) &&
+                    csb_v22_gl_renderer_draw_with_actors(
+                        &fresh, &packet, &couatl_draw, 1, view_projection,
+                        step ? actor_second : actor_first, pixels, WIDTH * 4);
+                if (drawn) {
+                    couatl_draw.emissive_bands = 16u;
+                    if (csb_v22_gl_renderer_draw_with_actors(
+                            &fresh, &packet, &couatl_draw, 1, view_projection,
+                            actor_second, pixels, WIDTH * 4)) drawn = 0;
+                    couatl_draw.emissive_bands = 4u;
+                    couatl_draw.emissive_strength = NAN;
+                    if (csb_v22_gl_renderer_draw_with_actors(
+                            &fresh, &packet, &couatl_draw, 1, view_projection,
+                            actor_second, pixels, WIDTH * 4)) drawn = 0;
+                }
+                csb_v22_gl_renderer_destroy(&fresh);
+                if (!drawn) actor_ok = 0;
+            }
+            size_t changed_emission = 0;
+            for (size_t k = 0; k < pixels; k += 4)
+                changed_emission += memcmp(actor_first+k, actor_second+k, 3) != 0;
+            if (changed_emission < 20u) actor_ok = 0;
+            if (actor_ok) printf("CSB V2.2 emissive material band: changed=%zu invalid=rejected\n",
+                                 changed_emission);
+        }
         glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
         free(couatl_rgba);
         free(actor_first);
