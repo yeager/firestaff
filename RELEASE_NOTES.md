@@ -119,6 +119,9 @@
 - Restore the Demon’s pale claw tips and the fangs visible when it
   attacks in Modern DM1.
 
+- Show the dark central fold of the Vexirk’s robe and its change to
+  ochre during casting in Modern DM1.
+
 - Keep the Vexirk’s smile grey and show red streaks inside its blue
   spell arcs in Modern DM1.
 

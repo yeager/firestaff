@@ -144,6 +144,13 @@ Both palms rise from the cuffs and the fingers spread as the arcs
 emerge from inside the robe. Keep the two 42-point eyes first so only
 they change from blue to white during the cast.
 
+G627 uses dark brown (3) for the fold below the hood and lighter
+brown (5) for the cloth. G630 changes these to ochre (5) and red
+(8). The 40-point sash at offset 1615 carries the central fold.
+The seven trailing pleats at offset 1272 use a softer version of
+the same shading. The contrast is inferred from the source frames
+before distance shading. At D1 on map 8, G629 uses one brown.
+
 The game changes the robe from brown to red and the hands to yellow.
 The runtime keeps the smile grey like the seven pixels at index 12
 in G627 and G630. Keep the 40 smile vertices at offset 270 and the

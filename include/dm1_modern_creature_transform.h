@@ -413,6 +413,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* The seven grey smile pixels (12) in G627 and G630
              * keep their color when the nose and hands turn yellow. */
             for (int c = 0; c < 3; c++) mat.baseColor[c] = 0.18f;
+        } else if (point->material == 0 && index >= 1272 && index < 1655) {
+            /* The central fold changes from dark brown (3) in G627
+             * to ochre (5) against the red cloth in G630. Follow
+             * Bob's seven trailing pleats and the 40-point sash. */
+            float shade = index < 1615 ? 0.62f : 1.0f;
+            const float fold[] = {cast ? 0.287f : 0.153f, cast ? 0.067f : 0.018f, 0.0f};
+            for (int c = 0; c < 3; c++)
+                mat.baseColor[c] += shade*(fold[c]-mat.baseColor[c]);
         } else if (cast && index < 84) {
             /* Only the two 42-point eyes flash white. */
             for (int c = 0; c < 3; c++) {

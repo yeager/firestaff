@@ -296,6 +296,14 @@ the jaw opens. Five map 12 views and a controlled comparison of the
 front and attack poses at (13,16) facing south retained the original
 ownership masks on CPU and OpenGL.
 
+## Modern Vexirk robe folds
+
+Bob reproduced all 2,805 vertices at rest and during casting.
+CPU and OpenGL map 8 checks kept the G628 and G629 ownership masks.
+Controlled facing and attack cues for group `0x103b` at (23,26)
+north retained all 1,088 G627 pixels and 1,471 G630 pixels in the
+source masks. The central fold changes from dark brown to ochre.
+
 ## Modern Vexirk smile and spell arcs
 
 The smile stays grey as the Vexirk casts. Red streaks appear inside
