@@ -4653,8 +4653,8 @@ static int prepare_wide_wall_decals(
     return count;
 }
 
-/* F31 F0124 paints the wall-set frame at C733/C726/C727. F0095
- * loads the left jamb and top from slots 1 and 5 of the 40-item set;
+/* F31 F0118/F0121/F0124 paint front-door frames at the C696
+ * depth-specific zones. F0095 loads the wall-set jambs and tops;
  * F1000 mirrors the left jamb for the right side. */
 static int append_wide_front_frame_part(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
@@ -4720,7 +4720,7 @@ static int append_wide_front_frame_part(
     return count+1;
 }
 
-/* F31 F0124/F0110 draws the D1C button on the front frame when
+/* F31 F0118/F0121/F0124 and F0110 draw front frame buttons when
  * DOOR.Button is set. Its C696 anchor is independent of door state.
  * Project the native rectangle onto the Modern door plane. */
 static int append_wide_front_door_frames(
@@ -4737,7 +4737,7 @@ static int append_wide_front_door_frames(
     if (!d || !graphics) return -1;
     for (int i=0;i<scene->cells.count;++i) {
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
-        if ((cell->depth!=1 && cell->depth!=2) || cell->lateral!=0) continue;
+        if ((cell->depth<1 || cell->depth>3) || cell->lateral!=0) continue;
         raw=cell->raw_square;
         /* F0172 chooses C17_DOOR_FRONT when orientation differs
          * from the direction parity. Side doors have no F0110 call. */
@@ -4753,16 +4753,20 @@ static int append_wide_front_door_frames(
         int wall_set=d->map_wall_set[runtime->current_level];
         if (wall_set<0 || wall_set>15) return -1;
         int first=86+40*wall_set;
+        if (cell->depth<3) {
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+(cell->depth==1 ? 5 : 6),
+                                             cell->depth==1 ? 733 : 730,0,cell->depth,draws,count);
+            if (count<0) return -1;
+        }
         count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+(cell->depth==1 ? 5 : 6),
-                                         cell->depth==1 ? 733 : 730,0,cell->depth,draws,count);
-        if (count<0) return -1;
-        count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+cell->depth,cell->depth==1 ? 726 : 724,
+                                         first+cell->depth,cell->depth==1 ? 726 :
+                                         cell->depth==2 ? 724 : 722,
                                          0,cell->depth,draws,count);
         if (count<0) return -1;
         count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+cell->depth,cell->depth==1 ? 727 : 725,
+                                         first+cell->depth,cell->depth==1 ? 727 :
+                                         cell->depth==2 ? 725 : 723,
                                          1,cell->depth,draws,count);
         if (count<0) return -1;
         /* F0110:4159-4210 uses native G453 at D1 and F0675
@@ -4770,15 +4774,16 @@ static int append_wide_front_door_frames(
          * sampling (BLTSHRNK.C:1129-1143,150-196). C1952/C1953
          * independently anchor the resulting bitmap. */
         if (!(record[2]&0x40)) continue;
-        int depth=cell->depth, width=depth==1 ? 8 : 5;
-        int height=depth==1 ? 9 : 6, zone=depth==1 ? 1953 : 1952;
-        int cache_key=depth==1 ? 453 : 10453;
+        int depth=cell->depth, width=depth==1 ? 8 : depth==2 ? 5 : 4;
+        int height=depth==1 ? 9 : depth==2 ? 6 : 4, zone=1954-depth;
+        int cache_key=depth==1 ? 453 : depth*10000+453;
         if (!profile->fmtowns_layout696_bytes || count>=CSB_V22_GL_MAX_WALL_DECALS ||
             !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
                 profile->fmtowns_layout696_size,zone,width,height,0,0,&sx,&sy)) return -1;
         if (state->wall_graphic[count]!=cache_key) {
             /* F31 G0199 (DUNVIEW.C:1043) is a direct nibble map. */
             static const uint8_t d2_palette[16]={0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
+            static const uint8_t d3_palette[16]={0,0,12,3,4,3,0,6,3,9,10,11,0,1,0,2};
             state->wall_graphic[count]=0;
             if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,453,
                     indices,sizeof(indices),&receipt) ||
@@ -4789,7 +4794,7 @@ static int append_wide_front_door_frames(
             if (!state->wall_rgba[count]) return -1;
             for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
                 int ix=x,iy=y;
-                if (depth==2) {
+                if (depth>1) {
                     const int dx=(8<<6)/width, dy=(9<<6)/height;
                     ix=((dx>>1)+x*dx)>>6;
                     iy=((dy>>1)+y*dy)>>6;
@@ -4798,6 +4803,7 @@ static int append_wide_front_door_frames(
                 uint8_t *rgba=state->wall_rgba[count]+(y*width+x)*4;
                 if (index>=16) return -1;
                 if (depth==2) index=d2_palette[index];
+                if (depth==3) index=d3_palette[index];
                 for (int c=0;c<3;++c) {
                     if (palette[index][c]>63) return -1;
                     rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);

@@ -14054,3 +14054,11 @@ both horizontal surfaces obtain relief from the map-space PBR normals.
 F31E/J GPU tests compare the spline against a 16-tap CPU convolution and
 exercise the wide floor renderer. A 1920x1080 source pose was inspected
 locally. The source-painted perspective pattern remains in the tint.
+
+## CSB Modern third-square door frames
+
+The centered D3 source view draws mirrored jambs without a lintel,
+and uses the F0110 C14/G0198 scaled button at C1951. The F31E/J GPU
+test checks the natural (15,6) east pose, the button bounds, the
+wall-set-dependent jamb, and CPU/shared agreement. D1 and D2 checks
+also passed. Lateral front frames and side-facing doors remain open.

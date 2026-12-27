@@ -215,6 +215,71 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* F0118 selects D3C for the same original front door. D3
+     * has two jambs and no top, with a 14/32 scaled button. */
+    runtime->party_x=15;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    dungeon.raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !csb_v1_media720_f0635_object_origin(layout,layout_size,1951,4,4,0,0,
+                                             &sx,&sy)) FAIL();
+    changed=0; minx=W; miny=H; maxx=-1; maxy=-1;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        int delta=0;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)plain[i+c]-(int)decorated[i+c]);
+            if (v>delta) delta=v;
+        }
+        if (delta<20) continue;
+        ++changed;
+        if (x<minx) minx=x;
+        if (x>maxx) maxx=x;
+        if (y<miny) miny=y;
+        if (y>maxy) maxy=y;
+    }
+    printf("F31%s D3C button: %zu pixels, bounds %d,%d..%d,%d; zone %d,%d\n",
+           argv[4],changed,minx,miny,maxx,maxy,sx,sy);
+    expected_x=(int)(W*0.5+(sx-112)*(double)H/136.0);
+    expected_y=(int)(sy*(double)H/136.0);
+    if (changed<8 || abs(minx-expected_x)>3 || abs(miny-expected_y)>3 ||
+        maxx-minx>8 || maxy-miny>8) FAIL();
+    dungeon.raw_data[off]|=0x40;
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* D3 has only the left and mirrored right frame graphics.
+     * Compare against a controlled alternate wall-set selector. */
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,89,
+            decoded,sizeof(decoded),&part) ||
+        !csb_v1_media720_f0635_object_origin(layout,layout_size,723,
+            part.width,part.height,0,0,&sx,&sy)) FAIL();
+    dungeon.map_wall_set[0]=1;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    int d3_jamb=0;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        double source_x=112.0+(x-W*0.5)*136.0/H;
+        double source_y=y*136.0/H;
+        if (source_x<sx || source_x>=sx+part.width ||
+            source_y<sy || source_y>=sy+part.height) continue;
+        size_t j=((size_t)y*W+x)*4;
+        int delta=0;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)plain[j+c]-(int)decorated[j+c]);
+            if (v>delta) delta=v;
+        }
+        d3_jamb+=delta>=20;
+    }
+    printf("F31%s D3C right jamb: %d changed pixels, zone %d,%d %dx%d\n",
+           argv[4],d3_jamb,sx,sy,part.width,part.height);
+    if (d3_jamb<25) FAIL();
+    dungeon.map_wall_set[0]=saved_set;
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);
