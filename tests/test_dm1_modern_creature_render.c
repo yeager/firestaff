@@ -179,7 +179,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            (type == 6 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22) && motionMode ? gpuNormals : NULL,
+            (type == 0 || type == 6 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -385,7 +385,7 @@ int main(void)
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22 || type == 24) ? 0.8f : 0.0f;
+            (type == 0 || type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 18 && view == 3) {
@@ -532,7 +532,7 @@ int main(void)
     }
     /* Eye, robe, skin and shell relief follow the rest and attack poses while
      * the detail setting leaves silhouette and depth intact. */
-    const int surfaces[] = {14, 15, 16, 17, 21, 22};
+    const int surfaces[] = {0, 14, 15, 16, 17, 21, 22};
     for (unsigned model = 0; model < sizeof(surfaces)/sizeof(*surfaces); ++model)
     for (int strike = 0; strike < 2; strike++) {
         int type = surfaces[model];

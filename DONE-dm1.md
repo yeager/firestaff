@@ -12327,3 +12327,16 @@ masks on CPU and OpenGL. In the single-Wasp views (25,13,S) and
 (24,14,E), changed pixels stayed within the eye regions. Seven other
 nearby probes did not admit Modern creatures before or after this
 change. The attack was checked in the render scene.
+
+## Modern DM1 Giant Scorpion chitin
+
+Bob reproduced all 2,860 vertices and motion deltas. The mesh and
+both 27-creature render tests passed, including shell coordinates
+and surface normals at rest and during the G587 strike.
+
+On original PC34 map 9 the G584 views (18,30,S) and (29,17,S)
+retained 4,049 owner pixels each. The G585 profiles (7,17,E) and
+(17,31,E) retained 4,111 each. All four masks matched byte for byte
+on CPU and OpenGL. Four other nearby views did not admit Modern
+creatures before or after this change. The strike was tested in the
+render scene.

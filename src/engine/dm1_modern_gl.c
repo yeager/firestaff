@@ -1848,14 +1848,15 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
    * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin,
-   * -15 Oitu shell, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes. */
+   * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
          p->sourceCreatureType==14&&point->material==0?-13.0f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:
-         p->sourceCreatureType==21&&point->material==0?-15.0f:
+         (p->sourceCreatureType==21&&point->material==0)||
+         (p->kind==DM1_MODERN_CREATURE&&dm1_modern_scorpion_shell(p->sourceCreatureType,i))?-15.0f:
          p->sourceCreatureType==22&&point->material==0?-16.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:

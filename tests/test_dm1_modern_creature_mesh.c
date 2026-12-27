@@ -446,6 +446,9 @@ int main(void){
    unsigned sting=0,left=0,right=0,teeth=0,arch=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<611||(i>=947&&i<2813)){
+     CHECK(p->material<2&&p->u==q->u&&p->v==q->v);
+    }
     if(p->material==2&&p->y>0.92f&&q->z>p->z+0.4f)sting++;
     if(p->material==1&&fabsf(p->x)>0.54f&&q->y<p->y-0.09f){
      if(p->x<0)left++;else right++;

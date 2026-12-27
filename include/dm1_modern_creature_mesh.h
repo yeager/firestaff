@@ -12,6 +12,13 @@
 #define DM1_MODERN_WORM_RING 16u
 #define DM1_MODERN_WORM_HIDE_VERTICES (73u * DM1_MODERN_WORM_RING)
 
+/* G584–587. The first three Bob parts are the shield, plates and
+ * brow. The second shell group runs from the legs to the venom bulb.
+ * Keep the eyes, mouth and sting smooth. */
+static inline int dm1_modern_scorpion_shell(int type,unsigned index){
+    return type==0 && (index<611u || (index>=947u && index<2813u));
+}
+
 /* G639–642. The two compound eyes follow the Bob head. */
 static inline int dm1_modern_wasp_eye(int type,unsigned index){
     return type==17 && index>=1061u && index<1061u+168u;

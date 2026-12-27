@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the Giant Scorpion shallow ridges and pits on its amber shell,
+  pincers and tail plates in Modern DM1.
+
 - Light the Giant Wasp’s compound eyes as individual facets at close
   range in Modern DM1.
 

@@ -31,6 +31,13 @@ both gait extremes, rest and attack. Fine barbs and the small sickle
 teeth are omitted. The timing and reach are inferred, and the rear
 silhouette retains a taller, straighter tail than G586.
 
+The Modern renderers share the Oitu's chitin relief. The Scorpion
+uses its own resting coordinates for the shell and a mirrored
+projection for the fluted pincers at vertices 1,873 through 2,328.
+Keep the shield, plates and brow first, then the smooth eyes and mouth.
+The legs through the venom bulb form the second shell group. The sting
+stays smooth. The fine pits and ridges are inferred.
+
 ## Screamer G603–G604
 
 [06-screamer.pipe](06-screamer.pipe) reworks the existing DM1 Bob study.

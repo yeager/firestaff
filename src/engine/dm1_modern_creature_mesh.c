@@ -497,7 +497,19 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  for(unsigned i=0;i<m->vertexCount;i++){
   DM1ModernCreatureVertex *p=m->vertices+i;
   p->x*=factor;p->z*=factor;p->y=(p->y-lo)*factor;
-  if(t==6){
+  if(dm1_modern_scorpion_shell(t,i)){
+   /* Follow the fluted pincer shields and segmented tail in the
+    * G584 rest frame. The two claws point in opposite directions. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   float x=rest->x/BOB_SCALE,y=rest->y/BOB_SCALE,z=rest->z/BOB_SCALE;
+   if(i>=1873&&i<2329){
+    p->u=9.0f*fabsf(x)-6.0f*z;
+    p->v=0.31f*y-0.25f*z;
+   }else{
+    p->u=7.0f*x+4.0f*z;
+    p->v=0.51f*y-0.23f*z;
+   }
+  }else if(t==6){
    /* Lock the grain to the G603 pose. Wrap the fibres around the trunk
     * and project the crown obliquely to avoid pinching the top. */
    const BobPoint *rest=bobPoints+model->point+i;
