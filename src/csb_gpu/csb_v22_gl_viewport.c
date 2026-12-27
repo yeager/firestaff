@@ -4068,7 +4068,7 @@ int csb_v22_gl_viewport_draw(
     int d3_outer_pair = 0, d3_inner_mask = 0, d3_inner_flux_mask = 0;
     int d3_outer_tele_mask = 0, d3_outer_flux_pair = 0, d3_mixed_fields = 0;
     int d3_outer_flux_mask = 0, d3_mixed_flux = 0, d3_outer_mixed = 0;
-    int d3_d1c_wall_occlusion = 0;
+    int d3_d1c_wall_occlusion = 0, d3_d2c_wall_disjoint = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
@@ -4413,22 +4413,27 @@ int csb_v22_gl_viewport_draw(
             (snapshot.cells[square].square_type != 1 &&
              snapshot.cells[square].square_type != 5))
             return reject_frame(state);
-        /* F0124 draws D1C after F0676/F0677. Restrict the source mask
-         * to an undecorated wall in wall set zero and one outer field. */
+        /* F0121/F0124 draw D2C/D1C after F0676/F0677. D2C's
+         * C709 wall (x=59..164) is disjoint from the outer field
+         * masks (x=0..35 or 188..223). D1C needs source masking. */
         if (((d3_teleporter >= 14 && !d3_fluxcage) ||
              (d3_fluxcage >= 14 && !d3_teleporter)) &&
             !d3_outer_pair && !d3_outer_flux_pair &&
             !d3_mixed_flux && !d3_outer_mixed && !d3_mixed_fields &&
             !d3_inner_mask && !drawable_things.count &&
-            snapshot.cells[3].raw_square == 0 &&
             runtime->dungeon_handle && runtime->current_level >= 0 &&
             runtime->current_level < runtime->dungeon_handle->level_count &&
             runtime->dungeon_handle->map_wall_set[runtime->current_level] == 0 &&
-            runtime->dungeon_handle->map_random_wall_ornament_count[runtime->current_level] == 0)
-            d3_d1c_wall_occlusion = 1;
+            runtime->dungeon_handle->map_random_wall_ornament_count[runtime->current_level] == 0) {
+            d3_d1c_wall_occlusion = snapshot.cells[3].raw_square == 0 &&
+                                    snapshot.cells[6].raw_square != 0;
+            d3_d2c_wall_disjoint = snapshot.cells[6].raw_square == 0 &&
+                                  snapshot.cells[3].raw_square != 0;
+        }
         /* F0116-F0118 precede all nearer squares. */
         for (int i = 0; i <= (square >= 14 ? 15 : 13); ++i)
             if (i != square && !(d3_d1c_wall_occlusion && i == 3) &&
+                !(d3_d2c_wall_disjoint && i == 6) &&
                 !(d3_outer_pair && i == 15) &&
                 !(i >= 14 && (d3_outer_flux_mask & (1 << (i - 14)))) &&
                 !((d3_mixed_fields || d3_outer_mixed) && i >= 14 &&
