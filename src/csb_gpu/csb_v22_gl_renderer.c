@@ -603,29 +603,8 @@ static const char scene_fragment_source[] =
     "motion=vec4(old_uv-gl_FragCoord.xy/scene_extent,"
     "ndc.z*0.5+0.5,old.w>0.0&&!ripple_pixel?1.0:0.0);}\n";
 static const char temporal_fragment_source[] =
-    "#version 330 core\n"
-    "in vec2 uv; out vec4 result;"
-    "uniform sampler2D current_hdr,motion_map,history_hdr,history_depth;"
-    "uniform float history_weight;\n"
-#include "csb_v22_post_glsl.inc"
-    "void main(){vec3 current=texture(current_hdr,uv).rgb;"
-    "vec4 motion=texture(motion_map,uv);"
-    "vec2 old_uv=uv+motion.xy;"
-    "bool valid=history_weight>0.0&&motion.w>0.999&&"
-    "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
-    "all(lessThanEqual(old_uv,vec2(1.0)));"
-    "if(valid){float old_depth=texture(history_depth,old_uv).r;"
-    "valid=abs(old_depth-motion.z)<post_history_depth_tolerance("
-    "max(old_depth,motion.z));}"
-    "if(!valid){result=vec4(current,1.0);return;}"
-    "vec2 px=1.0/vec2(textureSize(current_hdr,0));"
-    "vec3 lo=current,hi=current;"
-    "for(int k=0;k<4;k++){"
-    "vec2 o=k==0?vec2(px.x,0.0):k==1?vec2(-px.x,0.0):"
-    "k==2?vec2(0.0,px.y):vec2(0.0,-px.y);"
-    "vec3 c=texture(current_hdr,uv+o).rgb;lo=min(lo,c);hi=max(hi,c);}"
-    "vec3 prior=clamp(texture(history_hdr,old_uv).rgb,lo,hi);"
-    "result=vec4(mix(current,prior,history_weight),1.0);}\n";
+#include "csb_v22_temporal_glsl.inc"
+    ;
 static const char display_vertex_source[] =
     "#version 330 core\n"
     "out vec2 uv;\n"

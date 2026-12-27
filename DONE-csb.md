@@ -1,3 +1,11 @@
+## CSB Modern temporal resolve GPU regression
+
+The production temporal shader now has a focused GPU test. Controlled
+textures verify near-depth acceptance, far-depth rejection, close
+far-depth acceptance and invalid-motion rejection. Default and software
+GL passed, as did the F31E/J wide original-media tests. This checks the
+resolve logic, with natural ghosting review still open.
+
 ## CSB Modern throwing star
 
 G548 uses an Astra-authored Bob mesh with four curved blades and distinct
