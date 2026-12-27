@@ -222,6 +222,50 @@ done:
     return 0;
 }
 
+/* CHAMPION.C F0326:2065-2069, GAMELOOP.C:150-155 and COMMAND.C
+ * F0380:2096-2106. The Cast tick consumes the first of four ticks.
+ * Queue retries preserve the command without advancing another tick. */
+static int hall_spell_wait(M11_GameViewState *s, const char *archive, int modern, int mouse)
+{
+    REQUIRE(hall_spell_entry(s, archive, 1), "prepare CHANI's forward-step control");
+    if (modern) s->presentationMode = M12_PRESENTATION_V22_MODERN;
+    REQUIRE(click(s, 236, 52) && click(s, 292, 52) && click(s, 250, 52) && click(s, 250, 68),
+            "cast Lo Des Ew before stepping in its direction");
+    uint32_t start = s->world.gameTick;
+    const struct Dm1V1MovementPipelinePc34Compat *pipeline = &s->dm1V1MovementPipeline;
+    REQUIRE(s->world.lastProjectileDisabledMovementDirection == 2 &&
+            pipeline->lastProjectileDisabledMovementDirection == 2,
+            "both movement clocks use the actual southward shot direction");
+    if (mouse) (void)click(s, 275, 134);
+    else (void)M11_GameView_HandleInput(s, M12_MENU_INPUT_UP);
+    for (int wait = 3; wait > 0; --wait) {
+        for (int poll = 0; poll < 2; ++poll) {
+            (void)M11_GameView_PollDm1SourceCommands(s);
+            REQUIRE(pipeline->commandQueue.count == 1 && s->world.party.mapY == 3 &&
+                    s->world.gameTick == start + 3u - (unsigned)wait &&
+                    pipeline->projectileDisabledMovementTicks == wait &&
+                    s->world.projectileDisabledMovementTicks == wait,
+                    "forward command waits without advancing on polling");
+        }
+        idle(s, 1);
+    }
+    REQUIRE(!pipeline->projectileDisabledMovementTicks && !s->world.projectileDisabledMovementTicks &&
+            s->world.party.mapY == 3 && pipeline->commandQueue.count == 1 &&
+            hall_spell_draw(s, 483, 5, 3, 0xeaefa52bu),
+            "last stationary DOS frame has the shot at D2C");
+    (void)M11_GameView_PollDm1SourceCommands(s);
+    REQUIRE(!pipeline->commandQueue.count && s->world.gameTick == start + 4 &&
+            s->world.party.mapX == 14 && s->world.party.mapY == 4 &&
+            hall_spell_draw(s, 483, 8, 3, 0x97a125f7u),
+            "one queued forward step reaches the first moved DOS frame");
+    (void)M11_GameView_PollDm1SourceCommands(s);
+    REQUIRE(s->world.gameTick == start + 4 && s->world.party.mapY == 4,
+            "another poll cannot replay the step");
+    return 1;
+done:
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -733,8 +777,10 @@ int main(void)
                 "cast Lo Ful Ir or Lo Des Ew through the rune panel");
         if (casts[i].side) {
             REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_STRAFE_LEFT) !=
-                    M11_GAME_INPUT_IGNORED && state.world.party.mapX == 15,
-                    "strafe at launch to see the right lane");
+                    M11_GAME_INPUT_IGNORED && state.world.party.mapX == 15 &&
+                    !state.world.projectileDisabledMovementTicks &&
+                    !state.dm1V1MovementPipeline.projectileDisabledMovementTicks,
+                    "successful strafe at launch clears both projectile locks");
         }
         for (int k = casts[i].side; k < 6; ++k) {
             static const int rows[] = {11, 8, 8, 5, 5, 0};
@@ -774,6 +820,10 @@ int main(void)
             flight->cell == 3 && !M11_GameView_GetDm1ProjectileDrawCount() &&
             !M11_GameView_GetDm1ProjectileDrawOverflow(),
             "D3C suppresses the farther half without losing the live C14");
+    for (int modern = 0; modern <= 1; ++modern)
+        for (int mouse = 0; mouse <= 1; ++mouse)
+            REQUIRE(hall_spell_wait(&state, archive, modern, mouse),
+                    "keyboard and pointer forward steps respect the PC34 cast delay");
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

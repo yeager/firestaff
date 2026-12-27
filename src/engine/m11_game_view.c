@@ -35812,6 +35812,17 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if (F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
                 &state->world, &input, &state->lastTickResult, &sourceContext, &castRuntimeContext) != ORCH_FAIL) {
             liveTickAccepted = 1;
+            /* CHAMPION.C F0326:2065-2069 sets G0311/G0312 even if F0212
+             * finds no slot. F0380 (COMMAND.C:2096) reads these same
+             * values. Publish the world gate before GAMELOOP.C:150-155
+             * consumes the cast tick in both clocks. */
+            if (sourceContext.pc34ProgramAdmitted && m11_dm1_english_input_identity(state) &&
+                state->world.projectileDisabledMovementTicks == 4) {
+                state->dm1V1MovementPipeline.projectileDisabledMovementTicks =
+                    state->world.projectileDisabledMovementTicks;
+                state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection =
+                    state->world.lastProjectileDisabledMovementDirection;
+            }
             /* MENU.C F0412:1861-1870 requests ICON only when the actual
              * successful projectile cast changes this champion's facing. */
             if(champ->direction!=beforeCastDirection)m11_c71_refresh_icon(state,casterIndex);
@@ -49398,6 +49409,12 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                 m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
         }
     }
+    /* CLIKMENU.C F0366:345-346 clears G0311 after a successful step
+     * in another direction. Keep the world copy in step with F0380. */
+    if (beforePipeline.projectileDisabledMovementTicks &&
+        state->lastDm1V1MovementPipelineResult.core.stepApplied &&
+        m11_dm1_english_input_identity(state))
+        state->world.projectileDisabledMovementTicks = 0;
     /* CLIKMENU.C:317-323 restores StopWaiting=FALSE for blocked moves;
      * COMMAND.C's cooldown gate never dispatches F0366. Only a genuine
      * input-wait timeout may end those still-open input phases. */

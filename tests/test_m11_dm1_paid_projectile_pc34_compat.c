@@ -144,6 +144,8 @@ static int actual_paid_birth_and_retirement(int native,int ordinal)
   /* F0326 set4; the real same-input End periodic pass decremented once. */
   PAID(view.world.projectileDisabledMovementTicks==3&&view.world.lastProjectileDisabledMovementDirection==0);
  }
+ PAID(view.dm1V1MovementPipeline.projectileDisabledMovementTicks==3&&
+  view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection==0);
  PAID(c11_owner_count(&view.world,142)==1);
  PAID(view.world.lifecycle.champions[0].skills20[DM1_SKILL_FIRE].experience>128000);
  castFacts[native][ordinal==6].rng=view.world.masterRng.seed;
@@ -180,6 +182,8 @@ static int actual_full_pool_no_birth(int native)
  oldLive=view.world.projectiles;memcpy(oldRows,fullRows,sizeof(oldRows));memcpy(oldRaw,fullRaw,sizeof(oldRaw));
  FULL(paid_runes(&view,1)&&M11_GameView_CastSpell(&view)&&view.world.gameTick==101&&!view.world.pc34NativeTimelineFault);
  FULL(view.world.pc34F0165DiscardState.last_discarded_map[14]==0);
+ FULL(view.dm1V1MovementPipeline.projectileDisabledMovementTicks==3&&
+  view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection==0);
  FULL(view.world.projectiles.count==SOURCE_C14_POOL_SIZE&&
   !memcmp(&oldLive,&view.world.projectiles,sizeof(oldLive))&&
   !memcmp(oldRows,fullRows,sizeof(oldRows))&&!memcmp(oldRaw,fullRaw,sizeof(oldRaw)));
@@ -243,9 +247,13 @@ static int unknown_compact_keeps_legacy_gate(void)
  strcpy(view.bootAssetMd5,"00000000000000000000000000000000");
  view.world.projectileDisabledMovementTicks=7;
  view.world.lastProjectileDisabledMovementDirection=2;
+ view.dm1V1MovementPipeline.projectileDisabledMovementTicks=2;
+ view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection=1;
 #define UNKNOWN(c) do{if(!(c)){fprintf(stderr,"FAIL unknown compact line%d\n",__LINE__);goto done;}}while(0)
  UNKNOWN(paid_runes(&view,1)&&M11_GameView_CastSpell(&view)&&view.world.projectiles.count==1);
  UNKNOWN(view.world.projectileDisabledMovementTicks==6&&view.world.lastProjectileDisabledMovementDirection==2);
+ UNKNOWN(view.dm1V1MovementPipeline.projectileDisabledMovementTicks==1&&
+  view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection==1);
  ok=1;
 done:
  M11_GameView_Shutdown(&view);

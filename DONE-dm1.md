@@ -35,6 +35,12 @@ The first shot clips at column 223. From the other formation slot each
 spell stays off-screen for three updates before appearing in D2R.
 These are player casts. The Vexirk fight lacks a matching retail capture.
 
+The [forward movement check](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#forward-movement-after-a-spell)
+verified the four-tick projectile delay in English PC34. Original and
+Modern keep a single forward input queued after Lo Des Ew. A sideways
+step remains immediately available and clears the lock. The stationary
+and moved frames match DOSBox-X.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)

@@ -176,10 +176,42 @@ One idle update later slot 0 still owns a live projectile in (14,6),
 absolute cell 3, relative cell 1. M11 reports zero projectile draws
 and no overflow. The DOS capture has no internal C14 telemetry.
 
+## Forward movement after a spell
+
+Use the front-right slot at (14,3,S) and cast Lo Des Ew. Press the
+forward arrow (275,134) immediately after Cast. The DOS capture used
+the same mouse timing as the left strafe. Before advancing, the game
+showed the first four stationary samples in the right-slot G483 series,
+ending at (134,80)–(136,80). After the step the first stable shot was
+back at (138,80)–(140,80) in the new view. Elapsed time from the first
+spell display to the start of the view change was about 750 ms. These
+are observed pixels and timing, not a DOS game-clock readout.
+
+CHAMPION.C F0326 lines 2065–2069 sets G0311 to four and G0312 to the
+launch direction. GAMELOOP.C lines 150–155 spends one tick before
+opening the next input phase. COMMAND.C F0380 lines 2096–2106 keeps a
+movement command in the queue while it points in the locked direction.
+CLIKMENU.C F0366 lines 345–346 clears G0311 on a successful step in
+another direction.
+
+At 8c116c6b7d9 the world had three ticks remaining after the cast, but
+the M11 input queue read zero. Both keyboard and pointer input advanced
+immediately. The English PC34 spell path now copies the world lock
+before the cast tick ends. The Hall test checks three elapsed waits,
+repeated host polls with no time advance and exactly one forward step
+when the lock expires. The last stationary and first moved shots match
+the DOS checksums above. Both input types passed in Original and Modern.
+The strafe control still moves immediately and clears both copies.
+
+The separate paid-projectile test covers synthetic compact and native
+timelines, including a full projectile pool where the cast consumes
+mana without launching a projectile. Its unknown-edition control retains
+the independent legacy counters.
+
 ## Limits
 
 These tests do not establish left-lane, high-energy, explosion or
-creature-cast edge parity. A separate forward movement probe produced
-different timing after Cast and is excluded from the projection counts.
-The Modern CPU/GL checks and the surrounding wall, party, HUD and
-creature rendering are separate.
+creature-cast edge parity. The Modern CPU/GL checks and the surrounding
+wall, party, HUD and creature rendering are separate. The movement
+change targets English PC34 rune spells. Throws, bows and magical item
+actions require their own movement checks.
