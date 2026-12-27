@@ -206,14 +206,25 @@ def verify_context_initialization(library, dm, ram):
 
 
 def verify_render_walk(library, ram):
-    class Node(ctypes.Structure):
-        _fields_ = [(name, ctypes.c_uint32) for name in ("address", "mesh", "parent")] + [
-            ("matrix", ctypes.c_int32 * 12)]
-
+    from verify_nexus_title_render_context_sh2 import ContextMachine
     class Dispatch(ctypes.Structure):
         _fields_ = [(name, ctypes.c_uint32) for name in
                     ("target", "argument4", "argument5", "argument6", "argument7")] + [
                         ("invoke", ctypes.c_int)]
+    idle = library.nexus_v1_scene_bounds_title_callback_idle
+    idle.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(Dispatch)]
+    for gate in (0, 1, 0x80000000):
+        source = bytearray(ram)
+        source[0x64608:0x6460c] = gate.to_bytes(4, "big")
+        machine = ContextMachine(source)
+        stop = machine.run(0x0601485c, {0x06014866, 0x0601486a})
+        dest = ctypes.create_string_buffer(bytes(source), len(source))
+        request = Dispatch(target=0x0601484a, invoke=1)
+        if bool(idle(None, dest, len(source), ctypes.byref(request))) != (stop == 0x06014866) or dest.raw != source:
+            raise ValueError("Title callback idle gate differs from SH-2")
+    class Node(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in ("address", "mesh", "parent")] + [
+            ("matrix", ctypes.c_int32 * 12)]
 
     class Submission(ctypes.Structure):
         _fields_ = [("processed", ctypes.c_uint32), ("submitted", ctypes.c_uint32)]
@@ -318,6 +329,9 @@ def main():
             verify_context_initialization(library, dm, ram)
             print("Bounds context stores match SH-2")
         else:
+            for start, stop in ((0x0601485c, 0x0601486a), (0x060148b8, 0x060148bc)):
+                if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+                    raise ValueError("Title callback gate instructions differ")
             processed, submitted = verify_render_walk(library, ram)
             print(f"Rendered bounds walk matches staged operations, {processed} faces, {submitted} submissions")
         return

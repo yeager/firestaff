@@ -29,6 +29,11 @@ int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
 typedef int (*Nexus_V1_SceneBoundsFaceCall)(void *context, uint8_t *ram,
     size_t size, const Nexus_V1_SceneBoundsDispatch *dispatch);
 
+/* Handle the title callback at 0601484A when its retail gate is zero.
+ * A live gate requires the callback's drawing path and is rejected. */
+int nexus_v1_scene_bounds_title_callback_idle(void *context, uint8_t *ram,
+    size_t size, const Nexus_V1_SceneBoundsDispatch *dispatch);
+
 /* Execute both bounds passes, the optional face call and endpoint selection.
  * The host services the two hardware waits in source order. The callback is
  * required when the source requests a face call. Failure leaves RAM unchanged. */

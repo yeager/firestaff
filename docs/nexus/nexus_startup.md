@@ -5786,9 +5786,10 @@ pixel parity or the original depth-pass ordering.
 `nexus_v1_scene_bounds_walk_render` applies the node operation in
 traversal order to a private RAM image. The platform test compares it
 with individual node walks over the retail title graph using a provisional
-renderer context. The test observes the special callback request without
-executing its effects. The SH-2 replay also checks rollback on a stale
-mesh binding.
+renderer context. The title callback helper handles the zero gate at
+`06064608`, which returns immediately from `0601484A`. The active drawing
+path remains unsupported. The SH-2 replay checks both gate outcomes and
+rollback on a stale mesh binding.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal

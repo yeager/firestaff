@@ -18,12 +18,12 @@ typedef struct {
     int calls, accept, valid;
 } TitleSoundProbe;
 
-/* Observe the retail callback request without implementing its effects. */
+/* Count requests handled by the retail callback's idle branch. */
 static int observe_bounds_callback(void *context, uint8_t *ram, size_t size,
     const Nexus_V1_SceneBoundsDispatch *dispatch)
 {
     size_t *calls = context;
-    if (!ram || size != 0x100000u || !dispatch || dispatch->target != 0x0601484au)
+    if (!nexus_v1_scene_bounds_title_callback_idle(NULL, ram, size, dispatch))
         return 0;
     ++*calls;
     return 1;

@@ -4,6 +4,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+int nexus_v1_scene_bounds_title_callback_idle(void *context, uint8_t *ram,
+    size_t size, const Nexus_V1_SceneBoundsDispatch *dispatch)
+{
+    static const uint8_t gate_code[] = {0xd2, 0x16, 0x7f, 0xec, 0x60,
+        0x22, 0x20, 0x08, 0x8b, 0x01};
+    static const uint8_t gate_address[] = {0x06, 0x06, 0x46, 0x08};
+    (void)context;
+    if (!ram || size != 0x100000u || !dispatch || !dispatch->invoke ||
+        dispatch->target != UINT32_C(0x0601484a) ||
+        memcmp(ram + 0x1485c, gate_code, sizeof(gate_code)) ||
+        memcmp(ram + 0x148b8, gate_address, sizeof(gate_address))) return 0;
+    /* 06014860..06014868 branches to the return when the gate is zero. */
+    return !(ram[0x64608] | ram[0x64609] | ram[0x6460a] | ram[0x6460b]);
+}
+
 int nexus_v1_scene_bounds_begin_node(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsTraversal *traversal)
 {
