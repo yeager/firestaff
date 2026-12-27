@@ -1,3 +1,13 @@
+## Modern Materializer rear view
+
+On PC34 map 11, looking north from (30,19), group 0x1089 presents two
+G649 cores. The CPU and OpenGL replays retained all 116 source samples
+and placed both shaded cores within a quarter of a native pixel of the
+source bounds. Three captured G647 and G648 views stayed byte-identical
+to their respective baselines. The mesh, CPU, OpenGL and contact shadow
+tests passed. The focused render tests also cover G650 and mismatched
+receipts.
+
 ## Modern armour beside Oitu profiles
 
 The existing [Boots of Speed and helmet](docs/dm1/tripo-item-import.md#armour-beside-oitu-profiles)

@@ -115,6 +115,7 @@ typedef struct Dm1ModernPrimitive {
     /* Previous successfully presented pose of this same group member. */
     uint8_t hasPreviousCreaturePose;
     uint8_t previousCreatureFacing;
+    uint8_t sourceMaterializerCoreOnly; /* D1 G649 has no body below the orb. */
     float previousCreaturePhase, previousCreatureAttack;
     float previousCreatureWidth, previousCreatureHeight;
 
@@ -389,6 +390,8 @@ int dm1_modern_source_creature_from_pc34_rect(
     uint8_t creatureType, const Dm1ModernTexture *sprite,
     Dm1ModernPrimitive *outPrimitive);
 /* Apply only to the mesh after binding the source rectangle. */
+void dm1_modern_fit_materializer_rear(Dm1ModernPrimitive *p, int partyFacing,
+    int depthIndex, int graphicsId, int mirrored, int width, int height);
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p, float sourceDepth);
 int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
                                     const Dm1ModernEnvironment *environment,

@@ -215,8 +215,12 @@ two rings and 24 specks around a 162-vertex core. Only the core uses
 the light material. The Modern renderers interpret index 4 as cyan
 above the blue lower edge (14). The white spot (15) occupies four
 pixels in G647 and eight in G650. Its smooth falloff is inferred.
-G649 has just 58 opaque pixels, all in the core. The Bob model
-currently retains the strands and rings in that view.
+G649 has 58 opaque pixels, all in the core. On a matching unmirrored
+64×84 D1 rear receipt, both renderers fit the 320 triangles of
+`light_core` to columns 24–38 and rows 3–15. The orb is solid and
+shaded in Modern. Its sparse source pixels still determine ownership.
+The hidden strands, rings and specks cast no floor contact shadow.
+Other receipts keep the full model.
 
 ## Water Elemental G651–G652
 

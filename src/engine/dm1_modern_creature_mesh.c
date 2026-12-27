@@ -304,7 +304,7 @@ static void apply_pose_delta(DM1ModernCreatureMesh *m,const DM1ModernCreatureImp
  p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
 }
 
-int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
+static int build_pose(int t,float phase,float attack,int coreOnly,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
  m->vertexCount=m->indexCount=0;
@@ -467,15 +467,19 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
   }
   return 1;
  }
+ unsigned sourceBase=0;
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
+  unsigned first=sourceBase;
+  sourceBase+=part->vertices;
+  if(coreOnly&&part->material!=3)continue;
   DM1ModernCreatureMaterial material;
   if(!dm1_modern_creature_material(t,part->material,&material))goto fail;
   unsigned base=m->vertexCount;
   if(base+part->vertices>DM1_MODERN_CREATURE_MAX_VERTICES||
      m->indexCount+part->indices>DM1_MODERN_CREATURE_MAX_INDICES)goto fail;
   for(unsigned j=0;j<part->vertices;j++){
-   const BobPoint *point=bobPoints+model->point+base+j;
+   const BobPoint *point=bobPoints+model->point+first+j;
    const BobMotion *motion=bobMotions+point->motion;
    DM1ModernCreatureVertex *p=m->vertices+m->vertexCount++;
    memset(p,0,sizeof(*p));
@@ -606,6 +610,15 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
 fail:
  m->vertexCount=m->indexCount=0;
  return 0;
+}
+
+int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out){
+ return build_pose(19,0.0f,0.0f,1,out);
+}
+
+int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
+    DM1ModernCreatureMesh *m){
+ return build_pose(t,phase,attack,0,m);
 }
 
 int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *out){

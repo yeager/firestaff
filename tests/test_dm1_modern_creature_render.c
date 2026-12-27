@@ -25,7 +25,7 @@ static float referenceSamples[N * 3];
 static float scaleNormals[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
-static int motionMode, transparentSource;
+static int motionMode, transparentSource, rearReceipt;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
@@ -70,6 +70,7 @@ static unsigned render(int type, unsigned facing, float attack)
          * inside the test camera at the same angular size as D1. */
         p.width = 0.525f;
         p.height = p.width * 84.0f / 64.0f;
+        if (rearReceipt) dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
     }
     if (type == 20) {
         p.width = 1.16f;
@@ -239,6 +240,53 @@ static int materializer_core(const float *pixels, const uint16_t *ids, int front
     if (cyan>40 && blue>20 && blueY*cyan>cyanY*blue && (white>=3)==front) return 1;
     fprintf(stderr,"Materializer front=%d cyan=%u blue=%u white=%u\n",front,cyan,blue,white);
     return 0;
+}
+
+static int materializer_rear(const uint16_t *ids)
+{
+    int left=W,right=0,top=H,bottom=0;
+    for (int i=0;i<N;i++) if (ids[i]==6) {
+        if (i%W<left) left=i%W;
+        if (i%W>right) right=i%W;
+        if (i/W<top) top=i/W;
+        if (i/W>bottom) bottom=i/W;
+    }
+    /* The fixture projects each source pixel onto two samples. */
+    if (right-left>=28 && right-left<=31 && bottom-top>=24 &&
+        bottom-top<=27 && bottom<H/2) return 1;
+    fprintf(stderr,"G649 extent x=%d..%d y=%d..%d\n",left,right,top,bottom);
+    return 0;
+}
+
+static int materializer_receipts(void)
+{
+    Dm1ModernPrimitive p={0};
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureMesh=1;
+    p.sourceCreatureType=19;
+    p.sourceCreatureFacing=1;
+    p.width=64;
+    p.height=84;
+    for (int g=647;g<=650;g++)
+        if (g!=649) dm1_modern_fit_materializer_rear(&p,1,0,g,0,64,84);
+    dm1_modern_fit_materializer_rear(&p,3,0,649,0,64,84);
+    dm1_modern_fit_materializer_rear(&p,1,1,649,0,64,84);
+    dm1_modern_fit_materializer_rear(&p,1,0,649,1,64,84);
+    dm1_modern_fit_materializer_rear(&p,1,0,649,0,63,84);
+    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,83);
+    p.sourceCreatureType=20;
+    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
+    if (p.sourceMaterializerCoreOnly || p.width!=64 || p.height!=84) return 0;
+    p.sourceCreatureType=19;
+    dm1_modern_fit_materializer_rear(&p,1,0,649,0,64,84);
+    const DM1ModernCreatureMesh *core=dm1_creature_draw_mesh(&p,0,0);
+    const DM1ModernCreatureMesh *full=dm1_creature_cached_mesh(19,0,0);
+    if (!core || !full || core->vertexCount!=162 || core->indexCount!=960 ||
+        full->vertexCount!=1836 || p.width!=15 || p.height!=13 ||
+        p.y!=32.5f || p.z!=-0.5f) return 0;
+    for (unsigned i=0;i<core->vertexCount;i++)
+        if (core->vertices[i].material!=3) return 0;
+    return 1;
 }
 
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
@@ -859,6 +907,13 @@ int main(void)
         if (!materializer_core(gpuHdr,gpuMaterial,front)) return 1;
 #endif
     }
+    rearReceipt=1;
+    if (!materializer_receipts() || !render(19,1,0) ||
+        !materializer_core(hdr,material,0) || !materializer_rear(material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+    if (!materializer_core(gpuHdr,gpuMaterial,0) || !materializer_rear(gpuMaterial)) return 1;
+#endif
+    rearReceipt=0;
     /* The coal bed remains lit throughout the cycle. Red branches
      * only rise above it during G618, even at the dimmest phase. */
     for (int phase = 0; phase < 16; ++phase) {

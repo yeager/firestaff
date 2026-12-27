@@ -1843,7 +1843,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   mesh=asset->rest;
  }else{
   asset=dm1_modern_creature_import(p->sourceCreatureType);
-  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+  mesh=dm1_creature_draw_mesh(p,p->creaturePhase,p->creatureAttack);
  }
  if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
  /* Reused item primitives can carry an unrelated creature ID. */
@@ -2516,7 +2516,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   const Dm1ModernPrimitive *p=&scene->primitives[i];
   const DM1ModernCreatureMesh *mesh=NULL;
   if(p->sourceCreatureMesh){
-   mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+   mesh=dm1_creature_draw_mesh(p,p->creaturePhase,p->creatureAttack);
   }else if(p->sourceItemMesh){
    const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
    if(asset)mesh=asset->rest;

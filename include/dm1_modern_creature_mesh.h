@@ -90,6 +90,8 @@ int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *o
  * Zero produces exactly the ordinary gait mesh. */
 int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
     DM1ModernCreatureMesh *out);
+/* G649 uses only the light_core part of the Bob Materializer. */
+int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out);
 int dm1_modern_creature_material(int type,int material,DM1ModernCreatureMaterial *out);
 /* Presentation only. Return a mesh heading, or -1 on a conflicting
  * source profile. The F0147 group direction is never rewritten. */

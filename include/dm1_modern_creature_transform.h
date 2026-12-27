@@ -9,13 +9,12 @@
 
 /* Render-thread cache. Quantized phases bound rebuild work and ensure the
  * CPU and GPU use identical poses. Pointers remain valid until cache eviction. */
-static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(int type,
-                                                                    float phase,
-                                                                    float attack)
+static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
+    int type, float phase, float attack, int coreOnly)
 {
     enum { SLOTS=64, PHASES=16 };
     typedef struct Entry {
-        int type, phase, attack;
+        int type, phase, attack, coreOnly;
         unsigned age;
         DM1ModernCreatureMesh *mesh;
     } Entry;
@@ -27,9 +26,13 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(int type,
     q=(int)floorf(fmodf(fabsf(phase),6.28318530718f)*
                   (PHASES/6.28318530718f))%PHASES;
     strike=attack>=0.5f;
+    /* The Bob gait translates the orb. That motion cancels when
+     * independently fitting it to the fixed rear rectangle. */
+    if (coreOnly) q=strike=0;
     ++clock;
     for(int i=0;i<SLOTS;i++){
-        if(entries[i].mesh&&entries[i].type==type&&entries[i].phase==q&&entries[i].attack==strike){
+        if(entries[i].mesh&&entries[i].type==type&&entries[i].phase==q&&
+           entries[i].attack==strike&&entries[i].coreOnly==coreOnly){
             entries[i].age=clock;
             return entries[i].mesh;
         }
@@ -37,13 +40,29 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(int type,
     }
     if(!entries[slot].mesh)entries[slot].mesh=malloc(sizeof(*entries[slot].mesh));
     if(!entries[slot].mesh)return NULL;
-    if(!dm1_modern_creature_mesh_build_pose(type,q*(6.28318530718f/PHASES),
-                                             (float)strike,entries[slot].mesh)){
+    int built=coreOnly ? dm1_modern_materializer_core_mesh(entries[slot].mesh) :
+        dm1_modern_creature_mesh_build_pose(type,q*(6.28318530718f/PHASES),
+                                            (float)strike,entries[slot].mesh);
+    if(!built){
         free(entries[slot].mesh);entries[slot].mesh=NULL;
         return NULL;
     }
+    entries[slot].coreOnly=coreOnly;
     entries[slot].type=type;entries[slot].phase=q;entries[slot].attack=strike;entries[slot].age=clock;
     return entries[slot].mesh;
+}
+
+static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(
+    int type, float phase, float attack)
+{
+    return dm1_creature_cached_pose(type, phase, attack, 0);
+}
+
+static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
+    const Dm1ModernPrimitive *p, float phase, float attack)
+{
+    return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
+        p->sourceCreatureType == 19 && p->sourceMaterializerCoreOnly);
 }
 
 /* Fit a directional mesh to the source draw's projected bounds. */
@@ -510,7 +529,7 @@ static inline int dm1_creature_previous_pose(
         !isfinite(p->previousCreatureHeight) ||
         p->previousCreatureWidth <= 0.0f || p->previousCreatureHeight <= 0.0f)
         return 0;
-    prior = dm1_creature_cached_mesh(p->sourceCreatureType,
+    prior = dm1_creature_draw_mesh(p,
         p->previousCreaturePhase, p->previousCreatureAttack);
     if (!prior || prior->vertexCount != current->vertexCount ||
         prior->indexCount != current->indexCount ||

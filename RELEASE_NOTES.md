@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show only the floating core when a nearby Materializer turns its back
+  in Modern DM1.
+
 - Give the Materializer’s floating core a cyan upper glow, deep blue
   lower edge and a brighter spot during attacks in Modern DM1.
 

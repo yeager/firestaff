@@ -3806,6 +3806,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        if (draw->creatureType == 19)
+                            dm1_modern_fit_materializer_rear(&primitive, facing, draw->depthIndex,
+                                draw->graphicsId, draw->mirrored, draw->destinationW, draw->destinationH);
                         if (draw->creatureType == 20)
                             dm1_modern_fit_water_elemental(&primitive, sourceDepth);
                         primitive.sourceMaskX = (int16_t)draw->destinationX;
@@ -3832,7 +3835,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             for (unsigned h = 0; h < previousCreaturePoseCount; ++h) {
                                 const CreaturePoseHistory *old = &previousCreaturePoses[h];
                                 if (old->groupIndex != index || old->member != (unsigned)slot ||
-                                    old->type != primitive.sourceCreatureType) continue;
+                                    old->type != primitive.sourceCreatureType ||
+                                    old->pose.sourceMaterializerCoreOnly != primitive.sourceMaterializerCoreOnly) continue;
                                 primitive.hasPreviousCreaturePose = 1u;
                                 primitive.previousX = old->pose.x;
                                 primitive.previousY = old->pose.y;

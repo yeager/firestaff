@@ -725,6 +725,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             primitive.height -= shadow;
             primitive.previousY = primitive.y += 0.5f * shadow;
         }
+        if (draw.creatureType == 19)
+            dm1_modern_fit_materializer_rear(&primitive,direction,draw.depthIndex,
+                draw.graphicsId,draw.mirrored,(int)width,(int)height);
         if (draw.creatureType == 20)
             dm1_modern_fit_water_elemental(&primitive, (float)forward);
         primitive.sourceMaskX=(int16_t)draw.destinationX;
@@ -1313,6 +1316,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                 const Dm1ModernPrimitive *old=&t->poses[j].pose;
                 if(t->poses[j].key!=keys[i] ||
                    old->sourceCreatureFacing!=p->sourceCreatureFacing ||
+                   old->sourceMaterializerCoreOnly!=p->sourceMaterializerCoreOnly ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;

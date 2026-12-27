@@ -885,6 +885,23 @@ int dm1_modern_source_creature_from_pc34_rect(
  return 1;
 }
 
+void dm1_modern_fit_materializer_rear(Dm1ModernPrimitive *p,int partyFacing,
+ int depthIndex,int graphicsId,int mirrored,int width,int height){
+ /* PC34 G649 has 58 opaque samples in x=24..38, y=3..15.
+  * Retain the full source rectangle for visibility and ownership. */
+ if(!p||p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||
+    p->sourceCreatureType!=19||partyFacing<0||partyFacing>3||
+    p->sourceCreatureFacing!=partyFacing||depthIndex!=0||graphicsId!=649||
+    mirrored||width!=64||height!=84||p->sourceMaterializerCoreOnly)return;
+ static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+ p->previousX=p->x-=rightX[partyFacing]*p->width*(0.5f/64.0f);
+ p->previousZ=p->z-=rightZ[partyFacing]*p->width*(0.5f/64.0f);
+ p->previousY=p->y+=p->height*(32.5f/84.0f);
+ p->width*=15.0f/64.0f;
+ p->height*=13.0f/84.0f;
+ p->sourceMaterializerCoreOnly=1;
+}
+
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p,float sourceDepth){
  /* ReDMCSB DUNVIEW.C G0219:1647. G651 occupies columns 10..104
   * and G652 occupies 16..100, both in 112 columns. The near rim
@@ -1425,7 +1442,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   mesh=asset->rest;
  }else{
   asset=dm1_modern_creature_import(p->sourceCreatureType);
-  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+  mesh=dm1_creature_draw_mesh(p,p->creaturePhase,p->creatureAttack);
  }
  if(!mesh)goto done;
  vertices=calloc(mesh->vertexCount,sizeof(*vertices));
