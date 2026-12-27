@@ -1,3 +1,14 @@
+## CSB Modern render-scale rounding
+
+Whole-percentage GPU scene scales now use integer ceiling arithmetic.
+This avoids an extra row or column when a floating-point percentage
+rounds just above an exact integer, such as 1440 at 60%. Fractional
+scales retain the existing floating-point calculation.
+
+The extent test checks every percentage from 50 to 100 for common 4K
+and ultrawide dimensions. F31E/J GPU door regressions also passed.
+The one-pixel correction has no measured frame-rate benefit.
+
 ## CSB F0225 projectile movement guard
 
 F0225 leaves Chaos relocation unpublished when either adjacent square

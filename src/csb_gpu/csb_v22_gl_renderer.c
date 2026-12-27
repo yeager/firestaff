@@ -1043,8 +1043,8 @@ int csb_v22_gl_renderer_create_scaled(
     state->hdr_lighting = environment_is_hdr(environment_rgb);
     state->width = width;
     state->height = height;
-    state->scene_width = (int)ceilf(width * scene_scale);
-    state->scene_height = (int)ceilf(height * scene_scale);
+    state->scene_width = csb_v22_scaled_dimension(width, scene_scale);
+    state->scene_height = csb_v22_scaled_dimension(height, scene_scale);
     state->exposure = 0.45f;
     state->source_specular_light = 1.0f;
     state->bloom_strength = 0.04f;
@@ -1322,8 +1322,8 @@ int csb_v22_gl_renderer_set_scene_scale(
     int width, height, ok = 0;
     if (!state || !isfinite(scene_scale) ||
         scene_scale < 0.5f || scene_scale > 1.0f) return 0;
-    width = (int)ceilf(state->width * scene_scale);
-    height = (int)ceilf(state->height * scene_scale);
+    width = csb_v22_scaled_dimension(state->width, scene_scale);
+    height = csb_v22_scaled_dimension(state->height, scene_scale);
     if (width == state->scene_width && height == state->scene_height) return 1;
     capture_host_bindings(&bindings);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);

@@ -9,4 +9,21 @@ static inline int csb_v22_render_extent_valid(int width, int height)
            (unsigned long long)width * (unsigned long long)height <= 16777216ULL;
 }
 
+/* UI scales are whole percentages. Avoid rounding an exact integer upward
+ * because a percentage such as 0.60 is not exactly representable in float.
+ * Preserve fractional scales used by other renderer callers. */
+static inline int csb_v22_scaled_dimension(int dimension, float scale)
+{
+    int percent, rounded;
+    float scaled;
+    if (dimension < 1 || dimension > 8192 || !(scale >= 0.5f && scale <= 1.0f))
+        return 0;
+    percent = (int)(scale * 100.0f + 0.5f);
+    if (scale == (float)percent / 100.0f)
+        return (dimension * percent + 99) / 100;
+    scaled = dimension * scale;
+    rounded = (int)scaled;
+    return rounded + (scaled > (float)rounded);
+}
+
 #endif
