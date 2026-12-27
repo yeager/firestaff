@@ -23,6 +23,8 @@ typedef void (APIENTRY GlBindTextureProc)(GLenum,GLuint);
 typedef void (APIENTRY GlTexImage2DProc)(GLenum,GLint,GLint,GLsizei,GLsizei,GLint,GLenum,GLenum,const void *);
 typedef void (APIENTRY GlTexSubImage2DProc)(GLenum,GLint,GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,const void *);
 typedef void (APIENTRY GlTexParameteriProc)(GLenum,GLenum,GLint);
+typedef void (APIENTRY GlTexParameterfProc)(GLenum,GLenum,GLfloat);
+typedef void (APIENTRY GlGetFloatvProc)(GLenum,GLfloat *);
 typedef void (APIENTRY GlDeleteTexturesProc)(GLsizei,const GLuint *);
 typedef void (APIENTRY GlReadPixelsProc)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void *);
 typedef void (APIENTRY GlReadBufferProc)(GLenum);
@@ -103,6 +105,9 @@ typedef struct GlVertex {
 #include "dm1_modern_swamp_slime.inc"
 typedef struct GlState {
  GlApi gl;
+ GlTexParameterfProc *textureParameterf;
+ GLfloat materialAnisotropy;
+ int anisotropySmooth;
  GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
  GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
  GLuint contactFbo,contactTexture,contactGroundTexture;
@@ -895,6 +900,22 @@ static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
  return texture;
 }
 
+/* Preserve stone detail at grazing angles where trilinear filtering alone
+ * selects an unnecessarily coarse mip. Extension support is optional. */
+static void material_anisotropy_init(GlState *state){
+ enum { MAX_ANISOTROPY=0x84ff };
+ GlGetFloatvProc *get_float;
+ GLfloat maximum=1.0f;
+ if(!SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") &&
+    !SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic"))return;
+ get_float=(GlGetFloatvProc *)(void *)SDL_GL_GetProcAddress("glGetFloatv");
+ state->textureParameterf=(GlTexParameterfProc *)(void *)SDL_GL_GetProcAddress("glTexParameterf");
+ if(!get_float||!state->textureParameterf)return;
+ get_float(MAX_ANISOTROPY,&maximum);
+ if(!isfinite(maximum)||maximum<1.0f)return;
+ state->materialAnisotropy=fminf(maximum,8.0f);
+}
+
 static GLuint make_texture_array(GlApi *g,int layers,int side){
  GLuint texture=0;
  g->GenTextures(1,&texture);
@@ -1068,6 +1089,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+1,DM1_MODERN_SURFACE_TILE_SIZE);
  s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
+ material_anisotropy_init(s);
  s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,256);
  s->meshDetail=make_mesh_detail(&s->gl);
  s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
@@ -2496,6 +2518,18 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->roughnessArray);
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
+ if(state->materialAnisotropy>1.0f &&
+    state->anisotropySmooth!=!!scene->sourceSmoothSurfaces){
+  enum { TEXTURE_ANISOTROPY=0x84fe };
+  GLfloat value=scene->sourceSmoothSurfaces?state->materialAnisotropy:1.0f;
+  const GLuint arrays[3]={state->albedoArray,state->normalArray,state->roughnessArray};
+  for(int i=0;i<3;i++){
+   g->ActiveTexture(GL_TEXTURE0+i);
+   g->BindTexture(GL_TEXTURE_2D_ARRAY,arrays[i]);
+   state->textureParameterf(GL_TEXTURE_2D_ARRAY,TEXTURE_ANISOTROPY,value);
+  }
+  state->anisotropySmooth=!!scene->sourceSmoothSurfaces;
+ }
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,state->environment);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);

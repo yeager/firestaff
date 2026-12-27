@@ -2,6 +2,8 @@
 #include "dm1_modern_hdri.h"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
+#include <SDL3/SDL_opengl_glext.h>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -11,6 +13,39 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+
+typedef void (APIENTRY GetFloatProc)(GLenum,GLfloat *);
+typedef void (APIENTRY GetTexFloatProc)(GLenum,GLenum,GLfloat *);
+typedef void (APIENTRY GetIntegerProc)(GLenum,GLint *);
+typedef void (APIENTRY ActiveTextureProc)(GLenum);
+
+static void check_material_anisotropy(Dm1ModernGl *backend,Dm1ModernScene *scene,
+                                      const Dm1ModernCamera *camera,Dm1ModernFrame *frame)
+{
+ if(!SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") &&
+    !SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic"))return;
+ GetFloatProc *get_float=(GetFloatProc *)(void *)SDL_GL_GetProcAddress("glGetFloatv");
+ GetTexFloatProc *get_texture=(GetTexFloatProc *)(void *)SDL_GL_GetProcAddress("glGetTexParameterfv");
+ GetIntegerProc *get_integer=(GetIntegerProc *)(void *)SDL_GL_GetProcAddress("glGetIntegerv");
+ ActiveTextureProc *active=(ActiveTextureProc *)(void *)SDL_GL_GetProcAddress("glActiveTexture");
+ GLfloat maximum=0.0f,value=0.0f;
+ GLint previous=0;
+ assert(get_float&&get_texture&&get_integer&&active);
+ get_float(0x84ff,&maximum);
+ get_integer(GL_ACTIVE_TEXTURE,&previous);
+ for(int smooth=1;smooth>=0;smooth--){
+  scene->sourceSmoothSurfaces=smooth;
+  assert(dm1_modern_gl_render(backend,scene,camera,frame));
+  for(int i=0;i<3;i++){
+   active(GL_TEXTURE0+i);
+   get_texture(GL_TEXTURE_2D_ARRAY,0x84fe,&value);
+   assert(fabsf(value-(smooth?fminf(maximum,8.0f):1.0f))<0.01f);
+  }
+ }
+ active((GLenum)previous);
+ printf("Modern material anisotropy %.1fx (device maximum %.1fx)\n",
+        fminf(maximum,8.0f),maximum);
+}
 
 int main(void){
  enum { W=96,H=64,N=W*H };
@@ -54,6 +89,7 @@ int main(void){
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ check_material_anisotropy(&backend,&scene,&camera,&frame);
  {
   /* A smooth floor can reflect the visible wall. Pixels belonging to the
    * wall remain untouched, and a reference upload cannot reuse stale depth. */
