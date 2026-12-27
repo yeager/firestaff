@@ -7,6 +7,7 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v22_wide_sdl.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,15 +123,36 @@ int main(int argc, char **argv)
         !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,cpu,sizeof(cpu),W*4,&quads) || quads<=0) FAIL();
     memcpy(expected,cpu,sizeof(cpu));
-    for (int i=0;i<320*200;++i) {
-        indices[i]=(uint8_t)((i%320)*3+(i/320)*5);
-        for (int c=0;c<3;++c) {
-            uint8_t v=palette[indices[i]%16][c];
-            hud_rgba[i*4+c]=(uint8_t)((v<<2)|(v>>4));
+    {
+        /* Use the original F31 C013 movement panel. The live M11 presenter
+         * places it at (233,124) in English or (233,159) in Japanese,
+         * clipping the Japanese 96px source by nine pixels on the left.
+         * This is a partial HUD page, with the remaining lanes cleared. */
+        static uint8_t movement[96*45];
+        CSB_V1_FmtownsItemDecodeReceipt receipt={0};
+        int japanese=strcmp(argv[4],"J")==0;
+        int source_width=japanese ? 96 : 87;
+        int height=japanese ? 41 : 45;
+        int top=japanese ? 159 : 124;
+        int varied=0;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,13,
+                movement,sizeof(movement),&receipt) ||
+            !receipt.valid || receipt.width!=source_width ||
+            receipt.height!=height) FAIL();
+        for (int y=0;y<height;++y) {
+            const uint8_t *row=movement+y*source_width+(japanese ? 9 : 0);
+            memcpy(indices+(top+y)*320+233,row,87);
+            for (int x=0;x<87;++x) if (row[x]!=row[0]) varied=1;
         }
-        /* The compositor indexes the full palette. Replicate source colors
-         * into its unused entries to retain varied source-backed HUD pixels. */
-        hud_rgba[i*4+3]=255;
+        if (!varied) FAIL();
+        for (int i=0;i<320*200;++i) {
+            if (indices[i]>=16) FAIL();
+            for (int c=0;c<3;++c) {
+                uint8_t v=palette[indices[i]][c];
+                hud_rgba[i*4+c]=(uint8_t)((v<<2)|(v>>4));
+            }
+            hud_rgba[i*4+3]=255;
+        }
     }
     {
         uint8_t hud_palette[256][3];

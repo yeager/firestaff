@@ -13292,6 +13292,6 @@ The filter uses integral two-texel offsets. The full Modern smoke passed.
 A controlled F31 corridor now passes through the real wide GPU viewport,
 shared texture and standalone SDL compositor at 768x216. F31E/J matched
 165,888 pixels each against the CPU composition, including lazy capture
-and texture ownership after reset. The indexed HUD is a deterministic
-test pattern with the original palette, not a live decoded HUD. The game
-loop remains unchanged.
+and texture ownership after reset. The test also decodes the original F31 C013 movement panel at the live
+English and Japanese positions, clearing the remaining HUD lanes. The
+partial HUD uses the original palette. The game loop remains unchanged.
