@@ -416,7 +416,20 @@ static inline bool lub_wait_clip_sub_return(TheronV1SceneColdMappedBus *b,
  for(unsigned i=0;i<sizeof code;i++)
   if(!lub_eq(b,(uint16_t)(0xc680u+i),code[i])) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi,v;
- if(c.pc>=0x5111u && c.pc<=0x5117u) {
+ if(c.pc==0xc6b8u || c.pc==0xcabfu) {
+  static const uint8_t callcode[]={0x20,0xe3,0x45,0x65,0xb7,0x20,0xe3,0x45,
+   0x2f,0x72,0xee,0x26,0x29,0x20,0x2c,0x45,0x60};
+  for(unsigned i=0;i<sizeof callcode;i++)
+   if(!lub_eq(b,(uint16_t)(0xcabfu+i),callcode[i])) return false;
+  if(c.pc==0xc6b8u) {
+   if(c.sp!=0xecu || !lub_eq(b,0xc6b8,0x20) || !lub_word(b,0xc6b9,0xcabf))
+    return false;
+  } else if(c.sp!=0xeau || !lub_word(b,0x21eb,0xc6bau)) return false;
+  uint16_t ret=(uint16_t)(c.pc+2u);
+  if(!lub_wait_scan_push(b,&c,(uint8_t)(ret>>8)) ||
+     !lub_wait_scan_push(b,&c,(uint8_t)ret)) return false;
+  c.pc=c.pc==0xc6b8u?0xcabfu:0x45e3u; n=7;
+ } else if(c.pc>=0x5111u && c.pc<=0x5117u) {
   if(c.sp!=0xeau || !lub_word(b,0x21eb,0xc687u)) return false;
   for(unsigned i=0;i<sizeof leaf;i++)
    if(!lub_eq(b,(uint16_t)(0x5111u+i),leaf[i])) return false;
