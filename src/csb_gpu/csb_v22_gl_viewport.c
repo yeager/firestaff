@@ -27,6 +27,7 @@
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
 #include "csb_v22_iron_helmet.h"
+#include "csb_v22_closed_helmet.h"
 #include "csb_v22_plate_cuirass.h"
 #include "csb_v22_plate_gauntlets.h"
 #include "csb_v22_plate_greaves.h"
@@ -144,6 +145,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t iron_helmet_texture_id;
     uint8_t iron_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t iron_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *closed_helmet_template;
+    int closed_helmet_vertex_count, closed_helmet_texture_valid;
+    uint64_t closed_helmet_texture_id;
+    uint8_t closed_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t closed_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *leather_jerkin_template;
     int leather_jerkin_vertex_count, leather_jerkin_texture_valid;
     uint64_t leather_jerkin_texture_id;
@@ -269,6 +275,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->key_template);
     free(state->wooden_shield_template);
     free(state->round_shield_template);
+    free(state->closed_helmet_template);
     free(state->iron_helmet_template);
     free(state->boots_template);
     free(state->leather_jerkin_template);
@@ -446,6 +453,43 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int 
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 6u;
+    return 1;
+}
+
+static int prepare_closed_helmet(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->closed_helmet_template) {
+        state->closed_helmet_template = malloc(capacity * sizeof(float));
+        if (!state->closed_helmet_template ||
+            !csb_v22_closed_helmet_build(state->closed_helmet_template, capacity,
+                &state->closed_helmet_vertex_count)) {
+            free(state->closed_helmet_template);
+            state->closed_helmet_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->closed_helmet_texture_valid) {
+        if (!csb_v22_closed_helmet_textures(palette, state->closed_helmet_color,
+                state->closed_helmet_detail, sizeof(state->closed_helmet_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->closed_helmet_texture_id = state->next_texture_id;
+        state->closed_helmet_texture_valid = 1;
+    }
+    place_small_object(packet, state->closed_helmet_template,
+        state->closed_helmet_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x43484c4d) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->closed_helmet_color;
+    draw->detail_rgba = state->closed_helmet_detail;
+    draw->rgba_size = sizeof(state->closed_helmet_color);
+    draw->detail_size = sizeof(state->closed_helmet_detail);
+    draw->texture_id = state->closed_helmet_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 3u;
     return 1;
 }
 
@@ -1366,6 +1410,7 @@ static int prepare_scene_actors(
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
         state->wooden_shield_texture_valid = 0;
+        state->closed_helmet_texture_valid = 0;
         state->iron_helmet_texture_valid = 0;
         state->leather_jerkin_texture_valid = 0;
         state->plate_greaves_texture_valid = 0;
@@ -1491,7 +1536,16 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 6 && native_graphic == 508 &&
+            if (group->type == 6 && native_graphic == 551) {
+                if (!prepare_closed_helmet(state, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+                        if (group->type == 6 && native_graphic == 508 &&
                 (group->object_subtype == 25 || group->object_subtype == 26 ||
                  group->object_subtype == 27 || group->object_subtype == 36)) {
                 if (!prepare_iron_helmet(state, 0, actor_x, actor_z,
@@ -1939,7 +1993,16 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 6 && native_graphic == 508 &&
+                if (object.thing_type == 6 && native_graphic == 551) {
+                    if (!prepare_closed_helmet(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                                if (object.thing_type == 6 && native_graphic == 508 &&
                     (object.subtype_index == 25 || object.subtype_index == 26 ||
                      object.subtype_index == 27 || object.subtype_index == 36)) {
                     if (!prepare_iron_helmet(state, 1, actor_x, actor_z,

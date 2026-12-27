@@ -11250,3 +11250,16 @@ identical controlled renders for the five subtypes. Injected model
 failure was rejected cleanly under AddressSanitizer. The original
 aspect establishes the silhouette. Seams, grain and thickness remain
 interpretations, and natural encounters and flight need visual review.
+
+## CSB Modern closed helmets
+
+F31 G551 is shared by C06 subtypes 38, 43, 48 and 53. Modern renders
+a Bob-authored closed helmet with a hinged visor, neck rim and dark
+vents. Floor and projectile paths share the geometry and PBR materials.
+
+The geometry test and repeated Bob export passed. English and Japanese
+original-media floor sweeps passed on hardware and Mesa, with identical
+controlled renders for all four subtypes. The hardware viewport changed
+1,534 pixels. AddressSanitizer rejected an injected construction
+failure cleanly. The visor depth and hinges are interpretations of the
+source aspect. Natural encounters and flight still need visual review.
