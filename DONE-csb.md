@@ -13264,3 +13264,13 @@ Extra lanes translate the nearest source slot. Synthetic and F31E/J tests
 passed 8,100 native-visible origin comparisons per edition. Native clipping
 is deliberately omitted. GPU wall clipping, occlusion and depth bias remain
 open.
+
+## CSB floor decal GPU pass
+
+The standalone wide GPU pass accepts source-art floor decals with world
+positions and homogeneous UVs. It uses scene depth, applies a bounded polygon
+offset and restores host GL state. Decals are excluded from planar
+reflections. Synthetic and original F31E/J GPU tests passed. The original
+item 390 test changed 1,075 pixels; the occlusion check changed no blocked
+pixels. Full Modern GL smoke also passed. The viewport does not yet submit
+these decals.

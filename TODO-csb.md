@@ -4462,3 +4462,9 @@ texture sampling, depth bias and wall occlusion. Verify natural scenes.
 
 Connect projected wall decals with wall clipping and depth bias. Verify
 source mirroring and special wall overlays in natural scenes.
+
+## CSB floor decal viewport hookup
+
+Decode visible source floor ornaments and submit the projected decals from
+the wide viewport, including the shared-texture route. Verify natural
+occlusion and the source palette roles before enabling presentation.

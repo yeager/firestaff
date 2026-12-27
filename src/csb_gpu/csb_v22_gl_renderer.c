@@ -155,15 +155,18 @@ static const char scene_vertex_source[] =
     "layout(location=0) in vec3 position;\n"
     "layout(location=1) in vec2 texture_uv;\n"
     "layout(location=2) in vec3 surface_normal;\n"
-    "out vec2 uv; out vec3 world_pos; out vec3 world_normal;\n"
+    "out vec2 vertex_uv; out vec3 decal_uvq; out vec3 world_pos; out vec3 world_normal;\n"
+    "uniform int decal_mode;\n"
     "uniform mat4 view_projection; uniform vec2 jitter_ndc;\n"
-    "void main(){uv=texture_uv;world_pos=position;"
-    "world_normal=surface_normal;"
+    "void main(){vertex_uv=texture_uv;world_pos=position;"
+    "decal_uvq=vec3(texture_uv,surface_normal.x);"
+    "world_normal=decal_mode!=0?vec3(0,1,0):surface_normal;"
     "gl_Position=view_projection*vec4(position,1.0);"
     "gl_Position.xy+=jitter_ndc*gl_Position.w;}\n";
 static const char scene_fragment_source[] =
     "#version 330 core\n"
-    "in vec2 uv; in vec3 world_pos; in vec3 world_normal;\n"
+    "in vec2 vertex_uv; in vec3 decal_uvq; in vec3 world_pos; in vec3 world_normal;\n"
+    "uniform int decal_mode;\n"
     "layout(location=0) out vec4 result;"
     "layout(location=1) out vec4 motion;"
     "uniform sampler2D albedo_atlas; uniform sampler2D shadow_atlas;\n"
@@ -287,6 +290,7 @@ static const char scene_fragment_source[] =
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
+    "vec2 uv=decal_mode!=0?decal_uvq.xy/max(decal_uvq.z,1e-8):vertex_uv;"
     "vec4 source=texture(albedo_atlas,uv);\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
@@ -1847,6 +1851,7 @@ typedef struct CSB_V22_Submission {
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_Submission *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *decals, int decal_count,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
@@ -1873,6 +1878,8 @@ static int draw_internal(
     uint64_t signature = UINT64_C(14695981039346656037);
     float jitter[2] = {0.0f, 0.0f};
     int temporal_index = 0;
+    int decal_failed = 0;
+    GLfloat host_offset_factor, host_offset_units;
     GLboolean framebuffer_srgb;
     GLboolean host_scissor, host_blend, host_depth, host_cull;
     GLboolean host_polygon_offset;
@@ -1899,6 +1906,24 @@ static int draw_internal(
          output_size < (size_t)output_stride * state->height)) ||
         actor_count < 0 || actor_count > CSB_V22_GL_MAX_ACTORS ||
         (actor_count && !actors)) return 0;
+    if (decal_count < 0 || decal_count > CSB_V22_GL_MAX_FLOOR_DECALS ||
+        (decal_count && !decals)) return 0;
+    for (int d = 0; d < decal_count; ++d) {
+        const CSB_V22_GLFloorDecal *decal = &decals[d];
+        if (!decal->world || !decal->rgba ||
+            !csb_v22_actor_texture_size_valid(decal->width, decal->height) ||
+            decal->rgba_size < (size_t)decal->width * decal->height * 4u) return 0;
+        for (int v = 0; v < 4; ++v) {
+            if (!isfinite(decal->world->q[v]) || decal->world->q[v] <= 0.000001f)
+                return 0;
+            for (int c = 0; c < 3; ++c)
+                if (!isfinite(decal->world->position[v][c])) return 0;
+            for (int c = 0; c < 2; ++c)
+                if (!isfinite(decal->world->uv[v][c]) ||
+                    decal->world->uv[v][c] < 0 || decal->world->uv[v][c] > 1)
+                    return 0;
+        }
+    }
     /* The display pass writes top-down pixels into GL's bottom-up readback
      * order. Byte strides not expressible as a pixel row length use a
      * tightly packed staging buffer. */
@@ -2065,6 +2090,14 @@ static int draw_internal(
             sizeof(float));
         signature = hash_bytes(signature, &actor_count,
                                sizeof(actor_count));
+        signature = hash_bytes(signature, &decal_count, sizeof(decal_count));
+        for (int d = 0; d < decal_count; ++d) {
+            signature = hash_bytes(signature, decals[d].world, sizeof(*decals[d].world));
+            signature = hash_bytes(signature, &decals[d].width, sizeof(decals[d].width));
+            signature = hash_bytes(signature, &decals[d].height, sizeof(decals[d].height));
+            signature = hash_bytes(signature, decals[d].rgba,
+                (size_t)decals[d].width * decals[d].height * 4u);
+        }
         if (torch_light_count) {
             signature = hash_bytes(signature, &wall_count, sizeof(wall_count));
             signature = hash_bytes(signature, wall_segments,
@@ -2161,6 +2194,8 @@ static int draw_internal(
     host_rasterizer_discard = glIsEnabled(GL_RASTERIZER_DISCARD);
     glGetBooleanv(GL_COLOR_WRITEMASK, host_color_mask);
     glGetBooleanv(GL_DEPTH_WRITEMASK, &host_depth_mask);
+    glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &host_offset_factor);
+    glGetFloatv(GL_POLYGON_OFFSET_UNITS, &host_offset_units);
     glGetIntegerv(GL_DEPTH_FUNC, &host_depth_func);
     glGetIntegerv(GL_CULL_FACE_MODE, &host_cull_face);
     glGetIntegerv(GL_FRONT_FACE, &host_front_face);
@@ -2309,6 +2344,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_orm"), 7);
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                 state->shared_ready);
+    glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
     glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
@@ -2386,6 +2422,53 @@ static int draw_internal(
     glUniform3f(glGetUniformLocation(state->scene_program,
                                     "previous_world_offset"), 0.0f, 0.0f, 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    /* Draw only into the primary scene. A small depth offset resolves
+     * coplanarity with the floor while walls and actors retain depth testing.
+     * q cancels the rasterizer's perspective weighting for F0635 bitmap UVs. */
+    if (!planar_pass && decal_count) {
+        static const int corners[6] = {0, 3, 2, 0, 2, 1};
+        glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 1);
+        glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
+        glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
+        glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
+        glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(-1.0f, -1.0f);
+        for (int d = 0; d < decal_count; ++d) {
+            const CSB_V22_GLFloorDecal *decal = &decals[d];
+            CSB_V22_GLActorDraw image = {0};
+            GLuint detail, texture;
+            float vertices[6 * CSB_V22_DRAW_VERTEX_FLOATS];
+            image.rgba = decal->rgba;
+            image.rgba_size = decal->rgba_size;
+            image.width = decal->width;
+            image.height = decal->height;
+            glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
+                        image.width > 160);
+            glActiveTexture(GL_TEXTURE0);
+            texture = actor_texture_for_draw(state, &image, &detail);
+            if (!texture) { decal_failed = 1; break; }
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, detail);
+            for (int v = 0; v < 6; ++v) {
+                int k = corners[v];
+                float *out = vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+                memcpy(out, decal->world->position[k], 3 * sizeof(float));
+                out[3] = decal->world->uv[k][0] * decal->world->q[k];
+                out[4] = decal->world->uv[k][1] * decal->world->q[k];
+                out[5] = decal->world->q[k];
+                out[6] = out[7] = 0;
+            }
+            glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+            glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_DYNAMIC_DRAW);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+        }
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(host_offset_factor, host_offset_units);
+        glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
+    }
+
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
@@ -2651,7 +2734,11 @@ static int draw_internal(
         state->history_valid = 1;
         state->jitter_index = (state->jitter_index + 1u) & 7u;
     }
-    return 1;
+    if (decal_failed) {
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return !decal_failed;
 }
 
 static int draw_source(
@@ -2664,7 +2751,7 @@ static int draw_source(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_DRAW_MAX_VERTICES, CSB_V22_DRAW_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count,
+    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0,
                          projection, rgba, size, stride);
 }
 
@@ -2678,7 +2765,22 @@ int csb_v22_gl_renderer_draw_wide_with_actors(
         packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
         CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
     };
-    return draw_internal(renderer, &submission, actors, actor_count,
+    return draw_internal(renderer, &submission, actors, actor_count, NULL, 0,
+                         projection, rgba, size, stride);
+}
+
+int csb_v22_gl_renderer_draw_wide_with_floor_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *decals, int decal_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride)
+{
+    if (!packet) return 0;
+    CSB_V22_Submission submission = {
+        packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
+        CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
+    };
+    return draw_internal(renderer, &submission, actors, actor_count, decals, decal_count,
                          projection, rgba, size, stride);
 }
 

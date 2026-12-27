@@ -9955,6 +9955,26 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 set_tests_properties(csb_v22_wall_contact_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
+            add_executable(test_csb_v22_floor_decal_gl
+                tests/test_csb_v22_floor_decal_gl.c
+                src/csb/csb_v22_floor_ornament_world.c)
+            target_link_libraries(test_csb_v22_floor_decal_gl PRIVATE firestaff_csb_v22_gpu)
+            add_test(NAME csb_v22_floor_decal_gl_local
+                COMMAND test_csb_v22_floor_decal_gl --local)
+            set_tests_properties(csb_v22_floor_decal_gl_local PROPERTIES SKIP_RETURN_CODE 77)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_decal_data_dir CDATA)
+                else()
+                    set(_decal_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_floor_decal_gl_original_${_edition}
+                    COMMAND test_csb_v22_floor_decal_gl
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_decal_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP")
+                set_tests_properties(csb_v22_floor_decal_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77)
+            endforeach()
             add_executable(test_csb_v22_horizontal_tint_gl_original
                 tests/test_csb_v22_horizontal_tint_gl_original.c
                 src/csb/csb_v1_fmtowns_graphics_dat.c)

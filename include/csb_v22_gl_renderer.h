@@ -5,6 +5,7 @@
 #include "csb_v22_wide_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_source_environment.h"
+#include "csb_v22_floor_ornament_world.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -236,6 +237,27 @@ int csb_v22_gl_renderer_draw_wide_with_actors(
     const CSB_V22_GLActorDraw *actors, int actor_count,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
+
+/* A source-art floor decal. RGBA is top-down, with source color 10
+ * transparent. The world helper supplies the homogeneous UV weights.
+ * The caller owns all inputs for the duration of the draw. */
+typedef struct CSB_V22_GLFloorDecal {
+    const CSB_V22_FloorOrnamentWorld *world;
+    const uint8_t *rgba;
+    size_t rgba_size;
+    int width, height;
+} CSB_V22_GLFloorDecal;
+
+#define CSB_V22_GL_MAX_FLOOR_DECALS 16
+
+/* Standalone wide submission. Decals share scene depth and lighting, use
+ * source-pixel-linear homogeneous UVs, and are omitted from planar reflections.
+ * This entry point does not activate the gameplay presenter. */
+int csb_v22_gl_renderer_draw_wide_with_floor_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *decals, int decal_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
 
 /* Draw the same wide scene directly into the renderer's display texture.
  * The renderer must have been created at the full drawable extent and
