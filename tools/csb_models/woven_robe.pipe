@@ -1,0 +1,15 @@
+# F31 G0209 G523, folded robe aspect, 64 by 16 native pixels.
+# A flared hem lies at the left, with the collar and sleeves at the right.
+_body = extrude2d([(-30,-8),(-27,-8),(-16,-6),(-5,-4),(6,-6),(17,-8),
+                    (23,-6),(20,-2),(20,2),(23,6),(17,8),(6,6),(-5,4),
+                    (-16,6),(-27,8),(-30,8)],0,0.9)
+def fold(y) = icosphere(1,1) | scale(13,0.85,1.1) | move(-16,y,1.0)
+def sleeve(s) = extrude2d([(8,s*4),(13,s*8),(22,s*8),(30,s*5.5),
+                            (29,s*3.4),(20,s*4.4),(14,s*3)],0.2,1.2)
+cloth = join(_body,[fold(y) for y in (-5,-2,2,5)],
+             [sleeve(s) for s in (-1,1)]) | mat("cloth",color="#aaa69f")
+def hem(s) = tube([(-29,s*7,1.0),(-19,s*5.6,1.2),(-7,s*3.7,1.2),
+                   (5,s*5.4,1.2),(17,s*6.8,1.4)],0.35,segs=5)
+trim = join([hem(s) for s in (-1,1)],
+            tube([(18,-3.3,1.2),(19,0,1.6),(18,3.3,1.2)],0.55,segs=5))
+    | mat("trim",color="#b4a895")

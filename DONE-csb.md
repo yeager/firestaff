@@ -11263,3 +11263,17 @@ controlled renders for all four subtypes. The hardware viewport changed
 1,534 pixels. AddressSanitizer rejected an injected construction
 failure cleanly. The visor depth and hinges are interpretations of the
 source aspect. Natural encounters and flight still need visual review.
+
+## CSB Modern woven robes
+
+ReDMCSB selects F31 G523 for C06 subtypes 5–8, 10–11 and 21–22.
+Modern shares a Bob-authored folded robe with sleeves and a raised hem.
+The material uses palette-derived cloth color, roughness and woven
+normal detail in floor and projectile paths.
+
+The local geometry test and repeated Bob export passed. English and
+Japanese original-media sweeps passed on hardware and Mesa. All eight
+subtypes produced identical controlled renders, with 1,442 changed
+hardware pixels. AddressSanitizer rejected an injected model failure
+cleanly. The folded depth and weave are interpretations of the source
+aspect. Natural encounters and flight still need visual review.
