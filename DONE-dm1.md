@@ -2,7 +2,9 @@
 
 [CPU and GL tests](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
 verified an open shaft, partial and opaque canopy, wall occlusion and
-reopening. Two native torch views remained byte-identical.
+reopening. Clear-air checks also verified direct sunlight on walls and
+floors, including a single open canopy texel and a translucent canopy.
+Two native torch views remained byte-identical.
 
 ## Atmospheric perspective in PC34 rooms
 

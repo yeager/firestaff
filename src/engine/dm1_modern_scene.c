@@ -963,7 +963,7 @@ static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
 }
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
-                  const float view[3],const float position[3],float u,float v,
+                  const float view[3],const float position[3],const float receiver[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
@@ -1083,12 +1083,13 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   * and emission have independent power, and G79 has its own response. */
  float room=(id==0u||id==1u||emissive||(id==12u&&s->sourceFramePaint)||
              (id==7u&&!s->sourceCeilingLight))?s->srgbToLinear[s->sourceRoomWhite]:1.0f;
+ float sunlight=ndotl>0.0f?dm1_modern_sun_surface(s,receiver):1.0f;
  fog=1.0f-expf(-depth*0.025f);
  for(c=0;c<3;c++){
   float f0=0.04f*(1.0f-metal)+base[c]*metal;
   float fresnel=f0+(1.0f-f0)*powf(1.0f-vdoth,5.0f);
   float spec=d*g*fresnel/(4.0f*ndotv*ndotl+0.0001f);
-  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl;
+  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*sunlight;
   float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
       envSpecular[c]*(filteredSpecular?
           f0*environmentBrdf[0]+environmentBrdf[1]:
@@ -1819,7 +1820,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
    }
-   shade(s,p->materialId,normal,view,position,u,v,distance,
+   shade(s,p->materialId,normal,view,position,position,u,v,distance,
          pointShadow,NULL,color,normal,cache,&mat,emissive,NULL);
    dm1_modern_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
@@ -1901,14 +1902,12 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
    if(distance>=frame->depth[index]||u<0.0f||u>=1.0f||v<0.0f||v>=1.0f||
       (sprite&&sprite[3]<128))continue;
    {
-    float position[3]={p->x,p->y,p->z};
-    shade(scene,p->materialId,facing,view,position,u,v,distance,
+    /* Preserve centre point lighting for source sprites. Directional
+     * transmission and the air path use the actual billboard sample. */
+    float centre[3]={p->x,p->y,p->z};
+    float position[3]={p->x-forwardZ*localX,p->y+(0.5f-v)*p->height,p->z+forwardX*localX};
+    shade(scene,p->materialId,facing,view,centre,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL);
-    /* Preserve centre lighting for source sprites. Their air path
-     * terminates at the actual billboard sample, as on the GPU. */
-    position[0]-=forwardZ*localX;
-    position[1]+=(0.5f-v)*p->height;
-    position[2]+=forwardX*localX;
     dm1_modern_air_shade(scene,camera,position,p->materialId,pointShadow,color);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
@@ -2149,7 +2148,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      }
      override=&wallMaterial;
     }
-    shade(s,material,wet?waterNormal:n,view,position,u,v,distance,pointShadowValues,
+    shade(s,material,wet?waterNormal:n,view,position,position,u,v,distance,pointShadowValues,
           ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope);
     if(wet){
      /* Trace the reflected direction against the static dungeon. The GPU
@@ -2173,7 +2172,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
       if(hitMaterial>=DM1_MODERN_MATERIAL_CAPACITY)hitMaterial=0;
       float hit[3]={hitX,hitY,hitZ};
       for(int c=0;c<3;c++)refView[c]=-ray[c];
-      shade(s,hitMaterial,wallN,refView,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
+      shade(s,hitMaterial,wallN,refView,hit,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
             fabsf(wallN[1])>0.5f?hitZ:hitY+0.5f,distance+hitDistance,
             pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL);
       fresnel=0.02f+0.98f*powf(1.0f-limit(dot(view,waterNormal),0,1),5.0f);
@@ -2504,7 +2503,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    position[2]=axis==1?plane:camera->z+fx*right;
    view[0]=camera->x-position[0];view[1]=-up;
    view[2]=camera->z-position[2];unit(view);
-   shade(s,15,normal,view,position,
+   shade(s,15,normal,view,position,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
          depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL);
    dm1_modern_air_shade(s,camera,position,15,pointShadowValues,color);

@@ -673,7 +673,8 @@ static const char fragment_shader[]=
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
  " vec3 f0=mix(vec3(waterSurface?0.02:0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
- " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
+ " float directPower=lightIntensity;if(sunReady!=0)directPower*=sunSurface(vWorldPosition);\n"
+ " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*directPower*nl;\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
  " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
@@ -2373,10 +2374,11 @@ static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
 static void sunlight_uniforms(GlApi *g,GLuint program,const Dm1ModernScene *s)
 {
  float slope[2];
- int active=s->atmosphere.density>0.0f && s->atmosphere.maxOpacity>0.0f &&
-            dm1_modern_sun_direction(s,slope);
+ /* Zero preserves global lighting. Negative means an authored
+  * aperture with the light below the horizon or outside the slope bound. */
+ int active=!dm1_modern_sun_authored(s)?0:dm1_modern_sun_direction(s,slope)?1:-1;
  uniform_integer(g,program,"sunReady",active);
- if(!active)return;
+ if(active<=0)return;
  const Dm1ModernSkyAperture *a=&s->skyAperture;
  GLfloat bounds[]={a->minX,a->minZ,a->maxX,a->maxZ};
  GLfloat canopy[64],grid[32*4]={0};

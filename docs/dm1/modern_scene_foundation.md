@@ -121,20 +121,27 @@ above. The native PC34 renderer only uses the room and local emitter.
 ### Directional shafts in authored scenes
 
 A scene author can use `Dm1ModernScene.skyAperture` to admit the scene's
-existing directional light into the air. Its rectangular bounds lie at
-the ceiling height of 0.5. Set `minX`, `minZ`, `maxX` and `maxZ` in
-world cells. Fill `transmission[z][x]` with the canopy coverage over
-that rectangle. Each of the 8 × 8 samples passes 0 to 255 parts of the
-light out of 255. Zero closes the sky. A scene initialized with
-`dm1_modern_scene_init` starts with no opening.
+existing directional light into the air and onto surfaces. Its rectangular
+bounds lie at the ceiling height of 0.5. Set `minX`, `minZ`, `maxX` and
+`maxZ` in world cells. Each entry of the 8 × 8 `transmission[z][x]`
+array gives the amount of light that passes through that canopy texel,
+from 0 for opaque to 255 for open sky.
 
-This layer only affects volumetric scattering. The author supplies the
-geometry, directional light and atmosphere. It leaves surface shading
-and ceiling geometry intact. The direction must point up toward the
-light. The sum of the absolute X and Z offsets per unit rise must be at
-most four cells. Empty or out-of-grid bounds, grazing or downward light,
-zero atmospheric density and a PC34 source surface page disable the
-shaft. Native maps never infer an opening from a ceiling pit.
+Without valid bounds, the renderer retains its ordinary directional
+lighting. The same applies to a PC34 source surface page. With valid
+bounds, the renderer treats the directional source as sunlight. It
+projects each surface hit toward the opening, tests the canopy and
+walks at most eight solid grid cells to the sky. The resulting fraction
+scales both diffuse and specular sunlight. A closed canopy blocks both.
+Environment light, emission and local sources remain independent.
+The renderer applies the surface test even in clear air.
+
+The author supplies the geometry, light and atmosphere. This feature
+leaves ceiling geometry intact. The direction must point up toward
+the light. The sum of the absolute X and Z offsets per unit rise must
+be at most four cells. A light outside these limits contributes no
+sunlight through the aperture. Zero atmospheric density disables
+scattering. Native maps never infer an opening from a ceiling pit.
 
 Both backends project the eye-to-hit segment onto the aperture along
 the light direction. They clip to the bounds before integrating eight
@@ -151,7 +158,15 @@ zero. Removing the side wall restored the original signal. A CPU check
 also covers a light entering from the opposite side and a translucent
 canopy. The PC34 Chani torch route retained byte-identical indexed inputs
 and 1280 × 800 host frames at ticks 372 and 378 on both backends.
-The checks cover solid geometry. Thin mesh occluders and translucent
+The clear-air fixture uses a lit wall and floor. Opening the entire sky
+reproduces the ordinary direct response at both samples. With a single
+open texel at (7,0), only the wall receives sunlight. Setting all texels
+to 128 admits 128/255 of the direct light. Closing the canopy, blocking
+the sky with a side wall or moving the aperture outside the projection
+gives the same two samples as switching off the directional source while
+retaining local light.
+
+These checks cover solid grid geometry. Thin mesh occluders and translucent
 grates need separate shadow data.
 
 ### Postprocessing

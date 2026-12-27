@@ -1,8 +1,8 @@
 # Unreleased development notes
 
 - Authored Modern DM1 scenes can admit sunlight through a masked
-  ceiling opening. Solid walls cast shadows through the air. Native
-  PC34 rooms retain their existing lighting.
+  ceiling opening. Solid walls block sunlight in the air and on surfaces.
+  Native PC34 rooms retain their existing lighting.
 
 - Modern DM1 gently blurs the distant background when a creature is
   visible, keeping the focus plane sharp during camera movement.

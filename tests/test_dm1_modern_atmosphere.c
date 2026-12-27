@@ -105,6 +105,32 @@ int main(void){
  memset(sky->transmission,0,sizeof(sky->transmission));
  CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
  CHECK(frame.hdrRgb[center*3]==base);
+ /* A closed canopy still blocks the direct term in clear air.
+  * The centre ray reaches a positive-X wall at an exact cell edge. */
+ scene.atmosphere.density=0.0f;
+ scene.lightDirection[0]=-1.0f;scene.lightDirection[1]=1.0f;scene.lightDirection[2]=0.0f;
+ sky->minX=7.0f;sky->maxX=8.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ base=frame.hdrRgb[center*3];
+ scene.lightIntensity=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ CHECK(base==frame.hdrRgb[center*3]);
+ scene.lightIntensity=6.0f;
+ memset(sky->transmission,255,sizeof(sky->transmission));
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ changed=frame.hdrRgb[center*3];
+ CHECK(changed>base+0.02f);
+ scene.lightDirection[1]=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ base=frame.hdrRgb[center*3];
+ scene.lightIntensity=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ CHECK(frame.hdrRgb[center*3]==base);
+ scene.lightIntensity=6.0f;
+ scene.lightDirection[1]=1.0f;
+ *sky=(Dm1ModernSkyAperture){0};
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ CHECK(frame.hdrRgb[center*3]==changed);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
  free(frame.velocityXy);free(frame.materialId);
  return 0;

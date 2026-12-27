@@ -65,9 +65,9 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture metallicMap;
 } Dm1ModernMaterial;
 
-/* Optional directional light entering the medium at y=0.5. Bounds
- * are in world cells. Rows follow +Z, columns +X. Each texel ranges
- * from opaque canopy (0) to open sky (255). All zero seals the room. */
+/* Optional sky light at y=0.5. Valid world-cell bounds gate direct
+ * and scattered light. Empty bounds preserve global lighting.
+ * Rows follow +Z, columns +X. Texels range from opaque (0) to open (255). */
 typedef struct Dm1ModernSkyAperture {
     float minX,minZ,maxX,maxZ;
     uint8_t transmission[8][8];

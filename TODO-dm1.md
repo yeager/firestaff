@@ -2,7 +2,8 @@
 
 Identify any source-supported daylight opening before binding directional
 shafts to a native map. Verify partial shadows from actual grates and
-mesh silhouettes. The authored sky aperture currently traces solid cells.
+mesh silhouettes. The sky aperture currently uses solid cells for both
+surface and volume shadows.
 
 ## PC34 Vexirk groups
 
