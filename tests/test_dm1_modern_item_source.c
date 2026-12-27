@@ -29,6 +29,26 @@ int main(void)
     dm1_modern_item_identity(NULL,weapon,wg,&type,&sub)||
     dm1_modern_item_identity(&things,THING_TYPE_GROUP<<10,wg,&type,&sub))
   return 1;
+ /* F0115 C2500 uses G498, C2548 uses adjacent G499 for
+  * the same chest. Raw PC34 container type is authoritative. */
+ {
+  struct DungeonContainer_Compat containers[1]={{0}};
+  unsigned char raw[8]={0};
+  unsigned short chest=(unsigned short)(THING_TYPE_CONTAINER<<10);
+  things.loaded=1;things.containers=containers;things.containerCount=1;
+  things.thingCounts[THING_TYPE_CONTAINER]=1;
+  things.rawThingData[THING_TYPE_CONTAINER]=raw;
+  if(dm1_item_sprite_index(THING_TYPE_CONTAINER,0)!=498||
+     !dm1_modern_item_identity(&things,chest,498,&type,&sub)||
+     !dm1_modern_item_identity(&things,chest,499,&type,&sub)||
+     type!=THING_TYPE_CONTAINER||sub!=0||
+     dm1_modern_item_identity(&things,chest,500,&type,&sub))return 1;
+  raw[4]=2;
+  if(dm1_modern_item_identity(&things,chest,499,&type,&sub))return 1;
+  raw[4]=0;things.rawThingData[THING_TYPE_CONTAINER]=NULL;
+  if(dm1_modern_item_identity(&things,chest,499,&type,&sub))return 1;
+  things.containers=NULL;things.containerCount=0;
+ }
  /* DUNGEON.C G0237 rows 2–22, DUNVIEW.C G0209 native offsets. */
  for(unsigned i=0;i<=20;i++){
   unsigned expected=i<6?566u:i<16?501u:i<20?567u:579u;

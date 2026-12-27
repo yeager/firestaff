@@ -29,6 +29,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         sub=t->junks[i].type;break;
     default:return 0;
     }
+    /* F0115 C2548 uses G499 for the chest alcove image, while C2500
+     * uses G498. The raw container subtype must agree in both lanes. */
+    if(type==THING_TYPE_CONTAINER&&
+       dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
     /* The waterskin's inventory icon changes with the raw charge bits,
      * while its floor graphic remains G505. F0141/F0033 own both decisions.
      * Reject a stale decoded mirror before selecting the shared mesh. */
@@ -67,7 +71,8 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=43||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=133))return 0;
     unsigned expected=dm1_item_sprite_index(type,sub);
-    if(!expected||expected!=(unsigned)graphic)return 0;
+    if(!expected || (expected!=(unsigned)graphic &&
+       !(type==THING_TYPE_CONTAINER&&sub==0u&&expected==498u&&graphic==499)))return 0;
     *outType=type;*outSubtype=sub;return 1;
 }
 

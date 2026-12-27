@@ -1975,6 +1975,8 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_draws[M11_DM1_FLOOR_ITEM_DRAW_MAX];
 static unsigned int s_m11_dm1_floor_item_draw_count;
+static void m11_dm1_record_progressive_item(const M11_GameViewState *,
+    const M11_Dm1FloorItemHostPresentationReceipt *,unsigned);
 static int m11_copy_dm1_floor_item_projected_indexed_receipt(
     const M11_Dm1FloorItemHostPresentationReceipt *receipt,
     M11_GameViewState *state, unsigned char *pixels, unsigned int capacity,
@@ -68168,6 +68170,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_progressive_item_pixels));
         memset(s_m11_dm1_creature_background_item, 0,
                sizeof(s_m11_dm1_creature_background_item));
+        memset(s_m11_dm1_creature_background_owner, 0,
+               sizeof(s_m11_dm1_creature_background_owner));
         memset(s_m11_dm1_progressive_overlay_pixels, 0,
                sizeof(s_m11_dm1_progressive_overlay_pixels));
         s_m11_dm1_progressive_item_invalid=0;
@@ -70946,6 +70950,31 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             alcoveCellRelativeToParty, ii, cell->relForward - 1,
             material.source_zone, material.source_zone,
             material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE)) {
+            /* F0121/F0124 presents G499 through C2548, separately
+             * from the C2500 floor lane (DUNVIEW.C F0115:4932-5078). */
+            if (m11_is_dm1_source_kind(state->sourceKind) &&
+                cell->floorItemTypes[ii] == THING_TYPE_CONTAINER &&
+                sourceSubtype == 0 &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
+                s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX) {
+                M11_Dm1FloorItemHostPresentationReceipt *item =
+                    &s_m11_dm1_alcove_item_host_presentation_receipt;
+                item->sourceThing = cell->floorItemThings[ii];
+                item->sourceMapIndex = state->world.party.mapIndex;
+                item->sourceMapX = cell->mapX;
+                item->sourceMapY = cell->mapY;
+                item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
+                item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
+                m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
+                s_m11_dm1_floor_item_draws[s_m11_dm1_floor_item_draw_count++] = *item;
+            } else if (m11_is_dm1_source_kind(state->sourceKind) &&
+                cell->floorItemTypes[ii] == THING_TYPE_CONTAINER && sourceSubtype == 0 &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
+                s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
+                s_m11_dm1_floor_item_draw_count >= M11_DM1_FLOOR_ITEM_DRAW_MAX) {
+                s_m11_dm1_progressive_item_invalid = 1;
+            }
             m11_debug_dm1_f0115_item_presentation(
                 state, "alcove", cell->floorItemThings[ii],
                 cell->floorItemTypes[ii], sourceSubtype,
@@ -75215,6 +75244,9 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     DM1_F0115FloorObjectMaterialReceiptPc34 materialReceipt;
     M11_Dm1FloorItemHostPresentationReceipt* presentation = NULL;
     unsigned int destinationBeforeFNV1a = 0u;
+    static uint8_t alcoveChestPixels[224u * 136u];
+    unsigned int alcoveChestWidth = 0, alcoveChestHeight = 0;
+    int alcoveChestTransparent = -1;
     int effectiveSourceZoneRow;
     int effectiveTransparentColor;
     int csb_native_graphic = -1;
@@ -75433,6 +75465,37 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             framebuffer, fbW, fbH, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h);
         presentation->destinationBeforeFNV1a = destinationBeforeFNV1a;
+        /* Capture the wall beneath the dedicated G499 alcove chest.
+         * Other alcove objects retain their original presentation. */
+        if (publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE &&
+            m11_is_dm1_source_kind(state->sourceKind) &&
+            thingType == THING_TYPE_CONTAINER && subtype == 0 &&
+            gfxIdx == 499u && s_m11_dm1_modern_static_ownership.owner == state &&
+            s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX &&
+            fbW >= 224 && fbH >= 169 &&
+            m11_copy_dm1_floor_item_projected_indexed_receipt(presentation,
+                (M11_GameViewState *)state,alcoveChestPixels,
+                sizeof(alcoveChestPixels),&alcoveChestWidth,&alcoveChestHeight,
+                &alcoveChestTransparent)) {
+            for (unsigned y=0;y<alcoveChestHeight;y++)
+                for (unsigned x=0;x<alcoveChestWidth;x++) {
+                    int dx=plan.draw_x+(int)x,dy=plan.draw_y+(int)y;
+                    if (alcoveChestPixels[y*alcoveChestWidth+x]==
+                        (uint8_t)alcoveChestTransparent ||
+                        dx<0 || dx>=224 || dy<33 || dy>=169) continue;
+                    size_t at=(size_t)(dy-33)*224u+(unsigned)dx;
+                    if (!s_m11_dm1_modern_static_ownership.pixels[at] ||
+                        s_m11_dm1_progressive_item_pixels[at] ||
+                        s_m11_dm1_progressive_creature_pixels[at] ||
+                        s_m11_dm1_progressive_door_pixels[at] ||
+                        s_m11_dm1_progressive_overlay_pixels[at]) continue;
+                    s_m11_dm1_creature_background_item[at]=
+                        (uint8_t)(s_m11_dm1_floor_item_draw_count+1u);
+                    s_m11_dm1_creature_background_owner[at]=
+                        s_m11_dm1_modern_static_ownership.pixels[at];
+                    s_m11_dm1_creature_background_index[at]=framebuffer[(size_t)dy*fbW+dx];
+                }
+        }
         /* ReDMCSB DUNVIEW.C F0115:5109 draws the keyed floor item before
          * the creature at :5627. Save only bare static pixels. A transparent
          * texel cannot qualify because the subsequent opaque writer page
@@ -75508,6 +75571,14 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                 }
             }
         }
+    }
+    /* Scaled alcove blits also replace the static writer page. */
+    if (alcoveChestWidth && alcoveChestHeight) {
+        for (unsigned y=0;y<alcoveChestHeight;y++)
+            for (unsigned x=0;x<alcoveChestWidth;x++)
+                if (alcoveChestPixels[y*alcoveChestWidth+x]!=(uint8_t)alcoveChestTransparent)
+                    m11_dm1_modern_static_object_pixel(state,
+                        plan.draw_x+(int)x,plan.draw_y+(int)y-M11_VIEWPORT_Y);
     }
     if (presentation) {
         presentation->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(
@@ -107983,7 +108054,9 @@ static int m11_copy_dm1_floor_item_projected_indexed_receipt(
     unsigned int width, height;
     int y, x;
     if (!state || !pixels || !outWidth || !outHeight ||
-        !outTransparentColor || !receipt->valid || !receipt->floorItemLane ||
+        !outTransparentColor || !receipt->valid ||
+        (!receipt->floorItemLane && !(receipt->graphicsId==499 &&
+          receipt->sourceZone>=2548 && receipt->sourceZone<2569)) ||
         receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind) ||
         receipt->transparentColor < 0 || receipt->transparentColor > 255 ||
         receipt->destinationW < 1 || receipt->destinationH < 1 ||
@@ -108306,8 +108379,11 @@ int M11_GameView_RestoreDm1ModernItemBackground(
            s_m11_dm1_progressive_creature_pixels[i] ||
            s_m11_dm1_progressive_overlay_pixels[i] ||
            s_m11_dm1_progressive_door_pixels[i] ||
-           !s_m11_dm1_modern_static_ownership.pixels[i])continue;
-        owners[i]=s_m11_dm1_modern_static_ownership.pixels[i];
+           (!s_m11_dm1_modern_static_ownership.pixels[i] &&
+            !s_m11_dm1_creature_background_owner[i]))continue;
+        owners[i]=s_m11_dm1_modern_static_ownership.pixels[i] ?
+            s_m11_dm1_modern_static_ownership.pixels[i] :
+            s_m11_dm1_creature_background_owner[i];
         indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
     }
     return 1;

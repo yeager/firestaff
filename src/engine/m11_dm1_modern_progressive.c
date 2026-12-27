@@ -310,6 +310,28 @@ static int progressive_single_item(void)
  * when the surrounding source writers are covered by the ownership hooks.
  * Unknown things, special terrain, animated door gaps and button/ornament
  * overlays retain the original source presentation. */
+/* A wall Thing is admissible only when F0121/F0124 actually drew
+ * this exact chest through C2548. Ordinary wall Things stay protected. */
+static int progressive_alcove_chest(const M11_GameViewState *view,
+                                   unsigned short thing,int x,int y)
+{
+    static uint8_t rgba[SOURCE_W*SOURCE_H*4];
+    unsigned count=M11_GameView_GetDm1FloorItemDrawCount(),type,subtype;
+    if(THING_GET_TYPE(thing)!=THING_TYPE_CONTAINER || count>=64u ||
+       !dm1_modern_item_identity(view->world.things,thing,499,&type,&subtype))
+        return 0;
+    for(unsigned n=0;n<count;n++){
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        unsigned w,h;
+        if(M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,
+               n,&r,rgba,sizeof(rgba),&w,&h) && r.valid && !r.floorItemLane &&
+           r.graphicsId==499 && r.sourceZone>=2548 && r.sourceZone<2569 &&
+           r.sourceThing==thing && r.sourceMapIndex==view->world.party.mapIndex &&
+           r.sourceMapX==x && r.sourceMapY==y) return 1;
+    }
+    return 0;
+}
+
 static int progressive_source_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
@@ -431,7 +453,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 /* ReDMCSB DUNGEON.C F0172 selects sensor wall ornaments.
                  * The F0107/F0791 writer page protects their actual pixels
                  * from the static surface pass and from creature geometry. */
-                if(element==DUNGEON_ELEMENT_WALL && floorSensor){
+                if(element==DUNGEON_ELEMENT_WALL){
                     static uint8_t ornaments[224u*136u*4u],owners[224u*136u];
                     unsigned count=0;
                     if(!things->sensors || things->sensorCount<=0 ||
@@ -516,7 +538,9 @@ static int progressive_source_scope(const M11_GameViewState *view,
                     return 0;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
-                  type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK)) return 0;
+                  type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK) &&
+                !(element==DUNGEON_ELEMENT_WALL &&
+                  progressive_alcove_chest(view,thing,x,y))) return 0;
             thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
         }
         if(guard==64)return 0;
@@ -769,7 +793,9 @@ static int progressive_bind_items(const M11_GameViewState *view,
            !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
               (M11_GameViewState *)view,ordinal,&item,arena+used,
               (unsigned)(sizeof(arena)-used),&width,&height) ||
-           !item.valid || !item.floorItemLane || !item.sourceThing ||
+           !item.valid || (!item.floorItemLane &&
+            !(item.graphicsId==499 && item.sourceZone>=2548 && item.sourceZone<2569 &&
+              THING_GET_TYPE(item.sourceThing)==THING_TYPE_CONTAINER)) || !item.sourceThing ||
            item.sourceMapIndex!=view->world.party.mapIndex ||
            item.sourceMapX<0 || item.sourceMapX>=map->width ||
            item.sourceMapY<0 || item.sourceMapY>=map->height ||
@@ -805,8 +831,12 @@ static int progressive_bind_items(const M11_GameViewState *view,
         }
         Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
         Dm1ModernPrimitive primitive;
+        /* C2548 places the chest on the wall face, half a square
+         * nearer than the source square center used by C2500. Keep
+         * the mesh in front of that wall while preserving its projection. */
+        float depth=(float)forward-(item.floorItemLane?0.0f:0.55f);
         if(!dm1_modern_source_creature_from_pc34_rect(camera,
-              (float)forward-(float)ordinal*0.0001f,item.destinationX,
+              depth-(float)ordinal*0.0001f,item.destinationX,
               item.destinationY,(int)width,(int)height,0,&texture,&primitive))
             goto fail;
         primitive.kind=DM1_MODERN_ITEM;
