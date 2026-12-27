@@ -416,6 +416,17 @@ views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
 
+## Modern Skeleton rib cage
+
+Six pairs of ribs now reach from the spine to the sternum. Bob
+verified the new chest and shoulder geometry at rest, at both gait
+extremes and during the strike. The bounds and every vertex outside
+the 485-point chest assembly stayed unchanged. On CPU and OpenGL,
+five map 9 views retained the indexed frames and ownership masks.
+They covered the controlled G619 guard and G622 strike and the G621
+rear at (3,12) facing north, plus the four Skeletons at (3,17) seen
+from the west and south.
+
 ## Modern Skeleton knees
 
 G619 and G621 show grey seams below the white kneecaps. Bob's

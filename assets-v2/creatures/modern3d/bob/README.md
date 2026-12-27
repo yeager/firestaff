@@ -102,10 +102,15 @@ and grip keep the same reduced triangles in local coordinates.
 G619's empty sockets replace the study's eye lights. The fourth material
 slot supplies non-emissive oak. An inset under the original staves closes
 visible gaps at game scale. The native mesh uses 3,048 vertices and
-5,406 triangles. Bob reports open seams on the skull and rim, and
-non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
-can disappear at distance. The four graphics guide the pose and colors.
-The joint angles and intermediate gait are inferred.
+5,420 triangles. The four graphics guide the pose and colors.
+
+The 485 vertices following the spine form six pairs of ribs, the
+sternum, the middle of the spine and both shoulders. Each arch follows
+seven cross sections from the spine around the flank to the sternum.
+Bob verifies closed volumes for all eleven new groups in four poses.
+The arch curvature, shoulder joints and intermediate gait are inferred.
+Bob still reports open seams or non-manifold edges on the reduced skull,
+shield rim, forearms and lower legs. Fine fingers can disappear at distance.
 
 The study GLB omits Blender's procedural grain. Both Modern renderers
 approximate the aged bone finish with shallow pores and mottling in

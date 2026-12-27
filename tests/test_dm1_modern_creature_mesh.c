@@ -405,7 +405,22 @@ int main(void){
   }else if(t==12){
    /* G619 has a rounded skull, empty orbits, and vertebrae joining
     * the ribs to the pelvis. G622 raises the oak over the chest. */
-   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16218);
+   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16260);
+   /* Six paired arches reach around the flanks, with space between
+    * successive pairs in the G619 guard and the G622 strike. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *ribs=(pose?b.vertices:a.vertices)+964;
+    for(int pair=0;pair<6;pair++){
+     float left=0,right=0,front=-1,back=1;
+     for(int i=0;i<56;i++){
+      const DM1ModernCreatureVertex *p=ribs+56*pair+i;
+      left=fminf(left,p->x);right=fmaxf(right,p->x);
+      front=fmaxf(front,p->z);back=fminf(back,p->z);
+      if(pair)CHECK(p[-56].y>p->y+0.02f);
+     }
+     CHECK(right-left>0.26f&&front-back>0.19f);
+    }
+   }
    DM1ModernCreatureMaterial oak;
    CHECK(dm1_modern_creature_material(t,3,&oak));
    CHECK(oak.baseColor[0]>oak.baseColor[1]*3&&oak.roughness>0.6f);

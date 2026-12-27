@@ -5,6 +5,8 @@
 
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
+- Modern DM1 Skeletons now have distinct, connected ribs that remain
+  visible as they raise their shields.
 - The Animated Armour in Modern DM1 keeps its shoulder width as it
   lunges. Its waist plates now curve smoothly around the body.
 - The Modern DM1 Demon’s shoulders now curve into its chest and back
