@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds source-specific masonry relief to centered D2 and D3 door frames.
 - CSB Modern panoramic scenes now show flying bows and crossbows.
 - CSB Modern panoramic scenes now show the source-selected Inquisitor projectile.
 - CSB Modern adds beveled masonry to the nearest centered G87/G91 door frame.

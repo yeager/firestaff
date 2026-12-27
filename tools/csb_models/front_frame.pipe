@@ -1,5 +1,5 @@
-# F31 D1C jamb and lintel. Units follow G87 (25 x 94), G91 (102 x 4).
-# The two models sit side by side in the editable scene.
+# F31 wall set 0. XY units follow the native front views. Depth stays
+# in D1 units for all three views. G87 is 25 x 94, G91 is 102 x 4.
 def rect(x0,x1,y0,y1,z,r) = [(x0+r,y0+r,z),(x1-r,y0+r,z),
                             (x1-r,y1-r,z),(x0+r,y1-r,z)]
 def stone(x0,x1,y0,y1,z,b) = loft([
@@ -13,3 +13,20 @@ jamb = join(loft([rect(0,25,0,94,-6,0),rect(0,25,0,94,-5.1,0)]),
 lintel = join(loft([rect(0,102,100,104,-6,0),rect(0,102,100,104,-5.1,0)]),
               stone(0,102,100,102,-0.90,0.39),
               stone(0,102,102,104,-2.3,0.36)) | mat("lintel",color="#929292")
+
+# G88 (18 x 65) has a narrower stepped reveal and paired light/dark
+# joints at rows 15/16, 31/32 and 47/48. G92 (70 x 3) caps the opening.
+def d2course(y0,y1) = join(stone(0,12.5,y0,y1,0,0.50),
+    stone(12.5,15.5,y0,y1,-0.83,0.30), stone(15.5,18,y0,y1,-2.1,0.38))
+d2jamb = join(loft([rect(0,18,110,175,-6,0),rect(0,18,110,175,-5.1,0)]),
+              d2course(110,126),d2course(126,142),d2course(142,158),
+              d2course(158,175)) | mat("d2jamb",color="#929292")
+d2lintel = join(loft([rect(0,70,180,183,-6,0),rect(0,70,180,183,-5.1,0)]),
+                stone(0,70,180,181.5,-0.90,0.29),
+                stone(0,70,181.5,183,-2.3,0.25)) | mat("d2lintel",color="#6d6d6d")
+
+# G89 (10 x 42) has one dark inner edge. D3C has no top bitmap.
+def d3course(y0,y1) = join(stone(0,7.5,y0,y1,0,0.34),stone(7.5,10,y0,y1,-1.7,0.23))
+d3jamb = join(loft([rect(0,10,190,232,-6,0),rect(0,10,190,232,-5.1,0)]),
+              d3course(190,200.5),d3course(200.5,211.5),d3course(211.5,221.5),
+              d3course(221.5,232)) | mat("d3jamb",color="#6d6d6d")

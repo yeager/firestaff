@@ -357,7 +357,7 @@ static const char scene_fragment_source[] =
     "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
     "vec2 map_p=horizontal_map_uv(world_pos,horizontal_map_pose);"
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
-    /* D1C relief follows the wall material with its own source UV and
+    /* Front frame relief follows the wall material with its own source UV and
      * per-face normals. Keep the native alpha test above for cutouts. */
     "if(decal_mode==2 && shared_enabled!=0){"
     "vec2 p=world_pos.xy*3.2+vec2(0.31,0.17);"
@@ -1948,29 +1948,47 @@ typedef struct CSB_V22_Submission {
 
 enum { FRAME_QUAD_LIMIT = 128 };
 _Static_assert(sizeof(frame_jamb)/sizeof(*frame_jamb) <= FRAME_QUAD_LIMIT &&
-               sizeof(frame_lintel)/sizeof(*frame_lintel) <= FRAME_QUAD_LIMIT,
+               sizeof(frame_lintel)/sizeof(*frame_lintel) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_d2jamb)/sizeof(*frame_d2jamb) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_d2lintel)/sizeof(*frame_d2lintel) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_d3jamb)/sizeof(*frame_d3jamb) <= FRAME_QUAD_LIMIT,
                "Frame mesh exceeds the decal vertex budget");
 
-/* ReDMCSB DUNVIEW.C F0095:2197-2209 loads the D1C jambs and lintel.
- * F0124:7886-7893 selects C726/C727/C733. Restrict relief to these
- * complete F31 G87/G91 projections. Retain the C696 anchor, frame mask
- * and independent F0110 button plane. Depth extends away from the party. */
+/* ReDMCSB DUNVIEW.C F0095:2197-2209 loads the wall-set frame graphics.
+ * F0124:7886-7893 selects C726/C727/C733, F0121:7328-7330 selects
+ * C724/C725/C730 and F0118:6734-6735 draws C722/C723 without a top.
+ * Only wall set zero and these complete F31 projections have models.
+ * Retain the C696 anchor, native mask and independent F0110 button plane. */
 static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
                                 const CSB_V22_WallClippedOrnament *clip,
                                 float *vertices)
 {
     const CSB_V22_WallOrnamentWorld *w = decal->world;
     const unsigned short (*faces)[4];
-    int count, mirror = w->zone_index == 727;
+    int count;
+    const int zone = w->zone_index;
+    const int mirror = zone == 727 || zone == 725 || zone == 723;
     if (w->source_slot != 14 || !clip || clip->count != 4) return 0;
-    if ((w->zone_index == 726 || mirror) && w->source_graphic == 87 &&
+    if ((zone == 726 || zone == 727) && w->source_graphic == 87 &&
         decal->width == 25 && decal->height == 94) {
         faces = frame_jamb;
         count = sizeof(frame_jamb)/sizeof(*frame_jamb);
-    } else if (w->zone_index == 733 && w->source_graphic == 91 &&
+    } else if (zone == 733 && w->source_graphic == 91 &&
                decal->width == 102 && decal->height == 4) {
         faces = frame_lintel;
         count = sizeof(frame_lintel)/sizeof(*frame_lintel);
+    } else if ((zone == 724 || zone == 725) && w->source_graphic == 88 &&
+               decal->width == 18 && decal->height == 65) {
+        faces = frame_d2jamb;
+        count = sizeof(frame_d2jamb)/sizeof(*frame_d2jamb);
+    } else if (zone == 730 && w->source_graphic == 92 &&
+               decal->width == 70 && decal->height == 3) {
+        faces = frame_d2lintel;
+        count = sizeof(frame_d2lintel)/sizeof(*frame_d2lintel);
+    } else if ((zone == 722 || zone == 723) && w->source_graphic == 89 &&
+               decal->width == 10 && decal->height == 42) {
+        faces = frame_d3jamb;
+        count = sizeof(frame_d3jamb)/sizeof(*frame_d3jamb);
     } else return 0;
     const float dx = w->position[1][0] - w->position[0][0];
     const float dy = w->position[3][1] - w->position[0][1];

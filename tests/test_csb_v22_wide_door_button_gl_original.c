@@ -75,6 +75,32 @@ int main(int argc, char **argv)
             layout,sizeof(layout),&receipt) || !receipt.valid) FAIL();
     size_t layout_size=receipt.stream_byte_count;
 
+    /* F31E/J share these C696 origins, native images and index-10 masks.
+     * G92 also supplies lateral slices, but only C730 is a complete top. */
+    static const struct {
+        int graphic, zone, x, y, width, height, transparent;
+        uint32_t hash;
+    } frames[] = {
+        {88,724,65,21,18,65,26,0xedfccc77u}, {88,725,141,21,18,65,26,0xedfccc77u},
+        {92,730,77,21,70,3,7,0xe1a581b8u},
+        {89,722,82,27,10,42,6,0xcc7f9aa0u}, {89,723,132,27,10,42,6,0xcc7f9aa0u}
+    };
+    static uint8_t decoded[65536];
+    CSB_V1_FmtownsItemDecodeReceipt part;
+    int sx,sy;
+    for (size_t i=0;i<sizeof(frames)/sizeof(frames[0]);++i) {
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,frames[i].graphic,
+                decoded,sizeof(decoded),&part) ||
+            part.width!=frames[i].width || part.height!=frames[i].height ||
+            part.pixel_fnv1a!=frames[i].hash ||
+            !csb_v1_media720_f0635_object_origin(layout,layout_size,frames[i].zone,
+                part.width,part.height,0,0,&sx,&sy) ||
+            sx!=frames[i].x || sy!=frames[i].y) FAIL();
+        int transparent=0;
+        for (size_t j=0;j<part.pixel_count;++j) transparent+=decoded[j]==10;
+        if (transparent!=frames[i].transparent) FAIL();
+    }
+
     profile.variant_id=!strcmp(argv[4],"J") ?
         CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     profile.fmtowns_graphics_bytes=graphics;
@@ -172,14 +198,14 @@ int main(int argc, char **argv)
     /* The same original door is two squares ahead from (16,6). F0121
      * selects the D2 frame graphics and C724/C725/C730 layout zones. */
     runtime->party_x=16;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
     dungeon.map_wall_set[0]=1;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
-    static uint8_t decoded[65536];
-    CSB_V1_FmtownsItemDecodeReceipt part;
-    int sx,sy;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    printf("F31%s D2C frame and flat primitives: %u/%u\n",
+           argv[4],frame_primitives,flat_primitives);
+    if (frame_primitives != flat_primitives + 2u*(2u*109u+19u-3u)) FAIL();
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,88,
             decoded,sizeof(decoded),&part) ||
         !csb_v1_media720_f0635_object_origin(layout,layout_size,724,
@@ -241,8 +267,8 @@ int main(int argc, char **argv)
     /* F0118 selects D3C for the same original front door. D3
      * has two jambs and no top, with a 14/32 scaled button. */
     runtime->party_x=15;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
     dungeon.raw_data[off]&=(uint8_t)~0x40;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads) ||
@@ -283,8 +309,11 @@ int main(int argc, char **argv)
         !csb_v1_media720_f0635_object_origin(layout,layout_size,723,
             part.width,part.height,0,0,&sx,&sy)) FAIL();
     dungeon.map_wall_set[0]=1;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    printf("F31%s D3C frame and flat primitives: %u/%u\n",
+           argv[4],frame_primitives,flat_primitives);
+    if (frame_primitives != flat_primitives + 2u*(2u*73u-2u)) FAIL();
     int d3_jamb=0;
     for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
         double source_x=112.0+(x-W*0.5)*136.0/H;

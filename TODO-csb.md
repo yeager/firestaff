@@ -4509,7 +4509,7 @@ Evaluate full-frame pacing before making adaptive resolution the default.
 
 ## CSB Modern door-frame coverage
 
-Extend the source-specific relief to other wall sets and D2/D3 or
-lateral frame zones after checking their original shapes. The current
-G87/G91 model covers the complete D1C frame only. Review natural
+Extend the source-specific relief to other wall sets and lateral
+frame zones after checking their original shapes. Centered D1/D2/D3
+views now use separate models for wall set zero. Review natural
 transitions between the modeled and remaining frame views.
