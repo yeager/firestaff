@@ -1366,6 +1366,35 @@ int main(void)
                view.world.party.mapX,mask[row],protected,marked,changed,shell);
         if(protected!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
            changed!=(row?0u:mirror?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
+        if(row==2){
+            /* G78 starts at viewport row 39. In both original views
+             * this part of the floor is uniformly dark. Sampling the
+             * wall underneath produced a bright vertical streak. */
+            unsigned upper=0,lower=0;
+            for(int y=40;y<56;y++)for(int col=150;col<172;col++){
+                int x=mirror?223-col:col;
+                if(owner[y*224+x]!=2 || indexed[(y+33)*320+x]!=16)goto done;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    const uint8_t *c=rgba+(((y+33)*4+j)*1280+x*4+i)*4;
+                    if(c[0]>2 || c[1]>2 || c[2]>2 || c[3]!=255)goto done;
+                }
+            }
+            /* F0104 D0 side wall above and below the physical face.
+             * The old constant-V samples gave means of 41 and 113
+             * on the mirrored upper margins. */
+            for(int y=8;y<27;y++)for(int col=201;col<220;col++){
+                int x=mirror?223-col:col;
+                if(owner[y*224+x]!=1 || owner[(y+102)*224+x]!=1)goto done;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    int pos=(((y+33)*4+j)*1280+x*4+i)*4;
+                    upper+=rgba[pos];
+                    lower+=rgba[pos+102*4*1280*4];
+                }
+            }
+            upper/=19*19*16;lower/=19*19*16;
+            printf("PC34 D0 wall x=%d upper=%u lower=%u\n",view.world.party.mapX,upper,lower);
+            if(upper<60 || upper>90 || lower<60 || lower>90)goto done;
+        }
         if(!row){
             /* Reject both a stale F0108 pixel and conflicting sensors. */
             if(mark<0)goto done;

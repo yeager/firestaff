@@ -377,7 +377,14 @@ static const char fragment_shader[]=
  " if(owner==1){sourceMaterial=0.0;sourceColor=sourceWallColor;\n"
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
  " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
- " uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
+ " uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);\n"
+ /* The extra row stores the wall plane for each native column. Continue
+  * its UVs along this sample's ray when F0104 owns the floor or ceiling. */
+ " if(sourceSmoothSurfaces==1){vec2 plane=round(texelFetch(sourceSurfaceMap,ivec2(pixel.x,136),0).rg*255.0);\n"
+ " bool axisX=plane.x==1.0;float stepAxis=axisX?d.x:d.y;\n"
+ " if(plane.x>0.0&&abs(stepAxis)>0.00001){float t=((axisX?cameraXZ.x:cameraXZ.y)-plane.y)/stepAxis;\n"
+ " if(t>=1.0&&t*vDepth<=64.0){n=axisX?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
+ " uv=vec2(axisX?cameraXZ.y-t*d.y:cameraXZ.x-t*d.x,t*vWorldPosition.y+0.5);}}}}}\n"
  " else if(owner==2||owner==3){sourceMaterial=owner==2?1.0:7.0;\n"
  " sourceColor=owner==2?sourceFloorColor:sourceCeilingColor;\n"
  /* Match render_columns when the source plane covers a vertical face. */
@@ -562,7 +569,11 @@ static const char fragment_shader[]=
  "   float a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
- "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}}\n"
+ "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);\n"
+ /* PC34 F0098 floor above the physical horizon has no plane
+  * intersection. Match the CPU transition from D4 to the far clip. */
+ "   if(sourceSmoothSurfaces==1&&sourceMaterial==1.0)\n"
+ "    shaded=mix(vec3(target),shaded,smoothstep(0.5/64.0,0.5/4.0,-vWorldPosition.y/vDepth));}}\n"
  " if(sourceDoorLuminance!=0&&vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1){\n"
  "  float displayY=floor(dot(albedoSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
@@ -2342,8 +2353,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ActiveTexture(GL_TEXTURE0+10);
   g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
-  if(scene->sourceSurfaceLuminance||scene->sourceWallBevel){
-   uint8_t packed[224u*136u*4u];
+  if(scene->sourceSurfaceLuminance||scene->sourceWallBevel||scene->sourceSmoothSurfaces){
+   uint8_t packed[224u*137u*4u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){
     size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
     size_t dst=((size_t)row*224u+col)*4u;
@@ -2352,7 +2363,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     packed[dst+2u]=scene->sourceSurfaceLuminance?scene->sourceSurfaceLuminance[at]:0u;
     packed[dst+3u]=scene->sourceWallBevel?scene->sourceWallBevel[dst/4u]:255u;
    }
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+   if(scene->sourceSmoothSurfaces)
+    dm1_modern_source_wall_columns(scene,camera,packed+224u*136u*4u);
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,scene->sourceSmoothSurfaces?137:136,
+                 0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
   }else if(scene->sourceSurfaceDetail){
    uint8_t packed[224u*136u*2u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){

@@ -47,6 +47,9 @@
 - Restore the stone wall behind side-facing doors at the edge of a
   Modern DM1 map. This removes a blue-grey strip on map 11.
 
+- Remove stretched stonework at the upper and lower edges of Modern DM1
+  side walls and restore the dark floor in the distance.
+
 - Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
   forked feet and extending sting. Both profile views in the map 11
   corridor now show the near leg on the correct side at the original

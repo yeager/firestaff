@@ -226,6 +226,12 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 
+/* Nearest non-door wall in each PC34 column. Each RGBA8 entry holds
+ * the plane axis (0 absent, 1 X, 2 Z), its grid coordinate and two zeros.
+ * This only extends the surface mapping beyond a physical wall edge. */
+void dm1_modern_source_wall_columns(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, uint8_t columns[224 * 4]);
+
 /* Ownership, visibility and detail stay on the PC34 224x136 page.
  * Each texel maps to an even square of 2 to 12 native samples per side.
  * Return zero for unsupported dimensions, including mismatched axes. */

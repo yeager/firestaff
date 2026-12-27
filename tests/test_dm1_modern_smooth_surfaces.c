@@ -210,6 +210,60 @@ int main(void){
 #endif
   }
  }
+ /* The converse F0104 case. At a wall 2.5 cells away the ray has
+  * already hit floor or ceiling, but the PC34 side wall continues.
+  * Projecting its plane gives V fractions 0.19/0.81 and 0.36/0.64.
+  * Keep the depth of the nearer horizontal plane for occlusion. */
+ {
+  enum { S=DM1_MODERN_SURFACE_TILE_SIZE };
+  static uint8_t rows[S*S*4];
+  for(int y=0;y<S;y++)for(int x=0;x<S;x++){
+   rows[(y*S+x)*4+(y>=S/4&&y<3*S/4)]=255;
+   rows[(y*S+x)*4+3]=255;
+  }
+  scene.materials[0].albedo.rgba8=rows;
+  if(!dm1_modern_scene_set_cell(&scene,6,6,0,0)||
+     !dm1_modern_scene_set_cell(&scene,8,6,1,0))return 37;
+  memset(owner,1,sizeof(owner));
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 38;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 39;
+#endif
+  for(int side=0;side<2;side++)for(int band=0;band<2;band++){
+   int offset=band?125:100;
+   int i=(side?H/2+offset:H/2-1-offset)*W+W/2;
+   float t=W/(4.0f*tanf(camera.fieldOfViewRadians*0.5f)*(offset+0.5f));
+   if(material[i]!=0||fabsf(depth[i]-t)>0.001f||
+      hdr[i*3+band]<=hdr[i*3+1-band])return 40;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[i]!=0||fabsf(gpuDepth[i]-t)>0.001f||
+      gpuHdr[i*3+band]<=gpuHdr[i*3+1-band])return 41;
+#endif
+  }
+  /* Above the physical horizon the PC34 floor retains its captured
+   * luminance. Two levels distinguish the mapping from a black fill. */
+  memset(owner+39*224,2,(136-39)*224);
+  memset(luminance,0,sizeof(luminance));
+  memset(luminance+50*224,128,10*224);
+  scene.sourceSurfaceLuminance=luminance;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 42;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 43;
+#endif
+  for(int band=0;band<2;band++){
+   int i=(band?110:90)*W+W/2;
+   if(material[i]!=1||fabsf(depth[i]-2.5f)>0.001f)return 44;
+   for(int c=0;c<3;c++){
+    float value=hdr[i*3+c];
+    if(!isfinite(value)||(band?value<0.1f:value>0.001f))return 45;
+#ifdef DM1_SMOOTH_SURFACES_GL
+    if(gpuMaterial[i]!=1||fabsf(gpuDepth[i]-2.5f)>0.001f||
+       fabsf(gpuHdr[i*3+c]-value)>0.001f)return 46;
+#endif
+   }
+  }
+ }
 #ifdef DM1_SMOOTH_SURFACES_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();

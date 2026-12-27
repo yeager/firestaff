@@ -1050,6 +1050,26 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
  return 1.0e30f;
 }
 
+void dm1_modern_source_wall_columns(const Dm1ModernScene *s,
+    const Dm1ModernCamera *camera,uint8_t columns[224*4]){
+ if(!columns)return;
+ memset(columns,0,224*4);
+ if(!s||!camera)return;
+ float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+ float plane=tanf(camera->fieldOfViewRadians*0.5f);
+ for(int col=0;col<224;col++){
+  float sx=((col+0.5f)/112.0f-1.0f)*plane;
+  float x,z,n[3],doorLocal;
+  unsigned material;
+  int isDoor;
+  float distance=wall_hit(s,camera->x,camera->z,fx-fz*sx,fz+fx*sx,
+      fabsf(fx)>=fabsf(fz),&x,&z,n,&material,&isDoor,&doorLocal);
+  if(distance<=0.0f||distance>64.0f||isDoor)continue;
+  columns[col*4]=n[0]!=0.0f?1:2;
+  columns[col*4+1]=(uint8_t)lroundf(n[0]!=0.0f?x:z);
+ }
+}
+
 static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z,
                            int width,int height,float *outX,float *outY){
  float dx=x-camera->previousX,dz=z-camera->previousZ;
@@ -1580,9 +1600,16 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     if(owner==1u){
      material=0;
      if(fabsf(n[1])>0.5f){
-      n[0]=fabsf(dx)>fabsf(dz)?-copysignf(1.0f,dx):0.0f;
-      n[2]=n[0]==0.0f?-copysignf(1.0f,dz):0.0f;
-      u=n[0]!=0.0f?z:x;v=y+0.5f;
+      /* F0104 side walls can run above or below the physical
+       * face. Continue its UVs there without moving the sampled hit. */
+      if(s->sourceSmoothSurfaces&&wallDistance<=64.0f&&!wallIsDoor){
+       n[0]=wallN[0];n[2]=wallN[2];
+       u=n[0]!=0.0f?hitZ:hitX;v=sy*wallDistance+0.5f;
+      }else{
+       n[0]=fabsf(dx)>fabsf(dz)?-copysignf(1.0f,dx):0.0f;
+       n[2]=n[0]==0.0f?-copysignf(1.0f,dz):0.0f;
+       u=n[0]!=0.0f?z:x;v=y+0.5f;
+      }
      }
      n[1]=0.0f;
     }
@@ -1788,6 +1815,21 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
        luminance=filtered[0];
       }
       calibrate_source_luminance(frame->hdrRgb+i*3u,target[luminance]);
+      /* The PC34 F0098 floor starts on viewport row 39, above
+       * the camera horizon at row 68. Past the last F0128 row
+       * (D4), blend to the captured luminance at the far clip. */
+      if(s->sourceSmoothSurfaces&&frame->materialId[i]==1u&&s->sourceSurfaceOwner[at]==2u){
+       float row=(float)(i/(size_t)frame->width)+0.5f-camera->jitterY;
+       float rise=(row-frame->height*0.5f)/focal;
+       const float farRise=0.5f/64.0f,d4Rise=0.5f/4.0f;
+       if(rise<d4Rise){
+        float weight=stone_smooth(limit((rise-farRise)/(d4Rise-farRise),0.0f,1.0f));
+        for(int c=0;c<3;c++){
+         float *channel=&frame->hdrRgb[i*3u+c];
+         *channel=target[luminance]+weight*(*channel-target[luminance]);
+        }
+       }
+      }
      }
     }
    }

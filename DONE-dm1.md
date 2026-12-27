@@ -75,6 +75,22 @@ Both now show stone with red values from 30 to 147. Separate checks cover
 all four edges with central and lateral rendering. A closed front-facing
 door still sits at depth 1.0 in front of the boundary wall at 1.5.
 
+## Modern wall margins and distant floor
+
+Original PC34 map 11 at (22,13) east and (26,13) west exposed two
+texture issues. The F0104 side walls continue above and below the
+projected geometry. Both renderers now extend the wall texture along
+the view ray while keeping the nearer depth for occlusion. OpenGL
+stores the nearest wall plane for each native column in one extra
+texture row. CPU rays use the individual sample’s plane.
+
+The F0098 floor starts at viewport row 39, above the 3D horizon at 68.
+The floor now fades from physical shading at D4 to captured luminance
+at the far clip. Both views match the original dark floor band. The
+upper and lower side wall samples averaged 72–75 red on both renderers.
+Two-color tests verified the projected wall pattern and the original
+ground and ceiling depths. These checks cover fixed views.
+
 ## Overlapping Oitu profiles on map 11
 
 Original PC34 CPU and OpenGL checks covered six views. At (21,12)
