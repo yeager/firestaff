@@ -4294,3 +4294,9 @@ M11 startup route.
 Review masked torch shadows in a natural encounter with split, sliding
 and destroyed doors. The controlled source-mask test uses constant UVs.
 Evaluate soft penumbrae and shadows from actors and other cutout geometry.
+
+## CSB Modern door edge review
+
+Inspect sliding, vertical and destroyed doors at oblique angles in
+live scenes. The shallow section uses boundary UVs on its edges.
+Interior holes retain the source alpha mask and have no extruded rims.

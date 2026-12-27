@@ -8127,6 +8127,14 @@ if(UNIX)
     target_link_libraries(firestaff_mummy_mesh PUBLIC m)
 endif()
 if(BUILD_TESTING)
+    add_executable(test_csb_v22_scene_mesh
+        tests/test_csb_v22_scene_mesh.c src/csb/csb_v22_scene_mesh.c
+        src/csb/csb_v22_scene_cell.c)
+    target_include_directories(test_csb_v22_scene_mesh PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_scene_mesh PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME csb_v22_scene_mesh COMMAND test_csb_v22_scene_mesh)
     add_executable(test_csb_v22_draw_packet
         tests/test_csb_v22_draw_packet.c src/csb/csb_v22_draw_packet.c)
     target_include_directories(test_csb_v22_draw_packet PRIVATE include)

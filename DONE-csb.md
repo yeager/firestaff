@@ -11692,3 +11692,20 @@ Japanese viewport origin. Thirty source-memory-confirmed poses
 matched all 913,920 logical pixels, with no nonuniform 2× blocks.
 The result extends the English route comparison to the same map in
 Japanese. Later maps, different lighting and active encounters remain open.
+
+## CSB Modern solid door sections
+
+ReDMCSB DUNVIEW.C F0111:4307-4336 supplies the moving panel zones
+and source masks. Modern now gives each zone two separated faces
+and four edge faces. The 0.04-cell thickness is a visual design
+choice. Only the front source mask casts a torch shadow. The edge
+faces retain the panel's source material and boundary UVs.
+
+The scene-mesh test now runs in CTest and checks thickness, winding,
+split zones and source-face counts. The draw-packet test checks that
+the back and edges do not duplicate the masked shadow. F31E and F31J
+original-media GL sweeps passed on hardware and Mesa, including
+door, entrance, palette and viewport restoration checks. An isolated
+source panel rotated 60 degrees showed 507–508 changed pixels when its
+Modern edges were enabled on the two drivers. These tests
+do not establish the appearance of damaged edges at close range.

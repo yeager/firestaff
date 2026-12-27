@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Add optional beveled PBR volumes for partially open and closed DM2 door panels in the experimental GPU preview.
+- CSB Modern gives moving door panels shallow 3D sections while
+  retaining the original panel masks for torch shadows.
 
 - Compose source-bound DM2 doors with GPU creatures in eligible preview frames.
 

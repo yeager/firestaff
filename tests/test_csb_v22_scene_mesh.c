@@ -54,9 +54,18 @@ int main(void)
     snapshot.cells[14].raw_square = (4 << 5) | 4;
     snapshot.cells[14].door_state = 4;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(mesh.quad_count == 40);
+    assert(mesh.quad_count == 44);
     assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR);
     assert(mesh.quads[30].normal[0] == -1.0f);
+    assert(mesh.quads[30].vertices[0].x < mesh.quads[31].vertices[1].x);
+    assert(!mesh.quads[30].door_shadow_skip);
+    assert(mesh.quads[31].door_shadow_skip);
+    assert(csb_v22_scene_mesh_source_quad_count(&mesh) == 40);
+    for (square = 40; square < 44; ++square) {
+        assert(mesh.quads[square].surface == CSB_V22_MESH_DOOR);
+        assert(mesh.quads[square].source_square == 14);
+        assert(mesh.quads[square].door_shadow_skip == 2);
+    }
     check_winding(&mesh);
     snapshot.cells[14].raw_square |= 8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
@@ -65,7 +74,7 @@ int main(void)
     snapshot.cells[14].door_state = 5;
     snapshot.cells[14].raw_square = (4 << 5) | 8 | 5;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(mesh.quad_count == 40);
+    assert(mesh.quad_count == 44);
     assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR_DESTROYED);
     assert(mesh.quads[31].surface == CSB_V22_MESH_DOOR_DESTROYED);
     assert(mesh.quads[30].vertices[0].y == 0.0f);
@@ -95,7 +104,7 @@ int main(void)
             snapshot.cells[14].door_state = state;
             snapshot.cells[14].raw_square = (4 << 5) | 8 | state;
             assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-            assert(mesh.quad_count == 40);
+            assert(mesh.quad_count == 44);
             assert(mesh.quads[30].vertices[0].y ==
                    (float)(4 - state) * 0.25f);
             assert(mesh.quads[30].vertices[2].v ==
@@ -114,7 +123,7 @@ int main(void)
             snapshot.cells[14].door_state = state;
             snapshot.cells[14].raw_square = (4 << 5) | 8 | state;
             assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-            assert(mesh.quad_count == 42);
+            assert(mesh.quad_count == 50);
             assert(mesh.quads[30].vertices[1].x <
                    mesh.quads[32].vertices[0].x);
             assert(mesh.quads[30].vertices[1].u == 0.5f);
@@ -124,7 +133,7 @@ int main(void)
     }
     snapshot.cells[14].raw_square &= ~8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(mesh.quad_count == 42);
+    assert(mesh.quad_count == 50);
     assert(mesh.quads[30].normal[0] == -1.0f);
     check_winding(&mesh);
     snapshot.cells[14].square_type = 6;

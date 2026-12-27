@@ -4768,6 +4768,6 @@ int csb_v22_gl_viewport_draw(
             }
         }
     }
-    *out_quads = mesh.quad_count;
+    *out_quads = csb_v22_scene_mesh_source_quad_count(&mesh);
     return 1;
 }

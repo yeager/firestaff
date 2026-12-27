@@ -3,7 +3,7 @@
 
 #include "csb_v22_scene_snapshot.h"
 
-#define CSB_V22_SCENE_MESH_MAX_QUADS (CSB_V22_SCENE_SNAPSHOT_CELLS * 10)
+#define CSB_V22_SCENE_MESH_MAX_QUADS (CSB_V22_SCENE_SNAPSHOT_CELLS * 16)
 
 typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_WALL = 0,
@@ -29,6 +29,7 @@ typedef struct CSB_V22_MeshQuad {
     float normal[3];
     int source_square;
     int door_set; /* Map-selected source door set, 0 through 3. */
+    int door_shadow_skip; /* 0 primary, 1 back, 2 edge. Only primary casts. */
     CSB_V22_MeshSurface surface;
 } CSB_V22_MeshQuad;
 
@@ -36,6 +37,9 @@ typedef struct CSB_V22_SceneMesh {
     CSB_V22_MeshQuad quads[CSB_V22_SCENE_MESH_MAX_QUADS];
     int quad_count;
 } CSB_V22_SceneMesh;
+
+/* Count source-facing quads, excluding Modern-only door edges. */
+int csb_v22_scene_mesh_source_quad_count(const CSB_V22_SceneMesh *mesh);
 
 /* ReDMCSB DEFS.H wall/corridor, type-6 fake wall topology, open/closed
  * doors including destroyed state, visible/invisible pits and front/side

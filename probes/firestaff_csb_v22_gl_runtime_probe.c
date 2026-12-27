@@ -69,8 +69,85 @@ static int build_packet(const CSB_V1_RuntimeProfile *runtime,
     CSB_V22_SceneMesh mesh;
     if (!csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
         !csb_v22_draw_packet_build(&mesh, material->rects, packet)) return 0;
-    *quads = mesh.quad_count;
+    *quads = csb_v22_scene_mesh_source_quad_count(&mesh);
     return 1;
+}
+
+/* Rotate one real source panel into an oblique close-up. The only
+ * difference between the two draws is the Modern edge geometry. */
+static int check_door_section(
+    CSB_V22_GLRenderer *renderer, const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V22_LiveMaterialF31 *material, const float projection[16],
+    uint8_t *first, uint8_t *second, size_t output_size)
+{
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh source, section = {0};
+    CSB_V22_DrawPacket *packet = malloc(sizeof(*packet));
+    float center[3] = {0}, normal[3] = {0};
+    int square = -1, q, v, ok = 0;
+    size_t changed = 0;
+    if (!packet || !csb_v22_live_scene_build_pc34(runtime, &snapshot, &source))
+        goto done;
+    for (q = 0; q < source.quad_count; ++q) {
+        const CSB_V22_MeshQuad *face = &source.quads[q];
+        if ((face->surface == CSB_V22_MESH_DOOR ||
+             face->surface == CSB_V22_MESH_DOOR_DESTROYED) &&
+            face->door_shadow_skip == 0) {
+            square = face->source_square;
+            memcpy(normal, face->normal, sizeof(normal));
+            for (v = 0; v < 4; ++v) {
+                center[0] += face->vertices[v].x * 0.25f;
+                center[1] += face->vertices[v].y * 0.25f;
+                center[2] += face->vertices[v].z * 0.25f;
+            }
+            break;
+        }
+    }
+    if (square < 0) goto done;
+    for (q = 0; q < source.quad_count; ++q) {
+        const CSB_V22_MeshQuad *face = &source.quads[q];
+        CSB_V22_MeshQuad *out;
+        float nx, nz;
+        if (face->source_square != square ||
+            (face->surface != CSB_V22_MESH_DOOR &&
+             face->surface != CSB_V22_MESH_DOOR_DESTROYED)) continue;
+        out = &section.quads[section.quad_count++];
+        *out = *face;
+        nx = face->normal[0] * normal[2] - face->normal[2] * normal[0];
+        nz = face->normal[0] * normal[0] + face->normal[2] * normal[2];
+        out->normal[0] = 0.5f * nx + 0.8660254f * nz;
+        out->normal[2] = -0.8660254f * nx + 0.5f * nz;
+        for (v = 0; v < 4; ++v) {
+            CSB_V22_MeshVertex *p = &out->vertices[v];
+            float dx = p->x - center[0], dz = p->z - center[2];
+            float x = dx * normal[2] - dz * normal[0];
+            float z = dx * normal[0] + dz * normal[2];
+            p->x = 0.5f * x + 0.8660254f * z;
+            p->z = -2.0f - 0.8660254f * x + 0.5f * z;
+            p->y += 0.5f - center[1];
+        }
+    }
+    if (!csb_v22_draw_packet_build(&section, material->rects, packet) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, first,
+                                   output_size, WIDTH * 4)) goto done;
+    {
+        int kept = 0;
+        for (q = 0; q < section.quad_count; ++q)
+            if (section.quads[q].door_shadow_skip != 2)
+                section.quads[kept++] = section.quads[q];
+        section.quad_count = kept;
+    }
+    if (!csb_v22_draw_packet_build(&section, material->rects, packet) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, second,
+                                   output_size, WIDTH * 4)) goto done;
+    for (size_t p = 0; p < output_size; p += 4)
+        changed += memcmp(first + p, second + p, 3) != 0;
+    if (changed < 20) goto done;
+    printf("CSB oblique source door section: edge_pixels=%zu\n", changed);
+    ok = 1;
+done:
+    free(packet);
+    return ok;
 }
 
 static int write_capture(const char *path, const uint8_t *rgba)
@@ -490,6 +567,8 @@ int main(int argc, char **argv)
         ok = 1;
         goto cleanup;
     }
+    if (!check_door_section(&renderer, runtime, material, view_projection,
+                            first, second, pixels)) goto cleanup;
     if (!check_mirrored_normal(&renderer, material, view_projection,
                                environment, first, second, pixels))
         goto cleanup;

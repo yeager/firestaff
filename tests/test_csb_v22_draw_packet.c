@@ -84,8 +84,16 @@ int main(void)
         *back = *front;
         for (int j = 0; j < 4; ++j)
             back->vertices[j] = front->vertices[(j == 0 ? 1 : j == 1 ? 0 : j == 2 ? 3 : 2)];
-        mesh.quad_count = 2;
+        back->door_shadow_skip = 1;
+        back->vertices[0].z = back->vertices[1].z =
+            back->vertices[2].z = back->vertices[3].z = -2.04f;
+        mesh.quads[2] = *back;
+        mesh.quads[2].door_shadow_skip = 2;
+        mesh.quads[2].vertices[0].x = 0.9f;
+        mesh.quads[2].vertices[1].x = 1.1f;
+        mesh.quad_count = 3;
         assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+        assert(packet.vertex_count == 18);
         assert(packet.wall_count == 1 && packet.walls[0].masked);
         assert(packet.walls[0].x0 == 1.0f && packet.walls[0].x1 == 3.0f);
         assert(packet.walls[0].bottom == 0.5f && packet.walls[0].top == 1.0f);

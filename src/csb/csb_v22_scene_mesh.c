@@ -68,6 +68,87 @@ static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
+/* Original door zones provide the panel silhouette and UVs. V2.2 adds
+ * a shallow solid section around each zone for oblique 3D views. The
+ * original masked plane remains the sole shadow caster. */
+static int give_door_panels_depth(CSB_V22_SceneMesh *mesh)
+{
+    const float half_depth = 0.02f;
+    const int original_count = mesh->quad_count;
+    const int opposite[4] = {1, 0, 3, 2};
+    int q;
+    for (q = 0; q < original_count; ++q) {
+        CSB_V22_MeshQuad *front = &mesh->quads[q];
+        CSB_V22_MeshQuad *back;
+        int i, axis;
+        if (front->surface != CSB_V22_MESH_DOOR &&
+            front->surface != CSB_V22_MESH_DOOR_DESTROYED) continue;
+        if (q + 1 >= original_count) return 0;
+        back = &mesh->quads[++q];
+        if (back->surface != front->surface ||
+            back->source_square != front->source_square ||
+            mesh->quad_count + 4 > CSB_V22_SCENE_MESH_MAX_QUADS) return 0;
+        back->door_shadow_skip = 1;
+        for (i = 0; i < 4; ++i) {
+            CSB_V22_MeshVertex *a = &front->vertices[i];
+            CSB_V22_MeshVertex *b = &back->vertices[i];
+            a->x += front->normal[0] * half_depth;
+            a->y += front->normal[1] * half_depth;
+            a->z += front->normal[2] * half_depth;
+            b->x += back->normal[0] * half_depth;
+            b->y += back->normal[1] * half_depth;
+            b->z += back->normal[2] * half_depth;
+        }
+        for (i = 0; i < 4; ++i) {
+            int j = (i + 1) % 4;
+            CSB_V22_MeshQuad *edge = &mesh->quads[mesh->quad_count++];
+            float ab[3], ac[3], cross[3], magnitude;
+            edge->source_square = front->source_square;
+            edge->surface = front->surface;
+            edge->door_shadow_skip = 2;
+            edge->vertices[0] = front->vertices[j];
+            edge->vertices[1] = front->vertices[i];
+            edge->vertices[2] = back->vertices[opposite[i]];
+            edge->vertices[3] = back->vertices[opposite[j]];
+            edge->vertices[2].u = edge->vertices[1].u;
+            edge->vertices[2].v = edge->vertices[1].v;
+            edge->vertices[3].u = edge->vertices[0].u;
+            edge->vertices[3].v = edge->vertices[0].v;
+            for (axis = 0; axis < 3; ++axis) {
+                const CSB_V22_MeshVertex *a = &edge->vertices[0];
+                const CSB_V22_MeshVertex *b = &edge->vertices[1];
+                const CSB_V22_MeshVertex *c = &edge->vertices[2];
+                float av[3] = {a->x, a->y, a->z};
+                float bv[3] = {b->x, b->y, b->z};
+                float cv[3] = {c->x, c->y, c->z};
+                ab[axis] = bv[axis] - av[axis];
+                ac[axis] = cv[axis] - av[axis];
+            }
+            cross[0] = ab[1]*ac[2] - ab[2]*ac[1];
+            cross[1] = ab[2]*ac[0] - ab[0]*ac[2];
+            cross[2] = ab[0]*ac[1] - ab[1]*ac[0];
+            /* Panel edges are axis-aligned. */
+            magnitude = (cross[0] < 0 ? -cross[0] : cross[0]) +
+                        (cross[1] < 0 ? -cross[1] : cross[1]) +
+                        (cross[2] < 0 ? -cross[2] : cross[2]);
+            if (magnitude == 0) return 0;
+            for (axis = 0; axis < 3; ++axis)
+                edge->normal[axis] = cross[axis] / magnitude;
+        }
+    }
+    return 1;
+}
+
+int csb_v22_scene_mesh_source_quad_count(const CSB_V22_SceneMesh *mesh)
+{
+    int count = 0;
+    if (!mesh || mesh->quad_count < 0 ||
+        mesh->quad_count > CSB_V22_SCENE_MESH_MAX_QUADS) return 0;
+    for (int q = 0; q < mesh->quad_count; ++q)
+        if (mesh->quads[q].door_shadow_skip != 2) ++count;
+    return count;
+}
+
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output)
 {
@@ -393,6 +474,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             return 0;
         }
     }
+    if (!give_door_panels_depth(&next)) return 0;
     *output = next;
     return 1;
 }

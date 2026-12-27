@@ -93,9 +93,10 @@ int csb_v22_draw_packet_build(
             target[7] = source->normal[2];
             ++next.vertex_count;
         }
-        if (source->surface == CSB_V22_MESH_WALL ||
-            source->surface == CSB_V22_MESH_DOOR ||
-            source->surface == CSB_V22_MESH_DOOR_DESTROYED) {
+        if (!source->door_shadow_skip &&
+            (source->surface == CSB_V22_MESH_WALL ||
+             source->surface == CSB_V22_MESH_DOOR ||
+             source->surface == CSB_V22_MESH_DOOR_DESTROYED)) {
             unsigned a = 0, b = 0;
             float longest = 0.0f;
             CSB_V22_DrawWall wall = {0};
@@ -119,8 +120,8 @@ int csb_v22_draw_packet_build(
                 if (source->surface != CSB_V22_MESH_WALL) {
                     int duplicate = 0;
                     /* ReDMCSB DUNVIEW.C F0111:4301-4336 applies the
-                     * destroyed mask and shifts the panel zones. The two
-                     * faces share a plane. Keep one source mask per half. */
+                     * destroyed mask and shifts the panel zones. Keep one
+                     * source mask per panel half. */
                     for (int j = 0; j < next.wall_count; ++j) {
                         const CSB_V22_DrawWall *old = &next.walls[j];
                         if (old->masked && old->bottom == wall.bottom &&
