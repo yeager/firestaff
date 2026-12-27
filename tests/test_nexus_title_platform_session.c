@@ -1157,6 +1157,11 @@ int main(int argc, char **argv)
                 for (size_t i = 0; i < sizeof(composed); i += 4)
                     visible += (composed[i] | composed[i+1] | composed[i+2]) != 0;
                 good = good && visible > 1000u;
+                if (good) {
+                    static uint8_t presented[sizeof(composed)];
+                    good = nexus_v1_title_session_render_scene(&title, presented, sizeof(presented)) &&
+                        !memcmp(presented, composed, sizeof(composed));
+                }
                 printf("State-three after %u fade ticks: %zu visible pixels\n", ticks, visible);
             }
         }

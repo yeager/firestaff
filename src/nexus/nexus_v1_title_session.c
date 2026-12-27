@@ -210,6 +210,11 @@ static int title_session_render_scene(const Nexus_TitleScreen *title,
     if (ok) {
         host->camera = staged_host.camera;
         host->window = staged_host.window;
+        /* The host render advances the camera. The recorded composition uses
+         * the owned work-RAM snapshot for this frame and publishes only on
+         * success, leaving the host result available if a packet cannot bind. */
+        if (host == &session->host && title->scene_binding == host)
+            nexus_v1_title_session_render_recorded_preview(title, rgba, capacity);
     }
 done:
     free(memory);

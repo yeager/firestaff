@@ -6270,7 +6270,7 @@ place while frame timing, display composition and pixel parity are verified.
 
 The owned title session exposes an opt-in RGBA preview using the recorded
 packet walk and the title display inputs. It does not advance the session
-or replace the current presentation path. The preview has not established
+on its own. The preview has not established
 hardware frame parity. In particular, the startup seed precedes the normal
 layer enable operations, and the renderer's lighting context and the
 relationship between submitted and displayed command buffers still require
@@ -6319,10 +6319,17 @@ The composed diagnostic preview stages the frame-start pool switch and shade
 setup on private memory before recording packets. The source main loop calls
 `0601128E` from `06011076`, before the title update. The packet-only API
 retains its existing snapshot semantics. The preview does not advance the
-owned session or replace presentation.
+owned session. The owned scene presentation uses its output when the
+recorded composition succeeds, with the host rendering retained as a fallback.
+The menu presentation still uses the host path.
 
 The pinned bootstrap preview now has 48,710 nonblack pixels in the host
 regression. This count detects a regression in the diagnostic path. It
 does not establish pixel parity with an emulated display frame. In
 particular, frame timing and the displayed command-buffer selection still
 require a matched Ymir capture.
+
+The scene presentation retains the host render to publish the next camera
+and window state, then uses the recorded composition for the owned frame.
+The platform regression compares the presented scene with the recorded
+composition after the source fade. This path currently performs both renders.
