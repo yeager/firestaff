@@ -2492,6 +2492,59 @@ static int dos_new_game_command4_pull_check(M11_GameViewState *view,
     return 1;
 }
 
+#if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+extern int dm2_v1_runtime_test_seed_pending_push_pull(int16_t ticks);
+
+/* The retail New Game world supplies the body and tile chains. Only the
+ * pending countdown is seeded, so this does not verify the pointer/lift path. */
+static int dos_new_game_sleep_pending_push_pull_check(void)
+{
+    int16_t source = DM2_V1_RECORD_HANDLE_NULL;
+    int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
+    DM2_V1_RuntimeCreatureRecordReceipt body;
+    dm2_v1_runtime_set_position(11, 7, 10, 1);
+    if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+        source == DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_creature_record_receipt(source, &body) ||
+        body.creature_type != 22u ||
+        !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination) ||
+        destination != DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_test_seed_pending_push_pull(3)) return 0;
+    const int16_t original = source;
+    dm2_v1_runtime_set_sleeping(1);
+    if (!dm2_v1_runtime_is_sleeping()) return 0;
+    for (int tick = 0; tick < 5; ++tick) {
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+            !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination) ||
+            source != original || destination != DM2_V1_RECORD_HANDLE_NULL ||
+            dm2_v1_runtime_get_party_x() != 7 ||
+            dm2_v1_runtime_get_party_y() != 10 ||
+            dm2_v1_runtime_get_party_dir() != 1) {
+            fputs("FAIL: sleep advanced pending push/pull\n", stderr);
+            dm2_v1_runtime_set_sleeping(0);
+            return 0;
+        }
+    }
+    dm2_v1_runtime_set_sleeping(0);
+    for (int tick = 0; tick < 2; ++tick) {
+        dm2_v1_runtime_tick();
+        if (dm2_v1_runtime_get_party_x() != 7 ||
+            dm2_v1_runtime_get_party_y() != 10) return 0;
+    }
+    dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+        !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination) ||
+        source != DM2_V1_RECORD_HANDLE_NULL || destination != original ||
+        dm2_v1_runtime_get_party_x() != 8 || dm2_v1_runtime_get_party_y() != 10) {
+        fputs("FAIL: pending push/pull did not resume after wake\n", stderr);
+        return 0;
+    }
+    puts("PASS: seeded retail push/pull waits through sleep and resumes after wake");
+    return 1;
+}
+#endif
+
 /* Probe an unmodified mounted-dungeon creature from the normal New Game
  * session. The party pose is local to this process; no campaign route is
  * implied. A side-zone hit cannot arm SKProject's C080 push/pull path. */
@@ -8374,6 +8427,14 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
+#if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+    if (argc == 2 &&
+        strcmp(argv[1], "--new-game-sleep-pending-push-pull-only") == 0) {
+        int ok = dos_new_game_sleep_pending_push_pull_check();
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+#endif
     if (argc == 2 && strcmp(argv[1], "--new-game-light-timer-only") == 0) {
         DM2_V1_CLightM11Receipt before, after;
         DM2_V1_SourceTimer timer = {0};

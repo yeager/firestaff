@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Pause pending DM2 push/pull movement while the party sleeps.
+
 - Read Modern DM2 door flags in the mounted edition's word order.
 
 - Correct source-word item-type replacement in the SKProject compatibility

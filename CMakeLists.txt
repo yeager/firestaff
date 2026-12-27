@@ -21770,6 +21770,23 @@ endif()
     add_test(NAME dm2_v1_weather_runtime_slot_gate
              COMMAND test_dm2_v1_weather_runtime_slot_gate)
 
+    add_executable(test_dm2_v1_sleep_pending_push_pull_real_media
+        tests/test_dm2_v1_dos_m11_new_game_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_sleep_pending_push_pull_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_sleep_pending_push_pull_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_sleep_pending_push_pull_real_media PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    add_test(NAME dm2_v1_sleep_pending_push_pull_real_media
+        COMMAND test_dm2_v1_sleep_pending_push_pull_real_media
+            --new-game-sleep-pending-push-pull-only)
+    set_tests_properties(dm2_v1_sleep_pending_push_pull_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;push-pull;real-media;seeded")
+
     add_executable(test_dm2_v1_wound_real_media
         tests/test_dm2_v1_wound_real_media.c
         $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)

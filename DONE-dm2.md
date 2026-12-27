@@ -1,3 +1,12 @@
+## Pending movement during sleep
+
+The source keeps the pending push/pull countdown in the awake branch
+(SKWINDOS/dm2byf.cpp:6209-6236). The runtime now leaves it unchanged
+while sleeping and resumes it after waking. A DOS New Game regression
+uses the mounted creature and tile chains with a seeded countdown.
+It passes with the guard and fails without it. The fixture bypasses
+pointer selection and lifting, so it does not prove that route.
+
 ## Modern door record word order
 
 The live scene reads DB0 door flags through the mounted dungeon's

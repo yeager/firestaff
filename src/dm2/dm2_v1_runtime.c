@@ -17244,10 +17244,12 @@ void dm2_v1_runtime_tick(void) {
         dm2_runtime_refresh_gdat_scene_control(rt);
     }
 
-    /* SKProject v5 startend.cpp (900-907) reenters PERFORM_MOVE after timer
-     * processing when the saved countdown reaches one. A timer may have
-     * invalidated the pending creature or party pose on this same tick. */
-    dm2_runtime_tick_pending_push_pull(rt);
+    /* SKWINDOS/dm2byf.cpp:6209-6236 keeps the viewport and
+     * v1e025c movement countdown inside the awake branch. Timers still
+     * advance while sleeping. On wake, revalidate the pending pose after
+     * timer processing before reentering PERFORM_MOVE. */
+    if (!rt->source_sleeping)
+        dm2_runtime_tick_pending_push_pull(rt);
 
     /* SKWINDOS/dm2byf.cpp::SKW_2759_12e6 and
      * SKWINSPX/src/v5/startend.cpp::DM2_2759_12e6 run after the event loop
@@ -27454,6 +27456,49 @@ static int dm2_runtime_execute_push_pull(
     rt->source_push_pull_execution_active = 0;
     return 1;
 }
+
+#if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+/* Seed only the delayed movement owner for a live-media regression. This
+ * bypasses the pointer and lift checks, but requires a real front-cell
+ * creature and the source party pose. */
+int dm2_v1_runtime_test_seed_pending_push_pull(int16_t ticks)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_GameState *game;
+    DM2_V1_PushPullPending pending;
+    int16_t creature = DM2_V1_RECORD_HANDLE_NULL;
+    static const int16_t dx[4] = {0, 1, 0, -1};
+    static const int16_t dy[4] = {-1, 0, 1, 0};
+    int dir, side;
+    if (ticks <= 0 || !rt->boot || !rt->boot->dm2_state ||
+        !rt->source_party_valid || !rt->record_pools_valid ||
+        rt->source_push_pull_pending.active) return 0;
+    game = (DM2_V1_GameState *)rt->boot->dm2_state;
+    dir = game->party_dir & 3;
+    side = (dir + 3) & 3;
+    memset(&pending, 0, sizeof(pending));
+    pending.map = (int16_t)rt->dungeon_level;
+    pending.party_x = (int16_t)game->party_x;
+    pending.party_y = (int16_t)game->party_y;
+    pending.party_dir = (int16_t)dir;
+    pending.party_absdir = rt->source_party.absdir;
+    pending.from_x = (int16_t)(game->party_x + dx[dir]);
+    pending.from_y = (int16_t)(game->party_y + dy[dir]);
+    pending.to_x = (int16_t)(pending.from_x + dx[side]);
+    pending.to_y = (int16_t)(pending.from_y + dy[side]);
+    if (!dm2_v1_runtime_query_creature_at(pending.map, pending.from_x,
+            pending.from_y, &creature) || creature == DM2_V1_RECORD_HANDLE_NULL)
+        return 0;
+    pending.active = 1;
+    pending.ticks = ticks;
+    pending.move_dir = (int16_t)dir;
+    pending.turn_mode = 1;
+    pending.command = 3;
+    pending.creature = (uint16_t)creature;
+    rt->source_push_pull_pending = pending;
+    return 1;
+}
+#endif
 
 static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt)
 {
