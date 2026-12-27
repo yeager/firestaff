@@ -530,6 +530,21 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[c] += blend*(materials[2].baseColor[c] - mat.baseColor[c]);
         mat.roughness -= 0.07f*wave;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 20 &&
+        !p->sourceItemMesh && index >= 649 && index < 2191) {
+        /* White (15) breaks through the G651 ripples and the G652
+         * jets and droplets. Bob exports twelve 8x9 crests, five
+         * 6x10 jets and nine 42-point drops before the spray. */
+        enum { JETS = 649+12*8*9, DROPS = JETS+5*6*10 };
+        if (index >= DROPS) {
+            /* Ease the glint as the drops stretch during the strike. */
+            float glint = fminf(1.0f, fmaxf(0.0f, 4.0f*(point->ny-0.31f)));
+            for (int c = 0; c < 3; c++)
+                mat.baseColor[c] += glint*(materials[3].baseColor[c]-mat.baseColor[c]);
+        } else if (index < JETS ? (index-649)%72 >= 63 : (index-JETS)%60 >= 50) {
+            mat = materials[3];
+        }
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 21 &&
         !p->sourceItemMesh && point->material == 0) {
         /* ReDMCSB DUNVIEW.C G0219:1648 and VIDEODRV.C G8175:819-832.

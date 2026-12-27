@@ -211,6 +211,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Water Elemental spray
+
+Pale tips follow the crests and jets, and the larger airborne drops
+catch light at the top. Three map 10 views and controlled pool and
+strike views at (7,27) facing south retained the original ownership
+masks on CPU and OpenGL.
+
 ## Modern Oitu claws and needle
 
 Both Modern renderers show pale claw tips in G653 and G656, with

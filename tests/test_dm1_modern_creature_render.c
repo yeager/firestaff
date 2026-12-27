@@ -578,6 +578,26 @@ static int armour_legs(const float *pixels, const uint16_t *ids, int rear)
     return 0;
 }
 
+/* G652 has white highlights at the tops of the jets and on the
+ * isolated droplets to either side. G651 keeps them near the pool. */
+static int water_spray(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned crest=0, drops[2]={0};
+    for (int i=0; i<W*130; ++i) {
+        const float *c=pixels+3*i;
+        const int x=i%W;
+        if (ids[i]!=6 || c[0]<0.045f || c[1]<0.045f || c[2]<0.045f ||
+            c[0]<0.5f*c[2] || c[1]<0.5f*c[2]) continue;
+        if (x<140 || x>=303) ++drops[x>=303];
+        else if (i<W*100) ++crest;
+    }
+    if (strike ? crest>=300 && drops[0]>=20 && drops[1]>=10 :
+                 !crest && !drops[0] && !drops[1]) return 1;
+    fprintf(stderr, "Water strike=%d crest %u drops %u/%u\n",
+            strike,crest,drops[0],drops[1]);
+    return 0;
+}
+
 /* G656 adds yellow points high above the dark claws, and a
  * grey needle below them. The pale claw tips persist from G653. */
 static int oitu_points(const float *pixels, const uint16_t *ids, int strike)
@@ -1038,6 +1058,12 @@ int main(void)
             red = red_pixels(gpuHdr, gpuMaterial);
             if (view == 3 && !couatl_strike(gpuHdr, gpuMaterial)) return 1;
             if (view == 0 ? red > 140 : red < 180) return 1;
+#endif
+        }
+        if (type == 20 && (view == 0 || view == 3)) {
+            if (!water_spray(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!water_spray(gpuHdr,gpuMaterial,view == 3)) return 1;
 #endif
         }
         if (type == 21 && (view == 0 || view == 3)) {

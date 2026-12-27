@@ -289,6 +289,13 @@ and spacing are inferred. One travels one wavelength per animation
 cycle and the other travels two. Their slopes turn the highlights
 without moving the surface. The white spray retains its own finish.
 
+G651 and G652 retain 61 and 113 white pixels (15) in the map 10
+front views. The renderer follows the final ring of each of the
+twelve crests and five jets before the nine larger drops. Keep
+these groups at offsets 649, 1513 and 1813. The glint on each
+drop fades as its surface turns downward. Highlight sizes are
+inferred from the two source frames.
+
 ## Oitu G653–G656
 
 [21-oitu.pipe](21-oitu.pipe) revises the existing DM1 study. All four

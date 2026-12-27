@@ -81,6 +81,9 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Show white highlights on the Water Elemental’s rising jets and
+  airborne droplets in Modern DM1.
+
 - Restore the Oitu’s pale claw tips and the yellow barbs and grey
   needle visible when it strikes in Modern DM1.
 
