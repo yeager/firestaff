@@ -76,14 +76,18 @@ int main(int argc, char **argv)
     size_t layout_size=receipt.stream_byte_count;
 
     /* F31E/J share these C696 origins, native images and index-10 masks.
-     * G92 also supplies lateral slices, but only C730 is a complete top. */
+     * G91/G92 reuse the center tops. C721 starts one row above C720. */
     static const struct {
         int graphic, zone, x, y, width, height, transparent;
         uint32_t hash;
     } frames[] = {
         {88,724,65,21,18,65,26,0xedfccc77u}, {88,725,141,21,18,65,26,0xedfccc77u},
         {92,730,77,21,70,3,7,0xe1a581b8u},
-        {89,722,82,27,10,42,6,0xcc7f9aa0u}, {89,723,132,27,10,42,6,0xcc7f9aa0u}
+        {89,722,82,27,10,42,6,0xcc7f9aa0u}, {89,723,132,27,10,42,6,0xcc7f9aa0u},
+        {91,732,0,14,102,4,12,0x23bd023cu}, {91,734,122,14,102,4,12,0x23bd023cu},
+        {92,729,6,22,70,3,7,0xe1a581b8u}, {92,731,160,22,70,3,7,0xe1a581b8u},
+        {90,718,16,27,16,43,186,0xe82b7df7u}, {90,719,73,27,16,43,186,0xe82b7df7u},
+        {90,720,147,27,16,43,186,0xe82b7df7u}, {90,721,192,26,16,43,186,0xe82b7df7u}
     };
     static uint8_t decoded[65536];
     CSB_V1_FmtownsItemDecodeReceipt part;
@@ -418,37 +422,53 @@ int main(int argc, char **argv)
     printf("F31%s D3L button bit: maximum jamb delta %d\n",argv[4],max_delta);
     if (max_delta>8) FAIL();
     dungeon.raw_data[off]|=0x40;
-    /* Both lateral top slices are independent source anchors at D1/D2.
-     * Their button bit is inert. Compare the selected source frame
-     * against a second wall-set selector in each top rectangle. */
-    for (int depth=1;depth<=2;++depth) for (int lateral=-1;lateral<=1;lateral+=2) {
+    /* Each lateral D1/D2 top replaces a flat quad with 19 quads.
+     * Each D3 side has two G90 jambs with 109 visible quads each.
+     * Check both the submitted geometry and its native C696 zones. */
+    for (int depth=1;depth<=3;++depth) for (int lateral=-1;lateral<=1;lateral+=2) {
         runtime->party_x=18-depth; runtime->party_y=6-lateral;
-        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-                projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                        &quads,&frame_primitives)) FAIL();
         dungeon.map_wall_set[0]=1;
-        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-                projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                        &quads,&flat_primitives)) FAIL();
         dungeon.map_wall_set[0]=saved_set;
-        int zone=(depth==1 ? 733 : 730)+lateral;
+        printf("F31%s D%d%c frame and flat primitives: %u/%u\n",
+               argv[4],depth,lateral<0 ? 'L' : 'R',frame_primitives,flat_primitives);
+        if (frame_primitives != flat_primitives +
+                (depth==3 ? 4u*(109u-1u) : 2u*(19u-1u))) FAIL();
+        int zone=depth==3 ? (lateral<0 ? 718 : 720) : (depth==1 ? 733 : 730)+lateral;
         if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,
-                depth==1 ? 91 : 92,decoded,sizeof(decoded),&part) ||
-            !csb_v1_media720_f0635_object_origin(layout,layout_size,zone,
-                part.width,part.height,0,0,&sx,&sy)) FAIL();
-        int n=0;
-        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
-            double px=112.0+(x-W*0.5)*136.0/H, py=y*136.0/H;
-            if (px<sx || px>=sx+part.width || py<sy || py>=sy+part.height) continue;
-            size_t j=((size_t)y*W+x)*4;
-            int delta=0;
-            for (int c=0;c<3;++c) {
-                int v=abs((int)plain[j+c]-(int)decorated[j+c]);
-                if (v>delta) delta=v;
+                depth==3 ? 90 : depth==1 ? 91 : 92,decoded,sizeof(decoded),&part)) FAIL();
+        for (int slice=0;slice<(depth==3 ? 2 : 1);++slice) {
+            if (!csb_v1_media720_f0635_object_origin(layout,layout_size,zone+slice,
+                    part.width,part.height,0,0,&sx,&sy)) FAIL();
+            int n=0;
+            for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+                double px=112.0+(x-W*0.5)*136.0/H, py=y*136.0/H;
+                if (px<sx || px>=sx+part.width || py<sy || py>=sy+part.height) continue;
+                size_t j=((size_t)y*W+x)*4;
+                int delta=0;
+                for (int c=0;c<3;++c) {
+                    int v=abs((int)plain[j+c]-(int)decorated[j+c]);
+                    if (v>delta) delta=v;
+                }
+                n+=delta>=20;
             }
-            n+=delta>=20;
+            printf("F31%s D%d%c %s: %d changed pixels, C%d\n",
+                   argv[4],depth,lateral<0 ? 'L' : 'R',depth==3 ? "jamb" : "top",
+                   n,zone+slice);
+            if (n<15) FAIL();
         }
-        printf("F31%s D%d%c top: %d changed pixels, C%d\n",
-               argv[4],depth,lateral<0 ? 'L' : 'R',n,zone);
-        if (n<15) FAIL();
+        /* Only F0117:6593 calls F0110 for a lateral door (D3R). */
+        if (depth<3) {
+            dungeon.raw_data[off]&=(uint8_t)~0x40;
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+            dungeon.raw_data[off]|=0x40;
+            for (size_t j=0;j<sizeof(plain);++j)
+                if (abs((int)plain[j]-(int)decorated[j])>8) FAIL();
+        }
     }
     for (int i=0;i<approach_count;++i)
         dungeon.raw_data[approach[i]]=saved_approach[i];

@@ -1951,13 +1951,18 @@ _Static_assert(sizeof(frame_jamb)/sizeof(*frame_jamb) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_lintel)/sizeof(*frame_lintel) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_d2jamb)/sizeof(*frame_d2jamb) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_d2lintel)/sizeof(*frame_d2lintel) <= FRAME_QUAD_LIMIT &&
-               sizeof(frame_d3jamb)/sizeof(*frame_d3jamb) <= FRAME_QUAD_LIMIT,
+               sizeof(frame_d3jamb)/sizeof(*frame_d3jamb) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_corner)/sizeof(*frame_corner) <= FRAME_QUAD_LIMIT,
                "Frame mesh exceeds the decal vertex budget");
 
 /* ReDMCSB DUNVIEW.C F0095:2197-2209 loads the wall-set frame graphics.
  * F0124:7886-7893 selects C726/C727/C733, F0121:7328-7330 selects
  * C724/C725/C730 and F0118:6734-6735 draws C722/C723 without a top.
- * Only wall set zero and these complete F31 projections have models.
+ * STARTUP2.C F0753:489-494,641-648 aliases the lateral G91/G92 tops
+ * and G90 jambs. DUNVIEW.C F0122/F0123:7503,7671 and F0119/F0120:6998,7191
+ * anchor each top independently. F0116/F0117:6453-6454,6589-6593 mirror
+ * C719 and C721. Only D3R receives a lateral button.
+ * Only wall set zero has frame models.
  * Retain the C696 anchor, native mask and independent F0110 button plane. */
 static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
                                 const CSB_V22_WallClippedOrnament *clip,
@@ -1967,13 +1972,14 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
     const unsigned short (*faces)[4];
     int count;
     const int zone = w->zone_index;
-    const int mirror = zone == 727 || zone == 725 || zone == 723;
+    const int mirror = zone == 727 || zone == 725 || zone == 723 ||
+                       zone == 721 || zone == 719;
     if (w->source_slot != 14 || !clip || clip->count != 4) return 0;
     if ((zone == 726 || zone == 727) && w->source_graphic == 87 &&
         decal->width == 25 && decal->height == 94) {
         faces = frame_jamb;
         count = sizeof(frame_jamb)/sizeof(*frame_jamb);
-    } else if (zone == 733 && w->source_graphic == 91 &&
+    } else if (zone >= 732 && zone <= 734 && w->source_graphic == 91 &&
                decal->width == 102 && decal->height == 4) {
         faces = frame_lintel;
         count = sizeof(frame_lintel)/sizeof(*frame_lintel);
@@ -1981,7 +1987,7 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
                decal->width == 18 && decal->height == 65) {
         faces = frame_d2jamb;
         count = sizeof(frame_d2jamb)/sizeof(*frame_d2jamb);
-    } else if (zone == 730 && w->source_graphic == 92 &&
+    } else if (zone >= 729 && zone <= 731 && w->source_graphic == 92 &&
                decal->width == 70 && decal->height == 3) {
         faces = frame_d2lintel;
         count = sizeof(frame_d2lintel)/sizeof(*frame_d2lintel);
@@ -1989,6 +1995,10 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
                decal->width == 10 && decal->height == 42) {
         faces = frame_d3jamb;
         count = sizeof(frame_d3jamb)/sizeof(*frame_d3jamb);
+    } else if (zone >= 718 && zone <= 721 && w->source_graphic == 90 &&
+               decal->width == 16 && decal->height == 43) {
+        faces = frame_corner;
+        count = sizeof(frame_corner)/sizeof(*frame_corner);
     } else return 0;
     const float dx = w->position[1][0] - w->position[0][0];
     const float dy = w->position[3][1] - w->position[0][1];

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the Bob D1C, D2C and D3C frames into native-projection coordinates."""
+"""Bake the Bob front door frames into native-projection coordinates."""
 import argparse
 import json
 from pathlib import Path
@@ -23,7 +23,7 @@ def main():
     points = []
     sizes = {"jamb": (25, 94, 0), "lintel": (102, 4, 100),
              "d2jamb": (18, 65, 110), "d2lintel": (70, 3, 180),
-             "d3jamb": (10, 42, 190)}
+             "d3jamb": (10, 42, 190), "corner": (16, 43, 240)}
     quads = {name: [] for name in sizes}
     part = None
     for line in obj.read_text().splitlines():

@@ -30,3 +30,13 @@ def d3course(y0,y1) = join(stone(0,7.5,y0,y1,0,0.34),stone(7.5,10,y0,y1,-1.7,0.2
 d3jamb = join(loft([rect(0,10,190,232,-6,0),rect(0,10,190,232,-5.1,0)]),
               d3course(190,200.5),d3course(200.5,211.5),d3course(211.5,221.5),
               d3course(221.5,232)) | mat("d3jamb",color="#6d6d6d")
+
+# The lateral D1 and D2 zones share the same native tops as the center.
+# Lateral G90 (16 x 43) has an irregular outer strip masked by index 10,
+# a central stone face and a recessed inner edge. C719/C721 mirror it.
+def corner_course(y0,y1) = join(stone(0,5.5,y0,y1,-1.15,0.28),
+    stone(5.5,13.5,y0,y1,0,0.35),stone(13.5,16,y0,y1,-1.8,0.24))
+corner = join(loft([rect(0,16,240,283,-6,0),rect(0,16,240,283,-5.1,0)]),
+              corner_course(240,250.5),corner_course(250.5,259.5),
+              corner_course(259.5,270.5),corner_course(270.5,283)
+              ) | mat("corner",color="#6d6d6d")

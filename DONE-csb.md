@@ -14221,3 +14221,12 @@ F31E/J GPU fixtures verified source-selected staff, Morningstar and
 Speedbow object aspects without separate projectile ordinals. CPU and
 shared output matched. The shared staff model does not distinguish every
 subtype. Natural throws remain open.
+
+## CSB Modern lateral front-door masonry
+
+Astra and Bob added G90 lateral jamb relief and reused source-aliased
+G91/G92 lintels. Native C696 anchors, mirrors and the D3R button are
+retained. Bob validated 54 watertight solids and the export regenerated
+byte for byte. F31E/J GPU tests checked lateral geometry and unchanged
+centered views. The D1R source lintel extends left of the iron panel in
+the controlled pose. Natural encounters and other wall sets remain open.
