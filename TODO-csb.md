@@ -4284,9 +4284,10 @@ graphics 468–473, including their diagonal pose and reflected views.
 
 ## CSB standalone FM Towns route coverage
 
-Compare additional source-confirmed Tsugaru poses on F31J and later
-maps. The focused wall-geometry test passes independently of the
-packed M11 startup route.
+Compare additional source-confirmed Tsugaru poses on later maps and
+under different lighting. F31E and F31J matched the 30-pose map 0 route.
+The focused wall-geometry test passes independently of the packed
+M11 startup route.
 
 ## CSB Modern door shadow review
 

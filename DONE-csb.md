@@ -11684,3 +11684,11 @@ and Mesa. Controlled transparent and opaque source texels reproduced
 the clear and solid shadow frames exactly, including actors. The host
 texture binding was restored. Natural encounters and soft shadows
 remain open, as do shadows from actors and other cutout geometry.
+
+## CSB Japanese Tsugaru route
+
+The F31J route used the Japanese SWITCHTW game selection and the
+Japanese viewport origin. Thirty source-memory-confirmed poses
+matched all 913,920 logical pixels, with no nonuniform 2× blocks.
+The result extends the English route comparison to the same map in
+Japanese. Later maps, different lighting and active encounters remain open.
