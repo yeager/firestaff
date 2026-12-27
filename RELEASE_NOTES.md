@@ -2,8 +2,9 @@
 
 - Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
 
-- The Wizard Eye in Modern DM1 now shows its iris from every direction
-  and opens its pupil when the original attack image appears.
+- The Wizard Eye in Modern DM1 now shows its iris from every direction.
+  Its ten eye stalks curl around a wider globe and the pupil opens
+  when the original attack image appears.
 
 - In Modern DM1, Giant Scorpions face the original direction in profile
   and keep both hooked pincers visible during a strike.

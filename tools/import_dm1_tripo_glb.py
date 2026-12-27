@@ -1421,8 +1421,11 @@ def combine_wizard_eye(data, indices, materials, seams):
     c, s = np.cos(angle), np.sin(angle)
     rotation = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     aligned = data[:, :3] @ rotation.T
-    stretch = np.array([1.318, 1.247, 1.172]) / np.ptp(aligned, axis=0)
-    xyz = (aligned-aligned.min(axis=0))*stretch - [.659, 0, .586]
+    # G594 covers 53 columns at the iris centre. The thin outer stalks
+    # set the overall width, so widen the globe under them independently.
+    span = np.array([1.551, 1.273, 1.172])
+    stretch = span / np.ptp(aligned, axis=0)
+    xyz = (aligned-aligned.min(axis=0))*stretch - [span[0]/2, 0, span[2]/2]
     faces = np.array(indices).reshape(-1, 3)
     relaxed, _ = smooth_geometry(xyz, faces, 2)
     xyz += .5*(relaxed-xyz)
@@ -1436,10 +1439,10 @@ def combine_wizard_eye(data, indices, materials, seams):
     z += iris*(.59-.064*radius**2-z)
     data[:, :3] = xyz
     radial = normalized(xyz-[0, .624, 0])
-    skin = normalized(.49*normalized((data[:, 3:6] @ rotation.T) / stretch)+.51*radial)
+    skin = normalized(.39*normalized((data[:, 3:6] @ rotation.T) / stretch)+.61*radial)
     cornea = normalized(np.column_stack((x, 1.65*(y-.61), np.full(len(x), .94))))
     data[:, 3:6] = normalized(skin+(cornea-skin)*iris[:, None])
-    data[:, 8] = .45-.23*iris
+    data[:, 8] = .49-.29*iris
     # Map the cornea linearly. Project the rear onto the neutral outer
     # margin. The seam guard rejects triangles spanning the back pole.
     distance = np.where(front, np.maximum(1.4, radius/.96), np.maximum(radius/.96, 1e-8))

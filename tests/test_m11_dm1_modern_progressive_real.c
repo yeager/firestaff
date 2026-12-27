@@ -166,6 +166,7 @@ static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
 static int observedEyeFacing,observedEyeMirror,observedEyeAttack;
+static const uint8_t *eyeWriters;
 static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
 static int observedPair,pairOccluded,pairFacing[2],pairCast[2],pairFlip[2];
 static float pairDepth[2],pairX[2],singleZ;
@@ -248,7 +249,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour){
+    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour || eyeWriters){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -258,6 +259,21 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         for(int i=0;i<frame->width*frame->height;i++){
             creaturePixels+=ids[i]==6u;
             itemPixels+=ids[i]==13u;
+        }
+        if(eyeWriters){
+            /* G594/G595 show 53 columns at the iris centre. The old
+             * narrow globe covered only 69–73% of the silhouette union. */
+            unsigned both=0,either=0,different=0;
+            if(creatures!=1 || items || !frame->materialId ||
+               !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
+            for(int i=0;i<896*544;i++){
+                int source=eyeWriters[(i/896/4)*224+(i%896)/4]==1;
+                int eye=ids[i]==6;
+                both+=source&&eye;
+                either+=source||eye;
+                different+=eye!=(frame->materialId[i]==6);
+            }
+            return both && 5*both>=4*either && different<=8;
         }
         if(checkFloorArmour){
             const Dm1ModernPrimitive *p=scene->primitives;
@@ -3079,15 +3095,19 @@ static int wizard_eye_check(M11_GameViewState *s,const char *archive,
         s->attackCueTimer=hit;s->attackCueCreatureType=3;
         M11_GameView_Draw(s,indexed,320,200);
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        int before=presentSuccess;
-#endif
         if(!r.valid||r.groupThing!=(west?0x10a1:0x10a3)||r.creatureType!=3||
            r.graphicsId!=594+hit||r.mirrored!=west||r.destinationX!=80||r.destinationY!=53||
            r.destinationW!=64||r.destinationH!=61||M11_GameView_GetDm1CreatureDrawCount()!=1||
-           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers))||
-           !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items)||
-           meshes!=1||items)return 0;
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+        eyeWriters=writers;
+#endif
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        eyeWriters=NULL;
+#endif
+        if(!ok||meshes!=1||items)return 0;
         unsigned opaque=0;
         for(unsigned i=0;i<sizeof(writers);i++)opaque+=writers[i]==1;
         if(opaque!=(hit?2554u:2570u))return 0;

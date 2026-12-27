@@ -347,6 +347,18 @@ three separate bands on the visible outer curl. The previous renderer
 showed none. Bob reproduced the 306 articulated additions to the
 imported body.
 
+## Modern Wizard Eye silhouette
+
+The globe now spans 52.9 of the original 53 columns at the iris centre
+in the north view on map 5. The ten Bob stalks bend around the wider
+globe. The cornea has a sharper reflection than the surrounding scales.
+The silhouette overlap with PC34, measured as intersection over union,
+rose from about 69–73% to 82–84% across the two orientations and the
+two poses. CPU and GL produced identical creature masks at 896×544
+under source and fixed lighting. The attack checks used a controlled
+cue. The importer reproduced the 5,440 triangles and 580 motion
+records from the existing Tripo globe and the revised Bob scene.
+
 ## Modern Wizard Eye orientation
 
 The PC34 Wizard Eye has no side or rear graphic. In controlled map 5

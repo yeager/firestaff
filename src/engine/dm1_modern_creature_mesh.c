@@ -376,7 +376,7 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
  if(asset){
   /* These authored attacks already reach forward. Keep only a quarter
    * of the old whole-body lunge. */
-  float lunge=(t==1||t==2||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
+  float lunge=(t==1||t==2||t==3||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
   if(!pose_import(asset,model,t==5?0.0f:s,lunge,m))return 0;
   if(((t==4||t==10)&&attack>0.0f)||(t==2&&amount>0.0f)){
    /* Bob-authored position and normal offsets share the existing

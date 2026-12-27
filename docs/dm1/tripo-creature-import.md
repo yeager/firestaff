@@ -157,6 +157,14 @@ front (G594) and attack (G595). Both show an asymmetric crown of ten small
 eyes, cream and gold highlights, a turquoise hide and a central eye.
 The depth and rear are interpretations of those views and the Tripo study.
 
+At row 39 of G594 the body spans 53 of the 64 columns. The outer
+stalks set the width of the whole model. Fitting the globe separately
+increased its projected width on that row from 44.1 to 52.9 columns
+on map 5 at (1,7) looking north. The scale normals blend toward the
+rounded surface and roughness falls from 0.49 on the hide to 0.20 on
+the cornea. The attack pose keeps a quarter of the generic lunge so
+the moving crown stays inside the G595 height.
+
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/03-wizard-eye.pipe`
 at import time. It contributes 2,140 triangles of curved stalks, sockets,
 pupils and a glint. The pupils look sideways with the gait. G595 draws

@@ -2,7 +2,7 @@
 
 Verify G595 during an unassisted attack and compare its D3 projection
 with the PC34 source. The two near-map checks use a controlled attack
-cue. Review the width of the central globe and the curled stalks.
+cue.
 
 ## Light shafts in Modern DM1
 
