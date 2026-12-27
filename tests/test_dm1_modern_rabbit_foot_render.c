@@ -1,4 +1,4 @@
-/* G572 map 2 D1C at 21/32 scale. Verify coverage and source ownership. */
+/* G572 map 2 and G577 map 9 D1C at 21/32 scale. Verify coverage and source ownership. */
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_contact_footprint.h"
@@ -16,27 +16,29 @@ enum { W=896,H=544,N=W*H };
 static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
-static uint8_t source[10*4*4],visibility[224*136*4];
+static uint8_t source[11*6*4],visibility[224*136*4];
 
-static unsigned render(int mirror,int clipped)
+static unsigned render(int mirror,int clipped,int lens)
 {
  Dm1ModernCamera camera={0};Dm1ModernPrimitive p;
  Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
- Dm1ModernTexture texture={source,10,4,40};
+ int width=lens?11:10,height=lens?6:4,cut=lens?142:84;
+ Dm1ModernTexture texture={source,width,height,width*4};
  M11_Dm1FloorItemHostPresentationReceipt r={0};
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
- r.sourceZone=2500;r.sourceZoneRow=8;r.graphicsId=572;r.assetWidth=16;r.assetHeight=7;
- r.destinationX=79;r.destinationY=127;r.sourceMirrored=mirror;
+ r.sourceZone=2500;r.sourceZoneRow=8;r.graphicsId=lens?577:572;
+ r.assetWidth=lens?17:16;r.assetHeight=lens?9:7;
+ r.destinationX=lens?136:79;r.destinationY=lens?125:127;r.sourceMirrored=mirror;
  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,
-       79,127,10,4,0,&texture,&p))return 0;
+       r.destinationX,r.destinationY,width,height,0,&texture,&p))return 0;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
- dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,46,1);
+ dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,lens?50:46,1);
  float ground[4];
  if(!p.sourceItemMesh||!dm1_contact_ground_footprint(&p,&camera,ground)||
     ground[2]<=0||ground[3]<=0)return 0;
  memset(visibility,255,sizeof(visibility));
- if(clipped)for(int y=0;y<136;y++)memset(visibility+(224*y+84)*4,0,(224-84)*4);
+ if(clipped)for(int y=0;y<136;y++)memset(visibility+(224*y+cut)*4,0,(224-cut)*4);
  p.sourceVisibility=(Dm1ModernTexture){visibility,224,136,224*4};
  dm1_modern_scene_init(&scene);
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
@@ -46,22 +48,22 @@ static unsigned render(int mirror,int clipped)
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
 #endif
  unsigned count=0,diff=0;
- int fur=0,cord=0,fx=0,cx=0;
+ int base=0,accent=0,baseX=0,accentX=0;
  for(int i=0;i<N;i++){
   int x=i%W,y=i/W;
   if(material[i]==13){
-   if((clipped&&x>=336)||x<312||x>360||y<368||y>400||
+   if((clipped&&x>=cut*4)||x<cut*4-28||x>cut*4+28||y<356||y>400||
       !isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-   if(hdr[3*i]>2*hdr[3*i+2]){cord++;cx+=x;}
-   else {fur++;fx+=x;}
+   if(lens?hdr[3*i+2]>2*hdr[3*i]:hdr[3*i]>2*hdr[3*i+2]){accent++;accentX+=x;}
+   else {base++;baseX+=x;}
    count++;
   }
 #ifdef DM1_FOOT_RENDER_GL
-  if(clipped&&x>=336&&gpuMaterial[i]==13)return 0;
+  if(clipped&&x>=cut*4&&gpuMaterial[i]==13)return 0;
   diff+=(material[i]==13)!=(gpuMaterial[i]==13);
 #endif
  }
- if(!clipped&&(!cord||!fur||((cx*fur<fx*cord)!=mirror)))return 0;
+ if(!clipped&&(!accent||!base||((accentX*base<baseX*accent)!=mirror)))return 0;
  return diff>count/10+8?0:count;
 }
 
@@ -75,13 +77,13 @@ int main(void)
  if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
     !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
     !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))return 77;
- SDL_Window *window=SDL_CreateWindow("Rabbit Foot",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+ SDL_Window *window=SDL_CreateWindow("Rabbit Foot and Magnifier",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
  SDL_GLContext context=window?SDL_GL_CreateContext(window):NULL;
  if(!context||!dm1_modern_gl_create(&gl,W,H))return 77;
 #endif
- for(int mirror=0;mirror<=1;mirror++){
-  unsigned full=render(mirror,0),clip=render(mirror,1);
-  printf("G572 mirrored=%d full=%u clipped=%u\n",mirror,full,clip);
+ for(int lens=0;lens<=1;lens++)for(int mirror=0;mirror<=1;mirror++){
+  unsigned full=render(mirror,0,lens),clip=render(mirror,1,lens);
+  printf("G%d mirrored=%d full=%u clipped=%u\n",lens?577:572,mirror,full,clip);
   if(full<40||!clip||clip>=full)return 1;
  }
 #ifdef DM1_FOOT_RENDER_GL

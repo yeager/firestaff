@@ -595,43 +595,47 @@ int main(void)
    }
   }
  }
- /* G572 Rabbit Foot stays on the source sprite outside D1C. */
- {
+ /* Rabbit Foot and Magnifier stay on their source sprites outside D1C. */
+ for(unsigned variant=0;variant<2;variant++){
+  unsigned subtype=variant?50:46;
+  int graphic=variant?577:572;
   struct DungeonJunk_Compat junk[1]={{0}};
   unsigned char raw[4]={0};
-  unsigned short foot=(unsigned short)(THING_TYPE_JUNK<<10);
+  unsigned short item=(unsigned short)(THING_TYPE_JUNK<<10);
   things.loaded=1;things.junks=junk;things.junkCount=1;
   things.thingCounts[THING_TYPE_JUNK]=1;
-  things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=46;raw[2]=46;
-  const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,46);
-  if(!a||a->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_JUNK,46)||
-     dm1_v1_dungeon_get_object_icon_index_pc34(&things,foot,0)!=137||
-     dm1_item_sprite_index(THING_TYPE_JUNK,46)!=572||
-     !dm1_modern_item_identity(&things,foot,572,&type,&sub)||
-     type!=THING_TYPE_JUNK||sub!=46||
-     dm1_modern_item_identity(&things,foot,571,&type,&sub))return 1;
-  raw[2]=45;
-  if(dm1_modern_item_identity(&things,foot,572,&type,&sub))return 1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=subtype;raw[2]=subtype;
+  const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,subtype);
+  if(!a||a->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_JUNK,subtype)||
+     dm1_v1_dungeon_get_object_icon_index_pc34(&things,item,0)!=(variant?193:137)||
+     dm1_item_sprite_index(THING_TYPE_JUNK,subtype)!=graphic||
+     !dm1_modern_item_identity(&things,item,graphic,&type,&sub)||
+     type!=THING_TYPE_JUNK||sub!=subtype||
+     dm1_modern_item_identity(&things,item,571,&type,&sub))return 1;
+  raw[2]=variant?46:50;
+  if(dm1_modern_item_identity(&things,item,graphic,&type,&sub))return 1;
   unsigned supports[2]={0};
   for(unsigned i=0;i<a->rest->vertexCount;i++){
    const DM1ModernCreatureVertex *v=a->rest->vertices+i;
    if(v->y<0||v->y>1.8001f||fabsf(v->nx*v->nx+v->ny*v->ny+v->nz*v->nz-1)>0.001f)return 1;
    if(v->y==0)supports[v->material]++;
   }
-  if(supports[0]<3||!supports[1])return 1;
+  if(variant){
+   if(supports[0]<32||supports[1])return 1;
+  }else if(supports[0]<3||!supports[1])return 1;
   for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
    static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
-   r.sourceZone=2500;r.sourceZoneRow=8;r.graphicsId=572;
-   r.assetWidth=16;r.assetHeight=7;r.sourceMirrored=mirror;
-   p.width=16;p.height=7;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,46,d);
-   float side=mirror?1.0f:-1.0f;
+   r.sourceZone=2500;r.sourceZoneRow=8;r.graphicsId=graphic;
+   r.assetWidth=variant?17:16;r.assetHeight=variant?9:7;r.sourceMirrored=mirror;
+   p.width=r.assetWidth;p.height=r.assetHeight;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+   float side=(mirror?1.0f:-1.0f)*(variant?0.5f:1.0f);
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=-0.5f||
+      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||p.y!=(variant?0.0f:-0.5f)||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
-      fabsf(p.width-13.32f)>0.02f||fabsf(p.height-3.47f)>0.02f)return 1;
+      fabsf(p.width-(variant?21.38f:13.32f))>0.02f||fabsf(p.height-(variant?3.17f:3.47f))>0.02f)return 1;
    for(int bad=0;bad<6;bad++){
     M11_Dm1FloorItemHostPresentationReceipt invalid=r;
     if(bad==0)invalid.sourceZone=2548;
@@ -640,7 +644,7 @@ int main(void)
     if(bad==3)invalid.graphicsId=573;
     if(bad==4)invalid.assetWidth=15;
     if(bad==5)invalid.assetHeight=8;
-    dm1_modern_bind_floor_mesh(&p,&invalid,THING_TYPE_JUNK,46,d);
+    dm1_modern_bind_floor_mesh(&p,&invalid,THING_TYPE_JUNK,subtype,d);
     if(p.sourceItemMesh)return 1;
    }
   }

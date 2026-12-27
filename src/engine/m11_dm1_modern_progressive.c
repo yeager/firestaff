@@ -844,8 +844,9 @@ static int progressive_bind_items(const M11_GameViewState *view,
         primitive.materialId=13;
         dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
         /* G572 can disappear behind a side wall or expose a mismatched
-         * backdrop at distance. Keep the sprite outside the verified D1C row. */
-        if(type==THING_TYPE_JUNK&&subtype==46u&&!primitive.sourceItemMesh)continue;
+         * backdrop at distance. Both G572 and G577 use only verified D1C draws. */
+        if(type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u)&&
+           !primitive.sourceItemMesh)continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
             masks[ordinal][i*4u+2u]=255u;

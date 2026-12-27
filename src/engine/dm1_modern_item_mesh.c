@@ -50,6 +50,7 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_blue_box_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
+const DM1ModernItemImport *dm1_modern_magnifier_import(void);
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
@@ -59,6 +60,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
         return dm1_modern_item_import_checked(type,2);
     if(type==THING_TYPE_JUNK&&subtype==42)return dm1_modern_blue_box_import();
     if(type==THING_TYPE_JUNK&&subtype==46)return dm1_modern_rabbit_foot_import();
+    if(type==THING_TYPE_JUNK&&subtype==50)return dm1_modern_magnifier_import();
     if(type==THING_TYPE_JUNK&&subtype>=9&&subtype<=24)
         return dm1_modern_key_import_checked(subtype);
     return dm1_modern_item_import_checked(type,subtype);

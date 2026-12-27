@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show the Magnifier with a silver rim and blue lens in the nearest
+  center square on the Modern DM1 floor.
+
 - Show a modeled Rabbit Foot in the nearest center square on the Modern
   DM1 floor. Other views retain the original sprite.
 

@@ -15,7 +15,7 @@ def main():
     args.work_dir.mkdir(parents=True, exist_ok=True)
     export(args, args.work_dir / "rabbit_foot.obj",
            pathlib.Path(__file__).with_name("dm1_rabbit_foot.pipe"),
-           "rabbit_foot", {"fur": 0, "leather": 1}, "FootPoint", __file__)
+           "rabbit_foot", {"fur": 0, "leather": 1}, "BobItemPoint", __file__)
 
 
 if __name__ == "__main__":
