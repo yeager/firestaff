@@ -88,7 +88,7 @@ int main(void)
   unsigned full=render(type,0),clipped=render(type,1);
   if(full<20||!clipped||clipped>=full)return 2;
  }
- if(dm1_modern_item_import(THING_TYPE_JUNK,25)||
+ if(dm1_modern_item_import(THING_TYPE_JUNK,24)||
     dm1_modern_item_import(THING_TYPE_JUNK,37)||
     dm1_modern_item_import(THING_TYPE_JUNK,52)||
     dm1_modern_item_import(THING_TYPE_CONTAINER,29))return 3;
