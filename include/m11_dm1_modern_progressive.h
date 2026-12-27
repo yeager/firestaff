@@ -27,6 +27,11 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,
     uint64_t *creatureMask,uint64_t *itemMask,int *panelBound);
 
+/* The host may lower only the present-only GPU scene. The canvas and
+ * its HUD, source pixels and panel overlay always use canvasScale. */
+int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale);
+
 /* Compose a partial Modern frame after full scene admission fails. The
  * caller supplies the same indexed frame drawn by the game. The output is
  * 1280 x 800 RGBA. Unsupported pixels use ownership-constrained EPX.

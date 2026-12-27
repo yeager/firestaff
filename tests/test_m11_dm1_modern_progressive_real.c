@@ -138,7 +138,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     if(mixedMaterials && checkUnion){
         /* The base CPU reference below has fixed 896x544 buffers. At 12x
          * use the GL material page and preserve just the object classes. */
-        if(!creatures || !items || frame->width!=MIX_W || frame->height!=MIX_H ||
+        if(!creatures || !items ||
+           (frame->materialId && (frame->width!=MIX_W || frame->height!=MIX_H)) ||
            !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
         if(frame->materialId){
             for(int i=0;i<MIX_W*MIX_H;i++){
@@ -288,6 +289,33 @@ static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
     }
     fprintf(stderr,"PC34 mixed 12x changed creature=%u item=%u protected=%u\n",
             creatureChanges,itemChanges,protectedPixels);
+    /* Compare the adaptive 12x canvas against the corresponding fixed
+     * lower-resolution render. Center sampling must preserve the same
+     * source writer, including every protected source and HUD pixel. */
+    if(M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes,12,7) ||
+       M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes,8,10) ||
+       M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes-1,12,6))goto done;
+    for(int low=10;low>=6;low-=2){
+        int before=presentSuccess;
+        unionPass=0;
+        if(!M11_Dm1ModernProgressiveComposeAtScale(view,indexed,reference,bytes,
+              low,NULL,NULL,NULL) || !unionPass)goto done;
+        unionPass=0;
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(view,indexed,native,bytes,12,low) ||
+           !unionPass || renderedWidth!=224*low || renderedHeight!=136*low ||
+           presentSuccess!=before+2)goto done;
+        for(int y=0;y<200*12;y++)for(int x=0;x<320*12;x++){
+            int u=(2*x+1)*low/24,v=(2*y+1)*low/24;
+            const uint8_t *small=reference+(v*320*low+u)*4;
+            const uint8_t *large=native+(y*320*12+x)*4;
+            int at=(y/12-33)*224+x/12;
+            int scene=x<224*12 && y>=33*12 && y<169*12 &&
+                (unionOwner[at] || unionCreature[at] || unionItem[at]);
+            for(int c=0;c<4;c++)
+                if(abs((int)small[c]-large[c])>(scene && c<3))goto done;
+        }
+        printf("PC34 mixed %dx scene retained 12x canvas and source ownership\n",low);
+    }
     ok=creatureChanges && itemChanges && protectedPixels;
 done:
     dm1_modern_backend_register_present_only(NULL,NULL);
@@ -1428,6 +1456,14 @@ int main(void)
                         &view,indexed,native,bytes,12,&creatures,&items,&panel) &&
                         panel && !creatures && !items && presentSuccess==before+1 &&
                         !memcmp(large,native,bytes);
+                    /* The F0111 overlay keeps the full 12x canvas grid. */
+                    if(identical)identical=M11_Dm1ModernProgressiveComposeForDisplay(
+                        &view,indexed,native,bytes,12,6) && renderedWidth==1344;
+                    for(int sy=0;identical && sy<136;sy++)for(int sx=0;sx<224;sx++)
+                        if(doorWriters[sy*224+sx])for(int row=0;row<12;row++){
+                            size_t pos=((size_t)((sy+33)*12+row)*3840+sx*12)*4;
+                            if(memcmp(large+pos,native+pos,12*4))identical=0;
+                        }
                     dm1_modern_backend_register_present_only(NULL,NULL);
                     free(native);
                     free(large);

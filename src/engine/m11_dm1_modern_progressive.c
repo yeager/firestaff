@@ -870,11 +870,13 @@ static int progressive_cpu_frame(Dm1ModernFrame *frame,float **storage,
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
-int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
-    const uint8_t *indexed, uint8_t *rgba, size_t capacity,int scale,uint64_t *drawMask,
+static int progressive_compose(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,int sceneScale,uint64_t *drawMask,
     uint64_t *itemMask,int *panelBound)
 {
     if(scale!=4 && scale!=6 && scale!=8 && scale!=10 && scale!=12)return 0;
+    if(sceneScale!=scale && (sceneScale<6 || sceneScale>scale || sceneScale%2 ||
+       !dm1_modern_backend_can_render_present_only()))return 0;
     if(!view || !indexed || !rgba || !view->world.dungeon ||
        !view->world.dungeon->loaded ||
        view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
@@ -1068,7 +1070,8 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
        dm1_modern_backend_can_present()){
         int rendered=0;
         if(dm1_modern_backend_can_render_present_only())
-            rendered=dm1_modern_backend_render_present_only(&scene,&camera,1u,W,H);
+            rendered=dm1_modern_backend_render_present_only(&scene,&camera,1u,
+                SOURCE_W*sceneScale,SOURCE_H*sceneScale);
         else if(dm1_modern_backend_can_render_materials()){
             uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
             if(!nextIds)return 0;
@@ -1076,7 +1079,7 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
             rendered=dm1_modern_backend_render_materials(&scene,&camera,1u,&frame);
         }
         if(rendered)
-            gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,W*4,
+            gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,SOURCE_W*sceneScale*4,
                                                     1.0f,&fx,0.0f,1);
     }
     /* Large frames require the GPU. Retry at the established scale if the
@@ -1161,17 +1164,35 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);
         }
     }
+    /* Sample the nearest scene pixel at each output pixel center. Because
+     * both scales are integral, no tap ever crosses a PC34 owner boundary.
+     * Keep the original contiguous copies when running at full resolution. */
+    uint16_t sourceX[SOURCE_W*12];
+    uint8_t expanded[SOURCE_W*12*4];
+    int lastRow=-1;
+    if(sceneScale!=scale)for(int x=0;x<W;x++)
+        sourceX[x]=(uint16_t)(((2*x+1)*sceneScale)/(2*SCALE));
     for(int y=0;y<H;y++){
+        const uint8_t *sceneRow=viewport+(size_t)y*W*4u;
+        if(sceneScale!=scale){
+            int sy=((2*y+1)*sceneScale)/(2*SCALE);
+            if(sy!=lastRow){
+                const uint8_t *src=viewport+(size_t)sy*SOURCE_W*sceneScale*4u;
+                for(int x=0;x<W;x++)memcpy(expanded+x*4,src+sourceX[x]*4,4);
+                lastRow=sy;
+            }
+            sceneRow=expanded;
+        }
         size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;
         const uint8_t *epx=sourceEpx+(size_t)(y/repeat)*SOURCE_W*2u;
         uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
         size_t row=(size_t)y*W;
         for(int sx=0;sx<SOURCE_W;){
-            size_t src=sourceRow+(unsigned)sx,at=row+(unsigned)sx*SCALE;
+            size_t src=sourceRow+(unsigned)sx;
             uint8_t *pixel=dst+(size_t)sx*SCALE*4u;
             int end=runEnd[src];
             if(sourceKind[src]==1u){
-                memcpy(pixel,viewport+at*4u,(size_t)(end-sx)*SCALE*4u);
+                memcpy(pixel,sceneRow+(size_t)sx*SCALE*4u,(size_t)(end-sx)*SCALE*4u);
             }else if(sourceKind[src]==2u){
                 for(int x=sx;x<end;x++)for(int k=0;k<SCALE;k++){
                     size_t pos=row+(unsigned)x*SCALE+(unsigned)k;
@@ -1183,7 +1204,7 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
                         creatureBound[creatureWriters[sourceRow+(unsigned)x]-1u]) ||
                        (itemWriters[sourceRow+(unsigned)x] &&
                         itemBound[itemWriters[sourceRow+(unsigned)x]-1u]))
-                        memcpy(out,viewport+pos*4u,4u);
+                        memcpy(out,sceneRow+(pos-row)*4u,4u);
                     else{
                         uint32_t color=packedPalette[epx[x*2+(k>=repeat)]];
                         memcpy(out,&color,4u);
@@ -1209,6 +1230,19 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     if(panelBound)*panelBound=doorPresented;
     (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
     return 1;
+}
+
+int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale)
+{
+    return progressive_compose(view,indexed,rgba,capacity,canvasScale,sceneScale,NULL,NULL,NULL);
+}
+
+int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,uint64_t *drawMask,
+    uint64_t *itemMask,int *panelBound)
+{
+    return progressive_compose(view,indexed,rgba,capacity,scale,scale,drawMask,itemMask,panelBound);
 }
 
 int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,

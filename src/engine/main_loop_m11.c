@@ -22,6 +22,7 @@
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
 #include "m11_dm1_modern_progressive.h"
+#include "dm1_modern_dynamic_scale.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
@@ -4821,6 +4822,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         return 1;
     }
 #endif
+    static Dm1ModernDynamicScale resolution;
     /* On large drawables, render the source-owned Modern scene at a higher
      * internal scale. Keep the established presenter as the failure fallback. */
     if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
@@ -4845,9 +4847,18 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                     uint8_t *p=realloc(largeRgba,needed);
                     if (p) { largeRgba=p;largeCapacity=needed; }
                 }
+                int adaptive=scale>6 && !gameView->inventoryPanelActive &&
+                    dm1_modern_backend_can_render_present_only() &&
+                    dm1_modern_source_feature_requested(gameView->presentationMode,
+                        getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
+                int sceneScale=adaptive?dm1_modern_dynamic_scale_begin(&resolution,scale):scale;
+                Uint64 start=adaptive?SDL_GetPerformanceCounter():0;
                 if (largeCapacity>=needed &&
-                    M11_Dm1ModernProgressiveComposeAtScale(gameView,presented_frame,
-                        largeRgba,largeCapacity,scale,NULL,NULL,NULL)) {
+                    M11_Dm1ModernProgressiveComposeForDisplay(gameView,presented_frame,
+                        largeRgba,largeCapacity,scale,sceneScale)) {
+                    /* Include GPU synchronization and composition. Exclude
+                     * SDL presentation, which may block on vertical sync. */
+                    Uint64 elapsed=adaptive?SDL_GetPerformanceCounter()-start:0;
                     M11_Render_SetV2PresentationActive(0);
                     M11_Render_SetModernPresentationActive(1);
                     if (requestedFilter != M11_SCALE_FILTER_LINEAR)
@@ -4856,6 +4867,9 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                     if (requestedFilter != M11_SCALE_FILTER_LINEAR)
                         (void)M11_Render_SetScaleFilter(requestedFilter);
                     if (result==M11_RENDER_OK) {
+                        if(adaptive)dm1_modern_dynamic_scale_record(&resolution,
+                            1000.0*(double)elapsed/(double)SDL_GetPerformanceFrequency());
+                        else if(!gameView->inventoryPanelActive)resolution=(Dm1ModernDynamicScale){0};
                         if (outPresentedFrame) *outPresentedFrame=presented_frame;
                         return 1;
                     }
@@ -4864,6 +4878,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             }
         }
     }
+    resolution=(Dm1ModernDynamicScale){0};
     if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;

@@ -1,3 +1,13 @@
+## Adaptive Modern GPU scene resolution
+
+A deterministic controller reduces only the scene target under sustained
+load and delays recovery after an unsuccessful increase. The PC34 12×
+regression verified 10×, 8× and 6× scenes against their fixed-scale renders,
+including protected source pixels, the unchanged HUD and the 12× door
+overlay. The measured map 7 scene averaged 19.71 ms after adaptation and
+58.24 ms with full scale locked. See `docs/dm1/modern_display_scaling.md`
+for the timing method, transient resize costs and quality override.
+
 ## Modern high-resolution host presentation
 
 Fixed the inverted renderer success check that skipped large GPU targets.

@@ -25,7 +25,7 @@ Mouse, touch and source-to-window mapping use the canvas actually sent
 to SDL. The HUD repeats the 2× EPX image. It has no additional source
 detail at higher scales.
 
-| Offscreen drawable | Scene target | SDL canvas | Fitted center |
+| Offscreen drawable | Initial scene target | SDL canvas | Fitted center |
 | --- | --- | --- | --- |
 | 800×500 | 896×544 | 1280×800 | 800×500 |
 | 1600×900 | 1344×816 | 1920×1200 | 1440×900 |
@@ -46,6 +46,40 @@ averaged 10.75, 54.47 and 11.41 ms respectively. Timing included host
 composition, GL presentation, SDL upload and the input probe. It excluded
 the game simulation and source draw. These numbers describe one scene
 on one host. The 3840×2160 case exceeded the 16.67 ms budget for 60 fps.
+
+## Adaptive GPU scene resolution
+
+Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to keep the full requested
+scene scale. By default, the large present-only GPU path starts at the
+requested scale and can step down by two to a minimum of 6×. The
+3840×2160 example above can render its scene at 2688×1632, 2240×1360,
+1792×1088 or 1344×816. The 3840×2400 canvas and fitted 3456×2160 center
+stay fixed. The 4× path has its own optional supersampling pass and
+is outside this controller.
+
+Only the rendered viewport uses nearest-pixel expansion. Both grids have
+integer source scales, so the center sample always belongs to the same
+PC34 source pixel. The tradeoff is reduced scene detail and potentially
+more visible pixel edges under load. The HUD, protected sprites, inventory,
+door overlay and pointer transforms retain the full canvas resolution.
+The explicit fixed-scale render API remains deterministic.
+
+The controller times successful composition including GPU synchronization
+and excludes the SDL swap and its potential vertical-sync wait. It ignores
+the first two samples after a size change. Eight of twelve samples over
+18 ms trigger a reduction. Recovery requires eight consecutive windows
+with at least ten samples projecting below 15 ms at the next pixel count.
+If an increase fails within four windows, recovery waits another 600
+measured frames. Resizing GL targets can still cause a short pause.
+
+On the same offscreen map 7 fixture, a follow-up comparison used 48
+settling frames followed by eight timed presentations per run. Full scale
+locked at 2688×1632 averaged 58.24 ms. Adaptive resolution settled at
+1344×816 and averaged 19.71 ms. The three target changes took 96, 79 and
+74 ms on their respective frames, excluded from those warm averages.
+This scene remained above the 60 fps frame budget. The maximum-scale
+PC34 test also compares the four-mummy encounter at all three reduced
+scales against fixed-scale references and checks the full-size door panel.
 
 ## Single floor items in side views
 

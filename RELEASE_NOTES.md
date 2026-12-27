@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Adapt Modern DM1 GPU scene resolution under sustained load while
+  preserving the displayed canvas, controls and HUD. Set
+  `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to retain full scene quality.
+
 - Enable higher-resolution GPU scenes on large Modern DM1 windows and
   keep mouse and touch targets aligned with the displayed canvas.
 
