@@ -1,4 +1,5 @@
 #include "dm1_modern_item_mesh.h"
+#include "dm1_modern_scene.h"
 #include <math.h>
 int dm1_modern_item_import_valid(const DM1ModernItemImport *a)
 {
@@ -44,4 +45,13 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
         checked[type][subtype]=1u;
     }
     return entries[type][subtype];
+}
+
+const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
+
+const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
+{
+    if(p->sourceItemGreavesFloor)
+        return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
+    return dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
 }

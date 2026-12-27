@@ -21,7 +21,8 @@ static unsigned robeSubtype=5;
 static float mailSaved[N*3];
 #endif
 #ifdef DM1_ITEM_GREAVES_TEST
-static unsigned greavesSubtype=46;
+#include "dm1_modern_contact_footprint.h"
+static unsigned greavesSubtype=46,greavesFloor;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
@@ -132,6 +133,67 @@ static int glass_check(const Dm1ModernCamera *camera,int gpu)
  return neck>100 && blocked>500 && (potionSubtype==20?body>500:body==0);
 }
 #endif
+#ifdef DM1_ITEM_GREAVES_TEST
+/* Use the corresponding inventory vertices to identify each rigid plate.
+ * Uniform thin-shell centroids must lie inside their support triangles. */
+static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
+{
+ const DM1ModernItemImport *floor=dm1_modern_item_pose(p);
+ const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,greavesSubtype);
+ float ground[4],foot[2][3][2]={0},area[2]={0},cx[2]={0},cz[2]={0};
+ unsigned count[2]={0};
+ float left=-INFINITY,right=INFINITY;
+ if(!floor||!icon||floor->rest==icon->rest||floor->rest->vertexCount!=icon->rest->vertexCount||
+    !dm1_contact_ground_footprint(p,camera,ground)||ground[2]<=0||ground[3]<=0)return 0;
+ float scale=dm1_creature_horizontal_scale(floor->rest,p->width);
+ Dm1ModernPrimitive pose=*p;
+ pose.sourceCreatureFacing=p->sourceItemFacing;
+ for(unsigned i=0;i<floor->rest->vertexCount;i+=3){
+  unsigned leg=icon->rest->vertices[i].y>0.9f;
+  float q[3][3];
+  for(int j=0;j<3;j++){
+   const DM1ModernCreatureVertex *v=floor->rest->vertices+i+j;
+   float x=v->x,z=v->z,axis=x*0.8660254f+z*0.5f;
+   if(leg)right=fminf(right,axis);else left=fmaxf(left,axis);
+   if(v->y<0||v->y>1.8001f)return 0;
+   float world[3],n[3];
+   dm1_creature_transform(&pose,v,scale,world,n);
+   if(fabsf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]-1)>0.001f)return 0;
+   q[j][0]=x;q[j][1]=v->y*p->height/(1.8f*scale);q[j][2]=z;
+   if(v->y!=0)continue;
+   float depth=world[0]-camera->x;
+   float row=101.0f-world[1]*112.0f/(depth*tanf(0.55f));
+   if(row<126.0f||row>131.01f)return 0;
+   unsigned k=0;
+   while(k<count[leg]&&(foot[leg][k][0]!=x||foot[leg][k][1]!=z))k++;
+   if(k==count[leg]){
+    if(k==3)return 0;
+    foot[leg][k][0]=x;foot[leg][k][1]=z;count[leg]++;
+   }
+  }
+  float u[3],v[3];
+  for(int j=0;j<3;j++){u[j]=q[1][j]-q[0][j];v[j]=q[2][j]-q[0][j];}
+  float weight=hypotf(hypotf(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2]),
+                       u[0]*v[1]-u[1]*v[0]);
+  area[leg]+=weight;
+  cx[leg]+=weight*(q[0][0]+q[1][0]+q[2][0])/3;
+  cz[leg]+=weight*(q[0][2]+q[1][2]+q[2][2])/3;
+ }
+ if(right-left<0.37f)return 0;
+ for(unsigned leg=0;leg<2;leg++){
+  if(count[leg]!=3||!(area[leg]>0))return 0;
+  float previous=0;
+  for(unsigned j=0;j<3;j++){
+   float *a=foot[leg][j],*b=foot[leg][(j+1)%3];
+   float dx=b[0]-a[0],dz=b[1]-a[1];
+   float distance=(dx*(cz[leg]/area[leg]-a[1])-dz*(cx[leg]/area[leg]-a[0]))/hypotf(dx,dz);
+   if(!isfinite(distance)||fabsf(distance)<0.38f||previous*distance<0)return 0;
+   previous=distance;
+  }
+ }
+ return 1;
+}
+#endif
 static int render(int clipped,unsigned *coverage)
 {
  Dm1ModernCamera camera={0};Dm1ModernPrimitive p={0};
@@ -204,6 +266,20 @@ static int render(int clipped,unsigned *coverage)
  dm1_modern_source_occlude(mask,10,9,0,33,112,136,occluder);
  p.sprite=(Dm1ModernTexture){mask,224,136,224*4};
  p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
+#ifdef DM1_ITEM_GREAVES_TEST
+ if(greavesFloor){
+  /* Map 11, south-facing at (29,29), plus its horizontal reflection. */
+  int origin=greavesFloor==2?119:63;
+  Dm1ModernTexture sprite={mask,42,16,42*4};
+  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,origin,115,42,16,0,&sprite,&p))return 0;
+  p.kind=DM1_MODERN_ITEM;p.materialId=13;
+  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=greavesSubtype;
+  p.sourceItemMesh=1;p.sourceItemFacing=3;p.sourceItemMirror=greavesFloor==2;
+  p.sourceMaskX=origin;p.sourceMaskY=115;
+  p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
+  if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
+ }
+#endif
  static uint8_t transparent[224*136*4];
  if(clipped==4)p.sprite=(Dm1ModernTexture){transparent,224,136,224*4};
  if(clipped==3){p.sourceItemMesh=0;p.sourceItemSubtype=6;}
@@ -496,7 +572,13 @@ int main(void)
   if(used!=3u||!render(0,&baseline))return 1;
   greavesSubtype=51;
   if(!render(0,&variant)||variant!=baseline)return 1;
-  greavesSubtype=46;
+  for(greavesFloor=1;greavesFloor<=2;greavesFloor++){
+   greavesSubtype=46;
+   if(!render(0,&baseline)||baseline<500)return 1;
+   greavesSubtype=51;
+   if(!render(0,&variant)||variant!=baseline)return 1;
+  }
+  greavesFloor=0;greavesSubtype=46;
  }
 #endif
 #if defined(DM1_ITEM_CUIRASS_TEST)

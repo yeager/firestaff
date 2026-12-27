@@ -154,6 +154,7 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceItemFacing=(uint8_t)((direction+2)&3);
     p->sourceItemMirror=0;
     p->sourceItemDisplayTilt=0;
+    p->sourceItemGreavesFloor=0;
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
@@ -176,10 +177,13 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
-    /* G555 is a flattened 64x25 pair of greaves. */
+    /* DUNVIEW.C F0115:4820-5075 selects the C2500 floor aspect. */
     if(type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u)&&
        item->graphicsId==555&&item->assetWidth==64&&item->assetHeight==25){
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        if(item->sourceZone==2500&&item->destinationW==p->sprite.width&&
+           item->destinationH==p->sprite.height)
+            dm1_modern_fit_floor_greaves(p);
         return;
     }
     /* G519 is a flattened 59x25 plate. The shared mesh is oriented

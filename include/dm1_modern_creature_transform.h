@@ -129,6 +129,18 @@ static inline float dm1_creature_pose_horizontal_scale(
     return dm1_creature_horizontal_scale(mesh, width);
 }
 
+/* Rotate the G555 assembly about the shared floor normal, toward the
+ * source rectangle center in the PC34 224-pixel, 1.10-radian frustum. */
+static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
+                                         float *x,float *z)
+{
+    float t=(p->sourceMaskX+0.5f*p->sprite.width-112.0f)*(tanf(0.55f)/112.0f);
+    float c=1.0f/sqrtf(1.0f+t*t);
+    float side=p->sourceItemMirror?-*x:*x;
+    *x=(side-t*(*z))*c;
+    *z=(*z+t*side)*c;
+}
+
 static inline void dm1_creature_transform(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *v,
     float horizontalScale, float position[3], float normal[3])
@@ -147,6 +159,11 @@ static inline void dm1_creature_transform(
         rightZ = -rightZ;
     }
     float vx = v->x, vz = v->z, nx = v->nx, nz = v->nz;
+    if (p->sourceItemMesh && p->sourceItemGreavesFloor) {
+        dm1_greaves_floor_yaw(p,&vx,&vz);
+        dm1_greaves_floor_yaw(p,&nx,&nz);
+        lateral=1.0f;
+    }
     if (p->sourceItemMesh && p->sourceItemDisplayTilt &&
         p->sourceItemType == THING_TYPE_JUNK && p->sourceItemSubtype == 0 &&
         v->material == 2) {

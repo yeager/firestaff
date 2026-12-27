@@ -243,8 +243,20 @@ int main(void)
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
    r.graphicsId=555;r.assetWidth=64;r.assetHeight=25;r.sourceMirrored=mirror;
+   r.sourceZone=2500;r.destinationX=63;r.destinationY=115;
+   r.destinationW=p.sprite.width=42;r.destinationH=p.sprite.height=16;
+   p.width=42;p.height=16;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,46,d);
-   if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
+   if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+      !p.sourceItemGreavesFloor||!dm1_modern_item_pose(&p)||
+      dm1_modern_item_pose(&p)->rest==base->rest||
+      p.x!=p.previousX||p.z!=p.previousZ||p.y!=p.previousY)return 1;
+   r.sourceZone=2548;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,46,d);
+   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=base)return 1;
+   r.sourceZone=2500;r.destinationW=41;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,46,d);
+   if(p.sourceItemGreavesFloor)return 1;
   }
  }
  /* G519 is shared by the three torso plate rows, each with its own icon. */

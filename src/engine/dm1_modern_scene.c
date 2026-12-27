@@ -1171,7 +1171,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  const DM1ModernCreatureImport *asset;
  if(p->sourceItemMesh){
   if(p->kind!=DM1_MODERN_ITEM||p->sourceCreatureMesh||p->sourceItemFacing>3u)return 0;
-  asset=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
+  asset=dm1_modern_item_pose(p);
   if(!asset)return 0;
   itemPose=*p;itemPose.sourceCreatureFacing=p->sourceItemFacing;
   itemPose.hasPreviousCreaturePose=0;p=&itemPose;

@@ -2,6 +2,8 @@
 
 - Remove a full-frame copy from high-resolution Modern DM1 presentation
   while retaining screenshot and brightness handling.
+- Rest both magical greaves together on the Modern DM1 floor while
+  preserving their inventory appearance.
 
 - Reuse identical output rows during adaptive Modern scaling when no door
   overlay requires per-pixel composition.

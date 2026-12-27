@@ -63,6 +63,8 @@ static inline int dm1_modern_item_glass(unsigned type,unsigned subtype,unsigned 
 }
 struct Dm1ModernPrimitive;
 struct M11_Dm1FloorItemHostPresentationReceipt;
+const DM1ModernItemImport *dm1_modern_item_pose(const struct Dm1ModernPrimitive *p);
+int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);
 /* Bind only after verifying the live Thing, graphic and mesh catalog entry. */
 void dm1_modern_bind_floor_mesh(struct Dm1ModernPrimitive *p,
     const struct M11_Dm1FloorItemHostPresentationReceipt *item,

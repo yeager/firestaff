@@ -12086,3 +12086,10 @@ icon 196. Bob reproduced all 1,368 triangles byte for byte. Indexing the
 692 positions preserves separate corner normals and UVs for the chain and
 faceted jewels. Focused source, CPU and OpenGL tests passed, including
 mirroring and the inventory angle. Live halter captures remain unverified.
+
+## Supported Modern floor greaves
+
+G555 magical greaves now rest in a V on a shared local plane. The
+inventory and cursor models retain the parallel arrangement. Both
+finishes passed support and CPU/OpenGL tests. The original-media map 11
+probe admitted the pair in three views on both renderers.

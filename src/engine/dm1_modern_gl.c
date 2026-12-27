@@ -1750,7 +1750,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
  const DM1ModernCreatureImport *asset;
  if(p->sourceItemMesh){
   if(p->kind!=DM1_MODERN_ITEM||p->sourceCreatureMesh||p->sourceItemFacing>3u)return 0;
-  asset=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
+  asset=dm1_modern_item_pose(p);
   if(!asset)return 0;
   itemPose=*p;itemPose.sourceCreatureFacing=p->sourceItemFacing;
   itemPose.hasPreviousCreaturePose=0;p=&itemPose;
@@ -2397,8 +2397,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   if(p->sourceCreatureMesh){
    mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
   }else if(p->sourceItemMesh){
-   const DM1ModernItemImport *asset=dm1_modern_item_import_checked(
-       p->sourceItemType,p->sourceItemSubtype);
+   const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
    if(asset)mesh=asset->rest;
   }else continue;
   if(!mesh||mesh->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;

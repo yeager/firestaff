@@ -12,9 +12,9 @@ Check the C2500 object origin against COORD.C and F0791. The English
 still has a one-pixel placement offset and six D2C mask differences
 after registration. Verify the unclipped and clipped lanes independently.
 
-Find a supported G555 greave pose for the floor while preserving the
-inventory view. The [crossed pose study](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
-found two isolated contact points and a height mismatch under perspective.
+Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
+against more live floor placements. The hanging buckle and approximately
+one-column contact discrepancy still need review.
 
 ## Modern 3D presentation
 

@@ -17,8 +17,7 @@ static inline int dm1_contact_ground_footprint(const Dm1ModernPrimitive *p,
     if(!p||!camera||!isfinite(p->height)||!isfinite(p->width)||p->height<=0.0f||
        p->width<=0.0f)return 0;
     if(p->sourceItemMesh){
-        const DM1ModernCreatureImport *item=dm1_modern_item_import_checked(
-            p->sourceItemType,p->sourceItemSubtype);
+        const DM1ModernCreatureImport *item=dm1_modern_item_pose(p);
         if(!item||p->sourceItemFacing>3u)return 0;
         mesh=item->rest;facing=p->sourceItemFacing;
         scale=dm1_creature_horizontal_scale(mesh,p->width);
@@ -44,13 +43,15 @@ static inline int dm1_contact_ground_footprint(const Dm1ModernPrimitive *p,
     for(unsigned i=0;i<mesh->vertexCount;i++){
         const DM1ModernCreatureVertex *v=mesh->vertices+i;
         if(v->y>minY+0.18f)continue;
-        minX=fminf(minX,v->x);maxX=fmaxf(maxX,v->x);
-        minZ=fminf(minZ,v->z);maxZ=fmaxf(maxZ,v->z);
+        float x=v->x,z=v->z;
+        if(p->sourceItemMesh&&p->sourceItemGreavesFloor)dm1_greaves_floor_yaw(p,&x,&z);
+        minX=fminf(minX,x);maxX=fmaxf(maxX,x);
+        minZ=fminf(minZ,z);maxZ=fmaxf(maxZ,z);
     }
     if(minX>maxX||minZ>maxZ)return 0;
     static const float fx[4]={0,1,0,-1},fz[4]={-1,0,1,0};
     float x=(minX+maxX)*0.5f*scale,z=(minZ+maxZ)*0.5f*scale;
-    if(p->sourceItemMesh && p->sourceItemMirror)x=-x;
+    if(p->sourceItemMesh && p->sourceItemMirror && !p->sourceItemGreavesFloor)x=-x;
     float rx=fmaxf(0.035f,fminf(0.75f,(maxX-minX)*0.70f*scale));
     float rz=fmaxf(0.035f,fminf(0.75f,(maxZ-minZ)*0.70f*scale));
     ground[0]=p->x+fz[facing]*x+fx[facing]*z;
