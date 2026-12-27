@@ -74,6 +74,15 @@ int csb_v22_gl_renderer_create_scaled(
 int csb_v22_gl_renderer_set_planar_reflection(
     CSB_V22_GLRenderer *renderer, float height, float strength);
 
+/* Optional reflection distortion. Amplitude is a normalized screen-space
+ * displacement bounded to [0, 0.01]; zero keeps the default flat reflection.
+ * Phase is in radians and is supplied by the caller each frame. Ripples
+ * affect only the enabled reflection plane. No clock or GL context needed.
+ * Ripple pixels reject temporal history because their shading moves independently.
+ */
+int csb_v22_gl_renderer_set_planar_ripples(
+    CSB_V22_GLRenderer *renderer, float amplitude, float phase);
+
 int csb_v22_gl_renderer_set_scene_scale(
     CSB_V22_GLRenderer *renderer, float scene_scale);
 

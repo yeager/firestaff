@@ -371,13 +371,31 @@ static int check_planar_reflection(CSB_V22_GLRenderer *renderer,
                 memcmp(full_on+p, full_off+p, 3) != 0) ++reflected_pixels;
         }
     }
+    /* The owner supplies phase. Zero amplitude must preserve the flat
+     * reflection, and a repeated phase must produce identical output. */
+    if (csb_v22_gl_renderer_set_planar_ripples(renderer, NAN, 0.0f) ||
+        csb_v22_gl_renderer_set_planar_ripples(renderer, 0.011f, 0.0f) ||
+        csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, NAN) ||
+        !csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, 1.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(full_on, floor_on, size) != 0 ||
+        !csb_v22_gl_renderer_set_planar_ripples(renderer, 0.008f, 0.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(full_on, floor_on, size) == 0 ||
+        !csb_v22_gl_renderer_set_planar_ripples(renderer, 0.008f, 1.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_off, size, WIDTH*4) ||
+        memcmp(floor_on, floor_off, size) == 0 ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(floor_on, floor_off, size) != 0) goto restore;
     if (!csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f) ||
         !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
         memcmp(full_off, floor_on, size) != 0) goto restore;
-    printf("CSB planar reflection: floor_quads=%d comparable=%zu reflected=%zu restored=exact\n",
+    csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, 0.0f);
+    printf("CSB planar reflection: floor_quads=%d comparable=%zu reflected=%zu ripple=deterministic restored=exact\n",
            floor->vertex_count/6, floor_pixels, reflected_pixels);
     ok = reflected_pixels > 100;
 restore:
+    csb_v22_gl_renderer_set_planar_ripples(renderer, 0.0f, 0.0f);
     csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, (GLuint)binding);

@@ -12222,14 +12222,19 @@ geometry or gameplay changes are introduced.
 
 The pass uses a half-output-resolution HDR color and depth target allocated
 on first enable. It redraws scene geometry and actors while enabled and
-retains the target until renderer destruction. Reflections are flat and
-screen-aligned. Ripple distortion, multiple planes, roughness filtering and
+retains the target until renderer destruction. The default reflection is flat
+and screen-aligned. The optional `csb_v22_gl_renderer_set_planar_ripples`
+accepts a screen-space amplitude from 0 to 0.01 and caller-supplied phase in
+radians. World-space waves distort the reflection lookup, fading at screen
+edges. Ripple pixels reject temporal history because the reflection can move
+independently of the surface. Multiple planes, roughness filtering and
 off-screen geometry are not supported. Dynamic scene scaling does not resize
 the half-output target.
 
 The original FM Towns English and Japanese GL probes passed on AMD and Mesa
 software rendering. The probe uses source-scene floor and wall quads to
 compare reflection off and on, checks restoration of the original output and
-host texture binding, and rejects invalid settings. The test establishes
-visible reflected geometry on a controlled floor, without establishing water
+host texture binding, and rejects invalid settings. It also checks zero
+amplitude against the flat result, changed and repeated phases, and disabled
+reflection with ripples configured. The test establishes visible reflected geometry on a controlled floor, without establishing water
 presentation in live CSB.

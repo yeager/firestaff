@@ -94,7 +94,7 @@ typedef struct CSB_V22_GLState {
     float motion_blur_strength;
     float contact_occlusion_strength;
     float depth_of_field_strength;
-    float planar_height, planar_strength;
+    float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
     float torch_shadow_radius;
     int torch_actor_shadows;
@@ -164,7 +164,8 @@ static const char scene_fragment_source[] =
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
-    "uniform float planar_height,planar_strength; uniform vec2 scene_extent;\n"
+    "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
+    "uniform vec2 scene_extent;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
@@ -376,9 +377,20 @@ static const char scene_fragment_source[] =
     "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7);"
     "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
+    "bool ripple_pixel=false;"
     "if(planar_pass==0 && planar_strength>0.0 &&"
     "abs(world_pos.y-planar_height)<0.002 && n0.y>0.95){"
-    "vec3 reflected=texture(planar_map,gl_FragCoord.xy/scene_extent).rgb;"
+    "vec2 ruv=gl_FragCoord.xy/scene_extent;"
+    "if(planar_ripple_amplitude>0.0){"
+    "vec2 p=world_pos.xz;float t=planar_ripple_phase;"
+    "float a=sin(dot(p,vec2(8.0,3.0))+t);"
+    "float b=sin(dot(p,vec2(-4.0,11.0))-2.0*t);"
+    "float c=sin(dot(p,vec2(15.0,-7.0))+t);"
+    "vec2 wave=vec2(0.65*a+0.35*c,0.65*b+0.35*c)*0.70710678;"
+    "float edge=min(min(ruv.x,1.0-ruv.x),min(ruv.y,1.0-ruv.y));"
+    "ruv+=wave*planar_ripple_amplitude*smoothstep(0.0,0.02,edge);"
+    "ripple_pixel=true;}"
+    "vec3 reflected=texture(planar_map,ruv).rgb;"
     "float fresnel=0.02+0.98*pow(1.0-clamp(dot(n0,v),0.0,1.0),5.0);"
     "radiance=mix(radiance,reflected,planar_strength*fresnel);}"
     "result=vec4(radiance,1.0);"
@@ -386,7 +398,7 @@ static const char scene_fragment_source[] =
     "vec4(world_pos+previous_world_offset,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
     "motion=vec4((ndc.xy+previous_jitter)*0.5+0.5,"
-    "ndc.z*0.5+0.5,old.w>0.0?1.0:0.0);}\n";
+    "ndc.z*0.5+0.5,old.w>0.0&&!ripple_pixel?1.0:0.0);}\n";
 static const char temporal_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result;"
@@ -1062,6 +1074,21 @@ int csb_v22_gl_renderer_set_planar_reflection(
     }
     state->planar_height = height;
     state->planar_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_planar_ripples(
+    CSB_V22_GLRenderer *renderer, float amplitude, float phase)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(amplitude) || !isfinite(phase) ||
+        amplitude < 0.0f || amplitude > 0.01f) return 0;
+    if (state->planar_ripple_amplitude != amplitude) {
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    state->planar_ripple_amplitude = amplitude;
+    state->planar_ripple_phase = fmodf(phase, 6.28318530718f);
     return 1;
 }
 
@@ -2020,6 +2047,10 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "planar_pass"), planar_pass);
     glUniform1f(glGetUniformLocation(state->scene_program, "planar_height"), state->planar_height);
     glUniform1f(glGetUniformLocation(state->scene_program, "planar_strength"), state->planar_strength);
+    glUniform1f(glGetUniformLocation(state->scene_program, "planar_ripple_amplitude"),
+                state->planar_ripple_amplitude);
+    glUniform1f(glGetUniformLocation(state->scene_program, "planar_ripple_phase"),
+                state->planar_ripple_phase);
     glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
 
