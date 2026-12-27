@@ -12058,3 +12058,11 @@ sets and fluxcages remain open.
 The same bounded wall mask now handles one outer D3 fluxcage. F31E/J
 native GL and F31E Mesa probes passed for the source mask over the GL
 wall baseline. Other wall sets and mixed fields remain guarded.
+
+## CSB F31J disk-choice acknowledgement
+
+The utility now holds the inverted OK/Cancel selection for five VBlanks
+before continuing. Both highlighted Tsugaru captures matched all
+256,000 RGB surface pixels, and the original-media raster tests passed.
+The focused M11 sources compiled. The full integrated handoff test was
+not run against a clean build.
