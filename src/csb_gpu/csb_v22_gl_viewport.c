@@ -7,6 +7,8 @@
 #include "csb_v22_wide_creature.h"
 #include "csb_v22_wide_floor_object.h"
 #include "csb_v22_wide_potion.h"
+#include "csb_v22_wide_floor_ornament.h"
+#include "csb_v22_floor_ornament_world.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -60,6 +62,13 @@
 
 #define CSB_V22_VIEWPORT_CREATURE_ASPECTS 396
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
+#define CSB_V22_FLOOR_DECAL_PIXELS (224u * 136u)
+
+/* The shared-output variant is provided by the renderer's wide decal pass. */
+extern unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+    CSB_V22_GLRenderer *, const CSB_V22_WideDrawPacket *,
+    const CSB_V22_GLActorDraw *, int, const CSB_V22_GLFloorDecal *, int,
+    const float [16]);
 
 /* Find installed resources relative to the executable, then the source tree
  * in developer builds. An explicit empty environment override disables
@@ -130,6 +139,14 @@ typedef struct CSB_V22_GLViewportState {
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
     CSB_V22_WideScene *wide_scene;
+    CSB_V22_FloorOrnamentWorld floor_world[CSB_V22_GL_MAX_FLOOR_DECALS];
+    uint8_t *floor_rgba[CSB_V22_GL_MAX_FLOOR_DECALS];
+    int floor_graphic[CSB_V22_GL_MAX_FLOOR_DECALS];
+    int floor_width[CSB_V22_GL_MAX_FLOOR_DECALS];
+    int floor_height[CSB_V22_GL_MAX_FLOOR_DECALS];
+    const uint8_t *floor_graphics;
+    size_t floor_graphics_size;
+    uint8_t floor_palette[16][3];
     float *tripo_templates[16];
     uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
     uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
@@ -335,6 +352,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
             state->material_cache[slot].material);
     free(state->actor_packets);
     free(state->wide_scene);
+    for (slot = 0; slot < CSB_V22_GL_MAX_FLOOR_DECALS; ++slot)
+        free(state->floor_rgba[slot]);
     for (slot = 0; slot < 16; ++slot) free(state->tripo_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT * 8; ++slot)
         free(state->shared_templates[slot]);
@@ -4198,6 +4217,92 @@ static int prepare_scene_actors(
     return count;
 }
 
+static int prepare_wide_floor_decals(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
+    CSB_V22_GLFloorDecal draws[CSB_V22_GL_MAX_FLOOR_DECALS])
+{
+    uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
+    int count = 0;
+    if (state->floor_graphics != graphics ||
+        state->floor_graphics_size != graphics_size ||
+        memcmp(state->floor_palette, palette, sizeof(state->floor_palette))) {
+        memset(state->floor_graphic, 0, sizeof(state->floor_graphic));
+        state->floor_graphics = graphics;
+        state->floor_graphics_size = graphics_size;
+        memcpy(state->floor_palette, palette, sizeof(state->floor_palette));
+    }
+    for (int i = 0; i < scene->cells.count; ++i) {
+        const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        int raw = cell->raw_square, level = runtime->current_level;
+        CSB_V22_WideFloorOrnament ornament;
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        if ((raw >> 5) == 0) {
+            /* Wall ornaments, inscriptions and alcove interactions are
+             * still outside this pass. */
+            if (raw != 0 ||
+                runtime->dungeon_handle->map_random_wall_ornament_count[level] != 0)
+                return -1;
+            continue;
+        }
+        if ((raw >> 5) != 1 || (raw & 7)) return -1;
+        if (cell->depth < 1 || cell->depth > 3) continue;
+        /* The F0172 callback belongs to the boot profile's live runtime.
+         * Never resolve a separately supplied runtime against that pose. */
+        if (runtime != &profile->runtime) {
+            if ((raw & 0x18) || runtime->pc34_party_scents.count) return -1;
+            continue;
+        }
+        if (csb_v1_boot_floor_footprints_visible_pc34(
+                profile, cell->depth, cell->lateral)) return -1;
+        if (!csb_v22_wide_floor_ornament_build(profile, &scene->cells, i,
+                                                &ornament)) return -1;
+        if (!ornament.present) continue;
+        if (count >= CSB_V22_GL_MAX_FLOOR_DECALS || !graphics ||
+            !profile->fmtowns_layout696_bytes) return -1;
+        if (state->floor_graphic[count] != ornament.graphic_index) {
+            /* Decoding may fail after partially overwriting the old pixels.
+             * Never reuse that old key after a failed conversion. */
+            state->floor_graphic[count] = 0;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                    (uint16_t)ornament.graphic_index, indices, sizeof(indices),
+                    &receipt) || !receipt.width || !receipt.height ||
+                receipt.width > 512 || receipt.height > 512 ||
+                receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
+                receipt.pixel_count != (size_t)receipt.width * receipt.height)
+                return -1;
+            if (!state->floor_rgba[count])
+                state->floor_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+            if (!state->floor_rgba[count]) return -1;
+            for (size_t p = 0; p < receipt.pixel_count; ++p) {
+                unsigned index = indices[p];
+                uint8_t *rgba = state->floor_rgba[count] + p * 4u;
+                if (index >= 16) return -1;
+                for (int c = 0; c < 3; ++c) {
+                    if (palette[index][c] > 63) return -1;
+                    rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                }
+                rgba[3] = index == 10 ? 0 : 255;
+            }
+            state->floor_graphic[count] = ornament.graphic_index;
+            state->floor_width[count] = receipt.width;
+            state->floor_height[count] = receipt.height;
+        }
+        int width = state->floor_width[count], height = state->floor_height[count];
+        if (!csb_v22_floor_ornament_world_build(profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, &ornament, cell, width, height,
+                &state->floor_world[count])) return -1;
+        draws[count].world = &state->floor_world[count];
+        draws[count].rgba = state->floor_rgba[count];
+        draws[count].rgba_size = (size_t)width * height * 4u;
+        draws[count].width = width;
+        draws[count].height = height;
+        ++count;
+    }
+    return count;
+}
+
 static int draw_wide_contents_internal(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
@@ -4206,10 +4311,11 @@ static int draw_wide_contents_internal(
 {
     CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
     CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS];
+    CSB_V22_GLFloorDecal decals[CSB_V22_GL_MAX_FLOOR_DECALS];
     const CSB_V22_ViewportMaterialCacheEntry *material;
     const uint8_t *graphics;
     size_t graphics_size;
-    int count, level;
+    int count, decal_count, level;
     static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
     if (!state || !state->healthy || state->shared_output || !profile ||
         !runtime || !runtime->dungeon_handle || !active_palette_rgb6 ||
@@ -4238,22 +4344,9 @@ static int draw_wide_contents_internal(
         if (scene->unresolved_groups ||
             !csb_v22_wide_draw_packet_build(&scene->mesh, material->material->rects,
                 &state->wide_scene->packet)) return 0;
-        /* Until the wide ornament and effect adapters are composited, only
-         * plain walls and corridors can form a complete frame. Bit 4 on a
-         * corridor marks its Thing chain. Low bits on these squares select
-         * source ornaments. Random ornaments need their own source plan. */
-        for (int i = 0; i < scene->cells.count; ++i) {
-            int raw = scene->cells.cells[i].raw_square;
-            if ((raw >> 5) == 0) {
-                if (raw != 0 ||
-                    runtime->dungeon_handle->map_random_wall_ornament_count[level] != 0)
-                    return 0;
-            } else if ((raw >> 5) == 1) {
-                if ((raw & 15) ||
-                    runtime->dungeon_handle->map_random_floor_ornament_count[level] != 0)
-                    return 0;
-            } else return 0;
-        }
+        decal_count = prepare_wide_floor_decals(state, profile, runtime,
+            active_palette_rgb6, graphics, graphics_size, scene, decals);
+        if (decal_count < 0) return 0;
         /* Reject every unsupported Thing, including occluded candidates.
          * The geometry-only occlusion proof does not cover effects. */
         for (int i = 0; i < scene->things.count; ++i)
@@ -4273,13 +4366,14 @@ static int draw_wide_contents_internal(
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
         if (texture) {
-            unsigned int result = csb_v22_gl_renderer_draw_wide_shared(
-                &state->renderer, &scene->packet, draws, count, view_projection);
+            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
+                &state->renderer, &scene->packet, draws, count, decals,
+                decal_count, view_projection);
             if (!result) return 0;
             *texture = result;
-        } else if (!csb_v22_gl_renderer_draw_wide_with_actors(&state->renderer,
-                &scene->packet, draws, count, view_projection, output_rgba,
-                output_size, output_stride)) return 0;
+        } else if (!csb_v22_gl_renderer_draw_wide_with_floor_decals(&state->renderer,
+                &scene->packet, draws, count, decals, decal_count, view_projection,
+                output_rgba, output_size, output_stride)) return 0;
         *out_quads = scene->packet.vertex_count / 6;
     }
     return 1;

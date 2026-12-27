@@ -13326,3 +13326,16 @@ the 16:9 scene 120. Shared submission medians were 0.12–0.27 ms.
 This small, fixed-order, synchronous probe excludes SDL composition and
 gameplay. It does not establish a sustained frame rate or discrete GPU
 performance. The 4K completion times leave further optimization open.
+
+## CSB wide floor ornaments in the GPU viewport
+
+The standalone wide viewport now resolves source floor ornaments and submits
+their projected decals with world depth. The original boot ordinal and
+footprint queries were moved intact into a separately linked source file.
+Controlled F31E/J tests each observed 332 changed pixels and byte-identical
+CPU and shared-texture output. Local floor selection, original layout,
+wide SDL composition and boot inventory tests also passed.
+
+The pass rejects unsupported decorations and separately supplied runtimes.
+Footprints, wall ornaments and other unsupported cells still require their
+own admission paths. The live game presenter remains unchanged.
