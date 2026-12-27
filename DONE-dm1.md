@@ -78,6 +78,13 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 side resolution
+
+[Side rendering](docs/dm1/DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)
+now covers 1080, 1440 and 2160 drawable lines on OpenGL. Offscreen SDL
+tests on PC34 map 0 checked all three sizes and the 3840×2160 center-only
+control, input bounds, unsupported terrain and forced GPU failures.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)

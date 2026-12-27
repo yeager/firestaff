@@ -133,8 +133,9 @@ projects from the central viewport's optical center, which sits left of the
 HUD. The presenter tries OpenGL and can render the same side scene on
 the CPU. A [walking Mummy](DM1_MODERN_ULTRAWIDE.md#a-single-mummy-in-the-side-bands)
 or [one or two Vexirks](DM1_MODERN_ULTRAWIDE.md#two-vexirks-in-one-side-band)
-can appear independently of the central viewport. The cached image ranges from 712×200 to 2848×800. SDL fits its
-outer bands to the drawable. The middle of this image never replaces
+can appear independently of the central viewport. The [side image](DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)
+can reach 7832×2200 on OpenGL. The CPU path stays within 2848×800.
+SDL fits the outer bands to the drawable. The middle of this image never replaces
 the central canvas or receives pointer input.
 
 ## Central GPU resolution
@@ -153,6 +154,12 @@ detail at higher scales.
 | 1600×900 | 1344×816 | 1920×1200 | 1440×900 |
 | 3840×2160 | 2688×1632 | 3840×2400 | 3456×2160 |
 | 3840×1080 at 32:9 | 1344×816 | 1920×1200 | 1728×1080 |
+| 5120×1440 at 32:9 | 1792×1088 | 2560×1600 | 2304×1440 |
+| 7680×2160 at 32:9 | 2688×1632 | 3840×2400 | 3456×2160 |
+
+The command line and runtime window sizing accept widths up to 8192
+pixels. This accommodates a 7680×2160 desktop without changing the
+central canvas or pointer mapping.
 
 The original-media host regression checks every HUD pixel, the fitted
 rectangle, the GL target dimensions and a pointer and touch round trip.

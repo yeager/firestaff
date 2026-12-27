@@ -30,7 +30,7 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
 
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
-       LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
+       LATERAL_VIEW_CENTER=308 };
 
 /* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
  * centred creature. No source sprite exists beyond the PC34 viewport.
@@ -230,10 +230,9 @@ int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
 {
-    if(height<=LATERAL_H)return 1;
-    if(height<=LATERAL_H*2)return 2;
-    if(height<=LATERAL_H*3)return 3;
-    return LATERAL_MAX_SCALE;
+    for(int scale=1;scale<DM1_LATERAL_GPU_MAX_SCALE;scale++)
+        if(height<=LATERAL_H*scale)return scale;
+    return DM1_LATERAL_GPU_MAX_SCALE;
 }
 
 static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
@@ -243,8 +242,11 @@ static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
     return hash;
 }
 
-int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
-    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+/* A negative result means the source view itself is unsupported. Never
+ * hide a rejected side ray by sampling it again at lower resolution. */
+static int lateral_queue_at(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure,
+    int scale,int gpuRequested)
 {
     static Dm1ModernScene workspace;
     static float *storage;
@@ -254,14 +256,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     static uint64_t cached;
     static int valid;
     Dm1ModernCamera side;
-    int ww,wh,dw,dh;
-    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
-       view->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       strcmp(view->sourceId,"dm1")||
-       !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
-    int scale=M11_Dm1ModernLateralScaleForHeight(dh);
     Dm1ModernPrimitive mesh[2]={0};
-    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return 0;
+    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return -1;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
     size_t pixels=(size_t)width*(size_t)height;
     if(pixels>rgbaPixels){
@@ -300,8 +296,6 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
         hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
     }
-    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
-        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
     hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
     if(!valid||hash!=cached){
         side=*camera;
@@ -314,14 +308,15 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         valid=0;
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
-            LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
+            LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return -1;
         for(int i=0;i<meshCount;i++)
-            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return 0;
+            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return -1;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
         int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
         if(!gpu){
+            if(scale>DM1_LATERAL_CPU_MAX_SCALE)goto smaller;
             if(pixels>storagePixels){
                 float *next=(float *)malloc(pixels*9u*sizeof(float));
                 uint16_t *nextIds=(uint16_t *)malloc(pixels*sizeof(*ids));
@@ -343,8 +338,38 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         }
         cached=hash;valid=1;
     }
-    return M11_Render_QueueDm1LateralRGBA(rgba,width,height,
-                                         LATERAL_CENTER_X*scale,320*scale,hash);
+    if(M11_Render_QueueDm1LateralRGBA(rgba,width,height,
+                                    LATERAL_CENTER_X*scale,320*scale,hash))return 1;
+smaller:
+    if(scale>DM1_LATERAL_CPU_MAX_SCALE){
+        free(rgba);rgba=NULL;rgbaPixels=0;valid=0;
+    }
+    return 0;
+}
+
+int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+{
+    static int requestedScale,workingScale;
+    int ww,wh,dw,dh;
+    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       strcmp(view->sourceId,"dm1")||
+       !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
+    int scale=M11_Dm1ModernLateralScaleForHeight(dh);
+    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    gpuRequested=gpuRequested && dm1_modern_backend_can_render_lateral();
+    if(!gpuRequested && scale>DM1_LATERAL_CPU_MAX_SCALE)
+        scale=DM1_LATERAL_CPU_MAX_SCALE;
+    /* Remember the reduced target across camera changes. Reconsider
+     * only when resizing or switching between CPU and GPU targets. */
+    if(requestedScale!=scale)requestedScale=workingScale=scale;
+    for(;;){
+        int result=lateral_queue_at(view,scene,camera,exposure,workingScale,gpuRequested);
+        if(result || workingScale<=DM1_LATERAL_CPU_MAX_SCALE)return result>0;
+        workingScale=workingScale>8?8:workingScale>6?6:DM1_LATERAL_CPU_MAX_SCALE;
+    }
 }
 
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height)

@@ -130,6 +130,9 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Modern DM1 can render sharper side views on 32:9 displays through
+  7680×2160. It uses smaller images when GPU resources are limited.
+
 - In Modern DM1, diagonal walls meet the floor and ceiling more
   smoothly at higher resolutions.
 

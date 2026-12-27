@@ -24,6 +24,7 @@
 
 static Dm1ModernGlAdapter adapter,lateralAdapter;
 static int lateralCalls,lateralSuccess,lateralFail;
+static unsigned lateralAttempts;
 static int lateralExpected,lateralVerified;
 static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
 static int sidePair,sideHidden,sideClipped;
@@ -77,6 +78,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     uint8_t *rgba,float exposure)
 {
     ++lateralCalls;
+    lateralAttempts=(lateralAttempts<<4)|(unsigned)(width/712);
     if(scene->sourceSurfaceOwner || scene->primitiveCount!=(sidePair?2:lateralExpected!=0) ||
        !scene->worldBoundaryWalls)
         return 0;
@@ -85,7 +87,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         float ratio=p->width/p->height;
         if(ratio<1.666f || ratio>1.667f)return 0;
     }
-    if(lateralFail)return 0;
+    if(lateralFail==1 || (lateralFail>1 && height>200*lateralFail))return 0;
     int ok=dm1_modern_gl_adapter_lateral(user,scene,camera,revision,width,height,
                                          rgba,exposure);
     lateralSuccess+=ok!=0;
@@ -161,6 +163,72 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     }
     return ok;
 }
+/* The side texture must not change the active 320:200 rectangle or
+ * accept input outside it. Run the large allocations only on request. */
+static int lateral_display_check(M11_GameViewState *view,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint8_t *rgba,unsigned char *tile)
+{
+    static const int sizes[][3]={
+        {3840,2160,0},{3840,1080,6},{5120,1440,8},{7680,2160,11}
+    };
+    for(unsigned n=0;n<sizeof(sizes)/sizeof(sizes[0]);n++){
+        int w=sizes[n][0],h=sizes[n][1],scale=sizes[n][2];
+        int x,y,rw,rh,fx,fy,calls=lateralCalls,success=lateralSuccess;
+        if(M11_Render_Init(w,h,M11_SCALE_FIT)!=M11_RENDER_OK ||
+           M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK)return 0;
+        M11_Render_SetDm1ModernCanvasFit(1);
+        lateralAttempts=0;
+        if(M11_Dm1ModernQueueLateral(view,scene,camera,1.0f)!=(scale!=0) ||
+           lateralAttempts!=(unsigned)scale || lateralSuccess!=success+(scale!=0) ||
+           M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK ||
+           M11_Render_GetPresentRect(&x,&y,&rw,&rh)!=M11_RENDER_OK ||
+           rw*5!=rh*8 || 2*x+rw!=w || y!=0 || rh!=h ||
+           !M11_Render_MapWindowToFramebuffer(w/2,h/2,&fx,&fy) || fx!=640 || fy!=400 ||
+           M11_Render_MapWindowToFramebuffer(x-1,h/2,&fx,&fy) ||
+           M11_Render_MapWindowToFramebuffer(x+rw,h/2,&fx,&fy))return 0;
+        if(scale){
+            if(!M11_Dm1ModernQueueLateral(view,scene,camera,1.0f) ||
+               lateralCalls!=calls+1)return 0;
+            /* An unsupported square must invalidate even an exact cache hit. */
+            unsigned char saved=*tile;
+            *tile=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_PIT<<5));
+            int rejected=!M11_Dm1ModernQueueLateral(view,scene,camera,1.0f);
+            *tile=saved;
+            if(!rejected || lateralCalls!=calls+1)return 0;
+        }
+        printf("PC34 display %dx%d lateral scale %d center %d,%d %dx%d\n",
+               w,h,scale,x,y,rw,rh);
+        if(scale==8){
+            /* Simulate a 6x GPU ceiling. Retry the lower GPU target once
+             * and reuse it across both stationary and changed frames. */
+            lateralFail=6;lateralAttempts=0;
+            int ok=M11_Dm1ModernQueueLateral(view,scene,camera,1.1f) &&
+                   lateralAttempts==0x86u &&
+                   M11_Dm1ModernQueueLateral(view,scene,camera,1.1f) &&
+                   lateralAttempts==0x86u &&
+                   M11_Dm1ModernQueueLateral(view,scene,camera,1.2f) &&
+                   lateralAttempts==0x866u && lateralSuccess==success+3;
+            lateralFail=0;
+            if(!ok)return 0;
+        }
+        if(scale==11){
+            /* Fail every GPU target. Only 4x may allocate CPU buffers.
+             * A new exposure must not retry the rejected larger targets. */
+            lateralFail=1;lateralAttempts=0;
+            int ok=M11_Dm1ModernQueueLateral(view,scene,camera,1.1f) &&
+                   lateralAttempts==0xb864u &&
+                   M11_Dm1ModernQueueLateral(view,scene,camera,1.2f) &&
+                   lateralAttempts==0xb8644u &&
+                   M11_Render_PresentRGBA(rgba,1280,800)==M11_RENDER_OK;
+            lateralFail=0;
+            if(!ok)return 0;
+        }
+        dm1_modern_gl_adapter_destroy(&lateralAdapter);
+        M11_Render_Shutdown();
+    }
+    return 1;
+}
+
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
@@ -4771,8 +4839,13 @@ int main(void)
        M11_Dm1ModernLateralScaleForHeight(200)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(201)!=2 ||
        M11_Dm1ModernLateralScaleForHeight(450)!=3 ||
-       M11_Dm1ModernLateralScaleForHeight(1080)!=4 ||
-       M11_Dm1ModernLateralScaleForHeight(2160)!=4 ||
+       M11_Dm1ModernLateralScaleForHeight(800)!=4 ||
+       M11_Dm1ModernLateralScaleForHeight(801)!=5 ||
+       M11_Dm1ModernLateralScaleForHeight(1000)!=5 ||
+       M11_Dm1ModernLateralScaleForHeight(1080)!=6 ||
+       M11_Dm1ModernLateralScaleForHeight(1440)!=8 ||
+       M11_Dm1ModernLateralScaleForHeight(2160)!=11 ||
+       M11_Dm1ModernLateralScaleForHeight(4320)!=11 ||
        M11_Dm1ModernProgressiveScaleForSize(1280,800)!=4 ||
        M11_Dm1ModernProgressiveScaleForSize(1920,1080)!=6 ||
        M11_Dm1ModernProgressiveScaleForSize(3456,2160)!=12)return 1;
@@ -4830,6 +4903,16 @@ int main(void)
             }
             if(!dm1_modern_scene_set_cell(&scene,x,z,solid,0))goto done;
         }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(lateralTest && getenv("FIRESTAFF_PROGRESSIVE_TEST_4K")){
+            M11_Render_Shutdown();
+            if(!lateral_display_check(&view,&scene,&camera,rgba,tile))goto done;
+            lateralCalls=lateralSuccess=0;
+            if(M11_Render_Init(1600,450,M11_SCALE_FIT)!=M11_RENDER_OK ||
+               M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK)goto done;
+            M11_Render_SetDm1ModernCanvasFit(1);
+        }
+#endif
         if(!M11_Dm1ModernQueueLateral(&view,&scene,&camera,1.0f) ||
            M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)goto done;
         /* An unchanged frame reuses the bounded side image. */

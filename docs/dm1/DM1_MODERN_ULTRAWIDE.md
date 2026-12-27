@@ -8,20 +8,34 @@ Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things,
 visible projectiles, doors and special terrain retain the fitted central
 canvas.
 
-The lateral image uses an integer scale chosen from the drawable height,
-bounded to 4×. Its maximum size is 2848 × 800. The independent OpenGL adapter
-renders and presents the bands when the Modern GPU backend is available.
-It does not share the central viewport's temporal history. The CPU reference
-renders the same world-only scene if the GPU is unavailable or fails. The
-CPU scratch allocation is bounded to approximately 83 MiB, plus an RGBA
-image of approximately 9 MiB. GPU driver allocations are additional.
+## Side resolution and fallbacks
+
+The independent OpenGL adapter requests the smallest integer multiple of
+712 × 200 that covers the drawable height, up to 11×. It does not share
+the central viewport's temporal history. The middle of this side texture
+is never displayed.
+
+| Drawable | Center rectangle | Side target | Scale |
+| --- | --- | --- | --- |
+| 3840 × 2160 | 3456 × 2160 | none | — |
+| 3840 × 1080 | 1728 × 1080 | 4272 × 1200 | 6× |
+| 5120 × 1440 | 2304 × 1440 | 5696 × 1600 | 8× |
+| 7680 × 2160 | 3456 × 2160 | 7832 × 2200 | 11× |
+
+If allocation, rendering or SDL upload fails, the presenter tries the
+lower targets in descending order at 8×, 6× and 4×. It remembers the
+reduced limit across camera changes until the requested scale changes.
+A source visibility rejection stops the pass immediately. Each attempt
+checks the actual sampled rays. CPU fallback stays at 4× or below, with
+at most 83 MiB of scratch space plus about 9 MiB for color. The six GL
+targets at 11× require approximately 493 MiB in total before driver
+overhead. Each full RGBA image at that scale occupies about 66 MiB.
+The SDL texture, transfer buffer and host copy are additional.
 
 The image and its SDL upload are reused while the scene, camera, exposure
 and scale remain unchanged. The source visibility gate is still checked
-against the current map on every submission. The 4× cap limits memory and
-work on large displays. At 2160 drawable lines the bands are still scaled
-up for presentation. CPU fallback can be expensive during camera movement.
-The bands do not contain source sprites, doors or interactive objects.
+against the current map on every submission. The bands contain no
+interactive objects.
 
 ## Maximum canvas verification
 
@@ -30,7 +44,10 @@ With the PC 3.4 archive and an OpenGL-capable test build, set
 `FIRESTAFF_PROGRESSIVE_TEST_4K=1` when running the Modern progressive
 original-media test. The additional case exercises the 2688 × 1632 viewport
 and 3840 × 2400 canvas used before fitting to a 4K drawable. It verifies GPU
-presentation and source admission. It does not measure sustained frame rate
+presentation and source admission. The map 0 (0,5,S) control also checks
+the four fitted rectangles above, rejects clicks just outside the center,
+and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
+It does not measure sustained frame rate
 or the final physical display scaling.
 
 ## A single Mummy in the side bands

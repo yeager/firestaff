@@ -383,6 +383,9 @@ static inline int dm1_modern_flask_rect(const Dm1ModernScene *s,
     return 1;
 }
 
+/* The central source pass has separate scale and ownership limits. */
+enum { DM1_LATERAL_CPU_MAX_SCALE=4, DM1_LATERAL_GPU_MAX_SCALE=11 };
+
 /* A reviewed side Thing has no central sprite or mask. Keep
  * the exception to the PC34 viewport rule on the lateral target. */
 static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
@@ -390,7 +393,8 @@ static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
 {
     if(!scene->worldBoundaryWalls || scene->sourceSurfaceOwner ||
        scene->primitiveCount<1 || scene->primitiveCount>2 ||
-       height<200 || height>800 || height%200 || width!=712*(height/200))return 0;
+       height<200 || height>200*DM1_LATERAL_GPU_MAX_SCALE ||
+       height%200 || width!=712*(height/200))return 0;
     if(scene->primitiveCount==2){
         /* Only the two Vexirks in the NE and NW quarters of one
          * square may share this maskless target. */
