@@ -1,0 +1,55 @@
+# PC34 G522, armour 1, 2 and 17. Turn the hem toward the near edge.
+# Bob Y recedes from the camera, Z measures height above the floor.
+def bell(t) = exp(-t*t)
+def pucker(x,t) = (0.76 + 0.05*cos(t*13+0.33*x) + 0.115*sin(5.3*t-0.18*x) + 0.05*cos(0.55*x+4*t)
+    -0.18*bell((t+0.28+0.036*x)/0.12) + 0.11*bell((t-0.49+0.15*sin(0.47*x))/0.17))
+def skin(x,y,w,h,t) = (x,y+w*t,0.76+h*sqrt(max(0,1-t*t))*pucker(x,t))
+def section(x,y,w,h) = ([skin(x,y,w,h,t) for t in linspace(-1,1,23)]
+    +[(x,y+w*t,z) for (t,z) in [(0.986,0.32),(0.92,0.09),(0.64,0),(0,0),(-0.64,0),(-0.92,0.09),(-0.986,0.32)]])
+# The bottom leg tapers to the left. A turned waistband and dark inset
+# carry the opening across the right tip of the source silhouette.
+_profile = [(-31.9,2.33,1.25,0.47),(-30.8,3.21,2.45,1.22),(-27,2.52,3.78,3.01),
+    (-23,2.69,5.81,4.87),(-19,2.29,6.84,5.6),(-14,3.19,7.65,6.46),(-9,2.93,7.04,7.31),
+    (-4,2.12,8.17,6.68),(0,1.97,9.03,6.33),(6,2.77,9.83,6.89),(11,2.53,10.06,7.29),
+    (16,2.36,9.71,7.52),(20,2.72,8.82,6.69),(24,1.83,6.66,3.77),
+    (27,1.33,5.78,2.65),(30,1.97,3.72,1.76),(31.65,1.87,1.48,0.81)]
+_base = spline([(x,y,w) for (x,y,w,h) in _profile],n=3)
+_rise = spline([(x,y,h) for (x,y,w,h) in _profile],n=3)
+_leg = loft([section(a[0],a[1],a[2],b[2]) for (a,b) in zip(_base,_rise)])
+def turned(x,y,h,w,r) = [(x+w*cos(t),y+0.43*w*cos(t),h+r*sin(t)) for t in [i*pi/12 for i in range(24)]]
+_waist = loft([turned(x,y,h,w,r) for (x,y,h,w,r) in [
+    (19.8,4.5,3.26,4.45,1.46),(21.2,1.7,3.66,6.2,1.47),
+    (22.5,-1.3,3.75,7.6,1.32),(23.1,-3.3,3.44,7.24,1.0),
+    (23.3,-4.5,3.36,6.5,0.87),(23.48,-4.94,3.16,6.12,0.69)]])
+# Soft creasing on the central fold opens out again at the turned lip.
+def pleat(t,y) = (0.057*sin(7*t+0.46*y) + 0.051*sin(12*t-0.37*y)
+    -0.15*bell((t-1.4-0.036*y)/0.31) + 0.06*cos(3*y+t))
+def rim(x,y,h,w,r,t) = (x+w*cos(t),y-0.18*w*cos(t),h+r*sin(t)
+    *(1-0.13*cos(3*t)+min(1,r-0.1)*pleat(t,y))+0.19*sin(4*t)+0.04*cos(5*t))
+def ankle(x,y,h,w,r) = [rim(x,y,h,w,r,t) for t in [i*pi/10 for i in range(20)]]
+_cuff = loft([ankle(x,y,h,w,r) for (x,y,h,w,r) in [
+    (-10,6.5,4.6,3.2,1.65),(-9,3.8,5.2,4.3,1.89),(-7,1.8,5.26,4.5,1.76),
+    (-4.2,-2.35,5.2,4.4,1.65),(-1.5,-6.1,4.0,4.35,1.65),
+    (-0.5,-7.95,3.69,5.03,1.81),(0.92,-9.63,3.15,5.38,1.87),(2.31,-12.1,2.21,5.42,1.64),
+    (3.32,-14.8,1.46,5.48,1.13),(3.49,-16.45,1.35,5.15,0.96),
+    (3.55,-16.71,1.26,4.62,0.63),(3.59,-16.12,1.24,3.72,0.37),
+    (3.55,-15.61,1.29,3.1,0.19)]])
+hide = join(_leg,_waist,_cuff) | mat("hide",color="#924f14",roughness=0.75)
+# Recess the leather under the lip. The narrow grey return and the
+# small grey mark at the front are interpreted as lining and a clasp.
+_shadow = loft([turned(x,y,h,w,r) for (x,y,h,w,r) in [
+    (23.26,-3.86,2.71,5.84,0.78),(23.37,-5.24,2.29,5.7,0.82),
+    (23.62,-5.82,2.2,5.51,0.7)]])
+def hem(i,t) = skin(_base[i][0],_base[i][1],_base[i][2],_rise[i][2],t)
+_seam = tube([hem(i,-0.63+0.07*sin(i*0.52)) for i in range(3,22)],0.29,segs=7)
+_trim = tube(spline([(-0.44,-13.82,2.31),(3,-13.65,2.71),(5.42,-12.75,3.07),
+    (6.6,-12,1.73),(6.7,-11.2,1.2)],n=3),0.49,segs=8)
+fold = join(_shadow,_seam) | mat("fold",color="#432416",roughness=0.82)
+_lining = tube(spline([(17.9,-6.47,1.56),(20.8,-7.43,2.35),(24.4,-6.84,2.17),
+    (27,-5.24,1.87),(29.2,-2.22,1.23)],n=4),0.64,segs=9)
+_loop = tube([rim(-3.39,-3.48,4.84,4.38,1.65,t) for t in linspace(0.13,3.02,16)],0.43,segs=8)
+_rim = tube([rim(-8.4,3.2,5.22,4.36,1.85,t) for t in linspace(0.77,2.98,14)],0.42,segs=8)
+def stitch(i) = tube([hem(i,-0.56+0.07*sin(i*0.52)),
+    hem(i+1,-0.56+0.07*sin((i+1)*0.52))],0.24,segs=6)
+binding = join(_lining,_loop,_rim,_trim,[stitch(4+2*i) for i in range(8)])
+    | mat("binding",color="#736c64",roughness=0.56)

@@ -1,3 +1,4 @@
+#include "dm1_modern_source_edges.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_item_mesh.h"
@@ -3953,6 +3954,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        /* G592 keeps the raised hand on the same side as G590.
+                         * G591 puts the high elbow in front of the brow. */
+                        if (draw->creatureType == 2)
+                            primitive.sourceOituProfileMirror = (uint8_t)(((meshFacing+4-facing)&3)<2);
                         /* G632 mirrors the whole coil, including the offset jaw. */
                         if (draw->creatureType == 15 && ((meshFacing ^ facing) & 1))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
@@ -3977,7 +3982,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             }
                         }
                         if (vexirkPair) m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
-                        if ((single || vexirkPair) && draw->creatureType == 14) {
+                        if (draw->creatureType == 3) {
+                            /* F0115:5330-5350 selects G594/G595 without a side or back. */
+                            primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
+                            primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
+                                draw->depthIndex, draw->graphicsId);
+                        } else if ((single || vexirkPair) && draw->creatureType == 14) {
                             if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);
                         }
@@ -4905,6 +4915,9 @@ ownership_verified:
         (!dm1_modern_postprocess(&frame, scratch, &fx) ||
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
         return 0;
+    if (!gpuPresented && frame.materialId && dm1_modern_source_stone_active(&scene))
+        dm1_modern_resolve_source_edges(scene.sourceSurfaceOwner, frame.materialId,
+                                        viewport, W, H);
     if (scene.sourceWallBevel)
         M11_GameView_ResolveDm1ModernWallFittingEdges(view, sourceStaticOwnership,
             frame.materialId, viewport, S);

@@ -933,9 +933,9 @@ the entrance and uses native movement, pointer and idle commands.
 
 | Tick | Mummy | F0115 creature pixels | G516 / G526 / G527 / G500 | G358 | Chani HP |
 | --- | --- | ---: | --- | ---: | ---: |
-| 417 | G823 rear at (6,3) | 747 | 10 / 10 / 26 / 42 | 13 | 47 |
-| 427 | G613 front at (6,2) | 1880 | 10 / 10 / 26 / 38 | 5 | 47 |
-| 447 | G613 attack at (6,2) | 1880 | 10 / 10 / 26 / 38 | 5 | 31 |
+| 417 | G823 rear at (6,3) | 747 | 6 / 10 / 26 / 42 | 13 | 47 |
+| 427 | G613 front at (6,2) | 1880 | 4 / 10 / 26 / 39 | 5 | 47 |
+| 447 | G613 attack at (6,2) | 1880 | 4 / 10 / 26 / 39 | 5 | 31 |
 
 The D3C wall at (6,4) contains two sensors and a Falchion, Thing
 `0x144c`. ReDMCSB DEFS.H line 1405 identifies weapon type 9.
@@ -947,6 +947,12 @@ F0107 receipt, alcove classification and weapon record before allowing
 the Mummy mesh. It leaves the separate item mesh guard unchanged.
 
 F0115 line 4929 selects C2500 for the four floor objects at (6,3).
+Line 4837 starts G516 and G526 in separate piles. G527 and G500
+advance their corresponding counters. The test replays the projected
+opacity of all four draws and the final creature coverage at each
+pixel. In the default cellar light, the rear pose has 135 warm cloth
+samples on CPU and 136 on OpenGL. The two front views each exceed
+1,000 warm samples.
 The presenter verifies each surviving item writer against its own
 projected opacity and colour. Every source pixel must belong to
 exactly one room surface, creature, item or wall ornament. The test

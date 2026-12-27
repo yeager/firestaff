@@ -58,6 +58,108 @@ All four pieces meet the steel and stay above its support plane. If
 either steel matrix changes, check the attachments and both centroids
 again. Only the DM1 floor import adds this leather to the shared plate.
 
+## PC34 G554 floor sandals
+
+DUNGEON.C G0237 line 153 assigns armour subtype 3 and icon 112 to
+the sandals. The 44 × 16 bitmap shows the toes pointing apart with
+ties between the heels. The DM1 floor model uses the three straps
+and heel loop of the shared CSB design. It adds rounded footbeds,
+raised toes, separate soles and loose ties. The arch heights, lacing
+and 18 degree display angle are inferred. Inventory keeps the shared
+pair at its original 55 degree angle.
+
+```sh
+python3 -B tools/bob/export_dm1_floor_sandals.py \
+    --work-dir .codex-scratch/floor-sandals \
+    --output src/engine/dm1_modern_floor_sandals_mesh.inc
+```
+
+## PC34 G522 Leather Pants
+
+DUNGEON.C G0237 lines 151–152 and 167 map the Cloak of Night,
+Barbarian Hide and Leather Pants to icons 81, 82 and 88. In a
+controlled Hall view, all three garments produced byte-identical
+64 × 16 G522 floor images. The shared CSB jerkin remains the model
+for subtype 16. The plain Cape (subtype 0) has no verified drop.
+
+The DM1 model lifts the left edge, gathers the central fold and
+exposes the lining inside the opening at the right. The grey marks
+suggest stitching and a clasp. Fold depths and the roughness of
+the leather are inferred.
+
+```sh
+python3 -B tools/bob/export_dm1_leather_pants.py \
+    --work-dir .codex-scratch/leather-pants \
+    --output src/engine/dm1_modern_leather_pants_mesh.inc
+```
+
+## PC34 G568 blue garments
+
+DUNGEON.C G0237 lines 159, 162 and 169–170 map four separate icons
+to aspect 69. The 61 × 18 floor image has a raised fold at the
+right and a roll with a dark opening near the front. The CSB woven
+robe uses a different outline and the pale G523 aspect. The DM1
+model adapts the G523 skirt loft to this wider roll and the cyan
+bands on both sides. The three grey fastenings, fold heights and
+underside are interpretations of the PC34 image.
+
+```sh
+python3 -B tools/bob/export_dm1_blue_garment.py \
+    --work-dir .codex-scratch/blue-garment \
+    --output src/engine/dm1_modern_blue_garment_mesh.inc
+```
+
+All ten components are watertight. Each fastening touches the folded
+cloth or its binding. The blue cloth and cyan binding share a diagonal
+weave. The fastenings use a separate finish without weave relief.
+
+## PC34 G523 robe skirts
+
+DUNGEON.C G0237 lines 156, 158, 161 and 171–172 identify the Robe
+and Fine Robe skirts, Tabard, Ghi and Ghi Trousers. Their inventory
+icons are 83, 84, 85, 74 and 90. Only the Ghi occupies the torso
+among these five garments. The floor images for IAIDO’s two garments
+and the Tabards of SYRA and WU TSE matched ELIJA’s skirt byte for
+byte in a controlled Hall view. All five use this DM1 floor model.
+The sleeved CSB robe still represents the Robe and Fine Robe bodies.
+
+This adaptation of the Silk Shirt profile raises the left fold,
+narrows the right tip and turns the central hem toward the viewer
+to follow the pale 64 × 16 silhouette. The depth of the folds and
+the weave direction are inferred. All three cyan bindings meet the
+cloth.
+
+```sh
+python3 -B tools/bob/export_dm1_robe_skirt.py \
+    --work-dir .codex-scratch/robe-skirt \
+    --output src/engine/dm1_modern_robe_skirt_mesh.inc
+```
+
+The two materials use the existing woven surface shader. The
+30-degree rotation gives the weave a diagonal grain across the folds.
+The projected hem reaches the last row of G523 on both sides of D0C.
+
+## PC34 G523 Silk Shirt
+
+The PC34 torso row at DUNGEON.C G0237 line 160 identifies armour
+subtype 10 and icon 70. Its folded 64 × 16 image is also used for two
+robe bodies. The shirt has a separate Bob import so its pale silk and
+cyan trim can respond to light independently of the shared CSB robe.
+The open sleeve, cuff, seams and fold depths interpret the keyed
+floor image. Icon 70 shows an upright garment and remains indexed.
+
+```sh
+python3 -B tools/bob/export_dm1_silk_shirt.py \
+    --work-dir .codex-scratch/silk-shirt \
+    --output src/engine/dm1_modern_silk_shirt_mesh.inc
+```
+
+The silk weave uses one quarter of the robe relief. CPU and GL share
+the same two-sided diffuse response for direct and point lights.
+The front and back cosine weights and a grazing term integrate to
+the same diffuse energy as Lambert under uniform illumination.
+These weights are inferred. Neither material emits light.
+
 ## PC34 G506 elven clothing
 
 The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.

@@ -43,12 +43,47 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- Modern DM1 keeps the floor beneath nearby source-projected creatures sharper during cinematic focus.
+
+- Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
+
+- In Modern DM1, the Giggler now turns in time with the original
+  images and keeps its raised hand on the correct side. It crouches
+  lower and kicks its trailing foot back as it runs.
+
+- The Wizard Eye in Modern DM1 now shows its iris from every direction.
+  Its ten eye stalks curl around a wider globe and the pupil opens
+  when the original attack image appears.
+
+- In Modern DM1, Giant Scorpions face the original direction in profile
+  and keep both hooked pincers visible during a strike.
+
 - In Modern DM1, Magenta Worms now face the same way as the original
   side views, with the teeth visible from either side.
 
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- In Modern DM1, diagonal walls meet the floor and ceiling more
+  smoothly at higher resolutions.
+
+- Nearby stone walls and floors in Modern DM1 show more grain while
+  retaining the original cracks and dark passages.
+- In PC DM1, mirrors and grates on nearby side walls now show the
+  original angled artwork.
+- In PC DM1, items dropped on opposite sides of a square now land
+  independently. Their pickup areas follow the corrected positions.
+- Dropped sandals in Modern DM1 now point apart, with brown leather
+  straps and loose ties between the heels. They remain visible in 3D
+  as you pass them on either side in the Hall of Champions.
+- In Modern DM1, the Kirtle, Gunna, Blue Pants and Tunic now show
+  blue folds and cyan edging when dropped on the dungeon floor.
+- In Modern DM1, the Tabard, Ghi, Ghi Trousers and lower halves of
+  both robes now show folded cloth with a cyan border when dropped.
+- Dropped Leather Pants, Barbarian Hide and Cloak of Night now
+  show gathered folds, stitching and grey lining in Modern DM1.
+- In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan
+  trim that catch the dungeon light.
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
 - Modern DM1 Skeletons now have distinct, connected ribs that remain
@@ -84,7 +119,9 @@
 - Ordinary thrown objects in the centre corridor now start at full size
   and shrink with each half-step, matching the DOS silk shirt throw.
   Stepping left keeps the shirt at the correct size and position as it
-  enters from the right edge.
+  enters from the right edge. Modern shows the folded Silk Shirt in
+  3D in the centre and at the right edge. A nearer wall still hides
+  the correct part of the shirt.
 - Floor objects two or three squares straight ahead use the DOS pile
   positions. A shirt landing on corridor text in the Hall of Champions
   stays visible in both Original and Modern.

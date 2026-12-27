@@ -12,14 +12,32 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G614, G624, G632, G636, G654 and G658 look right before mirroring.
+ /* G585, G614, G624, G632, G636, G654 and G658 look right before mirroring.
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
+  /* The selected Giggler image can lag ACTIVE during a turn. */
+  static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
+  for(int pose=0;pose<3;pose++)for(int depth=0;depth<3;depth++){
+   int id=giggler[pose][depth];
+   CHECK(dm1_modern_creature_draw_facing(2,dir,camera,depth,id,0)==((camera+2-pose)&3));
+   CHECK(dm1_modern_creature_draw_facing(2,dir,camera,depth,id,1)==(pose==1?((camera+3)&3):-1));
+   CHECK(dm1_modern_creature_draw_facing(2,dir,camera,(depth+1)%3,id,0)<0);
+  }
+  /* G594/G595 show the iris even as a group moves away. */
+  static const int eyes[2][3]={{594,781,780},{595,783,782}};
+  for(int hit=0;hit<2;hit++)for(int depth=0;depth<3;depth++){
+   int graphic=eyes[hit][depth];
+   CHECK(dm1_modern_wizard_eye_pose(depth,graphic)==hit);
+   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,depth,graphic,0)==((camera+2)&3));
+   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,depth,graphic,1)==((camera+2)&3));
+   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,(depth+1)%3,graphic,0)<0);
+  }
+  CHECK(dm1_modern_creature_draw_facing(3,dir,camera,0,592,0)<0);
   static const struct {int type,ids[3];} profiles[]={
-   {10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
+   {0,{585,765,764}},{10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
    {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
@@ -38,6 +56,7 @@ int main(void){
    }
   }
  }
+ CHECK(dm1_modern_creature_draw_facing(0,3,1,0,587,0)==3);
  CHECK(dm1_modern_creature_draw_facing(10,3,2,2,822,0)==3);
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
  CHECK(dm1_modern_creature_draw_facing(15,3,1,0,634,0)==3);
@@ -146,7 +165,7 @@ int main(void){
   for(unsigned i=0;i<a.indexCount;i++)CHECK(a.indices[i]<a.vertexCount);
   if(asset){
    unsigned blueArm=0,greenLeg=0,redBody=0;
-   unsigned whiteEyes=0,brownRear=0;
+   unsigned whiteEyes[2]={0},brownRear=0;
    float redMin=1,redMax=0,roughMin=1,roughMax=0,metalMax=0;
    CHECK(asset->rest->vertexCount==a.vertexCount&&asset->rest->indexCount==a.indexCount);
    for(unsigned i=0;i<a.indexCount;i++){
@@ -163,7 +182,12 @@ int main(void){
     if(t==2){
      const DM1ModernCreatureVertex *p=asset->rest->vertices+a.indices[i];
      const float *c=sample->baseColor;
-     if(p->z>0.5f&&fabsf(p->y-1.405f)<0.064f&&c[0]>0.65f&&c[1]>0.6f)whiteEyes++;
+     /* Both G590 eyes sit below the raised wrist and reflect light
+      * more sharply than the surrounding brown skin. */
+     if(p->z>0.5f&&fabsf(p->y-1.23f)<0.064f&&c[0]>0.65f&&c[1]>0.6f){
+      CHECK(sample->roughness>0.18f&&sample->roughness<0.35f);
+      whiteEyes[p->x>0]++;
+     }
      if(p->z<-0.35f&&fabsf(p->x)<0.2f&&c[0]>c[2]*2)brownRear++;
      if(fabsf(p->x)>0.55f&&c[2]>0.15f&&c[2]>c[0]*2)blueArm++;
      if(p->y<0.5f&&c[1]>0.15f&&c[1]>c[0]*2)greenLeg++;
@@ -175,7 +199,7 @@ int main(void){
    }
    if(t==2){
     CHECK(blueArm>100&&greenLeg>100&&redBody>100&&roughMax-roughMin>0.05f);
-    CHECK(whiteEyes>5&&brownRear>100);
+    CHECK(whiteEyes[0]>5&&whiteEyes[1]>5&&brownRear>100);
    }
    if(t==10)CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f&&metalMax>0.1f);
   }
@@ -616,10 +640,16 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,3,&fang));
    for(int c=0;c<3;c++)CHECK(fang.emissive[c]==0&&fang.baseColor[c]>0.6f);
    unsigned sting=0,left=0,right=0,teeth=0,arch=0;
+   float palm[2]={2,2},hook[2]={0,0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<611||(i>=947&&i<2813)){
      CHECK(p->material<2&&p->u==q->u&&p->v==q->v);
+    }
+    if(i>=1873&&i<2179){
+     unsigned side=i>=2026;
+     palm[side]=fminf(palm[side],q->y);
+     hook[side]=fmaxf(hook[side],q->y);
     }
     if(p->material==2&&p->y>0.92f&&q->z>p->z+0.4f)sting++;
     if(p->material==1&&fabsf(p->x)>0.54f&&q->y<p->y-0.09f){
@@ -628,6 +658,9 @@ int main(void){
     if(p->material==3&&p->y<0.38f)teeth++;
     if(p->material==1&&p->y>1.3f&&q->z>p->z+0.3f)arch++;
    }
+   /* G587 still shows both hooks above the lowered palms. Keep
+    * at least a third of the 1.8-unit height on each fixed claw. */
+   for(int side=0;side<2;side++)CHECK(hook[side]-palm[side]>0.6f);
    CHECK(sting>=40&&left>160&&right>160&&teeth>32&&arch>200);
   }else if(t==16){
    /* G635 to G638. Lower the raised club, lift the free fist and
@@ -926,8 +959,8 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(p->x<-.65f&&p->y>1.5f&&p->z>.78f)++hand;
     if(p->x>.68f&&p->y>1.46f&&p->z<-.36f)++elbow;
-    if(p->y<.08f&&q->y>p->y+.18f&&p->z>q->z+.53f)++feet[0];
-    if(q->y<.08f&&p->y>q->y+.18f&&q->z>p->z+.53f)++feet[1];
+    if(p->y<.08f&&q->y>p->y+.24f&&p->z>q->z+.61f)++feet[0];
+    if(q->y<.08f&&p->y>q->y+.24f&&q->z>p->z+.61f)++feet[1];
    }
    CHECK(hand>12&&elbow>4&&feet[0]>25&&feet[1]>25);
   }

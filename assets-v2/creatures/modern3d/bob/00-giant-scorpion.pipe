@@ -57,10 +57,14 @@ def claw(k,d) = arm(k | rot(-103+24*hit,d*8,-d*(28-4*hit),origin=(d*1.225,-1.247
 def thumb(k,d) = claw(k | rot(0,d*(6-13*hit),0,origin=(d*1.421,-1.644,0.918)),d)
 body_arm_l = arm(load("@body_arm_l.obj"),-1)
 body_arm_r = arm(load("@body_arm_r.obj"),1)
-accent_fixed_l = claw(load("@accent_fixed_l.obj"),-1)
-accent_fixed_r = claw(load("@accent_fixed_r.obj"),1)
-accent_thumb_l = thumb(load("@accent_thumb_l.obj"),-1)
-accent_thumb_r = thumb(load("@accent_thumb_r.obj"),1)
+# G587 drops the palms while the fingers arc up and inward.
+# Roll about the forearm, then flex the claw at the knuckle.
+def lift(k,t) = k | deform(shear,axis=y,dir=-z,factor=t) | move(0,0,-t*(1.68+bbox(k)[0][1]))
+def curl(k,d) = lift(k | rot(0,-d*37*hit,0,origin=(d*1.61,-1.47,0.82)),0.41*hit) | move(-d*0.29*hit,0,0)
+accent_fixed_l = curl(claw(load("@accent_fixed_l.obj"),-1),-1)
+accent_fixed_r = curl(claw(load("@accent_fixed_r.obj"),1),1)
+accent_thumb_l = curl(thumb(load("@accent_thumb_l.obj"),-1),-1)
+accent_thumb_r = curl(thumb(load("@accent_thumb_r.obj"),1),1)
 
 # Reorient each study segment between its two joint centers. The
 # guard arches over the back. G587 sweeps the telson forward and right.

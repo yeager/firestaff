@@ -113,6 +113,20 @@ int main(void){
   CHECK(fx.dofFocusDistance==0.0f);
   dm1_modern_dof_configure(&fx,&scene,&camera,"0");
   CHECK(fx.dofAperture==0.0f);
+  /* A source-projected creature may place its visible feet on a
+   * more distant floor plane than its mesh depth. */
+  static const uint8_t sprite[4]={255,255,255,255};
+  scene.solid[0][3]=0;scene.primitiveCount=1;
+  scene.primitives[0]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,
+      .x=1.5f,.z=0.5f,.y=-0.01f,.height=0.45f,.sourceCreatureMesh=1,
+      .sprite={.rgba8=sprite}};
+  CHECK(fabsf(dm1_modern_dof_focus(&scene,&camera)-2.0f)<0.0001f);
+  scene.primitives[0].y=-0.5f;
+  CHECK(dm1_modern_dof_focus(&scene,&camera)==1.0f);
+  scene.primitives[0].y=0.224f;
+  CHECK(dm1_modern_dof_focus(&scene,&camera)==2.0f);
+  scene.primitives[0].sourceCreatureMesh=0;
+  CHECK(dm1_modern_dof_focus(&scene,&camera)==1.0f);
   Dm1ModernFocusHistory history={0};
   fx.dofAperture=3.0f;fx.dofFocusDistance=2.0f;
   dm1_modern_dof_smooth_focus(&fx,&history,100,1);

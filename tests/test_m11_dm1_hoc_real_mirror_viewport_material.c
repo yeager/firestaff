@@ -24,7 +24,7 @@ static int expected_backing_graphic_for_f0107_view(int viewWallIndex)
     static const int nativeOffsets[13] = {
         0, 0, 1, 1, 1,
         0, 0, 1, 1, 1,
-        1, 1, 1
+        0, 0, 1  /* F0107:3608-3610,3722. D1C alone uses G346. */
     };
     /* Internal rows 13/14 are MEDIA720 item-696 C1004 anchors, not F0107
      * native bitmap offsets. Both consume the base D3 C345 bitmap. */

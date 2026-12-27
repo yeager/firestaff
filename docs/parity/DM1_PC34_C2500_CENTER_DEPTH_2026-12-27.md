@@ -93,6 +93,119 @@ The same six G554 Hall poses now match DOSBox-X across the entire
 difference also disappeared. Shifting a change mask from the older
 build could not account for an object pixel matching its new background.
 
+## Modern sandal ownership
+
+The original English PC34 Hall route above uses CHANI's sandals
+(armour subtype 3, Thing index 40). A mirror elsewhere in the corridor
+could keep a lone pair in its indexed form. In D1L, the pre-blit
+background capture also missed the entire visible part of G554 because
+its first 12 columns lay outside the viewport. The host now saves the
+visible background before the keyed draw. The Modern renderer skips
+those 12 columns in its texture while retaining the original stride,
+full projected width and center.
+
+The focused original-media test uses movement, inventory clicks and
+pickup to compare each occupied view to its empty floor. It checks all
+1,005 opaque writes, including the three in D2C that match the floor
+color. A fresh comparison against the retained DOSBox-X captures found
+zero differing RGB pixels per occupied 224×136 original viewport.
+
+| View | Original top left | Opaque writes | Changed pixels | CPU and GL item samples at 4× |
+| --- | --- | ---: | ---: | ---: |
+| D1C near | 133,133 | 217 | 217 | 3,118 |
+| D1L near | −12,132 | 155 | 155 | 2,294 |
+| D0C | 46,148 | 317 | 317 | 4,650 |
+| D1C far | 69,121 | 127 | 127 | 1,744 |
+| D2C far | 85,104 | 62 | 59 | 682 |
+| D1R far | 186,121 | 127 | 127 | 1,871 |
+
+The local exception requires the original F0115 C2500 draw, matching
+source and decoded item data, the first even-cell pile position and
+an unobstructed G78 floor. All visible keyed pixels must have the
+correct final writer. The mesh stays within six extra source pixels
+horizontally and four vertically on verified floor. Changing the
+decoded subtype after the D1L draw suppresses the mesh. This route
+does not establish coverage for odd cells, stacked pairs or combat.
+
+## Odd cells and mixed piles
+
+F0115 in `DUNVIEW.C` lines 4826–4837 computes the absolute cell from
+the party direction and view cell. For each floor cell it initializes
+G0217 at 0 or 8 according to the low bit of the absolute cell. Lines
+5077–5090 increment and wrap that counter after each object. At
+lines 1573–1591 and 1825–1837, the difference between the two initial
+X shifts is five, three or two pixels depending on distance.
+The PC34 host used the ordinal in the entire square for near and side
+views. It now applies the distant center rule across the C2500 floor
+passes. Other editions and C2548 alcoves keep their existing behavior.
+
+For the complementary Hall test use the English retail configuration
+above. DOSBox-X ran a local writable copy of the original files. After
+lifting the sandals, drop at (72,133), strafe left, return right and
+pick up at (74,139). Move forward twice and drop at (145,157).
+Back up twice, then move forward and strafe right. Compare occupied
+and empty captures as above.
+
+| View | G554 rectangle origin | Opaque writes | Changed pixels |
+| --- | --- | ---: | ---: |
+| D1C near | 54,133 | 217 | 217 |
+| D1R near | 198,132 | 140 | 140 |
+| D0C | 133,148 | 317 | 317 |
+| D1C far | 124,121 | 127 | 127 |
+| D2C far | 120,104 | 62 | 60 |
+| D1L far | 7,121 | 127 | 127 |
+
+All 990 original G554 writes match the corresponding DOSBox-X RGB
+pixels. After the D1 ornament correction below, all six complete occupied
+viewports match as well.
+
+Modern uses the same validated first pile for the complementary G554
+views above. D1R crops the final 11 columns and D1L crops the first 12
+in the opposite route. Both keep the full 37-column stride and world
+projection. The test restores all 1,995 opaque floor samples across
+the two routes and checks a stale subtype at both edges. At 4× the
+six odd-cell item masks matched between CPU and OpenGL with 3,032,
+2,144, 4,820, 1,745, 672 and 1,768 samples respectively. The two
+mixed-item views below still use the original presentation.
+
+Strafe left, move forward and pick up the sandals at (135,157),
+three pixels left of the old hitbox. Re-equip them, take the Silk
+Shirt and drop it at (145,157). Move the shirt to (78,157), then
+drop the sandals first at (145,157) and then on the shirt at (78,157).
+These four full original 224×136 views match DOSBox-X exactly. The
+shirt starts at x123 on the right and x36 on the left. The sandals
+retain (133,148) in the separate right cell. They advance to (44,149)
+in the same left cell, covering 263 of the shirt's 638 opaque pixels.
+
+In the map 7 regression the adjacent red flask no longer advances
+the two long-neck drops. The projected origins are (145,131) and
+(143,132). The floor restoration test now checks all 47 shared writes,
+including six shadow samples. The 4×4 block at (155,136) had zero color
+difference on CPU and OpenGL. The earlier measurements in this document
+describe the previous pile rule.
+
+## Side-facing Hall ornaments
+
+The odd-cell comparison isolated two unrelated differences outside
+the sandals. In `DUNVIEW.C` F0107 lines 3576, 3608–3610 and 3722–3750,
+the D1C branch advances to the second of the F0174 bitmaps. D1L and
+D1R keep the first bitmap. D1R additionally flips it horizontally.
+The authenticated PC34 host now applies that choice when converting
+the shared material to a draw. The shared table, CSB paths, center
+mirror portrait and other editions are unchanged.
+
+| Party on map 0 | Item view | D1 ornament | Blit at screen X,Y | Wrong RGB pixels before / after | Viewport FNV-1a |
+| --- | --- | --- | --- | ---: | --- |
+| 15,3,S | D1R near | D1L mirror G345 | 41,64 at 16×35 | 1,694 / 0 | `0c518fe3` |
+| 13,4,S | D1L far | D1R grate G327 flipped | 161,118 at 16×19 | 610 / 0 | `376d76ef` |
+
+The English real-media mirror and equipment test checks each selected
+bitmap, size, position, flip and full viewport against the DOSBox-X
+captures. The checksum starts at 2166136261 and visits RGB bytes in
+row order from (0,33) to (223,168), exclusive of the HUD. The mirror
+catalog test also checks the side and distant backings across the Hall.
+No comparison of other language editions was made.
+
 ## Separate G555 diagnostic
 
 The Hall has no natural Greave of Darc acquisition on this route.

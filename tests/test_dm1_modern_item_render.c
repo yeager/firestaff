@@ -24,6 +24,9 @@ static float mailSaved[N*3];
 #include "dm1_modern_contact_footprint.h"
 static unsigned greavesSubtype=46,greavesFloor;
 #endif
+#ifdef DM1_ITEM_JERKIN_TEST
+static unsigned leatherSubtype=16;
+#endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
 #endif
@@ -296,7 +299,7 @@ static int render(int clipped,unsigned *coverage)
 #elif defined(DM1_ITEM_CUIRASS_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=cuirassSubtype;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_JERKIN_TEST)
- p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=16;p.sourceItemFacing=3;
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=leatherSubtype;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_HELMET_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=helmetSubtype;p.sourceItemFacing=3;
  p.sourceItemMirror=helmetMirror;
@@ -310,7 +313,7 @@ static int render(int clipped,unsigned *coverage)
  if(helmetSubtype>=38)p.height=p.width*(20.0f/34.0f);
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
- p.height=p.width*0.25f;
+ p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
  p.height=p.width*(25.0f/59.0f);
@@ -433,6 +436,25 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_RENDER_GL
   if(!glass_check(&camera,1) || !dm1_modern_gl_set_supersampling(&gl,2) ||
      !stack_check(&camera,2) || !dm1_modern_gl_set_supersampling(&gl,1))return 0;
+#endif
+ }
+#endif
+#ifdef DM1_ITEM_ROBE_TEST
+ if(robeSubtype==10&&!clipped){
+  /* A grazing scatter term must vanish with the incident light. */
+  scene.lightIntensity=scene.pointLightIntensity=0;
+  memset(scene.environmentColor,0,sizeof(scene.environmentColor));
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 0;
+  for(int i=0;i<N;i++)if(material[i]==13)
+   for(int c=0;c<3;c++)if(fabsf(hdr[3*i+c])>1e-5f)return 0;
+#ifdef DM1_ITEM_RENDER_GL
+  /* The fallback environment is baked on material upload. */
+  if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+  for(int i=0;i<N;i++)if(gpuMaterial[i]==13)
+   for(int c=0;c<3;c++)if(fabsf(hdr[3*i+c])>1e-5f)return 0;
+  dm1_modern_scene_init(&scene);
+  if(!dm1_modern_gl_upload_materials(&gl,&scene))return 0;
 #endif
  }
 #endif
@@ -652,6 +674,51 @@ int main(void)
   if(used!=15||!render(0,&baseline)||baseline<100)return 1;
   robeSubtype=14;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *shirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,10);
+  if(!dm1_modern_item_import_valid(shirt)||shirt->rest==plain->rest||shirt->rest==elven->rest||
+     shirt->materialCount!=2||shirt->materials[0].baseColor[0]<0.8f||
+     shirt->materials[1].baseColor[0]>0.01f||shirt->materials[1].baseColor[1]<0.6f||
+     shirt->materials[1].baseColor[2]<0.6f)return 1;
+  for(int j=0;j<2;j++)for(int c=0;c<3;c++)
+   if(shirt->materials[j].emissive[c]!=0.0f)return 1;
+  /* Integrate over both hemispheres in equal solid angle bands.
+   * Transmission redistributes the same diffuse budget as Lambert. */
+  float silk=0.0f,lambert=0.0f;
+  for(int i=0;i<256;i++){
+   float nl=(i+0.5f)/128.0f-1.0f;
+   silk+=dm1_silk_diffuse(nl);lambert+=fmaxf(nl,0.0f);
+  }
+  if(fabsf(silk-lambert)>0.001f || dm1_silk_diffuse(-1.0f)<=dm1_silk_diffuse(0.0f))return 1;
+  robeSubtype=10;
+  if(!render(0,&variant)||variant<100)return 1;
+  const DM1ModernItemImport *skirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,6);
+  if(!dm1_modern_item_import_valid(skirt)||skirt->rest==shirt->rest||skirt->rest==plain->rest||
+     skirt->materialCount!=2||skirt->materials[0].roughness<=shirt->materials[0].roughness||
+     skirt->materials[1].baseColor[0]>0.01f||skirt->materials[1].baseColor[1]<0.6f||
+     skirt->materials[1].baseColor[2]<0.6f)return 1;
+  robeSubtype=6;
+  if(!render(0,&baseline)||baseline<100)return 1;
+  const unsigned folded[]={8,11,21,22};
+  for(unsigned i=0;i<sizeof(folded)/sizeof(folded[0]);i++){
+   robeSubtype=folded[i];
+   if(!render(0,&variant)||variant!=baseline)return 1;
+  }
+  const DM1ModernItemImport *blue=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,9);
+  if(!dm1_modern_item_import_valid(blue)||blue->rest==skirt->rest||blue->materialCount!=3||
+     blue->materials[0].baseColor[2]<0.9f||blue->materials[0].baseColor[1]>0.1f||
+     blue->materials[1].baseColor[1]<0.6f||blue->materials[1].baseColor[2]<0.6f||
+     blue->materials[2].metallic<0.2f)return 1;
+  used=0;
+  for(unsigned i=0;i<blue->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=blue->rest->vertices+i;
+   if(v->material>=3||v->y<0||v->y>1.8001f||
+      dm1_modern_woven_surface(9,v->material)!=(v->material<2))return 1;
+   used|=1u<<v->material;
+  }
+  robeSubtype=9;
+  if(used!=7||!render(0,&baseline)||baseline<100)return 1;
+  robeSubtype=19;
+  if(!render(0,&variant)||variant!=baseline)return 1;
   robeSubtype=5;
  }
 #endif
@@ -783,6 +850,23 @@ int main(void)
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,1)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,2)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,17))return 1;
+  const DM1ModernItemImport *pants=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,17);
+  if(!dm1_modern_item_import_valid(pants)||pants->rest==jerkin->rest||pants->materialCount!=3)return 1;
+  used=0;
+  for(unsigned i=0;i<pants->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=pants->rest->vertices+i;
+   float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
+   if(fabsf(n-1)>0.001f||v->y<0||v->y>1.8f||fabsf(v->x)>32)return 1;
+   used|=1u<<v->material;
+  }
+  leatherSubtype=17;
+  if(used!=7u||!render(0,&full)||!render(1,&clipped)||clipped>=full||
+     !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
+  for(unsigned v=1;v<=2;v++){
+   leatherSubtype=v;
+   if(!render(0,&smooth)||smooth!=full)return 1;
+  }
+  leatherSubtype=16;
  }
 #endif
 #if defined(DM1_ITEM_HELMET_TEST)

@@ -120,6 +120,9 @@ int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
 /* G649 uses only the light_core part of the Bob Materializer. */
 int dm1_modern_materializer_core_mesh(DM1ModernCreatureMesh *out);
 int dm1_modern_creature_material(int type,int material,DM1ModernCreatureMaterial *out);
+/* G594 or G595 and their PC34 derivatives. Return 0 for the
+ * ordinary eye, 1 for the attack or -1 for an unrelated draw. */
+int dm1_modern_wizard_eye_pose(int depthIndex,int graphicsId);
 /* Presentation only. Return a mesh heading, or -1 on a conflicting
  * source profile. The F0147 group direction is never rewritten. */
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
