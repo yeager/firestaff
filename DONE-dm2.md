@@ -4832,3 +4832,14 @@ poison postconditions on the next tick. Restoring the previous map guard
 makes the focused test fail. This is a source comparison and a local
 DOS-media test with a strengthened in-memory fixture, not an executable
 capture or proof of complete enchantment parity.
+
+## Global light timers across map transitions
+
+SKULLWIN/c_tim_proc.cpp:4098-4103 switches to the party map before
+processing type 0x46, and line 956 queues its continuation on that map.
+The runtime now follows that map choice even if the original timer was
+queued on another map. The DOS save fixture checks the light delta and
+continuation map alongside the poison and enchantment postconditions.
+Restoring the old map guard fails the fixture. The timer is injected into
+the in-memory session, so this does not establish a matched DOS executable
+capture or complete lighting parity.

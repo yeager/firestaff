@@ -94,6 +94,11 @@ static int check_case(const char *archive, int mode)
         enchant.ticks_and_map =
             ((uint32_t)(candidate->source_party_map == 0 ? 1 : 0) << 24) |
             ((candidate->source_game_tick + 1u) & 0xffffffu);
+        DM2_V1_SourceTimer light = enchant;
+        light.type = DM2_V1_TIMER_LIGHT;
+        light.value_a = 2;
+        if (dm2_v1_runtime_allocate_source_timer(&light, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
         dm2_v1_runtime_test_set_hero_ench(1u, 1);
         if (dm2_v1_runtime_allocate_source_timer(&enchant, NULL) !=
             DM2_V1_SOURCE_TIMER_OK) goto done;
@@ -200,6 +205,7 @@ static int check_case(const char *archive, int mode)
             int party_map = -1, party_x, party_y, party_dir;
             int hp_before_tick = after.cur_hp;
             uint8_t countdown_before, countdown_after;
+            int16_t light_before = dm2_v1_runtime_test_get_light();
             size_t count;
             if (!dm2_v1_runtime_get_party_pose(
                     &party_map, &party_x, &party_y, &party_dir) ||
@@ -209,6 +215,7 @@ static int check_case(const char *archive, int mode)
             dm2_v1_runtime_tick();
             if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_after) ||
                 countdown_after != (uint8_t)(countdown_before - 1u) ||
+                dm2_v1_runtime_test_get_light() != (int16_t)(light_before + 14) ||
                 !dm2_v1_runtime_get_source_hero_state(0, &after) ||
                 after.poison != 1 || after.poisoned != 1 ||
                 after.cur_hp != hp_before_tick - 1 ||
@@ -217,6 +224,15 @@ static int check_case(const char *archive, int mode)
                 surviving_amount != 1) goto done;
             count = dm2_v1_runtime_copy_source_timers(
                 timers, indices, DM2_V1_SOURCE_TIMER_MAX);
+            {
+                int found_light = 0;
+                for (size_t i = 0; i < count; ++i)
+                    if (timers[i].type == DM2_V1_TIMER_LIGHT &&
+                        timers[i].value_a == 1 &&
+                        (int)(timers[i].ticks_and_map >> 24) == party_map)
+                        found_light = 1;
+                if (!found_light) goto done;
+            }
             for (size_t i = 0; i < count; ++i)
                 if (indices[i] == surviving_slot && timers[i].type == 0x4bu &&
                     (int)(timers[i].ticks_and_map >> 24) == party_map)

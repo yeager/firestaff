@@ -15244,9 +15244,14 @@ static int dm2_runtime_light_timer(
     abs_amount = amount < 0 ? -(int)amount : (int)amount;
     if (map < 0 ||
         map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
-        map != rt->dungeon_level || abs_amount >= 16)
+        abs_amount >= 16 || rt->dungeon_level < 0 ||
+        rt->dungeon_level >=
+            ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count)
         return 0;
 
+    /* c_tim_proc.cpp:4098-4103 switches to the party map for light
+     * processing; line 956 queues the continuation on that map. */
+    map = rt->dungeon_level;
     queue_backup = rt->timer_queue;
     if (amount == 0) {
         delta = 0;
@@ -31848,6 +31853,10 @@ int dm2_v1_runtime_get_damage_timer(uint8_t champion,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int16_t dm2_v1_runtime_test_get_light(void) {
+    return g_dm2_runtime.source_light_level;
+}
+
 void dm2_v1_runtime_test_set_hero_ench(uint8_t countdown, int16_t target) {
     g_dm2_runtime.source_hero_ench_countdown = countdown;
     g_dm2_runtime.source_attack_counter = countdown;
