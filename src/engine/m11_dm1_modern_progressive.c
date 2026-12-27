@@ -36,6 +36,8 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
         {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
         {571,32,15,THING_TYPE_JUNK,45},    /* Rope */
         {562,15,13,THING_TYPE_JUNK,43},    /* Magical box */
+        {514,32,9,THING_TYPE_JUNK,2},      /* Jewel Symal */
+        {514,32,9,THING_TYPE_JUNK,3},      /* Illumulet */
         {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
         {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
     };
@@ -64,6 +66,8 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
             float width=p->width*(13.0f/15.0f);
             p->width=width*1.34f;p->height=width*0.68f;
         }
+        if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u))
+            p->height=p->width*(2.5f/31.0f);
         p->y=p->previousY=-0.5f+p->height*0.5f;
         float dx=p->x-camera->x,dz=p->z-camera->z;
         float depth=dx*fx+dz*fz,radius=p->width*0.5f;
@@ -998,6 +1002,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     if(type==THING_TYPE_JUNK&&subtype==43u){
         p.height=p.width*(0.9536f/2.414f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u)){
+        p.height=p.width*(2.5f/31.0f);
         p.sourceItemDisplayTilt=1;
     }
     p.sprite=(Dm1ModernTexture){clear,1,1,4};

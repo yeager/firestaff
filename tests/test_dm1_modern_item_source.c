@@ -99,6 +99,50 @@ int main(void)
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
   if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
+ /* Jewel Symal and Illumulet share G514, including equipped icons. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short amulet=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  const DM1ModernItemImport *jewel=dm1_modern_item_import_checked(THING_TYPE_JUNK,2);
+  const DM1ModernItemImport *amuletAsset=dm1_modern_item_import_checked(THING_TYPE_JUNK,3);
+  if(!jewel||jewel!=amuletAsset||jewel->materialCount!=2)return 1;
+  for(unsigned subtype=2;subtype<=3;subtype++)for(unsigned charge=0;charge<4;charge++){
+   junk[0].type=subtype;raw[2]=(unsigned char)subtype;
+   raw[3]=(unsigned char)(charge<<6);
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,amulet,0)!=
+        (int)(subtype==2?10+(charge!=0):12+(charge!=0))||
+      dm1_item_sprite_index(THING_TYPE_JUNK,subtype)!=514||
+      !dm1_modern_item_identity(&things,amulet,514,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=subtype||
+      dm1_modern_item_identity(&things,amulet,505,&type,&sub))return 1;
+  }
+  raw[2]=2;
+  if(dm1_modern_item_identity(&things,amulet,514,&type,&sub))return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  for(unsigned subtype=2;subtype<=3;subtype++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+   r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;r.sourceMirrored=mirror;
+   r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+   p.width=32;p.height=9;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+   float side=mirror?0.5f:-0.5f;
+   if(p.width!=31||p.height!=2.5f||p.y!=1.25f||
+      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||
+      p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
+      p.sourceItemMirror!=mirror||p.sourceMaskX!=89||p.sourceMaskY!=99||
+      p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;
+   p=(Dm1ModernPrimitive){0};p.width=32;p.height=9;r.assetWidth=31;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+   if(p.width!=32||p.height!=9||p.y!=0||p.sourceItemMirror)return 1;
+  }
+ }
  /* Magical box C43 uses icon 133 and the 15x13 G562 floor graphic.
   * C44 has a distinct graphic and remains independently owned. */
  {

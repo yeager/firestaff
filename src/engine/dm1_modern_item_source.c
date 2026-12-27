@@ -37,6 +37,14 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=1||
            (icon!=8&&icon!=9))return 0;
     }
+    /* F0033 can select either equipped icon for each amulet. Both
+     * subtypes retain G514 as their floor graphic. */
+    if(type==THING_TYPE_JUNK&&(sub==2u||sub==3u)){
+        int icon=dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0);
+        int base=sub==2u?10:12;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           (icon!=base&&icon!=base+1))return 0;
+    }
     /* F0033 icons 125..127 identify SAR, silver and gold. Silver uses
      * G582 on the floor, while SAR and gold share G503. */
     if(type==THING_TYPE_JUNK&&sub>=6u&&sub<=8u){
@@ -78,6 +86,21 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G514 is 32x9. The rightmost column is cast shadow. Retain the
+     * chain and pendant and mirror their placement together. */
+    if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u)&&
+       item->graphicsId==514&&item->assetWidth==32&&item->assetHeight==9){
+        static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+        float side=p->width*(item->sourceMirrored?0.5f:-0.5f)/32.0f;
+        p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
+        p->width*=31.0f/32.0f;
+        p->height=p->width*(2.5f/31.0f);
+        p->y+=0.5f*p->height;
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+        return;
+    }
 
     /* G562 is 15x13. The box spans 13 columns and the last two
      * contain the cast shadow. Preserve the source bottom and mirror

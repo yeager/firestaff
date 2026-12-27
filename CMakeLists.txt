@@ -81115,6 +81115,9 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_compass.c
     src/engine/dm1_modern_rope.c
     src/engine/dm1_modern_box.c
+    src/engine/dm1_modern_amulet.c
+    src/csb_gpu/csb_v22_gl_amulet.c
+    src/csb_gpu/csb_v22_gl_gem.c
     src/csb_gpu/csb_v22_gl_compass.c
     src/csb_gpu/csb_v22_gl_coin.c
     src/csb_gpu/csb_v22_gl_waterskin.c
@@ -81199,6 +81202,21 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
         add_test(NAME dm1_modern_box_render_gl COMMAND test_dm1_modern_box_render_gl)
         set_tests_properties(dm1_modern_box_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    add_executable(test_dm1_modern_amulet_render
+        tests/test_dm1_modern_amulet_render.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_amulet_render PRIVATE
+        firestaff_dm1_modern_creature_mesh firestaff_m11)
+    add_test(NAME dm1_modern_amulet_render COMMAND test_dm1_modern_amulet_render)
+    if(TARGET firestaff_dm1_modern_gl)
+        add_executable(test_dm1_modern_amulet_render_gl
+            tests/test_dm1_modern_amulet_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_amulet_render_gl PRIVATE
+            DM1_AMULET_RENDER_GL=1)
+        target_link_libraries(test_dm1_modern_amulet_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
+        add_test(NAME dm1_modern_amulet_render_gl COMMAND test_dm1_modern_amulet_render_gl)
+        set_tests_pamuletrties(dm1_modern_amulet_render_gl PAMULETRTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(test_dm1_modern_rope_render
         tests/test_dm1_modern_rope_render.c src/engine/dm1_modern_scene.c)
