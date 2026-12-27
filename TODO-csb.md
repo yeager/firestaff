@@ -4400,7 +4400,7 @@ GL check uses controlled geometry and does not establish live parity.
 ## CSB closed teleporter movement
 
 Compare a naturally reached group moving onto a closed teleporter
-against the original. Open teleporters and mixed destination lists
+against the original. Creature-scoped open teleporters and mixed destination lists
 remain outside the bounded F0225 path.
 
 ## CSB Modern wide-cell integration

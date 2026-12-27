@@ -21155,11 +21155,12 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
         test_put_le16(raw, 100, 0xfffe); /* C00 door */
         test_put_le16(raw, 68, 0x0000); /* destination C00 */
     }
-    if (target_square == 0xb0) {
+    if (target_square == 0xb0 || target_square == 0xb8) {
         d->square_first_thing_count = 3;
         d->thing_data_bases[1] = 100; d->thing_type_counts[1] = 1;
         test_put_le16(raw, 68, 0x0400); /* closed C01 teleporter */
         test_put_le16(raw, 100, 0xfffe);
+        if (target_square == 0xb8) test_put_le16(raw, 102, (uint16_t)(sensor_type << 13));
     }
     if (target_square == 0x30) {
         d->square_first_thing_count = 3;
@@ -21183,7 +21184,7 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
     test_put_le16(raw, 66, 0x1000);
     if ((target_square >> 5) != 4 && target_square != 0x30 &&
-        target_square != 0xb0) test_put_le16(raw, 68, 0xffff);
+        target_square != 0xb0 && target_square != 0xb8) test_put_le16(raw, 68, 0xffff);
     test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 84, 0x0207);
     csb_v1_dungeon_set_current(d);
@@ -21195,6 +21196,14 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     p.party_state.Champions[0].SkillExperienceValid = 1u;
     p.csbwin_last_monster_attack_time = 0;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    if (target_square == 0xb8 && (sensor_type & 1)) {
+        CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
+              p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
+              csb_v1_dungeon_get_first_thing(d, 0, 1, 1) == 0x1000,
+              "F0225 leaves creature-scoped teleporters to the chained movement owner");
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+        return;
+    }
     if (sensor_type == -2) {
         CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
               p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
@@ -21210,11 +21219,11 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
               test_get_le16(raw, 100) == 0x1000 &&
               test_get_le16(raw, 70) == 0xfffe,
               "F0267 retains the C00 door before the relocated C04");
-    } else if (target_square == 0xb0) {
+    } else if (target_square == 0xb0 || target_square == 0xb8) {
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0400 &&
               test_get_le16(raw, 100) == 0x1000 &&
               test_get_le16(raw, 70) == 0xfffe,
-              "F0267 links Chaos behind a closed C01 without teleporting");
+              "F0267 links Chaos behind an inert C01 without teleporting");
     } else if (target_square == 0x30) {
         int sensor_events = 0;
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0c00 &&
@@ -23379,6 +23388,8 @@ int main(int argc, char **argv)
     test_csb_f0225_chaos_square(0x30, -3);
     test_csb_f0225_chaos_square(0x20, 0); /* corridor */
     test_csb_f0225_chaos_square(0xb0, 0); /* closed teleporter */
+    for (int scope = 0; scope < 4; ++scope)
+        test_csb_f0225_chaos_square(0xb8, scope); /* open C01 scope */
     test_csb_f0225_chaos_square(0x40, 0); /* closed pit */
     test_csb_f0225_chaos_square(0x49, 0); /* open but imaginary pit */
     test_csb_f0225_chaos_square(0x48, 0); /* open pit: C23 levitates */

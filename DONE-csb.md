@@ -12505,7 +12505,7 @@ PROJEXPL.C F0223 admits teleporter squares and MOVESENS.C F0267
 475–477 stops the teleport chain when the open bit is clear. F0225
 now admits a closed teleporter square with no things or an isolated
 C01 teleporter, provided the moving group has no source projectile.
-Open teleporters and mixed lists remain guarded.
+Open creature-scoped teleporters and mixed lists remain guarded.
 
 The tick regression covers an isolated C01. The original F31E/J dungeon
 checks move an original C04 to a corridor whose destination square
@@ -12527,3 +12527,15 @@ unchanged output on failure. F31E/J original-dungeon tests each checked
 13,578 square bytes and coordinates, including 12,896 boundary cases
 and 107 directional wall cases. Candidates include occluded cells.
 Visibility, Thing admission, rendering and HUD composition remain open.
+
+## CSB F0225 inert open teleporters
+
+MOVESENS.C F0267:475–486 also stops when an open C01 excludes
+creatures. The isolated destination now admits scopes 0 and 2.
+Creature-scoped variants and mixed lists retain the existing guard.
+
+The tick regression covers all four scopes and rejects mutation for
+the guarded cases. The previous implementation failed the two inert
+open cases. Original F31E/J closed-square checks still pass. The loaded
+original corpus contained no C01 records, so open-scope coverage is
+controlled rather than a naturally captured encounter.

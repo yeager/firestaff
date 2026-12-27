@@ -45025,18 +45025,20 @@ static int csb_v1_runtime_f0225_plain_door(
 }
 
 /* PROJEXPL.C F0223 accepts teleporter squares. MOVESENS.C F0267
- * 475-477 stops the teleport chain when the open bit is clear. Admit
- * only the isolated C01 case so the ordinary group link is sufficient. */
-static int csb_v1_runtime_f0225_closed_teleporter(
-    const CSB_V1_DungeonData *d, int level, int x, int y)
+ * 475-486 stops when closed or when an open teleporter's scope excludes
+ * creatures. An isolated C01 can then use the ordinary group link. */
+static int csb_v1_runtime_f0225_inert_teleporter(
+    const CSB_V1_DungeonData *d, int level, int x, int y, int open)
 {
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
     int type, size;
     const uint8_t *record;
     if (thing < 0 || thing == THING_ENDOFLIST || thing == THING_NONE) return 0;
     record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
-    return record && type == THING_TYPE_TELEPORTER && size >= 4 &&
-        csb_v1_runtime_read_u16(record) == THING_ENDOFLIST;
+    if (!record || type != THING_TYPE_TELEPORTER || size < 6 ||
+        csb_v1_runtime_read_u16(record) != THING_ENDOFLIST) return 0;
+    /* Scope bit zero is MASK0x0001_SCOPE_CREATURES in the C01 word. */
+    return !open || !(csb_v1_runtime_read_u16(record + 2) & 0x2000u);
 }
 
 /* F0267 links the group through F0276, which handles C001/C002/C007 floor
@@ -45169,14 +45171,15 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         int plain_door = square_type == 4 && (square & 0x10) &&
             csb_v1_runtime_f0225_plain_door(d, profile->current_level, nx, ny) &&
             !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
-        int closed_teleporter = square_type == 5 && !(square & 0x08) &&
-            (!(square & 0x10) ||
-             csb_v1_runtime_f0225_closed_teleporter(d, profile->current_level, nx, ny)) &&
+        int inert_teleporter = square_type == 5 &&
+            (!(square & 0x08) && !(square & 0x10) ? 1 :
+             csb_v1_runtime_f0225_inert_teleporter(
+                 d, profile->current_level, nx, ny, (square & 0x08) != 0)) &&
             !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
         int floor_sensor = ordinary && (square & 0x10) &&
             csb_v1_runtime_f0225_floor_sensor(
                 d, profile->current_level, x, y, nx, ny, group);
-        if ((!ordinary && !plain_door && !closed_teleporter) ||
+        if ((!ordinary && !plain_door && !inert_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {
