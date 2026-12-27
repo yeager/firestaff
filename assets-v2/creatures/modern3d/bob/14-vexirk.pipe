@@ -4,28 +4,48 @@
 h = hit
 def head(k) = k | move(s*0.022,-0.032*h,-0.009*h)
 # Keep the paired eyes first. Their G630 white flash is separate from the arcs.
-light_eyes = head(egg(0.092,-0.386,1.441,0.041,0.017,0.019) | mirror("x"))
-# Horizontal sections of a tapered jaw, hollow temples, recessed
-# eye sockets and pronounced cheekbones. The nose projects past the lips.
-def skull(a,rx,ry,z,q) = (rx*sin(a),-0.285-ry*cos(a)-q*cos(5*a)*(0.5+0.5*cos(a)),z)
-def jaw(z,rx,ry,q) = [skull(a,rx,ry,z,q) for a in linspace(0,2*pi*19/20,20)]
-dark_face = head(loft([[(0,-0.33,1.119)],jaw(1.13,0.066,0.125,0.004),
-    jaw(1.161,0.101,0.132,0.015),jaw(1.197,0.149,0.122,0.002),
-    jaw(1.233,0.173,0.128,0.012),jaw(1.281,0.18,0.131,0.021),
-    jaw(1.337,0.193,0.126,0.004),jaw(1.377,0.213,0.125,-0.021),
-    jaw(1.401,0.213,0.121,-0.013),jaw(1.44,0.202,0.103,0.016),
-    jaw(1.477,0.214,0.135,-0.006),jaw(1.502,0.219,0.132,0),
-    jaw(1.553,0.211,0.114,0.004),jaw(1.612,0.15,0.061,0),[(0,-0.29,1.641)]]))
+# An almond profile tilts up at the outside corner. Bob's local Y
+# follows the curvature of the orbit rather than a flat face plane.
+def eyelid(x,z,w) = [(x,-0.397+0.31*(x-0.09)+0.014*cos(a),
+    z+w*sin(a)) for a in linspace(0,2*pi*7/8,8)]
+light_eyes = head(loft([[(0.042,-0.406,1.437)],eyelid(0.055,1.436,0.008),
+    eyelid(0.072,1.438,0.016),eyelid(0.092,1.439,0.018),
+    eyelid(0.113,1.444,0.016),eyelid(0.131,1.45,0.009),
+    [(0.145,-0.376,1.456)]]) | mirror("x"))
+# Sculpt the front half of each section independently. Four pairs of
+# landmarks run from the bridge to the temple. Drop the inner edge
+# under the cheek and lift the outer edge toward the corner of the eye.
+def jaw(z,r,c,u,v,w,t,p,q) = [(0,-c,z),(0.22*r,-u,z+p),(0.48*r,-v,z+q),
+    (0.72*r,-w,z+q),(0.91*r,-t,z+0.5*q),(r,-0.285,z),
+    (0.95*r,-0.25,z),(0.81*r,-0.22,z),(0.59*r,-0.195,z),
+    (0.31*r,-0.188,z),(0,-0.18,z),(-0.31*r,-0.188,z),
+    (-0.59*r,-0.195,z),(-0.81*r,-0.22,z),(-0.95*r,-0.25,z),
+    (-r,-0.285,z),(-0.91*r,-t,z+0.5*q),(-0.72*r,-w,z+q),
+    (-0.48*r,-v,z+q),(-0.22*r,-u,z+p)]
+dark_face = head(loft([[(0,-0.33,1.119)],
+    jaw(1.13,0.065,0.407,0.404,0.392,0.363,0.321,0,0.005),
+    jaw(1.161,0.106,0.438,0.435,0.418,0.382,0.343,0.001,0.011),
+    jaw(1.194,0.147,0.416,0.417,0.404,0.374,0.341,0.001,0.015),
+    jaw(1.227,0.172,0.428,0.431,0.408,0.384,0.351,0.006,0.021),
+    jaw(1.264,0.184,0.441,0.446,0.416,0.38,0.35,0.006,0.022),
+    jaw(1.315,0.191,0.436,0.429,0.406,0.404,0.369,0.002,0.014),
+    jaw(1.362,0.215,0.42,0.414,0.425,0.407,0.356,0.004,0.018),
+    jaw(1.409,0.207,0.417,0.407,0.398,0.385,0.343,-0.002,0.002),
+    jaw(1.438,0.202,0.418,0.388,0.364,0.36,0.333,-0.004,0.005),
+    jaw(1.466,0.214,0.43,0.428,0.416,0.396,0.347,0.001,0.009),
+    jaw(1.51,0.221,0.416,0.424,0.407,0.38,0.341,0.003,0.008),
+    jaw(1.553,0.211,0.4,0.399,0.39,0.367,0.323,0,0.003),
+    jaw(1.612,0.15,0.341,0.34,0.331,0.319,0.298,0,0),[(0,-0.29,1.641)]]))
 def nose(z,b,rx,ry) = [(rx*cos(a),b+ry*sin(a),z) for a in linspace(0,2*pi*7/8,8)]
 accent_nose = head(loft([[(0,-0.458,1.321)],nose(1.335,-0.452,0.024,0.031),
-    nose(1.349,-0.442,0.056,0.051),nose(1.366,-0.445,0.043,0.052),
-    nose(1.384,-0.439,0.03,0.042),nose(1.437,-0.409,0.022,0.025),
+    nose(1.349,-0.436,0.049,0.044),nose(1.366,-0.444,0.039,0.06),
+    nose(1.384,-0.439,0.03,0.042),nose(1.437,-0.408,0.023,0.032),
     nose(1.479,-0.386,0.025,0.019),[(0,-0.378,1.49)]]))
-accent_grin = head(stem([(-0.109,-0.392,1.278),(-0.068,-0.419,1.24),
+accent_grin = head(stem([(-0.109,-0.396,1.269),(-0.068,-0.422,1.246),
     (-0.027,-0.433,1.232),(0,-0.433,1.225),(0.035,-0.432,1.234),
-    (0.079,-0.415,1.249),(0.11,-0.392,1.281)],[0.003,0.011,0.013,0.011,0.012,0.009,0.003]))
-dark_lip = head(tube([(-0.074,-0.408,1.224),(-0.033,-0.423,1.203),
-    (0.024,-0.428,1.203),(0.072,-0.408,1.226)],r=[0.004,0.017,0.016,0.005],segs=6))
+    (0.079,-0.417,1.254),(0.11,-0.397,1.274)],[0.003,0.011,0.013,0.011,0.012,0.009,0.003]))
+dark_lip = head(tube([(-0.074,-0.411,1.237),(-0.033,-0.426,1.208),
+    (0.024,-0.429,1.21),(0.072,-0.412,1.238)],r=[0.004,0.017,0.016,0.005],segs=6))
 dark_brows = head(tube([(0.023,-0.419,1.458),(0.081,-0.421,1.484),
     (0.131,-0.395,1.492),(0.18,-0.361,1.468)],r=[0.011,0.028,0.024,0.008],segs=5) | mirror("x"))
 # A pulled-back crown with soft compression creases over the nape.
@@ -94,7 +114,14 @@ def lining(d) = cuff(egg(0,-0.012,0,0.154,0.027,0.17),d)
 dark_cuff_l = lining(1)
 dark_cuff_r = lining(-1)
 def hand(k,d) = arm(k | rot(-15+18*h,d*(8+20*h),0) | move(d*(0.276+0.344*h),-0.388-0.024*h,0.717+0.792*h),d)
-def palm(d) = hand(join(egg(0,0,0,0.083,0.042,0.097),icosphere(1,0) | scale(0.042,0.022,0.06) | move(-0.032*d,-0.017,-0.01)),d)
+# The pad of the thumb swells into the palm. The opposite edge
+# curves toward the little finger, and the knuckles taper in depth.
+def pad(z,x,w,b,r,k,d) = [(d*(x+w*cos(a)),b+r*sin(a)+k*cos(2*a),
+    z-0.009*cos(a)) for a in linspace(0,2*pi*11/12,12)]
+def palm(d) = hand(loft([[(0,0,-0.083)],pad(-0.054,0,0.054,0,0.04,0.002,d),
+    pad(-0.012,-0.007,0.076,-0.005,0.047,-0.009,d),
+    pad(0.034,-0.004,0.083,-0.003,0.041,-0.012,d),
+    pad(0.064,0,0.075,0,0.027,-0.005,d),[(0,0,0.084)]]),d)
 accent_hand_l = palm(1)
 accent_hand_r = palm(-1)
 def wrist(d) = arm(stem([(d*(0.294+0.27*h),-0.277,0.74+0.578*h),(d*(0.276+0.315*h),-0.347,0.709+0.726*h),(d*(0.276+0.344*h),-0.391,0.717+0.789*h)],[0.068,0.057,0.059]),d)
@@ -102,17 +129,23 @@ accent_wrist_l = wrist(1)
 accent_wrist_r = wrist(-1)
 # Knuckles sit on a shallow arc. The fingertips spread in the cast
 # while the distal joint curls down over the palm at rest.
+# Make every distal section shorter than its predecessor but keep the
+# centres advancing on the short little finger as well as the long index.
+def reach(j) = 0.227-0.024*abs(j)-0.011*j
+def lift(j,z,k) = (1-h)*z+h*k*reach(j)
 def finger(d,j) = hand(tube([(j*0.036,0,0.036),(j*0.04,-0.009,0.077-0.01*abs(j)),
-    (j*(0.042+0.017*h),-0.036+0.031*h,0.117+0.034*h-0.018*abs(j)),
-    (j*(0.041+0.028*h),-0.066+0.073*h,0.111+0.089*h-0.026*abs(j)),
-    (j*(0.039+0.037*h),-0.084+0.086*h,0.084+0.124*h-0.027*abs(j)-0.011*j),
-    (j*(0.039+0.039*h),-0.086+0.086*h,0.075+0.144*h-0.027*abs(j)-0.011*j)],
+    (j*(0.042+0.014*h),-0.036+0.027*h,lift(j,0.117-0.018*abs(j),0.63)),
+    (j*(0.041+0.025*h),-0.066+0.069*h,lift(j,0.111-0.026*abs(j),0.84)),
+    (j*(0.039+0.033*h),-0.084+0.088*h,lift(j,0.084-0.027*abs(j)-0.011*j,0.95)),
+    (j*(0.039+0.035*h),-0.086+0.086*h,lift(j,0.075-0.027*abs(j)-0.011*j,1))],
     r=[0.022,0.023,0.019,0.017,0.014,0.006],segs=6),d)
 accent_index = finger(1,-1.5) | mirror("x")
 accent_middle = finger(1,-0.5) | mirror("x")
 accent_ring = finger(1,0.5) | mirror("x")
 accent_little = finger(1,1.5) | mirror("x")
-accent_thumb = hand(stem([(-0.036,0,0),(-0.073,-0.028,0.017),(-0.087-0.044*h,-0.042,0.053+0.039*h)],[0.029,0.023,0.013]),1) | mirror("x")
+accent_thumb = hand(tube([(-0.035,-0.006,-0.023),(-0.072,-0.025,0.008),
+    (-0.085-0.037*h,-0.042,0.039+0.024*h),(-0.08-0.062*h,-0.065,0.058+0.017*h)],
+    r=[0.035,0.031,0.023,0.012],segs=6),1) | mirror("x")
 
 # At rest these small closed arcs sit inside the robe.
 def spark(k) = k | scale(0.098+0.902*h,0.098+0.902*h,0.098+0.902*h) | move(0,0,0.691*(1-h))

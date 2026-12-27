@@ -7,6 +7,9 @@
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
 
+/* G627 and G630 ambient visibility through the last thumb vertex. */
+extern const uint8_t dm1_modern_vexirk_visibility[2][2611];
+
 /* G631–634. The first Bob tube has 18 annuli, four rings each plus
  * the end ring. The lip shares the material but has its own surface. */
 #define DM1_MODERN_WORM_RING 16u

@@ -270,6 +270,49 @@ def dragon_scales():
     return np.rint(height - height.mean() + 128).astype(np.uint8).tolist()
 
 
+def vexirk_visibility(pose):
+    """Approximate short-range ambient visibility from oriented triangle patches."""
+    import numpy as np
+
+    points, faces = [], []
+    for name, (vertices, indices) in pose.items():
+        # Keep the two eyes in vertex order. The spell has no physical
+        # surface and cannot cast a shadow from inside the resting robe.
+        if name == "light_cast":
+            break
+        if not name.startswith("light_"):
+            faces.append(np.array(indices).reshape(-1, 3) + len(points))
+        points.extend(vertices)
+    xyz = np.asarray(points, dtype=np.float64) / SCALE
+    faces = np.vstack(faces)
+    if len(xyz) != 2611:
+        raise ValueError("Check Vexirk vertex ranges after changing the Bob scene")
+    a, b, c = xyz[faces].transpose(1, 0, 2)
+    cross = np.cross(b-a, c-a)
+    area = np.linalg.norm(cross, axis=1)*0.5
+    normal = np.zeros_like(xyz)
+    for corners in faces.T:
+        np.add.at(normal, corners, cross)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+
+    # Integrate the projected solid angle of nearby faces. Subdivide
+    # the work into small batches and cap each patch at a hemisphere.
+    centres = (a+b+c)/3
+    visibility = []
+    for start in range(0, len(xyz), 32):
+        delta = centres - xyz[start:start+32, None, :]
+        r2 = np.einsum("ijk,ijk->ij", delta, delta)
+        i, j = np.nonzero((r2 > 1e-8) & (r2 < 0.25**2))
+        d = delta[i, j]
+        receive = np.maximum(0, np.einsum("ij,ij->i", d, normal[start+i]))
+        emit = np.maximum(0, -0.5*np.einsum("ij,ij->i", d, cross[j]))
+        dist = r2[i, j]
+        weight = receive*emit / (dist*(np.pi*dist+area[j]))
+        shadow = np.bincount(i, weight*(1-dist/0.25**2)**2, minlength=len(delta))
+        visibility.extend(np.rint(255*np.exp(-1.6*shadow)).astype(int))
+    return visibility
+
+
 def bake(directory):
     sources = sorted(SCENES.glob("[0-9][0-9]-*.pipe"))
     if [int(p.name[:2]) for p in sources] != list(range(27)):
@@ -283,6 +326,8 @@ def bake(directory):
         low, high, rest = (evaluate(script, s) for s in (-1, 1, 0))
         if not rest or rest.keys() != low.keys() or rest.keys() != high.keys() or rest.keys() != strike.keys():
             raise ValueError(f"{path}: mismatched gait parts")
+        if path.name.startswith("14-"):
+            visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
         first, start = len(points), len(parts)
         count = 0
         for name, (vertices, indices) in rest.items():
@@ -326,6 +371,13 @@ def bake(directory):
     lines += ["const uint8_t dm1_modern_dragon_scales[] = {"]
     for i in range(0, len(scales), 32):
         lines.append(" " + ",".join(map(str, scales[i:i + 32])) + ",")
+    lines += ["};"]
+    lines += ["const uint8_t dm1_modern_vexirk_visibility[2][2611] = {"]
+    for pose in visibility:
+        lines.append(" {")
+        for i in range(0, len(pose), 32):
+            lines.append("  " + ",".join(map(str, pose[i:i + 32])) + ",")
+        lines.append(" },")
     lines += ["};"]
     return "\n".join(lines) + "\n"
 

@@ -443,7 +443,7 @@ int main(void){
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */
-   CHECK(!asset&&a.vertexCount==2811&&a.indexCount==16362);
+   CHECK(!asset&&a.vertexCount==2803&&a.indexCount==16338);
    /* G628 exposes the nose in profile. The tip must project beyond
     * both eye slits and the shoulders must overlap a deep hood. */
    float nose=0,hood=0,eye=0;
@@ -467,6 +467,20 @@ int main(void){
     }
     CHECK(high-low>(ring<4?0.10f:0.034f));
    }
+   /* The curled fingers shelter one another at rest. Raising the
+    * hands exposes them, and each cast fingertip extends beyond the
+    * previous joint, even on the short little finger. */
+   unsigned curled=0,spread=0;
+   for(unsigned first=2275;first<2563;first+=36){
+    float extension=0;
+    for(unsigned j=0;j<36;j++){
+     curled+=dm1_modern_vexirk_visibility[0][first+j];
+     spread+=dm1_modern_vexirk_visibility[1][first+j];
+     if(j<6)extension+=b.vertices[first+30+j].y-b.vertices[first+18+j].y;
+    }
+    CHECK(extension>0.04f);
+   }
+   CHECK(spread>curled+288*35);
    unsigned hands[2]={0},arcs[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;

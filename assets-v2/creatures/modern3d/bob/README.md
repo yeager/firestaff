@@ -168,7 +168,7 @@ Other palettes retain the raw red finish until verified separately.
 The nose projects past the sockets in profile. The lifted cheeks,
 tapered jaw and lower lip are inferred beneath the dark hood. The
 grey smile uses 56 points at offset 396. Keep the 40-point sash at
-1643 and the two 30-point inner trails at 2703. The first three
+1643 and the two 30-point inner trails at 2695. The first three
 rings of each trail carry the raw graphic's red streaks (8).
 
 Twelve uneven rings form one continuous robe. The sleeves join the
@@ -176,9 +176,16 @@ shoulders and bunch above each cuff. Six sections per finger let
 the fingertips curl inward and spread apart during the cast.
 Both renderers vary thread spacing across the resting garment and
 perturb its normals and roughness. Bob verified all 31 named parts
-of the 2,811-vertex, 5,454-triangle mesh as closed with positive
+of the 2,803-vertex, 5,446-triangle mesh as closed with positive
 volume at rest, strike and both gait extremes. The fold depths,
 spark paths and motion between poses are interpretations.
+
+The eye slits follow the cheek contours. Four rings form each palm
+between the wrist and the knuckles. The baker estimates how much
+ambient light reaches each surface from nearby triangles within a
+quarter of a model unit. Both renderers blend the two visibility
+tables as the Vexirk raises its hands. This approximates shading
+between the fingers and under the cowl. Eyes and spells stay luminous.
 
 ## Magenta Worm G631–G634
 

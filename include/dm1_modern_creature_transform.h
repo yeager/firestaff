@@ -466,9 +466,9 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float shade = fmaxf(0.36f, fminf(1.13f,0.82f+8.0f*relief));
             if (!ring) shade *= 0.55f;
             for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
-        } else if (index >= 2283 && index < 2571) {
+        } else if (index >= 2275 && index < 2563) {
             /* Six six-point sections per finger. Tint the flexion creases. */
-            unsigned joint = ((index-2283)/6)%6;
+            unsigned joint = ((index-2275)/6)%6;
             if (joint == 1 || joint == 3) {
                 mat.baseColor[0] *= 0.76f;
                 mat.baseColor[1] *= 0.56f;
@@ -479,13 +479,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
                 mat.baseColor[c] = 1.0f;
                 mat.emissive[c] = 0.74f;
             }
-        } else if (cast && index >= 2703 && index < 2763 &&
-                   (index-2703)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
+        } else if (cast && index >= 2695 && index < 2755 &&
+                   (index-2695)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
             /* Red (8) inside the two blue G630 arcs. Follow the
              * first three six-point rings of each inner trail. */
             mat.baseColor[0] = mat.emissive[0] = 1.0f;
             mat.baseColor[1] = mat.emissive[1] = 0.012f;
             mat.baseColor[2] = mat.emissive[2] = 0.008f;
+        }
+        if (index >= 84 && index < 2611) {
+            /* The hood, folded sleeves and hands partly shelter the cloth
+             * and skin. Blend their two baked contact fields with the pose. */
+            float hit = fminf(1.0f,fmaxf(0.0f,p->creatureAttack));
+            float rest = dm1_modern_vexirk_visibility[0][index];
+            float raised = dm1_modern_vexirk_visibility[1][index];
+            float shade = 0.28f+0.72f*(rest+(raised-rest)*hit)/255.0f;
+            for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&

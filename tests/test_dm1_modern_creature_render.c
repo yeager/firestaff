@@ -511,7 +511,7 @@ static int vexirk_projected_palette(void)
         if (!dm1_creature_pose_material(&p,slot,slots+slot)) return 0;
     DM1ModernCreatureVertex arc={0};
     arc.material=3;
-    DM1ModernCreatureMaterial inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,2703);
+    DM1ModernCreatureMaterial inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,2695);
     if (slots[0].baseColor[0]>0.4f || inner.emissive[2]<0.8f) return 0;
     rgba[(39*64+32)*4+3]=0;
     return dm1_creature_pose_material(&p,0,slots) && slots[0].baseColor[0]>0.8f;

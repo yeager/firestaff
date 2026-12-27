@@ -20,6 +20,8 @@ with original media on CPU and OpenGL.
 
 The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
 has a continuous folded robe, a shaped face and articulated fingers.
+The resting and raised hands have separate baked shading. Both
+renderers blend it across the cast as the fingers spread.
 The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
 G630 under torchlight. The projected casts kept their ochre robes
 and blue arcs. In the G629 pair view both renderers preserved source
