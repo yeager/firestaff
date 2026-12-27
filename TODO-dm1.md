@@ -20,7 +20,7 @@ Check G523 throws in the left corridor and other thrown object aspects.
 Check mixed projectile ownership, lateral Silk Shirt meshes and other
 garments sharing G523 in flight. Verify odd-cell pile
 shifts for the near pickup targets and side lanes. Check the Hall
-corridor text and nearby mirror payload before admitting the 3D shirt.
+corridor text and nearby mirror payload before showing a landed shirt in 3D.
 Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
