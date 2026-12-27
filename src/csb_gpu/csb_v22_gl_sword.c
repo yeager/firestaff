@@ -818,11 +818,21 @@ int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_co
     return n == COUNT;
 }
 
+static void reverse_flight_triangle_winding(float *vertices, int vertex_count)
+{
+    for (int i = 0; i < vertex_count; i += 3)
+        for (int c = 0; c < 8; ++c) {
+            float t = vertices[(i+1)*8+c];
+            vertices[(i+1)*8+c] = vertices[(i+2)*8+c];
+            vertices[(i+2)*8+c] = t;
+        }
+}
+
 int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
                                            int direction, float x, float z)
 {
     static const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
-    if (!vertices || vertex_count < 1 || direction < 0 || direction > 3 ||
+    if (!vertices || vertex_count < 3 || vertex_count % 3 || direction < 0 || direction > 3 ||
         !isfinite(x) || !isfinite(z)) return 0;
     for (int i = 0; i < vertex_count; ++i) {
         float *v = vertices+i*8;
@@ -834,6 +844,8 @@ int csb_v22_throwing_star_flight_transform(float *vertices, int vertex_count,
         v[6] = -nz;
         v[7] = dz[direction]*nx - dx[direction]*ny;
     }
+    /* The flight basis has determinant -1. Preserve outward faces for culling. */
+    reverse_flight_triangle_winding(vertices, vertex_count);
     return 1;
 }
 
@@ -881,7 +893,7 @@ int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
                                     int graphic, int direction, float x, float z)
 {
     static const float dx[4] = {0, 1, 0, -1}, dz[4] = {-1, 0, 1, 0};
-    if (!vertices || vertex_count < 1 || direction < 0 || direction > 3 ||
+    if (!vertices || vertex_count < 3 || vertex_count % 3 || direction < 0 || direction > 3 ||
         (graphic != 511 && graphic != 512 && graphic != 516) ||
         !isfinite(x) || !isfinite(z)) return 0;
     for (int i = 0; i < vertex_count; ++i) {
@@ -895,6 +907,8 @@ int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
         v[6] = -nz;
         v[7] = dz[direction]*nx - dx[direction]*ny;
     }
+    /* This basis also reflects the mesh while transforming its normals. */
+    reverse_flight_triangle_winding(vertices, vertex_count);
     return 1;
 }
 

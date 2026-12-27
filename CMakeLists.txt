@@ -9520,6 +9520,13 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 target_compile_options(test_csb_v22_shared_items PRIVATE -UNDEBUG)
             endif()
             add_test(NAME csb_v22_shared_items COMMAND test_csb_v22_shared_items)
+            add_executable(test_csb_v22_flight_winding
+                tests/test_csb_v22_flight_winding.c
+                src/csb_gpu/csb_v22_gl_sword.c)
+            target_include_directories(test_csb_v22_flight_winding PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/include)
+            target_link_libraries(test_csb_v22_flight_winding PRIVATE m)
+            add_test(NAME csb_v22_flight_winding COMMAND test_csb_v22_flight_winding)
         endif()
         target_sources(firestaff_m11 PRIVATE src/engine/m11_csb_v22_present.c)
         target_link_libraries(firestaff_m11 PRIVATE firestaff_csb_v22_gpu)
