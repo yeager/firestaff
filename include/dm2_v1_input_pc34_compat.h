@@ -117,6 +117,21 @@ void dm2_v1_handle_ui_event(
     const DM2_V1_HandleUiEventRequest *req,
     DM2_V1_HandleUiEventReceipt *receipt);
 
+/* Source SKW_1031_111e delay and input gates. The caller owns the
+ * cursor and clears the blocking flags at their source lifecycle points. */
+typedef struct {
+    const int8_t *cursor;
+    uint16_t delay;
+    uint8_t mouse_busy;
+    uint8_t flag_0478;
+    uint8_t flag_048c;
+} DM2_V1_EventClock;
+
+/* Decrement delay even while blocked. Return nonzero when a slice ran.
+ * Callbacks may update the clock through their context. */
+int dm2_v1_event_clock_advance(DM2_V1_EventClock *clock, uint16_t elapsed,
+                              const DM2_V1_ExecEventCallbacks *cb, void *ctx);
+
 /* Advance one source execution slice. The caller retains the cursor between
  * slices and supplies source-owned delay/queue state. NULL means finished.
  * Bytecode must point to a complete trusted source script. */

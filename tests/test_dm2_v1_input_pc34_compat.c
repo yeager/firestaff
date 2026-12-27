@@ -578,6 +578,38 @@ static void test_handle_ui_event_viewport(void)
     printf("  PASS: handle_ui_event_viewport\n");
 }
 
+static void clock_delay(void *ctx, uint8_t delay)
+{
+    ((DM2_V1_EventClock *)ctx)->delay = delay;
+}
+
+static void test_event_clock(void)
+{
+    const int8_t code[] = {0x00, 6, (int8_t)0x81};
+    DM2_V1_EventClock clock = {code, 0, 0, 0, 0};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.set_delay = clock_delay;
+    assert(dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    assert(clock.delay == 6 && clock.cursor == code + 2);
+    clock.mouse_busy = 1;
+    assert(!dm2_v1_event_clock_advance(&clock, 4, &cb, &clock));
+    assert(clock.delay == 2);
+    assert(!dm2_v1_event_clock_advance(&clock, 9, &cb, &clock));
+    assert(clock.delay == 0 && clock.cursor == code + 2);
+    clock.mouse_busy = 0;
+    clock.flag_0478 = 1;
+    assert(!dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    clock.flag_0478 = 0;
+    clock.flag_048c = 1;
+    assert(!dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    clock.flag_048c = 0;
+    assert(dm2_v1_event_clock_advance(&clock, 0, &cb, &clock));
+    assert(!clock.cursor);
+    assert(!dm2_v1_event_clock_advance(&clock, 1, &cb, &clock));
+    printf("  PASS: event_clock\n");
+}
+
 int main(void)
 {
     printf("dm2_v1_input_pc34_compat tests:\n");
@@ -593,6 +625,7 @@ int main(void)
     test_exec_event_set_delay();
     test_exec_event_charsheet_options();
     test_exec_event_source_sequence();
+    test_event_clock();
     test_exec_event_terminal_opcode();
     test_exec_event_source_option_timing();
     test_exec_event_null_safety();
@@ -601,6 +634,6 @@ int main(void)
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 18 tests passed.\n");
+    printf("All 19 tests passed.\n");
     return 0;
 }

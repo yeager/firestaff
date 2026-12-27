@@ -1,3 +1,12 @@
+## DOS event clock gate
+
+The compatibility event clock now follows SKW_1031_111e
+(SKWINDOS/dm2bya.cpp:6804-6821). It subtracts elapsed time before
+checking mouse and event blockers and resumes the retained cursor when
+the delay expires. The focused test covers partial and excess elapsed
+time, each blocker, and terminal execution. The live input loop still
+needs to own the clock and its source flag lifecycle.
+
 ## DOS character-sheet option mask owner
 
 The runtime now owns v1e100c option bits, admits opcode-13 updates only

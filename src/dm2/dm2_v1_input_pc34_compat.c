@@ -295,6 +295,23 @@ void dm2_v1_exec_event_step(
     }
 }
 
+int dm2_v1_event_clock_advance(DM2_V1_EventClock *clock, uint16_t elapsed,
+                              const DM2_V1_ExecEventCallbacks *cb, void *ctx)
+{
+    /* SKWINDOS/dm2bya.cpp:6804-6821 subtracts elapsed before
+     * checking mouse and event flags. An expired delay runs immediately. */
+    if (!clock || !cb) return 0;
+    if (elapsed < clock->delay) {
+        clock->delay -= elapsed;
+        return 0;
+    }
+    clock->delay = 0;
+    if (clock->mouse_busy || clock->flag_0478 || clock->flag_048c ||
+        !clock->cursor) return 0;
+    dm2_v1_exec_event_step(cb, ctx, &clock->cursor);
+    return 1;
+}
+
 void dm2_v1_exec_event(
     const DM2_V1_ExecEventCallbacks *cb, void *ctx, const int8_t *bytecode)
 {
