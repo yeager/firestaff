@@ -1075,6 +1075,42 @@ int main(int argc, char **argv)
             }
             free(expected);
         }
+        if (good) {
+            Nexus_V1_TitleState2Result display_result;
+            static uint8_t composed[NEXUS_FB_W * NEXUS_FB_H * 4U];
+            memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+            memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 2;
+            memset(seed + 0x82d64, 0, 4);
+            memset(seed + 0x82d28, 0, 4); seed[0x82d2b] = 1;
+            memset(seed + 0x82d2e, 0, 2);
+            good = nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                nexus_v1_title_session_step_state2(&title, &state, 1, 1, &display_result) &&
+                display_result.processed &&
+                nexus_v1_title_session_render_recorded_preview(&title, composed, sizeof(composed));
+            if (good) {
+                const uint8_t *r = title.scene_binding->scene->work_ram_high;
+                size_t visible = 0;
+                good = (r[0x95299] & 1u) && !(r[0x95299] & 2u);
+                for (size_t i = 0; i < sizeof(composed); i += 4)
+                    visible += (composed[i] | composed[i+1] | composed[i+2]) != 0;
+                printf("State-two initial fade: %zu visible pixels\n", visible);
+                memcpy(seed, r, 0x100000u);
+                unsigned ticks = 0;
+                while (good && (seed[0x80af6] || seed[0x80af7]) && ticks < 128u) {
+                    good = nexus_v1_title_fade_advance(dm, sizeof(dm), seed, 0x100000u, 1) &&
+                        nexus_v1_title_sprite_tick(dm, sizeof(dm), seed, 0x100000u, 1);
+                    ++ticks;
+                }
+                good = good && ticks && !seed[0x80af6] && !seed[0x80af7] &&
+                    nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                    nexus_v1_title_session_render_recorded_preview(&title, composed, sizeof(composed));
+                visible = 0;
+                for (size_t i = 0; i < sizeof(composed); i += 4)
+                    visible += (composed[i] | composed[i+1] | composed[i+2]) != 0;
+                good = good && visible;
+                printf("State-two after %u fade ticks: %zu visible pixels\n", ticks, visible);
+            }
+        }
         free(seed);
         if (!good) { fprintf(stderr, "Bootstrap title state zero failed after %u callbacks\n", probe.calls); goto done; }
     }
