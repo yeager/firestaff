@@ -2078,8 +2078,8 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
  focal=frame->width/(2.0f*plane);
  for(p=0;p<s->primitiveCount;p++){
   const Dm1ModernPrimitive *object=&s->primitives[p];
-  float cx=object->x,cz=object->z,ground[4];
-  int hasGround=dm1_contact_ground_footprint(object,camera,ground);
+  float cx=object->x,cz=object->z,ground[4],contacts[8];
+  int hasGround=dm1_contact_ground_footprints(object,camera,ground,contacts);
   if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround)continue;
   float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
   float height=fmaxf(0.0f,fminf(1.5f,object->height));
@@ -2106,8 +2106,9 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
    float dx=cx-camera->x,dz=cz-camera->z;
    float forward=dx*fx+dz*fz,side=-dx*fz+dz*fx;
    float bound=radius;
-   if(hasGround)bound=fmaxf(bound,hypotf(ground[0]-cx,ground[1]-cz)+
-                                   fmaxf(ground[2],ground[3]));
+   if(hasGround)for(int i=0;i<8 && contacts[i+2]>0.0f;i+=4)
+    bound=fmaxf(bound,hypotf(contacts[i]-cx,contacts[i+1]-cz)+
+                      fmaxf(contacts[i+2],contacts[i+3]));
    if(forward>bound+0.01f){
     float nearD=forward-bound,farD=forward+bound;
     float a=(side-bound)/nearD,b=(side-bound)/farD;
@@ -2134,8 +2135,12 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
     dist2=((wx-cx)*(wx-cx)+(wz-cz)*(wz-cz))/(radius*radius);
     weight=dist2<1.0f?strength*0.38f*(1.0f-dist2)*(1.0f-dist2):0.0f;
     if(hasGround){
-     float gx=(wx-ground[0])/ground[2],gz=(wz-ground[1])/ground[3];
-     float gd=gx*gx+gz*gz;
+     /* The nearest sole wins where soft edges overlap. */
+     float gd=1.0f;
+     for(int j=0;j<8 && contacts[j+2]>0.0f;j+=4){
+      float gx=(wx-contacts[j])/contacts[j+2],gz=(wz-contacts[j+1])/contacts[j+3];
+      gd=fminf(gd,gx*gx+gz*gz);
+     }
      if(gd<1.0f)weight=1.0f-(1.0f-weight)*
          (1.0f-strength*0.72f*(1.0f-gd)*(1.0f-gd));
     }

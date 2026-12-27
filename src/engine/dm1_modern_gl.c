@@ -136,7 +136,7 @@ typedef struct GlState {
  int materialsReady,brdfReady,rendered;
  int contactCount,contactFloorMaterial;
  float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
- float contactGround[DM1_MODERN_PRIMITIVE_CAPACITY*4];
+ float contactGround[DM1_MODERN_PRIMITIVE_CAPACITY*8];
  float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
  float contactTanHalf,contactJitterX,contactJitterY;
  float motionJitterX,motionJitterY;
@@ -775,7 +775,7 @@ static const char *present_fragment_shader=
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
  "    if(object.z<=0.0)continue;\n"
- "    vec4 ground=texelFetch(contactGround,ivec2(i,0),0);\n"
+ "    vec4 ground=texelFetch(contactGround,ivec2(2*i,0),0);\n"
  "    float floorY=(float(p.y)+0.5-float(size.y)*0.5+contactJitterY)*\n"
  "                 (2.0*contactTanHalf/float(size.x))*d;\n"
  "    if(ground.z>0.0&&abs(floorY+0.5)>=0.05)continue;\n"
@@ -783,6 +783,8 @@ static const char *present_fragment_shader=
  "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
  "     hdr*=factor;}\n"
  "    if(ground.z>0.0&&abs(floorY+0.5)<0.05){vec2 g=(world-ground.xy)/ground.zw;float gd=dot(g,g);\n"
+ "     vec4 other=texelFetch(contactGround,ivec2(2*i+1,0),0);\n"
+ "     if(other.z>0.0){g=(world-other.xy)/other.zw;gd=min(gd,dot(g,g));}\n"
  "     if(gd<1.0)hdr*=1.0-object.w*0.72*(1.0-gd)*(1.0-gd); }\n"
  "   }\n"
  "  }\n"
@@ -1110,7 +1112,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  if(!linked)goto fail;
  s->gl.GenVertexArrays(1,&s->vao);
  s->gl.GenBuffers(1,&s->vbo);
- s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,1,
+ s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY*2,1,
                                      GL_RGBA32F,GL_RGBA,GL_FLOAT);
  if(!allocate_viewport_targets(s,width,height))goto fail;
  s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+1,DM1_MODERN_SURFACE_TILE_SIZE);
@@ -2870,7 +2872,8 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
  s->contactJitterY=camera->jitterY;
  for(i=0;i<s->contactCount;i++){
   const Dm1ModernPrimitive *object=&scene->primitives[i];
-  int hasGround=dm1_contact_ground_footprint(object,camera,s->contactGround+i*4);
+  float ground[4];
+  int hasGround=dm1_contact_ground_footprints(object,camera,ground,s->contactGround+i*8);
   if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround){
    memset(s->contactData+i*4,0,4u*sizeof(float));continue;
   }
@@ -2885,8 +2888,8 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
    ly=scene->pointLightPosition[1]-object->y;
   }
   if(hasGround){
-   cx=s->contactGround[i*4];cz=s->contactGround[i*4+1];
-   radius=fmaxf(radius,1.4f*fmaxf(s->contactGround[i*4+2],s->contactGround[i*4+3]));
+   cx=ground[0];cz=ground[1];
+   radius=fmaxf(radius,1.4f*fmaxf(ground[2],ground[3]));
   }else if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;}
   if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
@@ -2902,7 +2905,7 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
  if(s->contactCount>0){
   GlApi *g=&s->gl;
   g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
-  g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,s->contactCount,1,GL_RGBA,GL_FLOAT,
+  g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,s->contactCount*2,1,GL_RGBA,GL_FLOAT,
                    s->contactGround);
  }
 }

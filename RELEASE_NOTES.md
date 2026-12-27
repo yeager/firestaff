@@ -14,6 +14,9 @@
 - Rest both magical greaves together on the Modern DM1 floor while
   preserving their inventory appearance.
 
+- Place soft floor shadows under each foot of Mummies, skeletons, Trolins
+  and Demons in Modern DM1.
+
 - Reuse identical output rows during adaptive Modern scaling when no door
   overlay requires per-pixel composition. At 2× enlargement, copy scene
   pixels directly to the canvas within each source-owned region.

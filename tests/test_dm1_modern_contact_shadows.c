@@ -64,6 +64,47 @@ static int check_projected_contact_bounds(void){
  }
  frame_free(&frame);return 1;
 }
+/* Recover each sole center independently from the renderer's posed
+ * vertices. Rotating the creature must rotate both contacts as well. */
+static int check_biped_contacts(void){
+ const int types[]={10,12,16,22};
+ Dm1ModernCamera camera={0};
+ Dm1ModernPrimitive p={0};
+ p.kind=DM1_MODERN_CREATURE;p.sourceCreatureMesh=1;
+ p.x=p.z=5.5f;p.width=0.75f;p.height=1.0f;
+ for(int t=0;t<4;t++)for(int attack=0;attack<2;attack++)for(int phase=0;phase<16;phase++){
+  p.sourceCreatureType=types[t];p.creatureAttack=(float)attack;
+  p.creaturePhase=(phase+0.5f)*(6.28318530718f/16.0f);
+  const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(types[t],p.creaturePhase,p.creatureAttack);
+  if(!m)return 0;
+  float minY=1.0e30f;
+  for(unsigned i=0;i<m->vertexCount;i++)minY=fminf(minY,m->vertices[i].y);
+  p.y=-0.5f+(0.5f-minY/1.8f)*p.height;
+  float scale=dm1_creature_pose_horizontal_scale(m,p.width,p.height,types[t]);
+  for(int facing=0;facing<4;facing++){
+   float ground[4],feet[8],lo[4]={100,100,100,100},hi[4]={0};
+   p.sourceCreatureFacing=facing;
+   if(!dm1_contact_ground_footprints(&p,&camera,ground,feet))return 0;
+   for(unsigned i=0;i<m->vertexCount;i++){
+    const DM1ModernCreatureVertex *v=m->vertices+i;
+    if(v->y>minY+0.18f)continue;
+    int side=v->x>=0.0f;
+    float xyz[3],normal[3];
+    dm1_creature_transform(&p,v,scale,xyz,normal);
+    for(int axis=0;axis<2;axis++){
+     int k=2*side+axis;
+     lo[k]=fminf(lo[k],xyz[2*axis]);hi[k]=fmaxf(hi[k],xyz[2*axis]);
+    }
+   }
+   for(int k=0;k<4;k++){
+    int j=4*(k/2)+k%2;
+    if(lo[k]>=hi[k] || feet[j+2]<=0.0f ||
+       fabsf(feet[j]-0.5f*(lo[k]+hi[k]))>0.0001f)return 0;
+   }
+  }
+ }
+ return 1;
+}
 int main(void){
  enum {W=448,H=272,N=W*H};
  SDL_Window *window;SDL_GLContext context;Dm1ModernGl gl={0};
@@ -71,6 +112,7 @@ int main(void){
  Dm1ModernFrame cpu={0},gpu={0};float *cpuBase,*gpuBase;
  int i,cpuHits=0,gpuHits=0,overlap=0;uint64_t start,cpuNs=0,gpuNs=0,cpuBaseNs=0,gpuBaseNs=0;
  if(!check_projected_contact_bounds())return 43;
+ if(!check_biped_contacts())return 67;
  if(!SDL_Init(SDL_INIT_VIDEO)){
   SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
   if(!SDL_Init(SDL_INIT_VIDEO))return 77;
@@ -250,8 +292,7 @@ int main(void){
   }
   free(cpuLdr);free(gpuLdr);free(cpuPlain);free(gpuPlain);
  }
- /* A grounded imported creature uses its posed sole bounds. A lifted
-  * creature must retain only the existing broad cast approximation. */
+ /* Only grounded creatures can cast a contact on the floor plane. */
  {
   static const uint8_t sprite[4]={255,255,255,255};
   Dm1ModernPrimitive *p=&scene.primitives[0];
@@ -294,7 +335,11 @@ int main(void){
    item.sourceItemType=THING_TYPE_POTION;item.sourceItemSubtype=0;
    item.sourceItemFacing=0;
    item.y=-0.5f+(0.5f-lowest/1.8f)*item.height;
-   if(!dm1_contact_ground_footprint(&item,&camera,rotated))return 60;
+   /* Reusing a two-foot slot for an item must clear the second ellipse. */
+   float contacts[8];
+   if(!dm1_contact_ground_footprints(p,&camera,rotated,contacts) || contacts[6]<=0.0f ||
+      !dm1_contact_ground_footprints(&item,&camera,rotated,contacts) ||
+      memcmp(contacts,rotated,sizeof(rotated)) || contacts[6]!=0.0f)return 60;
    /* The source mirror also reflects the footprint's lateral center. */
    item.sourceItemType=THING_TYPE_ARMOUR;item.sourceItemSubtype=4;
    asset=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,4);
@@ -309,6 +354,46 @@ int main(void){
       fabsf(g[1]-rotated[1])>0.0001f)return 66;
    item.sourceItemSubtype=255;
    if(dm1_contact_ground_footprint(&item,&camera,rotated))return 61;
+  }
+  /* Isolate the floor by adding the caster after rasterization. Compare
+   * the native shader with CPU shading of the exact same GL attachments.
+   * Each foot should cast a deeper contact than the center of the stance. */
+  {
+   float stance[4],feet[8];
+   if(!dm1_contact_ground_footprints(p,&camera,stance,feet))return 68;
+   scene.primitiveCount=0;
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 69;
+   scene.primitiveCount=1;
+   memcpy(gpuBase,gpu.hdrRgb,N*3*sizeof(float));
+   uint8_t *actual=malloc(N*4u),*expected=malloc(N*4u);
+   if(!actual || !expected || !dm1_modern_contact_shadows(&scene,&camera,&gpu) ||
+      !dm1_modern_tonemap_rgba8(&gpu,expected,W*4,1.0f) ||
+      !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,actual,W*4,1.0f,0.0f))return 70;
+   for(int i=0;i<3;i++){
+    const float *center=i==2?stance:feet+i*4;
+    float focal=W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f));
+    float size=focal/(center[0]-camera.x);
+    int x=(int)(W*0.5f+(center[1]-camera.z)*size),y=(int)(H*0.5f+0.5f*size);
+    /* Select the nearest eligible floor receiver. A groove in the
+     * procedural stone can fail the normal guard at the exact center. */
+    if(x<2 || x>=W-2 || y<2 || y>=H-2)return 71;
+    int at=-1,best=9;
+    for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+     int q=(y+dy)*W+x+dx,d2=dx*dx+dy*dy;
+     if(d2<best && gpu.materialId[q]==scene.floorMaterialId && gpu.normalXyz[q*3+1]>=0.92f){
+      at=q;best=d2;
+     }
+    }
+    if(at<0)return 71;
+    float ratio=gpu.hdrRgb[at*3]/gpuBase[at*3];
+    printf("Mummy floor sample %d attenuation %.3f CPU=%u GL=%u\n",
+           i,ratio,expected[at*4],actual[at*4]);
+    if(gpu.materialId[at]!=scene.floorMaterialId || !isfinite(ratio) ||
+       (i==2 ? ratio<0.60f || ratio>0.65f : ratio>0.35f))return 72;
+    for(int c=0;c<3;c++)
+     if(abs((int)expected[at*4+c]-actual[at*4+c])>2)return 73;
+   }
+   free(actual);free(expected);
   }
   scene.primitiveContactShadowStrength=0.0f;
   if(!dm1_modern_scene_render(&scene,&camera,&cpu) ||

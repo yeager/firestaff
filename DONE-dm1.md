@@ -11436,6 +11436,14 @@ blur, GPU smoke, and HDRI tests pass. A warm 448x272 blur-only CPU fixture
 measured 1.938 ms/frame after the change versus 2.333 ms/frame with the old
 CPU source. Classic and gameplay presentation remain unchanged.
 
+## Modern two-foot floor contacts
+
+Mummies, skeletons, Trolins and Demons now cast separate soft contacts
+under the posed soles. The CPU and GPU contact test passed, including
+the solid-cell and pit controls. The controlled PC34 G613 doorway pose
+lost the concentrated shadow between the feet. Its G819 control stayed
+byte-identical. See [floor contacts](docs/dm1/MODERN_CONTACT_SHADOWS.md).
+
 ## Modern contact shadow solid-cell gate (2026-12-23)
 
 CPU and GPU floor-contact paths now suppress a primitive whose projected
