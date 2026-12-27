@@ -1004,6 +1004,39 @@ int main(int argc, char **argv)
                                    first, pixels, WIDTH*4) ||
         !check_scene_scale(&packet, material, environment, view_projection,
                            first, second, saved, pixels)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-source-light") == 0) {
+        uint8_t old_row = runtime->dungeon_view_palette_index;
+        size_t changed = 0;
+        /* Hold the RGB6 palette constant to isolate the Modern specular
+         * modulation driven by the source-owned F0337 row. */
+        if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette))
+            goto cleanup;
+        runtime->dungeon_view_palette_index = 0;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH*4, &viewport_quads)) {
+            runtime->dungeon_view_palette_index = old_row;
+            goto cleanup;
+        }
+        runtime->dungeon_view_palette_index = 5;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH*4, &viewport_quads)) {
+            runtime->dungeon_view_palette_index = old_row;
+            goto cleanup;
+        }
+        for (size_t p = 0; p < pixels; p += 4)
+            changed += memcmp(first+p, second+p, 3) != 0;
+        runtime->dungeon_view_palette_index = 0;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH*4, &viewport_quads)) {
+            runtime->dungeon_view_palette_index = old_row;
+            goto cleanup;
+        }
+        runtime->dungeon_view_palette_index = old_row;
+        if (!changed || memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB source light: changed=%zu restored=yes\n", changed);
+        ok = 1;
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-live-scale") == 0) {
         SDL_setenv_unsafe("FIRESTAFF_CSB_RENDER_SCALE", "1", 1);
         if (!csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile, initial_palette) ||

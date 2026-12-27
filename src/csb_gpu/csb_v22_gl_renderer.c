@@ -93,6 +93,7 @@ typedef struct CSB_V22_GLState {
     int environment_quarter_turn;
     int hdr_lighting;
     float exposure;
+    float source_specular_light;
     float bloom_strength;
     float reflection_blur;
     float diffuse_ibl_strength;
@@ -171,7 +172,7 @@ static const char scene_fragment_source[] =
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
-    "uniform float volumetric_scattering;\n"
+    "uniform float volumetric_scattering,source_specular_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
@@ -363,7 +364,7 @@ static const char scene_fragment_source[] =
     "vec3 f=f0+(vec3(1.0)-f0)*pow(1.0-vh,5.0);\n"
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
     "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
-    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl*intensity;\n"
+    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
     /* Smooth finite range avoids a visible boundary as torches move.
      * The minimum distance bounds the inverse-square singularity. */
@@ -384,7 +385,7 @@ static const char scene_fragment_source[] =
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
-    "env_f*env_s;\n"
+    "env_f*env_s*source_specular_light;\n"
     "radiance+=albedo*emission;\n"
     "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
     "float shade=0.0;"
@@ -876,6 +877,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->scene_width = (int)ceilf(width * scene_scale);
     state->scene_height = (int)ceilf(height * scene_scale);
     state->exposure = 0.45f;
+    state->source_specular_light = 1.0f;
     state->bloom_strength = 0.04f;
     state->reflection_blur = 1.0f;
     state->diffuse_ibl_strength = 1.0f;
@@ -1389,6 +1391,20 @@ int csb_v22_gl_renderer_set_volumetric_scattering(
     state->volumetric_scattering = strength;
     state->history_valid = 0;
     state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_source_specular_light(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f) return 0;
+    if (state->source_specular_light != strength) {
+        state->source_specular_light = strength;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
     return 1;
 }
 
@@ -2278,6 +2294,8 @@ static int draw_internal(
                 state->volumetric_scattering);
     glUniform1f(glGetUniformLocation(state->scene_program, "environment_turn"),
                 (float)state->environment_quarter_turn * 0.25f);
+    glUniform1f(glGetUniformLocation(state->scene_program, "source_specular_light"),
+                state->source_specular_light);
     glUniform1i(glGetUniformLocation(state->scene_program, "hdr_lighting"),
                 state->hdr_lighting);
     glUniform1f(glGetUniformLocation(state->scene_program,

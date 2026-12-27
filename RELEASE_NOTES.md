@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern dims camera and environment specular highlights with the
+  source light level. Torch lighting and emissive materials remain active.
+
 - CSB Modern preserves the original floor and ceiling perspective tint
   while adding soft contact shading where solid walls meet those surfaces.
   Wide views extend the source tint by horizontal mirroring.

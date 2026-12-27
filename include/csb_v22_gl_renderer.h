@@ -131,6 +131,12 @@ int csb_v22_gl_renderer_set_volumetric_scattering(
 int csb_v22_gl_renderer_set_environment_quarter_turn(
     CSB_V22_GLRenderer *renderer, int direction);
 
+/* Scale Modern non-emissive specular lighting when source albedo already
+ * includes a dungeon-light palette. Diffuse and local torch light are unchanged.
+ * Defaults to one. Changing the value invalidates temporal history. */
+int csb_v22_gl_renderer_set_source_specular_light(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Linear exposure multiplier before the filmic display curve. */
 int csb_v22_gl_renderer_set_exposure(
     CSB_V22_GLRenderer *renderer, float exposure);

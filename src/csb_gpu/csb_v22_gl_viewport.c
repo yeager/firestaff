@@ -4959,6 +4959,19 @@ int csb_v22_gl_viewport_draw(
         }
         state->material_cache_current = cache_slot;
     }
+    /* PANEL.C F0337 selects G0304 from DATA.C G0040's light thresholds.
+     * The active RGB6 row already shades albedo. Apply its normalized light
+     * floor only to Modern specular and environment reflections, which would
+     * otherwise stay bright in a dark source row. This is a Modern estimate,
+     * not a physical intensity encoded by the original palette. */
+    {
+        static const float light_floor[6] = {99.0f,75.0f,50.0f,25.0f,1.0f,0.0f};
+        int row = runtime->dungeon_view_palette_index;
+        if (row < 0 || row >= 6 ||
+            !csb_v22_gl_renderer_set_source_specular_light(
+                &state->renderer, light_floor[row] / light_floor[0]))
+            return reject_frame(state);
+    }
     /* ReDMCSB DUNGEON.C F0150 defines north/east/south/west as the
      * cardinal directions. The HDR panorama is north-facing at turn zero.
      * Source-derived lighting remains in its original view-relative frame. */

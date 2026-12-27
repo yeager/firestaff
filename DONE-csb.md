@@ -12977,3 +12977,17 @@ against independent wall-segment distances. Controlled masked and partial
 walls were excluded. Production GL tests passed for both editions, including
 a controlled wall-uniform smoke check. Natural-scene visual review and
 sustained performance measurements remain open.
+
+## CSB Modern source-light specular response
+
+PANEL.C F0337 selects a dungeon palette using the thresholds in DATA.C
+G0040. The active RGB6 row already shades the source albedo. Modern now
+uses the normalized threshold as an estimate for non-emissive camera
+specular and environment reflections only. It leaves diffuse albedo,
+local torch lighting and emission unchanged to avoid shading the source
+colors twice. This estimate is a Modern interpretation of the palette.
+
+F31E/J GPU checks isolate rows zero and five with identical RGB6 input.
+Both changed 253,832 pixels and restored the first frame exactly.
+The wide GPU tests also verify the default response and invalid bounds.
+Natural-scene comparison across changing torch and magic light remains open.
