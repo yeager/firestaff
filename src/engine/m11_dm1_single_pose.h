@@ -80,8 +80,8 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     /* DUNVIEW.C:7523,7691. D1L visits only back-right and front-right.
-     * D1R visits back-left and front-left. D2R reverses the order on
-     * each row (DUNVIEW.C:7018,7211). */
+     * D1R visits back-left and front-left. D2R and D3R reverse each
+     * row compared with D2L and D3L (DUNVIEW.C:6476,6618,7018,7211). */
     static const unsigned cellsByLane[2][3]={{0x0032,0x3421,0x0041},{0x3421,0x3421,0x4312}};
     static const short d2x[2][4]={{4,46,35,-20},{177,224,243,189}};
     const struct DungeonThings_Compat *things=s->world.things;
@@ -91,7 +91,7 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
              (y-s->world.party.mapY)*dy[(direction+1)&3];
     if(thing!=0x1049 || map!=8 || s->world.partyMapIndex!=map ||
        s->world.party.mapIndex!=map || depth<0 || depth>2 ||
-       side < -1 || side > 1 || (side>0 && depth==2) ||
+       side < -1 || side > 1 ||
        (x-s->world.party.mapX)*dx[direction]+(y-s->world.party.mapY)*dy[direction]!=depth+1 ||
        !things || !things->groups || index>=things->groupCount ||
        things->groups[index].creatureType!=14 || things->groups[index].count!=1)
@@ -141,11 +141,14 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
     /* G0219:1641 selects set 0. PC34 C696 zones 3200, 3225 and
      * 3240 start the D3C, D2C and D1C rows. Both offsets are zero. */
     if(side && depth==2){
-        /* DUNVIEW.C:6476 dispatches D3L in 0x3421 order. C696
-         * zones 3205-3208 use viewport coordinates, not G0224. */
-        static const int d3left[4]={35,63,58,27};
-        out->x=d3left[out->cell];
-        out->y=out->cell>=2?72:68;
+        /* F0115 (DUNVIEW.C:5616-5627), C696 zones 3205-3208 and
+         * 3210-3213. D3R back-right is one pixel higher than back-left. */
+        static const short d3[2][4][2]={
+            {{35,68},{63,68},{58,72},{27,72}},
+            {{157,68},{181,67},{200,72},{166,72}}
+        };
+        out->x=d3[side>0][out->cell][0];
+        out->y=d3[side>0][out->cell][1];
         return 1;
     }
     if(side && depth==1){

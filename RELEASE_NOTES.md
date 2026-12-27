@@ -5,7 +5,9 @@
   when the pair lines up with the party. Foreground walls hide the
   pair at the corridor edges, and stepping sideways reveals the visible
   portion of each robe. The left-edge profile and the distant pair
-  behind a wall corner now use 3D models.
+  behind a wall corner now use 3D models. When the pair follows the
+  party through the door, both distant Vexirks now appear on the
+  correct side of the corridor and face the party.
 
 - Modern DM1 spends less GPU time on temporal anti-aliasing in local
   RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier

@@ -2669,13 +2669,70 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
     return 1;
 }
 
+/* The pair cannot get out through the stairs (GROUP.C F0202:1495-1502).
+ * The original door button lets it leave the starting corridor. Count
+ * updates from the completed button click, including movement commands. */
+static int vexirk_door_walk(M11_GameViewState *s,uint8_t *frame,int light)
+{
+    static const struct { int tick; M12_MenuInput input; int x,y,dir; } moves[]={
+        { 5,M12_MENU_INPUT_UP,7,12,1},{10,M12_MENU_INPUT_UP,8,12,1},
+        {15,M12_MENU_INPUT_TURN_LEFT,8,12,0},{16,M12_MENU_INPUT_DOWN,8,13,0},
+        {21,M12_MENU_INPUT_DOWN,8,14,0},{26,M12_MENU_INPUT_STRAFE_LEFT,7,14,0},
+        {31,M12_MENU_INPUT_DOWN,7,15,0},{36,M12_MENU_INPUT_DOWN,7,16,0}
+    };
+    unsigned stride=s->world.dungeon->maps[8].height;
+    uint8_t *tiles=s->world.dungeon->tiles[8].squareData;
+    unsigned short door=F0511_DUNGEON_GetSquareFirstThing_Compat(
+        s->world.dungeon,s->world.things,8,7,12);
+    if(THING_GET_TYPE(door)!=THING_TYPE_DOOR || THING_GET_INDEX(door)!=132 ||
+       !s->world.things->doors || s->world.things->doorCount<=132 ||
+       !s->world.things->doors[132].button || tiles[7*stride+12]!=0x94 ||
+       !pointer_click(s,frame,170,80,M11_DM1_MOUSE_MASK_LEFT))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x49)ai++;
+    if(ai==s->world.creatureAICount)return 0;
+    unsigned move=0;
+    for(int tick=1;tick<=214;tick++){
+        if(move<sizeof(moves)/sizeof(moves[0]) && tick==moves[move].tick){
+            if(M11_GameView_HandleInput(s,moves[move].input)==M11_GAME_INPUT_IGNORED ||
+               s->world.party.mapX!=moves[move].x || s->world.party.mapY!=moves[move].y ||
+               s->world.party.direction!=moves[move].dir)return 0;
+            move++;
+        }else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+        const struct CreatureAIState_Compat *g=&s->world.creatureAI[ai];
+        if(s->world.partyDead || g->reserved0!=0x49 || g->groupMapIndex!=8 ||
+           (tick==3 && tiles[7*stride+12]!=0x90) ||
+           (tick==191 && (g->groupMapX!=7 || g->groupMapY!=12)) ||
+           (tick==203 && (g->groupMapX!=8 || g->groupMapY!=12)) ||
+           (tick==214 && (g->groupMapX!=8 || g->groupMapY!=13 || g->groupCells!=1 ||
+                          s->world.pc34ActiveGroupDirections[ai]!=0x0a)))return 0;
+    }
+    if(M11_GameView_GetDungeonPaletteIndex(s)!=5)return 0;
+    if(light){
+        /* Tiggy pays for Um Ful through the rune panel. */
+        int left=M11_DM1_MOUSE_MASK_LEFT;
+        uint8_t palette6[256][3];
+        int mana=s->world.party.champions[0].mana.current;
+        if(!pointer_click(s,frame,319,74,left) || !s->spellPanelOpen ||
+           (s->dm1SpellCasting.magicCasterIndex!=0 && !pointer_click(s,frame,235,43,left)) ||
+           s->dm1SpellCasting.magicCasterIndex!=0 || !pointer_click(s,frame,250,52,left) ||
+           !pointer_click(s,frame,278,52,left) || !pointer_click(s,frame,250,68,left) ||
+           s->world.party.champions[0].mana.current!=mana-9 ||
+           s->world.magic.magicalLightAmount!=33 || M11_GameView_GetDungeonPaletteIndex(s)!=3 ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(3,&s->world.dungeon->maps[8],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    }
+    return s->world.party.mapX==7 && s->world.party.mapY==16 && !s->world.party.direction;
+}
+
 /* D1R/D1L are behind walls at entry. After F0176 moves the group a
  * native strafe from the open corridor exposes D1R and D2R. D2L from
  * the west clips G849. The final right strafe and backstep expose D3L
- * with the rear robe partly behind a foreground wall. */
+ * with the rear robe partly behind a foreground wall. Opening door 132
+ * lets the pair reach an unobstructed D3R square. */
 static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
 {
-    enum { STAY, LEFT_STEP, RIGHT_AND_BACK };
+    enum { STAY, LEFT_STEP, RIGHT_AND_BACK, DOOR_WALK, DOOR_WALK_LIT };
     static const struct {
         int x,y,dir,route,hidden,count,meshes;
         struct { int member,graphic,mirror,x,y,width,asset,opaque; } draw[2];
@@ -2686,13 +2743,18 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
         {4,9,0,LEFT_STEP,0,2,2,{{0,849,1,213,85,11,21,259},{1,851,0,156,85,42,42,463}}},
         {3,8,1,STAY,0,1,1,{{0,849,1,0,85,14,21,261}}},
         {3,9,0,RIGHT_AND_BACK,0,2,2,{{1,850,0,21,81,28,28,203},{0,848,1,56,81,14,14,169}}},
-        {4,10,0,STAY,1,0,0,{{0}}}
+        {4,10,0,STAY,1,0,0,{{0}}},
+        {6,12,1,DOOR_WALK,0,2,2,{{0,846,0,167,80,28,28,203},{1,846,0,143,81,28,28,203}}},
+        {6,12,1,DOOR_WALK_LIT,0,2,2,{{0,846,0,167,80,28,28,203},{1,846,0,143,81,28,28,203}}}
     };
     static uint8_t original[320*200],pixels[64*56*4],writer[224*136],wall[224*136],owner[224*136];
     uint8_t palette[256][3];
     for(unsigned k=0;k<sizeof(cases)/sizeof(cases[0]);k++){
         if(!creature_approach(s,archive,frame,8,cases[k].x,cases[k].y,cases[k].dir))return 0;
-        int d2left=cases[k].dir==1,d3left=cases[k].route==RIGHT_AND_BACK;
+        int d2left=cases[k].draw[0].graphic==849 && cases[k].dir==1;
+        int d3left=cases[k].route==RIGHT_AND_BACK,lit=cases[k].route==DOOR_WALK_LIT;
+        int d3right=cases[k].route==DOOR_WALK || lit;
+        if(d3right && !vexirk_door_walk(s,frame,lit))return 0;
         if(!cases[k].count){
             /* From the same camera at map entry, D3R is behind two
              * closed walls. There must be no F0115 receipt or mesh. */
@@ -2736,7 +2798,7 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
                r.graphicsId!=cases[k].draw[j].graphic || r.mirrored!=cases[k].draw[j].mirror ||
                r.destinationX!=cases[k].draw[j].x || r.destinationY!=cases[k].draw[j].y ||
                r.assetWidth!=cases[k].draw[j].asset || w!=(unsigned)cases[k].draw[j].width ||
-               h!=(d3left?21u:r.graphicsId<800?49u:32u))return 0;
+               h!=((d3left || d3right)?21u:r.graphicsId<800?49u:32u))return 0;
             int opaque=0,covered=0;
             for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
                 const uint8_t *p=pixels+4*(y*w+x);
@@ -2759,11 +2821,18 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
         vexirkWriters=writer;
-        vexirkWallOrder=d3left?wall:NULL;
+        vexirkWallOrder=(d3left || d3right)?wall:NULL;
 #endif
         uint64_t cm=0,im=0;
         if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im) ||
            cm!=((UINT64_C(1)<<cases[k].meshes)-1) || im)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(d3right && getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedPair!=2 || pairOccluded || missingVexirkBackground))return 0;
+        /* The full presenter checks the opaque source samples. D3L
+         * needs the progressive wall mask even on the host path. */
+        if(d3right)vexirkWallOrder=NULL;
+#endif
         memcpy(M11_Render_GetFramebuffer(),frame,320*200);
         if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
@@ -2775,12 +2844,15 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
             if(d2left){
                 if(observedVexirkFacing!=0 || singleZ < -1.337f || singleZ > -1.335f ||
                    pairX[0]<2.249f || pairX[0]>2.251f)return 0;
-            }else if(d3left){
-                if(pairOccluded || pairFacing[0]!=0 || pairFacing[1]!=3 ||
-                   pairX[0] < -1.371f || pairX[0] > -1.369f ||
-                   pairX[1] < -0.873f || pairX[1] > -0.871f ||
-                   pairDepth[0]<3.249f || pairDepth[0]>3.251f ||
+            }else if(d3left || d3right){
+                if(pairOccluded || pairDepth[0]<3.249f || pairDepth[0]>3.251f ||
                    pairDepth[1]<3.249f || pairDepth[1]>3.251f)return 0;
+                if(d3left && (pairFacing[0]!=0 || pairFacing[1]!=3 ||
+                   pairX[0] < -1.371f || pairX[0] > -1.369f ||
+                   pairX[1] < -0.873f || pairX[1] > -0.871f))return 0;
+                if(d3right && (pairFacing[0]!=2 || pairFacing[1]!=2 ||
+                   pairX[0]<1.227f || pairX[0]>1.229f ||
+                   pairX[1]<0.800f || pairX[1]>0.802f))return 0;
             }else if(cases[k].meshes==1 && (observedVexirkFacing!=0 ||
                      pairX[0]<0.649f || pairX[0]>0.651f))return 0;
             else if(cases[k].meshes==2 && (pairOccluded || pairFacing[0]!=3 || pairFacing[1]!=0 ||
@@ -2789,7 +2861,7 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
 #endif
         /* Only the inspected remote features may bypass scope checks.
          * Change one piece of evidence after capture and restore it. */
-        if(d2left){
+        if(d2left || d3right){
             unsigned short sensor=F0511_DUNGEON_GetSquareFirstThing_Compat(
                 s->world.dungeon,s->world.things,8,8,13);
             if(THING_GET_TYPE(sensor)!=THING_TYPE_SENSOR || THING_GET_INDEX(sensor)!=515 ||
@@ -2799,6 +2871,18 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
             s->world.things->sensors[515].sensorType=6;
             int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im);
             s->world.things->sensors[515].sensorType=3;
+            if(!ok || cm || im)return 0;
+        }
+        if(d3right){
+            unsigned short sensor=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                s->world.dungeon,s->world.things,8,9,11);
+            if(THING_GET_TYPE(sensor)!=THING_TYPE_SENSOR || THING_GET_INDEX(sensor)!=252 ||
+               s->world.things->sensors[252].sensorType!=1 ||
+               s->world.things->sensors[252].ornamentOrdinal ||
+               s->world.things->sensors[515].next!=0x1049)return 0;
+            s->world.things->sensors[252].ornamentOrdinal=1;
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im);
+            s->world.things->sensors[252].ornamentOrdinal=0;
             if(!ok || cm || im)return 0;
         }
         if(d3left){
@@ -2812,8 +2896,9 @@ static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t
                 if(!ok || cm || im)return 0;
             }
         }
-        printf("PC34 Vexirk lateral (%d,%d) dir=%d draws=%d meshes=%d\n",
-               s->world.party.mapX,s->world.party.mapY,cases[k].dir,cases[k].count,cases[k].meshes);
+        printf("PC34 Vexirk lateral (%d,%d) dir=%d palette=%d draws=%d meshes=%d\n",
+               s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+               M11_GameView_GetDungeonPaletteIndex(s),cases[k].count,cases[k].meshes);
     }
     return 1;
 }

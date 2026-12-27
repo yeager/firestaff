@@ -305,7 +305,8 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
-    int fieldPlate,splitField,mummyWall,vexirkLeft;
+    int fieldPlate,splitField,mummyWall;
+    int vexirkLane; /* Signed distance, negative on the left. */
     int wallX,wallY;
     uint8_t wallPixels[G358_WIDTH*G358_HEIGHT];
     unsigned oituPairFirst; /* One-based F0115 ordinal of the lateral Oitu. */
@@ -405,8 +406,9 @@ static int progressive_source_scope(const M11_GameViewState *view,
                ((drawCount==1 && draw.depthIndex==1) || (drawCount==2 && draw.depthIndex==2))){
                 M11_Dm1VexirkMember member;
                 if(m11_dm1_pc34_vexirk_draw(view,&draw,(int)drawCount-1,&member)==1 &&
-                   member.visible==(int)drawCount && member.side==-1)
-                    floorSensor->vexirkLeft=1+draw.depthIndex;
+                   member.visible==(int)drawCount && member.side &&
+                   (member.side==-1 || draw.depthIndex==2))
+                    floorSensor->vexirkLane=member.side*(1+draw.depthIndex);
             }
             /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
              * before D1C. A central field can therefore cover a
@@ -491,9 +493,9 @@ static int progressive_source_scope(const M11_GameViewState *view,
               element==DUNGEON_ELEMENT_STAIRS)) ||
             (floorSensor && drawCount==1 && forward==4 && abs(side)<=1 &&
              element==DUNGEON_ELEMENT_STAIRS && !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
-            (floorSensor && floorSensor->vexirkLeft==3 && outside &&
+            (floorSensor && abs(floorSensor->vexirkLane)==3 && outside &&
              ((forward==5 && element==DUNGEON_ELEMENT_STAIRS) ||
-              (forward==4 && element==DUNGEON_ELEMENT_PIT && (square&8u))) &&
+              (floorSensor->vexirkLane<0 && forward==4 && element==DUNGEON_ELEMENT_PIT && (square&8u))) &&
              !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
             (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
@@ -649,12 +651,28 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(!things->sensors || things->sensorCount<=0 ||
                    index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
                    index>=(unsigned)things->thingCounts[type])return 0;
-                /* F0128:8466-8542 has no D5 pass. A remote C003
-                 * sensor without an F0172 ornament cannot write the
-                 * clipped profile. Still validate the rest of the chain. */
-                if(floorSensor && floorSensor->vexirkLeft==2 && forward==5 && element==DUNGEON_ELEMENT_CORRIDOR &&
+                /* F0128:8466-8542 has no D5 pass. Neither remote
+                 * sensor has an F0172 ornament. Validate the rest of
+                 * the chain even though this square cannot draw. */
+                if(floorSensor && forward==5 && element==DUNGEON_ELEMENT_CORRIDOR &&
                    M11_GameView_GetF0115ViewSquareIndex(forward,side)<0 &&
-                   things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal){
+                   ((floorSensor->vexirkLane==-2 && things->sensors[index].sensorType==3) ||
+                    (floorSensor->vexirkLane==3 && things->sensors[index].sensorType==1)) &&
+                   !things->sensors[index].ornamentOrdinal){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* D3R: F0172 selects no floor decoration above the
+                 * unornamented C003 sensor. Its immediate successor
+                 * must be this very pair. F0115 still owns both draws. */
+                if(floorSensor && floorSensor->vexirkLane==3 && forward==3 && side==1 &&
+                   !guard && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal &&
+                   F0512_DUNGEON_GetThingNext_Compat(things,thing)==0x1049 &&
+                   !M11_GameView_GetFloorOrnamentOrdinal(view,forward,side) &&
+                   !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
+                       view->world.party.mapIndex,x,y,square,
+                       view->world.magic.firstScentIndex,view->world.magic.lastScentIndex)){
                     thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
                     continue;
                 }
@@ -1021,7 +1039,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     unsigned pairFirst=floorSensor->oituPairFirst;
     if(pairFirst && (!floorSensor->oituProfiles || floorSensor->forward!=3 ||
                      !floorSensor->side || floorSensor->fieldForward))return 0;
-    if(pairFirst || floorSensor->vexirkLeft ||
+    if(pairFirst || floorSensor->vexirkLane ||
        ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
         static uint8_t order[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
@@ -1237,11 +1255,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(vexirkPair<0)goto fail;
         if(vexirkPair){
             if(count!=(unsigned)member.visible)goto fail;
-            if(floorSensor->vexirkLeft){
+            if(floorSensor->vexirkLane){
                 /* F0104 can hide only a strip of the rear robe at D3L.
                  * Account for the entire viewport before using wallOrder
                  * to clip both meshes, including newly exposed edges. */
-                if(!visible || member.side!=-1 || forward!=floorSensor->vexirkLeft)goto fail;
+                if(!visible || member.side*forward!=floorSensor->vexirkLane)goto fail;
                 for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
                     unsigned x=i%SOURCE_W-draw.destinationX;
                     unsigned y=i/SOURCE_W+VIEW_Y-draw.destinationY;

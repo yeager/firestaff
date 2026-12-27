@@ -216,6 +216,41 @@ change the sensor type or set the Thing-list bit on either remote tile
 after capture and verify that no meshes bind.
 
 The controls exercise both progressive composition and the game host on
-CPU and GL. The positive D3L result uses progressive composition. Visible
-D3R, nonzero positional aspect offsets and additional groups sharing the
-frame remain unverified.
+CPU and GL. The positive D3L result uses progressive composition.
+
+### A clear view of 0x1049 on the right at distance three
+
+The starting corridor has stairs at (10,5), which the pair cannot use
+(GROUP.C F0202 lines 1495–1502). To give the pair a route out, the
+original-media test recruits Tiggy and starts from a controlled map 8
+entry at (6,12,E). It clicks the original button at (170,80) on door 132
+at (7,12). The door opens fully three updates later. The test uses
+ordinary movement and idle updates from the click onward.
+
+| Updates after the click | Input or observed movement |
+| --- | --- |
+| 5, 10 | Walk forward twice to (8,12,E) |
+| 15, 16, 21 | Turn left and back up twice to (8,14,N) |
+| 26, 31, 36 | Strafe left and back up twice to (7,16,N) |
+| 191, 203, 214 | The pair crosses (7,12), turns at (8,12) and reaches (8,13) |
+
+DUNVIEW.C line 6618 passes 0x4312 to F0115 at D3R. Lines 5616–5627
+use C696 zones 3210–3213. The back-right anchor (181,67) is one pixel
+above the back-left anchor (157,68). Packed directions 0x0a put both
+members facing south. G846 draws at (167,80) and (143,81) each retain
+203 opaque samples. Both meshes appear on the right at depth 3.25.
+The test repeats the route and casts Um Ful through the rune panel.
+Tiggy spends nine mana, magical light reaches 33 and the palette changes
+from 5 to 3. The indexed draw geometry stays the same.
+
+At (8,13) the unornamented C003 sensor 515 must lead directly to
+0x1049 with no floor decoration or visible footprints. C001 sensor 252
+at (9,11) and bare stairs at (11,11) are five squares forward, outside
+F0128. Changing sensor 515's type or adding an ornament to sensor 252
+after capture prevents progressive mesh binding. The fully blocked
+(4,10,N) control still produces no draw.
+
+These checks use the PC34 game files and native game input after map
+entry. A full campaign approach, an emulator comparison, a partially
+hidden D3R pair, nonzero positional aspect offsets and additional groups
+sharing this view remain unverified.

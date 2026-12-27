@@ -7,10 +7,9 @@ surface and volume shadows.
 
 ## PC34 Vexirk groups
 
-Find a visible D3R view of 0x1049 using native movement. At map 8
-(4,10,N) on entry the nearer walls hide the entire right lane. The
-positive D3 strafe and backstep test reaches the left lane. Verify
-positional offsets and other groups sharing the frame separately.
+Verify partial occlusion in D3R, nonzero positional aspect offsets and
+other groups sharing the frame. The map 8 tests cover a fully hidden
+right lane at (4,10,N) and an unobstructed pair at (7,16,N).
 
 ## Normal-resource campaign continuation
 
