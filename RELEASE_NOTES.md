@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Hold F31J missing-file RETRY/CANCEL highlights for five VBlanks.
+
 - Preserve CSB launcher source objects when discard sensor publication fails.
 
 - Allow disjoint outer CSB Modern fields behind the supported D2C wall.

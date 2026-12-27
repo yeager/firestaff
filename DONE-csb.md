@@ -12111,3 +12111,11 @@ and mixed fields remain guarded.
 The same bounded path also accepts D1C and D2C walls together. The
 D1C mask remains active while D2C is disjoint. Both outer sides and both
 field types passed original-media F31E/J and Mesa GL probes.
+
+## CSB F31J missing-file acknowledgement
+
+RETRY and CANCEL now hold their inverted selection for five VBlanks.
+The RETRY highlight matched all 256,000 Tsugaru surface pixels.
+CANCEL is source-derived and passed the original-media raster check.
+Isolated timing checks covered input suppression and continuations.
+The full integrated handoff test remains unrun.
