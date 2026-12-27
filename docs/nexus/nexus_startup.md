@@ -6343,3 +6343,19 @@ and joins its authenticated menu descriptors to the bootstrapped scene.
 It checks both selection changes and equality with the presented menu.
 This mixed-state test verifies composition and ownership without claiming
 a matching hardware frame.
+
+## Source bootstrap title route
+
+The ordinary launcher can install the Japanese title scene from the
+hash-verified DM.BIN, RHIFIX.BIN, RLOWFIX.BIN and LEV00.DGN platform
+bootstrap. It keeps the capture verification flag separate. The source
+menu currently overlays authenticated TITLE.BIN sprites on the scene
+because the bootstrap does not publish the runtime menu descriptor table.
+This is a bounded presentation path and does not establish frame-by-frame
+Saturn parity. Other regions retain the existing route.
+
+The `m11_nexus_source_title_real` test starts M11 without a title capture
+and exercises the prompt, menu selection and configuration page with
+the real Japanese files. Set `FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR`
+to the extracted retail directory to run it. The launcher can still
+report blocked startup surfaces for other required assets.

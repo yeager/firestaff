@@ -373,6 +373,7 @@ int nexus_title_load(Nexus_TitleScreen *title, Nexus_V1_Engine *engine) {
     }
     memset(title, 0, sizeof(*title));
     engine->startup_title_vdp_capture_verified = 0;
+    engine->startup_title_source_scene_ready = 0;
     nexus_title_copy_cached_warning_if_available(title, engine);
     if (!title->warning_loaded) {
         nexus_title_load_warning_if_available(title, engine);

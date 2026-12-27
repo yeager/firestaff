@@ -350,4 +350,7 @@ int nexus_v1_title_session_travel(Nexus_TitleScreen *title,
     const uint16_t retained_secondary[5], uint16_t scratch,
     Nexus_V1_SaturnTravelStep *travel, uint32_t *response);
 
+/* Select source sprite overlays when the bootstrap has no menu descriptors. */
+int nexus_v1_title_session_use_source_menu(Nexus_TitleScreen *title);
+
 #endif

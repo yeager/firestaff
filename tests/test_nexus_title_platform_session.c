@@ -936,8 +936,28 @@ int main(int argc, char **argv)
                 nexus_v1_title_session_render_scene(&capture, pixels, sizeof(pixels));
             nexus_v1_title_session_clear(&capture);
         }
+        if (installed) {
+            Nexus_TitleScreen source_title = {0};
+            installed = nexus_title_load(&source_title, engine) == 0 &&
+                nexus_v1_title_bootstrap_install(&source_title, engine) &&
+                nexus_v1_title_session_render_scene(&source_title, pixels, sizeof(pixels));
+            nexus_title_free(&source_title);
+            if (!installed) fprintf(stderr, "Retail title bootstrap helper failed\n");
+        }
         if (initialized) nexus_v1_shutdown(engine);
         free(engine);
+        if (installed) {
+            Nexus_TitleScreen launcher_title = {0};
+            Nexus_V1_LauncherBootReceipt receipt;
+            installed = nexus_v1_launcher_boot_level0_startup(root, &launcher_title, &receipt) &&
+                receipt.engine && receipt.engine->startup_title_source_scene_ready &&
+                !receipt.engine->startup_title_vdp_capture_verified &&
+                launcher_title.owned_scene_session &&
+                nexus_v1_title_session_render_scene(&launcher_title, pixels, sizeof(pixels));
+            nexus_title_free(&launcher_title);
+            nexus_v1_launcher_shutdown();
+            if (!installed) fprintf(stderr, "Retail launcher source title failed\n");
+        }
         if (!installed) { fprintf(stderr, "Engine-backed bootstrap installation failed\n"); goto done; }
     }
     nexus_v1_platform_bootstrap_destroy(boot);

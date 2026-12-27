@@ -1,4 +1,5 @@
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_title_texture_restore.h"
 #include "nexus_v1_title_cg.h"
 #include "nexus_v1_title_nbg0_source.h"
@@ -24,6 +25,9 @@
 #include <string.h>
 
 static uint32_t title_session_read_long(const uint8_t *p);
+static int title_session_render_scene(const Nexus_TitleScreen *title,
+    struct Nexus_V1_TitleSession *session, Nexus_V1_TitleHostBinding *host,
+    uint8_t *rgba, size_t capacity);
 static int title_session_compose_recorded(const Nexus_TitleScreen *title,
     const Nexus_V1_TitleMenuPublication *menu, uint8_t *rgba, size_t capacity);
 
@@ -49,6 +53,7 @@ struct Nexus_V1_TitleSession {
     uint8_t *ram;
     int32_t camera_parent[12], scene_parent[12];
     int menu_frame_valid, cached_region;
+    int source_bootstrap_menu;
     Nexus_V1_RetailTitleMenuState cached_menu;
     Nexus_V1_SceneCamera cached_camera, cached_next_camera;
     Nexus_V1_SceneWindow cached_window;
@@ -116,12 +121,19 @@ int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
     }
     s->menu_frame_valid = 0;
     input_camera = s->host.camera;
-    ok = state->configuration_active
-        ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
-        : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+    if (s->source_bootstrap_menu) {
+        /* The platform bootstrap has no published menu descriptor table yet.
+         * Draw the authenticated source sprites over the source-owned scene. */
+        ok = title_session_render_scene(title, s, &s->host, rgba, capacity) &&
+            nexus_v1_retail_title_menu_overlay_rgba(title, state, 0, rgba, capacity);
+    } else {
+        ok = state->configuration_active
+            ? nexus_v1_title_host_render_configuration(title, state, rgba, capacity)
+            : nexus_v1_title_host_render_menu(title, state, rgba, capacity);
+        if (ok && !state->configuration_active)
+            title_session_compose_recorded(title, &s->host.native_publication, rgba, capacity);
+    }
     if (!ok) return 0;
-    if (!state->configuration_active)
-        title_session_compose_recorded(title, &s->host.native_publication, rgba, capacity);
     memcpy(s->menu_frame, rgba, bytes);
     s->cached_menu = *state;
     /* Rendering consumes the previous camera and publishes the next one.
@@ -1776,6 +1788,16 @@ int nexus_v1_title_session_install_from_bootstrap_engine(
         camera_parent, scene_parent, state, capacity);
     free(dgn);
     return ok;
+}
+
+int nexus_v1_title_session_use_source_menu(Nexus_TitleScreen *title)
+{
+    struct Nexus_V1_TitleSession *session;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host) return 0;
+    session->source_bootstrap_menu = 1;
+    session->menu_frame_valid = 0;
+    return 1;
 }
 
 int nexus_v1_title_session_install_from_platform(Nexus_V1_PlatformPhase phase,

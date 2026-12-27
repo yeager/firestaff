@@ -80790,6 +80790,11 @@ add_executable(test_m11_nexus_retail_start_real tests/test_m11_nexus_retail_star
 target_link_libraries(test_m11_nexus_retail_start_real PRIVATE firestaff_m12 firestaff_m11 firestaff_nexus firestaff_v2 firestaff_m10 SDL3::SDL3 m)
 add_test(NAME m11_nexus_retail_start_real COMMAND test_m11_nexus_retail_start_real)
 set_tests_properties(m11_nexus_retail_start_real PROPERTIES SKIP_RETURN_CODE 77 LABELS "nexus;real-data;startup")
+add_test(NAME m11_nexus_source_title_real
+    COMMAND ${CMAKE_COMMAND} -E env --unset=FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR
+        $<TARGET_FILE:test_m11_nexus_retail_start_real> --source-title-only)
+set_tests_properties(m11_nexus_source_title_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;real-data;startup")
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)

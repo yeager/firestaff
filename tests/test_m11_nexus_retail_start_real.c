@@ -801,7 +801,8 @@ int main(int argc, char **argv)
     int click_x = -1, click_y = -1;
     int frame;
     int title_only = argc == 2 && !strcmp(argv[1], "--title-session-only");
-    if (!directory || !*directory || (!title_only && (!capture || !*capture))) return 77;
+    int source_title_only = argc == 2 && !strcmp(argv[1], "--source-title-only");
+    if (!directory || !*directory || (!title_only && !source_title_only && (!capture || !*capture))) return 77;
     if (title_only && !getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR")) return 77;
     spec.title = "Dungeon Master Nexus";
     spec.gameId = "nexus";
@@ -815,6 +816,17 @@ int main(int argc, char **argv)
     for (frame = 0; frame < 10000 &&
          !nexus_title_full_boot_start_ready(view.nexusState.title_frame); ++frame)
         M11_GameView_AdvanceIdleTick(&view);
+    if (source_title_only) {
+        if (!view.nexusEngine || !view.nexusEngine->startup_title_source_scene_ready ||
+            view.nexusEngine->startup_title_vdp_capture_verified ||
+            !view.nexusTitleScreen || !((Nexus_TitleScreen *)view.nexusTitleScreen)->owned_scene_session ||
+            !nexus_v1_title_render_boot_rgba(view.nexusTitleScreen,
+                view.nexusState.title_frame, pixels, sizeof(pixels))) {
+            fprintf(stderr, "Nexus source bootstrap title failed\n");
+            M11_GameView_Shutdown(&view);
+            return 24;
+        }
+    }
     if (getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR") &&
         !nexus_v1_title_render_boot_rgba(view.nexusTitleScreen,
             view.nexusState.title_frame, pixels, sizeof(pixels))) {
@@ -829,6 +841,26 @@ int main(int argc, char **argv)
         fprintf(stderr, "Nexus retail title menu did not open at frame %d\n", frame);
         M11_GameView_Shutdown(&view);
         return 2;
+    }
+    if (source_title_only) {
+        int first = nexus_v1_retail_title_menu_render_native_rgba(view.nexusTitleScreen,
+            &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels));
+        static unsigned char previous[sizeof(pixels)];
+        memcpy(previous, pixels, sizeof(previous));
+        int input = M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN);
+        int second = nexus_v1_retail_title_menu_render_native_rgba(view.nexusTitleScreen,
+            &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels));
+        int ok = first && input == M11_GAME_INPUT_REDRAW && second &&
+            memcmp(previous, pixels, sizeof(pixels)) != 0 &&
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) == M11_GAME_INPUT_REDRAW &&
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) == M11_GAME_INPUT_REDRAW &&
+            view.nexusState.retail_title_menu.configuration_active &&
+            nexus_v1_retail_title_menu_render_native_rgba(view.nexusTitleScreen,
+                &view.nexusState.retail_title_menu, 0, pixels, sizeof(pixels));
+        if (!ok) fprintf(stderr, "Source menu first=%d input=%d second=%d\n", first, input, second);
+        M11_GameView_Shutdown(&view);
+        if (!ok) fprintf(stderr, "Nexus source title menu failed\n");
+        return ok ? 0 : 25;
     }
     if (getenv("FIRESTAFF_NEXUS_INTERNAL_BKR") && getenv("FIRESTAFF_NEXUS_CARTRIDGE_BKR")) {
         static unsigned char indexed[320 * 224];
