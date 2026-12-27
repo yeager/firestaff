@@ -9,7 +9,7 @@ typedef struct DM2_V2_LiveDoorBatch {
     uint64_t generation;
     uint32_t plan_hash;
     unsigned count;
-    unsigned char closed_panel[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
+    unsigned char volume_panel[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
     DM2_V2_WallMaterialSnapshot *panels[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
 } DM2_V2_LiveDoorBatch;
 
@@ -21,7 +21,7 @@ void dm2_v2_live_door_batch_destroy(DM2_V2_LiveDoorBatch *batch);
 int dm2_v2_gpu_draw_door_batch(DM2_V2_GPUFrameOwner *owner,
     const DM2_V2_LiveDoorBatch *batch);
 
-/* Optional PBR extrusion for closed panels. Other source passes retain
+/* Optional PBR extrusion for source-projected partial and closed panels. Other passes retain
  * their indexed appearance and painter order. */
 int dm2_v2_gpu_draw_door_batch_with_volume(DM2_V2_GPUFrameOwner *owner,
     const DM2_V2_LiveDoorBatch *batch, DM2_V2_GPUCreature *volume,

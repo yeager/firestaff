@@ -896,10 +896,27 @@ restore:
  * that plan. SKProject SKWINDOS/dm2byh.cpp:3011-3139 DRAW_DOOR owns it. */
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 static int dos_live_door_batch_readback(const DM2_V2_LiveDoorBatch *batch,
-    const uint8_t *framebuffer, const uint8_t rgb8[256][3])
+    const uint8_t *framebuffer, const uint8_t rgb8[256][3], int physical)
 {
+    /* Isolate volume panels for the lighting readback. The complete source
+     * batch is checked separately, including the later jamb and button passes. */
+    DM2_V2_LiveDoorBatch volumes = {0};
+    if (physical) {
+        volumes.generation = batch->generation;
+        volumes.plan_hash = batch->plan_hash;
+        for (unsigned i = 0; i < batch->count; ++i)
+            if (batch->volume_panel[i]) {
+                volumes.panels[volumes.count] = batch->panels[i];
+                volumes.volume_panel[volumes.count++] = 1;
+            }
+        if (!volumes.count) return 0;
+        batch = &volumes;
+    }
     enum { W = 224, H = 136 };
     DM2_V2_GPUFrameOwner owner = {0};
+    DM2_V2_GPUCreature volume = {0};
+    DM2_V2_GPUSceneShaders shaders = {0};
+    DM2_V2_GPUSceneFrame lighting = {0};
     SDL_GPUDevice *device = NULL;
     SDL_GPUCommandBuffer *commands = NULL;
     SDL_GPUTransferBuffer *download = NULL;
@@ -914,12 +931,30 @@ static int dos_live_door_batch_readback(const DM2_V2_LiveDoorBatch *batch,
     size_t vs_size = 0, fs_size = 0;
     uint8_t *vs = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_VERT_SPV"), &vs_size);
     uint8_t *fs = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV"), &fs_size);
-    uint8_t expected[W * H * 4] = {0};
+    uint8_t expected[W * H * 4] = {0}, volume_mask[W * H] = {0};
+    size_t scene_vs_size = 0, scene_fs_size = 0, actor_vs_size = 0;
+    uint8_t *scene_vs = NULL, *scene_fs = NULL, *actor_vs = NULL;
     int ok = 0, covered = 0;
     if (!vs || !fs || !SDL_InitSubSystem(SDL_INIT_VIDEO) ||
         !(device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL)))
         goto done;
     owner.device = device;
+    if (physical) {
+        scene_vs = read_shader(getenv("FIRESTAFF_DM2_SCENE_VERT_SPV"), &scene_vs_size);
+        scene_fs = read_shader(getenv("FIRESTAFF_DM2_SCENE_FRAG_SPV"), &scene_fs_size);
+        actor_vs = read_shader(getenv("FIRESTAFF_DM2_CREATURE_VERT_SPV"), &actor_vs_size);
+        if (!scene_vs || !scene_fs || !actor_vs) goto done;
+        shaders.vertex_code = scene_vs; shaders.vertex_size = scene_vs_size;
+        shaders.fragment_code = scene_fs; shaders.fragment_size = scene_fs_size;
+        shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        if (!dm2_v2_gpu_scene_init(&owner.scene, device, W, H,
+                SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, &shaders) ||
+            !dm2_v2_gpu_creature_init(&volume, &owner.scene,
+                actor_vs, actor_vs_size, scene_fs, scene_fs_size)) goto done;
+        lighting.light_color[0] = lighting.light_color[1] = lighting.light_color[2] = 1;
+        lighting.roughness_exposure[0] = 0.7f;
+        lighting.roughness_exposure[1] = 1.0f;
+    }
     owner.scene.width = W;
     owner.scene.height = H;
     owner.presentation_scale = 1;
@@ -949,7 +984,8 @@ static int dos_live_door_batch_readback(const DM2_V2_LiveDoorBatch *batch,
     SDL_EndGPURenderPass(pass);
     if (!SDL_SubmitGPUCommandBuffer(commands)) { commands = NULL; goto done; }
     commands = NULL;
-    if (!dm2_v2_gpu_draw_door_batch(&owner, batch)) goto done;
+    if (!dm2_v2_gpu_draw_door_batch_with_volume(&owner, batch,
+            physical ? &volume : NULL, physical ? &lighting : NULL)) goto done;
     for (unsigned i = 0; i < batch->count; ++i) {
         const DM2_V2_WallMaterialSnapshot *s = batch->panels[i];
         for (unsigned y = 0; y < s->destination_height; ++y)
@@ -962,8 +998,9 @@ static int dos_live_door_batch_readback(const DM2_V2_LiveDoorBatch *batch,
                 src = s->rgba + ((size_t)(s->source_y + sy) * s->width +
                                   s->source_x + sx) * 4u;
                 if (!src[3]) continue;
-                memcpy(expected + ((s->destination_y + y) * W +
-                    s->destination_x + x) * 4u, src, 4u);
+                size_t pixel = (size_t)(s->destination_y + y) * W + s->destination_x + x;
+                memcpy(expected + pixel * 4u, src, 4u);
+                volume_mask[pixel] = batch->volume_panel[i];
                 ++covered;
             }
     }
@@ -986,10 +1023,18 @@ static int dos_live_door_batch_readback(const DM2_V2_LiveDoorBatch *batch,
         const uint8_t *actual = SDL_MapGPUTransferBuffer(device, download, false);
         if (!actual) goto done;
         ok = covered > 0;
-        for (int p = 0; p < W * H && ok; ++p)
-            for (int c = 0; c < 3; ++c)
-                if (abs((int)actual[p * 4 + c] - expected[p * 4 + c]) > 2)
-                    ok = 0;
+        if (physical) {
+            unsigned lit = 0;
+            for (int p = 0; p < W * H; ++p)
+                if (volume_mask[p] &&
+                    (actual[p*4] || actual[p*4+1] || actual[p*4+2])) ++lit;
+            ok = ok && lit > 0;
+        } else {
+            for (int p = 0; p < W * H && ok; ++p)
+                for (int c = 0; c < 3; ++c)
+                    if (abs((int)actual[p * 4 + c] - expected[p * 4 + c]) > 2)
+                        ok = 0;
+        }
         SDL_UnmapGPUTransferBuffer(device, download);
     }
 done:
@@ -999,13 +1044,78 @@ done:
     if (download) SDL_ReleaseGPUTransferBuffer(device, download);
     dm2_v2_gpu_rgba_cache_clear(&owner.wall_cache);
     dm2_v2_gpu_wall_panel_destroy(&owner.wall_panel);
+    dm2_v2_gpu_creature_destroy(&volume);
+    if (physical) dm2_v2_gpu_scene_destroy(&owner.scene);
     if (owner.color) SDL_ReleaseGPUTexture(device, owner.color);
     if (device) SDL_DestroyGPUDevice(device);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
-    free(vs); free(fs);
+    free(vs); free(fs); free(scene_vs); free(scene_fs); free(actor_vs);
     return ok;
 }
 #endif
+
+/* Change only the decoded in-memory tile, using the same low three state
+ * bits as dm2_runtime_set_target_door_state. Restore the original tile even
+ * when a frame or GPU check fails. */
+static int dos_live_door_motion_check(M11_GameViewState *view, uint8_t *framebuffer)
+{
+    DM2_V1_BootProfile *profile = view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ? profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ? profile->dm2_state : NULL;
+    int sm, sx, sy, sd, raw, ok = 0;
+    uint32_t previous_hash = 0;
+    if (!dungeon || !game || dungeon->level_count <= 2 ||
+        (raw = dm2_v1_dungeon_get_tile_raw(dungeon, 2, 19, 10)) < 0 ||
+        !dm2_v1_runtime_get_party_pose(&sm, &sx, &sy, &sd)) return 0;
+    dm2_v1_runtime_set_position(2, 19, 11, 0);
+    game->current_level = 2;
+    view->dm2State.party_x = 19;
+    view->dm2State.party_y = 11;
+    view->dm2State.party_dir = 0;
+    for (int state = 1; state <= 4; ++state) {
+        DM2_V1_ViewportM11FrameReceipt frame = {0};
+        DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+        DM2_V2_LiveDoorBatch batch = {0};
+        DM2_V2_LiveScene scene;
+        uint8_t rgb8[256][3];
+        unsigned panels = 0;
+        int valid = dm2_v1_dungeon_set_tile_raw(dungeon, 2, 19, 10,
+            (uint16_t)((raw & ~7) | state)) == 0;
+        if (valid) valid = dm2_v2_live_scene_capture(profile, &scene);
+        if (valid) M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        valid = valid && view->dm2LastRuntimeFrameAccepted &&
+            dm2_v1_runtime_last_m11_frame_receipt(&frame) &&
+            frame.door_material_plan_hash != previous_hash &&
+            dm2_v1_runtime_last_frame_ownership(&ownership) &&
+            ownership.gdat_scene_colorkey <= 255u &&
+            dm2_v2_live_scene_capture(profile, &scene) &&
+            M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
+            dm2_v2_live_door_batch_capture(&frame,
+                (uint8_t)ownership.gdat_scene_colorkey, (const uint8_t (*)[3])rgb8,
+                framebuffer + 40 * M11_FB_WIDTH, M11_FB_WIDTH, &batch);
+        if (valid) {
+            for (unsigned i = 0; i < batch.count; ++i)
+                if (batch.volume_panel[i]) ++panels;
+            int source_ok = dos_live_door_batch_readback(&batch, framebuffer,
+                    (const uint8_t (*)[3])rgb8, 0);
+            int volume_ok = dos_live_door_batch_readback(&batch, framebuffer,
+                    (const uint8_t (*)[3])rgb8, 1);
+            valid = panels > 0 && source_ok && volume_ok;
+            previous_hash = frame.door_material_plan_hash;
+        }
+        dm2_v2_live_door_batch_destroy(&batch);
+        if (!valid) goto restore;
+    }
+    ok = 1;
+restore:
+    (void)dm2_v1_dungeon_set_tile_raw(dungeon, 2, 19, 10, (uint16_t)raw);
+    dm2_v1_runtime_set_position(sm, sx, sy, sd);
+    game->current_level = sm;
+    view->dm2State.party_x = sx;
+    view->dm2State.party_y = sy;
+    view->dm2State.party_dir = sd;
+    return ok;
+}
 
 static int dos_new_game_v2_same_frame_door_material_check(
     M11_GameViewState *view, int sample_gpu)
@@ -1146,7 +1256,7 @@ restore:
                copy->command.pixels != copy->pixels ||
                snapshot->rgba_size == 0u)) ok = 0;
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
-    if (ok && sample_gpu == 2) ok = dos_live_door_batch_readback(&batch, accepted_frame, rgb8);
+    if (ok && sample_gpu == 2) ok = dos_live_door_batch_readback(&batch, accepted_frame, rgb8, 0);
     if (ok && sample_gpu == 1) {
         SDL_GPUDevice *device = NULL;
         SDL_GPUTexture *material = NULL;
@@ -1835,7 +1945,7 @@ static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
                          x - d->destination_x) * 4u;
                     if (src[3]) {
                         expected = src;
-                        closed = doors->closed_panel[j];
+                        closed = doors->volume_panel[j];
                     }
                 }
                 if (!expected) continue;
@@ -8005,6 +8115,13 @@ int main(int argc, char **argv)
             return 1;
         }
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (argc == 2 && strcmp(argv[1], "--v2-live-door-motion-only") == 0) {
+        int ok = dos_new_game_v2_live_door_check(&view) &&
+            dos_new_game_v2_far_door_images_check(&view) &&
+            dos_live_door_motion_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
     if (argc == 2 && (strcmp(argv[1], "--v2-live-creature-scene-only") == 0 ||
                       strcmp(argv[1], "--v2-live-creature-gpu-only") == 0 ||
                       strcmp(argv[1], "--v2-live-door-creature-gpu-only") == 0)) {

@@ -48,10 +48,10 @@ int dm2_v2_live_door_batch_capture(const DM2_V1_ViewportM11FrameReceipt *frame,
             dm2_v1_runtime_copy_last_door_overlay_command(frame, (unsigned)i);
         DM2_V2_DoorMaterialSnapshot *door = NULL;
         DM2_V2_WallMaterialSnapshot *panel = NULL;
-        int rank, square, pos, closed;
+        int rank, square, pos, volume;
         if (!copy) goto fail;
-        closed = copy->command.kind == DM2_V1_GDAT_DOOR_PANEL &&
-            copy->command.door_state == 4u;
+        volume = copy->command.kind == DM2_V1_GDAT_DOOR_PANEL &&
+            copy->command.door_state >= 1u && copy->command.door_state <= 4u;
         rank = door_painter_rank(copy->command.kind);
         square = copy->command.view_square;
         if (rank < 0 || copy->command.rect_x < 0 || copy->command.rect_y < 0 ||
@@ -126,13 +126,13 @@ int dm2_v2_live_door_batch_capture(const DM2_V1_ViewportM11FrameReceipt *frame,
         pos = (int)batch.count;
         while (pos > 0 && squares[pos - 1] == square && ranks[pos - 1] > rank) {
             batch.panels[pos] = batch.panels[pos - 1];
-            batch.closed_panel[pos] = batch.closed_panel[pos - 1];
+            batch.volume_panel[pos] = batch.volume_panel[pos - 1];
             ranks[pos] = ranks[pos - 1];
             squares[pos] = squares[pos - 1];
             --pos;
         }
         batch.panels[pos] = panel;
-        batch.closed_panel[pos] = (unsigned char)closed;
+        batch.volume_panel[pos] = (unsigned char)volume;
         ranks[pos] = rank;
         squares[pos] = square;
         ++batch.count;
@@ -169,7 +169,7 @@ int dm2_v2_gpu_draw_door_batch_with_volume(DM2_V2_GPUFrameOwner *owner,
         panel.destination_y *= owner->presentation_scale;
         panel.destination_width *= owner->presentation_scale;
         panel.destination_height *= owner->presentation_scale;
-        if (volume && batch->closed_panel[i]) {
+        if (volume && batch->volume_panel[i]) {
             CSB_V22_MummyMesh mesh;
             DM2_V1_ViewportRect rect = {
                 panel.destination_x, panel.destination_y,

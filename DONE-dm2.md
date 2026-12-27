@@ -1,13 +1,14 @@
-## Experimental DM2 closed-door volume
+## Experimental DM2 door panel volume
 
-The opt-in GPU preview can render closed door panels as beveled, extruded
+The opt-in GPU preview can render partially open and closed door panels as beveled, extruded
 meshes with source-selected face textures and PBR lighting. The panel retains
-the V1 visibility mask and source projection. Frames, buttons, moving and
-destroyed doors still use the indexed display pass. Enable
+the V1 visibility mask and source projection. Frames, buttons and destroyed doors still use the indexed display pass. Enable
 `FIRESTAFF_DM2_V2_GPU_DOOR_VOLUME=1` alongside the experimental GPU preview.
 A DOS map-7 GPU readback exercises both modes and a creature in the same frame.
-Mesh tests check bounds, UVs and normals. World-space door placement, physical
-frames and opening animation remain unverified.
+A DOS map-2 fixture checks states 1 through 4 with source-batch readback and
+separate isolated panel lighting readback. Mesh tests check bounds, UVs and
+normals. World-space placement, physical frames and continuous opening motion
+remain unverified.
 
 ## Experimental DM2 door display pass
 

@@ -1,10 +1,10 @@
 ## DM2 Modern door composition
 
 The experimental GPU preview supports source-bound doors and creatures
-together in eligible indoor frames. Closed panels have an optional beveled
-PBR volume using the source projection and visibility mask. Continue with
+together in eligible indoor frames. Partial and closed panels have an optional
+beveled PBR volume using the source projection and visibility mask. Continue with
 world-space door placement, physical frames, source-depth composition for
-other overlays, and animated door verification. Validate against matched DOS executable captures before
+other overlays, and continuous opening-motion verification. Validate against matched DOS executable captures before
 claiming visual parity. Greatstone's DM2 gallery is a visual reference only.
 Keep game assets sourced from the installed original media.
 
