@@ -30859,8 +30859,16 @@ static void csb_v1_runtime_vi_altar_rebirth_f0283(
         for (i = 0; i < 4; ++i)
             if (!(occupied & (1u << i))) { ch->Cell = (uint8_t)i; break; }
     }
-    ch->Load = 0;
-    for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) ch->Slots[i] = THING_NONE;
+    /* REVIVE.C F0283:921-925 clears Load and the thirty slots only
+     * under MEDIA720. Atari ST S20/S21/F20 retain their inventory
+     * state; the F31 and Amiga paths clear it. */
+    if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+        profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+        profile->variant_id != CSB_V1_VARIANT_ST_F20E &&
+        profile->variant_id != CSB_V1_VARIANT_ST_F20J) {
+        ch->Load = 0;
+        for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) ch->Slots[i] = THING_NONE;
+    }
     mh -= (mh >> 6) + 1;
     if (mh < 25) mh = 25;
     ch->MaximumHealth = (int16_t)mh;

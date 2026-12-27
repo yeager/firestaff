@@ -12821,3 +12821,26 @@ and distant samples. F31E/J full GL probes pass, including disabled and
 no-subject comparisons. Cross-context exact comparison initially exposed
 a one-pixel difference before the depth-tap tie handling was added.
 Eye anchors and interactive motion review remain open.
+
+## CSB wide creature placement
+
+The standalone creature adapter delegates central F0115 placement and
+admission to the existing source helper. Extra cells use live group
+quarter-square positions and retain their heading delta and raw aspect.
+The adapter translates bounded model vertices without inventing source IDs.
+
+Local tests cover source and extra cells, headings, members and invalid
+capacity. F31E/J tests decode original mummy aspects 613–616 and exercise
+controlled active groups at central and extra positions. This does not
+verify natural off-center encounters or activate wide rendering.
+
+## CSB F0283 rebirth inventory
+
+REVIVE.C F0283:921–925 clears Load and Slots under MEDIA720. Rebirth now
+preserves those fields for Atari S20/S21/F20 and clears them for the
+Amiga and F31 variants.
+
+The runtime tick test covers seven variants. The former implementation
+failed four variant assertions. F31E/J dungeon tests use a real source
+Thing as a controlled inventory marker. A natural altar rebirth remains
+unverified.

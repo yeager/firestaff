@@ -1,0 +1,166 @@
+#include "csb_v22_wide_creature.h"
+#include "csb_v22_actor_packet.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int read_square(void *context, int level, int x, int y)
+{
+    return csb_v1_dungeon_f0151_get_square_pc34(context, level, x, y);
+}
+
+static int check_member(const CSB_V22_WideThings *things, int index,
+                        const CSB_V22_WideCells *cells, int dir, int member)
+{
+    const CSB_V22_SceneThing *group = &things->items[index];
+    CSB_V22_SceneThing source = *group;
+    CSB_V22_WideCreaturePlacement p;
+    int visible;
+    float x, z;
+    if (source.view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE)
+        source.view_square = 0;
+    if (!csb_v22_scene_creature_position_pc34(&source, dir, member, &x, &z) ||
+        !csb_v22_scene_creature_in_f0115_order_pc34(&source, dir, member, &visible) ||
+        !csb_v22_wide_creature_placement(things, index, cells, dir, member, &p))
+        return 0;
+    return p.x == x && p.z == z &&
+        p.visible == (group->view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE ? 1 : visible) &&
+        p.heading_delta == ((dir - ((group->active_directions >> (member*2)) & 3) + 4) & 3) &&
+        p.aspect == group->active_aspects[member];
+}
+
+static int check_local(void)
+{
+    CSB_V22_WideThings things = {0};
+    CSB_V22_WideCells cells = {0};
+    CSB_V22_WideCreaturePlacement p, saved;
+    const int count = CSB_V22_ACTOR_PACKET_MAX_VERTICES + 1;
+    float *local = calloc((size_t)count * 8, sizeof(float));
+    float *world = calloc((size_t)count * 8, sizeof(float));
+    int ok = 0;
+    if (!local || !world) goto done;
+    things.count = cells.count = 1;
+    CSB_V22_SceneThing *g = &things.items[0];
+    g->type = 4;
+    g->active_group_resolved = 1;
+    g->creature_count = 4;
+    g->active_cells = 0xe4; /* Four distinct source cells. */
+    g->active_directions = 0xe4;
+    for (int i = 0; i < 4; ++i) g->active_aspects[i] = (uint8_t)(i * 64);
+    for (int square = 0; square <= CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
+        CSB_V22_SceneCell local_cell = {2, -4};
+        if (square < CSB_V22_SCENE_SNAPSHOT_CELLS &&
+            !csb_v22_scene_cell_from_pc34_view_square(square, &local_cell)) goto done;
+        cells.cells[0].depth = g->depth = local_cell.depth;
+        cells.cells[0].lateral = g->lateral = local_cell.lateral;
+        g->view_square = square == CSB_V22_SCENE_SNAPSHOT_CELLS
+            ? CSB_V22_NO_SOURCE_VIEW_SQUARE : square;
+        for (int type = 0; type <= 26; ++type) for (int dir = 0; dir < 4; ++dir)
+            for (int member = 0; member < 4; ++member) {
+                g->creature_type = (uint8_t)type;
+                if (!check_member(&things, 0, &cells, dir, member)) goto done;
+            }
+    }
+    if (!csb_v22_wide_creature_placement(&things, 0, &cells, 2, 1, &p)) goto done;
+    for (int i = 0; i < count * 8; ++i) local[i] = (float)(i % 23) * 0.125f;
+    if (!csb_v22_wide_creature_translate(&p, local, count, world, (size_t)count * 8))
+        goto done;
+    for (int i = 0; i < count; ++i) {
+        if (world[i*8] != local[i*8] + p.x || world[i*8+2] != local[i*8+2] + p.z)
+            goto done;
+        for (int c = 1; c < 8; ++c)
+            if (c != 2 && world[i*8+c] != local[i*8+c]) goto done;
+    }
+    saved = p;
+    g->active_group_resolved = 0;
+    if (csb_v22_wide_creature_placement(&things, 0, &cells, 2, 1, &p) ||
+        memcmp(&p, &saved, sizeof(p)) ||
+        csb_v22_wide_creature_translate(&p, local, count, world, 1)) goto done;
+    g->active_group_resolved = 1;
+    g->view_square = 0; /* Does not match the extra cell. */
+    if (csb_v22_wide_creature_placement(&things, 0, &cells, 2, 1, &p)) goto done;
+    g->view_square = CSB_V22_NO_SOURCE_VIEW_SQUARE;
+    g->active_cells = 0xff; /* Center sentinel is valid only for one creature. */
+    if (csb_v22_wide_creature_placement(&things, 0, &cells, 2, 1, &p)) goto done;
+    g->creature_count = 1;
+    if (!csb_v22_wide_creature_placement(&things, 0, &cells, 2, 0, &p) ||
+        p.x != (float)g->lateral || p.z != -(float)g->depth ||
+        !check_member(&things, 0, &cells, 2, 0)) goto done;
+    ok = 1;
+done:
+    free(local); free(world);
+    return ok;
+}
+
+static int check_original(const char *path, const char *graphics_path)
+{
+    CSB_V1_DungeonData dungeon = {0};
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_WideCells cells;
+    CSB_V22_WideThings things;
+    uint8_t *graphics = NULL, pixels[65536];
+    int central = 0, extra = 0, ok = 0;
+    FILE *f;
+    if (!path || !graphics_path || !(f = fopen(graphics_path, "rb"))) return 77;
+    if (fseek(f, 0, SEEK_END)) { fclose(f); return 1; }
+    long size = ftell(f);
+    if (size <= 0 || size > 1000000 || fseek(f, 0, SEEK_SET) ||
+        !(graphics = malloc((size_t)size)) ||
+        fread(graphics, 1, (size_t)size, f) != (size_t)size) {
+        fclose(f); free(graphics); return 1;
+    }
+    fclose(f);
+    /* ReDMCSB M618=584 and G0219 mummy offset 29 select these aspects. */
+    for (unsigned item = 613; item <= 616; ++item) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, (size_t)size,
+                item, pixels, sizeof(pixels), &receipt) || !receipt.width ||
+            !receipt.height) goto done;
+    }
+    if (csb_v1_dungeon_load_from_file(&dungeon, path)) goto done;
+    for (int level = 0; level < dungeon.level_count && (central < 5 || extra < 5); ++level)
+        for (int x = 0; x < dungeon.level_widths[level] && (central < 5 || extra < 5); ++x)
+            for (int y = 0; y < dungeon.level_heights[level] && (central < 5 || extra < 5); ++y)
+                for (int dir = 0; dir < 4 && (central < 5 || extra < 5); ++dir) {
+                    if (!csb_v22_scene_snapshot_build(read_square, &dungeon,
+                            level, x, y, dir, &snapshot) ||
+                        !csb_v22_wide_cells_build(read_square, &dungeon, level,
+                            x, y, dir, 32, 9, &cells) ||
+                        !csb_v22_wide_things_collect_pc34(&dungeon, &cells,
+                            &snapshot, &things)) goto done;
+                    for (int i = 0; i < things.count; ++i) {
+                        CSB_V22_SceneThing *g = &things.items[i];
+                        if (g->type != 4) continue;
+                        /* Controlled initial-style live state from the real
+                         * GROUP record. F0195/F0183 normally owns activation;
+                         * this probe does not run the gameplay timeline. */
+                        g->active_group_resolved = 1;
+                        g->active_cells = g->group_cells;
+                        unsigned d = g->group_direction;
+                        g->active_directions = (uint16_t)(d | d<<2 | d<<4 | d<<6);
+                        memset(g->active_aspects, 0, sizeof(g->active_aspects));
+                        for (int member = 0; member < g->creature_count; ++member) {
+                            if (!check_member(&things, i, &cells, dir, member)) goto done;
+                            if (g->view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE) ++extra;
+                            else ++central;
+                        }
+                    }
+                }
+    ok = central >= 5 && extra >= 5;
+    printf("F31 controlled creature placement: %d central, %d extra members; mummy aspects decoded\n",
+           central, extra);
+done:
+    csb_v1_dungeon_free(&dungeon);
+    free(graphics);
+    return ok ? 0 : 1;
+}
+
+int main(int argc, char **argv)
+{
+    if (!check_local()) { fputs("Wide creature local check failed\n", stderr); return 1; }
+    if (argc == 2 && !strcmp(argv[1], "--local")) return 0;
+    return check_original(getenv("FIRESTAFF_CSB_DUNGEON_DAT"),
+                          getenv("FIRESTAFF_CSB_GRAPHICS_DAT"));
+}

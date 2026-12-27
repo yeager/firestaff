@@ -21729,6 +21729,54 @@ static void test_f0314_wake_queue(void)
     }
 }
 
+/* REVIVE.C F0283:921-925 places the inventory reset under MEDIA720.
+ * The Atari versions retain Load and Slots through the rebirth event. */
+static int test_f0283_inventory_variant(int variant, uint16_t item,
+                                       CSB_V1_DungeonData *dungeon)
+{
+    CSB_V1_RuntimeProfile p;
+    struct DM1_Event_V1 event;
+    CSB_V1_Champion *c;
+    int legacy = variant == CSB_V1_VARIANT_ST20_EN ||
+        variant == CSB_V1_VARIANT_ST21_EN ||
+        variant == CSB_V1_VARIANT_ST_F20E ||
+        variant == CSB_V1_VARIANT_ST_F20J;
+    int ok;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = variant;
+    p.dungeon_handle = dungeon;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->MaximumHealth = 100;
+    c->Load = 42;
+    c->Slots[0] = item;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_VI_ALTAR_REBIRTH;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+    ok = csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+        csb_v1_runtime_tick_v1(&p) == 1 &&
+        c->CurrentHealth == 49 && c->MaximumHealth == 98 &&
+        c->Load == (legacy ? 42 : 0) &&
+        c->Slots[0] == (legacy ? item : THING_NONE);
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    return ok;
+}
+
+static void test_csb_f0283_inventory_variant(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN,
+        CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i)
+        CHECK(test_f0283_inventory_variant(variants[i], 10u << 10, NULL),
+              "F0283 applies the edition's inventory reset policy");
+}
+
 static void test_native_champion_panel_is_not_death(void)
 {
     CSB_V1_Champion c;
@@ -23437,8 +23485,45 @@ fail:
     return 1;
 }
 
+/* Use a real source Thing as the inventory marker in a controlled C13
+ * rebirth. The original dungeon remains untouched. */
+static int test_original_f0283_inventory(const char *path)
+{
+    CSB_V1_DungeonData d;
+    uint16_t item = THING_NONE;
+    int ok;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    fclose(source);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int index = 0; index < d.thing_type_counts[THING_TYPE_JUNK]; ++index) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | index);
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            &d, candidate, &type, NULL, &size);
+        if (record && type == THING_TYPE_JUNK && size >= 4) {
+            item = candidate;
+            break;
+        }
+    }
+    ok = item != THING_NONE &&
+        test_f0283_inventory_variant(CSB_V1_VARIANT_FMTOWNS_EN, item, &d) &&
+        test_f0283_inventory_variant(CSB_V1_VARIANT_ST_F20E, item, &d);
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0283 controlled rebirth passed with original dungeon Thing.");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)
+        return test_original_f0283_inventory(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
         return test_original_f0225_closed_teleporter(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
@@ -23480,6 +23565,7 @@ int main(int argc, char **argv)
     test_csb_f0284_compass_status_refresh();
     test_csb_f0338_torch_icon_tiers();
     test_csb_f0329_cursor_throw_ownership();
+    test_csb_f0283_inventory_variant();
     test_native_champion_panel_is_not_death();
     test_f0314_wake_queue();
     test_csb_f0205_opposite_turn_shared_rng();

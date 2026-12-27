@@ -8394,6 +8394,22 @@ if(CSB_V2_SOURCES)
         target_compile_options(firestaff_csb_v2 PRIVATE -Wall -Wextra -O2)
     endif()
     if(BUILD_TESTING)
+        add_executable(test_csb_v22_wide_creature
+            tests/test_csb_v22_wide_creature.c)
+        target_link_libraries(test_csb_v22_wide_creature PRIVATE firestaff_csb_v2)
+        add_test(NAME csb_v22_wide_creature COMMAND test_csb_v22_wide_creature --local)
+        foreach(_edition IN ITEMS E J)
+            if(_edition STREQUAL "E")
+                set(_wide_data_dir CDATA)
+            else()
+                set(_wide_data_dir CJDATA)
+            endif()
+            add_test(NAME csb_v22_wide_creature_original_${_edition}
+                COMMAND test_csb_v22_wide_creature)
+            set_tests_properties(csb_v22_wide_creature_original_${_edition} PROPERTIES
+                SKIP_RETURN_CODE 77
+                ENVIRONMENT "FIRESTAFF_CSB_DUNGEON_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/DUNGEON.DAT;FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
+        endforeach()
         add_executable(test_csb_v22_wide_potion
             tests/test_csb_v22_wide_potion.c src/csb_gpu/csb_v22_gl_potion.c)
         target_link_libraries(test_csb_v22_wide_potion PRIVATE firestaff_csb_v2)
@@ -20535,6 +20551,11 @@ if(BUILD_TESTING)
         else()
             set(_data_dir CJDATA)
         endif()
+        add_test(NAME csb_f0283_inventory_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0283-inventory
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0283_inventory_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         add_test(NAME csb_f0221_square_types_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-f0221
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
