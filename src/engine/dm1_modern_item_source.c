@@ -123,6 +123,13 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     if(type==THING_TYPE_ARMOUR &&
        (subtype==3u||subtype==4u||subtype==15u||subtype==18u||subtype==56u)){
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        /* G554 shows the sandals from above. Expose the straps and soles
+         * using the same display tilt used for other flat floor objects. */
+        if(subtype==3u && item->graphicsId==554 &&
+           item->assetWidth==44 && item->assetHeight==16){
+            p->height=p->width*(3.6f/44.0f);
+            p->sourceItemDisplayTilt=1;
+        }
         return;
     }
 

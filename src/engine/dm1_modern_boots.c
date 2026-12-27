@@ -101,6 +101,16 @@ const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype)
             mesh->vertices[i]=(DM1ModernCreatureVertex){
                 p[0]-(xmin+xmax)*0.5f,(p[1]-lo)*sy,p[2]-(zmin+zmax)*0.5f,
                 nx/len,ny/len,nz/len,p[3],p[4],0.7f,(uint8_t)mat};
+            if(shape==2){
+                /* The PC34 sandals lie diagonally. Turn the shared pair
+                 * so the straps remain visible from the source viewpoint. */
+                DM1ModernCreatureVertex *v=&mesh->vertices[i];
+                float x=v->x,z=v->z,ax=v->nx,az=v->nz;
+                v->x=0.8191520f*x-0.5735764f*z;
+                v->z=0.5735764f*x+0.8191520f*z;
+                v->nx=0.8191520f*ax-0.5735764f*az;
+                v->nz=0.5735764f*ax+0.8191520f*az;
+            }
             mesh->indices[i]=(uint16_t)i;
         }
         smooth_footwear(mesh,(unsigned)count);
