@@ -12186,3 +12186,11 @@ and depth-of-field output with exact disabled and no-subject comparisons.
 The desktop F31E wall-shadow test measured incremental channel sums of
 962821 blocked and 965030 clear. These controlled renders do not establish
 sunlight through vegetation, exact eye tracking or sustained frame time.
+
+A short accelerated AMD radeonsi source-scene benchmark included
+synchronous readback, one warmup and two timed frames per run, with
+three runs. Median native 3840x2160 time was 46.43 ms without the effects
+and 57.51 ms with haze and depth of field. Native 3840x1080 measured
+24.49 ms and 36.56 ms respectively. At 0.7 scene scale the corresponding
+32:9 times were 17.60 ms and 30.37 ms. Results varied between runs and
+do not establish sustained game performance.
