@@ -1,5 +1,9 @@
 # DM1 modern scene foundation
 
+Related renderer notes cover [depth of field](modern_depth_of_field.md),
+[planar water](modern_planar_water.md), [display scaling](modern_display_scaling.md)
+and [external authoring tools](modern_external_tools.md).
+
 `dm1_modern_scene` is an optional geometric renderer. It accepts a 32 × 32
 solid-cell map, camera pose, and material IDs matching the builtin
 `m11_v22_material_get()` index order. The caller owns its linear HDR color,
