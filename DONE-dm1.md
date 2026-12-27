@@ -205,6 +205,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Demon claws and fangs
+
+The four claws have pale tips in G657 and G660. Both fangs brighten as
+the jaw opens. Five map 12 views and a controlled comparison of the
+front and attack poses at (13,16) facing south retained the original
+ownership masks on CPU and OpenGL.
+
 ## Modern Vexirk smile and spell arcs
 
 The smile stays grey as the Vexirk casts. Red streaks appear inside

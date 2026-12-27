@@ -77,6 +77,9 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Restore the Demon’s pale claw tips and the fangs visible when it
+  attacks in Modern DM1.
+
 - Keep the Vexirk’s smile grey and show red streaks inside its blue
   spell arcs in Modern DM1.
 

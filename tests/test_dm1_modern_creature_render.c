@@ -562,6 +562,26 @@ static int trolin_club(const float *pixels, const uint16_t *ids, int right)
     return 0;
 }
 
+/* G657 and G660 show pale claw tips on both feet. Only G660
+ * has a pair of white fangs against the dark mouth. */
+static int demon_ivory(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned toes[2] = {0, 0}, fangs[2] = {0, 0};
+    for (int i = 0; i < N; ++i) {
+        const float *c = pixels + 3*i;
+        int x = i%W-W/2, y = i/W;
+        if (ids[i]!=6 || c[0]<0.042f || c[1]<0.045f || c[2]<0.045f ||
+            c[0]>1.6f*c[2] || c[2]>2*c[0]) continue;
+        if (y>=210) ++toes[x>=0];
+        if (x>=-14 && x<14 && y>=(strike ? 20 : 40) && y<(strike ? 37 : 58)) ++fangs[x>=0];
+    }
+    if (toes[0]>=100 && toes[1]>=100 &&
+        (strike ? fangs[0]>=12 && fangs[1]>=12 : fangs[0]+fangs[1]<8)) return 1;
+    fprintf(stderr, "Demon strike=%d toes %u/%u fangs %u/%u\n",
+            strike,toes[0],toes[1],fangs[0],fangs[1]);
+    return 0;
+}
+
 /* Only the Demon eyes emit gold light above the shoulders. */
 static unsigned demon_eyes(const float *pixels, const uint16_t *ids, int right)
 {
@@ -908,6 +928,12 @@ int main(void)
             if (!ruster_legs(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!ruster_legs(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 22 && (view == 0 || view == 3)) {
+            if (!demon_ivory(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!demon_ivory(gpuHdr,gpuMaterial,view == 3)) return 1;
 #endif
         }
         if (type == 24 && view == 3) {

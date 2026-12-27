@@ -318,6 +318,12 @@ at vertex 1,349 and the two arm tubes immediately after them.
 Each tube has 19 rings of nine vertices. Its texture wraps once
 around each ring and follows the curl through the strike.
 
+G657 and G660 retain white (15) at the tips of the four toes.
+Keep the three eight-point rings of each toe together from offset
+2115. The renderer shades their roots cobalt and the last ring ivory.
+G660 adds two white pixels inside the open mouth. The two fangs at
+offset 1072 brighten as the jaw opens. The timing is inferred.
+
 The unmirrored G658 profile faces screen right. Its two derived images
 G909 and G908 retain this orientation. Both Modern presenters check the
 depth, graphic and F0115 mirror flag against the F0147 group direction

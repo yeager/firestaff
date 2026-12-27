@@ -525,6 +525,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[1] *= 0.06f + 0.94f*amber;
         mat.roughness += 0.08f*grain;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 22 &&
+        !p->sourceItemMesh && point->material == 2) {
+        /* G657 and G660 mark the four toe tips white (15). Bob
+         * uses three eight-point rings per toe. Only the open
+         * mouth in G660 shows the two white fangs. */
+        float ivory = 0.0f;
+        if (index >= 2115 && index < 2211) {
+            unsigned ring = (index-2115)%24/8;
+            if (ring == 2) ivory = 1.0f;
+            else mat = materials[1];
+        } else if (index >= 1072 && index < 1104) {
+            ivory = fminf(1.0f, fmaxf(0.0f, 2.0f*p->creatureAttack-1.0f));
+        }
+        for (int c = 0; c < 3; c++)
+            mat.baseColor[c] += ivory*(0.91f-mat.baseColor[c]);
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 23 &&
         !p->sourceItemMesh && point->material == 3) {
         /* Map 12 D1 G661 draws each eye as three dark red pixels (9)
