@@ -8,3 +8,9 @@
     "float variance=clamp((1.0-normal_length)/max(normal_length,0.5),0.0,0.25);"
     "float alpha=rough*rough;"
     "return sqrt(sqrt(min(alpha*alpha+variance,1.0)));}\n"
+
+    /* Ceiling grain spans several texels at grazing angles. Reduce its
+     * unresolved tangent slope as the world-space pixel footprint grows. */
+    "vec3 ceiling_filtered_normal(vec3 n,float footprint){"
+    "n.xy*=mix(1.0,0.12,smoothstep(0.001,0.008,footprint));"
+    "return normalize(n);}\n"

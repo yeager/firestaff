@@ -407,6 +407,9 @@ static const char scene_fragment_source[] =
     "vec3 bitangent=cross(n0,tangent);"
     "bitangent*=dot(bitangent,bitangent_ref)<0.0?-1.0:1.0;"
     "vec3 map_n=normalize(detail.rgb*2.0-1.0);"
+    "if(source_mask!=0&&n0.y< -0.95&&planar_pass==0){"
+    "float footprint=max(length(dpdx),length(dpdy));"
+    "map_n=ceiling_filtered_normal(map_n,footprint);}"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
     /* Reconstruct the source joints' surface gradient in world space.
      * The height is a small Modern interpretation of source luminance.

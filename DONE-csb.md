@@ -1,3 +1,15 @@
+## CSB Modern ceiling normal footprints
+
+Source ceiling normals now lose tangent slope as the world-space pixel
+footprint grows. This reduces grazing-angle streaks while retaining
+nearby rock detail. Floor and actor shading are unchanged.
+
+The production GLSL normal-filter test passed at near, transition and
+far footprints. F31E/J source-pose renders succeeded at 1920x540.
+A visual review of (15,6) north showed substantially reduced ceiling
+streaks. This is a Modern filtering choice and does not establish
+pixel parity or sustained hardware performance.
+
 ## CSB Modern distant stairs
 
 The wide D4 mesh now retains plain floor and ceiling at stair squares.

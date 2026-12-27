@@ -10,9 +10,10 @@
 
 static const char fragment[] =
     "#version 330 core\n"
-    "uniform float r,l; uniform int use_mip; uniform sampler2D details; out vec4 color;\n"
+    "uniform float r,l,footprint; uniform int use_mip,mode; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
-    "void main(){float n=use_mip!=0?filtered_normal_length(textureLod(details,vec2(0.5),1.0).rgb):l;"
+    "void main(){if(mode!=0){vec3 n=ceiling_filtered_normal(normalize(vec3(0.6,0.0,0.8)),footprint);"
+    "color=vec4(n*0.5+0.5,1);return;}float n=use_mip!=0?filtered_normal_length(textureLod(details,vec2(0.5),1.0).rgb):l;"
     "color=vec4(filtered_roughness(r,n),n,0,1);}\n";
 static const char vertex[] =
     "#version 330 core\n"
@@ -107,6 +108,25 @@ int main(void)
             fprintf(stderr,"normal mip: got %u,%u expected %d,%.1f\n",
                     pixel[0],pixel[1],expected,255*len);
             goto cleanup;
+        }
+    }
+    /* Near detail survives and distant ceiling slopes converge toward
+     * the geometric normal. Check the transition as well as both limits. */
+    {
+        static const float footprints[]={0.0f,0.001f,0.0045f,0.008f,0.1f};
+        for (unsigned i=0;i<sizeof(footprints)/sizeof(footprints[0]);++i) {
+            float t=fminf(1.0f,fmaxf(0.0f,(footprints[i]-0.001f)/0.007f));
+            float scale=1.0f-0.88f*t*t*(3.0f-2.0f*t);
+            float x=0.6f*scale,z=0.8f,inv=1.0f/sqrtf(x*x+z*z);
+            unsigned char pixel[4]={0};
+            glUniform1i(glGetUniformLocation(program,"mode"),1);
+            glUniform1f(glGetUniformLocation(program,"footprint"),footprints[i]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR ||
+                abs((int)pixel[0]-(int)lroundf(255*(x*inv*0.5f+0.5f)))>1 ||
+                abs((int)pixel[2]-(int)lroundf(255*(z*inv*0.5f+0.5f)))>1)
+                goto cleanup;
         }
     }
     puts("CSB normal filter GLSL: unit, shortened and bounded normals passed");
