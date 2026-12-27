@@ -33,6 +33,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* F0033 selects distinct inventory icons for the four G508 helmet rows. */
+    if(type==THING_TYPE_ARMOUR&&(sub==25u||sub==26u||sub==27u||sub==36u)){
+        int icon=sub==36u?99:(int)sub+71;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
     /* F0141/F0033 select the PC34 footwear icons from G0237. Require
      * the raw subtype and icon as well as the decoded armour record. */
     if(type==THING_TYPE_ARMOUR){
@@ -99,6 +105,19 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G508 is 32x20. The cap and straps occupy the central 24 columns. */
+    if(type==THING_TYPE_ARMOUR&&(subtype==25u||subtype==26u||
+       subtype==27u||subtype==36u)&&item->graphicsId==508&&
+       item->assetWidth==32&&item->assetHeight==20){
+        float oldHeight=p->height;
+        p->width*=24.0f/32.0f;
+        p->height=p->width*(20.0f/24.0f);
+        p->y+=0.5f*(p->height-oldHeight);
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->previousY=p->y;
+        return;
+    }
 
     /* F0115 may mirror the footwear pair as a whole on side cells. */
     if(type==THING_TYPE_ARMOUR &&

@@ -49,6 +49,42 @@ int main(void)
   if(dm1_modern_item_identity(&things,chest,499,&type,&sub))return 1;
   things.containers=NULL;things.containerCount=0;
  }
+ /* G508 is shared by four C06 helmet rows. F0033 keeps their
+  * inventory icons distinct, while the raw subtype owns the floor. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short helmet=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const unsigned variants[]={25,26,27,36};
+  const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,25);
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  if(!asset||asset->materialCount!=3)return 1;
+  for(unsigned n=0;n<4;n++){
+   unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
+   if(dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=508||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,helmet,0)!=(int)(96+n)||
+      !dm1_modern_item_identity(&things,helmet,508,&type,&sub)||
+      type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_import_checked(type,sub)!=asset||
+      dm1_modern_item_identity(&things,helmet,509,&type,&sub))return 1;
+  }
+  raw[2]=25;
+  if(dm1_modern_item_identity(&things,helmet,508,&type,&sub))return 1;
+  raw[2]=36;things.rawThingData[THING_TYPE_ARMOUR]=NULL;
+  if(dm1_modern_item_identity(&things,helmet,508,&type,&sub))return 1;
+  things.armours=NULL;things.armourCount=0;
+  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.graphicsId=508;r.assetWidth=32;r.assetHeight=20;r.sourceMirrored=mirror;
+   p.width=32;p.height=20;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,25,d);
+   if(p.width!=24||p.height!=20||p.y!=0||p.sourceItemMirror!=mirror||
+      p.sourceItemFacing!=((d+2)&3))return 1;
+  }
+ }
  /* DUNGEON.C G0237 rows 2–22, DUNVIEW.C G0209 native offsets. */
  for(unsigned i=0;i<=20;i++){
   unsigned expected=i<6?566u:i<16?501u:i<20?567u:579u;

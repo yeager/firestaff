@@ -446,6 +446,31 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         }
         if(flaskChanged<128)return 0;
     }
+    /* Each C06 G508 variant has its own source icon but shares the
+     * helmet geometry. A live inventory slot must retain its bounds. */
+    static const unsigned helmetTypes[]={25,26,27,36};
+    for(unsigned n=0;n<sizeof(helmetTypes)/sizeof(helmetTypes[0]);n++){
+        unsigned short helmet=THING_NONE;
+        for(int i=0;i<view->world.things->armourCount;i++)
+            if(view->world.things->armours[i].type==helmetTypes[n]){
+                helmet=(unsigned short)((THING_TYPE_ARMOUR<<10)|i);break;
+            }
+        if(helmet==THING_NONE)return 0;
+        champ->inventory[slot]=helmet;
+        M11_GameView_Draw(view,indexed,320,200);
+        if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+           type!=THING_TYPE_ARMOUR||sub!=helmetTypes[n]||
+           !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+        int helmetChanged=0;
+        for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+            const uint8_t *dst=rgba+(j*1280+i)*4;
+            if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
+            if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
+            helmetChanged++;
+        }
+        if(helmetChanged<128)return 0;
+    }
     champ->inventory[slot]=apple;
     /* The same apple in C507 uses its own hand rectangle. Weapons keep
      * source icons even when the inventory slot receipt is complete. */

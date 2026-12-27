@@ -1038,6 +1038,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(2.5f/31.0f);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_ARMOUR&&(subtype==25u||subtype==26u||
+       subtype==27u||subtype==36u)){
+        p.height=p.width*(20.0f/24.0f);
+    }
     p.sprite=(Dm1ModernTexture){clear,1,1,4};
     dm1_modern_scene_init(scene);
     /* Neutral light from above the camera keeps small icons legible. */
