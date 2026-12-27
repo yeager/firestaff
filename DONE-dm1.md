@@ -115,6 +115,14 @@ four pose bounds and all points outside the crown and cowl stayed
 identical. Native PC34 torchlight captures covered the front, both
 profiles and both cast directions on CPU and OpenGL.
 
+The [sleeves](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+now meet the angled cuffs. The previous resting sleeves cut across the
+rolled edges in G628. A local edge and triangle check found five
+crossings inside each resting shoulder before the change and none in
+either revised sleeve at 21 cast weights across three gait samples.
+The mesh test checks cuff spacing at rest, halfway through the cast
+and with both hands raised. All four baked pose bounds are unchanged.
+
 ## Picking up flasks beside the Oitus
 
 [PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)

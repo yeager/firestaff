@@ -178,6 +178,14 @@ shades the upper iris and places a small fixed catchlight over each
 pupil. Each 26-point iris retreats behind the eye during the cast.
 G630 uses the five elliptical rings of each eye to fade the white
 flash towards the lids.
+
+The sleeves at [2335,2575) each have ten sections of twelve points.
+The shoulder sections spread the turn around the armpit. The diagonal
+creases narrow towards the wrist. The last ring follows the ellipse
+and angle of the rolled cuff at [2575,2695). The elbow seam turns
+as the hands lift, so the two wrist rings keep nearly the same order
+through the interpolated cast. The shape of the folds is inferred.
+
 The curled and extended hands use the same 343 vertices per hand.
 The wrists pass into gathered inner sleeves. Each hand uses the vertex
 order in the open and curled OBJ files. Comparing the fitted mesh

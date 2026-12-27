@@ -49,7 +49,8 @@
   of each eye. Golden light picks out the nails and knuckles while
   the finger creases stay shaded. The robes retain the ochre colors seen
   under torchlight on map 8. The hood folds back over the brow
-  and temples and gathers at the nape.
+  and temples and gathers at the nape. The sleeves crease at the
+  elbows and tuck into the rolled cuffs as the hands rise.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep

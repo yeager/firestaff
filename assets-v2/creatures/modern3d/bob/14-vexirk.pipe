@@ -75,21 +75,55 @@ body_sash = sway(stem([(-0.046,-0.453,0.062),(-0.015,-0.365,0.398),(0.024,-0.31,
 # The elbows swing out and the cuffs follow the wrists. Fingers uncurl
 # from the front of the robe to spread above the head in G630.
 def arm(k,d) = k | rot(d*s*5,0,0,origin=(0,0,1.212))
-# Layers of fabric compress around the inside of the elbow and
-# drop away from the arm just behind the rolled cuff.
-# One uninterrupted surface from the neck to the cuff.
-def sleeve(d) = arm(tube([(d*0.136,0.004,1.161),(d*0.208,0.02,1.166),
-    (d*0.281,0.022,1.147),(d*(0.334+0.013*h),0.011,1.104+0.026*h),
-    (d*(0.368+0.067*h),-0.007,1.044+0.077*h),
-    (d*(0.388+0.125*h),-0.034,0.973+0.163*h),
-    (d*(0.383+0.158*h),-0.078,0.921+0.257*h),
-    (d*(0.369+0.214*h),-0.146,0.826+0.392*h),
-    (d*(0.33+0.255*h),-0.221,0.785+0.501*h),
-    (d*(0.291+0.276*h),-0.285,0.751+0.584*h)],
-    r=[0.107,0.156,0.182,0.188,0.164,0.181,0.167,0.198,0.16,0.155],segs=12),d)
+# The upper seam and forward seam of each section follow the shoulder
+# and rotate independently as the elbow opens. The last ring sits just
+# inside the sloped cuff, with the underside hanging below the wrist.
+# Keep the angular order at the cuff in both poses so the
+# opening stays wide when the engine interpolates between the two sleeves.
+def wrist(d) = (d*(0.291+0.276*h),-0.285,0.751+0.584*h)
+cuff_angle = 23-58*h
+def rim_axis(t) = (0.147*cos(t),-0.166*sin(t)*sin(cuff_angle*pi/180),
+    0.166*sin(t)*cos(cuff_angle*pi/180))
+rim_turn = pi/6-h*pi/60
+rim = [wrist(1),rim_axis(rim_turn),rim_axis(rim_turn+pi/2)]
+# Each row holds the centre and two radial vectors, in metres.
+lowered = [
+    [(0.136,0.004,1.161),(0,0,0.107),(0,-0.107,0)],
+    [(0.204,0.02,1.166),(0.023,0,0.147),(0,-0.151,0)],
+    [(0.286,0.022,1.147),(0.077,0,0.167),(-0.005,-0.175,0.008)],
+    [(0.339,0.011,1.104),(0.124,0,0.125),(-0.023,-0.184,0.019)],
+    [(0.374,-0.007,1.044),(0.137,-0.014,0.074),(-0.042,-0.147,0.042)],
+    [(0.388,-0.034,0.973),(0.17743,-0.016,0.037),(-0.035,-0.166,0.063)],
+    [(0.379,-0.078,0.91),(0.156,-0.026,0.015),(-0.031,-0.128,0.094)],
+    [(0.358,-0.146,0.826),(0.192,-0.028,-0.004),(-0.028,-0.119,0.147)],
+    [(0.329,-0.215,0.783),(0.165,-0.016,-0.007),(-0.018,-0.075,0.15)],
+    rim]
+raised = [
+    [(0.136,0.004,1.161),(0,0,0.107),(0,-0.107,0)],
+    [(0.208,0.02,1.166),(0.013,0,0.156),(0.018,-0.155,0)],
+    [(0.281,0.022,1.147),(0.042,0,0.176),(-0.007,-0.182,0.008)],
+    [(0.347,0.011,1.13),(0.037,0,0.182),(-0.025,-0.183,0.019)],
+    [(0.426,-0.007,1.121),(-0.01,0.009,0.158),(-0.04,-0.158,0.016)],
+    [(0.501,-0.037,1.136),(-0.054,0.022,0.161),(-0.085,-0.139,0)],
+    [(0.555,-0.089,1.178),(-0.081,0.048,0.134),(-0.114,-0.119,-0.026)],
+    [(0.584,-0.154,1.218),(-0.087,0.077,0.153),(-0.146,-0.094,-0.05)],
+    [(0.585,-0.221,1.286),(-0.07,0.082,0.118),(-0.135,-0.044,-0.066)],
+    rim]
+def cloth_point(p,u,v,a,r) = (p[0]+r*(u[0]*cos(a)+v[0]*sin(a)),
+    p[1]+r*(u[1]*cos(a)+v[1]*sin(a)),p[2]+r*(u[2]*cos(a)+v[2]*sin(a)))
+# Thread the folds diagonally through the elbow. Both ends are smooth.
+compression = [0,0,0.03,0.06,0.09,0.06,0.12,0.09,0.045,0]
+def tuck(j,a) = 1+compression[j]*sin(4*a+1.35*j)*sin(a)
+# Rotate the seam gradually over the shoulder as the forearm rises.
+def seam_turn(j) = -h*[0,0,0,1,2,2,2,2,2,0][j]*pi/6
+def sample(q,j,a) = cloth_point(q[0],q[1],q[2],a,tuck(j,a))
+def sleeve_section(q,j,d) = [sample(q,j,d*a+seam_turn(j))
+    for a in linspace(0,2*pi*11/12,12)]
+def sleeve(d) = arm(loft([sleeve_section(raised[j] if h else lowered[j],j,d)
+    for j in range(10)]) | scale(d,1,1),d)
 body_sleeve_l = sleeve(1)
 body_sleeve_r = sleeve(-1)
-def cuff(k,d) = arm(k | rot(23-58*h,0,0) | move(d*(0.291+0.276*h),-0.285,0.751+0.584*h),d)
+def cuff(k,d) = arm(k | rot(cuff_angle,0,0) | move(wrist(d)[0],wrist(d)[1],wrist(d)[2]),d)
 def band(d) = cuff(torus(1,0.16,segs=12,rings=5) | scale(0.147,0.166,0.139) | rot(90,0,0),d)
 body_cuff_l = band(1)
 body_cuff_r = band(-1)

@@ -811,6 +811,25 @@ int main(void){
     }
    }
   }
+  if(t==14)for(int phase=-1;phase<=1;phase++){
+   for(int strike=0;strike<=2;strike++){
+    CHECK(dm1_modern_creature_mesh_build_pose(t,phase*1.57079633f,strike*0.5f,&b));
+    /* Both sleeves tuck into the rolled cuff. Check the raised and
+     * lowered wrists and the interpolated opening halfway through G630. */
+    for(unsigned side=0;side<2;side++){
+     const DM1ModernCreatureVertex *rim=b.vertices+2335+120*side+108;
+     const DM1ModernCreatureVertex *cuff=b.vertices+2575+60*side;
+     for(unsigned j=0;j<12;j++){
+      float nearest=1;
+      for(unsigned k=0;k<60;k++){
+       float x=rim[j].x-cuff[k].x,y=rim[j].y-cuff[k].y,z=rim[j].z-cuff[k].z;
+       nearest=fminf(nearest,x*x+y*y+z*z);
+      }
+      CHECK(nearest>0.010f*0.010f&&nearest<0.03f*0.03f);
+     }
+    }
+   }
+  }
   if(t==2){
    /* G590's elevated hand and opposite elbow stay above the eye line
     * as G591's feet alternate. Keep the planted foot on the floor. */
