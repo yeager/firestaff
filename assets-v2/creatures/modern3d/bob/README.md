@@ -179,6 +179,12 @@ units and must stay unwrapped as the limbs move. The small folds are an
 interpretation of the mottled skin. They fade with distance and leave
 the eyes, mouth and club materials unchanged.
 
+All four map 2 views use palette entries 6 and 7 above the feet.
+The placement of the green streaks on the rounded knees and haunches
+and along each shin tendon is inferred. Keep the four 42-vertex
+kneecap and haunch parts together at offset 2012, followed by the two
+32-vertex tendons. The raised head spurs start at offset 2244.
+
 ## Giant Wasp G639–G642
 
 [17-giant-wasp.pipe](17-giant-wasp.pipe) uses the [editable DM1 study](../giant-wasp-blender/README.md).

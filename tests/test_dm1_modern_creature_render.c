@@ -489,6 +489,20 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* G635 and G638 carry green up both shins, above the toes. */
+static int trolin_shins(const float *pixels, const uint16_t *ids)
+{
+    unsigned green[2] = {0, 0};
+    for (int i = W*175; i < W*211; ++i) {
+        const float *c = pixels + 3*i;
+        if (ids[i] == 6 && c[1] > 0.014f && c[1] > 2*c[0] && c[1] > 2*c[2])
+            ++green[i%W >= W/2];
+    }
+    if (green[0] >= 16 && green[1] >= 16) return 1;
+    fprintf(stderr, "Trolin green shin pixels left %u right %u\n", green[0], green[1]);
+    return 0;
+}
+
 /* The G636 wooden club projects in front of the forehead. */
 static int trolin_club(const float *pixels, const uint16_t *ids, int right)
 {
@@ -878,6 +892,12 @@ int main(void)
             if (!idleSpots || screamer_spots(hdr,material)<2*idleSpots) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!idleGpuSpots || screamer_spots(gpuHdr,gpuMaterial)<2*idleGpuSpots) return 1;
+#endif
+        }
+        if (type == 16 && (view == 0 || view == 3)) {
+            if (!trolin_shins(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!trolin_shins(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 12 && (view == 0 || view == 3)) {

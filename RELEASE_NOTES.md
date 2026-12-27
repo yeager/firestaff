@@ -69,6 +69,8 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Restore green streaks on the Trolin’s knees and shins in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

@@ -191,6 +191,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Trolin leg markings
+
+Both Modern renderers follow the green streaks above the feet in
+PC34 G635–G638. Ten map 2 views and a controlled front and strike
+comparison at (1,15) facing south retained the same native ownership
+masks. Only the legs changed in the two controlled views.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
