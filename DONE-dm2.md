@@ -4852,3 +4852,13 @@ now accepts the valid off-map timer. The DOS save fixture seeds a hero's
 power and checks its decrement alongside the other global timer effects.
 Restoring the old map guard fails the fixture. The injected timer does
 not establish a naturally cast spell or full spell parity.
+
+## Damage indicator timers preserve the party pose
+
+Type 0x0C in SKULLWIN/c_tim_proc.cpp:25-31 only changes the hero timer
+index and flag. Although the source scheduler temporarily selects the
+timer map, it restores the party map after processing. The runtime no longer
+changes its persistent party map for this hero-only handler. The DOS save
+fixture injects an off-map indicator and checks the second hero's flag and
+unchanged party coordinates and direction. Restoring the previous handler
+fails the fixture. The injected timer does not prove a natural combat hit.

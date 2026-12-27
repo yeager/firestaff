@@ -13914,7 +13914,6 @@ static int dm2_runtime_process_0c_timer(void *user,
                                         DM2_V1_ProceedTimersReceipt *receipt) {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)user;
     DM2_V1_DungeonData *dungeon;
-    DM2_V1_GameState *game;
     DM2_V1_Hero *hero;
     int map;
     int hero_index;
@@ -13936,18 +13935,10 @@ static int dm2_runtime_process_0c_timer(void *user,
         return 1;
     }
 
-    /* DM2_PROCEED_TIMERS performs DM2_CHANGE_CURRENT_MAP_TO before the
-     * type dispatch. Keep the runtime's active map and its source material
-     * context aligned with that source transition. */
-    game = (DM2_V1_GameState *)rt->boot->dm2_state;
-    if (rt->dungeon_level != map) {
-        game->current_level = map;
-        game->outdoor = dm2_v1_dungeon_is_outdoor(dungeon, map);
-        rt->dungeon_level = map;
-        rt->outdoor = game->outdoor;
-        dm2_runtime_refresh_map_transition_context(rt);
-    }
-
+    /* c_tim_proc.cpp:25-31 changes only c_hero. The source scheduler
+     * switches its temporary current map and restores the party map after
+     * processing; this handler needs no map-owned data. Do not change the
+     * runtime's party location for a global hero-only operation. */
     hero = &rt->source_party.hero[hero_index];
     hero->timeridx = -1;
     if (hero->curHP != 0)

@@ -86,7 +86,11 @@ static int check_case(const char *archive, int mode)
         if (second_timer_slot < 0 || second_timer_slot <= first_timer_slot)
             goto done;
     }
-    if (mode == 3) candidate->party.hero[0].ench_power = 10;
+    if (mode == 3) {
+        candidate->party.hero[0].ench_power = 10;
+        candidate->party.hero[1].heroflag &= (uint16_t)~0x0800u;
+        if (candidate->party.hero[1].curHP <= 0) goto done;
+    }
     stage = 3;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
     if (mode == 3) {
@@ -95,6 +99,11 @@ static int check_case(const char *archive, int mode)
         enchant.ticks_and_map =
             ((uint32_t)(candidate->source_party_map == 0 ? 1 : 0) << 24) |
             ((candidate->source_game_tick + 1u) & 0xffffffu);
+        DM2_V1_SourceTimer indicator = enchant;
+        indicator.type = DM2_V1_TIMER_PROCESS_0C;
+        indicator.actor = 1u;
+        if (dm2_v1_runtime_allocate_source_timer(&indicator, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
         DM2_V1_SourceTimer power = enchant;
         power.type = DM2_V1_TIMER_ENCH_POWER;
         power.actor = 1u;
@@ -213,6 +222,8 @@ static int check_case(const char *archive, int mode)
             int hp_before_tick = after.cur_hp;
             uint8_t countdown_before, countdown_after;
             int16_t light_before = dm2_v1_runtime_test_get_light();
+            DM2_V1_RuntimeSourceHeroStateReceipt second_hero;
+            int map_after, x_after, y_after, dir_after;
             size_t count;
             if (!dm2_v1_runtime_get_party_pose(
                     &party_map, &party_x, &party_y, &party_dir) ||
@@ -224,6 +235,12 @@ static int check_case(const char *archive, int mode)
                 countdown_after != (uint8_t)(countdown_before - 1u) ||
                 dm2_v1_runtime_test_get_light() != (int16_t)(light_before + 14) ||
                 !dm2_v1_runtime_get_source_hero_state(0, &after) ||
+                !dm2_v1_runtime_get_party_pose(
+                    &map_after, &x_after, &y_after, &dir_after) ||
+                map_after != party_map || x_after != party_x ||
+                y_after != party_y || dir_after != party_dir ||
+                !dm2_v1_runtime_get_source_hero_state(1, &second_hero) ||
+                !(second_hero.heroflag & 0x0800u) ||
                 after.ench_power != 7 ||
                 after.poison != 1 || after.poisoned != 1 ||
                 after.cur_hp != hp_before_tick - 1 ||
