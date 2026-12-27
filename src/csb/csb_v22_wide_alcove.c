@@ -40,11 +40,6 @@ int csb_v22_wide_alcove_object_build(
         thing->type, thing->object_subtype);
     if (!csb_v1_viewport_f0115_alcove_plan_pc34(native, source_slot,
             party_direction, pile_ordinal, &plan)) return 0;
-    /* G2029 indexes view squares, not the wall-face slots. Its D3C/L/R
-     * rows are 0/1/2 and D2C/L/R rows are 3/4/5. The legacy plan
-     * exchanges the center and left row at D3 and D2. */
-    if (source_slot == 4 || source_slot == 9) ++plan.zone;
-    if (source_slot == 5 || source_slot == 10) --plan.zone;
     /* F0115: MEDIA720 G2030[2*depth-2], G0217 and G0223.
      * F0675 rounds each scaled dimension independently. */
     scale = plan.scale_index == 0 ? 27 : plan.scale_index == 2 ? 18 : 12;

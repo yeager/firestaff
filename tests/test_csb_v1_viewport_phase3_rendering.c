@@ -11642,8 +11642,25 @@ static void test_csb_native_alcove_plan(void)
     check_int("alcove.plan.scroll", csb_v1_viewport_f0115_alcove_plan_pc34(
         500, 10, 2, 0, &p), 1);
     check_int("alcove.plan.scroll.graphic", p.graphic, 500);
-    check_int("alcove.plan.scroll.zone", p.zone, 2559);
+    check_int("alcove.plan.scroll.zone", p.zone, 2558);
     check_int("alcove.plan.scroll.scale", p.scale_index, 2);
+    /* Independent G2029 rows for MEDIA720 M600..M606. Wall slots are
+     * D3L/C/R, D2L/C/R, D1C; the source square order is C/L/R. */
+    {
+        static const int wall_slots[7] = {4, 5, 6, 9, 10, 11, 14};
+        static const int source_rows[7] = {1, 0, 2, 4, 3, 5, 6};
+        for (int i = 0; i < 7; ++i) {
+            for (int direction = 0; direction < 4; ++direction) {
+                check_int("alcove.plan.source_row.valid",
+                    csb_v1_viewport_f0115_alcove_plan_pc34(
+                        498, wall_slots[i], direction, 0, &p), 1);
+                check_int("alcove.plan.source_row.zone", p.zone,
+                          2548 + source_rows[i]);
+                check_int("alcove.plan.source_row.scale", p.scale_index,
+                          i < 3 ? 4 : i < 6 ? 2 : 0);
+            }
+        }
+    }
     check_int("alcove.plan.side_rejected", csb_v1_viewport_f0115_alcove_plan_pc34(
         498, 12, 0, 0, &p), 0);
     check_int("alcove.plan.invalid_rejected", csb_v1_viewport_f0115_alcove_plan_pc34(
@@ -11652,7 +11669,8 @@ static void test_csb_native_alcove_plan(void)
         /* Synthetic big-endian C696: C2548 is a type-0 bitmap anchor in
          * viewport C004. Exercise the actual zone selected for the scroll. */
         uint8_t layout[8 + 68 * 8] = {0};
-        int x = 0, y = 0, offset = 8 + (2559 - 2500) * 8;
+        int x = 0, y = 0, offset = 8 + (2558 - 2500) * 8;
+        (void)csb_v1_viewport_f0115_alcove_plan_pc34(500, 10, 2, 0, &p);
         layout[0] = 0xfc; layout[1] = 0x0d;
         layout[3] = 1;
         layout[4] = 2500 >> 8; layout[5] = 2500 & 255;

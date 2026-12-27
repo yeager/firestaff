@@ -14,8 +14,8 @@ equality. Natural encounters and other C15 effects remain open.
 
 Front-wall alcoves now compose source-selected C05–C10 objects using
 F0115 zones, scale and pile shifts. Source graphics are clipped to
-the wall and ordered by the source chain. The wide path corrects the
-center/left G2029 row mapping locally. Planar images and shelf depth
+the wall and ordered by the source chain. The shared plan supplies the
+corrected center/left G2029 row mapping. Planar images and shelf depth
 are approximations. Alcove effects still require source framing.
 
 Original F31E/J placement checks covered seven source slots, four

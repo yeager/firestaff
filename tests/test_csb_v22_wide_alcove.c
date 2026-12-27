@@ -39,8 +39,10 @@ static int test_layout(const uint8_t *layout, size_t size, const uint8_t *graphi
                 {5,5},{2,6},{7,7},{1,0},{3,1},{6,2},{1,3},{5,3}};
             static const int sets[3][8]={{0,1,2,3,0,-3,-2,-1},
                 {0,1,1,2,0,-2,-1,-1},{0,1,1,1,0,-1,-1,-1}};
-            if (slot==4 || slot==9) ++plan.zone;
-            if (slot==5 || slot==10) --plan.zone;
+            /* G2029 source rows for D3L/C/R, D2L/C/R and D1C. */
+            static const int rows[7]={1,0,2,4,3,5,6};
+            int row=slot<=6 ? slot-4 : slot<=11 ? slot-9+3 : 6;
+            if (plan.zone<2548 || (plan.zone-2548)%7!=rows[row]) return 0;
             if (result.zone!=plan.zone ||
                 result.width!=((receipt.width*scale+(scale>>1))>>5) ||
                 result.height!=((receipt.height*scale+(scale>>1))>>5) ||
