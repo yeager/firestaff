@@ -1,3 +1,8 @@
+## CSB F0266 multiple-impact follow-up
+
+Verify natural timing and lethal outcomes. Multiple projectiles in one
+square, other destination categories and more complex chains remain guarded.
+
 ## CSB Modern temporal review
 
 Inspect disocclusion and distant floor stability during fast turns and

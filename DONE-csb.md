@@ -1,3 +1,11 @@
+## CSB F0266 two active projectile impacts
+
+F0266 now resolves one kinetic source C49 followed by one kinetic
+destination C49, rechecking the creature cell after the source impact.
+The tick suite passed 4,558 checks. Ten controlled CDATA/CJDATA probes
+passed, including both projectile consumptions and C30 requests.
+Multiple projectiles in a square and lethal outcomes remain unverified.
+
 ## CSB Modern temporal depth rejection
 
 Temporal reprojection now tightens the depth threshold with distance.

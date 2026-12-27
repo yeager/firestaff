@@ -45517,11 +45517,23 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266 skips C48 before calling F0217. At most one active
-         * C49 impact is admitted across the source and destination. */
+        /* F0266 scans the source before the destination. Permit one
+         * nonexplosive kinetic C49 in each square. The destination
+         * transaction rechecks F0176 after the source impact. */
+        if (source_projectile > 0 && destination_projectile > 0 &&
+            !source_ignore_impacts && !destination_ignore_impacts) {
+            int slots[PROJECTILE_LIST_CAPACITY];
+            int n = csb_v1_runtime_collect_c14_slots_at_square(
+                d, profile->current_level, x, y, source_projectile_cell,
+                slots, PROJECTILE_LIST_CAPACITY);
+            if (n != 1 ||
+                profile->projectiles.entries[slots[0]].projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                (profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
+                free(preview);
+                return -1;
+            }
+        }
         if (source_projectile < 0 ||
-            (source_projectile && destination_projectile &&
-             !source_ignore_impacts && !destination_ignore_impacts) ||
             (!ordinary && !plain_door && !inert_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor && !destination_only_projectile) ||
             csb_v1_runtime_group_destination_has_party_or_group(
