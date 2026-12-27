@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Enable the DM2 Aura of Speed hand command's source speed counter.
+
 - Pause pending DM2 push/pull movement while the party sleeps.
 
 - Read Modern DM2 door flags in the mounted edition's word order.

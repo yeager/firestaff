@@ -69069,6 +69069,18 @@ add_executable(test_dm2_v1_dos_door_button_real_media
     tests/test_dm2_v1_dos_door_button_real_media.c)
 add_executable(test_dm2_v1_dos_water_spring_real_media
     tests/test_dm2_v1_dos_water_spring_real_media.c)
+add_executable(test_dm2_v1_dos_engage_speed_real_media
+    tests/test_dm2_v1_dos_engage_speed_real_media.c)
+target_include_directories(test_dm2_v1_dos_engage_speed_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_engage_speed_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+add_test(NAME dm2_v1_dos_engage_speed_real_media
+    COMMAND test_dm2_v1_dos_engage_speed_real_media)
+set_tests_properties(dm2_v1_dos_engage_speed_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;speed;real-media;seeded;skip-safe")
 target_include_directories(test_dm2_v1_dos_water_spring_real_media PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(test_dm2_v1_dos_water_spring_real_media PRIVATE

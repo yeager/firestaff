@@ -1,3 +1,11 @@
+## Aura of Speed command
+
+The CMDSTR action 9 dispatcher now updates the same capped source speed
+byte used by spell casting and movement. Retail commands can omit WHERE
+and damage type. A DOS saved-session test invokes the command directly,
+checks the minimum increment, saturation and tick decay, and fails on
+the previous runtime. Natural hand-slot selection remains unverified.
+
 ## Pending movement during sleep
 
 The source keeps the pending push/pull countdown in the awake branch

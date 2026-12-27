@@ -6673,6 +6673,7 @@ int dm2_v1_runtime_cast_spell_player(
                 ((int32_t)receipt.cast.cast_power << 3);
             if (next > 0xff) next = 0xff;
             rt->source_aura_of_speed = (uint8_t)next;
+            rt->source_savegames1[4] = rt->source_aura_of_speed;
             hero->curMP = (int16_t)(hero->curMP - receipt.cast.mana_cost);
             dm2_runtime_apply_spell_cooldown(rt, hero, receipt.cast.cooldown_ticks);
             memset(hero->rune, 0, sizeof(hero->rune));
@@ -17097,8 +17098,10 @@ void dm2_v1_runtime_tick(void) {
     /* SKULLWIN/startend.cpp consumes one savegames1.b_04 unit per source
      * update.  Keep this separate from the timer heap: Aura of Speed is a
      * global source byte, not a hero enchantment timer. */
-    if (rt->source_aura_of_speed_valid && rt->source_aura_of_speed != 0u)
+    if (rt->source_aura_of_speed_valid && rt->source_aura_of_speed != 0u) {
         rt->source_aura_of_speed--;
+        rt->source_savegames1[4] = rt->source_aura_of_speed;
+    }
 
     /* skweathr.cpp derives environmental time from its source globals and
      * tick schedule. The former fixed 1,092-tick minute was invented, so do
@@ -35473,6 +35476,24 @@ int dm2_v1_runtime_engage_command(
     /* CONFUSE_CREATURE remains fail-closed until a production creature owner
      * is bound to the command route. */
     result = dm2_v1_engage_command(&patched, receipt);
+    /* SKWINSPX/src/v5/skengage.cpp:344-354 adds max(32, delay)
+     * to savegames1.b_04, saturating at 255. This is the same global
+     * consumed by movement and the direct Aura of Speed spell. */
+    if (result && receipt->healed_party) {
+        unsigned next;
+        if (!rt->source_aura_of_speed_valid) {
+            receipt->success = 0;
+            receipt->fail_closed = 1;
+            receipt->hand_cooldown_delay = 0;
+            receipt->stamina_cost = 0;
+            receipt->skill_exp_gained = 0;
+            return 0;
+        }
+        next = (unsigned)rt->source_aura_of_speed +
+               (unsigned)receipt->cooldown_applied;
+        rt->source_aura_of_speed = (uint8_t)(next > 255u ? 255u : next);
+        rt->source_savegames1[4] = rt->source_aura_of_speed;
+    }
     if (bind_light && light_ctx.failed) {
         rt->timer_queue = timer_queue_before;
         dm2_runtime_set_source_light(rt, light_before);
@@ -35597,13 +35618,19 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     is_minion_missile_action =
         request.cmd.action_id == (DM2_ENGAGE_MINION_MISSILE + 1) ||
         request.cmd.action_id == (DM2_ENGAGE_MINION_ATTACK + 1);
+    /* Retail speed commands may omit WHERE and damage type. Source queries
+     * return zero for absent CMDSTR fields (c_querydb.cpp:344-361). */
+    where = 0;
     if ((!is_wield_action &&
-         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) ||
+         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
+           request.cmd.action_id != 9) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_WIELD_WEAPON + 1) &&
          request.cmd.action_id != 8 &&
+         /* CMDSTR action 9 dispatches source case 8, Aura of Speed. */
+         request.cmd.action_id != 9 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
           * PROCEED_LIGHT. The runtime adapter binds the light transaction
           * below; rejecting them here made that owner unreachable. */
@@ -35628,7 +35655,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                      &request.cmd.skill_exp) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
-         request.cmd.action_id != 8)) {
+         request.cmd.action_id != 8 && request.cmd.action_id != 9)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
