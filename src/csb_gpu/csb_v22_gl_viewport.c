@@ -5012,9 +5012,12 @@ static int draw_wide_contents_internal(
                          * its source-selected 460..462 orientation. */
                         carried |= (object.subtype_index==18 || object.subtype_index==19) &&
                             floor_graphic==512 && graphic>=460 && graphic<=462;
-                        /* F0115 sword variants share the 511 object aspect
-                         * and 477–479 projectile images. */
+                        /* ReDMCSB DUNGEON.C G0237/G0238 and DUNVIEW.C
+                         * F0115 select the shared 511 sword object aspect
+                         * and 477–479 projectile images, including The
+                         * Inquisitor (weapon type 17). */
                         carried |= (object.subtype_index==5 || object.subtype_index==6 ||
+                            object.subtype_index==17 ||
                             (object.subtype_index>=9 && object.subtype_index<=15)) &&
                             floor_graphic==511 && graphic>=477 && graphic<=479;
                         /* F0115 selects distinct wood and stone club

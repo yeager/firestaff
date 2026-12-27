@@ -14184,3 +14184,10 @@ solids and the regenerated export matched byte for byte. F31E/J GPU
 tests checked submitted geometry and button placement. Wide SDL tests
 passed. The model was also viewed at 1920x1080 and 3840x2160 in
 controlled source poses. Other frame views still need modernization.
+
+## CSB Modern flying Inquisitor
+
+The wide admission check now accepts The Inquisitor's source-selected
+sword projectile aspect. F31E/J GPU tests checked all four directions
+and CPU/shared output. The fixture inserts a queued projectile into
+original data. A naturally thrown Inquisitor remains unverified.

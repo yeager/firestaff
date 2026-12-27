@@ -172,7 +172,9 @@ int main(int argc, char **argv)
     event->type=DM1_EVENT_MOVE_PROJECTILE;
     event->b_mapX=0; event->b_mapY=(uint8_t)(14u<<2);
     event->c_cell=(uint8_t)((x&31)|(((y-2)&7)<<5));
-    for (int subtype=18;subtype<=19;++subtype) {
+    /* The Inquisitor shares the sword aspect; the axe and Hardcleave
+     * share the axe aspect. Exercise the same source-selected directions. */
+    for (int subtype=17;subtype<=19;++subtype) {
         write16(dungeon.raw_data+record+10,(unsigned)subtype);
         for (int dir=0;dir<4;++dir) {
             event->c_effect=(uint8_t)((((y-2)>>3)&3)|(dir<<2));
@@ -188,7 +190,7 @@ int main(int argc, char **argv)
             glBindTexture(GL_TEXTURE_2D,texture);
             glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
             if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
-            printf("F31%s axe subtype %d direction %d: %zu pixels, CPU/shared equal\n",
+            printf("F31%s blade subtype %d direction %d: %zu pixels, CPU/shared equal\n",
                 argv[4],subtype,dir,pixels);
         }
     }
