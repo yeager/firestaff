@@ -399,6 +399,25 @@ static int rat_tail_rings(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G588/G589. The cyan siphons darken to blue and the lower mantle
+ * shows blue grooves between the green folds. */
+static int slime_folds(const float *pixels, const uint16_t *ids)
+{
+    unsigned upper=0,lower=0,green=0,cyan=0;
+    for (int i=0;i<N;i++) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6) continue;
+        if (c[1]>0.025f && c[1]>3.0f*c[0] && c[1]>2.0f*c[2]) green++;
+        if (c[2]>0.025f && c[1]>0.6f*c[2] && c[1]<1.4f*c[2] && c[1]>3.0f*c[0]) cyan++;
+        if (c[2]<0.025f || c[2]<3.0f*c[0] || c[2]<3.0f*c[1]) continue;
+        if (i/W<H/2-21) upper++;
+        if (i/W>=H/2) lower++;
+    }
+    if (upper>=60 && lower>=500 && green>=500 && cyan>=120) return 1;
+    fprintf(stderr,"Slime blue upper=%u lower=%u green=%u cyan=%u\n",upper,lower,green,cyan);
+    return 0;
+}
+
 /* G594/G595 show gold along the stalks and below the central eye. */
 static int wizard_gold(const float *pixels, const uint16_t *ids)
 {
@@ -622,6 +641,12 @@ int main(void)
             if (!giggler_arms(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!giggler_arms(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 1 && (view == 0 || view == 3)) {
+            if (!slime_folds(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!slime_folds(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 3 && (view == 0 || view == 3)) {

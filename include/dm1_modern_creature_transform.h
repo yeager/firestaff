@@ -537,6 +537,24 @@ static inline void dm1_creature_surface_color(
         float gain = 1.0f - p->sourceItemNeutralLoss / 255.0f;
         for (int k = 0; k < 3; k++) color[k] *= gain;
     }
+    /* G588/G589 pair green mantle folds with deep blue (10 maps to
+     * 14 on map 4). Follow the cool grooves already in the Tripo
+     * texture and the undersides of Bob's five cyan siphons. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 1 &&
+        !p->sourceItemMesh && rest->material < 2) {
+        float blue=0.0f;
+        if (rest->material == 1) {
+            /* The roots are green. Keep the shading on the same side
+             * of each tube as its tip curls upward during G589. */
+            float tip=fminf(1.0f,fmaxf(0.0f,(1.46f-rest->y)/0.17f));
+            blue=tip*fminf(1.0f,fmaxf(0.0f,0.29f-0.85f*rest->ny));
+        } else if (rest->y>0.14f) {
+            blue=fminf(1.0f,fmaxf(0.0f,7.0f*(color[2]-0.64f*color[1])));
+        }
+        blue*=blue*(3.0f-2.0f*blue);
+        color[1]*=1.0f-0.88f*blue;
+        color[2]+=(0.82f-color[2])*blue;
+    }
     /* The stones go dark around the exposed G606 eye, with a bright rim. */
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 7 &&
         rest->material == 0) {

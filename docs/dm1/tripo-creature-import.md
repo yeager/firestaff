@@ -80,6 +80,11 @@ siphons to the Tripo mantle. Bob measured 5,446 faces, 2,793 vertices and
 profile and rear are interpretations of the front and attack images. The
 material approximates wet opaque gel.
 
+On map 4 the D1 renderer maps G588 index 10 to deep blue (14).
+Modern uses the cool grooves in the Tripo mantle and the undersides of
+the five Bob siphons for the darker blue. The rest normals keep the
+markings attached when the tips curl upward in G589.
+
 ## Realistic Giggler (ID 2)
 
 The DM1 Giggler uses a textured, text-guided Tripo export with 4K maps,

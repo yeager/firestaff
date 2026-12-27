@@ -55,6 +55,14 @@ the crown and below the iris in G594 and G595 while retaining cyan
 on the globe. Bob reproduced all 1,134 articulated vertices and their
 gait and attack deltas.
 
+## Modern Swamp Slime folds
+
+Looking east from (23,8) on map 4, the CPU and OpenGL replays kept
+all 5,143 source samples for the two Swamp Slimes under both source
+and fixed lighting. The G588 and G589 fixtures check deep blue in the
+folds and on the siphons while retaining green and cyan. Bob reproduced
+the pose deltas of all 1,292 additions to the imported mantle.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
