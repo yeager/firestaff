@@ -14650,3 +14650,15 @@ The tick suite passed 4,630 checks. Twenty-six controlled CDATA/CJDATA
 probes passed, including both triple arrangements and three C30 requests.
 Larger chains, other categories, natural timing and lethal outcomes
 remain unverified.
+
+## CSB G544 and G500 sculpted items
+
+GPT-6.3 Astra authored the Bob geometry for the shared Crossbow and
+Speedbow and the offset double-roll scroll. G544 selects the shared
+crossbow model for both weapons. G500 reuses the DM1 parchment profile
+with CSB-specific offset rolls and shafts, without changing DM1.
+
+Geometry tests and reproducible exports passed. F31E/J Modern GL
+original-media probes passed with default and software GL. These
+controlled checks establish model selection and visible output.
+Natural encounters and close-up visual review remain open.

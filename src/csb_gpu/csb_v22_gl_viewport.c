@@ -1614,7 +1614,7 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic = model == 1 ? 0.05f : 0;
-    draw->metallic_bands = model == 7 ? 6u : model == 3 ? 2u : 0u;
+    draw->metallic_bands = (model == 7 || model == 3) ? 6u : 0u;
     return 1;
 }
 
@@ -2499,8 +2499,8 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].metallic = stone ? 0.05f : 0.0f;
-                draws[count].metallic_bands = morningstar ? 6u :
-                    (arrow || slayer || crossbow) ? 2u : 0u;
+                draws[count].metallic_bands = (morningstar || crossbow) ? 6u :
+                    (arrow || slayer) ? 2u : 0u;
                 draws[count].actor_key = (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
                 continue;

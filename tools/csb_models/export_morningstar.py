@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
-                                 "stick", "throwing_star", "dart", "flamitt"))
+                                 "stick", "throwing_star", "dart", "flamitt", "crossbow"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -33,6 +33,8 @@ def main():
         materials = {"shaft": 0, "tip": 2, "vanes": 4, "needle": 5, "collars": 6}
     elif model == "flamitt":
         materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
+    elif model == "crossbow":
+        materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -70,6 +72,12 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "crossbow":
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if material == 0:
+                            band = 1 if abs(ny) > 0.6 else 0
+                        elif material == 2:
+                            band = 4 if ny > 0.5 else 3 if ny < -0.5 else 2
                     elif model == "stick":
                         # Only palette 3 and 5 occur above the G549 shadow.
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))

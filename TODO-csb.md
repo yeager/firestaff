@@ -4652,3 +4652,9 @@ on representative hardware and natural scenes before claiming a speedup.
 Verify natural timing and lethal outcomes for mixed-square kinetic
 triples. Chains above three and other projectile categories remain
 guarded pending separate source-backed tests.
+
+## CSB G544 and G500 visual review
+
+Review the Crossbow and Speedbow in natural floor and flight poses,
+and the G500 scroll at oblique angles. Controlled GPU probes do not
+establish natural encounter appearance.

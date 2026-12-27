@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern sculpts the shared Crossbow and Speedbow and the double-roll scroll.
 - CSB resolves bounded mixed-square kinetic projectile triples.
 - CSB Modern resolves multiscale bloom before display composition.
 - CSB Modern wide views retain Flamitt, Rock and Stick during object-as-projectile flight.
