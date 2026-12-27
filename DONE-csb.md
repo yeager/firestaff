@@ -13085,3 +13085,16 @@ rejected.
 Synthetic and original F31E/J tests passed, including controlled placements
 at authentic Thing positions. These tests substitute Thing types in memory.
 Projectile aspect selection, wall occlusion and live GPU integration remain open.
+
+## CSB bounded F31E forward-command viewport
+
+The viewport diagnostic can dispatch up to 32 source MOVE_FORWARD commands
+through the runtime queue. It rejects a blocked step, level change or
+unexpected direction. It does not simulate M11 input cooldown or advance
+the game clock.
+
+The original-media regression compares runtime positions and native raster
+digests for steps zero through three with the corresponding Tsugaru
+captures at (9,0) through (9,3). The private captures and RAM dumps remain
+outside the repository. This verifies the bounded open corridor and its
+rendered output. Timed input, dynamic encounters and other maps remain open.

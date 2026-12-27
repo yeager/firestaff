@@ -247,3 +247,13 @@ The registered original-media test checks the four native raster digests
 and output-file protection. It uses camera overrides at the new-game pose.
 The private captures and RAM dumps are not included in the repository.
 This does not test the turn input timing, other locations or Modern shading.
+
+### Bounded forward-command comparison
+
+Starting at the F31E prison entrance, three forward clicks produced map 0
+positions (9,1), (9,2) and (9,3), facing south. Paused RAM and viewport
+captures agreed with the diagnostic's native indexed output at every
+position. The `--walk-forward OUTPUT STEPS` mode dispatches the runtime
+command queue and rejects any step that does not move one cell forward.
+The regression checks the four raster digests, including the entrance.
+The diagnostic does not advance the game clock or reproduce input cooldowns.

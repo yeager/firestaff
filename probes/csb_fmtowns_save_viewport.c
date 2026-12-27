@@ -160,9 +160,11 @@ int main(int argc, char **argv)
     uint8_t frame[320 * 200] = {0};
     int vx, vy, result = 1;
     FILE *output = NULL;
-    if ((argc != 5 && argc != 8) ||
+    if ((argc != 5 && argc != 6 && argc != 8) ||
+        (argc == 6 && strcmp(argv[3], "--walk-forward")) ||
+        (argc != 6 && !strcmp(argv[3], "--walk-forward")) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game OUTPUT [X Y DIR]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward OUTPUT [X Y DIR|STEPS]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -175,12 +177,31 @@ int main(int argc, char **argv)
     /* The launch profile already owns the source-backed new-game pose and
      * dungeon. Only saved games need the additional authenticated handoff. */
     if (strcmp(argv[3], "--new-game") != 0 &&
+        strcmp(argv[3], "--walk-forward") != 0 &&
         (!csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
          !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
          !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
          !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime))) goto done;
     dungeon = profile->runtime.dungeon_handle;
     if (!dungeon) goto done;
+    if (argc == 6) {
+        int steps = parse_coordinate(argv[5], 32);
+        if (strcmp(argv[3], "--walk-forward") || steps < 0) goto done;
+        for (int step = 0; step < steps; ++step) {
+            static const int dx[] = {0, 1, 0, -1};
+            static const int dy[] = {-1, 0, 1, 0};
+            int x = profile->runtime.party_x, y = profile->runtime.party_y;
+            int dir = profile->runtime.party_dir, level = profile->runtime.current_level;
+            if (dir < 0 || dir > 3) goto done;
+            if (csb_v1_runtime_enqueue_input_command(
+                    &profile->runtime, DM1_V1_COMMAND_MOVE_FORWARD, 267, 133) != 1 ||
+                csb_v1_runtime_process_one_input_command(&profile->runtime, 0, 0, 0) != 1 ||
+                profile->runtime.current_level != level || profile->runtime.party_dir != dir ||
+                profile->runtime.party_x != x + dx[dir] ||
+                profile->runtime.party_y != y + dy[dir])
+                goto done;
+        }
+    } else if (!strcmp(argv[3], "--walk-forward")) goto done;
     if (argc == 8) {
         int x = parse_coordinate(argv[5], dungeon->level_widths[profile->runtime.current_level] - 1);
         int y = parse_coordinate(argv[6], dungeon->level_heights[profile->runtime.current_level] - 1);

@@ -65448,6 +65448,15 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_user_save_corpu
         LABELS "csb;fmtowns;english;viewport;real-media;skip-safe"
         ENVIRONMENT
             "FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_AUDIO_ENABLE_SDL=0")
+    add_test(NAME csb_fmtowns_walk_viewport_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_walk_viewport.py
+            $<TARGET_FILE:csb_fmtowns_save_viewport> ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(csb_fmtowns_walk_viewport_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "csb;fmtowns;english;viewport;real-media;skip-safe"
+        ENVIRONMENT
+            "FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_AUDIO_ENABLE_SDL=0")
     add_executable(test_csb_v1_fmtowns_user_save_corpus
         tests/test_csb_v1_fmtowns_user_save_corpus.c)
     target_include_directories(test_csb_v1_fmtowns_user_save_corpus PRIVATE
