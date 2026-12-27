@@ -5184,3 +5184,11 @@ The ability effects use SKULLWIN's source ability indices and
 diminishing returns. Water adds 0x640 up to 0x800. The seeded DOS
 hand test verifies all six supported kinds, including stamina, and
 checks the replacement flask. Focused effect tests pass.
+
+## Bounded mana potion
+
+Kind 7 now uses the shared flask transaction. The source-shaped
+candidate is capped at 900 before excess mana is reduced. The focused
+test covers normal and over-maximum mana and the cap. The seeded DOS
+hand test passes for all seven supported kinds. Abnormal mana values
+and a zero source divisor remain rejected.

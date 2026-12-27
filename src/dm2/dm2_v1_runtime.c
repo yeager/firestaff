@@ -35680,6 +35680,7 @@ static int dm2_runtime_consume_supported_potion(
     if (size <= 0 ||
         (!dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
+         !dm2_v1_potion_mana_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_water_apply_pc34(item, word, &effect)) ||
         !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
         return -1;

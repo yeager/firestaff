@@ -102,8 +102,8 @@ int main(void)
         REQUIRE((after.heroflag & 0x7800) == 0x7800);
     }
     /* Seed each supported immediate potion and verify flask replacement. */
-    for (int ordinal = 0; ordinal < 6; ++ordinal) {
-        static const int kinds[] = {0, 1, 2, 3, 5, 9};
+    for (int ordinal = 0; ordinal < 7; ++ordinal) {
+        static const int kinds[] = {0, 1, 2, 3, 5, 7, 9};
         int kind = kinds[ordinal];
         uint16_t potion = 0xffffu, word = 0;
         for (int i = 0; i < 1024 && potion == 0xffffu; ++i) {
@@ -127,12 +127,14 @@ int main(void)
         after = before;
         REQUIRE(kind < 4 ? dm2_v1_potion_ability_apply_pc34(potion, word, &after)
                          : kind == 5 ? dm2_v1_potion_stamina_apply_pc34(potion, word, &after)
+                         : kind == 7 ? dm2_v1_potion_mana_apply_pc34(potion, word, &after)
                                      : dm2_v1_potion_water_apply_pc34(potion, word, &after));
         request.item_handle = (int16_t)potion;
         REQUIRE(dm2_v1_runtime_engage_command(&request, &receipt));
         REQUIRE(receipt.consumed && !receipt.fail_closed);
         REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
-        REQUIRE(before.curStamina == after.curStamina && before.water == after.water);
+        REQUIRE(before.curStamina == after.curStamina && before.water == after.water &&
+                before.curMP == after.curMP);
         REQUIRE(memcmp(before.ability, after.ability, sizeof(before.ability)) == 0);
         {
             uint16_t flask = (uint16_t)before.item[0];

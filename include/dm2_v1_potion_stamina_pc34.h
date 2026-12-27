@@ -20,6 +20,10 @@ int dm2_v1_potion_stamina_apply_pc34(uint16_t item, uint16_t potion_word,
 int dm2_v1_potion_water_apply_pc34(uint16_t item, uint16_t potion_word,
                                     DM2_V1_Hero *hero);
 
+/* SKULLWIN kind 7 restores mana with diminishing gains above maxMP. */
+int dm2_v1_potion_mana_apply_pc34(uint16_t item, uint16_t potion_word,
+                                   DM2_V1_Hero *hero);
+
 #ifdef __cplusplus
 }
 #endif
