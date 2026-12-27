@@ -36,7 +36,7 @@ static inline int dm1_modern_elven_garment_icon(unsigned subtype)
 
 static inline int dm1_modern_woven_surface(unsigned subtype,unsigned material)
 {
-    return subtype==5u||subtype==7u||
+    return subtype==5u||subtype==7u||subtype==10u||
            (dm1_modern_elven_garment_icon(subtype)>=0&&material==0);
 }
 #define DM1_MODERN_KEY_HEIGHT_RATIO ((1.0f+3.8f*(0.2f/10.6f))/14.6f)

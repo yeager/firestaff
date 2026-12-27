@@ -251,7 +251,16 @@ int main(void)
   const unsigned other[]={6,8,10,11,21,22};
   for(unsigned n=0;n<sizeof(other)/sizeof(other[0]);n++)
    if(dm1_modern_item_import(THING_TYPE_ARMOUR,other[n]))return 1;
+  /* The folded Silk Shirt is floor-only. Icon 70 and the two
+   * robe imports remain separate even though all three use G523. */
+  armour[0].type=raw[2]=10;
+  const DM1ModernItemImport *shirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,10);
+  if(!shirt || shirt->rest==base->rest || dm1_modern_item_import_checked(THING_TYPE_ARMOUR,10) ||
+     !dm1_modern_item_identity(&things,robe,523,&type,&sub) || sub!=10 || type!=THING_TYPE_ARMOUR ||
+     dm1_modern_item_identity(&things,robe,506,&type,&sub))return 1;
   raw[2]=5;
+  if(dm1_modern_item_identity(&things,robe,523,&type,&sub))return 1;
+  armour[0].type=7;
   if(dm1_modern_item_identity(&things,robe,523,&type,&sub))return 1;
   things.armours=NULL;things.armourCount=0;
   for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
@@ -260,6 +269,16 @@ int main(void)
    r.graphicsId=523;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,5,d);
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
+   r.sourceZone=2500;p.height=16;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,10,d);
+   if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+      p.height!=10||dm1_modern_item_pose(&p)!=shirt)return 1;
+   r.sourceZone=2900;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,10,d);
+   if(p.sourceItemMesh)return 1;
+   r.sourceZone=2500;r.assetHeight=15;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,10,d);
+   if(p.sourceItemMesh)return 1;
   }
  }
  /* G518 serves the torso, leg and foot slots with separate icons. */

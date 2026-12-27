@@ -436,6 +436,25 @@ static int render(int clipped,unsigned *coverage)
 #endif
  }
 #endif
+#ifdef DM1_ITEM_ROBE_TEST
+ if(robeSubtype==10&&!clipped){
+  /* A grazing scatter term must vanish with the incident light. */
+  scene.lightIntensity=scene.pointLightIntensity=0;
+  memset(scene.environmentColor,0,sizeof(scene.environmentColor));
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 0;
+  for(int i=0;i<N;i++)if(material[i]==13)
+   for(int c=0;c<3;c++)if(fabsf(hdr[3*i+c])>1e-5f)return 0;
+#ifdef DM1_ITEM_RENDER_GL
+  /* The fallback environment is baked on material upload. */
+  if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+  for(int i=0;i<N;i++)if(gpuMaterial[i]==13)
+   for(int c=0;c<3;c++)if(fabsf(hdr[3*i+c])>1e-5f)return 0;
+  dm1_modern_scene_init(&scene);
+  if(!dm1_modern_gl_upload_materials(&gl,&scene))return 0;
+#endif
+ }
+#endif
  return clipped==2?*coverage==0:*coverage>20;
 }
 int main(void)
@@ -652,6 +671,23 @@ int main(void)
   if(used!=15||!render(0,&baseline)||baseline<100)return 1;
   robeSubtype=14;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *shirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,10);
+  if(!dm1_modern_item_import_valid(shirt)||shirt->rest==plain->rest||shirt->rest==elven->rest||
+     shirt->materialCount!=2||shirt->materials[0].baseColor[0]<0.8f||
+     shirt->materials[1].baseColor[0]>0.01f||shirt->materials[1].baseColor[1]<0.6f||
+     shirt->materials[1].baseColor[2]<0.6f)return 1;
+  for(int j=0;j<2;j++)for(int c=0;c<3;c++)
+   if(shirt->materials[j].emissive[c]!=0.0f)return 1;
+  /* Integrate over both hemispheres in equal solid angle bands.
+   * Transmission redistributes the same diffuse budget as Lambert. */
+  float silk=0.0f,lambert=0.0f;
+  for(int i=0;i<256;i++){
+   float nl=(i+0.5f)/128.0f-1.0f;
+   silk+=dm1_silk_diffuse(nl);lambert+=fmaxf(nl,0.0f);
+  }
+  if(fabsf(silk-lambert)>0.001f || dm1_silk_diffuse(-1.0f)<=dm1_silk_diffuse(0.0f))return 1;
+  robeSubtype=10;
+  if(!render(0,&variant)||variant<100)return 1;
   robeSubtype=5;
  }
 #endif

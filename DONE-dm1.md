@@ -12781,6 +12781,16 @@ PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
 and icon checks exclude other garments sharing the graphic. Focused CPU and
 OpenGL tests cover cloth relief and source binding.
 
+## Modern PC34 Silk Shirt floor model
+
+The Silk Shirt uses a separate Bob model for subtype 10. PC34 original-media
+checks on CPU and GL lifted CHANI’s shirt and dropped it on both sides of
+her square. Each drop kept all 638 original G523 pixels in the source
+ownership map and selected one mesh. A stale decoded subtype selected
+none. The inventory, cursor and keyed floor image matched the baseline
+byte for byte. The inferred folds and cyan seams use a two-sided
+non-emissive material. The upright icon still uses the original artwork.
+
 ## Modern velocity shutter
 
 Both Modern presenters share validation of the existing 0.20-strength

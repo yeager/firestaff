@@ -58,6 +58,27 @@ All four pieces meet the steel and stay above its support plane. If
 either steel matrix changes, check the attachments and both centroids
 again. Only the DM1 floor import adds this leather to the shared plate.
 
+## PC34 G523 Silk Shirt
+
+The PC34 torso row at DUNGEON.C G0237 line 160 identifies armour
+subtype 10 and icon 70. Its folded 64 × 16 image is also used for two
+robe bodies. The shirt has a separate Bob import so its pale silk and
+cyan trim can respond to light independently of the shared CSB robe.
+The open sleeve, cuff, seams and fold depths interpret the keyed
+floor image. Icon 70 shows an upright garment and remains indexed.
+
+```sh
+python3 -B tools/bob/export_dm1_silk_shirt.py \
+    --work-dir .codex-scratch/silk-shirt \
+    --output src/engine/dm1_modern_silk_shirt_mesh.inc
+```
+
+The silk weave uses one quarter of the robe relief. CPU and GL share
+the same two-sided diffuse response for direct and point lights.
+The front and back cosine weights and a grazing term integrate to
+the same diffuse energy as Lambert under uniform illumination.
+These weights are inferred. Neither material emits light.
+
 ## PC34 G506 elven clothing
 
 The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.

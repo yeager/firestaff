@@ -9,6 +9,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
+#include "dm1_modern_silk_shirt_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
 #include "dm1_modern_hosen_mesh.inc"
 #include "dm1_modern_wall_ring_mesh.inc"
@@ -129,6 +130,29 @@ const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
     return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
         leg_plate_indices,COUNT(leg_plate_indices),finishes,COUNT(finishes),
         -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
+}
+
+/* ReDMCSB DUNGEON.C G0237:160. The folded G523 Silk Shirt has
+ * white cloth and a cyan binding. Its upright icon 70 stays indexed. */
+const DM1ModernItemImport *dm1_modern_silk_shirt_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.886f,0.941f,0.990f},0.41f,0.0f,{0}},
+        {{0.002f,0.708f,0.708f},0.50f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(silk_shirt_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(silk_shirt_vertices,COUNT(silk_shirt_vertices),
+        silk_shirt_indices,COUNT(silk_shirt_indices),finishes,COUNT(finishes),
+        0.181224f,-1.400000f,6.484832f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        surfaces[i].u=v->u=0.5f+v->x/64.0f;
+        surfaces[i].v=v->v=0.5f+v->z/26.2f;
+    }
+    return &asset;
 }
 
 const DM1ModernItemImport *dm1_modern_elven_garment_import(void)

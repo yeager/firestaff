@@ -371,6 +371,7 @@ static const char fragment_shader[]=
  "  float h=exp(-s*s),j=exp(-t*t);\n"
  "  float dy=side*(-0.12*2.0*s*h-0.075*2.0*t*j);\n"
  "  slope=vec2(0.25*dy*sin(3.0*a+0.6),dy);return side*(h+0.6*j);}\n"
+ " float silkDiffuse(float nl){return 0.44*max(nl,0.0)+0.16*max(-nl,0.0)+0.10;}\n"
  " float woolSheen(float nl,float nv,float nh){\n"
  "  float d=(2.0+1.0/0.75)*pow(max(0.0001,1.0-nh*nh),0.5/0.75)/(2.0*3.14159265);\n"
  "  return 0.12*d/(4.0*max(nl+nv-nl*nv,0.05));}\n"
@@ -617,6 +618,7 @@ static const char fragment_shader[]=
  "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  /* Mail rings and woven cloth match the CPU surface detail functions. */
+ " bool silk=sourceMaterial==13.0&&abs(vTint+12.75)<0.01;\n"
  " float mailHeight=0.0,mailGain=0.0,clothThread=0.0,woolRough=0.81;\n"
  " if(!streaks&&vTint< -11.5&&vTint> -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
@@ -629,7 +631,7 @@ static const char fragment_shader[]=
  "   float r=sqrt(d.x*d.x+1.35*d.y*d.y),z=(r-0.32)/0.09,h=exp(-z*z);\n"
  "   if(h>mailHeight){mailHeight=h;float s=r>0.00001?-2.0*z*h/0.09/r:0.0;\n"
  "    slope=s*vec2(d.x,1.35*d.y)*0.055;}}\n"
- "  mailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "  mailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));if(silk)mailGain*=0.25;\n"
  "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
  "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
  "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
@@ -733,6 +735,7 @@ static const char fragment_shader[]=
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
  " float directPower=lightIntensity;if(sunReady!=0)directPower*=sunSurface(vWorldPosition);\n"
  " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*directPower*nl;\n"
+ " if(silk)linear+=base*(silkDiffuse(dot(n,l))-nl)*lightColor*directPower/3.14159265;\n"
  " bool wool=abs(vTint+13.25)<0.01;\n"
  " if(wool)linear+=base*woolSheen(nl,nv,nh)*lightColor*directPower*nl;\n"
  " bool skin=vTint< -21.5;vec3 scatter=vec3(0.35,0.12,0.06);\n"
@@ -781,6 +784,7 @@ static const char fragment_shader[]=
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
  " pointIntensity*attenuation*pNl*visibility;\n"
+ " if(silk)linear+=base*(silkDiffuse(dot(n,pointDir))-pNl)*pointColor*pointIntensity*attenuation*visibility/3.14159265;\n"
  " if(skin){float wrap=max(0.0,(dot(n,pointDir)+0.25)/1.25)-pNl;\n"
  "  linear+=base*scatter*wrap*pointColor*pointIntensity*attenuation*visibility/3.14159265;}\n"
  " if(wool)linear+=base*woolSheen(pNl,nv,pNh)*pointColor*pointIntensity*attenuation*pNl*visibility; }\n"
@@ -2055,7 +2059,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
+   * -11 reads Couatl scales, -12.75 silk, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
    * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
@@ -2079,7 +2083,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
-     dm1_modern_woven_surface(p->sourceItemSubtype,point->material))v.tint=-13.0f;
+     dm1_modern_woven_surface(p->sourceItemSubtype,point->material))
+    v.tint=p->sourceItemSubtype==10 && p->materialId==13 ? -12.75f : -13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
   if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,

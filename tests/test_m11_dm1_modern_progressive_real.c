@@ -1756,6 +1756,51 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
     return shirt_view(s,indexed,rgba,0,23,empty);
 }
 
+/* CHANI's Silk Shirt, lifted from her torso and dropped into each D0C
+ * cell in front of the mirror. Each unscaled G523 covers 638 source pixels. */
+static int shirt_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int right)
+{
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,indexed,112,83,left)||s->candidateMirrorOrdinal!=5||
+       !pointer_click(s,indexed,130,115,left)||s->world.party.championCount!=1)return 0;
+    torch_walk(s,"66");
+    if(!pointer_click(s,indexed,54,14,left)||!pointer_click(s,indexed,42,87,left)||
+       !pointer_click(s,indexed,54,14,left)||!s->leaderHandObjectPresent)return 0;
+    M11_GameView_HandlePointerMove(s,110,105);
+    if(!pointer_click(s,indexed,right?150:80,155,left)||s->leaderHandObjectPresent)return 0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint8_t writers[224*136];
+    uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(!r.valid||r.graphicsId!=523||r.sourceThing!=(right?0xd827:0x9827)||
+       r.destinationX!=(right?128:36)||r.destinationY!=148||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers))||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
+       creatures||items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    unsigned count=0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(writers[y*224+x]){
+        if(x<r.destinationX||x>=r.destinationX+64||y+33<148||y+33>=164)return 0;
+        count++;
+    }
+    if(count!=638)return 0;
+    /* A stale decoded subtype must not bind either the silk or a robe. */
+    struct DungeonArmour_Compat *shirt=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
+    if(shirt->type!=10)return 0;
+    shirt->type=5;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
+    shirt->type=10;
+    return ok&&!creatures&&!items;
+}
+
 /* F0107 G272. No injected party pose, ornament ordinal or wall sensor.
  * Compare the actual 4x host page against the original fitting bevel. */
 static int wall_ring_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *reference)
@@ -6660,6 +6705,12 @@ int main(void)
 #endif
     M11_Render_Shutdown();
     if(M11_Render_Init(1280,800,M11_SCALE_FIT)!=M11_RENDER_OK)goto done;
+    for(int right=0;right<2;right++){
+        if(!shirt_drop_check(&view,indexed,rgba,right))goto done;
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive))goto done;
+    }
     if(!wall_ring_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);

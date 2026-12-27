@@ -1717,13 +1717,45 @@ static int progressive_greaves_wall(const M11_GameViewState *view,
     return 1;
 }
 
+/* F0127:8294, F0115:5109. CHANI's mirror wall has equipment behind
+ * it. A lone G523 on the near floor can still be resolved locally.
+ * Require the entire draw rectangle and a margin for the rolled
+ * sleeve to reveal only G78 floor under the item. */
+static int progressive_silk_drop(const M11_GameViewState *view)
+{
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    unsigned type,subtype;
+    if(!progressive_single_item() || view->world.lifecycle.status.thievesEyeCount ||
+       M11_GameView_GetDm1ProjectileDrawCount() || M11_GameView_GetDm1ProjectileDrawOverflow())
+        return 0;
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    int cell=(r.sourceCell+4-view->world.party.direction)&3;
+    if(!r.valid || !r.floorItemLane || r.sourceZone!=2500 ||
+       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(0,0) ||
+       r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=view->world.party.mapX ||
+       r.sourceMapY!=view->world.party.mapY || cell>=2 ||
+       r.sourceScaleIndex!=-1 || r.sourceScaleUnits!=32 || r.sourcePaletteIndex ||
+       r.graphicsId!=523 || r.assetWidth!=64 || r.assetHeight!=16 ||
+       r.destinationW!=64 || r.destinationH!=16 || r.destinationY!=148 ||
+       r.destinationX!=(cell?128:36) ||
+       !dm1_modern_item_identity(view->world.things,r.sourceThing,523,&type,&subtype) ||
+       type!=THING_TYPE_ARMOUR || subtype!=10u)return 0;
+    static uint8_t under[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
+    if(!M11_GameView_CopyDm1ModernProgressiveOwnership(view,under,sizeof(under)) ||
+       !M11_GameView_RestoreDm1ModernItemBackground(view,1,under,indices,sizeof(under)))return 0;
+    for(int y=r.destinationY-3;y<r.destinationY+r.destinationH+3;y++)
+        for(int x=r.destinationX-6;x<r.destinationX+r.destinationW+6;x++)
+            if(under[(y-VIEW_Y)*SOURCE_W+x]!=2u)return 0;
+    return 1;
+}
+
 /* Bind only reviewed non-weapon floor meshes. The final source writer page
  * protects overlapping creatures, other items and unrepresented objects. */
 static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,int silkDrop,
     uint64_t admittedActors,int *greavesWall)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
@@ -1779,7 +1811,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         if(clipped>0 && !(oituOnly && item.graphicsId==580))goto fail;
         /* F0127:8294 dispatches D0C after the other squares. F0115
          * uses G2028 row 11 and an unscaled image for the two cells
-         * in front of the party. Only the round flasks are reviewed. */
+         * in front of the party. The Oitu lane allows flasks only. */
         int d0=stripSide && item.floorItemLane && item.sourceZone==2500 &&
             THING_GET_TYPE(item.sourceThing)==THING_TYPE_POTION &&
             item.sourceMapX==view->world.party.mapX && item.sourceMapY==view->world.party.mapY &&
@@ -1788,6 +1820,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             item.sourceScaleIndex==-1 && item.sourceScaleUnits==32 && !item.sourcePaletteIndex &&
             width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
             ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
+        if(silkDrop && item.graphicsId==523)d0=1;
         if(stripSide && !d0 && !(item.graphicsId==551 &&
            item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&
            item.sourceScaleIndex==2 && item.sourceScaleUnits==18 && item.sourcePaletteIndex==1 &&
@@ -1862,7 +1895,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
            ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
-                                       subtype==41u||
+                                       subtype==10u||subtype==41u||
                                        dm1_modern_leg_plate_icon(subtype)>=0))))continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
@@ -2566,7 +2599,8 @@ static int progressive_compose(const M11_GameViewState *view,
     uint64_t admittedActors=0;
     for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
         if(creatureBound[i])admittedActors|=UINT64_C(1)<<i;
-    int normalItems=progressive_source_scope(view,dungeon,map,tiles,NULL);
+    int silkDrop=progressive_silk_drop(view);
+    int normalItems=silkDrop || progressive_source_scope(view,dungeon,map,tiles,NULL);
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
           !creatureBound[0] && creatureBound[1]) ||
@@ -2575,7 +2609,7 @@ static int progressive_compose(const M11_GameViewState *view,
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
         itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound,!normalItems,stripSide,admittedActors,&greavesWall);
+                               itemWriters,itemBound,!normalItems,stripSide,silkDrop,admittedActors,&greavesWall);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;

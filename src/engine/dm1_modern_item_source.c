@@ -41,6 +41,11 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:160. Several torso and leg rows share G523. */
+    if(type==THING_TYPE_ARMOUR&&sub==10u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=10||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=70||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=0x0408u))return 0;
     /* F0033 selects the two G523 robe-body inventory icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==5u||sub==7u)){
         int icon=sub==5u?67:68;
@@ -278,6 +283,18 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+    /* The 26.2-unit depth of the folded shirt supplies the remaining
+     * rows in the 64x16 G523 floor projection. */
+    if(type==THING_TYPE_ARMOUR&&subtype==10u){
+        if(item->sourceZone!=2500||
+           item->graphicsId!=523||item->assetWidth!=64||item->assetHeight!=16){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->height*=10.0f/16.0f;
         return;
     }
     /* G523 is a flattened 64x16 robe. */

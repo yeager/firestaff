@@ -1,0 +1,36 @@
+# PC34 G523. X runs from the open sleeve on the left to the cyan
+# binding on the right. The cuff drapes over the near edge (-Y).
+# The heights and paths of the silk folds are inferred.
+def bell(x,w) = exp(-x*x/(w*w))
+def pleat(x,t) = (0.62+0.20*bell(t-0.44-0.17*sin(x*0.19),0.24)
+    +0.17*bell(t+0.60+0.17*sin(x*0.16),0.22)
+    -0.17*bell(t+0.02+0.19*sin(x*0.22),0.17)
+    +0.084*sin(0.33*x+3.1*t)+0.04*cos(0.61*x-4.1*t))
+def top(x,t,h) = 0.65+h*sqrt(max(0,1-t*t))*pleat(x,t)
+def span(x,y,w,h) = ([(x,y+w*t,top(x,t,h)) for t in linspace(-1,1,25)]
+    +[(x,y+w*t,z) for (t,z) in [(0.986,0.27),(0.92,0.08),(0.64,0),(0,0),(-0.64,0),(-0.92,0.08),(-0.986,0.27)]])
+_hem = [(-26,1,1.9,1.45),(-25,1.3,4,2.4),(-22,1.7,6,3.8),
+    (-17,1.6,7.8,5.75),(-11,1.2,9.3,6.8),(-5,1.1,10.6,7.0),
+    (0,0.2,10.8,6.5),(6,1.1,9.2,6.75),(10,1.7,9.4,6.4),
+    (13,0.9,9.7,6.2),(17,0.55,9.1,5.9),(21,-0.75,8.6,5.35),
+    (25,-0.95,6.4,4.4),(28,-0.86,4.45,3.1),(30,-1.23,1.3,1.24)]
+_layout = spline([(x,y,w) for (x,y,w,h) in _hem],n=3)
+_relief = spline([(x,y,h) for (x,y,w,h) in _hem],n=3)
+_body = loft([span(a[0],a[1],a[2],b[2]) for (a,b) in zip(_layout,_relief)])
+def cuff(x,y,h,w,r) = [(x+w*cos(t),y,h+r*sin(t)) for t in [i*pi/10 for i in range(20)]]
+_flap = loft([cuff(x,y,h,w,r) for (x,y,h,w,r) in [
+    (7.2,3.5,3.9,2.2,1.2),(6.1,0.4,4.3,3.5,1.55),(4.5,-3.3,4.65,4.5,1.6),
+    (2,-6.7,4.25,4.1,1.71),(-0.8,-9.6,3.25,3.9,1.45),
+    (-1.9,-12.1,1.89,3.6,1.36),(-2.8,-13.7,1.24,3.32,1.18),
+    (-3.6,-14.5,0.96,2.73,0.86)]])
+_sleeve = tube(spline([(-23,3,1.5),(-28,2.4,1.2),(-31,-0.3,1.1),(-30,-4.5,1.3),
+    (-27,-6.2,1.4),(-22,-7.2,1.16),(-18,-6.8,1.14),(-14,-4,1.84)],n=3),1.04,segs=10)
+silk = join(_body,_flap,_sleeve) | mat("silk",color="#f2f8fe",roughness=0.41)
+# Follow the same raised ridge as the cloth, so the binding
+# remains seated along the full diagonal turn to the right tip.
+def trim(a,h,t) = (a[0],a[1]+a[2]*t,top(a[0],t,h)+0.18)
+_edge = tube([trim(_layout[i],_relief[i][2],0.44+0.17*sin(_layout[i][0]*0.19))
+    for i in range(20,len(_layout))]+[(31.14,-1.5,0.94)],0.89,segs=10)
+_loop = tube(spline([(-25,1.3,1.55),(-23.8,-1.4,2.72),(-22,-3.8,1.9),(-21.7,-6,1.16)],n=3),0.82,segs=9)
+_band = tube(spline([(-5.4,-12.45,1.8),(-4,-12.32,2.65),(-1.9,-12.4,3.1),(0,-12.53,2.73),(1.2,-12.62,1.97)],n=3),0.64,segs=8)
+binding = join(_edge,_loop,_band) | mat("binding",color="#07dbdb",roughness=0.5)
