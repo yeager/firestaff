@@ -1479,6 +1479,33 @@ int main(int argc, char **argv)
                             blocked->walls[0].masked = 0;
                             if (drawn) puts("CSB V2.2 torch door mask: transparent/opaque verified");
                         }
+                        {
+                            uint8_t *soft = malloc(pixels);
+                            size_t penumbra = 0;
+                            if (!soft ||
+                                !csb_v22_gl_renderer_set_torch_shadow_radius(&fresh, 0.0f) ||
+                                !csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                    &couatl_draw, 1, view_projection, soft,
+                                    pixels, WIDTH * 4) ||
+                                memcmp(actor_first, soft, pixels)) drawn = 0;
+                            blocked->walls[0] = (CSB_V22_DrawWall){
+                                0.0f, -1.0f, 100.0f, -1.0f, -100.0f, 100.0f};
+                            if (!soft ||
+                                csb_v22_gl_renderer_set_torch_shadow_radius(&fresh, NAN) ||
+                                !csb_v22_gl_renderer_set_torch_shadow_radius(&fresh, 0.0f) ||
+                                !csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                    &couatl_draw, 1, view_projection, actor_first,
+                                    pixels, WIDTH * 4) ||
+                                !csb_v22_gl_renderer_set_torch_shadow_radius(&fresh, 0.04f) ||
+                                !csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                    &couatl_draw, 1, view_projection, soft,
+                                    pixels, WIDTH * 4)) drawn = 0;
+                            for (size_t k = 0; drawn && k < pixels; k += 4)
+                                penumbra += memcmp(actor_first+k, soft+k, 3) != 0;
+                            if (penumbra < 20) drawn = 0;
+                            if (drawn) printf("CSB solid wall penumbra: changed=%zu\n", penumbra);
+                            free(soft);
+                        }
                         blocked->walls[0].top = NAN;
                         if (csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
                                 &couatl_draw, 1, view_projection, actor_first,

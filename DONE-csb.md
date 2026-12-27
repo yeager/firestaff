@@ -11727,3 +11727,17 @@ on this host measured 18.05/13.23 ms at 100%/70% on radeonsi and
 18.62/13.77 ms on llvmpipe. These include synchronous readback and
 exclude HUD composition and desktop presentation. They are short
 samples, not sustained physical-display measurements.
+
+## CSB Modern torch penumbrae
+
+The source wall topology now casts an approximate finite-flame
+penumbra at solid wall ends and heights. The projected radius widens
+at grazing angles and is bounded. Adjacent partial occlusions add
+to avoid light leaks at joined wall segments. Moving door masks
+continue to use exact source texel coverage.
+
+The F31E/J hardware and Mesa probes compared hard and soft shadows
+on a controlled wall endpoint. They found 537–541 changed pixels.
+A fully covered wall matched the hard-shadow result exactly, and
+transparent and opaque source door masks retained their prior results.
+The radius setter rejects invalid values.

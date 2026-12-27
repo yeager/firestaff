@@ -78,6 +78,7 @@ typedef struct CSB_V22_GLState {
     float temporal_weight;
     float motion_blur_strength;
     float contact_occlusion_strength;
+    float torch_shadow_radius;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
@@ -152,24 +153,39 @@ static const char scene_fragment_source[] =
     "uniform vec2 wall_heights[76]; uniform vec4 wall_masks[76];\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
-    "bool torch_visible(vec3 light,vec3 point){"
-    "vec2 ray=point.xz-light.xz;"
+    "uniform float torch_shadow_radius;\n"
+    "float torch_visibility(vec3 light,vec3 point){"
+    "vec2 ray=point.xz-light.xz;float occlusion=0.0;"
     "for(int j=0;j<wall_count;j++){vec4 wall=wall_segments[j];"
     "vec2 a=wall.xy-light.xz,edge=wall.zw-wall.xy;"
     "float denominator=cross2(ray,edge);"
     "if(abs(denominator)<1e-6)continue;"
     "float t=cross2(a,edge)/denominator,u=cross2(a,ray)/denominator;"
-    "if(t<=0.01||t>=0.99||u<0.0||u>1.0)continue;"
+    "if(t<=0.01||t>=0.99)continue;"
     "float y=mix(light.y,point.y,t);vec2 height=wall_heights[j];"
-    "if(y>=height.x&&y<=height.y){vec4 mask=wall_masks[j];"
-    "if(mask.x<0.0)return false;"
-    /* Opposite door faces reverse their horizontal source UV. */
+    "vec4 mask=wall_masks[j];"
+    /* Preserve exact source coverage on moving door masks. */
+    "if(mask.x>=0.0){"
+    "if(u<0.0||u>1.0||y<height.x||y>height.y)continue;"
     "if(cross2(edge,light.xz-wall.xy)<0.0)u=1.0-u;"
     "vec2 f=vec2(u,(y-height.x)/max(height.y-height.x,1e-6));"
     "vec2 tex=mix(mask.xy,mask.zw,clamp(f,0.0,1.0));"
     "ivec2 sz=textureSize(shadow_atlas,0);"
     "ivec2 pos=clamp(ivec2(floor(tex*vec2(sz))),ivec2(0),sz-1);"
-    "if(texelFetch(shadow_atlas,pos,0).a>=0.5)return false;}}return true;}\n"
+    "if(texelFetch(shadow_atlas,pos,0).a>=0.5)return 0.0;"
+    "continue;}"
+    "if(torch_shadow_radius<=0.0){"
+    "if(u>=0.0&&u<=1.0&&y>=height.x&&y<=height.y)return 0.0;"
+    "continue;}"
+    /* Project the finite flame radius onto the wall. The wider footprint
+     * at grazing angles produces a bounded penumbra near wall ends. */
+    "float ry=max(torch_shadow_radius*(1.0-t),1e-5);"
+    "float ru=clamp(ry*length(ray)/abs(denominator),1e-5,0.25);"
+    "float horizontal=smoothstep(-ru,ru,min(u,1.0-u));"
+    "float vertical=smoothstep(-ry,ry,min(y-height.x,height.y-y));"
+    "occlusion=min(1.0,occlusion+horizontal*vertical);"
+    "if(occlusion>=1.0)return 0.0;}"
+    "return 1.0-occlusion;}\n"
     /* GGX direct lighting for the bounded, world-space flame sources. */
     "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
@@ -253,9 +269,11 @@ static const char scene_fragment_source[] =
      * The minimum distance bounds the inverse-square singularity. */
     "for(int i=0;i<torch_light_count;i++){"
     "vec3 delta=torch_lights[i].xyz-world_pos;float d2=dot(delta,delta);"
-    "if(d2<2.25&&d2>1e-8&&torch_visible(torch_lights[i].xyz,world_pos)){"
+    "if(d2<2.25&&d2>1e-8){"
+    "float visibility=torch_visibility(torch_lights[i].xyz,world_pos);"
+    "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
-    "float power=torch_lights[i].w*fade/max(d2,0.04);"
+    "float power=torch_lights[i].w*fade*visibility/max(d2,0.04);"
     "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
     "*vec3(1.0,0.36,0.08)*power;}}\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
@@ -699,6 +717,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->integrated_reflection = 1.0f;
     state->temporal_weight = 0.85f;
     state->contact_occlusion_strength = 0.3f;
+    state->torch_shadow_radius = 0.04f;
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
     state->temporal_program = link_program(display_vertex_source,
@@ -1197,6 +1216,17 @@ int csb_v22_gl_renderer_set_motion_blur(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->motion_blur_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_torch_shadow_radius(
+    CSB_V22_GLRenderer *renderer, float radius)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(radius) || radius < 0.0f || radius > 0.1f) return 0;
+    state->torch_shadow_radius = radius;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -1726,6 +1756,8 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "emissive_bands"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"), 0);
+    glUniform1f(glGetUniformLocation(state->scene_program, "torch_shadow_radius"),
+                state->torch_shadow_radius);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
                 torch_light_count);
     if (torch_light_count)

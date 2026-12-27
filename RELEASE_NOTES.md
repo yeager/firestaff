@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Soften CSB Modern torch shadows near solid wall edges using a
+  bounded flame radius.
+
 - Adapt CSB Modern scene resolution under sustained load on large
   viewports while preserving the output page and HUD.
 

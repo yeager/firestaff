@@ -130,6 +130,11 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Approximate the finite flame radius for solid wall penumbrae, in
+ * dungeon cells. Zero selects hard shadows. Source door masks remain exact. */
+int csb_v22_gl_renderer_set_torch_shadow_radius(
+    CSB_V22_GLRenderer *renderer, float radius);
+
 /* Small-radius screen-space contact occlusion from the shared scene depth.
  * This is a local ambient darkening term, not a light-space shadow map. */
 int csb_v22_gl_renderer_set_contact_occlusion(

@@ -4307,3 +4307,9 @@ Measure sustained frame pacing and quality transitions in live Modern
 gameplay on physical 4K and 32:9 displays. The controller measures
 scene work and readback only. Page composition and desktop presentation
 remain outside its timing budget.
+
+## CSB Modern torch shadow review
+
+Review wall joins and grazing-angle penumbrae in natural torch
+encounters. Door cutouts still use hard source coverage. Actor
+shadows and physically sampled area-light visibility remain open.
