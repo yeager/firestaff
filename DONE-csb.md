@@ -1,3 +1,20 @@
+## CSB fixed-drop pool exhaustion
+
+ReDMCSB GROUP.C F0186:610–643 calls DUNGEON.C F0166 for each fixed
+drop. When its pool is full, F0166 calls F0165 to reclaim a discardable
+object of the same type. The CSB bridge now uses that fallback for
+weapons, armour and JUNK, with separate last-discarded-map cursors.
+The existing F0164 compaction and source-square sensor processing run
+before the reclaimed record is reused.
+
+The focused input-queue and runtime-tick tests passed 281 and 4,065
+checks. Controlled F31E/J original-dungeon tests exhausted each pool
+and verified reuse of a distant object for Rockpile JUNK, a substituted
+Trolin weapon and substituted Animated Armour. All three exhausted-pool
+cases failed on the previous implementation. A protected-JUNK test
+verified that an unavailable fixed drop is skipped. These tests do not
+establish natural combat encounters or sensor-bearing discard parity.
+
 ## CSB F0164 group removal and square compaction
 
 ReDMCSB DUNGEON.C F0164:1880–1898 clears the square's ThingList bit
@@ -99,7 +116,7 @@ The focused original-dungeon check passed for F31E and F31J at map 1
 memory. The same check failed against the previous implementation.
 The regression fixture also covers a recruited party remaining blocked.
 This controlled setup does not establish a naturally reached encounter,
-or parity for groups carrying possessions or fixed drops.
+or parity for groups carrying possessions or fixed drops in natural play.
 
 ## CSB PC-9801 packed game port audit
 

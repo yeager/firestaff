@@ -13123,21 +13123,39 @@ static int csb_v1_runtime_find_unused_object_record(
     return 1;
 }
 
+typedef struct {
+    CSB_V1_RuntimeProfile *profile;
+    CSB_V1_DungeonData *dungeon;
+    int invalid;
+} CSB_V1_DiscardObjectContextPc34;
+
+static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(
+    uint16_t type, void *user);
+
 static uint16_t csb_v1_runtime_allocate_fixed_possession_thing(
-    CSB_V1_DungeonData *dungeon,
-    const struct DM1FixedPossessionDrop_Compat *drop)
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    const struct DM1FixedPossessionDrop_Compat *drop, int *invalid)
 {
     uint8_t *record;
     uint16_t item_bits;
     int index;
 
-    if (!dungeon || !drop) return 0xFFFFu;
-    if (!csb_v1_runtime_find_unused_object_record(
-            dungeon,
-            drop->thingType,
-            &record,
-            &index)) {
-        return 0xFFFFu;
+    if (!dungeon || !drop || !invalid) return 0xFFFFu;
+    if (profile && (drop->thingType == DM1_DROP_THING_TYPE_WEAPON ||
+                    drop->thingType == DM1_DROP_THING_TYPE_ARMOUR ||
+                    drop->thingType == DM1_DROP_THING_TYPE_JUNK)) {
+        CSB_V1_DiscardObjectContextPc34 discard = {profile, dungeon, 0};
+        uint16_t thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+            dungeon, (uint16_t)drop->thingType,
+            csb_v1_runtime_discard_launcher_object_f0165_pc34, &discard);
+        *invalid = discard.invalid;
+        if (thing == 0xffffu || discard.invalid) return 0xffffu;
+        record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            dungeon, thing, NULL, &index, NULL);
+        if (!record || index < 0) { *invalid = 1; return 0xffffu; }
+    } else if (!csb_v1_runtime_find_unused_object_record(
+                   dungeon, drop->thingType, &record, &index)) {
+        return 0xffffu;
     }
 
     item_bits = (uint16_t)(drop->itemType & 0x7F);
@@ -13312,7 +13330,12 @@ static int csb_reserve_fixed_drop(void *opaque,
 {
     struct CsbFixedDropContext *ctx = opaque;
     if (ctx->failed) return 0;
-    ctx->thing = csb_v1_runtime_allocate_fixed_possession_thing(ctx->dungeon, drop);
+    {
+        int invalid = 0;
+        ctx->thing = csb_v1_runtime_allocate_fixed_possession_thing(
+            ctx->profile, ctx->dungeon, drop, &invalid);
+        if (invalid) ctx->failed = 1;
+    }
     return ctx->thing != 0xFFFFu;
 }
 
@@ -24090,14 +24113,6 @@ int csb_v1_runtime_mark_enable_action_slot_pc34(
     return 1;
 }
 
-/* F0165/F0164 for ordinary JUNK. The source scans map columns then
- * rows, protects the party's 11x11 area and skips squares with active
- * sensors. The caller operates on a private dungeon transaction. */
-typedef struct {
-    CSB_V1_RuntimeProfile *profile;
-    int invalid;
-} CSB_V1_DiscardJunkContextPc34;
-
 static int csb_v1_runtime_unlink_square_thing_f0164_pc34(
     CSB_V1_DungeonData *d, uint16_t thing, int map, int x, int y)
 {
@@ -24139,20 +24154,25 @@ static int csb_v1_runtime_unlink_square_thing_f0164_pc34(
 
 static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type, void *user)
 {
-    CSB_V1_DiscardJunkContextPc34 *ctx = (CSB_V1_DiscardJunkContextPc34 *)user;
+    CSB_V1_DiscardObjectContextPc34 *ctx = (CSB_V1_DiscardObjectContextPc34 *)user;
     CSB_V1_RuntimeProfile *p;
     CSB_V1_DungeonData *d;
     int map, start, x, y, guard;
-    if (!ctx || !(p = ctx->profile) || !(d = p->dungeon_handle) ||
-        (type != THING_TYPE_JUNK && type != THING_TYPE_WEAPON) ||
+    if (!ctx || !(p = ctx->profile) || !(d = ctx->dungeon) ||
+        p->dungeon_handle != d ||
+        (type != THING_TYPE_JUNK && type != THING_TYPE_WEAPON &&
+         type != THING_TYPE_ARMOUR) ||
         d->square_bytes != 1 ||
         d->level_count <= 0 || d->level_count > CSB_V1_MAX_MAPS ||
         p->current_level < 0 || p->current_level >= d->level_count) {
         if (ctx) ctx->invalid = 1;
         return THING_NONE;
     }
-    start = type == THING_TYPE_JUNK ? p->f0165_last_discarded_junk_map
-                                    : p->f0165_last_discarded_weapon_map;
+    /* DUNGEON.C F0165:1923-2074 scans columns then rows, skipping
+     * the party's protected area, active sensors and DoNotDiscard objects. */
+    start = type == THING_TYPE_JUNK ? p->f0165_last_discarded_junk_map :
+            type == THING_TYPE_ARMOUR ? p->f0165_last_discarded_armour_map :
+                                        p->f0165_last_discarded_weapon_map;
     if (start >= d->level_count) start = 0;
     if (start == p->current_level) start = (start + 1) % d->level_count;
     map = start;
@@ -24169,14 +24189,18 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
                 uint16_t thing;
                 if (square < 0) { ctx->invalid = 1; return THING_NONE; }
                 if (!(square & 0x10)) continue;
-                first = csb_v1_dungeon_get_first_thing(d, map, x, y);
-                if (first < 0 || first == THING_NONE || first == THING_ENDOFLIST) {
-                    ctx->invalid = 1;
-                    return THING_NONE;
-                }
+                /* F0165 skips the party's protected area before traversing
+                 * its Thing chain. A bounded runtime transaction may also
+                 * temporarily reserve a square with an empty list. */
                 if (map == p->current_level &&
                     x >= p->party_x - 5 && x <= p->party_x + 5 &&
                     y >= p->party_y - 5 && y <= p->party_y + 5) continue;
+                first = csb_v1_dungeon_get_first_thing(d, map, x, y);
+                if (first == THING_ENDOFLIST) continue;
+                if (first < 0 || first == THING_NONE) {
+                    ctx->invalid = 1;
+                    return THING_NONE;
+                }
                 thing = (uint16_t)first;
                 for (guard = 0; guard < 1024 && thing != THING_ENDOFLIST; ++guard) {
                     const uint8_t *record;
@@ -24194,8 +24218,17 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
                                 ctx->invalid = 1;
                                 return THING_NONE;
                             }
+                            /* F0165 calls F0267 to remove the object. Its
+                             * source-square floor effects run before reuse. */
+                            if (!csb_v1_runtime_process_object_floor_sensors_at(
+                                    p, d, thing, map, x, y, 0)) {
+                                ctx->invalid = 1;
+                                return THING_NONE;
+                            }
                             if (type == THING_TYPE_JUNK)
                                 p->f0165_last_discarded_junk_map = (uint8_t)map;
+                            else if (type == THING_TYPE_ARMOUR)
+                                p->f0165_last_discarded_armour_map = (uint8_t)map;
                             else
                                 p->f0165_last_discarded_weapon_map = (uint8_t)map;
                             return (uint16_t)(thing & 0x3fffu);
@@ -24209,6 +24242,8 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
         if (map == p->current_level || d->level_count == 1) {
             if (type == THING_TYPE_JUNK)
                 p->f0165_last_discarded_junk_map = (uint8_t)map;
+            else if (type == THING_TYPE_ARMOUR)
+                p->f0165_last_discarded_armour_map = (uint8_t)map;
             else
                 p->f0165_last_discarded_weapon_map = (uint8_t)map;
             return THING_NONE;
@@ -24222,7 +24257,7 @@ static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t source_sensor_thing)
 {
-    CSB_V1_DiscardJunkContextPc34 discard;
+    CSB_V1_DiscardObjectContextPc34 discard;
     const uint8_t *source;
     uint8_t *record;
     uint16_t thing;
@@ -24238,6 +24273,7 @@ static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
     /* DUNGEON.C F0167 calls F0166 for the mapped weapon or JUNK.
      * F0165 can reclaim an eligible distant object when slots fill. */
     discard.profile = profile;
+    discard.dungeon = dungeon;
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
         dungeon, (uint16_t)object_type,
@@ -24255,7 +24291,7 @@ static void csb_v1_runtime_create_champion_bones_f0319(
     CSB_V1_RuntimeProfile *profile, int champion_index)
 {
     CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
-    CSB_V1_DiscardJunkContextPc34 discard;
+    CSB_V1_DiscardObjectContextPc34 discard;
     uint16_t thing, placed;
     uint8_t *record;
     int level = profile->current_level, x = profile->party_x, y = profile->party_y;
@@ -24264,6 +24300,7 @@ static void csb_v1_runtime_create_champion_bones_f0319(
         !csb_v1_runtime_validate_square_thing_chain(dungeon, level, x, y))
         return;
     discard.profile = profile;
+    discard.dungeon = dungeon;
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
         dungeon, 0x8000u | THING_TYPE_JUNK,
@@ -24295,7 +24332,7 @@ int csb_v1_runtime_cast_zokathra_pc34(
 {
     CSB_V1_RuntimeProfile *staged = NULL;
     CSB_V1_DungeonData dungeon_copy, *original_dungeon;
-    CSB_V1_DiscardJunkContextPc34 discard;
+    CSB_V1_DiscardObjectContextPc34 discard;
     CSB_V1_Champion *champion;
     CSB_V1_TorchCastReceiptPc34 receipt = {0};
     uint8_t *raw_copy = NULL, *record;
@@ -24340,6 +24377,7 @@ int csb_v1_runtime_cast_zokathra_pc34(
     dungeon_copy.raw_data = raw_copy;
     staged->dungeon_handle = &dungeon_copy;
     discard.profile = staged;
+    discard.dungeon = &dungeon_copy;
     discard.invalid = 0;
     thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
         &dungeon_copy, THING_TYPE_JUNK, csb_v1_runtime_discard_launcher_object_f0165_pc34, &discard);

@@ -1700,6 +1700,180 @@ static int test_original_empty_party_group(const char *path)
     return found ? 0 : 1;
 }
 
+/* GROUP.C F0186/F0188: test fixed drops on an original group square.
+ * Weapon and armour cases substitute the creature type in memory. */
+static int test_original_fixed_drop(const char *path, int exhaust, int drop_type)
+{
+    CSB_V1_DungeonData dungeon;
+    int found = 0;
+    memset(&dungeon, 0, sizeof(dungeon));
+    if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0) return 1;
+    /* F0434 adds the NewGame Thing pools before any fixed drops occur. */
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) != 0) {
+        csb_v1_dungeon_free(&dungeon);
+        return 1;
+    }
+    for (int level = 0; level < dungeon.level_count && !found; ++level) {
+        for (int x = 0; x < dungeon.level_widths[level] && !found; ++x) {
+            for (int y = 0; y + 1 < dungeon.level_heights[level] && !found; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                const struct CreatureBehaviorProfile_Compat *creature;
+                CSB_V1_RuntimeProfile profile;
+                CSB_V1_PartyState party;
+                CSB_V1_InputCommandRuntimeResult result;
+                struct Dm1V1InputCommandQueuePc34Compat queue;
+                const uint8_t *record;
+                int group_offset, type, size;
+                const uint8_t *dropped;
+                uint16_t first;
+                uint8_t *reclaimed_from_tail = NULL;
+                int reclaimed_index = -1;
+                int expected_item = drop_type == THING_TYPE_JUNK ? 25 :
+                    drop_type == THING_TYPE_WEAPON ? 23 : 41;
+                if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y + 1) != 0x20 ||
+                    !csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &dungeon, level, x, y, &group)) continue;
+                record = dungeon.raw_data + group.group_record_offset;
+                creature = CREATURE_GetProfile_Compat(record[4]);
+                if (!creature || !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
+                    record[4] != 7 || /* Rockpile has a guaranteed rock. */
+                    record[0] != 0xfe || record[1] != 0xff ||
+                    record[2] != 0xfe || record[3] != 0xff ||
+                    csb_v1_dungeon_get_first_thing(&dungeon, level, x, y) != group.group_thing)
+                    continue;
+                found = 1;
+                if (drop_type == THING_TYPE_WEAPON)
+                    dungeon.raw_data[group.group_record_offset + 4] = CREATURE_TYPE_TROLIN;
+                else if (drop_type == THING_TYPE_ARMOUR)
+                    dungeon.raw_data[group.group_record_offset + 4] = CREATURE_TYPE_ANIMATED_ARMOUR;
+                if (exhaust) {
+                    int placed = 0;
+                    /* Force F0166 into F0165 while retaining one reclaimable
+                     * object on a different map. No source file is written. */
+                    for (int k = 0; k < dungeon.thing_type_counts[drop_type]; ++k) {
+                        uint8_t *r = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                            &dungeon, (uint16_t)((drop_type << 10) | k), NULL, NULL, NULL);
+                        if (!r) break;
+                        if (r[0] == 255 && r[1] == 255) {
+                            if (reclaimed_index < 0 &&
+                                (drop_type != THING_TYPE_JUNK || k < dungeon.thing_type_counts[drop_type] - 3))
+                                reclaimed_index = k;
+                            r[0] = 0xfe; r[1] = 0xff;
+                        }
+                    }
+                    if (reclaimed_index < 0) { csb_v1_dungeon_free(&dungeon); return 1; }
+                    if (exhaust == 2) {
+                        /* Every allocated JUNK is protected from F0165. */
+                        for (int k = 0; k < dungeon.thing_type_counts[10]; ++k) {
+                            uint8_t *item = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                                &dungeon, (uint16_t)((10 << 10) | k), NULL, NULL, NULL);
+                            if (item) item[2] |= 0x80u;
+                        }
+                        placed = 1;
+                    }
+                    for (int m = 0; m < dungeon.level_count && !placed; ++m) {
+                        if (m == level) continue;
+                        for (int xx = 0; xx < dungeon.level_widths[m] && !placed; ++xx) {
+                            for (int yy = 0; yy < dungeon.level_heights[m] && !placed; ++yy) {
+                                uint16_t t = csb_v1_dungeon_get_first_thing(&dungeon, m, xx, yy);
+                                uint8_t *tail = NULL;
+                                int guard, sensor = 0;
+                                for (guard = 0; guard < 128 && t != 0xfffe && t != 0xffff; ++guard) {
+                                    int type;
+                                    const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                                        &dungeon, t, &type, NULL, NULL);
+                                    if (!r) { sensor = 1; break; }
+                                    if (type == THING_TYPE_SENSOR) sensor = 1;
+                                    tail = (uint8_t *)r;
+                                    t = (uint16_t)(r[0] | (r[1] << 8));
+                                }
+                                if (!tail || sensor || t != 0xfffe || guard == 128) continue;
+                                uint16_t reclaimed = (uint16_t)((drop_type << 10) | reclaimed_index);
+                                uint8_t *item = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                                    &dungeon, reclaimed, NULL, NULL, NULL);
+                                if (!item) continue;
+                                item[0] = 0xfe; item[1] = 0xff;
+                                item[2] = 1; item[3] = 0;
+                                tail[0] = (uint8_t)reclaimed;
+                                tail[1] = (uint8_t)(reclaimed >> 8);
+                                reclaimed_from_tail = tail;
+                                placed = 1;
+                            }
+                        }
+                    }
+                    if (!placed) { csb_v1_dungeon_free(&dungeon); return 1; }
+                }
+                group_offset = group.group_record_offset;
+                csb_v1_runtime_init(&profile, NULL);
+                make_party(&party);
+                party.ChampionCount = 0;
+                party.LeaderIndex = -1;
+                party.PartyMapX = x;
+                party.PartyMapY = y + 1;
+                if (csb_v1_runtime_set_party_state(&profile, &party) != 0) {
+                    csb_v1_dungeon_free(&dungeon);
+                    return 1;
+                }
+                profile.party_x = x;
+                profile.party_y = y + 1;
+                profile.party_dir = CSB_V1_DIR_NORTH;
+                profile.current_level = level;
+                profile.dungeon_handle = &dungeon;
+                csb_v1_dungeon_set_current(&dungeon);
+                csb_v1_dungeon_set_current_level(level);
+                DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                    &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+                if (csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) != 1 ||
+                    !result.movement_step_applied || result.movement_blocked_by_group ||
+                    profile.party_x != x || profile.party_y != y ||
+                    dungeon.raw_data[group_offset] != 0xff ||
+                    dungeon.raw_data[group_offset + 1] != 0xff) {
+                    fprintf(stderr, "Original empty-party group arrival failed.\n");
+                    csb_v1_dungeon_free(&dungeon);
+                    return 1;
+                }
+                first = csb_v1_dungeon_get_first_thing(&dungeon, level, x, y);
+                if (exhaust == 2) {
+                    uint16_t current = first;
+                    int guard;
+                    for (guard = 0; guard < 128 && current != 0xfffeu &&
+                         current != 0xffffu; ++guard) {
+                        int actual_type;
+                        const uint8_t *item = csb_v1_dungeon_get_thing_record(
+                            &dungeon, current, &actual_type, NULL, NULL);
+                        if (!item || actual_type == THING_TYPE_JUNK) {
+                            fprintf(stderr, "Protected pool unexpectedly produced JUNK.\n");
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
+                        current = (uint16_t)(item[0] | (item[1] << 8));
+                    }
+                    if (guard == 128) { csb_v1_dungeon_free(&dungeon); return 1; }
+                    printf("Original fixed JUNK skipped with no eligible candidate.\n");
+                    continue;
+                }
+                dropped = csb_v1_dungeon_get_thing_record(&dungeon, first, &type, NULL, &size);
+                if (!dropped || type != drop_type || size < 4 ||
+                    (dropped[2] & 0x7fu) != expected_item ||
+                    (exhaust && (!reclaimed_from_tail ||
+                        reclaimed_from_tail[0] != 0xfe || reclaimed_from_tail[1] != 0xff ||
+                        (first & 0x03ffu) != reclaimed_index))) {
+                    fprintf(stderr, "Original fixed drop missing or not reclaimed.\n");
+                    csb_v1_dungeon_free(&dungeon);
+                    return 1;
+                }
+                printf("Original fixed drop type %d matched at map %d (%d,%d)%s.\n",
+                       drop_type, level, x, y, exhaust ? " after distant reclamation" : "");
+            }
+        }
+    }
+    csb_v1_dungeon_free(&dungeon);
+    if (!found) fprintf(stderr, "No supported original group arrival found.\n");
+    return found ? 0 : 1;
+}
+
 /* GROUP.C F0209:1946-1951 ignores all events for a victorious
  * party's archenemy. F0366 still blocks movement into the group. */
 static int test_original_victorious_archenemy(const char *path)
@@ -1776,6 +1950,16 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--original-victorious-archenemy") == 0)
         return test_original_victorious_archenemy(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-fixed-drop-no-candidate") == 0)
+        return test_original_fixed_drop(argv[2], 2, THING_TYPE_JUNK);
+    if (argc == 3 && strcmp(argv[1], "--original-weapon-drop-exhausted") == 0)
+        return test_original_fixed_drop(argv[2], 1, THING_TYPE_WEAPON);
+    if (argc == 3 && strcmp(argv[1], "--original-armour-drop-exhausted") == 0)
+        return test_original_fixed_drop(argv[2], 1, THING_TYPE_ARMOUR);
+    if (argc == 3 && strcmp(argv[1], "--original-fixed-drop-exhausted") == 0)
+        return test_original_fixed_drop(argv[2], 1, THING_TYPE_JUNK);
+    if (argc == 3 && strcmp(argv[1], "--original-fixed-drop") == 0)
+        return test_original_fixed_drop(argv[2], 0, THING_TYPE_JUNK);
     if (argc == 3 && strcmp(argv[1], "--original-empty-party") == 0)
         return test_original_empty_party_group(argv[2]);
     test_empty_party_group_collision();

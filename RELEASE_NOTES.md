@@ -102,6 +102,9 @@
 
 - Repeat the F31J missing-save notice after a failed resume retry.
 
+- Recover eligible distant objects for CSB fixed creature drops when
+  the corresponding item pool is full.
+
 - Compose paired outer D3 fluxcages in source order in CSB Modern.
 
 - Correct the F31 resume notice position for one-choice and two-choice dialogs.

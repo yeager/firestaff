@@ -864,6 +864,7 @@ typedef struct {
     /* DUNGEON.C F0165 static last-map cursor, scoped to this runtime. */
     uint8_t f0165_last_discarded_junk_map;
     uint8_t f0165_last_discarded_weapon_map;
+    uint8_t f0165_last_discarded_armour_map;
     /* F0757 owns the C700 text stream and its NUL-delimited index. */
     unsigned int            language_text_count;
     uint16_t                language_text_offsets[256];
