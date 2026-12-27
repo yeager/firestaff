@@ -4,6 +4,7 @@
  * cancels without unlinking, while F0282:789-791 unlinks on acceptance.
  * Original media is hash-pinned by the normal DM1 launcher fixture. */
 #include "m11_game_view.h"
+#include "render_sdl_m11.h"
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "dm1_v1_throw_shoot_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -144,11 +145,12 @@ static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
                            unsigned samples, uint32_t expected)
 {
     M11_Dm1ProjectileHostPresentationReceipt r;
-    unsigned char rgba[32 * 32 * 4];
+    unsigned char rgba[32 * 32 * 4], palette[256][3];
     unsigned w, h, count = 0;
     uint32_t hash = 2166136261u;
     M11_GameView_Draw(s, frame, 320, 200);
-    if (M11_GameView_GetDm1ProjectileDrawCount() != 1 ||
+    if (!M11_Render_CopyIndexedPaletteRgb8(palette) ||
+        M11_GameView_GetDm1ProjectileDrawCount() != 1 ||
         !M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
             s, 0, &r, rgba, sizeof(rgba), &w, &h) ||
         !r.valid || r.graphicsId != graphic || r.sourceZoneRow != row ||
@@ -159,7 +161,9 @@ static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
         for (unsigned x = 0; x < w; ++x) {
             const unsigned char *p = rgba + 4 * (y * w + x);
             if (!p[3]) continue;
-            if (p[3] != 255) return 0;
+            unsigned index = frame[(r.destinationY + y) * 320 + r.destinationX + x];
+            if (p[3] != 255 || index < 16 || index > 31 ||
+                memcmp(palette[index], p, 3)) return 0;
             hash = (hash ^ (r.destinationX + x)) * 16777619u;
             hash = (hash ^ (r.destinationY + y)) * 16777619u;
             for (int c = 0; c < 3; ++c) hash = (hash ^ p[c]) * 16777619u;
@@ -673,7 +677,9 @@ int main(void)
     } casts[] = {
         {483, 0, {3, 3, 3, 2}, {0x65a2ac43u, 0x0d7f3dc2u, 0xed50773bu, 0xe55f38c6u}},
         {482, 0, {58, 30, 21, 16}, {0x5d7cfaa2u, 0xa47f10f1u, 0x34bc385bu, 0x955c9b6au}},
-        {483, 1, {3, 3}, {0x38bb53d3u, 0xb5f6a7d0u}}
+        {483, 1, {3, 3}, {0x38bb53d3u, 0xb5f6a7d0u}},
+        /* The first G482 crosses the right edge. x=224 is outside C007. */
+        {482, 1, {57, 30}, {0xc712bfe1u, 0x86803aa1u}}
     };
     for (size_t i = 0; i < sizeof(casts) / sizeof(casts[0]); ++i) {
         int fire = casts[i].graphic == 482;

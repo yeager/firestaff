@@ -28,8 +28,10 @@ live. CPU and GL preserved both 3D Vexirks in all three views.
 
 The [DOSBox-X Hall comparison](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 matched the position and RGB of CHANI's G482 and G483 shots in eight
-D1C/D2C frames and two G483 D1R frames. These are player casts.
-The Vexirk fight lacks a matching retail capture.
+D1C/D2C frames and four D1R frames. Admitting the G482 fireball in
+both D1R cells restored 57 then 30 visible pixels. The first shot
+clips at column 223. These are player casts. The Vexirk fight lacks
+a matching retail capture.
 
 ## Modern 32:9 side Vexirk pair
 

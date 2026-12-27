@@ -1,7 +1,7 @@
 # PC34 spell projection in CHANI's corridor
 
 DOSBox-X and the M11 Original projectile draw agreed on all visible
-coordinates and RGB values in **ten matched Hall frames**. These compare
+coordinates and RGB values in **twelve matched Hall frames**. These compare
 G482 fireball and G483 harm non-material using a champion's spell.
 ReDMCSB DUNGEON.C F0142 lines 1178–1201 and DUNVIEW.C F0115 lines
 5668–5721 select the same aspects and C2900 projection for the
@@ -60,10 +60,11 @@ The matching rows below had zero differing mask or RGB pixels when
 comparing the complete DOS viewport delta to the M11 projected RGBA
 at its actual destination. No translation or resizing was applied.
 `m11_dm1_pc34_mirror_skills_equipment_real` repeats the native Hall
-route with a fresh champion per cast and checks those ten counts and
-checksums against the draw receipts. For D1R the strafe advances the
-first update. Otherwise use one idle update after Cast. Each subsequent
-sample follows one more idle update.
+route with a fresh champion per cast and checks all twelve counts
+and checksums against the draw receipts. For each opaque sample it also
+verifies the final indexed framebuffer colour through VGA bank 16.
+For D1R the strafe advances the first update. Otherwise use one idle
+update after Cast. Each subsequent sample follows one more idle update.
 
 | Spell | Lane | DOS bounds | Pixels | FNV-1a | M11 |
 |---|---|---|---:|---|---|
@@ -77,15 +78,24 @@ sample follows one more idle update.
 | G482 | D2C | (89,77)–(93,80) | 16 | 955c9b6a | Match |
 | G483 | D1R | (217,80)–(219,80) | 3 | 38bb53d3 | Match |
 | G483 | D1R | (195,80)–(197,80) | 3 | b5f6a7d0 | Match |
-| G482 | D1R | (215,73)–(223,80) | 57 | c712bfe1 | Absent |
-| G482 | D1R | (193,75)–(199,80) | 30 | 86803aa1 | Absent |
+| G482 | D1R | (215,73)–(223,80) | 57 | c712bfe1 | Match |
+| G482 | D1R | (193,75)–(199,80) | 30 | 86803aa1 | Match |
 
-## Remaining differences at 8413f006eac
+## Right-edge correction
 
-The G482 right-edge control produced no M11 projectile receipts.
-The live spell gate admitted only G483 in D1R. DOS also showed a
-centred frame before D1C (7 and 87 changed pixels for G483 and G482)
-and after D2C (2 and 9). After D1R the right-lane changes continued
+At 8413f006eac the G482 right-edge control produced no M11 projectile
+receipts. The live spell gate admitted only G483 in D1R. DUNVIEW.C
+line 7691 dispatches the same two cells for both spell aspects.
+F0115 lines 5668–5686 select the C2900 zone by row and cell before
+selecting the graphic. With the aspect restriction removed, the first
+fireball at (215,73) is clipped from 10×8 to 9×8 at column 223, losing
+one opaque pixel. The next 7×6 projection fits within the viewport.
+Both now match the corresponding DOS frames exactly.
+
+## Remaining differences
+
+DOS also showed a centred frame before D1C (7 and 87 changed pixels
+for G483 and G482) and after D2C (2 and 9). After D1R the right-lane changes continued
 for three frames (3, 2, 2 for G483 and 21, 16, 9 for G482).
 These additional observations remain outside the matching frames.
 This check covers spell pixels only. The Modern CPU/GL checks and the

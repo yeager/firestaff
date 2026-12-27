@@ -13,7 +13,8 @@
 - Fireballs and harm non-material spells now appear at close and middle
   range down the centre of the DM1 viewport in Original and Modern.
   Both spells now use the PC34 size and placement rules. Stepping
-  left also reveals a harm non-material spell passing on the right.
+  left also reveals either spell passing on the right. Fireballs
+  clip at the viewport edge as in the original DOS game.
   Modern preserves the original spell colours over the casting Vexirks.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
