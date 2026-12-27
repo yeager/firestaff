@@ -555,6 +555,16 @@ views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
 
+## Modern Grey Lord anatomy and clothing
+
+The [editable G670 model](assets-v2/creatures/modern3d/bob/README.md#lord-order-g669-and-grey-lord-g670)
+has connected fingers on open hands, a fluted beard, a knotted rope
+and a wool robe edged in gold. Bob verified closed geometry in four
+poses. In a controlled D1 view of PC34 map 12 group 0x105f, silhouette
+intersection over union improved from 76% to 87%. CPU and OpenGL
+material masks matched at 896×544. All other creature meshes retained
+their previous vertices and indices across four poses.
+
 ## Modern Lord Order and Grey Lord colors
 
 Decoded the 64×93 PC34 fronts G669 and G670. Bob 1.3.1 reproduces the

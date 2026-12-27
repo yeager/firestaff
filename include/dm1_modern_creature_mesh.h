@@ -6,12 +6,12 @@
 #define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
-/* The Vexirk and Red Dragon need extra triangles for facial
+/* The Vexirk, Red Dragon and Grey Lord need extra triangles for facial
  * features and seams. Keep ordinary Bob models and item imports
- * within their original limits. Both fit the CSB actor packet. */
+ * within their original limits. All fit the CSB actor packet. */
 #define DM1_MODERN_DETAILED_MAX_INDICES 24000u
 static inline unsigned dm1_modern_creature_index_limit(int type){
-    return type==14 || type==24 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+    return type==14 || type==24 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
 }
 
 /* G627 and G630 ambient visibility through the second cuff welt. */

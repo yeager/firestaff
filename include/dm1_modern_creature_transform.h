@@ -885,34 +885,37 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.roughness = 0.53f - 0.16f*ridge;
     }
     if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
-        (p->sourceCreatureType == 25 || p->sourceCreatureType == 26)) {
-        /* G669/G670 share Bob's face. Only the Grey Lord exposes
-         * his hands. Leave the dark robe seam, cord and belt alone. */
-        int grey = p->sourceCreatureType == 26;
-        if (point->material == 2 && ((index >= 344 && index < 386) ||
-            (grey && index >= 702 && index < 1206))) {
+        p->sourceCreatureType == 25) {
+        /* G669. Skin and blue shoulder pieces on the shared robe. */
+        if (point->material == 2 && index >= 344 && index < 386) {
             mat.baseColor[0] = 0.287f;
             mat.baseColor[1] = 0.067f;
             mat.baseColor[2] = 0.0f;
         }
-        /* Each sleeve has four eight-point rings from shoulder to
-         * wrist. The gold border of G670 continues around the hem. */
-        unsigned sleeve = grey ? 638 : 470;
-        if (index >= sleeve && index < sleeve+64) {
-            unsigned ring = (index-sleeve)%32 / 8;
-            if (!grey && ring == 0) {
-                mat.baseColor[0] = mat.baseColor[1] = 0.0f;
-                mat.baseColor[2] = 1.0f;
-            } else if (grey && ring == 3) {
-                mat.baseColor[0] = mat.baseColor[1] = 1.0f;
-                /* The two cuffs wind in opposite directions. */
-                unsigned rim = (index-sleeve)%8;
-                if (index >= sleeve+32) rim = (8-rim)%8;
-                mat.baseColor[2] = rim < 4 ? 1.0f : 0.0f;
-            }
+        if (index >= 470 && index < 534 && (index-470)%32 < 8) {
+            mat.baseColor[0] = mat.baseColor[1] = 0.0f;
+            mat.baseColor[2] = 1.0f;
         }
-        if (grey && index >= 1374 && point->material == 1 && point->ny < 0.0f)
-            mat.baseColor[2] = 0.0f;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        p->sourceCreatureType == 26) {
+        /* G670. Brown skin (5), red lips (8) and the knotted
+         * rope (3). The last four accent parts are the golden
+         * edging (11) sewn over the white cuffs, hem and collar. */
+        if (point->material == 2) {
+            int skin = index < 1778;
+            int lips = index >= 2323 && index < 2365;
+            mat.baseColor[0] = skin ? 0.287f : lips ? 0.42f : 0.163f;
+            mat.baseColor[1] = skin ? 0.067f : lips ? 0.004f : 0.023f;
+            mat.baseColor[2] = skin ? 0.003f : 0.001f;
+            mat.roughness = skin ? 0.63f : lips ? 0.45f : 0.86f;
+        } else if (point->material == 1 && index >= 3205) {
+            mat.baseColor[0] = 1.0f;
+            mat.baseColor[1] = 0.88f;
+            mat.baseColor[2] = 0.008f;
+            mat.roughness = 0.39f;
+            mat.metallic = 0.22f;
+        }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 6 && !p->sourceItemMesh)
         dm1_modern_screamer_material(index, &mat);

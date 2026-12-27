@@ -2107,7 +2107,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales, -12.75 silk, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
+   * -11 reads Couatl scales, -12.75 silk, -13 selects cloth, -13.25 robe wool, -14 Trolin skin,
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
    * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
@@ -2115,7 +2115,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==6&&point->material!=3?
           (point->material==0?-10.0f:-9.0f+0.25f*fminf(1.0f,fmaxf(0.0f,p->creatureAttack))):
          p->sourceCreatureType==12&&point->material==0?-19.0f:
-         p->sourceCreatureType==14&&point->material==0?-13.25f:
+         (p->sourceCreatureType==14||p->sourceCreatureType==26)&&point->material==0?-13.25f:
          p->sourceCreatureType==15&&i<DM1_MODERN_WORM_HIDE_VERTICES?-17.0f:
          dm1_modern_wasp_eye(p->sourceCreatureType,i)?-18.0f:
          p->sourceCreatureType==16&&point->material==0?-14.0f:

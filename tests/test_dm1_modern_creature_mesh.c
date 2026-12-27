@@ -65,14 +65,14 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==14||t==24?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==14||t==24||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
   if(t==25||t==26){
    DM1ModernCreatureMaterial eyes;
-   CHECK(!asset&&a.vertexCount==(t==25?912:1518));
+   CHECK(!asset&&a.vertexCount==(t==25?912:3931));
    CHECK(dm1_modern_creature_material(t,3,&eyes));
    for(int c=0;c<3;c++)CHECK(eyes.emissive[c]==0);
    CHECK(eyes.baseColor[0]<0.01f&&eyes.baseColor[1]<0.01f);
@@ -910,6 +910,21 @@ int main(void){
        fabsf(q->x)<0.12f&&q->z>p->z+0.15f)claws++;
    }
    CHECK(eyes==84&&claws==96);
+  }else if(t==26){
+   /* G670 keeps the open hands on opposite sides of the gold
+    * cuffs and the irises in the hood. Weave follows the garment. */
+   CHECK(a.indexCount==23274);
+   unsigned fingers[2]={0},eyes[2]={0},weave=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==3&&p->y>1.45f&&p->z>0.2f)eyes[p->x>0]++;
+    if(p->material==2&&fabsf(p->x)>0.46f&&p->z>0.23f)fingers[p->x>0]++;
+    if(p->material==0){
+     CHECK(p->u==q->u&&p->v==q->v);
+     if(p->u>0&&p->u<1&&p->v>0.1f)weave++;
+    }
+   }
+   CHECK(eyes[0]==42&&eyes[1]==42&&fingers[0]>100&&fingers[1]>100&&weave>500);
   }else if(t==24){
    /* G665 braces on spread talons. G668 lifts the muzzle as the
     * lower tooth row drops and the tail sweeps out to the right. */

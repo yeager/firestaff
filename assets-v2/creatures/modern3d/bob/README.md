@@ -250,7 +250,7 @@ ambient light reaches each surface from nearby triangles.
 
 Bob verified 26 closed parts with positive volume at rest, strike and
 both gait extremes. The mesh contains 4,055 vertices and 7,998 triangles.
-Only type 14 can use 24,000 indices. Its 23,994 expanded corners fit
+Types 14, 24 and 26 can use 24,000 indices. The Vexirk’s 23,994 corners fit
 the 24,300-vertex CSB actor packet. The shared fixed array grew by 9,088
 bytes per mesh from the previous 19,456-index allocation. Other
 creature and item limits remain 16,384.
@@ -660,13 +660,25 @@ eyes and 38 blue shoulder pixels. G670 uses blue only at (28,13) and
 (34,13). Yellow trim follows the cuffs and hem. Both robes use neutral
 greys, with more white in G669. The Grey Lord's beard is white.
 
-[lords.pipe](lords.pipe) supplies the common face, eyes and pleats.
-[Lord Order](25-lord-order.pipe) and the [Grey Lord](26-grey-lord.pipe)
-each add two sleeves with four eight-point rings. Their first sleeve
-vertices are 470 and 638 respectively. The two cuffs wind in opposite
-directions. Recheck the ranges in `dm1_creature_vertex_material` if
-the part order changes. The extent of the trim is inferred from the
-fronts. Neither creature has a separate source profile or attack.
+[Lord Order](25-lord-order.pipe) uses [lords.pipe](lords.pipe).
+[The Grey Lord](26-grey-lord.pipe) reuses the CC0 head and open hand
+from the [Vexirk study](#cc0-anatomical-sources-and-reproduction).
+The beard, brows, knotted belt and gold trim follow G670. Both
+renderers apply the existing wool weave to the robe, hood and sleeves.
+The cloth folds, hand angles and depth are inferred from the single
+front. Neither Lord has a separate source profile or attack.
+
+The G670 mesh has 3,931 vertices and 7,758 triangles. The baker checks
+the vertex ranges for exposed skin, lips and gold. Keep the two
+14-vexirk OBJ files beside the assembled Pipe. The combined roster
+now exceeds 65,535 vertices and uses 32-bit base offsets. Triangle
+indices within a mesh and motion indices remain 16-bit.
+
+ReDMCSB DUNVIEW.C G0219:1652–1653 defines both 64×93 fronts.
+ENDGAME.C F0446:829–831 centers the active group and faces it toward
+the party. The final type change at line 910 selects the Grey Lord.
+The controlled map 12 test isolates that pose from the preceding
+explosions and fluxcages.
 
 ## Rebuild or inspect
 

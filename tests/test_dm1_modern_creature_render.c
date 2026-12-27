@@ -30,7 +30,7 @@ static int motionMode, transparentSource, rearReceipt;
 static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
-static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22};
+static const int surfaces[] = {0, 12, 14, 15, 16, 17, 18, 20, 21, 22, 26};
 
 static int checks_surface_normals(int type)
 {
@@ -1520,10 +1520,10 @@ int main(void)
             float change = 0;
             for (int j = 0; j < 3; j++)
                 change += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
-            /* Irregular Vexirk wool has a shallower slope than the old
+            /* The Vexirk and Grey Lord wool has a shallower slope than the old
              * repeating weave. Check both weak and strong relief, including
              * the lower robe where facial pores cannot satisfy the test. */
-            if (change < (type==14 ? 0.04f : 0.07f)) continue;
+            if (change < (type==14 || type==26 ? 0.04f : 0.07f)) continue;
 #ifdef DM1_CREATURE_RENDER_GL
             if (gpuMaterial[i] != 6) continue;
             float error = 0;
@@ -1533,7 +1533,7 @@ int main(void)
 #endif
             const float *c = hdr + 3*i;
             if (type == 20 ? (c[2] > 2*c[1] && c[2] > c[0]) :
-                (type == 12 || type == 18) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
+                (type == 12 || type == 18 || type == 26) ? (c[0] > 0.05f && c[2] > 0.5f*c[0]) :
                 type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
                 type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
@@ -1550,7 +1550,11 @@ int main(void)
         /* Only the upper plates carry flutes, and only the Wasp eyes have lenses. */
         unsigned minimum = type == 17 ? 250u : 1000u;
         if (type == 18) minimum = strike ? 250u : 500u;
-        if (relief < minimum || (type==14 && (hem<400 || strong<80))) {
+        /* G670 has a smaller projected robe with smooth white cuffs
+         * and a separate gold hem. Require both strengths on the wool. */
+        if (type == 26) minimum = 350u;
+        if (relief < minimum || (type==14 && (hem<400 || strong<80)) ||
+            (type==26 && (hem<140 || strong<28))) {
             fprintf(stderr, "Creature %d strike=%d relief=%u hem=%u strong=%u\n",
                     type, strike, relief, hem, strong);
             return 1;

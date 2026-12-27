@@ -116,6 +116,8 @@
 
 - The Modern DM1 Materializer sheds its amber coils in a shower of sparks and gathers them around the blue core to attack.
 
+- The Modern DM1 Grey Lord has open hands, a sculpted face and beard, and a gold-trimmed wool robe.
+
 - The Modern DM1 Red Dragon now crouches over splayed talons, curls its tail around its haunch and shows overlapping throat and shoulder scales.
 
 - The Modern DM1 Mummy has overlapping linen folds, a staggered reach and a clearer stride in profile.

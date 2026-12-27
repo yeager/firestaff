@@ -390,6 +390,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
             else if(p->sourceCreatureType==24)
                 minimum=(p->sourceCreatureFacing&1)?61:p->sourceCreatureFacing==2?72:65;
+            else if(p->sourceCreatureType==26)
+                minimum=84;
             else if(p->sourceCreatureType!=3)return 0;
             unsigned both=0,either=0,different=0;
             if(!frame->materialId ||
@@ -3823,6 +3825,51 @@ static int materializer_pose_check(M11_GameViewState *s,const char *archive,
 #endif
     }
     return 1;
+}
+
+/* Isolate the last morph on the original map 12 group. ENDGAME.C
+ * F0446:829–831 prepares the active direction and cells once, then
+ * :910 assigns Type 26. This is a controlled G670 presentation check. */
+static int grey_lord_check(M11_GameViewState *s,const char *archive,
+                           uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,12,15,1,0))return 0;
+    int ai=0;
+    while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x5f)ai++;
+    if(ai==s->world.creatureAICount || s->world.creatureAI[ai].creatureType!=23 ||
+       !s->world.things || s->world.things->groupCount<=0x5f ||
+       !s->world.things->rawThingData[THING_TYPE_GROUP])return 0;
+    if(!dm1_v1_dungeon_set_group_cells_f0146_pc34(s->world.things,s->world.creatureAI,
+        s->world.creatureAICount,12,12,0x5f,0xff) ||
+       !dm1_v1_dungeon_set_group_directions_f0148_pc34(s->world.things,s->world.creatureAI,
+        s->world.creatureAICount,12,12,0x5f,2))return 0;
+    s->world.pc34ActiveGroupDirections[ai]=2;
+    uint8_t *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*0x5f;
+    raw[6]=10000&255;
+    raw[7]=10000>>8;
+    s->world.things->groups[0x5f].health[0]=10000;
+    raw[4]=26;
+    s->world.things->groups[0x5f].creatureType=26;
+    s->world.creatureAI[ai].creatureType=26;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1CreatureHostPresentationReceipt r={0};
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+    if(!r.valid||r.groupThing!=0x105f||r.creatureType!=26||r.graphicsId!=670||
+       r.mirrored||r.destinationX!=80||r.destinationY!=59||
+       r.destinationW!=64||r.destinationH!=93||M11_GameView_GetDm1CreatureDrawCount()!=1)return 0;
+    uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    uint8_t writers[224*136];
+    if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+    silhouetteWriters=writers;
+    int before=presentSuccess;
+#endif
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    silhouetteWriters=NULL;
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    return ok&&meshes==1&&!items;
 }
 
 /* Controlled entry, then native idle ticks. During the turn F0147
@@ -8010,6 +8057,7 @@ int main(void)
     }
     if(!dragon_pose_check(&view,archive,indexed,rgba))goto done;
     if(!chaos_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!grey_lord_check(&view,archive,indexed,rgba))goto done;
     if(!materializer_pose_check(&view,archive,indexed,rgba))goto done;
     if(!giggler_turn_check(&view,archive,indexed,rgba))goto done;
     if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;
