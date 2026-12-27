@@ -146,6 +146,12 @@ restored 4×4 block at (153,137) had zero color difference after the
 two flask drops. The original-media CHANI test passed and failed at D1
 when linked with the prior draw code. Hall scroll and orientation,
 floor sensor, F0115 apple, floor and alcove receipt, F0108 and pit
-checks passed. The separate Vi altar test failed at death-drop pickup
-both before and after the origin correction in this retained-archive
-build. This test remains unresolved.
+checks passed.
+
+The separate Vi altar test originally failed on death-drop pickup with
+either draw implementation. After storing G557 it returned before
+closing the pack. Completing each floor click with a release and idle
+tick and closing the pack through its existing input route let the
+test pick up G540 and complete the C13 rebirth phases. The corrected
+fixture passed with both host versions using canonical and extracted
+PC34 data.
