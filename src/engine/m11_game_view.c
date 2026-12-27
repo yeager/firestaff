@@ -16,6 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "m11_dm1_oitu_pose.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
@@ -76633,8 +76634,12 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_anchor_y >= M11_VIEWPORT_H) {
         return 0;
     }
-    if (state->attackCueTimer > 0 &&
-        state->attackCueCreatureType == creatureType) {
+    if (creatureType == 21 && creatureOrdinal == 0 &&
+        placement->source_depth_index == 0 && m11_dm1_pc34_floor_layout_active(state)) {
+        useAttackPose = m11_dm1_pc34_oitu_attacking(
+            state, groupThing, sourceMapIndex, sourceMapX, sourceMapY, creatureDir);
+    } else if (state->attackCueTimer > 0 &&
+               state->attackCueCreatureType == creatureType) {
         useAttackPose = 1;
     }
     if (placement->source_depth_index < 0 ||

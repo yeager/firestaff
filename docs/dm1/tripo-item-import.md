@@ -131,20 +131,40 @@ G2033 row 3. It remains hidden and casts no shadow.
 | --- | ---: | ---: | ---: |
 | East tick 2 G653 | 1,717 | 823 | 69 |
 | West tick 2 G653 | 1,705 | 799 | 105 |
-| West tick 9 mirrored G654 | 1,794 | 758 | 0 |
+| West tick 7 G653 | 1,483 | 1,021 | 105 |
+| West tick 9 mirrored G654 | 1,501 | 1,051 | 0 |
 
-All 2,609 centre samples survive. Modern projects the side mesh at
+All 2,609 centre samples survive at pickup. The G656 strike then
+covers 3,501 samples. Modern projects the side mesh at
 the distance to the diagonal square, √2, while retaining its C3200
 rectangle. At equal depths the side leg crossed the centre feeler.
 In the fixed-light CPU and OpenGL checks, an 8×8 sample over the
 feeler has mean red 27–30, compared with 144–157 at equal depth.
 Stale centre colour or a dead group rejects the formation.
 
-On tick 9 the west side Oitu turns. The centre group's ACTIVE aspect
-is 0xb8 and drives the mesh attack. The indexed draw still records
-G653. Its attack cue depends on the global timer and creature type.
-This check verifies the observed source writers and leaves the G656
-indexed strike for separate investigation.
+### The G656 strike
+
+ReDMCSB DUNVIEW.C F0115 reads the active group, its direction and
+the selected member's aspect at lines 5222, 5242 and 5299. Lines
+5321–5344 choose side and back images first. When neither applies,
+aspect bit 0x80 selects the attack image if GraphicInfo includes 0x20.
+The Oitu has both side and back images, so the attack follows G653,
+G654 and G655 in the archive.
+
+In the west approach, two Oitus face the party at tick 7. Group
+0x10ae has aspect 0x8f and attacks. Group 0x10af has aspect 0x47
+and keeps G653. At tick 9 the first has aspect 0xb8 and the second
+turns to G654. The host attack cue timer stays at zero. Using that
+timer missed both strikes in the indexed view.
+
+The corrected D1 selector checks the unique live group, its square,
+direction and centred single-member placement. The PC34 test compares
+the entire 224×136 indexed viewport in Original and Modern at both
+ticks. Clearing the attack bit after capture rejects the stale Modern
+mesh. Drawing again with only the type-wide cue set leaves both Oitus
+out of the attack pose. These controls temporarily change presentation
+inputs and restore them before continuing the native route. Distant
+draws and other creature types retain their existing selectors.
 
 ## Long-neck flasks
 

@@ -7,6 +7,9 @@ flask to the leader’s hand. The wall hid 16 helmet samples.
 The [two Oitus](docs/dm1/tripo-item-import.md#oitus-after-pickup)
 stay in 3D on the pickup tick and during the subsequent west turn.
 The centre Oitu and the wall fully hide the third creature.
+The [G656 strike](docs/dm1/tripo-item-import.md#the-g656-strike)
+appears for the attacking Oitu alone. Original and Modern produced
+identical indexed viewports on ticks 7 and 9.
 
 ## Fighting in the first doorway
 

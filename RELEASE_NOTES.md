@@ -15,6 +15,9 @@
   nearby helmet stays partly hidden behind the wall. Both Oitus
   stay in 3D when they turn to face you as you pick up a flask.
 
+- In Original and Modern DM1, nearby Oitus now show their attack
+  poses independently when they stand side by side.
+
 - In Modern DM1, the first Mummy stays in 3D when you step into the
   open doorway. It faces away before turning to attack, and the light
   now casts small shadows beneath its feet in the rear view. The

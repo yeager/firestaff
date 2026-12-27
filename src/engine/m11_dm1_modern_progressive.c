@@ -1,4 +1,5 @@
 #include "m11_dm1_modern_progressive.h"
+#include "m11_dm1_oitu_pose.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_item_mesh.h"
@@ -431,7 +432,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 }
             }
             if(planned && (drawCount==2 || drawCount==3) && draw.creatureType==21 &&
-               draw.graphicsId==653 && !draw.depthIndex && !draw.mirrored &&
+               (draw.graphicsId==653 || draw.graphicsId==656) && !draw.depthIndex && !draw.mirrored &&
                (M11_GameView_GetFloorOrnamentOrdinal(view,3,-1)==2 ||
                 M11_GameView_GetFloorOrnamentOrdinal(view,3,1)==2))
                 floorSensor->oituPairFirst=drawCount-1;
@@ -1210,12 +1211,14 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             /* G2033 maps D3L2 to raw row 3, D1C/L/R to 6/7/8. */
             int row=hidden?3:lane<0?7:lane>0?8:6;
             int x,y,mirror=0,facing=things->groups[index].direction;
+            int strike=!hidden && m11_dm1_pc34_oitu_attacking(view,draw.groupThing,
+                draw.sourceMapIndex,draw.sourceMapX,draw.sourceMapY,facing);
             if(draw.creatureType!=21 || draw.creatureOrdinal || things->groups[index].count ||
                draw.assetWidth!=(int)width || draw.assetHeight!=(int)height ||
                forward!=(hidden?3:1) || draw.depthIndex!=forward-1 ||
                draw.sourceMapX!=view->world.party.mapX+forward*dx[direction]+lane*dx[(direction+1)&3] ||
                draw.sourceMapY!=view->world.party.mapY+forward*dy[direction]+lane*dy[(direction+1)&3] ||
-               M11_GameView_GetCreatureSpriteForView(21,draw.depthIndex,facing,direction,0,&mirror)
+               M11_GameView_GetCreatureSpriteForView(21,draw.depthIndex,facing,direction,strike,&mirror)
                    !=(unsigned)draw.graphicsId || mirror!=draw.mirrored ||
                !dm1_viewport_3d_c3200_creature_raw_zone_point(1,row,1,0,&x,&y) ||
                draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)
@@ -1226,7 +1229,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             }
             /* On the west approach the D1L Oitu turns in place. */
             if(!visible || width!=112 ||
-               !((draw.graphicsId==653 && !mirror && height==77 && facing==((direction+2)&3)) ||
+               !(((draw.graphicsId==653 || (!lane && draw.graphicsId==656)) &&
+                  !mirror && height==77 && facing==((direction+2)&3)) ||
                  (lane==-1 && draw.graphicsId==654 && mirror && height==81)))goto fail;
             directions=(unsigned)facing;
         }
@@ -1328,9 +1332,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         /* ReDMCSB DUNVIEW.C G0219:1643,1648. Project the top and
          * bottom of the 1.8-unit models at the depths of their closest
          * features. G635 shows the Trolin's club and leading toes.
-         * G653/G655 show the Oitu's tall knees and forked feet. */
+         * G653/G655/G656 show the Oitu's tall knees and forked feet. */
         if ((draw.creatureType == 16 && draw.graphicsId == 635) ||
-            (draw.creatureType == 21 && (draw.graphicsId == 653 || draw.graphicsId == 655))) {
+            (draw.creatureType == 21 && (draw.graphicsId == 653 || draw.graphicsId == 655 ||
+                                         draw.graphicsId == 656))) {
             int oitu = draw.creatureType == 21;
             float scale = primitive.height / (1.8f * depth);
             float top = (primitive.y + 0.5f * primitive.height) * (1.0f - (oitu ? 0.29f : 0.65f) * scale);
@@ -1378,7 +1383,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         primitive.creatureDrawSequence=draw.drawSequence;
         primitive.creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
-        for(int ai=0;ai<view->world.creatureAICount;ai++){
+        /* For the pair the checked F0115 selection already resolved
+         * side/back precedence and the owning ACTIVE aspect. */
+        if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
+        else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
             if(active->reserved0==(int)index &&
                active->groupMapIndex==view->world.party.mapIndex &&

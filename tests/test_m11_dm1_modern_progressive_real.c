@@ -2206,14 +2206,65 @@ static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     return 1;
 }
 
+/* Tick 7 has two front-facing Oitus of the same type. The centre
+ * attacks, the side does not. Repeat when the side turns on tick 9.
+ * Compare V1 before toggling the aspect and the type-wide cue. */
+static int oitu_strike_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t original[320*200],pixels[112*81*4];
+    struct CreatureAIState_Compat *center=NULL,*side=NULL;
+    for(int i=0;i<s->world.creatureAICount;i++){
+        struct CreatureAIState_Compat *a=&s->world.creatureAI[i];
+        if(a->reserved0==0xae)center=a;
+        if(a->reserved0==0xaf)side=a;
+    }
+    unsigned tick=s->world.gameTick;
+    int turn=tick==9;
+    if((tick!=7 && !turn) || !center || !side || s->attackCueTimer ||
+       center->aspect[0]!=(turn?0xb8:0x8f) || side->aspect[0]!=0x47)return 0;
+    s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(s,original,320,200);
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+    M11_Dm1CreatureHostPresentationReceipt r={0};
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+    if(!r.valid || r.groupThing!=0x10ae || r.graphicsId!=656)return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    /* A stale G656 receipt cannot authorize a Modern attack. */
+    uint64_t creatures=0,items=0;
+    center->aspect[0]^=0x80;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    int prior=s->attackCueCreatureType;
+    s->attackCueTimer=1;s->attackCueCreatureType=21;
+    M11_GameView_Draw(s,frame,320,200);
+    for(unsigned j=1;j<=2;j++){
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+              s,j,&r,pixels,sizeof(pixels),&w,&h) || r.graphicsId!=(turn && j==1?654:653))ok=0;
+    }
+    center->aspect[0]^=0x80;
+    s->attackCueTimer=0;s->attackCueCreatureType=prior;
+    M11_GameView_Draw(s,frame,320,200);
+    return ok && !creatures && !items && center->aspect[0]==(turn?0xb8:0x8f) &&
+           s->world.gameTick==tick;
+}
+
 /* The pickup tick turns two Oitus towards the party. Verify every
- * original G653 sample, including the side face behind D1C and D0.
+ * original sample, including the side face behind D1C and D0.
  * A third Oitu in D3L2 is completely hidden in the west view. */
 static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int west,int turn)
 {
     static uint8_t owner[224*136],writers[224*136],wall[224*136],marks[224*136];
     static uint8_t pixels[112*81*4],back[224*136],bg[224*136];
+    const int strike=west && s->world.gameTick>=7;
+    if(turn && !strike)return 0;
     const unsigned count=2+west;
+    /* East and west at pickup, west strike, west strike after turn. */
+    static const unsigned samples[][5]={
+        /* side, behind centre, behind D0, G900 behind actors, G900 behind wall */
+        {1717,823,69,0,0},{1705,799,105,406,79},{1483,1021,105,480,5},{1501,1051,0,479,6}
+    };
+    const unsigned *expected=samples[west+strike+turn];
     uint64_t creatures=0,items=0;
     unsigned tint[2]={0},covered=0,side=0,stale=0,plate=0,foreground=0;
     if(M11_GameView_GetDm1CreatureDrawCount()!=count ||
@@ -2248,7 +2299,7 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
         tint[count-writers[i]]+=p[0]>12 && p[0]>p[1]+8;
         if(writers[i]==count && frame[y*320+x]==16)stale=y*320+x;
     }
-    if(!stale || tint[0]<(turn?650u:900u) || tint[1]<(turn?350u:450u) || plate!=(west?26u:25u) ||
+    if(!stale || tint[0]<900 || tint[1]<(strike?330u:450u) || plate!=(west?26u:25u) ||
        foreground!=(west?4235u:4234u))return 0;
     for(unsigned j=0;j<count;j++){
         M11_Dm1CreatureHostPresentationReceipt r={0};
@@ -2256,7 +2307,8 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
         int far=j+2<count,center=j+1==count;
         int profile=turn && !far && !center;
         if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
-           r.graphicsId!=(far?900:profile?654:653) || r.creatureType!=21 || r.mirrored!=profile ||
+           r.graphicsId!=(far?900:profile?654:center && strike?656:653) ||
+           r.creatureType!=21 || r.mirrored!=profile ||
            r.groupThing!=(far?0x1087:center?(west?0x10ae:0x10ad):(west?0x10af:0x10ac)) ||
            r.destinationX!=(far?88:center?56:west?21:90) || r.destinationY!=(far?87:profile?71:75) ||
            w!=(far?49u:112u) || h!=(far?35u:profile?81u:77u))return 0;
@@ -2269,12 +2321,11 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
             else return 0;
         }
         if(far){
-            if(visible || nearer!=(turn?371u:406u) || hidden!=(turn?114u:79u))return 0;
+            if(visible || nearer!=expected[3] || hidden!=expected[4])return 0;
         }else if(center){
-            if(visible!=2609 || nearer || hidden)return 0;
+            if(visible!=(strike?3501u:2609u) || nearer || hidden)return 0;
         }else{
-            if(visible!=(turn?1794u:west?1705u:1717u) || nearer!=(turn?758u:west?799u:823u) ||
-               hidden!=(turn?0u:west?105u:69u))return 0;
+            if(visible!=expected[0] || nearer!=expected[1] || hidden!=expected[2])return 0;
             side=visible;
             covered=nearer;
         }
@@ -2286,7 +2337,7 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
     if(!fixed_room_light(0) || !ok || creatures!=(west?6u:3u))return 0;
     unsigned red=0;
-    int fx=turn?272:west?360:528,fy=turn?328:296;
+    int fx=strike?272:west?360:528,fy=strike?328:296;
     for(int y=0;y<8;y++)for(int x=0;x<8;x++)
         red+=rgba[((fy+132+y)*1280+fx+x)*4];
     if(red<12*64 || red>50*64)return 0;
@@ -2356,12 +2407,15 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
            !held_flask_check(s,frame,rgba,graphic,153,135))return 0;
         printf("PC34 G%d D0C pickup restored %u floor samples\n",graphic,recovered);
         if(west){
-            /* The D1L Oitu turns on tick 9. D1C retains a G653 source
-             * receipt while the active group drives the attack pose. */
-            for(int i=0;i<7;i++)
+            /* D1C strikes on tick 7. D1L turns to a profile on tick 9. */
+            for(int i=0;i<5;i++)
                 if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
             M11_GameView_Draw(s,frame,320,200);
-            if(s->world.gameTick!=9 || !oitu_pair_check(s,frame,rgba,1,1) ||
+            if(!oitu_strike_check(s,frame,rgba) || !oitu_pair_check(s,frame,rgba,1,0))return 0;
+            for(int i=0;i<2;i++)
+                if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            M11_GameView_Draw(s,frame,320,200);
+            if(!oitu_strike_check(s,frame,rgba) || !oitu_pair_check(s,frame,rgba,1,1) ||
                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
         }
     }
