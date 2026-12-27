@@ -14729,12 +14729,11 @@ static int dm2_runtime_process_cloud_timer(
             }
             {
                 DM2_V1_SourceTimer next_timer = *timer;
-                uint32_t tick = receipt ? receipt->game_tick :
-                    (uint32_t)rt->tick_count;
-                next_timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-                    ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-                if (dm2_v1_source_timer_enqueue(
-                        &rt->timer_queue, &next_timer, source_index) !=
+                /* c_cloud.cpp:753-755 increments the source due time.
+                 * Overdue clouds must catch up within the same timer pass. */
+                next_timer.ticks_and_map = timer->ticks_and_map + 1u;
+                if (dm2_v1_source_timer_enqueue_allocated(
+                        &rt->timer_queue, &next_timer, NULL, NULL) !=
                     DM2_V1_SOURCE_TIMER_OK)
                     goto cloud_runtime_rollback;
             }
@@ -14771,12 +14770,11 @@ static int dm2_runtime_process_cloud_timer(
             }
             {
                 DM2_V1_SourceTimer next_timer = *timer;
-                uint32_t tick = receipt ? receipt->game_tick :
-                    (uint32_t)rt->tick_count;
-                next_timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-                    ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-                if (dm2_v1_source_timer_enqueue(
-                        &rt->timer_queue, &next_timer, source_index) !=
+                /* c_cloud.cpp:753-755 increments the source due time.
+                 * Overdue clouds must catch up within the same timer pass. */
+                next_timer.ticks_and_map = timer->ticks_and_map + 1u;
+                if (dm2_v1_source_timer_enqueue_allocated(
+                        &rt->timer_queue, &next_timer, NULL, NULL) !=
                     DM2_V1_SOURCE_TIMER_OK)
                     goto cloud_runtime_rollback;
             }
@@ -14851,11 +14849,9 @@ static int dm2_runtime_process_cloud_timer(
         }
         {
             DM2_V1_SourceTimer next_timer = *timer;
-            uint32_t tick = receipt ? receipt->game_tick : (uint32_t)rt->tick_count;
-            next_timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-                ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-            if (dm2_v1_source_timer_enqueue(
-                    &rt->timer_queue, &next_timer, source_index) !=
+            next_timer.ticks_and_map = timer->ticks_and_map + 1u;
+            if (dm2_v1_source_timer_enqueue_allocated(
+                    &rt->timer_queue, &next_timer, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK)
                 goto cloud_runtime_rollback;
         }

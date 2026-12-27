@@ -4918,3 +4918,16 @@ raw mirror. The DOS reflector fixture keeps the old slot occupied in
 a strengthened queue and verifies the new slot, unique ownership and
 record word. The old implementation fails this fixture. Natural nested
 timer allocation during a projectile move remains to be verified.
+
+## Overdue cloud continuation
+
+SKULLWIN/c_cloud.cpp:753-755 increments the timer's original due time
+before queueing its continuation. The runtime now follows that timestamp
+and allocates a source slot for each continuation. This permits overdue
+clouds to catch up during the current timer pass.
+
+The DOS SKSAVE1 Spell Reflector test still verifies the normal expiry.
+A separate invocation seeds an in-memory subtype 0x28 cloud on the
+retail-allocated DB15 record and verifies three dispatches in one pass.
+The previous implementation fails this strengthened fixture. Natural
+overdue clouds and matching emulator frames remain unverified.
