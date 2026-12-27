@@ -14082,3 +14082,11 @@ at all three distances, button bounds and CPU/shared output. The tests
 temporarily open approach squares to expose the original door and
 restore the source data. Natural lateral encounters and side-facing
 door presentation remain open.
+
+## CSB Modern flagstone contrast
+
+The floor material now retains bounded source luminance contrast above
+the previous saturation threshold. The original F31 floor's flagstone
+joints remain visible alongside the continuous PBR detail. A visual
+comparison at (17,6) east and five focused GPU tests verified the change.
+The contrast curve is a Modern interpretation of the original palette.
