@@ -6149,3 +6149,15 @@ The SH-2 verifier compares the resulting RAM, first link and last packet
 against the retail routine for 30 controlled layouts using pinned retail code
 and a Ymir RAM snapshot. The title platform test also exercises the linker on
 the bootstrapped scene.
+
+### Host command-list materialization
+
+`nexus_v1_scene_bucket_materialize` links the source pools and copies their
+32-byte packets into a separate host VDP1 VRAM image. The destination follows
+the published bus base and command count. It checks the link base against the
+bus offset and rejects out-of-range destinations before changing either image.
+The physical pool order is preserved and the link words select execution order.
+
+This is a host replay of the command layout. The hardware transfer mechanism,
+framebuffer scheduling and final list termination remain separate. The focused
+unit test checks placement and rejection without modifying either image.

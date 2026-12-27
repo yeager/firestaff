@@ -64,4 +64,12 @@ typedef struct {
 int nexus_v1_scene_bucket_link(uint8_t *ram, size_t size, int verified,
     Nexus_V1_SceneBucketLinks *output);
 
+/* Materialize linked source packets in a host VDP1 VRAM image at their
+ * command-list positions. This is a host replay of the packet layout and
+ * links, without hardware DMA or list termination. The caller closes the
+ * list separately. Buffers and output must be distinct. Failure changes
+ * neither image nor output. */
+int nexus_v1_scene_bucket_materialize(uint8_t *ram, size_t size, int verified,
+    uint8_t *vram, size_t vram_size, Nexus_V1_SceneBucketLinks *output);
+
 #endif

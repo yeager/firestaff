@@ -188,3 +188,34 @@ done:
     free(order);
     return ok;
 }
+
+int nexus_v1_scene_bucket_materialize(uint8_t *ram, size_t size, int verified,
+    uint8_t *vram, size_t vram_size, Nexus_V1_SceneBucketLinks *output)
+{
+    const uint32_t vdp1_base = UINT32_C(0x25c00000);
+    Nexus_V1_SceneBucketLinks links;
+    size_t count, first, pools[2], destination;
+    uint32_t bus, commands;
+    uintptr_t a = (uintptr_t)ram, b = (uintptr_t)vram;
+    if (!ram || !vram || !output || size != 0x100000u || vram_size != 0x80000u ||
+        (a <= b && b - a < size) || (b < a && a - b < vram_size) ||
+        !nexus_v1_scene_bucket_sequence(ram, size, verified, NULL, 0, &count)) return 0;
+    bus = sequence_long(ram + 0x951cc);
+    commands = sequence_long(ram + 0x951c0);
+    first = sequence_long(ram + 0x951dc);
+    if (bus < vdp1_base || bus - vdp1_base >= vram_size || ((bus - vdp1_base) & 31u) ||
+        sequence_word(ram + 0x951d0) != (bus - vdp1_base) / 8u ||
+        (uint64_t)(bus - vdp1_base) + ((uint64_t)commands + count) * 32u > vram_size ||
+        !sequence_span(sequence_long(ram + 0x951d8), first * 32u, 4, &pools[0]) ||
+        !sequence_span(sequence_long(ram + 0x951e4), (count - first) * 32u, 4, &pools[1]))
+        return 0;
+    destination = (size_t)(bus - vdp1_base) + (size_t)commands * 32u;
+    if (!nexus_v1_scene_bucket_link(ram, size, verified, &links)) return 0;
+    /* Physical command positions follow pool indices. The links determine
+     * execution order independently of this contiguous host copy. */
+    if (first) memcpy(vram + destination, ram + pools[0], first * 32u);
+    if (count > first)
+        memcpy(vram + destination + first * 32u, ram + pools[1], (count - first) * 32u);
+    *output = links;
+    return 1;
+}

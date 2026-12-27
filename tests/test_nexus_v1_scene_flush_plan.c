@@ -32,6 +32,7 @@ static void verify_bucket_sequence(void)
 {
     static unsigned char ram[0x100000];
     static unsigned char snapshot[0x100000];
+    static unsigned char vram[0x80000];
     uint32_t order[4] = {0}, before[4];
     Nexus_V1_SceneBucketLinks links;
     size_t count = 99;
@@ -66,6 +67,16 @@ static void verify_bucket_sequence(void)
     put_word(ram + 0xa0020 + 2, 0);
     put_word(ram + 0x951d0, 0x100);
     put_long(ram + 0x951c0, 5);
+    memcpy(snapshot, ram, sizeof(ram));
+    memset(vram, 0x5a, sizeof(vram));
+    assert(!nexus_v1_scene_bucket_materialize(ram, sizeof(ram), 1, vram, sizeof(vram), &links));
+    assert(!memcmp(snapshot, ram, sizeof(ram)) && vram[0x800] == 0x5a);
+    put_long(ram + 0x951cc, 0x25c00800);
+    assert(nexus_v1_scene_bucket_materialize(ram, sizeof(ram), 1, vram, sizeof(vram), &links));
+    assert(!memcmp(vram + 0x8a0, ram + 0xa0000, 64));
+    assert(!memcmp(vram + 0x8e0, ram + 0xa1000, 64));
+    assert(vram[0x89f] == 0x5a && vram[0x920] == 0x5a);
+    memcpy(ram, snapshot, sizeof(ram));
     assert(nexus_v1_scene_bucket_link(ram, sizeof(ram), 1, &links));
     assert(links.count == 4 && links.first_link == 0x118 && links.last_packet == 0x060a1020);
     assert(ram[0xa0022] == 1 && ram[0xa0023] == 0x14);
