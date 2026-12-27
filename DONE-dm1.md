@@ -589,6 +589,15 @@ legs in PC34 G639–G642. Eight map 10 views and a controlled front and
 strike comparison at (25,13) facing south kept the original ownership
 masks. The raised forelegs retain their markings during the strike.
 
+## Modern Giant Scorpion profile and strike
+
+The G585 profiles at (17,31,E) and (7,17,E) on map 9 face right,
+matching PC34. The controlled G587 strike at (18,30,S) keeps both
+hooked pincers visible as the wrists drop. Only the 456 pincer
+vertices move differently. All four pose bounds and every forward
+coordinate match the previous bake. CPU and OpenGL retained the
+original masks in eight map 9 views, including controlled turns.
+
 ## Modern Giant Scorpion pincer joints
 
 The blue and cyan markings stay on both moving fingers in G584 and

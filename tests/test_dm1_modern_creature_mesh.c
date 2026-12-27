@@ -12,14 +12,14 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G614, G624, G632, G636, G654 and G658 look right before mirroring.
+ /* G585, G614, G624, G632, G636, G654 and G658 look right before mirroring.
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=0&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   static const struct {int type,ids[3];} profiles[]={
-   {10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
+   {0,{585,765,764}},{10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
    {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
@@ -38,6 +38,7 @@ int main(void){
    }
   }
  }
+ CHECK(dm1_modern_creature_draw_facing(0,3,1,0,587,0)==3);
  CHECK(dm1_modern_creature_draw_facing(10,3,2,2,822,0)==3);
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
  CHECK(dm1_modern_creature_draw_facing(15,3,1,0,634,0)==3);
@@ -616,10 +617,16 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,3,&fang));
    for(int c=0;c<3;c++)CHECK(fang.emissive[c]==0&&fang.baseColor[c]>0.6f);
    unsigned sting=0,left=0,right=0,teeth=0,arch=0;
+   float palm[2]={2,2},hook[2]={0,0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<611||(i>=947&&i<2813)){
      CHECK(p->material<2&&p->u==q->u&&p->v==q->v);
+    }
+    if(i>=1873&&i<2179){
+     unsigned side=i>=2026;
+     palm[side]=fminf(palm[side],q->y);
+     hook[side]=fmaxf(hook[side],q->y);
     }
     if(p->material==2&&p->y>0.92f&&q->z>p->z+0.4f)sting++;
     if(p->material==1&&fabsf(p->x)>0.54f&&q->y<p->y-0.09f){
@@ -628,6 +635,9 @@ int main(void){
     if(p->material==3&&p->y<0.38f)teeth++;
     if(p->material==1&&p->y>1.3f&&q->z>p->z+0.3f)arch++;
    }
+   /* G587 still shows both hooks above the lowered palms. Keep
+    * at least a third of the 1.8-unit height on each fixed claw. */
+   for(int side=0;side<2;side++)CHECK(hook[side]-palm[side]>0.6f);
    CHECK(sting>=40&&left>160&&right>160&&teeth>32&&arch>200);
   }else if(t==16){
    /* G635 to G638. Lower the raised club, lift the free fist and
