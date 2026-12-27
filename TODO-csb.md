@@ -4423,3 +4423,10 @@ object builders, including off-center doors and effects. Complete
 input and HUD routing before enabling the wide GL submission in play.
 Check real frames and performance on 4K and 32:9 hardware. The current
 GPU tests use the available local GL implementation.
+
+## CSB Modern floor and ceiling visual review
+
+Compare the source-projected floor/ceiling tint and solid-wall contact
+shading in matched natural F31E/J scenes. Wide views use mirrored source
+extension. Review contact radius and performance on physical 4K/32:9
+hardware. The original-media GPU checks cover sampling and geometry only.

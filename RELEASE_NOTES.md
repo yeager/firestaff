@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- CSB Modern preserves the original floor and ceiling perspective tint
+  while adding soft contact shading where solid walls meet those surfaces.
+  Wide views extend the source tint by horizontal mirroring.
+- CSB projectile and explosion impacts now check the door's destruction
+  flags, state and defense. Open Door impacts toggle only doors with buttons.
+
 - The Vexirk pair on DM1 map 8 now turns and casts independently in
   centred views. Modern shows one robe passing in front of the other
   when the pair lines up with the party. Foreground walls hide the
