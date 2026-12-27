@@ -97,12 +97,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
-    /* DUNGEON.C G0237:167. Only the leg slot at row 86 combines
-     * G522, armour subtype 17 and icon 88. */
-    if(type==THING_TYPE_ARMOUR&&sub==17u&&
-       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=17||
-        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=88||
-        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=0x0410u))return 0;
+    /* DUNGEON.C G0237:151-152,167 and OBJECT.C F0033:147-213.
+     * The cloak can occupy neck or torso. The two leg garments
+     * also use G522 (DUNVIEW.C G0209:1446). */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_folded_hide_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_folded_hide_icon(sub)||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=(sub==1u?0x040cu:0x0410u)))return 0;
     /* F0141/F0033 select icon 72 for the G522 leather jerkin. */
     if(type==THING_TYPE_ARMOUR&&sub==16u){
         int icon=72;
@@ -324,16 +325,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     /* PC34 DUNVIEW.C F0115:4922-4933. The near folds of the
      * G523 and G522 garments complete the 64x16 outline. */
     if(type==THING_TYPE_ARMOUR&&(dm1_modern_folded_robe_icon(subtype)>=0||
-                                 subtype==10u||subtype==17u)){
-        if(item->sourceZone!=2500||item->graphicsId!=(subtype==17u?522:523)||
+                                 dm1_modern_folded_hide_icon(subtype)>=0||subtype==10u)){
+        int hide=dm1_modern_folded_hide_icon(subtype)>=0;
+        if(item->sourceZone!=2500||item->graphicsId!=(hide?522:523)||
            item->assetWidth!=64||item->assetHeight!=16){
             p->sourceItemMesh=0;
             return;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
-        if(dm1_modern_folded_robe_icon(subtype)>=0){
-            /* The folded hem extends farther toward the viewer than a
-             * turned cuff. Fit its lowest edge to the last G523 row. */
+        if(subtype!=10u){
+            /* The folded hems extend farther toward the viewer than the
+             * Silk Shirt cuff. Fit them to the last row of G522/G523. */
             p->y+=p->height*(1.75f/16.0f);
             p->previousY=p->y;
         }

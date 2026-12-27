@@ -22,8 +22,8 @@
   blue folds and cyan edging when dropped on the dungeon floor.
 - In Modern DM1, the Tabard, Ghi, Ghi Trousers and lower halves of
   both robes now show folded cloth with a cyan border when dropped.
-- Modern DM1 now shows folded Leather Pants with a turned cuff,
-  stitched seams and a lined waistband on the dungeon floor.
+- Dropped Leather Pants, Barbarian Hide and Cloak of Night now
+  show gathered folds, stitching and grey lining in Modern DM1.
 - In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan
   trim that catch the dungeon light.
 - Modern DM1 now uses image lighting sampled from a real castle cellar.

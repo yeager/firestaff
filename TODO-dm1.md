@@ -57,8 +57,10 @@ drawables can use higher GPU scene targets with adaptive scaling. Source
 ownership still limits ornament outlines and unregistered objects retain
 source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
-Check distant G568 blue garments, G523 folded garments and the Fine Robe
-pile on map 2 before extending the near-floor tests to stacked garments.
+Check distant G568 blue garments, G522 and G523 folded garments and the
+Fine Robe pile on map 2 before extending the near-floor tests to stacks.
+Find a genuine PC34 Cape before admitting subtype 0 alongside the Cloak
+of Night on the floor.
 Check the G271 side projection and distant views of the wood-mounted
 ring against native movement before extending the full-size G272 model.
 The source-owned interface remains reconstructed from the original grid.

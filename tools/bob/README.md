@@ -76,11 +76,16 @@ python3 -B tools/bob/export_dm1_floor_sandals.py \
 
 ## PC34 G522 Leather Pants
 
-DUNGEON.C G0237 line 167 assigns icon 88 to subtype 17. The shared
-CSB jerkin remains the model for subtype 16. The 64 × 16 G522 floor
-image suggests a turned cuff in the foreground and a dark opening on
-the right. The model interprets the grey marks as lining and stitches.
-Fold depths and the orientation of the waistband are inferred.
+DUNGEON.C G0237 lines 151–152 and 167 map the Cloak of Night,
+Barbarian Hide and Leather Pants to icons 81, 82 and 88. In a
+controlled Hall view, all three garments produced byte-identical
+64 × 16 G522 floor images. The shared CSB jerkin remains the model
+for subtype 16. The plain Cape (subtype 0) has no verified drop.
+
+The DM1 model lifts the left edge, gathers the central fold and
+exposes the lining inside the opening at the right. The grey marks
+suggest stitching and a clasp. Fold depths and the roughness of
+the leather are inferred.
 
 ```sh
 python3 -B tools/bob/export_dm1_leather_pants.py \

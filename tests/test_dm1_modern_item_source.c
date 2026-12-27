@@ -609,26 +609,36 @@ int main(void)
   raw[2]=17;
   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
   const DM1ModernItemImport *pants=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,17);
-  armour[0].type=17;
-  if(!pants||pants->rest==asset->rest||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,17)||
-     !dm1_modern_item_identity(&things,jerkin,522,&type,&sub)||type!=THING_TYPE_ARMOUR||sub!=17||
-     dm1_modern_item_identity(&things,jerkin,523,&type,&sub))return 1;
-  raw[2]=16;
-  if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
-  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
-   M11_Dm1FloorItemHostPresentationReceipt r={0};
-   Dm1ModernPrimitive p={0};
-   r.graphicsId=522;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
-   r.sourceZone=2500;p.height=16;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,17,d);
-   if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      p.height!=10||dm1_modern_item_pose(&p)!=pants)return 1;
-   r.sourceZone=2900;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,17,d);
-   if(p.sourceItemMesh)return 1;
-   r.sourceZone=2500;r.assetWidth=63;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,17,d);
-   if(p.sourceItemMesh)return 1;
+  if(!pants||pants->rest==asset->rest||dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,0))
+   return 1;
+  const unsigned folded[]={1,2,17},icons[]={81,82,88};
+  for(unsigned n=0;n<sizeof(folded)/sizeof(folded[0]);n++){
+   unsigned v=folded[n];
+   armour[0].type=raw[2]=v;
+   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+      dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)!=pants||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,jerkin,0)!=(int)icons[n]||
+      !dm1_modern_item_identity(&things,jerkin,522,&type,&sub)||type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_identity(&things,jerkin,523,&type,&sub))return 1;
+   raw[2]=v==17?2:17;
+   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
+   raw[2]=16;
+   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
+   for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=522;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
+    r.sourceZone=2500;p.height=16;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+       p.height!=10||p.y!=1.75f||p.previousY!=p.y||dm1_modern_item_pose(&p)!=pants)return 1;
+    r.sourceZone=2900;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+    r.sourceZone=2500;r.assetWidth=63;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+   }
   }
   things.armours=NULL;things.armourCount=0;
  }

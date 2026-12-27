@@ -12856,15 +12856,24 @@ reshaping the hem increased intersection over union with the 4× source
 mask from 78.3% to 86.6% on the left and from 78.7% to 86.9% on the
 right. The Robe and Fine Robe bodies and Silk Shirt remain separate.
 
-## Modern PC34 Leather Pants floor model
+## Modern PC34 Leather Pants, Barbarian Hide and Cloak of Night
 
-CPU and GL verified STAMM’s Leather Pants in both near cells at a
-controlled Hall camera position. Native input removed Thing 0x181e
-from the leg slot and dropped it. G522 retained all 638 source pixels
-in the ownership mask. A mismatched raw subtype blocked the mesh.
-Four controlled map 3 poses also admitted 0x5849 beside the jerkin.
-Unverified backgrounds retain the indexed graphic. The upright icon
-and the shared CSB jerkin are unchanged.
+The [folded G522 model](tools/bob/README.md#pc34-g522-leather-pants)
+uses the same floor silhouette for three distinct garments. Native
+input removed STAMM’s Leather Pants (0x181e), the Barbarian Hides
+worn by HALK (0x9801) and AZIZI (0x1805), and GOTHMOG’s Cloak of
+Night (0x9876). Controlled Hall views covered both near cells. All
+eight drops retained 638 source pixels at (36,148) or (123,148).
+The three icons stayed indexed. A stale decoded subtype blocked
+the model even when the replacement shared G522.
+
+Raising the folded edge and widening the hem increased intersection
+over union with the 4× source silhouette from 61.9% to 89.2% on the
+left and from 61.3% to 88.0% on the right. At 896 × 544, CPU and GL
+material masks matched at 9,985 and 10,112 pixels respectively.
+On map 3, views from (15,0,E) and (16,1,N) admitted both 0x5849 and
+the shared CSB jerkin 0x584a. Looking north or east from (16,0)
+kept their overlapping near views indexed.
 
 ## Modern PC34 Silk Shirt floor model
 

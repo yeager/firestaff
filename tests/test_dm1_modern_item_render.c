@@ -313,7 +313,7 @@ static int render(int clipped,unsigned *coverage)
  if(helmetSubtype>=38)p.height=p.width*(20.0f/34.0f);
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
- p.height=p.width*(leatherSubtype==17?10.0f:16.0f)/64.0f;
+ p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
  p.height=p.width*(25.0f/59.0f);
@@ -862,6 +862,10 @@ int main(void)
   leatherSubtype=17;
   if(used!=7u||!render(0,&full)||!render(1,&clipped)||clipped>=full||
      !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
+  for(unsigned v=1;v<=2;v++){
+   leatherSubtype=v;
+   if(!render(0,&smooth)||smooth!=full)return 1;
+  }
   leatherSubtype=16;
  }
 #endif

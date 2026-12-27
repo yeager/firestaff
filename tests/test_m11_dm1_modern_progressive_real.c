@@ -262,14 +262,15 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             const Dm1ModernPrimitive *p=scene->primitives;
             const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
             int x=r->destinationX,y=r->destinationY;
-            unsigned opaque=r->graphicsId==523?638:r->graphicsId==568?667:0;
+            int folded=r->graphicsId==522||r->graphicsId==523;
+            unsigned opaque=folded?638:r->graphicsId==568?667:0;
             int left=x<0?0:x,right=x+r->destinationW;
             if(right>224)right=224;
             if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
                p->sourceMaskX!=left || p->sourceMaskY!=y ||
                p->sprite.width!=right-left || p->sprite.strideBytes!=4*r->destinationW ||
                !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
-               (r->graphicsId==523 && (p->sprite.width!=64 || p->sprite.height!=16)) ||
+               (folded && (p->sprite.width!=64 || p->sprite.height!=16)) ||
                (r->graphicsId==568 && (p->sprite.width!=61 || p->sprite.height!=18)) ||
                !scene->sourceSurfaceOwner || !frame->materialId ||
                !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
@@ -284,9 +285,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 if(opaque && ids[i]==13 && sx>=x && sx<x+r->destinationW && sy>=y && sy<y+r->destinationH &&
                    p->sprite.rgba8[(sy-y)*p->sprite.strideBytes+(sx-x)*4+3])overlap++;
             }
-            /* The raised G523 fold should cover the upper arc. The
-             * former profile reached only 78% intersection over union. */
-            unsigned minPercent=r->graphicsId==523?85u:75u;
+            /* The old G522 and G523 hems reached only 61% and 78%
+             * intersection over union with their native silhouettes. */
+            unsigned minPercent=folded?85u:75u;
             if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
@@ -1978,7 +1979,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    if((graphic==523&&subtype!=10)||graphic==568)checkFloorArmour=&r;
+    if(graphic==522||(graphic==523&&subtype!=10)||graphic==568)checkFloorArmour=&r;
 #endif
     int blue=graphic==568,w=blue?61:64,h=blue?18:16;
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
@@ -2005,6 +2006,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     else if(subtype==6||subtype==8)garment->type=subtype==6?8:6;
     else if(subtype==11||subtype==22)garment->type=subtype==11?22:11;
     else if(subtype==21)garment->type=10;
+    else if(subtype==2)garment->type=17;
     else garment->type=subtype==10?5:16;
     int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
     garment->type=subtype;
@@ -4330,26 +4332,6 @@ static int footwear_pose(M11_GameViewState *s,int map,int x,int y,int direction)
         M11_Render_SetIndexedPaletteRgb6(palette)==M11_RENDER_OK;
 }
 
-/* Recruit STAMM at his mirror, remove his Leather Pants and drop
- * them in the same clear Hall corridor used for CHANI's shirt.
- * Camera positions are controlled. All transfers use native input. */
-static int pants_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int side)
-{
-    const int left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
-    const unsigned short pants=0x181e;
-    s->presentationMode=M12_PRESENTATION_V22_MODERN;
-    if(!footwear_pose(s,0,11,15,2)||!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
-       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1||
-       !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive)return 0;
-    if(s->world.party.champions[0].inventory[CHAMPION_SLOT_LEGS]!=pants||
-       dm1_v1_dungeon_get_object_icon_index_pc34(s->world.things,pants,2)!=88||
-       !backpack_click(s,frame,CHAMPION_SLOT_LEGS)||
-       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=pants||
-       !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive)return 0;
-    return footwear_pose(s,0,14,3,2)&&
-           garment_drop_check(s,frame,rgba,side,522,side?0xd81e:0x981e,17);
-}
-
 /* ELIJA wears the ordinary Robe (Legs). The Fine Robe (Legs) is
  * under its matching body on map 2. Use controlled camera positions
  * and native pickups, then drop each garment on the clear Hall floor. */
@@ -4394,6 +4376,10 @@ static int mirror_garment_check(M11_GameViewState *s,const char *archive,uint8_t
         int x,y,dir,slot,sub,icon,graphic;
         unsigned short thing;
     } cases[]={
+        {11,15,2,CHAMPION_SLOT_LEGS,17,88,522,0x181e},   /* STAMM, Leather Pants */
+        {7,9,0,CHAMPION_SLOT_LEGS,2,82,522,0x9801},      /* HALK, Barbarian Hide */
+        {7,16,2,CHAMPION_SLOT_LEGS,2,82,522,0x1805},     /* AZIZI, Barbarian Hide */
+        {16,17,0,CHAMPION_SLOT_TORSO,1,81,522,0x9876},   /* GOTHMOG, Cloak of Night */
         {9,13,1,CHAMPION_SLOT_TORSO,9,69,568,0xd816},    /* TIGGY, Kirtle */
         {14,3,0,CHAMPION_SLOT_LEGS,12,86,568,0x9826},    /* CHANI, Gunna */
         {11,10,2,CHAMPION_SLOT_LEGS,19,89,568,0x181a},   /* GANDO, Blue Pants */
@@ -4415,7 +4401,8 @@ static int mirror_garment_check(M11_GameViewState *s,const char *archive,uint8_t
            !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1||
            s->world.party.champions[0].inventory[cases[i].slot]!=thing||
            dm1_v1_dungeon_get_object_icon_index_pc34(s->world.things,thing,cases[i].dir)!=cases[i].icon||
-           !pointer_click(s,frame,112,83,right)||!backpack_click(s,frame,cases[i].slot)||
+           !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
+           !backpack_click(s,frame,cases[i].slot)||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing||
            !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive||
            !footwear_pose(s,0,14,3,2)||!garment_drop_check(s,frame,rgba,side,cases[i].graphic,
@@ -7076,9 +7063,6 @@ int main(void)
     if(M11_Render_Init(1280,800,M11_SCALE_FIT)!=M11_RENDER_OK)goto done;
     for(int right=0;right<2;right++){
         if(!shirt_drop_check(&view,indexed,rgba,right))goto done;
-        M11_GameView_Shutdown(&view);
-        M11_GameView_Init(&view);
-        if(!M11_GameView_StartDm1(&view,archive)||!pants_check(&view,indexed,rgba,right))goto done;
         for(int fine=0;fine<2;fine++){
             M11_GameView_Shutdown(&view);
             M11_GameView_Init(&view);

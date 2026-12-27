@@ -34,6 +34,13 @@ static inline int dm1_modern_elven_garment_icon(unsigned subtype)
     return subtype==13?71:subtype==14?87:-1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:151-152,167. F0033 keeps the
+ * Cloak of Night, Barbarian Hide and Leather Pants icons separate. */
+static inline int dm1_modern_folded_hide_icon(unsigned subtype)
+{
+    return subtype==1u?81:subtype==2u?82:subtype==17u?88:-1;
+}
+
 /* ReDMCSB DUNGEON.C G0237:156,158,161,171-172. These five
  * garments use the same G523 floor folds and distinct F0033 icons. */
 static inline int dm1_modern_folded_robe_icon(unsigned subtype)

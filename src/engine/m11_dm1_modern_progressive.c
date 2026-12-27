@@ -1810,7 +1810,7 @@ static int progressive_garment_drop(const M11_GameViewState *view)
     if(blue){
         if(dm1_modern_blue_garment_icon(subtype)<0)return 0;
     }else if(r.graphicsId==522){
-        if(subtype!=17u)return 0;
+        if(dm1_modern_folded_hide_icon(subtype)<0)return 0;
     }else if(r.graphicsId!=523 || (subtype!=10u && dm1_modern_folded_robe_icon(subtype)<0))return 0;
     return progressive_bare_item_floor(view,&r,3);
 }
@@ -1984,7 +1984,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_folded_robe_icon(subtype)>=0||
                                        dm1_modern_blue_garment_icon(subtype)>=0||
-                                       subtype==10u||subtype==17u||subtype==41u||
+                                       dm1_modern_folded_hide_icon(subtype)>=0||
+                                       subtype==10u||subtype==41u||
                                        dm1_modern_leg_plate_icon(subtype)>=0))))continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;

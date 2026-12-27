@@ -209,13 +209,13 @@ const DM1ModernItemImport *dm1_modern_blue_garment_import(void)
     return &asset;
 }
 
-/* ReDMCSB DUNGEON.C G0237:167. Folded G522 Leather Pants keep
- * their own leg silhouette and grey lining. The shared CSB jerkin
- * still provides the torso model for subtype 16. */
+/* ReDMCSB DUNGEON.C G0237:151-152,167. The Cloak of Night,
+ * Barbarian Hide and Leather Pants share the folded G522 floor pose.
+ * Keep the shared CSB jerkin for the torso-only subtype 16. */
 const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
 {
     static const DM1ModernCreatureMaterial finishes[]={
-        {{0.31f,0.071f,0.008f},0.66f,0.0f,{0}},
+        {{0.289f,0.079f,0.008f},0.75f,0.0f,{0}},
         {{0.054f,0.018f,0.008f},0.82f,0.0f,{0}},
         {{0.171f,0.15f,0.127f},0.56f,0.0f,{0}}
     };
@@ -224,7 +224,7 @@ const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
     static DM1ModernItemImport asset;
     return build_item(leather_pants_vertices,COUNT(leather_pants_vertices),
         leather_pants_indices,COUNT(leather_pants_indices),finishes,COUNT(finishes),
-        0.125f,-1.6061f,7.460641f,&mesh,surfaces,&asset);
+        0.125000f,-2.411641f,7.586392f,&mesh,surfaces,&asset);
 }
 
 /* DUNGEON.C G0237:153. PC34 G554 shows the pair splayed,
