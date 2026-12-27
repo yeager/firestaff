@@ -1256,6 +1256,34 @@ int main(int argc, char **argv)
                     if (drawn) printf("CSB V2.2 torch wall visibility: shadow_pixels=%zu restored=yes\n",
                                       shadow_pixels);
                 }
+                if (drawn) {
+                    size_t retained = 0;
+                    couatl_draw.torch_light_intensity = 0.60f;
+                    drawn = csb_v22_gl_renderer_set_temporal_aa(&fresh, 1) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH*4);
+                    couatl_draw.torch_light_intensity = 0.61f;
+                    if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH*4) &&
+                        csb_v22_gl_renderer_reset_temporal_aa(&fresh) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH*4);
+                    for (size_t k = 0; drawn && k < pixels; k += 4)
+                        retained += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                    if (retained < 100u) {
+                        fprintf(stderr, "Torch temporal history was reset: changed=%zu\n", retained);
+                        drawn = 0;
+                    }
+                    if (drawn) printf("CSB V2.2 torch temporal history: changed=%zu\n", retained);
+                    couatl_draw.torch_light_intensity = 2.0f;
+                    if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH*4) &&
+                        csb_v22_gl_renderer_reset_temporal_aa(&fresh) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH*4) &&
+                        memcmp(actor_first, actor_second, pixels) == 0;
+                    if (drawn) printf("CSB V2.2 torch abrupt change: history=reset\n");
+                }
                 couatl_draw.torch_light_intensity = NAN;
                 if (csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
                         &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4))
@@ -6968,6 +6996,29 @@ int main(int argc, char **argv)
                             WIDTH*4, &viewport_quads) ||
                         memcmp(first, second, pixels) != 0) goto cleanup;
                     printf("CSB F31 torch lit flag: changed=%zu restored=yes\n", lit_changed);
+                    {
+                        uint32_t tick = runtime->game_time;
+                        size_t flicker_changed = 0;
+                        expanded[old_size + 3] |= 0x80u;
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, first, pixels,
+                                WIDTH*4, &viewport_quads)) goto cleanup;
+                        runtime->game_time = tick + 37u;
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, second, pixels,
+                                WIDTH*4, &viewport_quads)) goto cleanup;
+                        for (i = 0; i < pixels; i += 4u)
+                            flicker_changed += memcmp(first+i, second+i, 3u) != 0;
+                        runtime->game_time = tick;
+                        if (flicker_changed == 0 ||
+                            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, second, pixels,
+                                WIDTH*4, &viewport_quads) ||
+                            memcmp(first, second, pixels) != 0) goto cleanup;
+                        expanded[old_size + 3] &= 0x7fu;
+                        printf("CSB F31 torch flicker: changed=%zu restored=yes\n",
+                               flicker_changed);
+                    }
                 }
                 if (type == 5 && subtype == 7) {
                     size_t firestaff_changed = 0;

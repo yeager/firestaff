@@ -7,6 +7,65 @@ typedef struct { float x, y, z; } TorchPoint;
 /* Bob coordinates are exported in native pixels with Y up. */
 #include "csb_v22_torch_mesh.inc"
 
+static float torch_noise(uint32_t sample, uint16_t handle)
+{
+    uint32_t v = sample ^ ((uint32_t)handle * UINT32_C(0x9e3779b9));
+    v ^= v >> 16;
+    v *= UINT32_C(0x7feb352d);
+    v ^= v >> 15;
+    v *= UINT32_C(0x846ca68b);
+    v ^= v >> 16;
+    return (float)(v & 65535u) / 65535.0f;
+}
+
+static float torch_noise_interpolated(uint32_t tick, uint16_t handle, unsigned interval)
+{
+    uint32_t sample = tick / interval;
+    float t = (float)(tick % interval) / (float)interval;
+    t = t*t*(3.0f-2.0f*t);
+    float a = torch_noise(sample, handle), b = torch_noise(sample+1u, handle);
+    return a + (b-a)*t;
+}
+
+float csb_v22_torch_flicker(uint32_t tick, uint16_t handle)
+{
+    /* Two slow bands keep nearby lights independent and avoid abrupt flashes.
+     * The source clock is deterministic and is frozen while gameplay pauses. */
+    float slow = torch_noise_interpolated(tick, handle, 9u);
+    float fast = torch_noise_interpolated(tick, (uint16_t)(handle ^ 0x5a5au), 4u);
+    return 0.86f + 0.26f*(0.62f*slow + 0.38f*fast);
+}
+
+int csb_v22_torch_animate(float *vertices, int vertex_count,
+                          uint32_t tick, uint16_t handle)
+{
+    float low = INFINITY, high = -INFINITY;
+    if (!vertices || vertex_count < 3 || vertex_count % 3) return 0;
+    for (int i = 0; i < vertex_count; ++i) {
+        const float *v = vertices + i*8;
+        if (v[3] >= 0.5f && v[3] < 0.75f) {
+            low = fminf(low, v[0]);
+            high = fmaxf(high, v[0]);
+        }
+    }
+    if (!isfinite(low) || !(high > low)) return 0;
+    float height = high-low;
+    float sway_y = (torch_noise_interpolated(tick, handle ^ 0x3210u, 5u)-0.5f)*0.20f*height;
+    float sway_z = (torch_noise_interpolated(tick, handle ^ 0x7321u, 7u)-0.5f)*0.28f*height;
+    for (int i = 0; i < vertex_count; ++i) {
+        float *v = vertices + i*8;
+        if (v[3] < 0.5f || v[3] >= 0.75f) continue;
+        float t = fminf(1.0f, fmaxf(0.0f, (v[0]-low)/height));
+        float dy = 2.0f*t*sway_y/height, dz = 2.0f*t*sway_z/height;
+        v[1] += t*t*sway_y;
+        v[2] += t*t*sway_z;
+        float nx = v[5]-dy*v[6]-dz*v[7], ny = v[6], nz = v[7];
+        float length = sqrtf(nx*nx+ny*ny+nz*nz);
+        v[5] = nx/length; v[6] = ny/length; v[7] = nz/length;
+    }
+    return 1;
+}
+
 static int torch_build(int lit, float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(torch_faces)/sizeof(torch_faces[0]);

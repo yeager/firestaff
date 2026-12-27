@@ -1,3 +1,24 @@
+## CSB Modern torch flicker and flame motion
+
+Source-lit F31 torches now vary their emissive strength and local
+illumination with a bounded, interpolated function of the source game
+tick and object handle. The flame mesh also bends along its length
+with a bounded displacement and transformed normals. The body stays
+fixed. Both effects consume no gameplay RNG and
+freezes with the source clock. This is a Modern lighting effect.
+
+The local test checks bounds, continuity, repeatability, independent
+handles, unchanged body vertices and unit flame normals. F31E/J hardware and Mesa probes showed a changed lit scene
+at a different tick and exact restoration at the original tick.
+A temporal test also confirmed history survives a positive torch
+intensity change. Restoring the previous renderer made that test fail.
+On/off transitions and brightness jumps above the 1.3x ratio still
+invalidate history. The probe verifies the abrupt-change reset.
+
+The variation is procedural. Flame deformation has no per-vertex
+motion vectors. Natural scenes and long-duration visual
+comfort remain to be reviewed.
+
 ## CSB Modern Flamitt
 
 ReDMCSB DUNGEON.C G0238 identifies C05 subtype 3 as Flamitt.

@@ -455,12 +455,9 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
-static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
+static void transform_small_object(CSB_V22_ActorPacket *packet,
     int vertices, int flying, float x, float z)
 {
-    packet->vertex_count = vertices;
-    packet->extended_vertices = NULL;
-    memcpy(packet->vertices, shape, (size_t)vertices * 8u * sizeof(float));
     for (int i = 0; i < vertices; ++i) {
         float *v = packet->vertices + i*8;
         if (flying) {
@@ -472,6 +469,15 @@ static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
         } else v[2] += z;
         v[0] += x;
     }
+}
+
+static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
+    int vertices, int flying, float x, float z)
+{
+    packet->vertex_count = vertices;
+    packet->extended_vertices = NULL;
+    memcpy(packet->vertices, shape, (size_t)vertices * 8u * sizeof(float));
+    transform_small_object(packet, vertices, flying, x, z);
 }
 
 static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int flying,
@@ -671,6 +677,7 @@ static int torch_source_lit(const CSB_V1_RuntimeProfile *runtime, uint16_t handl
 }
 
 static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
+    uint32_t tick, uint16_t handle,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
@@ -696,8 +703,13 @@ static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
         state->torch_texture_id = state->next_texture_id;
         state->torch_texture_valid = 1;
     }
-    place_small_object(packet, state->torch_template[lit],
-        state->torch_vertex_count[lit], flying, x, z);
+    packet->vertex_count = state->torch_vertex_count[lit];
+    packet->extended_vertices = NULL;
+    memcpy(packet->vertices, state->torch_template[lit],
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    if (lit && !csb_v22_torch_animate(packet->vertices, packet->vertex_count,
+                                      tick, handle)) return 0;
+    transform_small_object(packet, packet->vertex_count, flying, x, z);
     packet->extended_shape_id = UINT32_C(0x544f5243) + (unsigned)lit * 2u + (unsigned)!!flying;
     draw->packet = packet;
     draw->rgba = state->torch_color;
@@ -709,7 +721,7 @@ static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 0;
     draw->emissive_bands = lit ? 4u : 0u;
-    draw->emissive_strength = lit ? 2.5f : 0.0f;
+    draw->emissive_strength = lit ? 2.5f * csb_v22_torch_flicker(tick, handle) : 0.0f;
     if (lit) {
         const float *flame = state->torch_flame_center;
         draw->torch_light_position[0] = x + flame[0];
@@ -719,7 +731,7 @@ static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
             0.5735764f*flame[1] + 0.8191520f*flame[2] : flame[2]);
         /* Modern illumination is an artistic interpretation of the source
          * lit flag. It never changes the game's light or palette state. */
-        draw->torch_light_intensity = 0.65f;
+        draw->torch_light_intensity = 0.65f * csb_v22_torch_flicker(tick, handle);
     }
     return 1;
 }
@@ -2213,7 +2225,7 @@ static int prepare_scene_actors(
             if (group->type == 5 && group->object_subtype == 2 &&
                 native_graphic == 534) {
                 if (!prepare_torch(state, torch_source_lit(runtime, group->handle),
-                        0, actor_x, actor_z, active_palette_rgb6,
+                        0, runtime->game_time, group->handle, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -2846,7 +2858,8 @@ static int prepare_scene_actors(
                 if (object.thing_type == 5 && object.subtype_index == 2 &&
                     native_graphic == 534) {
                     if (!prepare_torch(state, torch_source_lit(runtime, group->projectile_slot),
-                            1, actor_x, actor_z, active_palette_rgb6,
+                            1, runtime->game_time, group->projectile_slot,
+                            actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;

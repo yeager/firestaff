@@ -83,6 +83,8 @@ typedef struct CSB_V22_GLState {
     float previous_view_projection[16], previous_jitter[2];
     float previous_actor_x[CSB_V22_GL_MAX_ACTORS];
     float previous_actor_z[CSB_V22_GL_MAX_ACTORS];
+    float previous_torch_intensity[CSB_V22_GL_MAX_ACTORS];
+    float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, bloom_program, display_program;
@@ -1456,12 +1458,16 @@ static int draw_internal(
                                    sizeof(actor->metallic_bands));
             signature = hash_bytes(signature, &actor->emissive_bands,
                                    sizeof(actor->emissive_bands));
-            signature = hash_bytes(signature, &actor->emissive_strength,
-                                   sizeof(actor->emissive_strength));
+            /* A live torch can vary its brightness between frames. Keep
+             * temporal history for that continuous change. Switching the
+             * light on or off still invalidates history. */
+            int torch_active = actor->torch_light_intensity > 0.0f;
+            signature = hash_bytes(signature, &torch_active, sizeof(torch_active));
+            if (!torch_active)
+                signature = hash_bytes(signature, &actor->emissive_strength,
+                                       sizeof(actor->emissive_strength));
             signature = hash_bytes(signature, actor->torch_light_position,
                                    sizeof(actor->torch_light_position));
-            signature = hash_bytes(signature, &actor->torch_light_intensity,
-                                   sizeof(actor->torch_light_intensity));
             signature = hash_bytes(signature, &actor->texture_id, sizeof(actor->texture_id));
             if (!actor->texture_id) {
                 size_t bytes = (size_t)actor->width * actor->height * 4u;
@@ -1483,6 +1489,21 @@ static int draw_internal(
                     state->history_valid = 0;
                     state->jitter_index = 0;
                     break;
+                }
+                /* Large lighting changes need a fresh resolve. Smooth
+                 * flicker can retain history without restarting jitter. */
+                if (actors[actor_index].torch_light_intensity > 0.0f) {
+                    float light = actors[actor_index].torch_light_intensity;
+                    float old = state->previous_torch_intensity[prior];
+                    float emission = actors[actor_index].emissive_strength;
+                    float old_emission = state->previous_torch_emission[prior];
+                    if (light > old*1.3f || old > light*1.3f ||
+                        emission > old_emission*1.3f ||
+                        old_emission > emission*1.3f) {
+                        state->history_valid = 0;
+                        state->jitter_index = 0;
+                        break;
+                    }
                 }
                 dx = state->previous_actor_x[prior] -
                     csb_v22_actor_packet_vertices(actors[actor_index].packet)[0];
@@ -1877,6 +1898,10 @@ static int draw_internal(
                 csb_v22_actor_packet_vertices(actors[actor_index].packet)[2];
             state->previous_actor_key[actor_index] =
                 actors[actor_index].actor_key;
+            state->previous_torch_intensity[actor_index] =
+                actors[actor_index].torch_light_intensity;
+            state->previous_torch_emission[actor_index] =
+                actors[actor_index].emissive_strength;
         }
         state->history_index = temporal_index;
         state->history_valid = 1;

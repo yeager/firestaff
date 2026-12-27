@@ -706,6 +706,21 @@ int main(void)
     assert(jeweled_crown_bands == 7u);
     assert(!csb_v22_jeweled_crown_textures(palette, color, detail, 1));
     assert(csb_v22_jeweled_crown_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    {
+        float prior = csb_v22_torch_flicker(0, 0x1400u);
+        int variations = 0, independent = 0;
+        for (uint32_t tick = 1; tick < 1000; ++tick) {
+            float value = csb_v22_torch_flicker(tick, 0x1400u);
+            assert(value >= 0.86f && value <= 1.12f);
+            assert(fabsf(value-prior) < 0.13f);
+            assert(value == csb_v22_torch_flicker(tick, 0x1400u));
+            variations += fabsf(value-prior) > 0.001f;
+            independent += value != csb_v22_torch_flicker(tick, 0x1401u);
+            prior = value;
+        }
+        assert(variations > 100 && independent > 900);
+        assert(isfinite(csb_v22_torch_flicker(UINT32_MAX, UINT16_MAX)));
+    }
     assert(!csb_v22_torch_build(front, 1, &n));
     assert(csb_v22_torch_build(front, capacity, &n) && n > 0);
     int unlit_count = n;
@@ -714,6 +729,19 @@ int main(void)
     unsigned torch_bands = 0;
     for (int i = 0; i < n; ++i) torch_bands |= 1u << (unsigned)(front[i*8+3]*4);
     assert(torch_bands == 7u);
+    memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+    assert(csb_v22_torch_animate(mirror, n, 37, 0x1400u));
+    int flame_vertices_changed = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *a = front+i*8, *b = mirror+i*8;
+        if (a[3] < 0.5f) assert(memcmp(a, b, 8u*sizeof(float)) == 0);
+        else {
+            flame_vertices_changed += memcmp(a, b, 3u*sizeof(float)) != 0;
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    assert(flame_vertices_changed > 0);
+    assert(!csb_v22_torch_animate(front, unlit_count, 0, 0));
     float flame_center[3];
     csb_v22_torch_flame_center(flame_center);
     assert(flame_center[0] > 22.0f*0.9f/82.0f &&
