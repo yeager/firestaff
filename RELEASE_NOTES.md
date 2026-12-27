@@ -27,6 +27,10 @@
 
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
 
+- Show the Modern DM1 Couatl in six map 4 views previously blocked
+  by distant teleporters. Restore its coiled body, blue wings, gold
+  belly and open-jaw strike, and correct its profile direction.
+
 - Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
   forked feet and extending sting. Correct its profile direction.
 

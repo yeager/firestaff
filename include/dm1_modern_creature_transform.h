@@ -87,6 +87,9 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);
+    /* G623/G625 are 64x96, G624 is 112x93 and G626 is 64x90.
+     * Keep the same body scale as the wings beat and jaws open. */
+    if (type == 13) return height / 1.8f;
     /* ReDMCSB DUNVIEW.C G0219:1641. The Vexirk occupies 30 columns
      * in G627/G629, 29 in the 32-wide G628, and 60 including the sparks
      * in G630. Preserve the robe scale across all four frames. */
@@ -197,6 +200,36 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* The amber edge survives between the red peaks of G618. */
             float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
             mat.emissive[1] += 0.31f*strike*heat*(1.0f-heat);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 13 &&
+        !p->sourceItemMesh) {
+        /* G623-G626 show alternating dark scales over gold belly plates.
+         * The first Bob tube has 65 rings. The fork, eyes and teeth
+         * precede the head. G624's flight feathers are cobalt underneath. */
+        enum { COIL = 65*16, FORK = COIL+42+45, TEETH = FORK+84+48+48+32 };
+        if (index < COIL) {
+            unsigned ring = index/16u;
+            if (point->ny < -0.28f) {
+                mat = materials[3];
+                if (ring&1u) mat.baseColor[1] *= 0.39f;
+                mat.emissive[0] = 0.059f;
+                mat.emissive[1] = (ring&1u) ? 0.019f : 0.043f;
+            } else {
+                float gain = (ring+((index&15u)>>1))%5u < 2u ? 0.17f : 1.0f;
+                mat.baseColor[1] *= gain;
+                mat.roughness += 0.19f*(1.0f-gain);
+            }
+        } else if (index < FORK) {
+            mat.baseColor[0] = 0.95f;
+        } else if (index < TEETH) {
+            mat.baseColor[1] = 0.95f;
+            mat.baseColor[2] = 0.86f;
+            mat.roughness = 0.23f;
+        } else if (point->material == 1) {
+            float underside = fminf(1.0f, fmaxf(0.0f, 0.5f-point->ny));
+            mat.baseColor[1] *= 1.0f - 0.95f*underside;
+            mat.baseColor[2] += 0.14f*underside;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 14 &&

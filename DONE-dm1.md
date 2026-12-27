@@ -35,6 +35,17 @@ scene at 896×544, forcing the previous camera to face the opposite way
 changed 1,020,177 color channels by more than one level with blur enabled
 before the fix and zero afterward. Normal game camera cuts reset history.
 
+## Modern Couatl in map 4 corridors
+
+On original PC34 map 4, both CPU and OpenGL bound group 0x102d in
+six views. G623 and its two smaller views retained 2,634, 1,132 and
+507 source pixels. The G625 views retained 2,923, 1,271 and 563.
+Removing a distant teleporter changed no indexed pixels or ownership.
+A controlled near field still blocked mesh admission. The G624 mirror
+flags were checked against 0x102a. Controlled renders exercised the
+G626 bite. The other 26 creatures kept byte-identical vertex and
+index data across nine poses.
+
 ## Modern Oitu shell, forked feet and strike
 
 On original PC34 map 11, G653 at (22,11) south and G655 at (24,19)

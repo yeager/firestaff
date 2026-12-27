@@ -60,13 +60,15 @@ const char *dm1_modern_creature_name(int t){return t>=0&&t<27?names[t]:0;}
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C F0115:5314-5379 and STARTUP2.C F0460:907-926.
-  * G636 Trolin, G654 Oitu and G658 Demon look right before mirroring. Their
+  * G624 Couatl, G636 Trolin, G654 Oitu and G658 Demon look right. Their
   * derived views retain that orientation. Require the source bitmap and
   * the F0115 mirror flag before mapping a profile to screen space. */
+ static const int couatl[3]={624,841,840};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
  const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
+  case 13:profile=couatl;break;
   case 16:profile=trolin;break;
   case 21:profile=oitu;break;
   case 22:profile=demon;break;
@@ -87,7 +89,7 @@ static const unsigned char colors[27][6]={
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
  {111,65,21,32,158,51},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
- {221,219,207,149,140,115},{46,111,58,68,147,178},{141,65,21,139,92,32},
+ {221,219,207,149,140,115},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{54,54,57,121,118,114},
@@ -122,6 +124,14 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(m==3&&t==12){
   /* The Skeleton has empty orbits. Reserve this slot for G619 oak. */
   out->baseColor[0]=linear(137);out->baseColor[1]=linear(58);out->baseColor[2]=linear(20);
+  memset(out->emissive,0,sizeof(out->emissive));
+ }
+ if(m==2&&t==13){
+  out->baseColor[0]=0.005f;out->baseColor[1]=0.008f;out->baseColor[2]=0.004f;
+ }
+ if(m==3&&t==13){
+  /* G623 and G626 have gold belly plates below the green scales. */
+  out->baseColor[0]=1.0f;out->baseColor[1]=0.71f;out->baseColor[2]=0.018f;
   memset(out->emissive,0,sizeof(out->emissive));
  }
  if(m==2&&t==14){
@@ -189,6 +199,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==6)out->roughness=m==0?0.86f:m==3?0.67f:0.64f;
  if(t==12&&m==3)out->roughness=0.75f;
+ if(t==13)out->roughness=m==0?0.34f:m==1?0.27f:m==2?0.24f:0.47f;
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
  if(t==16)out->roughness=m==0?0.48f:m==1?0.81f:0.23f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;

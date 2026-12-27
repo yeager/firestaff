@@ -305,6 +305,18 @@ static int progressive_source_scope(const M11_GameViewState *view,
         if(forward<=0 || forward>5 || abs(side)>forward+1)continue;
         unsigned square=tiles->squareData[x*map->height+y];
         unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+        /* ReDMCSB DUNVIEW.C F0128:8466-8542 dispatches D4L..R,
+         * D3L2..R2, D2L2..R2 and the near rows. Remote teleporters
+         * cannot write a field in this plan. Keep D4C and its neighbors
+         * guarded even if they have no F0115 object row. */
+        if(floorSensor && element==DUNGEON_ELEMENT_TELEPORTER &&
+           (forward>4 || (forward>=2 && abs(side)>2)) &&
+           M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+            M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+            M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+            if(schedule.valid && schedule.planReady && schedule.sourcePlanDispatched &&
+               schedule.planDrivenContentLoop)continue;
+        }
         if(element!=DUNGEON_ELEMENT_WALL &&
            element!=DUNGEON_ELEMENT_CORRIDOR &&
            element!=DUNGEON_ELEMENT_DOOR) return 0;
@@ -483,6 +495,15 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             float bottom = (primitive.y - 0.5f * primitive.height) * (1.0f - (oitu ? 0.76f : 0.25f) * scale);
             primitive.height = top - bottom;
             primitive.previousY = primitive.y = 0.5f * (top + bottom);
+        }
+        /* ReDMCSB DUNVIEW.C G0219:1640. The lower nine G623 rows
+         * contain only the black floor shadow. Fit the hovering coil
+         * above them and let Modern cast its own shadow. */
+        if (draw.creatureType == 13 && (draw.graphicsId == 623 ||
+            draw.graphicsId == 839 || draw.graphicsId == 838)) {
+            float shadow = primitive.height * (9.0f / 96.0f);
+            primitive.height -= shadow;
+            primitive.previousY = primitive.y += 0.5f * shadow;
         }
         if (draw.creatureType == 20)
             dm1_modern_fit_water_elemental(&primitive, (float)forward);

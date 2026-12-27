@@ -12,14 +12,14 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G636, G654 and G658 look right before mirroring. Each derived depth
+ /* G624, G636, G654 and G658 look right before mirroring. Each derived depth
   * must identify the same profile and agree with the source mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=13&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   static const struct {int type,ids[3];} profiles[]={
-   {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
+   {13,{624,841,840}},{16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
    int type=profiles[i].type;
@@ -37,6 +37,7 @@ int main(void){
    }
   }
  }
+ CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
  CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
  CHECK(dm1_modern_creature_draw_facing(21,3,1,0,656,0)==3);
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
@@ -381,6 +382,22 @@ int main(void){
     }
    }
    CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
+  }else if(t==13){
+   /* Check the material boundaries for the coil and face. G626
+    * raises the upper fangs and sweeps both wings down. */
+   CHECK(!asset&&a.vertexCount==2674&&a.indexCount==15588);
+   unsigned wings[2]={0},raised=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<1040)CHECK(p->material==0);
+    else if(i<1127)CHECK(p->material==2);
+    else if(i<1339){
+     CHECK(p->material==3);
+     if(i>=1211&&q->y>p->y+0.22f)raised++;
+    }
+    if(p->material==1&&fabsf(p->x)>0.32f&&p->y>q->y+0.28f)wings[p->x>0]++;
+   }
+   CHECK(wings[0]>=45&&wings[1]>=45&&raised>=40);
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */

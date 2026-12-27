@@ -1652,6 +1652,91 @@ int main(void)
         }
 #endif
     }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
+        dm1_modern_backend_register_present(present_gpu,&adapter);
+    }
+#endif
+    /* Map 4 has remote teleporters on both sides of 0x102d. F0128
+     * cannot draw those fields at D3L4/R4 and beyond. Check the
+     * corresponding front and rear views at all three distances. */
+    view.world.party.mapIndex=view.world.newPartyMapIndex=4;
+    for(int rear=0;rear<2;rear++)for(int depth=0;depth<3;depth++){
+        static const int ids[2][3]={{623,839,838},{625,843,842}};
+        static const unsigned counts[2][3]={{2634,1132,507},{2923,1271,563}};
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        unsigned covered=0,green=0,blue=0;
+        uint64_t mask=0;
+        view.world.party.mapX=28;view.world.party.mapY=rear?17+depth:15-depth;
+        view.world.party.direction=rear?0:2;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!draw.valid || draw.creatureType!=13 || draw.groupThing!=0x102d ||
+           draw.graphicsId!=ids[rear][depth] || draw.depthIndex!=depth ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=33;y<169;y++)for(int x=0;x<224;x++){
+            const uint8_t *c=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+            if(writers[(y-33)*224+x]==1)covered++;
+            if(x<55 || x>=169 || y<48)continue;
+            if(c[1]>c[0]+15 && c[1]>c[2]+15)green++;
+            if(c[2]>c[0]+20 && c[2]>c[1]+15)blue++;
+        }
+        printf("PC34 G%d Couatl green=%u blue=%u source=%u\n",draw.graphicsId,green,blue,covered);
+        if(covered!=counts[rear][depth] || green*7u<covered || blue*32u<covered)goto done;
+        if(!depth && !rear){
+            /* Removing the remote D3R4 field leaves all indexed pixels
+             * and ownership unchanged. A near field still blocks binding. */
+            unsigned stride=view.world.dungeon->maps[4].height;
+            unsigned char *tiles=view.world.dungeon->tiles[4].squareData;
+            unsigned farCell=24*stride+18,nearCell=27*stride+16;
+            unsigned char saved=tiles[farCell],savedNear=tiles[nearCell];
+            static uint8_t plain[320*200],after[224*136];
+            if((saved>>5)!=DUNGEON_ELEMENT_TELEPORTER ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))goto done;
+            tiles[farCell]=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_CORRIDOR<<5));
+            M11_GameView_Draw(&view,plain,320,200);
+            tiles[farCell]=saved;
+            if(memcmp(indexed,plain,sizeof(plain)) ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,after,sizeof(after)) ||
+               memcmp(owner,after,sizeof(owner)))goto done;
+            tiles[nearCell]=(unsigned char)((savedNear&31u)|(DUNGEON_ELEMENT_TELEPORTER<<5));
+            M11_GameView_Draw(&view,plain,320,200);
+            int ok=M11_Dm1ModernProgressiveComposeWithCreatures(&view,plain,rgba,sizeof(rgba),&mask);
+            tiles[nearCell]=savedNear;
+            if(!ok || mask)goto done;
+        }
+    }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    dm1_modern_backend_register_materials(NULL,NULL);
+    dm1_modern_backend_register_present(NULL,NULL);
+    dm1_modern_gl_adapter_destroy(&adapter);
+#endif
+    /* Both G624 mirror flags occur on the northbound 0x102a.
+     * These receipts do not assert that a mesh replaced the profile. */
+    for(int mirror=0;mirror<2;mirror++){
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        unsigned directions=0xff;
+        int dir=mirror?3:1;
+        view.world.party.mapX=mirror?8:6;view.world.party.mapY=23;
+        view.world.party.direction=dir;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.creatureType!=13 || draw.graphicsId!=624 ||
+           draw.groupThing!=0x102a || draw.depthIndex || draw.mirrored!=mirror ||
+           !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
+              view.world.creatureAICount,view.world.partyMapIndex,4,THING_GET_INDEX(draw.groupThing),
+              &directions) || directions ||
+           dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=2)goto done;
+    }
     /* Weapons remain source pixels even if their source identity is valid. */
     view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
     view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;

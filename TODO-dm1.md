@@ -14,6 +14,10 @@ source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
+Verify the Couatl’s G626 bite during live combat and find an eligible
+G624 profile. The observed map 4 profiles still use the original
+presentation. Compare its wing angles and head size with G623.
+
 Check the Oitu’s G656 strike during live combat and find an eligible
 G654 profile on map 11. The sampled profiles use the original sprite
 fallback. Both mirror flags were verified from PC34 draw receipts.

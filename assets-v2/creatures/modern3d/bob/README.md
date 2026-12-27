@@ -65,6 +65,24 @@ non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
 can disappear at distance. The four graphics guide the pose and colors.
 The joint angles and intermediate gait are inferred.
 
+## Couatl G623–G626
+
+[13-couatl.pipe](13-couatl.pipe) reposes the existing DM1 Bob model
+using the four original PC34 frames. The S-shaped coil has 65 rings
+of 16 points, followed by the tongue and its fork, both eyes and three
+pairs of teeth. Keep these parts in order for the shared CPU and GL
+materials. The underside of the coil has alternating gold plates.
+Five flight feathers follow each leading spar into the downward
+stroke as the jaws separate. The fin on the returning tail stays
+below the neck. The wing motion and reach are inferred.
+
+G623 has nine rows of shadow below the green scales. The progressive
+renderer fits the floating coil above those rows. The unmirrored G624
+profile looks right. Its two derived images are G841 and G840.
+The 2,674-vertex, 5,196-triangle mesh has 38 closed components in
+Bob at rest, strike and both gait extremes. The wing angles and face
+proportions differ from the original, particularly in the front view.
+
 ## Vexirk G627–G630
 
 [14-vexirk.pipe](14-vexirk.pipe) revises the existing DM1 Bob study.

@@ -108,6 +108,10 @@ static unsigned render(int type, unsigned facing, float attack)
         p.width = 0.66f;
         p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
     }
+    if (type == 13) {
+        p.width = 0.55f * ((facing & 1u) ? 64.0f : 112.0f) / 64.0f;
+        p.height = 0.55f * ((facing & 1u) ? (attack ? 90.0f : 96.0f) : 93.0f) / 64.0f;
+    }
     if (type == 14) {
         p.width = (facing & 1u) ? 0.8f : 0.4f;
         p.height = 0.8f * (attack ? 56.0f : 49.0f) / 64.0f;
@@ -359,12 +363,12 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
-     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G627-G630 robes, G631-G634 hide, G635-G638 club,
+     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G623-G626 wings, G627-G630 robes, G631-G634 hide, G635-G638 club,
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G653-G656 claws, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
     Dm1ModernSpecularEnvironment specular = {0};
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 15, 16, 17, 18, 20, 21, 22, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -406,6 +410,18 @@ int main(void)
                 fprintf(stderr, "Skeleton profile missed the vertical normal probe\n");
                 return 1;
             }
+        }
+        /* G626 opens the jaw and exposes the broad red tongue. */
+        if (type == 13 && (view == 0 || view == 3)) {
+            unsigned red = red_pixels(hdr, material);
+            if (view == 0 ? red > 140 : red < 180) {
+                fprintf(stderr, "Couatl view %u red pixels %u\n", view, red);
+                return 1;
+            }
+#ifdef DM1_CREATURE_RENDER_GL
+            red = red_pixels(gpuHdr, gpuMaterial);
+            if (view == 0 ? red > 140 : red < 180) return 1;
+#endif
         }
         if (type == 21 && (view == 0 || view == 3)) {
             /* The extended needle is the only low central silhouette.
@@ -490,9 +506,11 @@ int main(void)
         return 1;
     }
     scene.creatureMeshDetailStrength = 0.0f;
-    /* Check G636, G654 and G658 profile orientations under the east-facing camera. */
+    /* Check G624, G636, G654 and G658 profile orientations under the east-facing camera. */
     for (int mirror = 0; mirror <= 1; mirror++) {
-        int dir = dm1_modern_creature_draw_facing(16, mirror ? 2 : 0, 1, 0, 636, mirror);
+        int dir = dm1_modern_creature_draw_facing(13, mirror ? 2 : 0, 1, 0, 624, mirror);
+        if (dir != (mirror ? 0 : 2) || !render(13, (unsigned)dir, 0)) return 1;
+        dir = dm1_modern_creature_draw_facing(16, mirror ? 2 : 0, 1, 0, 636, mirror);
         if (dir < 0 || !render(16, (unsigned)dir, 0) ||
             !trolin_club(hdr, material, !mirror)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
