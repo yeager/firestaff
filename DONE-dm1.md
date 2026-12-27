@@ -15,6 +15,13 @@ samples the lower legs below the knee plates. The previous renderer had
 zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
 deltas across the two stride extremes.
 
+## Modern Giggler arm colors
+
+Map 9 group 0x104e kept identical PC34 ownership masks from (7,7)
+in four controlled directions on CPU and OpenGL. The render fixture
+checks both blue and cyan in the front, profile, rear and strike poses.
+The previous front view failed that check with zero deep blue samples.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

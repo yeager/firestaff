@@ -364,6 +364,21 @@ static int ruster_legs(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G590–592 retain both blue and cyan on the arms as they turn. */
+static int giggler_arms(const float *pixels, const uint16_t *ids)
+{
+    unsigned blue=0,cyan=0;
+    for (int i=0;i<N;i++) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6 || c[2]<0.025f || c[2]<3.0f*c[0]) continue;
+        if (c[2]>5.0f*c[1]) blue++;
+        if (c[1]>0.75f*c[2] && c[1]<1.5f*c[2]) cyan++;
+    }
+    if (blue>=40 && cyan>=40) return 1;
+    fprintf(stderr,"Giggler arms blue=%u cyan=%u\n",blue,cyan);
+    return 0;
+}
+
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 {
     unsigned count = 0;
@@ -565,6 +580,12 @@ int main(void)
             scene.creatureMeshDetailStrength = 0.8f;
         }
         if (!render(type, facing[view], view == 3)) return 1;
+        if (type == 2) {
+            if (!giggler_arms(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!giggler_arms(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
         if (type == 5 && view == 1) {
             if (!ruster_legs(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL

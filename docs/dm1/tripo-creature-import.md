@@ -119,6 +119,12 @@ cross unrelated atlas islands after simplification. Both renderers retain
 the baked corner colors alone on those faces. The roughness, metallic and
 limb color samples remain independent of this multiplier.
 
+On map 9, G590 uses 171 cyan samples (4) and 150 blue samples (14).
+G591 and G592 retain both tones. Modern shades the blue skin beyond
+Bob’s shoulder guides using the angle between the camera ray and the
+posed surface normal. The smooth boundary between the two colors is an
+interpretation of the original pixels.
+
 The earlier four-view and single-view Giggler studies are not registered.
 The earlier four-view conversion option is retained for reproducing that
 study against its original reduced GLB.

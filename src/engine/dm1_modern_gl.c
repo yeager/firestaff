@@ -1946,6 +1946,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
     triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
     float color[3];
     dm1_creature_surface_color(p,asset->rest->vertices+index,surface,color);
+    if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==2)
+     dm1_giggler_arm(asset->rest->vertices+index,camera,triangle[k].x,triangle[k].y,
+                     triangle[k].z,normal,color);
     if(p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==5)
      dm1_ruster_rim(index,camera,triangle[k].x,triangle[k].y,triangle[k].z,normal,color);
     triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];

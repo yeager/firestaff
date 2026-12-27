@@ -544,6 +544,32 @@ static inline void dm1_creature_surface_color(
     }
 }
 
+static inline float dm1_creature_view_cosine2(const Dm1ModernCamera *camera,
+    float x, float y, float z, const float normal[3])
+{
+    x-=camera->x;
+    z-=camera->z;
+    float dot=x*normal[0]+y*normal[1]+z*normal[2];
+    return dot*dot/fmaxf(0.0001f,x*x+y*y+z*z);
+}
+
+/* PC34 G590–592 paint cyan (4) along the arms with deep blue (14)
+ * at the edges. Restrict the shading to blue atlas samples beyond
+ * Bob's shoulder guides. Use the original texture for skin detail. */
+static inline void dm1_giggler_arm(const DM1ModernCreatureVertex *rest,
+    const Dm1ModernCamera *camera,float x,float y,float z,
+    const float normal[3],float color[3])
+{
+    if (fabsf(rest->x)<0.32f || rest->y<0.7f ||
+        color[2]<=1.45f*color[1] || color[2]<=1.7f*color[0]) return;
+    float cosine2=dm1_creature_view_cosine2(camera,x,y,z,normal);
+    float cyan=fminf(1.0f,fmaxf(0.0f,(cosine2-0.18f)*2.1f));
+    cyan*=cyan*(3.0f-2.0f*cyan);
+    color[0]*=0.32f;
+    color[1]=fminf(1.0f,color[1]*(0.09f+2.55f*cyan));
+    color[2]=fminf(1.0f,color[2]*(1.55f-0.38f*cyan));
+}
+
 /* On map 8, G600–602 outline the rust limbs and tail in cyan
  * (9 maps to 4). Bob's knee plates and spurs share the shell atlas.
  * Give them rust centers and roll the cyan onto grazing surfaces. */
@@ -555,10 +581,7 @@ static inline void dm1_ruster_rim(unsigned index, const Dm1ModernCamera *camera,
     int plate=index>=PLATES && index<GLINTS;
     if (!((index>=LEGS && index<CLAWS) || (index>=TAIL && index<FORK) ||
           (index>=KNEES && index<GLINTS))) return;
-    x-=camera->x;
-    z-=camera->z;
-    float dot=x*normal[0]+y*normal[1]+z*normal[2];
-    float cosine2=dot*dot/fmaxf(0.0001f,x*x+y*y+z*z);
+    float cosine2=dm1_creature_view_cosine2(camera,x,y,z,normal);
     float rim=fmaxf(0.0f,1.0f-3.5f*cosine2);
     rim*=rim;
     if (plate) {

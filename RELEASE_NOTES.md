@@ -5,6 +5,8 @@
 
 - Restore the cyan edges of the Ruster’s legs and tail in Modern DM1.
 
+- Bring out the Giggler’s cyan highlights and deep blue arms in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
