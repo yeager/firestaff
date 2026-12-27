@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {orderMesh} from '../tools/csb_models/meshoptimizer_order.mjs';
 
 const source = readFileSync(new URL('../src/csb/csb_v22_tripo_golem.inc', import.meta.url), 'utf8');
@@ -23,3 +25,18 @@ assert.ok(result.acmr[1] < result.acmr[0]);
 await assert.rejects(orderMesh(points, [[0, 1, points.length]]));
 console.log('CSB Tripo Golem meshoptimizer', points.length, 'vertices', faces.length,
     'triangles, FIFO ACMR', result.acmr.map(v => v.toFixed(3)).join(' -> '));
+
+// Exercise the JSON subprocess interface used by the Blender importer.
+const cli = new URL('../tools/csb_models/meshoptimizer_order.mjs', import.meta.url);
+const sample = {points: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]],
+    faces: [[0, 1, 2], [0, 2, 3]]};
+const run = spawnSync(process.execPath, [fileURLToPath(cli)], {
+    input: JSON.stringify(sample), encoding: 'utf8'});
+assert.equal(run.status, 0, run.stderr);
+const output = JSON.parse(run.stdout);
+const trianglesByPosition = mesh => mesh.faces.map(
+    face => face.map(i => JSON.stringify(mesh.points[i])).join('|')).sort();
+assert.deepEqual(trianglesByPosition(output), trianglesByPosition(sample));
+const invalid = spawnSync(process.execPath, [fileURLToPath(cli)], {
+    input: JSON.stringify({...sample, faces: [[0, 1, 9]]}), encoding: 'utf8'});
+assert.notEqual(invalid.status, 0);
