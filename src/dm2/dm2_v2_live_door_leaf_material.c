@@ -34,6 +34,15 @@ DM2_V2_DoorMaterialSnapshot *dm2_v2_door_leaf_material_from_command(
         command->mirror_flip != 0u ||
         !command->material_receipt_hash || !command->selection_hash ||
         !command->geometry_hash) return NULL;
+    if (door->opening_dir == 0u && door->state < 4u) {
+        if ((command->width & 1u) || command->width < 2u ||
+            command->source_width != command->width / 2u ||
+            (command->source_x != 0u &&
+             command->source_x != command->width / 2u)) return NULL;
+    } else if (command->source_x != 0u ||
+               command->source_width != command->width) return NULL;
+    if (command->source_y != 0u ||
+        command->source_height != command->height) return NULL;
     snapshot = dm2_v2_door_material_snapshot_create(command, rgb8);
     if (!snapshot) return NULL;
     /* A split command samples only half of this decoded image. The world
@@ -53,6 +62,7 @@ DM2_V2_DoorMaterialSnapshot *dm2_v2_live_door_leaf_material_capture(
     DM2_V1_GdatEntryQueryReceipt image;
     DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
     unsigned matched = 0u;
+    unsigned halves = 0u;
     int square = door_view_square(door);
     if (!loader || !door || !frame || !rgb8 || square < 0 ||
         !frame->valid || !frame->frame_generation ||
@@ -73,6 +83,14 @@ DM2_V2_DoorMaterialSnapshot *dm2_v2_live_door_leaf_material_capture(
         command = &copy->command;
         if (command->kind == DM2_V1_GDAT_DOOR_PANEL &&
             command->view_square == square) {
+            if (door->opening_dir == 0u && door->state < 4u) {
+                unsigned half = command->source_x == 0u ? 1u : 2u;
+                if (halves & half) {
+                    dm2_v1_runtime_free_door_panel_copy(copy);
+                    goto fail;
+                }
+                halves |= half;
+            }
             if (!snapshot) {
                 snapshot = dm2_v2_door_leaf_material_from_command(
                     door, command, rgb8);
@@ -98,7 +116,8 @@ DM2_V2_DoorMaterialSnapshot *dm2_v2_live_door_leaf_material_capture(
         }
         dm2_v1_runtime_free_door_panel_copy(copy);
     }
-    if (matched != ((door->opening_dir == 0u && door->state < 4u) ? 2u : 1u))
+    if (matched != ((door->opening_dir == 0u && door->state < 4u) ? 2u : 1u) ||
+        (door->opening_dir == 0u && door->state < 4u && halves != 3u))
         goto fail;
     return snapshot;
 fail:

@@ -108,8 +108,20 @@ int main(void)
     commands[1].decoded_hash ^= 1u;
     if (dm2_v2_live_door_leaf_material_capture(&loader, &door, &frame, rgb)) return 1;
     commands[1].decoded_hash ^= 1u;
+    commands[1].source_x = commands[0].source_x;
+    if (dm2_v2_live_door_leaf_material_capture(&loader, &door, &frame, rgb)) return 1;
+    commands[1].source_x = 0u;
+    commands[1].source_width = 1u;
+    if (dm2_v2_live_door_leaf_material_capture(&loader, &door, &frame, rgb)) return 1;
+    commands[1].source_width = 2u;
     frame.door_material_plan_command_count = 1;
     if (dm2_v2_live_door_leaf_material_capture(&loader, &door, &frame, rgb)) return 1;
+    door.opening_dir = commands[0].door_opening_dir = 1u;
+    commands[0].source_x = 0u;
+    commands[0].source_width = commands[0].width;
+    snapshot = dm2_v2_live_door_leaf_material_capture(&loader, &door, &frame, rgb);
+    if (!snapshot) return 1;
+    dm2_v2_door_material_snapshot_free(snapshot);
     puts("PASS: live door leaf source binding");
     return 0;
 }
