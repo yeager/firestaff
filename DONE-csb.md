@@ -12964,3 +12964,16 @@ magic-destructible, closed-door and defense checks. The explosion attack
 roll is independent of the projectile impact. The focused runtime suite
 passed 4,180 checks and the controlled original CDATA/CJDATA door tests
 passed. A naturally reached magic-door encounter remains unverified.
+
+## CSB Modern structural contact shading
+
+Solid unit-wall edges now supply a compact per-frame contact grid for
+indirect lighting on the floor and ceiling. Masked doors, partial panels,
+actors, stair treads and the reflected pass are excluded. The 0.16-unit
+radius and attenuation are Modern lighting approximations.
+
+The F31E/J GPU tests each checked 48 source views and 40,176 samples
+against independent wall-segment distances. Controlled masked and partial
+walls were excluded. Production GL tests passed for both editions, including
+a controlled wall-uniform smoke check. Natural-scene visual review and
+sustained performance measurements remain open.

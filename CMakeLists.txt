@@ -9766,6 +9766,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_scroll.c
             src/csb_gpu/csb_v22_gl_waterskin.c
             src/csb/csb_v22_wall_ubo.c
+            src/csb/csb_v22_wall_contact.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_viewport.c
             src/csb_gpu/csb_v22_gl_session.c
@@ -9780,6 +9781,29 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_wall_contact_gl_original
+                tests/test_csb_v22_wall_contact_gl_original.c
+                src/csb/csb_v22_wall_contact.c src/csb/csb_v22_door_source.c
+                src/csb/csb_v22_scene_snapshot.c src/csb/csb_v22_scene_mesh.c
+                src/csb/csb_v22_scene_cell.c src/csb/csb_v22_draw_packet.c
+                src/csb/csb_v22_fmtowns_atlas.c src/csb/csb_v22_fmtowns_material.c
+                src/csb/csb_v22_material.c)
+            target_include_directories(test_csb_v22_wall_contact_gl_original PRIVATE include)
+            target_link_libraries(test_csb_v22_wall_contact_gl_original PRIVATE
+                firestaff_m10 SDL3::SDL3 OpenGL::GL m)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_contact_data_dir CDATA)
+                else()
+                    set(_contact_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_wall_contact_gl_original_${_edition}
+                    COMMAND test_csb_v22_wall_contact_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_contact_data_dir}/DUNGEON.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_contact_data_dir}/GRAPHICS.DAT")
+                set_tests_properties(csb_v22_wall_contact_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
             add_executable(test_csb_v22_horizontal_tint_gl_original
                 tests/test_csb_v22_horizontal_tint_gl_original.c
                 src/csb/csb_v1_fmtowns_graphics_dat.c)

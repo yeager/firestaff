@@ -10,6 +10,7 @@
 #include "csb_v22_brdf_lut.h"
 #include "csb_v22_render_extent.h"
 #include "csb_v22_wall_ubo.h"
+#include "csb_v22_wall_contact.h"
 
 #include <math.h>
 
@@ -277,6 +278,7 @@ static const char scene_fragment_source[] =
     "return (albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl;}\n"
 #include "csb_v22_normal_filter_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
+#include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
@@ -321,6 +323,12 @@ static const char scene_fragment_source[] =
     "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
     "vec3 n0=normalize(world_normal);\n"
+    /* Restrict structural contact to source horizontal planes. Do not
+     * darken direct light, actors, stair treads or the mirrored pass. */
+    "if(source_mask!=0&&planar_pass==0&&abs(n0.y)>0.95&&"
+    "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
+    "ao*=wall_contact_ao(world_pos.xz);"
+
     "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
     "vec2 dudx=dFdx(uv),dudy=dFdy(uv);\n"
     "float det=dudx.x*dudy.y-dudx.y*dudy.x;\n"
@@ -1797,6 +1805,7 @@ static int draw_internal(
     float wall_masks[CSB_V22_WIDE_MAX_WALLS * 4];
     CSB_V22_DrawWall selected_walls[CSB_V22_WIDE_MAX_WALLS];
     CSB_V22_WallUBO wall_block;
+    uint32_t contact_tiles[CSB_V22_CONTACT_WORDS];
     int contact_count = 0;
     int shadow_count = 0;
     int torch_light_count = 0;
@@ -1963,6 +1972,8 @@ static int draw_internal(
         }
     }
     if (!csb_v22_wall_ubo_pack(selected_walls, wall_count, &wall_block)) return 0;
+    if (!csb_v22_wall_contact_build(packet->walls, packet->wall_count,
+                                     contact_tiles)) return 0;
     /* Source GROUP member identity is stable across a view-cell change:
      * ReDMCSB DEFS.H:396-405 keeps type/index when cell bits change.
      * Hash keyed draws in identity order so raster order can change
@@ -2247,6 +2258,9 @@ static int draw_internal(
                      torch_light_count, torch_lights);
     glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
                 wall_count);
+    glUniform4uiv(glGetUniformLocation(state->scene_program, "contact_tiles"),
+                  6, contact_tiles);
+
     {
         /* Source-framed draws retain their original selection and order.
          * Upload the same walls using the bounded packed std140 layout. */
