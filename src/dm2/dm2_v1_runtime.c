@@ -14275,6 +14275,38 @@ resurrection_phase1_rollback:
         if (receipt) receipt->handler_rejected_count++;
         return 1;
     }
+    /* c_hero.cpp:873-914 R_36EFE temporarily removes the hero from
+     * position queries, then chooses a free formation position if its old
+     * position is occupied or unassigned. */
+    {
+        int16_t old_hp = hero->curHP;
+        int occupied = 0;
+        int position = hero->partypos;
+        int direction = rt->source_party.absdir & 3;
+        hero->curHP = 0;
+        if (position >= 0) {
+            for (int i = 0; i < rt->source_party.heros_in_party; ++i)
+                if (rt->source_party.hero[i].curHP != 0 &&
+                    rt->source_party.hero[i].partypos == position)
+                    occupied = 1;
+        }
+        if (position < 0 || occupied) {
+            for (int offset = 0; offset < 4; ++offset) {
+                int candidate_pos = (direction + offset) & 3;
+                int taken = 0;
+                for (int i = 0; i < rt->source_party.heros_in_party; ++i)
+                    if (rt->source_party.hero[i].curHP != 0 &&
+                        rt->source_party.hero[i].partypos == candidate_pos)
+                        taken = 1;
+                if (!taken) {
+                    hero->partypos = (int8_t)candidate_pos;
+                    break;
+                }
+            }
+        }
+        hero->absdir = (int8_t)direction;
+        hero->curHP = old_hp;
+    }
     new_max = (int16_t)(hero->maxHP - hero->maxHP / 64 - 1);
     if (new_max < 25) new_max = 25;
     hero->weight = 0;

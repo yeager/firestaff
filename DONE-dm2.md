@@ -4872,3 +4872,14 @@ while handling a resurrection timer. The DOS save fixture seeds a defeated
 second hero and checks phase-zero HP and the unchanged party pose. Restoring
 the previous handler fails the fixture. Natural altar interaction and
 off-map phase-one and phase-two record effects remain unverified.
+
+## Revival formation placement
+
+SKULLWIN/c_hero.cpp:873-914 temporarily excludes the reviving hero from
+position queries. An occupied or unassigned position is replaced with the
+first free position starting at the party facing, and the hero's facing
+is reset. The runtime now follows this placement before restoring HP.
+The DOS save fixture seeds a defeated hero on an occupied position with a
+different facing and checks the resulting position, facing and HP. The
+previous implementation fails the focused test. This covers phase-zero
+revival in a strengthened fixture. Natural altar interaction remains open.

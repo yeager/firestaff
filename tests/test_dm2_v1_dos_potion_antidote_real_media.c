@@ -91,6 +91,8 @@ static int check_case(const char *archive, int mode)
         candidate->party.hero[1].heroflag &= (uint16_t)~0x0800u;
         if (candidate->party.hero[1].maxHP <= 0) goto done;
         candidate->party.hero[1].curHP = 0;
+        candidate->party.hero[1].partypos = candidate->party.hero[0].partypos;
+        candidate->party.hero[1].absdir = (candidate->party.absdir + 2) & 3;
     }
     stage = 3;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
@@ -235,6 +237,19 @@ static int check_case(const char *archive, int mode)
                     &party_map, &party_x, &party_y, &party_dir) ||
                 party_map == (candidate->source_party_map == 0 ? 1 : 0))
                 goto done;
+            int expected_position = -1;
+            for (int offset = 0; offset < 4; ++offset) {
+                int position = (party_dir + offset) & 3;
+                int occupied = 0;
+                for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+                    DM2_V1_RuntimeSourceHeroStateReceipt member;
+                    if (!dm2_v1_runtime_get_source_hero_state((uint8_t)i, &member))
+                        goto done;
+                    if (i != 1 && member.cur_hp != 0 &&
+                        member.party_position == position) occupied = 1;
+                }
+                if (!occupied) { expected_position = position; break; }
+            }
             if (!dm2_v1_runtime_get_source_hero_state(1, &second_before) ||
                 !dm2_v1_runtime_get_hero_ench_countdown(&countdown_before)) goto done;
             dm2_v1_runtime_tick();
@@ -249,6 +264,9 @@ static int check_case(const char *archive, int mode)
                 !dm2_v1_runtime_get_source_hero_state(1, &second_hero) ||
                 !(second_hero.heroflag & 0x0800u) ||
                 !(second_hero.heroflag & 0x4000u) ||
+                expected_position < 0 ||
+                second_hero.party_position != expected_position ||
+                second_hero.absolute_direction != party_dir ||
                 second_hero.max_hp !=
                     (second_before.max_hp - second_before.max_hp / 64 - 1 < 25
                          ? 25 : second_before.max_hp - second_before.max_hp / 64 - 1) ||
