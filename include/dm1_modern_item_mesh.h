@@ -34,6 +34,8 @@ static inline int dm1_modern_wooden_shield_icon(unsigned subtype)
 }
 /* Bob shield bounds, including the raised handgrip. */
 #define DM1_MODERN_SHIELD_HEIGHT_RATIO (5.87f/70.02f)
+/* Bob G583 chain width and raised setting depth. */
+#define DM1_MODERN_HALTER_HEIGHT_RATIO (3.58f/41.64f)
 /* Caller must also match the F0115 receipt's map, square and cell to this Thing. */
 int dm1_modern_item_identity(const struct DungeonThings_Compat *things,
     unsigned short thing,int graphic,unsigned *type,unsigned *subtype);

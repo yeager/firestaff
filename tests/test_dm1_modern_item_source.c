@@ -75,6 +75,40 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
+ /* G583 is the last armour row. Reject stale boots and the next index. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0,0,57,0};
+  unsigned short halter=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;armour[0].type=57;
+  if(dm1_item_sprite_index(THING_TYPE_ARMOUR,57)!=583||
+     dm1_v1_dungeon_get_object_icon_index_pc34(&things,halter,0)!=196||
+     !dm1_modern_item_identity(&things,halter,583,&type,&sub)||
+     type!=THING_TYPE_ARMOUR||sub!=57||
+     !dm1_modern_item_import_checked(type,sub)||
+     dm1_modern_item_import_checked(type,58)||
+     dm1_modern_item_identity(&things,halter,552,&type,&sub))return 1;
+  raw[2]=56;
+  if(dm1_modern_item_identity(&things,halter,583,&type,&sub))return 1;
+  things.rawThingData[THING_TYPE_ARMOUR]=NULL;
+  if(dm1_modern_item_identity(&things,halter,583,&type,&sub))return 1;
+  things.armours=NULL;things.armourCount=0;
+  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.graphicsId=583;r.assetWidth=55;r.assetHeight=17;r.sourceMirrored=mirror;
+   p.width=55;p.height=17;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,57,d);
+   if(!p.sourceItemMesh||p.width!=55||fabsf(p.height-4.73f)>0.01f||
+      p.y!=0.5f*p.height||p.previousY!=p.y||p.sourceItemDisplayTilt||
+      p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
+   r.assetHeight=16;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,57,d);
+   if(p.sourceItemMesh)return 1;
+  }
+ }
  /* G552 shares geometry but the decoded and raw identities must agree. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};

@@ -1044,6 +1044,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(2.5f/31.0f);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_ARMOUR&&subtype==57u){
+        p.height=p.width*DM1_MODERN_HALTER_HEIGHT_RATIO;
+        p.sourceItemDisplayTilt=1;
+    }
     if(type==THING_TYPE_ARMOUR&&(subtype==23u||subtype==24u)){
         p.height=p.width*(6.32f/21.0f);
         p.sourceItemDisplayTilt=1;

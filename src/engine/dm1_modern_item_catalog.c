@@ -14,6 +14,7 @@ const DM1ModernItemImport *dm1_modern_coin_import(unsigned variant);
 const DM1ModernItemImport *dm1_modern_compass_import(void);
 const DM1ModernItemImport *dm1_modern_boulder_import(void);
 const DM1ModernItemImport *dm1_modern_jeweled_crown_import(void);
+const DM1ModernItemImport *dm1_modern_golden_halter_import(void);
 const DM1ModernItemImport *dm1_modern_rope_import(void);
 const DM1ModernItemImport *dm1_modern_box_import(void);
 const DM1ModernItemImport *dm1_modern_amulet_import(void);
@@ -140,6 +141,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         return dm1_modern_plate_cuirass_import(subtype);
     if(type==THING_TYPE_ARMOUR&&subtype==16u)
         return dm1_modern_leather_jerkin_import();
+    if(type==THING_TYPE_ARMOUR&&subtype==57u)return dm1_modern_golden_halter_import();
     if(type==THING_TYPE_ARMOUR&&(subtype==23u||subtype==24u))
         return dm1_modern_jeweled_crown_import();
     /* G508 is the common helmet aspect for these four C06 rows. */

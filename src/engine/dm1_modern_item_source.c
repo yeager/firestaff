@@ -63,6 +63,11 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:207 and OBJECT.C F0033:147-213 select icon 196
+     * for the last PC34 armour row, the G583 halter. */
+    if(type==THING_TYPE_ARMOUR&&sub==57u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=57||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=196))return 0;
     /* DUNGEON.C G0237:173-174, OBJECT.C F0033:147-213. Calista and
      * Crown of Nerra have the same aspect but different icon rows. */
     if(type==THING_TYPE_ARMOUR&&(sub==23u||sub==24u)&&
@@ -192,6 +197,18 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
 
+    /* The chain lies flat and its two raised settings face up. */
+    if(type==THING_TYPE_ARMOUR&&subtype==57u){
+        if(item->graphicsId!=583||item->assetWidth!=55||item->assetHeight!=17){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->height=p->width*DM1_MODERN_HALTER_HEIGHT_RATIO;
+        p->y+=0.5f*p->height;
+        p->previousY=p->y;
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* G552 includes the visible inside of the circlet. Use only its
      * physical height for the upright ring and keep its bottom anchored. */
     if(type==THING_TYPE_ARMOUR&&(subtype==23u||subtype==24u)){

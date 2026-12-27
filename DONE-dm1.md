@@ -12060,3 +12060,11 @@ icons 108–111 and mirror handling. Bob reproduced all 1,044 triangles
 byte for byte. CPU and OpenGL checks passed for the floor and inventory
 angles. G553 retains its existing presentation. Live shield captures
 remain unverified.
+
+## Modern golden halter
+
+PC34 G583 uses the shared Bob halter for armour subtype 57 and inventory
+icon 196. Bob reproduced all 1,368 triangles byte for byte. Indexing the
+692 positions preserves separate corner normals and UVs for the chain and
+faceted jewels. Focused source, CPU and OpenGL tests passed, including
+mirroring and the inventory angle. Live halter captures remain unverified.
