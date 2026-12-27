@@ -6,7 +6,7 @@ rules are verified. Review natural encounters in the emulator.
 
 ## CSB Modern distant special surfaces
 
-Review D4 doors, stairs and pit surfaces against the F0128 object-only
+Review D4 doors and pit surfaces against the F0128 object-only
 schedule. The wide renderer now omits D4 wall faces and retains
 floor/ceiling extension. Review peripheral horizon behavior on displays.
 

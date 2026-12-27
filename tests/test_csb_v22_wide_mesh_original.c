@@ -48,6 +48,22 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
         if (index < 0 || cells.cells[index].map_x != c->map_x ||
             cells.cells[index].map_y != c->map_y ||
             cells.cells[index].raw_square != c->raw_square) return 0;
+        /* The narrow mesh is a geometry generator, whereas the F31
+         * schedule draws D4 objects only. Wide D4 keeps plain floor
+         * and ceiling for the extended projection. */
+        if (c->local.depth == 4 && c->square_type == 3) {
+            int floor=0, ceiling=0;
+            for (int q=0;q<wide.quad_count;++q) {
+                if (wide.quads[q].source_square!=index) continue;
+                floor += wide.quads[q].surface==CSB_V22_MESH_FLOOR;
+                ceiling += wide.quads[q].surface==CSB_V22_MESH_CEILING;
+                if (wide.quads[q].surface!=CSB_V22_MESH_FLOOR &&
+                    wide.quads[q].surface!=CSB_V22_MESH_CEILING) return 0;
+            }
+            if (floor!=1 || ceiling!=1) return 0;
+            *compared += 2;
+            continue;
+        }
         for (int q = 0; q < narrow.quad_count; ++q) {
             CSB_V22_MeshQuad a = narrow.quads[q];
             int found = 0, n = 0;
@@ -98,6 +114,43 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
     return 1;
 }
 
+/* Verify an original staircase at D4 and again at D3.
+ * DUNVIEW.C:8468-8499 calls F0115 at D4 and draws square geometry at D3. */
+static int check_stair_horizon(CSB_V1_DungeonData *d)
+{
+    for (int l=0;l<d->level_count;++l)
+        for (int x=0;x<d->level_widths[l];++x)
+            for (int y=0;y+4<d->level_heights[l];++y) {
+                int raw=csb_v1_dungeon_get_raw_square(d,l,x,y);
+                if (raw<0 || (raw>>5)!=3) continue;
+                for (int depth=3;depth<=4;++depth) {
+                    CSB_V22_WideCells cells;
+                    CSB_V22_WideMesh mesh;
+                    int target=-1, floor=0, ceiling=0, special=0;
+                    if (!csb_v22_wide_cells_build(read_square,d,l,x,y+depth,0,32,9,&cells) ||
+                        !csb_v22_wide_mesh_build(&cells,l,0,csb_v22_door_vertical_from_dungeon,
+                                                  read_set,d,&mesh)) return 0;
+                    for (int i=0;i<cells.count;++i)
+                        if (cells.cells[i].depth==depth && cells.cells[i].lateral==0)
+                            target=i;
+                    if (target<0 || cells.cells[target].raw_square!=raw) return 0;
+                    for (int q=0;q<mesh.quad_count;++q) {
+                        if (mesh.quads[q].source_square!=target) continue;
+                        int surface=mesh.quads[q].surface;
+                        floor += surface==CSB_V22_MESH_FLOOR;
+                        ceiling += surface==CSB_V22_MESH_CEILING;
+                        special += surface==CSB_V22_MESH_STAIR_TREAD ||
+                                   surface==CSB_V22_MESH_STAIR_RISER;
+                    }
+                    if (depth==4 ? (floor!=1 || ceiling!=1 || special) : !special)
+                        return 0;
+                }
+                printf("F31 original stairs at level %d (%d,%d) D3/D4 verified\n",l,x,y);
+                return 1;
+            }
+    return 0;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_DUNGEON_DAT");
@@ -107,6 +160,7 @@ int main(void)
     if (csb_v1_dungeon_load_from_file(&dungeon, path)) return 1;
     if (!csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
         goto fail;
+    if (!check_stair_horizon(&dungeon)) goto fail;
     /* F31's level-zero imaginary wall at (15,6) is walkable under
      * F0366. Its occupied cell must not surround the Modern camera. */
     if ((csb_v1_dungeon_get_raw_square(&dungeon, 0, 15, 6) & 0xe5) != 0xc1)

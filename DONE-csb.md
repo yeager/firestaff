@@ -1,3 +1,14 @@
+## CSB Modern distant stairs
+
+The wide D4 mesh now retains plain floor and ceiling at stair squares.
+ReDMCSB DUNVIEW.C:8468–8477 draws D4 objects only. Stairs at D3
+retain their treads and risers.
+
+F31E/J original mesh tests passed for the source stair at (19,3),
+including the D3 comparison. The previous mesh failed this check.
+D4 pits remain unverified because the sampled initial dungeon has no
+pit squares.
+
 ## CSB Modern carried projectiles
 
 Wide Modern now positions source-resolved carried scrolls, keys and the
