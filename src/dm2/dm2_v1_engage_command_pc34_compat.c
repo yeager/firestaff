@@ -358,31 +358,32 @@ int dm2_v1_engage_command(
         break;
     }
 
-    case 35: /* HEAL_SELF: convert MP to HP.
-            * skengage.cpp:740-779: heal_amount = min(power_base, 10),
-            * loop: heal up to heal_amount HP costing 2 MP each. */
+    case 35: /* SKWINDOS/dm2bye.cpp:4398-4418: heal in skill-sized
+              * chunks, spending two mana and adding two skill XP per chunk. */
     {
         int16_t hp_deficit = request->hero_max_hp - request->hero_hp;
         int16_t mp_avail = request->hero_mp;
-        int16_t heal_amount;
-        int16_t healed = 0;
-        int16_t mp_spent = 0;
-
-        if (hp_deficit <= 0 || mp_avail <= 0) {
-            receipt->success = 0;
+        int16_t amount = request->heal_skill_level;
+        int healed = 0, chunks = 0;
+        if (hp_deficit <= 0 || mp_avail == 0) break;
+        if (amount > 10) amount = 10;
+        if (amount < 1) {
+            receipt->fail_closed = 1;
             break;
         }
-        heal_amount = request->cmd.power_base;
-        if (heal_amount > 10) heal_amount = 10;
-        if (heal_amount < 1) heal_amount = 1;
-
-        while (healed < heal_amount && healed < hp_deficit && mp_avail >= 2) {
-            healed++;
+        do {
+            int16_t part = hp_deficit < amount ? hp_deficit : amount;
+            healed += part;
+            hp_deficit -= part;
             mp_avail -= 2;
-            mp_spent += 2;
-        }
+            ++chunks;
+        } while (mp_avail > 0 && hp_deficit > 0);
         receipt->healed_self = 1;
-        receipt->success = (healed > 0) ? 1 : 0;
+        receipt->healed_hp = (int16_t)healed;
+        receipt->heal_mp_spent = (int16_t)(request->hero_mp -
+                                          (mp_avail < 0 ? 0 : mp_avail));
+        /* This action replaces CMDSTR's skill XP with 2 + 2 per chunk. */
+        receipt->skill_exp_gained = (int16_t)(2 + 2 * chunks);
         break;
     }
 
@@ -509,7 +510,8 @@ int dm2_v1_engage_command(
      * they must not acquire gameplay side effects here. */
     if (!receipt->fail_closed && !request->cmd_flag_8000) {
         receipt->stamina_cost = request->cmd.power_random;
-        receipt->skill_exp_gained = request->cmd.skill_exp;
+        if (!receipt->healed_self)
+            receipt->skill_exp_gained = request->cmd.skill_exp;
     }
 
     return receipt->success ? 1 : 0;

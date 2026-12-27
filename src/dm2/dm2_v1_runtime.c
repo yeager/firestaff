@@ -35448,6 +35448,24 @@ int dm2_v1_runtime_engage_command(
         return 0;
     }
     patched = *request;
+    if (patched.cmd.action_id == 36) {
+        DM2_RuntimeHandActivationQuery query;
+        if (!rt->source_party_valid || request->hero_index < 0 ||
+            request->hero_index >= rt->source_party.heros_in_party ||
+            request->hero_index >= DM2_MAX_HEROES) {
+            memset(receipt, 0, sizeof(*receipt));
+            receipt->fail_closed = 1;
+            return 0;
+        }
+        memset(&query, 0, sizeof(query));
+        query.rt = rt;
+        query.hero_index = request->hero_index;
+        patched.heal_skill_level = dm2_runtime_hand_skill_level(
+            &query, (int16_t)request->hero_index, 13, 1);
+        patched.hero_hp = rt->source_party.hero[request->hero_index].curHP;
+        patched.hero_max_hp = rt->source_party.hero[request->hero_index].maxHP;
+        patched.hero_mp = rt->source_party.hero[request->hero_index].curMP;
+    }
 
     /* SKWINSPX skengage.cpp sends the original light command code through
      * PROCEED_LIGHT. Bind the same source table, 0x46 timer owner and light
@@ -35476,6 +35494,15 @@ int dm2_v1_runtime_engage_command(
     /* CONFUSE_CREATURE remains fail-closed until a production creature owner
      * is bound to the command route. */
     result = dm2_v1_engage_command(&patched, receipt);
+    if (result && receipt->healed_self) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[request->hero_index];
+        hero->curHP += receipt->healed_hp;
+        hero->curMP -= receipt->heal_mp_spent;
+        hero->heroflag |= 0x0800;
+        if (rt->session_snapshot_valid)
+            dm2_runtime_copy_source_hero_to_snapshot(
+                &rt->session_snapshot, request->hero_index, hero);
+    }
     /* SKWINSPX/src/v5/skengage.cpp:344-354 adds max(32, delay)
      * to savegames1.b_04, saturating at 255. This is the same global
      * consumed by movement and the direct Aura of Speed spell. */
@@ -35623,7 +35650,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     where = 0;
     if ((!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
-           request.cmd.action_id != 9) ||
+           request.cmd.action_id != 9 && request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
@@ -35631,6 +35658,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 8 &&
          /* CMDSTR action 9 dispatches source case 8, Aura of Speed. */
          request.cmd.action_id != 9 &&
+         request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
           * PROCEED_LIGHT. The runtime adapter binds the light transaction
           * below; rejecting them here made that owner unreachable. */
@@ -35648,14 +35676,15 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                      &request.cmd.power_random) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
-         request.cmd.action_id != 8) ||
+         request.cmd.action_id != 8 && request.cmd.action_id != 36) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
                                      &request.cmd.skill_exp) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
-         request.cmd.action_id != 8 && request.cmd.action_id != 9)) {
+         request.cmd.action_id != 8 && request.cmd.action_id != 9 &&
+         request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -35913,6 +35942,17 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             int32_t signed_flag = flag_bits <= INT16_MAX
                 ? (int32_t)flag_bits : (int32_t)flag_bits - 65536;
             hero->heroflag = (int16_t)signed_flag;
+        }
+    }
+    /* SKW_ENGAGE_COMMAND M_exit awards the command's skill XP after
+     * stamina. HEAL_SELF replaces field 9 with its per-chunk XP. */
+    if (!repeated && request.cmd.action_id == 36 &&
+        receipt->skill_exp_gained != 0 && !receipt->fail_closed) {
+        if (dm2_v1_adjust_skills(request.hero_index, request.cmd.skill_type,
+                receipt->skill_exp_gained, &dm2_runtime_adjust_skills_callbacks,
+                rt) < 0) {
+            receipt->fail_closed = 1;
+            return 0;
         }
     }
     /* SKULLWIN/c_engage.cpp::DM2_ENGAGE_COMMAND returns RG61l after its

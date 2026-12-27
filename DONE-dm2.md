@@ -5056,3 +5056,16 @@ Its hand is cleared and then populated in memory for the fixture. The old
 runtime fails the test. The complete DOS startup gate also passes, with
 its existing optional item-root skip. Other platform spring behavior and
 natural rebirth-altar use remain unverified.
+
+## HEAL_SELF command
+
+The command now follows SKULLWIN/c_engage.cpp:513-544 and 839-870
+for skill-sized healing chunks, mana clamping and command skill XP.
+The hand-command dispatcher accepts action 36 and awards the computed XP.
+The SKWINDOS decompilation differs in one healing assignment, so exact
+DOS behavior for partial final chunks remains unverified.
+
+Focused command unit tests and the local DOS saved-session runtime test
+pass. The latter seeds a wound and directly invokes the runtime command,
+checking HP, mana and the hero update flag. Natural hand selection and
+live skill XP awards remain unverified.

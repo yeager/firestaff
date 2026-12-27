@@ -91,6 +91,7 @@ typedef struct {
     int16_t hero_hp;
     int16_t hero_max_hp;
     int16_t hero_mp;
+    int16_t heal_skill_level; /* QUERY_PLAYER_SKILL_LV(hero, true, 13) */
     int16_t hero_abs_dir;
     int16_t hero_party_pos;
     int16_t item_handle;      /* item in hand, -1 if empty */
@@ -218,6 +219,8 @@ typedef struct {
     int equipped;
     int missile_shot;
     int healed_self;
+    int16_t healed_hp;
+    int16_t heal_mp_spent;
     int healed_party;
     int mana_gained;
     int stepped_forward;

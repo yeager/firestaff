@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Implement DM2 self-healing with skill-sized healing and mana consumption.
+
 - Add opt-in depth-tested world-space DM2 door leaves. Set
   `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` with the experimental GPU preview.
 

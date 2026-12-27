@@ -18,6 +18,7 @@ static DM2_V1_EngageCommandRequest make_request(int action_id)
     req.hero_hp = 100;
     req.hero_max_hp = 200;
     req.hero_mp = 50;
+    req.heal_skill_level = 4;
     req.hero_abs_dir = 0;
     req.item_handle = -1;
     req.creature_at_target = -1;
@@ -147,6 +148,9 @@ static void test_heal_self(void)
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 1);
     assert(receipt.healed_self == 1);
+    assert(receipt.healed_hp == 100);
+    assert(receipt.heal_mp_spent == 50);
+    assert(receipt.skill_exp_gained == 52);
 
     printf("  PASS: heal_self\n");
 }
@@ -157,7 +161,7 @@ static void test_heal_self_full_hp(void)
     DM2_V1_EngageCommandRequest req = make_request(36);
     req.hero_hp = req.hero_max_hp;
     int r = dm2_v1_engage_command(&req, &receipt);
-    assert(r == 0);
+    assert(r == 1);
     assert(receipt.healed_self == 0);
 
     printf("  PASS: heal_self_full_hp\n");
@@ -169,9 +173,21 @@ static void test_heal_self_no_mp(void)
     DM2_V1_EngageCommandRequest req = make_request(36);
     req.hero_mp = 0;
     int r = dm2_v1_engage_command(&req, &receipt);
-    assert(r == 0);
+    assert(r == 1);
+    assert(receipt.healed_self == 0);
 
     printf("  PASS: heal_self_no_mp\n");
+}
+
+static void test_heal_self_partial_mana(void)
+{
+    DM2_V1_EngageCommandReceipt receipt;
+    DM2_V1_EngageCommandRequest req = make_request(36);
+    req.hero_mp = 5;
+    assert(dm2_v1_engage_command(&req, &receipt) == 1);
+    assert(receipt.healed_hp == 12);
+    assert(receipt.heal_mp_spent == 5);
+    assert(receipt.skill_exp_gained == 8);
 }
 
 static void test_release_minion(void)
@@ -691,6 +707,7 @@ int main(void)
     test_heal_self();
     test_heal_self_full_hp();
     test_heal_self_no_mp();
+    test_heal_self_partial_mana();
     test_release_minion();
     test_epilogue_stamina();
     test_confuse_with_callback();
