@@ -5,6 +5,7 @@
 #include "dm1_modern_mummy_mesh.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_modern_longitude.h"
+#include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
 
 #include <SDL3/SDL.h>
@@ -183,19 +184,6 @@ static void ggx_half(float u,float v,float rough,float h[3]){
  h[0]=cosf(phi)*sinTheta;h[1]=sinf(phi)*sinTheta;h[2]=cosTheta;
 }
 
-static void sample_environment(const Dm1ModernEnvironment *env,const float fallback[3],
-                               const float direction[3],float out[3]){
- int x,y,c;
- float u,v;
- if(!env->linearRgb||env->width<1||env->height<1||
-    env->strideFloats<env->width*3){memcpy(out,fallback,3*sizeof(float));return;}
- u=dm1_modern_longitude(direction[0],direction[2]);
- v=acosf(fmaxf(-1.0f,fminf(1.0f,direction[1])))/3.14159265f;
- x=(int)floorf(u*env->width);x=(x%env->width+env->width)%env->width;
- y=(int)(v*env->height);if(y>=env->height)y=env->height-1;
- for(c=0;c<3;c++)out[c]=fmaxf(0.0f,env->linearRgb[(size_t)y*env->strideFloats+x*3+c]);
-}
-
 static void prefilter_texel(const Dm1ModernEnvironment *env,const float fallback[3],
                            float u,float v,float rough,float out[3]){
  float normal[3],tangent[3],bitangent[3],weight=0.0f;
@@ -213,7 +201,7 @@ static void prefilter_texel(const Dm1ModernEnvironment *env,const float fallback
   for(c=0;c<3;c++)direction[c]=2.0f*dotNH*worldH[c]-normal[c];
   dotNL=direction[0]*normal[0]+direction[1]*normal[1]+direction[2]*normal[2];
   if(dotNL<=0.0f)continue;
-  sample_environment(env,fallback,direction,radiance);
+  dm1_modern_environment_sample(env,fallback,direction,radiance);
   for(c=0;c<3;c++)out[c]+=radiance[c]*dotNL;
   weight+=dotNL;
  }
@@ -244,7 +232,7 @@ static void diffuse_irradiance_texel(const Dm1ModernEnvironment *env,
   float direction[3],radiance[3];
   for(c=0;c<3;c++)direction[c]=normal[c]*height+
       radius*(tangent[c]*cosf(angle)+bitangent[c]*sinf(angle));
-  sample_environment(env,fallback,direction,radiance);
+  dm1_modern_environment_sample(env,fallback,direction,radiance);
   for(c=0;c<3;c++)out[c]+=radiance[c]/32.0f;
  }
 }

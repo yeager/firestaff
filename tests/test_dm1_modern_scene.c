@@ -1,4 +1,5 @@
 #include "dm1_modern_scene.h"
+#include "dm1_modern_environment_sample.h"
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
@@ -133,7 +134,31 @@ static void check_stone_maps(const Dm1ModernScene *scene,int id)
  REQUIRE(jointRoughness/jointCount>faceRoughness/faceCount+15);
 }
 
+static void check_environment_radiance_filter(void){
+ /* Four columns, two rows and padding exercise seam and pole addressing. */
+ const float rgb[]={0,0,0, 2,2,2, 4,4,4, 6,6,6, 99,99,
+                    8,8,8, 10,10,10, 12,12,12, 14,14,14, 99,99};
+ const float fallback[]={0.2f,0.3f,0.4f};
+ const float seamA[]={-1,0,0.000001f},seamB[]={-1,0,-0.000001f};
+ const float center[]={1,0,0},north[]={0,1,0},south[]={0,-1,0};
+ Dm1ModernEnvironment env={rgb,4,2,14};
+ float out[3],other[3];
+ dm1_modern_environment_sample(&env,fallback,center,out);
+ REQUIRE(fabsf(out[0]-7.0f)<0.0001f);
+ dm1_modern_environment_sample(&env,fallback,seamA,out);
+ dm1_modern_environment_sample(&env,fallback,seamB,other);
+ REQUIRE(fabsf(out[0]-7.0f)<0.0001f&&fabsf(out[0]-other[0])<0.0001f);
+ dm1_modern_environment_sample(&env,fallback,north,out);
+ REQUIRE(fabsf(out[0]-3.0f)<0.0001f);
+ dm1_modern_environment_sample(&env,fallback,south,out);
+ REQUIRE(fabsf(out[0]-11.0f)<0.0001f);
+ env.strideFloats=11;
+ dm1_modern_environment_sample(&env,fallback,center,out);
+ REQUIRE(out[0]==fallback[0]&&out[1]==fallback[1]&&out[2]==fallback[2]);
+}
+
 int main(void) {
+ check_environment_radiance_filter();
  enum { W=64,H=48,N=W*H };
  Dm1ModernScene scene,second; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
  Dm1ModernPostFx post={0}; float *scratch,*baseline;

@@ -2,6 +2,7 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_modern_longitude.h"
+#include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
 #include <math.h>
 #include <stddef.h>
@@ -153,19 +154,7 @@ static float point_shadow_visibility(const Dm1ModernScene *s,const float *depth,
 }
 
 static void environment(const Dm1ModernScene *s,const float direction[3],float out[3]){
- const Dm1ModernEnvironment *e=&s->environment;
- int x,y,c;
- if(!e->linearRgb||e->width<1||e->height<1||e->strideFloats<e->width*3){
-  for(c=0;c<3;c++)out[c]=s->environmentColor[c];
-  return;
- }
- x=(int)(dm1_modern_longitude(direction[0],direction[2])*e->width);
- y=(int)((acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f)*e->height);
- if(x<0)x=0;
- if(x>=e->width)x=e->width-1;
- if(y<0)y=0;
- if(y>=e->height)y=e->height-1;
- for(c=0;c<3;c++)out[c]=fmaxf(0.0f,e->linearRgb[(size_t)y*e->strideFloats+x*3+c]);
+ dm1_modern_environment_sample(&s->environment,s->environmentColor,direction,out);
 }
 
 static float specular_radical_inverse(unsigned bits){
@@ -210,33 +199,11 @@ static void specular_prefilter(const Dm1ModernEnvironment *environmentImage,
   for(c=0;c<3;c++)direction[c]=2.0f*dotNH*worldHalf[c]-normal[c];
   dotNL=dot(direction,normal);
   if(dotNL<=0.0f)continue;
-  if(!environmentImage->linearRgb){
-   memcpy(radiance,fallback,sizeof(radiance));
-  }else{
-   float longitude=dm1_modern_longitude(direction[0],direction[2]);
-   float latitude=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
-   int x=(int)floorf(longitude*environmentImage->width);
-   int y=(int)(latitude*environmentImage->height);
-   x=(x%environmentImage->width+environmentImage->width)%environmentImage->width;
-   if(y>=environmentImage->height)y=environmentImage->height-1;
-   for(c=0;c<3;c++)radiance[c]=fmaxf(0.0f,
-       environmentImage->linearRgb[(size_t)y*environmentImage->strideFloats+x*3+c]);
-  }
+  dm1_modern_environment_sample(environmentImage,fallback,direction,radiance);
   for(c=0;c<3;c++)out[c]+=radiance[c]*dotNL;
   weight+=dotNL;
  }
  if(weight>0.0f)for(c=0;c<3;c++)out[c]/=weight;
-}
-
-static void environment_sample_image(const Dm1ModernEnvironment *env,
- const float direction[3],float out[3]){
- float u=dm1_modern_longitude(direction[0],direction[2]);
- float v=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
- int x=(int)floorf(u*env->width),y=(int)(v*env->height),c;
- x=(x%env->width+env->width)%env->width;
- if(y>=env->height)y=env->height-1;
- for(c=0;c<3;c++)out[c]=fmaxf(0.0f,
-     env->linearRgb[(size_t)y*env->strideFloats+x*3+c]);
 }
 
 static void diffuse_irradiance_texel(const Dm1ModernEnvironment *env,
@@ -261,7 +228,8 @@ static void diffuse_irradiance_texel(const Dm1ModernEnvironment *env,
   float direction[3],radiance[3];
   for(c=0;c<3;c++)direction[c]=normal[c]*height+
       radius*(tangent[c]*cosf(angle)+bitangent[c]*sinf(angle));
-  environment_sample_image(env,direction,radiance);
+  { const float black[3]={0,0,0};
+    dm1_modern_environment_sample(env,black,direction,radiance); }
   for(c=0;c<3;c++)out[c]+=radiance[c]/32.0f;
  }
 }
