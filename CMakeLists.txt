@@ -82927,9 +82927,19 @@ if(FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE)
         src/csb/redmcsb_f7055_saveutil_pc34_compat.c
         src/csb/redmcsb_f7061_save_header_pc34_compat.c)
     target_link_libraries(csb_modern_pose_viewport PRIVATE firestaff_csb_v22_gpu)
+    add_executable(csb_modern_wide_pose probes/csb_modern_wide_pose.c
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_fmtowns_game.c
+        src/csb/csb_v1_fmtowns_portrait.c
+        src/csb/redmcsb_f7055_saveutil_pc34_compat.c
+        src/csb/redmcsb_f7061_save_header_pc34_compat.c)
+    target_link_libraries(csb_modern_wide_pose PRIVATE firestaff_csb_v22_gpu)
     if(NOT MSVC)
         target_compile_options(csb_modern_pose_viewport PRIVATE
             -Wall -Wextra -ffunction-sections -fdata-sections)
         target_link_options(csb_modern_pose_viewport PRIVATE -Wl,--gc-sections)
+        target_compile_options(csb_modern_wide_pose PRIVATE
+            -Wall -Wextra -ffunction-sections -fdata-sections)
+        target_link_options(csb_modern_wide_pose PRIVATE -Wl,--gc-sections)
     endif()
 endif()

@@ -1,3 +1,16 @@
+## CSB Modern panoramic pose inspection
+
+The optional csb_modern_wide_pose probe renders the unmodified source
+dungeon at a selected pose and extent. It writes world-only PPM output
+and returns 3 for unsupported scenes. Camera placement does not advance
+the simulation or establish reachability.
+
+F31E/J at 1280x720 and 1920x540 accepted (11,6) east, (11,3) north
+and (16,1) north. Both editions rejected (16,3) east and (15,6) north.
+These poses correspond to previously recorded Tsugaru checkpoints.
+The probe does not compare the Modern image to emulator pixels or
+include HUD. Derived images remain outside Git.
+
 ## CSB Modern wide fluxcages
 
 F0115 C15 type 50 now uses graphic 77 in supported wide corridor cells.

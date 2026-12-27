@@ -1,3 +1,10 @@
+## CSB Modern rejected natural poses
+
+The wide pose probe rejects the unmodified F31E/J scenes at (16,3) east
+and (15,6) north. Trace the unsupported visible content and add focused
+source-backed composition tests. Verify accepted scenes against emulator
+captures with matching poses and lighting.
+
 ## CSB F31J utility text controls
 
 Compare a naturally occurring control-bearing utility dialog against
