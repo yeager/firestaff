@@ -167,8 +167,10 @@ int main(int argc, char **argv)
         CHECK(M11_CsbV22Present_Draw(view,page));
     }
     {
-        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160},{3840,1080},{5120,1440}};
-        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 6 : 3;
+        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},
+            {3840,2160},{3840,1080},{5120,1440},{7680,2160}};
+        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K")
+            ? (int)(sizeof(sizes)/sizeof(sizes[0])) : 3;
         for (int i=0;i<count;++i) {
             int rw=sizes[i][0],rh=sizes[i][1];
             /* Exercise native scene resolution on the high-resolution displays. */

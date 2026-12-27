@@ -14146,3 +14146,12 @@ Radeon and llvmpipe checked attack and mirror transitions, unchanged
 side and rear poses, and restoration. The encounter was constructed.
 The upper strand touches the ceiling in the probe pose and needs
 review during natural play.
+
+## CSB Modern combined 4K-height and 32:9
+
+The opt-in high-resolution SDL regression now includes 7680x2160,
+which combines 2160-pixel height with a 32:9 aspect. Both F31 editions
+passed with the scene at native resolution, including full HUD pixel
+checks, world variation and pointer routing. A separate source-pose
+GPU capture succeeded at the same dimensions. These offscreen tests
+do not establish sustained frame rates on physical displays.
