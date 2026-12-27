@@ -47,8 +47,8 @@
   and shrink with each half-step, matching the DOS silk shirt throw.
   Stepping left keeps the shirt at the correct size and position as it
   enters from the right edge. Modern shows the folded Silk Shirt in
-  3D on clear centre throws. The original sprite remains visible in
-  side views and nearer walls can hide it.
+  3D in the centre and at the right edge. A nearer wall still hides
+  the correct part of the shirt.
 - Floor objects two or three squares straight ahead use the DOS pile
   positions. A shirt landing on corridor text in the Hall of Champions
   stays visible in both Original and Modern.

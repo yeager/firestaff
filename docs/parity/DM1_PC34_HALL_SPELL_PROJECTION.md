@@ -363,7 +363,8 @@ at all five visible positions. Its existing mesh showed 56–59%
 coverage at the shirt pose and did not match the G523 trim.
 
 Modern uses the folded Bob Silk Shirt only for one unobstructed
-champion throw aligned with the centre lane, D0C through D3C.
+champion throw in the centre or right lane, moving along the viewing
+direction.
 The projection uses the actual F0115 rectangle, the existing
 55-degree display tilt and 53% of the projected height. This pose
 was fitted to the visible sprite. The original does not specify a
@@ -373,8 +374,8 @@ The single-throw writer page now contains the pre-blit surface and
 its four-bit palette index. Each mesh sample requires a final opaque
 write. The old silhouette exposes the restored room between folds.
 A mismatched subtype, incomplete silhouette or changed indexed colour
-keeps the original art. The separate right-corridor and controlled
-wall cases above continue to exercise that fallback.
+keeps the original art. A cut at the viewport edge is handled
+separately from occlusion by a nearer wall.
 
 For the comparison, start at CHANI's mirror (14,3,N), resurrect her
 and face south. Lift the shirt, set the recorded seed 0x4fe388f2
@@ -399,6 +400,44 @@ Two local warm loops of 2,048 D0C iterations at `-O1` measured
 backdrop preparation together, including 7–8 microseconds for backdrop
 preparation alone. These exclude rendering and presentation. DOSBox-X
 verifies the indexed projection. It does not render this Modern model.
+
+### Right edge and wall occlusion
+
+The [eight right-lane projections](#silk-shirt-seen-from-the-adjacent-corridor)
+matched the original DOSBox-X captures again after applying each
+F0115 cutout to the empty side view. No viewport pixels differed.
+The progressive test walks left to (15,3,S) for that reference,
+returns to (14,3,S), then throws and strafes. The two outer D1R
+half-cells have no draw, in agreement with DUNVIEW.C line 7691.
+
+C2900 positions the full image before F0791 clips it. The 3D shirt
+keeps its full projected width and centre, even when only six columns
+remain visible at the right edge. Each clipped texture is bounded by
+the viewport. The mesh remains inside the final opaque writer mask.
+The 1,191 visible source pixels had the same pre-blit owner and colour
+as the empty side view. At 4× both CPU and OpenGL covered 18,450 of
+19,056 output samples with the folded shirt. The remaining samples
+showed the room between the folds. No mesh samples escaped the mask.
+
+| Throw | Lane | Full width | Visible width | CPU and GL mesh samples |
+| --- | --- | ---: | ---: | ---: |
+| Left | D1R near | 54 | 31 | 4,513 |
+| Left | D1R far | 42 | 42 | 4,144 |
+| Left | D2R near | 36 | 36 | 3,140 |
+| Left | D2R far | 28 | 28 | 1,894 |
+| Left | D3R near | 24 | 24 | 1,416 |
+| Right | D2R near | 36 | 6 | 338 |
+| Right | D2R far | 28 | 20 | 1,577 |
+| Right | D3R near | 24 | 24 | 1,428 |
+
+In a separate diagnostic at (12,4,E), forcing a partial mesh into
+the 164 surviving pixels left 38 pixels behind the foreground wall.
+The material masks did not cross the wall, but bloom changed three
+of the 152 four-sample wall rows on both backends. Disabling depth of
+field left all three differences. Disabling bloom removed them.
+The production path therefore retains the original 164 visible pixels
+and leaves all 38 hidden pixels unchanged. The next 23-pixel cutout
+is fully hidden. Neither lighting effect was changed.
 
 ## Matched throw timing
 

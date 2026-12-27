@@ -12796,7 +12796,10 @@ non-emissive material. The upright icon still uses the original artwork.
 [Centred G523 throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-in-flight)
 use the folded Silk Shirt through D3C. CPU and OpenGL agreed on every
 mesh sample in twelve poses. The keyed edges reveal the pre-throw room.
-Side views and other robes retain their native art.
+Eight [right-lane views](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#right-edge-and-wall-occlusion)
+retain the full projection when the viewport clips the model. The two
+backends agreed on 18,450 mesh samples. Wall occlusion and other robes
+retain their native art.
 
 ## Modern velocity shutter
 

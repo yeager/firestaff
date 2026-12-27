@@ -17,8 +17,10 @@ The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 covers player casts at D0C through D3C and D1R through D3R.
 Check the movement lock after firing a bow or using a magic item.
 Check G523 throws in the left corridor and other thrown object aspects.
-Check mixed projectile ownership, lateral Silk Shirt meshes and other
-garments sharing G523 in flight. Verify odd-cell pile
+Check mixed projectile ownership, left-lane Silk Shirt meshes and other
+garments sharing G523 in flight. Keep a partially hidden shirt on the
+original sprite until bloom leaves the foreground wall unchanged.
+Verify odd-cell pile
 shifts for the near pickup targets and side lanes. Check the Hall
 corridor text and nearby mirror payload before showing a landed shirt in 3D.
 Review kinetic scaling for other materials and CSB.

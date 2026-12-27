@@ -1934,7 +1934,7 @@ fail:
 
 /* F0115:5896-5900 uses the front object graphic at the C2900
  * anchor. A throw has neither a C2500 pickup zone nor floor support.
- * Only admit an intact, single front-lane Silk Shirt with a complete
+ * Only admit a single centre or right-lane Silk Shirt with a complete
  * pre-blit backdrop and an exact final opaque writer mask. */
 static int progressive_bind_shirt_flight(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,Dm1ModernScene *scene,const uint8_t *indexed,
@@ -1957,15 +1957,27 @@ static int progressive_bind_shirt_flight(const M11_GameViewState *view,
     int direction=view->world.party.direction&3;
     int x=r.sourceMapX-view->world.party.mapX,y=r.sourceMapY-view->world.party.mapY;
     int depth=x*dx[direction]+y*dy[direction];
+    int side=y*dx[direction]-x*dy[direction];
     if(live->ownerKind!=PROJECTILE_OWNER_CHAMPION || live->direction!=direction ||
-       depth<0 || depth>3 || x!=depth*dx[direction] || y!=depth*dy[direction] ||
-       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(depth,0) ||
+       depth<0 || depth>3 || side<0 || side>1 ||
+       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(depth,side) ||
        !dm1_modern_item_identity(view->world.things,(unsigned short)live->reserved1,
            r.graphicsId,&type,&subtype) || type!=THING_TYPE_ARMOUR || subtype!=10u ||
        !dm1_modern_floor_item_import_checked(type,subtype))return 0;
     int cell=(live->cell+4-direction)&3;
+    /* DUNVIEW.C:7691 excludes the outer D1R cells. The centre
+     * anchor can sit beyond the viewport in D2R, notably C2930. */
+    int zx,zy;
+    if((!depth && (side || cell>=2)) || (depth==3 && cell<2) ||
+       (side && depth==1 && cell!=0 && cell!=3) ||
+       !dm1_viewport_3d_c2900_projectile_raw_zone_point(r.sourceZoneRow,cell,&zx,&zy))
+        return 0;
     int scale=depth?dm1_viewport_3d_object_source_scale_units(2*depth-1-(cell>>1)):32;
-    if(r.scaleUnits!=scale || w!=(unsigned)((64*scale+(scale>>1))>>5) ||
+    int fullWidth=(64*scale+(scale>>1))>>5;
+    int clipped=fullWidth-(int)w;
+    if(r.scaleUnits!=scale || r.destinationX!=zx-((fullWidth+1)>>1) ||
+       r.destinationY!=VIEW_Y+zy-(int)h+1 || clipped<0 ||
+       (clipped && (!side || r.destinationX+(int)w!=SOURCE_W)) ||
        h!=(unsigned)((16*scale+(scale>>1))>>5))return 0;
     unsigned opaque=0;
     for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
@@ -1986,6 +1998,16 @@ static int progressive_bind_shirt_flight(const M11_GameViewState *view,
     Dm1ModernPrimitive p;
     if(!dm1_modern_source_creature_from_pc34_rect(camera,depth?depth:0.5f,
            r.destinationX,r.destinationY,w,h,0,&texture,&p))return 0;
+    if(clipped){
+        /* F0791 cuts off the right columns after F0675 scaling.
+         * Restore the full width and centre, leaving only the
+         * cropped source texture and final writer mask on screen. */
+        float extra=p.width*clipped/w;
+        p.width+=extra;
+        p.x+=0.5f*extra*dx[(direction+1)&3];
+        p.z+=0.5f*extra*dy[(direction+1)&3];
+        p.previousX=p.x;p.previousZ=p.z;
+    }
     p.kind=DM1_MODERN_ITEM;p.materialId=13;
     p.sourceItemMesh=1;p.sourceItemType=(uint8_t)type;p.sourceItemSubtype=(uint8_t)subtype;
     p.sourceItemFacing=(uint8_t)((direction+2)&3);p.sourceItemMirror=(uint8_t)!!r.flipFlags;
@@ -3004,7 +3026,7 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     if(!progressive_hud(indexed,rgba,scale,1))return 0;
     const int repeat=scale/2;
-    /* The unmodeled, clipped or occluded throw retains its native
+    /* An unmodeled or occluded throw retains its native
      * indexed samples. A reviewed mesh owns only its final writes. */
     const uint8_t *epxMask=owner;
     if(shot && !flight){

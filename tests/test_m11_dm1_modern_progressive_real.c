@@ -181,6 +181,7 @@ static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
 static const uint8_t *checkOrnament,*checkGreaves,*checkFlight;
 static uint8_t flightPage[64*16*4*4*4];
+static int flightWidth;
 static int ornamentCreatures,greavesVerified;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
@@ -411,7 +412,11 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     if(ok && checkFlight){
         const Dm1ModernPrimitive *p=scene->primitives;
         int x=p->sourceMaskX,y=p->sourceMaskY-33,w=p->sprite.width,h=p->sprite.height;
-        if(stride!=896*4 || renderedHeight!=544 || x<0 || y<0 ||
+        /* F0791 may show only six columns of a 36-column image.
+         * The projected mesh must still span its full width. */
+        float projected=p->width*h*0.53f/p->height;
+        if(projected<flightWidth-0.01f || projected>flightWidth+0.01f ||
+           stride!=896*4 || renderedHeight!=544 || x<0 || y<0 ||
            w<1 || w>64 || h<1 || h>16 || x+w>224 || y+h>136)return 0;
         for(int j=0;j<h*4;j++)
             memcpy(flightPage+j*w*16,rgba+(y*4+j)*stride+x*16,w*16);
@@ -1688,7 +1693,7 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
 }
 
 /* F0115:5896-5900 writes the thrown shirt before any nearer wall.
- * Unobstructed centre views use the folded shirt. Preserve every
+ * Unobstructed centre and right views use the folded shirt. Preserve every
  * remaining source pixel and check the nearer wall at native resolution. */
 static int shirt_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                       unsigned visible,unsigned hidden,const uint8_t *empty,
@@ -1708,6 +1713,7 @@ static int shirt_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
     checkFlight=backdrop?shots:NULL;
+    flightWidth=2*r.scaleUnits; /* M078 applied to G523's 64 columns. */
 #endif
     if(!M11_Dm1ModernProgressiveCompose(s,indexed,rgba,1280*800*4))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
@@ -1744,7 +1750,16 @@ static int shirt_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     return count==visible && wall==hidden && (backdrop?changed>visible*12:!changed);
 }
 
-static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int right)
+static int shirt_backdrop(M11_GameViewState *s,uint8_t *indexed,uint8_t *backdrop)
+{
+    M11_GameView_Draw(s,indexed,320,200);
+    if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,backdrop,224*136))return 0;
+    for(int i=0;i<224*136;i++)
+        backdrop[i]=(uint8_t)((backdrop[i]<<4)|(indexed[(i/224+33)*320+i%224]&15u));
+    return 1;
+}
+
+static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int route)
 {
     int left=M11_DM1_MOUSE_MASK_LEFT;
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
@@ -1754,19 +1769,34 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     torch_walk(s,"66");
     if(!pointer_click(s,indexed,54,14,left)||!pointer_click(s,indexed,42,87,left)||
        !pointer_click(s,indexed,54,14,left)||!s->leaderHandObjectPresent)return 0;
-    /* Save the pre-throw owners and indices under the entire trajectory. */
-    static uint8_t backdrop[224*136];
-    M11_GameView_Draw(s,indexed,320,200);
-    if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,backdrop,sizeof(backdrop)))return 0;
-    for(int i=0;i<224*136;i++)
-        backdrop[i]=(uint8_t)((backdrop[i]<<4)|(indexed[(i/224+33)*320+i%224]&15u));
-    if(!right){
+    /* Take the same empty side reference as the DOSBox-X comparison.
+     * Routes 1 and 2 strafe immediately after the inner and outer throws. */
+    static uint8_t backdrop[224*136],side[224*136];
+    if(route){
+        torch_walk(s,"1");
+        if(s->world.party.mapX!=15 || !shirt_backdrop(s,indexed,side))return 0;
+        torch_walk(s,"3");
+    }
+    if(s->world.party.mapX!=14 || !shirt_backdrop(s,indexed,backdrop))return 0;
+    if(!route){
         static const unsigned samples[]={638,441,267,202,123,92};
         s->world.masterRng.seed=0x4fe388f2u;
         if(!pointer_click(s,indexed,80,60,left))return 0;
         for(int i=0;i<6;i++){
             if(i)M11_GameView_AdvanceIdleTick(s);
             if(!shirt_view(s,indexed,rgba,samples[i],0,NULL,backdrop))return 0;
+        }
+        return 1;
+    }
+    if(route==1){
+        static const unsigned samples[]={290,267,202,123,92};
+        s->world.masterRng.seed=0x4fe388f2u;
+        if(!pointer_click(s,indexed,80,60,left) ||
+           M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_LEFT)==M11_GAME_INPUT_IGNORED ||
+           s->world.party.mapX!=15 || s->world.party.mapY!=3)return 0;
+        for(int i=0;i<5;i++){
+            if(i)M11_GameView_AdvanceIdleTick(s);
+            if(!shirt_view(s,indexed,rgba,samples[i],0,NULL,side))return 0;
         }
         return 1;
     }
@@ -1790,9 +1820,12 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     if(!fallback ||
        M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_LEFT)==M11_GAME_INPUT_IGNORED ||
        s->world.party.mapX!=15 || s->world.party.mapY!=3)return 0;
-    M11_GameView_AdvanceIdleTick(s);
-    M11_GameView_AdvanceIdleTick(s);
-    if(!shirt_view(s,indexed,rgba,23,0,NULL,NULL))return 0;
+    for(int i=0;i<2;i++){
+        M11_GameView_Draw(s,indexed,320,200);
+        if(M11_GameView_GetDm1ProjectileDrawCount())return 0;
+        M11_GameView_AdvanceIdleTick(s);
+    }
+    if(!shirt_view(s,indexed,rgba,23,0,NULL,side))return 0;
     /* A stale C14 slot must leave this pass on the source fallback. */
     uint8_t stale[224*136];
     unsigned short saved=s->world.things->projectiles[0].slot;
@@ -1805,8 +1838,14 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     s->world.party.mapX=12;s->world.party.mapY=4;s->world.party.direction=1;
     if(M11_GameView_CopyDm1ModernProgressiveProjectileOwners(s,stale,sizeof(stale)) ||
        !shirt_view(s,indexed,rgba,164,38,empty,NULL))return 0;
+    s->world.party.mapX=15;s->world.party.mapY=3;s->world.party.direction=2;
     M11_GameView_AdvanceIdleTick(s);
-    return shirt_view(s,indexed,rgba,0,23,empty,NULL);
+    if(!shirt_view(s,indexed,rgba,102,0,NULL,side))return 0;
+    s->world.party.mapX=12;s->world.party.mapY=4;s->world.party.direction=1;
+    if(!shirt_view(s,indexed,rgba,0,23,empty,NULL))return 0;
+    s->world.party.mapX=15;s->world.party.mapY=3;s->world.party.direction=2;
+    M11_GameView_AdvanceIdleTick(s);
+    return shirt_view(s,indexed,rgba,92,0,NULL,side);
 }
 
 /* CHANI's Silk Shirt, lifted from her torso and dropped into each D0C
@@ -6575,13 +6614,12 @@ int main(void)
         dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
-    if(!shirt_check(&view,indexed,rgba,0))goto done;
-    M11_GameView_Shutdown(&view);
-    M11_GameView_Init(&view);
-    if(!M11_GameView_StartDm1(&view,archive)||!shirt_check(&view,indexed,rgba,1))goto done;
-    M11_GameView_Shutdown(&view);
-    M11_GameView_Init(&view);
-    if(!M11_GameView_StartDm1(&view,archive))goto done;
+    for(int route=0;route<3;route++){
+        if(!shirt_check(&view,indexed,rgba,route))goto done;
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive))goto done;
+    }
     if(!field_check(&view,indexed,rgba) || !mixed_field_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
