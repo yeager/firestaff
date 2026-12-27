@@ -12274,3 +12274,9 @@ The original FM Towns English and Japanese GL probes passed on AMD and
 Mesa. Captured depth-of-field frames matched the preceding renderer
 byte-for-byte on each driver. This verifies the tested scenes, and does
 not measure a sustained gameplay speedup.
+
+## CSB Modern shader library assessment
+
+The [LYGIA assessment](docs/csb/LYGIA_SHADER_ASSESSMENT.md) records the
+license constraints and a private GLSL 330 compilation smoke check.
+The independent CSB shader remains unchanged.
