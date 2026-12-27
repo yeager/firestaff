@@ -166,7 +166,9 @@ source schedule and bounds checks as G819 and G613.
 | 427 | G819 front | 100 | 101 / 101 |
 | 435 | G819 front | 0 | 15 / 15 |
 | 439 | G819 front | 100 | 101 / 101 |
-| 446 | G613 front | 100 | 124 / 133 |
+| 446 | G613 front | 100 | 124 / 125 |
+| 447 | G613 front | 100 | 124 / 125 |
+| 448 | G613 front | 100 | 121 / 123 |
 | 460 | G613 front | 0 | 20 / 20 |
 | 464 | G613 front | 100 | 130 / 130 |
 
@@ -174,6 +176,44 @@ These integer means cover x=420–475, y=160–279 relative to the
 896×544 viewport. Click Chani's action hand at (33,19) on ticks
 435, 439, 460 and 464. Chani lost 25 HP during the last switch.
 A second attack registered at tick 479.
+
+### Doorway and grid step
+
+A separate live replay presented every tick from 413 to 448. At tick
+446 the group stepped from (6,2) into (6,1). F0115 changed from the
+42×54 G819 view to the 64×82 G613 view in a single tick. OpenGL
+discarded the old colour history but still used the old mesh pose
+for motion blur. The progressive presenter now includes the source
+square in the key for the group's member and pose. A grid step
+therefore drops the old velocity. Within the square it still follows
+the changing animation phase.
+
+At tick 447 the legacy full-scene probe used to replace both jambs
+and the door button with plain masonry. The original sprite also left
+a dark silhouette behind the mesh. The default presenter now excludes
+that diagnostic on the same verified F0124 open frame used by the
+progressive renderer. The explicit 3D trial remains available.
+
+The following measurements compare the continuous replay with the
+previous code at 1280×800. The bandage sample uses the mean absolute
+red difference between adjacent rows of the torso patch above. The
+button count uses green exceeding red by more than 30 levels. The
+floor sample sits between the Mummy's legs.
+
+| Sample | CPU before / after | OpenGL before / after |
+| --- | --- | --- |
+| 446 bandage edge | 21.66 / 21.66 | 7.91 / 21.50 |
+| 447 green button pixels | 0 / 126 | 0 / 121 |
+| 447 floor red | 112.2 / 150.1 | 112.1 / 150.1 |
+
+The indexed screen, ownership page and palette stayed byte-identical
+to the respective control on all 36 ticks. Both renderers preserved
+the complete output through tick 445. On OpenGL ticks 447 and 448
+now reuse same-square animation and temporal history. The automated
+combat check presents the ten ticks in the table above and tests the
+three consecutive G613 frames.
+
+### Longer burnout replay
 
 A separate local replay opened the grate at tick 7604 with the
 original torch still equipped. Chani fell from 47 to 30 HP before

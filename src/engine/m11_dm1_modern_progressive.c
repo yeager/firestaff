@@ -785,8 +785,12 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
         int primitiveIndex=scene->primitiveCount;
         if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
-        /* Group identity and member slot survive changes in draw order. */
-        poseKeys[primitiveIndex]=((uint64_t)draw.groupThing<<16) |
+        /* Keep pose velocity across draw-order changes on the same square.
+         * F0115 switches rectangles in one tick at a grid step. Carrying
+         * the previous square into that cut smears the arriving mesh. */
+        poseKeys[primitiveIndex]=((uint64_t)(uint16_t)draw.sourceMapX<<48) |
+            ((uint64_t)(uint16_t)draw.sourceMapY<<32) |
+            ((uint64_t)draw.groupThing<<16) |
             ((uint64_t)(unsigned)draw.creatureType<<8) | (unsigned)draw.creatureOrdinal;
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;

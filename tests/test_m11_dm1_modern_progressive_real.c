@@ -730,7 +730,8 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
 {
     static const struct { unsigned tick; int graphic,light,click; } poses[]={
         {415,822,100,0},{427,819,100,0},{435,819,0,1},{439,819,100,1},
-        {446,613,100,0},{460,613,0,1},{464,613,100,1},{480,613,100,0}
+        {446,613,100,0},{447,613,100,0},{448,613,100,0},
+        {460,613,0,1},{464,613,100,1},{480,613,100,0}
     };
     int left=M11_DM1_MOUSE_MASK_LEFT;
     if(!torch_approach(s,indexed))return 0;
@@ -790,8 +791,14 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
 #endif
         if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1 || (poses[n].click&&!observedCut)))return 0;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            if(presentSuccess!=before+1 || (poses[n].click&&!observedCut))return 0;
+            /* The D2 to D1 step cuts pose velocity once. Preserve
+             * animation within D1 through the former T447 probe. */
+            if(poses[n].tick==446 && (!observedCut || observedPreviousPoses))return 0;
+            if((poses[n].tick==447 || poses[n].tick==448) &&
+               (observedCut || observedPreviousPoses!=1 || !observedPoseMotion))return 0;
+        }
 #endif
         const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
         if(!canvas || w!=1280 || h!=800)return 0;
@@ -799,6 +806,28 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         for(int y=160;y<280;y++)for(int x=420;x<476;x++)
             total+=canvas[((y+132)*w+x)*4];
         int red=total/(120*56);
+        if(poses[n].tick>=446 && poses[n].tick<=448){
+            /* The green button and floor between the legs vanished for
+             * one tick. Check the same patches on both adjacent frames. */
+            int green=0,floorRed=0;
+            for(int y=178;y<220;y++)for(int x=650;x<700;x++){
+                const uint8_t *pixel=canvas+((y+132)*w+x)*4;
+                green+=pixel[1]>pixel[0]+30;
+            }
+            for(int y=352;y<370;y++)for(int x=443;x<455;x++)
+                floorRed+=canvas[((y+132)*w+x)*4];
+            if(green<90 || floorRed<135*12*18)return 0;
+            if(poses[n].tick==446){
+                /* D2 pose velocity cut the average bandage edge from
+                 * 21 levels to 8 at the instant G613 arrived. */
+                int edges=0;
+                for(int y=160;y<279;y++)for(int x=420;x<476;x++){
+                    int i=((y+132)*w+x)*4;
+                    edges+=abs((int)canvas[i]-canvas[i+w*4]);
+                }
+                if(edges<15*119*56)return 0;
+            }
+        }
         if(r.graphicsId==822 || r.graphicsId==819){
             /* The restored floor directly under each foot should be
              * darker than the lit strip between the feet. Without the

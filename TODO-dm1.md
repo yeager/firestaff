@@ -47,6 +47,8 @@ to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
 at moving ornament edges and in encounters beyond the first Mummy.
+Check lateral group steps and teleporter transitions after the
+[first-creature motion check](docs/dm1/modern_source_local_light.md#doorway-and-grid-step).
 Review distant creature contacts in other corridors. The
 [first Mummy](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
 is the only verified case for projecting soles directly onto G78.

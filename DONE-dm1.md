@@ -1,3 +1,10 @@
+## First grate during combat
+
+Verified the [first Mummy step](docs/dm1/modern_source_local_light.md#doorway-and-grid-step)
+on CPU and OpenGL over 36 consecutive ticks. The open grate retains
+the green button, both jambs and the floor behind the Mummy. The
+bandages stay distinct on the step into D1.
+
 ## First Mummy floor contact
 
 Verified the [two distant poses](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)

@@ -2731,12 +2731,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         (view->world.gameTick == 447u || liveT448ProjectileTrial) &&
         M11_GameView_CopyDm1ModernStaticOwnership(
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
-    /* The tick-447 Mummy probe shares a pose with a closed grate if
-     * the player waits there. Keep the current F0111 writers on the
-     * progressive path instead of flashing a solid CPU panel for a tick. */
+    /* The tick-447 Mummy probe shares the first grate's camera pose.
+     * Keep F0111 panel or F0124 open-frame ownership on the normal
+     * path. Otherwise the latter flashes plain walls in place of
+     * G091/G087 and leaves a G613 outline behind the mesh. */
     if (liveT447Trial && !enabled && !liveT448ProjectileTrial) {
         int gx, gy;
-        if (M11_GameView_GetDm1ModernFrontGrate(view, &gx, &gy)) liveT447Trial = 0;
+        if (M11_GameView_GetDm1ModernFrontGrate(view, &gx, &gy) ||
+            M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+                view, sourceStaticDetail, sizeof(sourceStaticDetail))) liveT447Trial = 0;
     }
     /* ReDMCSB DUNVIEW.C F0115:4567-4577 orders the object pass before
      * creature/projectile passes. General PC34 floor sprites use the source

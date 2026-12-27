@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Keep the first doorway visible during combat in Modern DM1 and
+  prevent a sudden blur when a creature steps to a new square.
+
 - Add shadows under the first Mummy’s feet as it approaches the open
   grate in Modern DM1.
 
