@@ -1,4 +1,4 @@
-/* G503 volume, source ownership and later-writer clipping on CPU and GL. */
+/* G503/G582 volume, source ownership and later-writer clipping on CPU and GL. */
 #include "dm1_modern_item_mesh.h"
 #include "m11_game_view.h"
 #include "dm1_modern_scene.h"
@@ -19,21 +19,22 @@ static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
 static uint8_t source[10*4*4],visibility[224*136*4],other[112*136*4];
 
-static int projected_footprint(void)
+static int projected_footprint(unsigned subtype)
 {
  Dm1ModernCamera camera={0};Dm1ModernPrimitive p;
  Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
- Dm1ModernTexture texture={source,10,4,40};
+ int width=subtype==7?9:10;
+ Dm1ModernTexture texture={source,width,4,width*4};
  struct M11_Dm1FloorItemHostPresentationReceipt receipt={0};
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
- receipt.graphicsId=503;receipt.assetWidth=10;receipt.assetHeight=4;
+ receipt.graphicsId=subtype==7?582:503;receipt.assetWidth=width;receipt.assetHeight=4;
  receipt.destinationX=107;receipt.destinationY=136;
  float floorDepth=0.5f*(W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f)))/74.0f;
  if(!dm1_modern_source_creature_from_pc34_rect(&camera,floorDepth,107,136,
-                                               10,4,0,&texture,&p))return 0;
+                                               width,4,0,&texture,&p))return 0;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
- dm1_modern_bind_floor_mesh(&p,&receipt,THING_TYPE_JUNK,6,0);
+ dm1_modern_bind_floor_mesh(&p,&receipt,THING_TYPE_JUNK,subtype,0);
  dm1_modern_scene_init(&scene);
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
@@ -119,13 +120,14 @@ int main(void){
     !dm1_modern_gl_create(&gl,W,H))return 77;
 #endif
  unsigned full=render(0,6),clipped=render(1,6);
- if(render(0,8)!=full||render(1,8)!=clipped)return 5;
+ if(render(0,8)!=full||render(1,8)!=clipped||
+    render(0,7)!=full||render(1,7)!=clipped)return 5;
  if(full<20||!clipped||clipped>=full)return 4;
- if(!projected_footprint())return 6;
+ if(!projected_footprint(6)||!projected_footprint(7))return 6;
 #ifdef DM1_COIN_RENDER_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();
 #endif
- printf("PASS DM1 G503 coin: %u visible, %u clipped pixels\n",full,clipped);
+ printf("PASS DM1 G503/G582 coins: %u visible, %u clipped pixels\n",full,clipped);
  return 0;
 }

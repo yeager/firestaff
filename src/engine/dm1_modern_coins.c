@@ -1,23 +1,27 @@
-/* G503 SAR and gold coins. Reuse the CSB F31 radial profile. The DM1
- * inventory icons distinguish the copper-red SAR and yellow gold finishes. */
+/* G503 SAR/gold and G582 silver. Reuse the CSB F31 radial profile.
+ * The PC34 inventory icons distinguish the three metal finishes. */
 #include "dm1_modern_item_mesh.h"
 #include "csb_v22_coin.h"
 #include <math.h>
 #include <string.h>
 
-static const DM1ModernCreatureMaterial finishes[2][3]={
+static const DM1ModernCreatureMaterial finishes[3][3]={
     {{{0.55f,0.19f,0.065f},0.39f,0.88f,{0}},
      {{0.72f,0.31f,0.10f},0.32f,0.91f,{0}},
      {{0.30f,0.080f,0.024f},0.51f,0.83f,{0}}},
     {{{0.83f,0.53f,0.105f},0.32f,0.90f,{0}},
      {{0.94f,0.70f,0.23f},0.27f,0.92f,{0}},
-     {{0.44f,0.23f,0.038f},0.45f,0.86f,{0}}}
+     {{0.44f,0.23f,0.038f},0.45f,0.86f,{0}}},
+    {{{0.72f,0.76f,0.80f},0.34f,0.91f,{0}},
+     {{0.88f,0.91f,0.94f},0.28f,0.93f,{0}},
+     {{0.35f,0.39f,0.44f},0.48f,0.85f,{0}}}
 };
 static DM1ModernCreatureMesh mesh;
-static DM1ModernCreatureSurface surfaces[2][DM1_MODERN_CREATURE_MAX_VERTICES];
-static DM1ModernItemImport assets[2]={
+static DM1ModernCreatureSurface surfaces[3][DM1_MODERN_CREATURE_MAX_VERTICES];
+static DM1ModernItemImport assets[3]={
     {&mesh,finishes[0],surfaces[0],mesh.indices,3,0},
-    {&mesh,finishes[1],surfaces[1],mesh.indices,3,0}
+    {&mesh,finishes[1],surfaces[1],mesh.indices,3,0},
+    {&mesh,finishes[2],surfaces[2],mesh.indices,3,0}
 };
 
 /* Raw shared profile uses ten units of diameter and 0.95 of thickness.
@@ -38,7 +42,7 @@ static int point(float x,float y,float z,float nx,float ny,float nz,unsigned mat
     unsigned i=mesh.vertexCount++;
     mesh.vertices[i]=(DM1ModernCreatureVertex){x,y,z,nx,ny,nz,0,0,
                                               finishes[0][mat].roughness,(uint8_t)mat};
-    for(int variant=0;variant<2;variant++){
+    for(int variant=0;variant<3;variant++){
         const DM1ModernCreatureMaterial *m=&finishes[variant][mat];
         surfaces[variant][i]=(DM1ModernCreatureSurface){0,0,m->roughness,m->metallic,
             {m->baseColor[0],m->baseColor[1],m->baseColor[2]},{nx,ny,nz}};
@@ -96,14 +100,14 @@ static int mill_edge(void)
     return 1;
 }
 
-const DM1ModernItemImport *dm1_modern_coin_import(unsigned gold)
+const DM1ModernItemImport *dm1_modern_coin_import(unsigned variant)
 {
     enum { RAW_POINTS=7*32*6 };
     const float unit=0.9f/82.0f;
     float raw[RAW_POINTS*8];
     int count=0;
-    if(gold>1)return NULL;
-    if(mesh.indexCount)return &assets[gold];
+    if(variant>2)return NULL;
+    if(mesh.indexCount)return &assets[variant];
     if(!csb_v22_coin_build(raw,RAW_POINTS*8u,&count)||count!=RAW_POINTS)return NULL;
     for(int i=0;i<count;i+=3){
         int v[3];
@@ -115,8 +119,8 @@ const DM1ModernItemImport *dm1_modern_coin_import(unsigned gold)
         if(!triangle(v[0],v[1],v[2]))goto fail;
     }
     if(!die_ring()||!mill_edge())goto fail;
-    assets[0].surfaceCount=assets[1].surfaceCount=mesh.vertexCount;
-    return &assets[gold];
+    for(int i=0;i<3;i++)assets[i].surfaceCount=mesh.vertexCount;
+    return &assets[variant];
 fail:
     memset(&mesh,0,sizeof(mesh));return NULL;
 }

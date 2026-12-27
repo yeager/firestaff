@@ -37,12 +37,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=1||
            (icon!=8&&icon!=9))return 0;
     }
-    /* G503 is shared by SAR and gold coins. F0033 icons 125 and 127
-     * identify their different finishes. G582 silver remains separate. */
-    if(type==THING_TYPE_JUNK&&(sub==6u||sub==8u)){
+    /* F0033 icons 125..127 identify SAR, silver and gold. Silver uses
+     * G582 on the floor, while SAR and gold share G503. */
+    if(type==THING_TYPE_JUNK&&sub>=6u&&sub<=8u){
         int icon=dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0);
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
-           icon!=(sub==6u?125:127))return 0;
+           icon!=(int)(sub+119u))return 0;
     }
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected||expected!=(unsigned)graphic)return 0;
@@ -62,6 +62,19 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G582 is 9x4. Its eight-column silver disc lies to the left of
+     * the final cast-shadow column. Mirror the half-column offset too. */
+    if(type==THING_TYPE_JUNK&&subtype==7u&&item->graphicsId==582&&
+       item->assetWidth==9&&item->assetHeight==4){
+        static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+        float side=p->width*(item->sourceMirrored?0.5f:-0.5f)/9.0f;
+        p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
+        p->width*=8.0f/9.0f;
+        p->y+=0.5f*p->height;
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+        return;
+    }
 
     /* G503 is 10x4. Column 0 is transparent and column 9 is
      * cast shadow. The eight-column coin is centered in the source

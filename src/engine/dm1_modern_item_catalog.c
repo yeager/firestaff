@@ -10,7 +10,7 @@
 
 /* Shared CSB body with DM1-specific surface detailing. */
 const DM1ModernItemImport *dm1_modern_waterskin_import(void);
-const DM1ModernItemImport *dm1_modern_coin_import(unsigned gold);
+const DM1ModernItemImport *dm1_modern_coin_import(unsigned variant);
 
 /* ReDMCSB DUNGEON.C G0237:89-98,103 and DUNVIEW.C G0209:1426,1504.
  * Both editions use one long-neck silhouette for the liquid and empty
@@ -119,7 +119,8 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
     /* PC34 gems C26..C28 and food C29..C36 have distinct source graphics. */
     if(type==THING_TYPE_JUNK){
         if(subtype==1u)return dm1_modern_waterskin_import();
-        if(subtype==6u||subtype==8u)return dm1_modern_coin_import(subtype==8u);
+        if(subtype>=6u&&subtype<=8u)
+            return dm1_modern_coin_import(subtype==6u?0u:subtype==8u?1u:2u);
         switch(subtype){
         case 26: return &dm1_gem_26_import;
         case 27: return &dm1_gem_27_import;

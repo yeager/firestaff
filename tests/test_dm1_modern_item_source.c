@@ -99,8 +99,8 @@ int main(void)
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
   if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
- /* F0033 inventory icons 125 and 127 identify SAR and gold.
-  * Both use G503 on the floor, regardless of charge bits. */
+ /* F0033 icons 125..127 identify SAR, silver and gold.
+  * Silver uses G582; the other two use G503 regardless of charge bits. */
  {
   struct DungeonJunk_Compat junk[1]={{0}};
   unsigned char raw[4]={0};
@@ -109,8 +109,10 @@ int main(void)
   things.thingCounts[THING_TYPE_JUNK]=1;
   things.rawThingData[THING_TYPE_JUNK]=raw;
   const DM1ModernItemImport *copper=dm1_modern_item_import_checked(THING_TYPE_JUNK,6);
+  const DM1ModernItemImport *silver=dm1_modern_item_import_checked(THING_TYPE_JUNK,7);
   const DM1ModernItemImport *gold=dm1_modern_item_import_checked(THING_TYPE_JUNK,8);
-  if(!copper||!gold||copper->rest!=gold->rest||copper->materialCount!=3||
+  if(!copper||!silver||!gold||copper->rest!=gold->rest||copper->rest!=silver->rest||
+     copper->materialCount!=3||silver->materials[0].baseColor[2]<=copper->materials[0].baseColor[2]||
      gold->materials[0].baseColor[1]<=copper->materials[0].baseColor[1])return 1;
   for(unsigned subcoin=6;subcoin<=8;subcoin+=2)for(unsigned charge=0;charge<4;charge++){
    junk[0].type=subcoin;raw[2]=(unsigned char)subcoin;raw[3]=(unsigned char)(charge<<6);
@@ -120,11 +122,38 @@ int main(void)
       type!=THING_TYPE_JUNK||sub!=subcoin||
       dm1_modern_item_identity(&things,coin,582,&type,&sub))return 1;
   }
+  for(unsigned charge=0;charge<4;charge++){
+   junk[0].type=7;raw[2]=7;raw[3]=(unsigned char)(charge<<6);
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,coin,0)!=126||
+      dm1_item_sprite_index(THING_TYPE_JUNK,7)!=582||
+      !dm1_modern_item_identity(&things,coin,582,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=7||
+      dm1_modern_item_identity(&things,coin,503,&type,&sub))return 1;
+  }
+  raw[2]=6;
+  if(dm1_modern_item_identity(&things,coin,582,&type,&sub))return 1;
+  junk[0].type=8;
   raw[2]=6;
   if(dm1_modern_item_identity(&things,coin,503,&type,&sub))return 1;
   raw[2]=8;things.rawThingData[THING_TYPE_JUNK]=NULL;
   if(dm1_modern_item_identity(&things,coin,503,&type,&sub))return 1;
-  if(dm1_item_sprite_index(THING_TYPE_JUNK,7)!=582)return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+  r.graphicsId=582;r.assetWidth=9;r.assetHeight=4;r.sourceMirrored=mirror;
+  r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+  p.width=9;p.height=4;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,7,d);
+  float side=mirror?0.5f:-0.5f;
+  if(p.width!=8||p.height!=4||p.y!=2||p.x!=side*rightX[d]||
+     p.z!=side*rightZ[d]||p.previousX!=p.x||p.previousY!=p.y||
+     p.previousZ!=p.z||p.sourceMaskX!=89||p.sourceMaskY!=99||
+     p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;
+  p=(Dm1ModernPrimitive){0};p.width=9;p.height=4;r.assetWidth=10;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,7,d);
+  if(p.width!=9||p.y!=0)return 1;
  }
  for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
   for(unsigned subtype=6;subtype<=8;subtype+=2){
