@@ -11943,6 +11943,18 @@ Supported GPUs use up to 8x anisotropic filtering on smooth material maps.
 The OpenGL smoke test checks enablement and reset on all three maps.
 The moving PC34 Mummy uses layered linen shading in CPU and OpenGL.
 
+## Modern leader-hand cursor and alcove chest
+
+Supported non-weapon leader-hand objects use the inventory mesh at the
+native F0702 hotspot. The source underlay and current icon are validated
+before replacement. Original-media cursor tests cover the actual host
+presentation, clipping, stale receipts and pack-only views.
+
+G499 alcove chests reuse the existing chest mesh after verifying the
+C2548 source writer and wall ownership. A synthetic wall placement using
+a real PC34 chest verified the source projection and CPU/OpenGL rendering.
+A naturally occurring alcove-chest scene remains unverified.
+
 ## Modern open doorway frame
 
 The authenticated PC34 open doorway uses source-owned C733/C726/C727

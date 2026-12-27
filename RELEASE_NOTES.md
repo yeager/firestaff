@@ -15,6 +15,8 @@
   add layered linen shading to the moving Mummy.
 - Relight authenticated open PC34 doorway frames while preserving the
   original button and source ownership.
+- Render supported leader-hand cursor objects and source-owned alcove
+  chests with their shared 3D models.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.
