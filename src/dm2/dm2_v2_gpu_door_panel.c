@@ -29,7 +29,7 @@ int dm2_v2_gpu_door_panel_init(DM2_V2_GPUDoorPanel *panel,
     shader_info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     shader_info.code = fragment_code;
     shader_info.code_size = fragment_size;
-    shader_info.num_uniform_buffers = 0u;
+    shader_info.num_uniform_buffers = 1u;
     shader_info.num_samplers = 1u;
     fragment = SDL_CreateGPUShader(device, &shader_info);
     if (!vertex || !fragment) goto fail;
@@ -91,6 +91,7 @@ static int door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     SDL_GPUTextureSamplerBinding binding = {0};
     SDL_GPURenderPass *pass;
     float uniforms[28] = {0};
+    float output_mode[4] = {0};
     if (!panel || !panel->pipeline || !panel->sampler || !commands ||
         !color || !material || !snapshot || !view_projection || !center ||
         !snapshot->rgba || !snapshot->width || !snapshot->height ||
@@ -142,6 +143,9 @@ static int door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     binding.sampler = panel->sampler;
     SDL_BindGPUFragmentSamplers(pass, 0u, &binding, 1u);
     SDL_PushGPUVertexUniformData(commands, 0u, uniforms, sizeof(uniforms));
+    output_mode[0] = panel->color_format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM ||
+        panel->color_format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
+    SDL_PushGPUFragmentUniformData(commands, 0u, output_mode, sizeof(output_mode));
     SDL_DrawGPUPrimitives(pass, 6u, 1u, 0u, 0u);
     SDL_EndGPURenderPass(pass);
     return 1;

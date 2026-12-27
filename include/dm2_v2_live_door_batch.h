@@ -4,12 +4,15 @@
 #include "dm2_v2_gpu_frame_owner.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v2_gpu_creature.h"
+#include "dm2_v2_gpu_door_panel.h"
 
 typedef struct DM2_V2_LiveDoorBatch {
     uint64_t generation;
     uint32_t plan_hash;
     unsigned count;
     unsigned char volume_panel[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
+    unsigned char kind[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
+    unsigned char view_square[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
     DM2_V2_WallMaterialSnapshot *panels[DM2_V1_GDAT_DOOR_OVERLAY_M11_COMMAND_MAX];
 } DM2_V2_LiveDoorBatch;
 
@@ -26,5 +29,14 @@ int dm2_v2_gpu_draw_door_batch(DM2_V2_GPUFrameOwner *owner,
 int dm2_v2_gpu_draw_door_batch_with_volume(DM2_V2_GPUFrameOwner *owner,
     const DM2_V2_LiveDoorBatch *batch, DM2_V2_GPUCreature *volume,
     const DM2_V2_GPUSceneFrame *lighting);
+
+/* Experimental world-space leaves. Other door overlays retain their V1
+ * painter order. The panel must load the scene's D32 depth attachment.
+ * Failure means the caller must present the original V1 frame. */
+int dm2_v2_gpu_draw_door_batch_with_world_leaves(DM2_V2_GPUFrameOwner *owner,
+    const DM2_V2_LiveDoorBatch *batch, DM2_V2_GPUDoorPanel *panel,
+    const DM2_V1_AssetLoader *loader, const DM2_V2_SceneDoors *doors,
+    const DM2_V1_ViewportM11FrameReceipt *frame, const uint8_t rgb8[256][3],
+    const DM2_V2_GPUSceneFrame *projection);
 
 #endif

@@ -1,3 +1,13 @@
+## Experimental world-space DM2 doors
+
+The opt-in `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` path binds complete
+mounted panel textures to depth-tested world leaves. It checks the accepted
+frame and source identities before drawing, and retains V1 when binding
+fails. The source-binding test passes through CMake/CTest. GPU depth and
+DOS New Game motion checks passed with in-memory door states 1–4.
+Matched DOS perspective, lighting, continuous motion and physical frames
+remain unverified. The default preview is unchanged.
+
 ## Aura of Speed command
 
 The CMDSTR action 9 dispatcher now updates the same capped source speed

@@ -8705,6 +8705,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_creature.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_creatures.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_doors.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_live_door_leaf_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_frame_owner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_rgba_material.c"
@@ -8746,6 +8747,7 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
         src/dm2/dm2_v2_gpu_creature.c
         src/dm2/dm2_v2_gpu_live_creatures.c
         src/dm2/dm2_v2_gpu_live_doors.c
+        src/dm2/dm2_v2_live_door_leaf_material.c
         src/dm2/dm2_v2_gpu_frame_owner.c
         src/dm2/dm2_v2_gpu_door_material.c
         src/dm2/dm2_v2_gpu_rgba_material.c
@@ -8755,6 +8757,14 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3
         PRIVATE firestaff_dm2_v2)
+    add_executable(test_dm2_v2_live_door_leaf_material
+        tests/test_dm2_v2_live_door_leaf_material.c
+        src/dm2/dm2_v2_live_door_leaf_material.c
+        src/dm2/dm2_v2_door_material_rgba.c)
+    target_include_directories(test_dm2_v2_live_door_leaf_material PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm2_v2_live_door_leaf_material
+        COMMAND test_dm2_v2_live_door_leaf_material)
     if(NOT MSVC)
         target_compile_options(firestaff_dm2_v2_gpu_scene PRIVATE -Wall -Wextra -Werror)
     endif()
@@ -8814,6 +8824,18 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl")
         add_custom_target(dm2_v2_door_panel_shaders
             DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}")
+        set(DM2_DOOR_EMBEDDED_H
+            "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel_embedded.h")
+        add_custom_command(OUTPUT "${DM2_DOOR_EMBEDDED_H}"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py"
+                    "${DM2_DOOR_EMBEDDED_H}"
+                    "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}"
+                    dm2_v2_door_panel
+            DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
+        add_custom_target(dm2_v2_door_panel_embedded
+            DEPENDS "${DM2_DOOR_EMBEDDED_H}")
         set(DM2_WALL_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel.vert.spv")
         set(DM2_WALL_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel.frag.spv")
         add_custom_command(OUTPUT "${DM2_WALL_VERT_SPV}"
@@ -9547,6 +9569,9 @@ if(TARGET dm2_v2_scene_embedded)
 endif()
 if(TARGET dm2_v2_wall_panel_embedded)
     add_dependencies(firestaff_m11 dm2_v2_wall_panel_embedded)
+endif()
+if(TARGET dm2_v2_door_panel_embedded)
+    add_dependencies(firestaff_m11 dm2_v2_door_panel_embedded)
 endif()
 if(NOT MSVC)
     target_compile_options(firestaff_m11 PRIVATE -Wall -Wextra -O2)

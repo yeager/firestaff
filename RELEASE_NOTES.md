@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add opt-in depth-tested world-space DM2 door leaves. Set
+  `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` with the experimental GPU preview.
+
 - Enable the DM2 Aura of Speed hand command's source speed counter.
 
 - Pause pending DM2 push/pull movement while the party sleeps.
