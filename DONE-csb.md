@@ -11222,3 +11222,17 @@ pixels. AddressSanitizer rejected an injected construction failure
 cleanly. The original bitmap establishes the shared aspect, while
 finger articulation and thickness are modeled interpretations. Natural
 encounters and projectile appearance remain to be reviewed.
+
+## CSB Modern plate greaves
+
+ReDMCSB selects F31 G555 for C06 subtypes 41, 46 and 51. Modern
+renders the shared aspect with paired shin plates, knee caps, ankle
+plates and raised steel trim in both floor and projectile paths.
+
+The local geometry test and repeatable Bob export passed. English and
+Japanese original-media floor sweeps passed on hardware and Mesa. All
+three subtypes rendered identically, with 2,019 changed hardware pixels
+in the controlled viewport. Injected construction failure was rejected
+cleanly under AddressSanitizer. The original bitmap supports the shared
+aspect, while the modeled depth remains an interpretation. Natural
+encounters and projectile appearance still need visual review.

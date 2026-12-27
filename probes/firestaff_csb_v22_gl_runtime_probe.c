@@ -6663,7 +6663,7 @@ int main(int argc, char **argv)
             memset(expanded + old_size + 2, 0, 6u);
             group_record[0] = 0x00u;
             group_record[1] = (uint8_t)(type << 2);
-            uint64_t plate_hash = 0, gauntlet_hash = 0;
+            uint64_t plate_hash = 0, gauntlet_hash = 0, greave_hash = 0;
             for (int subtype = 0; subtype < family_count[type]; ++subtype) {
                 size_t changed = 0;
                 if (type == 8)
@@ -6677,6 +6677,24 @@ int main(int argc, char **argv)
                     fprintf(stderr, "floor GPU failed type=%d subtype=%d\n",
                             type, subtype);
                     goto cleanup;
+                }
+                if (type == 6 && (subtype == 41 || subtype == 46 || subtype == 51)) {
+                    uint64_t hash = UINT64_C(14695981039346656037);
+                    size_t greave_changed = 0;
+                    for (i = 0; i < pixels; ++i) {
+                        hash = (hash ^ second[i]) * UINT64_C(1099511628211);
+                        if (i % 4u == 0)
+                            greave_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    }
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 555 || greave_changed < 20u ||
+                        (subtype != 41 && hash != greave_hash)) goto cleanup;
+                    greave_hash = hash;
+                    if (subtype == 51) {
+                        if (!write_capture(getenv("FIRESTAFF_CSB_V22_GREAVES_CAPTURE"), second))
+                            goto cleanup;
+                        printf("CSB V2.2 F31 greaves viewport: changed=%zu\n", greave_changed);
+                    }
                 }
                 if (type == 6 && (subtype == 40 || subtype == 45 ||
                                   subtype == 50 || subtype == 55)) {

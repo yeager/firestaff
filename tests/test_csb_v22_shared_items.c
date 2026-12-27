@@ -14,6 +14,7 @@
 #include "csb_v22_mail_aketon.h"
 #include "csb_v22_plate_cuirass.h"
 #include "csb_v22_plate_gauntlets.h"
+#include "csb_v22_plate_greaves.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -555,6 +556,19 @@ int main(void)
     assert(gauntlet_bands == 3u);
     assert(!csb_v22_plate_gauntlets_textures(palette, color, detail, 1));
     assert(csb_v22_plate_gauntlets_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_plate_greaves_build(front, 1, &n));
+    assert(csb_v22_plate_greaves_build(front, capacity, &n) && n > 2000 && n <= 6144);
+    unsigned greave_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        greave_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(greave_bands == 3u);
+    assert(!csb_v22_plate_greaves_textures(palette, color, detail, 1));
+    assert(csb_v22_plate_greaves_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;
