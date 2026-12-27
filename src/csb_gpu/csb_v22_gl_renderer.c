@@ -1643,22 +1643,19 @@ static float halton(unsigned int index, unsigned int base)
  * screen center. The depth is in the same window-space units as scene_depth.
  * The viewport marks only source creature groups as potential subjects. */
 static float creature_focus_depth(const CSB_V22_GLActorDraw *actors, int count,
-                                  const float vp[16])
+                                  const float vp[16], const float *bottoms,
+                                  const float *tops)
 {
     float nearest = 2.0f;
     for (int a = 0; a < count; ++a) {
         const CSB_V22_ActorPacket *packet = actors[a].packet;
         const float *vertices;
-        float bottom = 0.0f, top = 0.0f;
+        float bottom, top;
         if (!actors[a].dof_subject || !packet || packet->vertex_count < 1 ||
             packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
             !(vertices = csb_v22_actor_packet_vertices(packet))) continue;
-        bottom = top = vertices[1];
-        for (int i = 1; i < packet->vertex_count; ++i) {
-            float y = vertices[i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1];
-            bottom = fminf(bottom, y);
-            top = fmaxf(top, y);
-        }
+        bottom = bottoms[a];
+        top = tops[a];
         if (!isfinite(bottom) || !isfinite(top) || top <= bottom) continue;
         for (int i = 0; i < packet->vertex_count; ++i) {
             const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
@@ -1690,6 +1687,7 @@ static int draw_internal(
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadows[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
+    float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
     float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
@@ -1760,9 +1758,27 @@ static int draw_internal(
             torch_lights[torch_light_count * 4 + 3] = actor->torch_light_intensity;
             ++torch_light_count;
         }
-        for (i = 0; i < actor->packet->vertex_count *
-                        CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
-            if (!isfinite(csb_v22_actor_packet_vertices(actor->packet)[i])) return 0;
+        if (state->depth_of_field_strength > 0.0f && actor->dof_subject) {
+            /* Collect the focus bounds during the existing finite check.
+             * The focus pass still projects the same upper-body vertices. */
+            const float *vertices = csb_v22_actor_packet_vertices(actor->packet);
+            float bottom = vertices[1], top = vertices[1];
+            for (int v = 0; v < actor->packet->vertex_count; ++v) {
+                const float *vertex = vertices + v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                for (int c = 0; c < CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++c)
+                    if (!isfinite(vertex[c])) return 0;
+                if (v) {
+                    bottom = fminf(bottom, vertex[1]);
+                    top = fmaxf(top, vertex[1]);
+                }
+            }
+            focus_bottoms[actor_index] = bottom;
+            focus_tops[actor_index] = top;
+        } else {
+            for (i = 0; i < actor->packet->vertex_count *
+                            CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
+                if (!isfinite(csb_v22_actor_packet_vertices(actor->packet)[i])) return 0;
+        }
         /* Use the grounded portion of the mesh, so an extended weapon
          * or arm does not enlarge the shadow under the feet. */
         if (csb_v22_actor_contact_bounds(actor->packet,
@@ -2334,7 +2350,8 @@ static int draw_internal(
                 state->contact_occlusion_strength);
     {
         float focus = state->depth_of_field_strength > 0.0f
-            ? creature_focus_depth(actors, actor_count, view_projection) : -1.0f;
+            ? creature_focus_depth(actors, actor_count, view_projection,
+                                   focus_bottoms, focus_tops) : -1.0f;
         glUniform1f(glGetUniformLocation(state->display_program, "dof_strength"),
                     state->depth_of_field_strength);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_focus_depth"),

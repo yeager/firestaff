@@ -12262,3 +12262,15 @@ The F31E/J original-media offscreen GL test binds hostile nearest-filter
 samplers on all ten units. The previous renderer failed the F31E image
 comparison. Both editions passed after the change, with all bindings
 restored. This test does not exercise every possible host GL state.
+
+## CSB Modern depth-of-field bounds collection
+
+The renderer collects each marked creature's vertical bounds during the
+existing vertex validation pass. Focus selection reuses those bounds and
+projects the same upper-body vertices as before, avoiding one complete
+vertex traversal per focus subject. No public API or focus rule changes.
+
+The original FM Towns English and Japanese GL probes passed on AMD and
+Mesa. Captured depth-of-field frames matched the preceding renderer
+byte-for-byte on each driver. This verifies the tested scenes, and does
+not measure a sustained gameplay speedup.
