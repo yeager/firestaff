@@ -489,6 +489,22 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] += gold*(0.84f-mat.baseColor[1]);
         }
     }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        dm1_modern_armour_leg(p->sourceCreatureType,index) &&
+        point->u < -0.024f && point->v > 0.18f && point->v < 1.08f) {
+        /* G645 shows grey backing (12) between brown fastenings
+         * (3 and 5) behind each knee and above the ankle. */
+        float h = point->v;
+        int strap = (h > 0.74f && point->u > -0.082f) ||
+                    (h > 0.51f && h < 0.58f) || h < 0.26f;
+        if (strap || h > 0.61f) {
+            mat.baseColor[0] = strap ? 0.155f : 0.067f;
+            mat.baseColor[1] = strap ? 0.055f : 0.067f;
+            mat.baseColor[2] = strap ? 0.016f : 0.067f;
+            mat.metallic = 0.0f;
+            mat.roughness = 0.81f;
+        }
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&
         !p->sourceItemMesh && point->material == 3) {
         /* G647–650 put cyan (4) above deep blue (14), with a small

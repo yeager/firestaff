@@ -247,7 +247,13 @@ Keep the cuirass, fauld and armet first in that order. Their 436, 141
 and 278 vertices carry the study's eight flutes in the lighting.
 Slopes follow the study's radial amplitudes of 0.012, 0.021 and
 0.029. The blends between sections and polish marks are inferred.
-The crest, visor, slots, limbs and both swords retain their finishes.
+The crest, visor, slots, arms and both swords retain their finishes.
+
+G645 shows dark grey (12) and brown (3 and 5) behind the leg plates.
+Keep the leg assemblies at offsets 2286 and 2635 after the swords.
+The renderer removes the resting stride shear and measures depth from
+the study’s hip, knee and ankle guides to place the backing. The brown
+fastenings and their widths are inferred from the rear view.
 
 ## Materializer G647–G650
 

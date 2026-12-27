@@ -592,6 +592,16 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    z=i>=DM1_MODERN_ARMET_START?z-0.045f:1.55f*z;
    p->u=0.5f+atan2f(x,z)/(2.0f*PI);
    p->v=rest->y/BOB_SCALE;
+  }else if(dm1_modern_armour_leg(t,i)){
+   /* G645. Undo the resting stride shear and measure depth from
+    * the study's hip, knee and ankle line on each leg. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   float d=rest->x>0?1.0f:-1.0f,y=rest->y/BOB_SCALE;
+   float knee=0.064f+d*0.106f,ankle=0.019f+d*0.166f;
+   float axis=y>0.658f?knee*(1.16f-y)/0.502f:
+                         knee+(ankle-knee)*(0.658f-y)/0.504f;
+   p->u=rest->z/BOB_SCALE+d*0.206f*(y-1.16f)-axis;
+   p->v=y;
   }else if(t==20&&p->material<3){
    /* G651–652. Sweep two currents across the posed water in Bob units.
     * Each travels a whole number of wavelengths per animation loop. */

@@ -562,6 +562,22 @@ static int trolin_club(const float *pixels, const uint16_t *ids, int right)
     return 0;
 }
 
+/* G645 shows dark backing above both knees. The G643 front
+ * is bright steel in the same part of the frame. */
+static int armour_legs(const float *pixels, const uint16_t *ids, int rear)
+{
+    unsigned dark[2] = {0, 0};
+    for (int y=144; y<169; ++y)
+        for (int x=W/2-28; x<W/2+28; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            if (ids[i]==6 && c[0]+c[1]+c[2]<0.095f) ++dark[x>=W/2];
+        }
+    if (rear ? dark[0]>250 && dark[1]>250 : dark[0]+dark[1]<80) return 1;
+    fprintf(stderr, "Armour rear=%d dark thigh pixels %u/%u\n",rear,dark[0],dark[1]);
+    return 0;
+}
+
 /* G657 and G660 show pale claw tips on both feet. Only G660
  * has a pair of white fangs against the dark mouth. */
 static int demon_ivory(const float *pixels, const uint16_t *ids, int strike)
@@ -940,6 +956,12 @@ int main(void)
             if (!dragon_tongue(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!dragon_tongue(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 18 && (view == 0 || view == 2)) {
+            if (!armour_legs(hdr,material,view == 2)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!armour_legs(gpuHdr,gpuMaterial,view == 2)) return 1;
 #endif
         }
         if (type == 18 && view == 3) {

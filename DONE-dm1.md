@@ -205,6 +205,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Animated Armour leg plates
+
+The rear of the thigh plates now shows dark backing and brown trim
+from PC34 G645. Six map 11 views and controlled front and strike views
+at (9,24) facing north kept the original ownership masks on CPU and
+OpenGL. Both swords retain their geometry and finish.
+
 ## Modern Demon claws and fangs
 
 The four claws have pale tips in G657 and G660. Both fangs brighten as
