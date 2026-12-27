@@ -25,6 +25,7 @@ static int check(const CSB_V22_WideCells *cells, const CSB_V22_WideMesh *mesh,
                  int *removed)
 {
     static CSB_V22_WideDrawPacket full, visible, before;
+    static CSB_V22_WideMesh invalid;
     CSB_V22_WideVisibility proof;
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     int kept = 0;
@@ -57,7 +58,7 @@ static int check(const CSB_V22_WideCells *cells, const CSB_V22_WideMesh *mesh,
     }
     if (visible.vertex_count != kept * 6) return 0;
     before = visible;
-    CSB_V22_WideMesh invalid = *mesh;
+    invalid = *mesh;
     invalid.quads[0].source_square = cells->count;
     if (csb_v22_wide_visible_packet_build(cells, &invalid, rects, &visible) ||
         memcmp(&before, &visible, sizeof(before))) return 0;
