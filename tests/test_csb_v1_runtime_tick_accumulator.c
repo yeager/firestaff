@@ -13971,7 +13971,7 @@ static void test_c38_hidden_party_returns_to_group_approach(void)
           "C7 keeps the last-seen target while the wall blocks sight");
 }
 
-static void test_c37_group_approach_teleporter_rotation(void)
+static void test_c37_group_approach_teleporter_rotation(int self_target)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -14011,7 +14011,7 @@ static void test_c37_group_approach_teleporter_rotation(void)
     test_put_le16(raw, 86, 0u);
     test_put_le16(raw, 88, 0xfffeu);
     test_put_le16(raw, 90,
-                  (uint16_t)(2u | (1u << 5) | (1u << 10) |
+                  (uint16_t)((self_target ? 1u : 2u) | (1u << 5) | (1u << 10) |
                              (1u << 13) | 0x8000u));
     test_put_le16(raw, 92, 0u);
     test_put_le16(raw, 100, 0xfffeu);
@@ -14062,6 +14062,23 @@ static void test_c37_group_approach_teleporter_rotation(void)
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 group chained teleporter fixture dispatches the approach event");
+    if (self_target) {
+        flags = test_get_le16(raw, 114);
+        CHECK(test_get_le16(raw, 68) == (uint16_t)(1u << 10) &&
+              test_get_le16(raw, 70) == (uint16_t)((1u << 10) | 1u) &&
+              test_get_le16(raw, 88) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 100) == 0xfffeu,
+              "F0267 keeps the group behind the self-target C01");
+        CHECK(raw[105] == 2u && ((flags >> 8) & 3u) == 3u &&
+              (profile.active_group_state[0].directions & 3u) == 3u,
+              "F0262 rotates cells and facing before stopping on a self-target");
+        event_index = find_queued_group_boundary(&profile);
+        CHECK(event_index >= 0 &&
+              profile.timeline_queue.events[event_index].b_mapX == 1 &&
+              profile.timeline_queue.events[event_index].b_mapY == 1,
+              "C37 requeues at the self-target without looping");
+        return;
+    }
     CHECK(test_get_le16(raw, 66) == 0xfffeu,
           "C37 group chained teleporter removes the group from the source square");
     CHECK(test_get_le16(raw, 68) == (uint16_t)(1u << 10),
@@ -23552,7 +23569,8 @@ int main(int argc, char **argv)
     test_c38_closed_door_visibility_uses_map_door_set();
     test_f20_f31_wander_smells_unseen_party();
     test_c38_hidden_party_returns_to_group_approach();
-    test_c37_group_approach_teleporter_rotation();
+    test_c37_group_approach_teleporter_rotation(0);
+    test_c37_group_approach_teleporter_rotation(1);
     test_c37_group_stair_transition();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();

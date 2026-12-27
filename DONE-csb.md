@@ -12560,3 +12560,14 @@ Mesh and draw-packet tests verify the rim UVs and material selection.
 Original F31E/J atlas inspection identified the floor and wall source
 regions, and both viewport probes passed. A matched live pit capture
 remains open.
+
+## CSB self-target teleporter rotation
+
+MOVESENS.C F0267:486–540 applies F0262 rotation before stopping
+on a self-target. The group now retains its square link and rotates
+its packed cells and facing once before the chain stops.
+
+The tick test exercises a two-teleporter chain ending on itself and
+checks the link, facing, cells and requeued C37. The previous code
+failed the rotation check. F31E/J closed-square regressions pass.
+A naturally occurring self-target encounter remains unverified.

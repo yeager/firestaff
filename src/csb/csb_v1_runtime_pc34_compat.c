@@ -8401,6 +8401,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         int raw_square;
         int square_type;
         int scope = 0;
+        int self_target = 0;
         int thing_type = -1;
         int thing_size = 0;
         int creature_type;
@@ -8577,19 +8578,18 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             csb_v1_runtime_request_buzz_sound(
                 profile, teleporter.target_map_x, teleporter.target_map_y);
         }
-        if (teleporter.target_map_index == current_map_index &&
+        /* MOVESENS.C F0267:486-540 rotates through F0262 before
+         * breaking on a self-target. The group is already on this square;
+         * retain its link and update its facing and cells once. */
+        self_target = teleporter.target_map_index == current_map_index &&
             teleporter.target_map_x == *inout_map_x &&
-            teleporter.target_map_y == *inout_map_y) {
+            teleporter.target_map_y == *inout_map_y;
+        if (!self_target && csb_v1_runtime_group_destination_is_blocked(
+                dungeon, teleporter.target_map_index,
+                teleporter.target_map_x, teleporter.target_map_y)) {
             break;
         }
-        if (csb_v1_runtime_group_destination_is_blocked(
-                dungeon,
-                teleporter.target_map_index,
-                teleporter.target_map_x,
-                teleporter.target_map_y)) {
-            break;
-        }
-        if (csb_v1_runtime_group_destination_has_party_or_group(
+        if (!self_target && csb_v1_runtime_group_destination_has_party_or_group(
                 profile,
                 teleporter.target_map_index,
                 teleporter.target_map_x,
@@ -8645,7 +8645,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 &result) != 0) {
             break;
         }
-        if (!csb_v1_runtime_move_group_thing_to_square(
+        if (!self_target && !csb_v1_runtime_move_group_thing_to_square(
                 profile, dungeon,
                 group_thing,
                 current_map_index,
@@ -8677,6 +8677,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         flags = (uint16_t)((flags & ~(uint16_t)(0x03u << 8)) |
                            (uint16_t)((result.directions_packed & 0x03u) << 8));
         csb_v1_runtime_write_u16(group_record + 14, flags);
+        if (self_target) break;
         *inout_map_index = teleporter.target_map_index;
         *inout_map_x = teleporter.target_map_x;
         *inout_map_y = teleporter.target_map_y;
