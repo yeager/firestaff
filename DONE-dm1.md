@@ -1,3 +1,12 @@
+## Modern Lord Chaos materials
+
+The PC34 map 12 group 0x105f at (15,0) retained its source ownership
+masks on CPU and OpenGL across four controlled directions. The original
+front view uses two warm centers with dark red edges. The rear view has
+no visible eyes. CPU and OpenGL tests cover both views and the attack
+without incident light. All 1,170 Bob vertices and pose deltas matched
+the existing bake.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

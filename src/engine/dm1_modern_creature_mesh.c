@@ -92,7 +92,7 @@ static const unsigned char colors[27][6]={
  {221,219,207,149,140,115},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
- {225,118,12,23,188,11},{146,69,32,48,62,151},{54,54,57,121,118,114},
+ {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
  {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
@@ -190,6 +190,13 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->baseColor[0]=0.017f;out->baseColor[1]=0.37f;out->baseColor[2]=0.76f;
   out->emissive[0]=0.01f;out->emissive[1]=0.13f;out->emissive[2]=0.32f;
  }
+ /* PC34 G661/G664. The mask encloses two red eyes.
+  * G662 exposes only one eye. */
+ if(t==23&&m==2)for(int c=0;c<3;c++)out->baseColor[c]=0.002f;
+ if(t==23&&m==3){
+  out->baseColor[0]=1.0f;out->baseColor[1]=out->baseColor[2]=0.0f;
+  out->emissive[0]=0.32f;out->emissive[1]=out->emissive[2]=0.0f;
+ }
  if(m==3&&t==9)for(int c=0;c<3;c++){
   out->baseColor[c]=0.91f;out->emissive[c]=0.65f;
  }
@@ -205,6 +212,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
  if(t==21)out->roughness=m==0?0.36f:m==1?0.51f:m==2?0.21f:0.19f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
+ if(t==23)out->roughness=m==0?0.94f:m==1?0.47f:m==2?0.98f:0.31f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2){

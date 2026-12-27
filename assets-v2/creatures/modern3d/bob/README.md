@@ -284,6 +284,16 @@ before orienting a side view. Conflicting receipts keep the original
 presentation. The correction affects only the rendered profile and
 leaves group directions and attack decisions unchanged.
 
+## Lord Chaos G661–G664
+
+[23-lord-chaos.pipe](23-lord-chaos.pipe) uses six robe folds from
+[lords.pipe](lords.pipe). G661 and G664 have two eyes, each with
+three dark red samples (9) around a center (8). Map 12 D1 draws
+the G661 centers at (28,16) and (34,16) in palette entry 5. G662
+exposes one eye. G663 uses black for all 5,031 opaque samples.
+Modern darkens the back using posed normals and keeps some reflected
+light on the cloth. The smooth transition and eye glow are inferred.
+
 ## Red Dragon G665–G668
 
 [24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).

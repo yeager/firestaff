@@ -407,6 +407,29 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[1] *= 0.06f + 0.94f*amber;
         mat.roughness += 0.08f*grain;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 23 &&
+        !p->sourceItemMesh && point->material == 3) {
+        /* Map 12 D1 G661 draws each eye as three dark red pixels (9)
+         * around a warm center (source 8 becomes palette entry 5). */
+        float center = fminf(1.0f, fmaxf(0.0f, (point->nz-0.69f)*3.3f));
+        mat.emissive[0] += 0.41f*center;
+        mat.emissive[1] = 0.18f*center;
+        mat.baseColor[1] = 0.22f*center;
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 23 &&
+        !p->sourceItemMesh && point->material < 2) {
+        /* G663 is entirely black. Fade the G661/G662 grey folds (12,1)
+         * and mask (2) into the back in model space. Bob places the six
+         * pleats after the robe and the sleeve bands after both sleeves. */
+        int pleat = index >= 110 && index < 302;
+        int trim = point->material == 1 && index >= 774;
+        float front = fminf(1.0f, fmaxf(0.0f, 0.30f + 0.86f*point->nz));
+        float gain = 0.042f + front*front*(3.0f-2.0f*front);
+        if (pleat) gain *= 2.25f;
+        if (trim) gain *= 0.39f;
+        for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
+        mat.roughness += (1.0f-mat.roughness)*(1.0f-front);
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 2 && index < 90u) {
         /* The first Bob part is the tongue exposed in G668. Leave

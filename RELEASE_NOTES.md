@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Restore the red glow around Lord Chaos’s eyes and deepen the shadows
+  on the back of his robe in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
