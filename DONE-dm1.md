@@ -1,3 +1,10 @@
+## Modern Screamer roots and foliage
+
+The revised Bob Screamer has forked roots, a branching ochre collar and
+textured foliage. PC34 single and four-Screamer views passed CPU and
+OpenGL checks. The other 26 creature meshes remained unchanged. Crown
+texture stretches at some edges and motion between source poses is inferred.
+
 ## Modern floor apple and cheese
 
 Verified the original PC34 G526 apple and G525 cheese bounds and excluded

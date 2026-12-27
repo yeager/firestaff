@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Shape Modern DM1 Screamer roots, stalks and foliage after PC34.
+
 - Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.
 - The experimental DM2 Modern GPU preview draws eligible source-derived
   creature volumes with cached meshes and textures. Unsupported compositions

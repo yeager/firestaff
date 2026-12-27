@@ -31,6 +31,23 @@ both gait extremes, rest and attack. Fine barbs and the small sickle
 teeth are omitted. The timing and reach are inferred, and the rear
 silhouette retains a taller, straighter tail than G586.
 
+## Screamer G603–G604
+
+[06-screamer.pipe](06-screamer.pipe) reworks the existing DM1 Bob study.
+Both 64×60 source images show a mottled green crown above a narrow
+yellow collar. G604 changes the root fan while keeping the crown nearly
+stationary. The ten main roots pivot in alternating directions, each
+with a smaller branch. The stalks and their forks have a matte yellow
+finish. Bob verifies 140 closed components in the 2,987-vertex,
+5,414-triangle mesh at rest, strike and both gait extremes.
+
+The CPU and OpenGL renderers use the same staggered leaf pattern and
+longitudinal bark grain. Both vary color and roughness with the creature
+detail setting and fade with distance. Rest-pose coordinates keep the
+surface pattern attached as the roots turn. The projection stretches
+over some edges of the crown. The radial layout and motion between
+poses are inferred because PC34 supplies only the two views.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)

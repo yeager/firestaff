@@ -686,6 +686,38 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
+    /* A single G603 Screamer in the westward corridor. Its head and
+     * branching collar sit above the root fan in a 64 by 60 source draw. */
+    view.world.party.mapIndex=view.world.newPartyMapIndex=1;
+    view.world.party.mapX=6;view.world.party.mapY=24;view.world.party.direction=3;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        uint64_t mask=0;
+        unsigned covered=0,green=0,roots=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.groupThing!=0x109a || draw.creatureType!=6 ||
+           draw.graphicsId!=603 || draw.destinationX!=80 || draw.destinationY!=84 ||
+           draw.destinationW!=64 || draw.destinationH!=60 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=84;y<144;y++)for(int x=80;x<144;x++){
+            if(writers[(y-33)*224+x]!=1)continue;
+            const uint8_t *pixel=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+            if(y<108 && pixel[1]>pixel[0]+22 && pixel[1]>pixel[2]+22)green++;
+            if(y>115 && pixel[0]>pixel[1]+24 && pixel[1]>pixel[2]+8)roots++;
+            covered++;
+        }
+        if(covered!=2014 || green<400 || roots<250)goto done;
+        printf("PC34 G603 verified %u crown and %u root samples\n",green,roots);
+    }
     for(int map=0;map<2;map++){
         const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
         for(int x=0;x<m->width;x+=4)for(int y=0;y<m->height;y+=4){

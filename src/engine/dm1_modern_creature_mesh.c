@@ -79,7 +79,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
 static const unsigned char colors[27][6]={
  {167,103,34,217,161,42},{54,130,43,69,166,154},{143,70,37,77,145,42},
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
- {108,64,32,63,135,46},{102,99,93,163,155,145},{25,37,29,39,95,41},
+ {111,65,21,32,158,51},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {221,219,207,149,140,115},{46,111,58,68,147,178},{136,67,30,106,51,26},
  {158,43,123,136,59,32},{107,109,55,157,122,60},{215,148,33,255,223,46},
@@ -104,6 +104,14 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  }
  if(m==2&&t==2){
   out->baseColor[0]=linear(37);out->baseColor[1]=linear(137);out->baseColor[2]=linear(202);
+ }
+ if(m==2&&t==6){
+  out->baseColor[0]=linear(13);out->baseColor[1]=linear(116);out->baseColor[2]=linear(31);
+ }
+ if(m==3&&t==6){
+  /* G603 shows yellow stalks beneath the green crown. */
+  out->baseColor[0]=linear(255);out->baseColor[1]=linear(214);out->baseColor[2]=linear(52);
+  memset(out->emissive,0,sizeof(out->emissive));
  }
  if(m==3&&t==12){
   /* The Skeleton has empty orbits. Reserve this slot for G619 oak. */
@@ -148,6 +156,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  out->roughness=m==3?0.23f:m==2?0.62f:0.78f;
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
+ if(t==6)out->roughness=m==0?0.86f:m==3?0.67f:0.64f;
  if(t==12&&m==3)out->roughness=0.75f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
@@ -442,7 +451,18 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  for(unsigned i=0;i<m->vertexCount;i++){
   DM1ModernCreatureVertex *p=m->vertices+i;
   p->x*=factor;p->z*=factor;p->y=(p->y-lo)*factor;
-  if(t==9){
+  if(t==6){
+   /* Lock the grain to the G603 pose. Wrap the fibres around the trunk
+    * and project the crown obliquely to avoid pinching the top. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   if(p->material==0){
+    p->u=0.5f+atan2f(rest->x,rest->z)/(2.0f*PI);
+    p->v=rest->y/BOB_SCALE;
+   }else{
+    p->u=0.5f+(0.35f*rest->x+0.21f*rest->z)/BOB_SCALE;
+    p->v=0.12f+(0.42f*rest->y-0.18f*rest->z)/BOB_SCALE;
+   }
+  }else if(t==9){
    /* Project stone grain once in the Golem's rest frame so the surface
     * stays attached to the club, feet and hands throughout the strike. */
    const BobPoint *rest=bobPoints+model->point+i;

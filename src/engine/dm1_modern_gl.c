@@ -459,10 +459,22 @@ static const char fragment_shader[]=
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ /* Match screamer_detail in the CPU renderer. */
  " if(vTint< -7.5&&vSpriteLayer>=0.0){\n"
  "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
- "   float scales=texture(meshDetailMap,vUv*12.0).a*(255.0/128.0);\n"
- "   float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*(scales-1.0);\n"
+ "   float variation;\n"
+ "   if(vTint< -9.5){\n"
+ "    float a=vUv.x*6.28318530718;\n"
+ "    float ridge=a*63.0+1.9*sin(a*9.0+vUv.y*13.0)+0.6*sin(a*22.0-vUv.y*24.0);\n"
+ "    variation=0.26*sin(ridge)+0.14*sin(2.0*ridge+vUv.y*5.0);\n"
+ "   }else if(vTint< -8.5){\n"
+ "    float x=vUv.x*59.0+0.56*sin(vUv.y*61.0+vUv.x*14.0);\n"
+ "    float y=vUv.y*45.0+0.52*sin(vUv.x*37.0-vUv.y*18.0);\n"
+ "    float edge=abs(fract(x+0.47*floor(y))-0.5);\n"
+ "    float tip=fract(y)+1.9*edge*edge;\n"
+ "    variation=0.57*cos(5.3*tip-1.6)+0.19*sin(13.0*edge+tip);\n"
+ "   }else variation=texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
+ "   float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*variation;\n"
  "   base*=1.0+gain;rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
  " else if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
  "  if((stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
@@ -1542,8 +1554,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
-   * -8 reads the Dragon scales from the mesh detail texture alpha. */
+   * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
+         p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          dm1_creature_stone_surface(p,point->material)?-7.0f:
          p->sourceCreatureType==2?-4.0f:

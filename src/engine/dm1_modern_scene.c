@@ -1101,6 +1101,23 @@ static float creature_contrast(const uint8_t *map,int size,float u,float v){
  return ((1.0f-ty)*a+ty*b)/128.0f;
 }
 
+/* Repeat staggered leaf tips around the G603 crown, with a bright fold
+ * on one edge. The bark splits along the trunk. Keep the angular grain
+ * periodic at the UV seam. Match the Modern GL fragment program. */
+static float screamer_detail(float u,float v,int bark){
+ if(bark){
+  float angle=u*6.28318530718f;
+  float ridge=angle*63.0f+1.9f*sinf(angle*9.0f+v*13.0f)+0.6f*sinf(angle*22.0f-v*24.0f);
+  return 0.26f*sinf(ridge)+0.14f*sinf(2.0f*ridge+v*5.0f);
+ }
+ float x=u*59.0f+0.56f*sinf(v*61.0f+u*14.0f);
+ float y=v*45.0f+0.52f*sinf(u*37.0f-v*18.0f);
+ x+=0.47f*floorf(y);
+ float edge=fabsf(x-floorf(x)-0.5f);
+ float tip=y-floorf(y)+1.9f*edge*edge;
+ return 0.57f*cosf(5.3f*tip-1.6f)+0.19f*sinf(13.0f*edge+tip);
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1218,6 +1235,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
+  int tree=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==6&&
+           mesh->vertices[mesh->indices[i]].material!=3;
   int scales=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==24&&
              mesh->vertices[mesh->indices[i]].material==0;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
@@ -1279,11 +1298,12 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
     mat.normal=detail->normal;
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
-    if(scales&&distance<3.8f){
+    if((scales||tree)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
-     float sample=creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,
-                                    u*1.5f,v*1.5f);
-     float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*(sample-1.0f);
+     float variation=tree?screamer_detail(u*0.125f,v*0.125f,
+                            mesh->vertices[mesh->indices[i]].material==0):
+        creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,u*1.5f,v*1.5f)-1.0f;
+     float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*variation;
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain;
      mat.roughness=limit(mat.roughness-0.25f*gain,0.04f,1.0f);
     }

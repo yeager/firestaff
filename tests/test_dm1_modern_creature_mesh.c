@@ -167,6 +167,27 @@ int main(void){
   CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount&&
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
+  if(t==6){
+   /* G604 rakes the roots in opposing arcs. The green cap and
+    * its yellow stalks move much less and retain their surface UVs. */
+   CHECK(!asset&&a.vertexCount==2987&&a.indexCount==16242);
+   DM1ModernCreatureMaterial gold;
+   CHECK(dm1_modern_creature_material(t,3,&gold));
+   CHECK(gold.baseColor[1]>0.6f&&gold.baseColor[2]<0.04f&&!gold.emissive[0]);
+   unsigned crown=0,stalks=0,rake[2]={0};
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    CHECK(p->u==q->u&&p->v==q->v);
+    if(p->material==0){
+     if(p->y<0.15f&&fabsf(q->x-p->x)>0.09f)rake[q->x>p->x]++;
+    }else{
+     CHECK(fabsf(q->x-p->x)<0.02f&&fabsf(q->z-p->z)<0.05f);
+     if(p->material==3&&p->y>0.88f&&p->y<1.23f)stalks++;
+     if(p->material!=3&&p->y>1.12f)crown++;
+    }
+   }
+   CHECK(crown>1100&&stalks>450&&rake[0]>25&&rake[1]>25);
+  }
   if(t==4){
    /* G599 turns and lifts the upper incisors further than the lower
     * pair. The foreclaws stay on the ground during the bite. */

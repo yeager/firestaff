@@ -20,7 +20,7 @@ static int checkEmission;
 enum { W = 448, H = 272, N = W * H };
 static Dm1ModernScene scene;
 static float hdr[N * 3], depth[N], normal[N * 3], velocity[N * 2];
-static float previousNormal[N * 3];
+static float referenceSamples[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
 static int motionMode, transparentSource;
@@ -48,6 +48,11 @@ static unsigned render(int type, unsigned facing, float attack)
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
     p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
+    if (type == 6) {
+        p.width = 0.72f;
+        p.height = p.width * 60.0f / 64.0f;
+        p.y = -0.018f;
+    }
     if (type == 22) {
         p.width = 0.66f;
         p.height = p.width * ((facing & 1u) && !attack ? 87.0f : 89.0f) / 64.0f;
@@ -295,13 +300,13 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* Compare G584-G587 pincers, the G588-G599 atlas channels, G600-G602 shell and
+    /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
      * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G631-G634 hide,
      * G639-G642 wing veins, G643-G646 steel, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
     Dm1ModernSpecularEnvironment specular = {0};
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 17, 18, 22, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 17, 18, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -314,7 +319,8 @@ int main(void)
                                                          scene.environmentColor)) return 1;
             scene.specularEnvironment = &specular;
         }
-        scene.creatureMeshDetailStrength = (type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
+        scene.creatureMeshDetailStrength =
+            (type == 5 || type == 6 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 18 && view == 3) {
@@ -373,6 +379,35 @@ int main(void)
         }
 #endif
     }
+    /* G603 has a dense green cap over an ochre trunk. Both surfaces
+     * gain detail at close range. Test the actual color readbacks. */
+    scene.creatureMeshDetailStrength = 0.0f;
+    if (!render(6, 3, 0)) return 1;
+    for (int i = 0; i < N; ++i) {
+        int c = 3*i + (i < N/2);
+        referenceSamples[i] = hdr[c];
+#ifdef DM1_CREATURE_RENDER_GL
+        referenceSamples[N+i] = gpuHdr[c];
+#endif
+    }
+    scene.creatureMeshDetailStrength = 0.8f;
+    if (!render(6, 3, 0)) return 1;
+    unsigned leaves = 0, bark = 0;
+    for (int i = 0; i < N; ++i) {
+        if (material[i] != 6) continue;
+        int c = 3*i + (i < N/2);
+        if (fabsf(hdr[c]-referenceSamples[i]) <= 0.07f*hdr[c]) continue;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (gpuMaterial[i] != 6 || fabsf(gpuHdr[c]-referenceSamples[N+i]) <= 0.07f*gpuHdr[c]) continue;
+#endif
+        if (i < N/2 && hdr[3*i+1] > 2.0f*hdr[3*i]) leaves++;
+        if (i > N/2 && hdr[3*i] > 2.0f*hdr[3*i+1]) bark++;
+    }
+    if (leaves < 1200 || bark < 1000) {
+        fprintf(stderr, "Screamer detail affected only %u leaf and %u bark samples\n", leaves, bark);
+        return 1;
+    }
+    scene.creatureMeshDetailStrength = 0.0f;
     /* Read back both G658 profile orientations under the east-facing camera. */
     for (int mirror = 0; mirror <= 1; mirror++) {
         int dir = dm1_modern_creature_draw_facing(22, mirror ? 2 : 0, 1, 0, 658, mirror);
@@ -386,14 +421,14 @@ int main(void)
     motionMode = 0;
     scene.creatureMeshDetailStrength = 0.0f;
     if (!render(10, 3, 0)) return 1;
-    memcpy(previousNormal, normal, sizeof(normal));
+    memcpy(referenceSamples, normal, sizeof(normal));
     scene.creatureMeshDetailStrength = 0.8f;
     if (!render(10, 3, 0)) return 1;
     {
         unsigned changed = 0;
         for (int i = 0; i < N; ++i)
             if (material[i] == 6 &&
-                fabsf(previousNormal[i*3] - normal[i*3]) > 0.0001f) ++changed;
+                fabsf(referenceSamples[i*3] - normal[i*3]) > 0.0001f) ++changed;
         if (!changed) {
             fputs("Creature normal map was not applied\n", stderr);
             return 1;
