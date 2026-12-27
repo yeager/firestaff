@@ -12483,3 +12483,18 @@ original-media test creates cages beside a source group, then changes
 one square to wall, corridor or stairs in memory. The corridor remains
 a positive control. The prior implementation failed the wall case.
 No naturally triggered Chaos encounter was captured.
+
+
+## CSB F31 action-hand backdrop
+
+The F31 action icon conversion now maps decoded index 12 to cyan.
+The original C048 atlas contains index 12 in 30 of 32 tiles, while
+index 11 occurs only as sparse detail in three tiles. The two editions
+have matching tile histograms. A natural F31J Tsugaru capture of C201
+matched the new mapping on all 1,024 compared 2× raster pixels.
+The old mapping differed on 736 pixels.
+
+The graphics test passed 495 checks with both original editions and
+decoded 673 images per edition. The M11 handoff expectation was updated
+to the same source mapping. A rebuilt native application capture remains
+unverified. The Amiga action compositor keeps its separate mapping.
