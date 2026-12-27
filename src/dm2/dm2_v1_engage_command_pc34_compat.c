@@ -238,25 +238,21 @@ int dm2_v1_engage_command(
             receipt->cooldown_applied = 32;
         break;
 
-    case 9: /* STEP_FORWARD — skengage.cpp:354-387 */
-        receipt->stepped_forward = 1;
-        if (request->move_record_cb) {
-            int can_step = 1;
-            if (request->step_creature_flags >= 0 &&
-                (request->step_creature_flags & 0x8000) == 0)
-                can_step = 0;
-            if (request->step_tile_type != 2)
-                can_step = 0;
-            if (can_step) {
-                request->move_record_cb(request->move_record_ctx,
-                                        request->party_x, request->party_y,
-                                        request->step_target_x,
-                                        request->step_target_y);
-            } else {
-                receipt->success = 0;
-            }
-        } else {
+    case 9: /* STEP_FORWARD — SKULLWIN/c_engage.cpp:354-384 */
+        /* A blocked source step returns success without moving and clears
+         * vol_20, suppressing the hand cooldown. Stamina and XP still run. */
+        if (request->step_tile_type != 2 ||
+            (request->step_creature_flags >= 0 &&
+             (request->step_creature_flags & 0x8000) == 0)) {
+            receipt->hand_cooldown_delay = 0;
+        } else if (!request->move_record_cb ||
+                   !request->move_record_cb(request->move_record_ctx,
+                       request->party_x, request->party_y,
+                       request->step_target_x, request->step_target_y)) {
+            /* The runtime movement owner could not commit the source step. */
             receipt->fail_closed = 1;
+        } else {
+            receipt->stepped_forward = 1;
         }
         break;
 

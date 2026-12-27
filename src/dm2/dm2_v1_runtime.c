@@ -68,6 +68,7 @@
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_i18n.h"
 #include "dm2_v1_move_record_to_pc34_compat.h"
+#include "dm2_v1_party_floor_sensor.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_drops.h"
 #include "dm2_v1_projectile_impact_attack.h"
@@ -35499,6 +35500,120 @@ static void dm2_runtime_confuse_attack(void *context, uint16_t handle,
     }
 }
 
+/* Plan the complete floor chain before changing the party or timer queue.
+ * SKULLWIN/c_moverec.cpp:1195-1348,1790-1973 scans for nonfloating
+ * creatures before evaluating the DB3 sensors in chain order. */
+static int dm2_runtime_plan_party_floor(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    DM2_V1_SourceTimerQueue *queue, int map, int x, int y, int arriving,
+    int facing)
+{
+    const DM2_V1_GameLoadWorldOwner *world;
+    const DM2_V1_SksaveGameLoadOwner *save;
+    const DM2_V1_CaiiSourceOwner *ai_source;
+    const uint8_t *sensors[128];
+    uint8_t seen[2048] = {0};
+    int sensor_count = 0, nonfloating = 0;
+    int raw, first;
+    uint16_t link;
+    if (!rt || !dungeon || !queue || map < 0 || map >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return 0;
+    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    /* Special squares have additional source owners. Translate the
+     * mounted tile representation before checking for an ordinary floor. */
+    if (raw < 0 || dm2_runtime_normalize_square_type_for_dungeon(dungeon,
+            dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
+            DM2_SQUARE_FLOOR) return 0;
+    world = (const DM2_V1_GameLoadWorldOwner *)rt->boot->game_load_world_owner;
+    save = (const DM2_V1_SksaveGameLoadOwner *)rt->boot->sksave_game_load_source;
+    ai_source = world && world->caii_source.valid ? &world->caii_source :
+        save && save->caii_source.valid ? &save->caii_source : NULL;
+    first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (first < 0) return (raw & 0x10) == 0;
+    link = (uint16_t)first;
+    while (link != DM2_THING_END_MARKER) {
+        const uint8_t *record;
+        int pool = dm2_v1_record_handle_pool((int16_t)link);
+        unsigned key = link & 0x3fffu;
+        int16_t next;
+        if (pool < 0 || (seen[key >> 3] & (1u << (key & 7u)))) return 0;
+        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
+        record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)link);
+        if (!record || !dm2_v1_record_pool_next_link(
+                &rt->record_pools, (int16_t)link, &next)) return 0;
+        if (pool == 3) {
+            uint8_t type;
+            if (sensor_count >= (int)(sizeof(sensors) / sizeof(sensors[0])))
+                return 0;
+            type = dm2_actu_type_for_pool(record, &rt->record_pools);
+            if (type != 1 && type != 2) return 0;
+            sensors[sensor_count++] = record;
+        } else if (pool == 4) {
+            const DM2_AIDefinition *ai = NULL;
+            int floating;
+            if (!ai_source || !dm2_v1_caii_source_owner_ai_spec_def(
+                    ai_source, record[4], &ai) || !ai) return 0;
+            floating = (ai->w10 & 4u) != 0u;
+            if (!floating && record[5] != 0xffu) {
+                const uint8_t *slot;
+                if (!rt->caii_ready || !rt->caii.slots ||
+                    record[5] >= rt->caii.capacity) return 0;
+                slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+                floating = slot[0x1a] == 5u &&
+                    (slot[0x1f] == 1u || slot[0x1f] == 2u);
+            }
+            if (!floating) nonfloating = 1;
+        }
+        link = (uint16_t)next;
+    }
+    for (int i = 0; i < sensor_count; ++i) {
+        DM2_V1_PartyFloorSensorPlan plan;
+        size_t count = queue->count;
+        if (!dm2_v1_plan_party_floor_sensor(sensors[i],
+                rt->record_pools.source_words_big_endian, arriving,
+                rt->source_party.heros_in_party != 0, facing, nonfloating,
+                &plan) || plan.sound_required) return 0;
+        if (plan.invoke && (!dm2_v1_invoke_actuator(queue, &rt->record_pools,
+                sensors[i], plan.action, 0, map, (uint32_t)rt->tick_count) ||
+                queue->count != count + 1u)) return 0;
+    }
+    return 1;
+}
+
+/* STEP_FORWARD uses MOVE_RECORD_TO's party sentinel, as in the source
+ * c_engage.cpp:374. The party position belongs to GAME_LOAD, not DB4. */
+static int dm2_runtime_engage_step(void *context, int16_t sx, int16_t sy,
+                                   int16_t dx, int16_t dy)
+{
+    DM2_V1_RuntimeState *rt = context;
+    DM2_V1_GameState *game;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_MoveRecordToReceipt move = {0};
+    DM2_V1_SourceTimerQueue planned_queue;
+    if (!rt || !rt->boot || !rt->boot->dm2_state || !rt->boot->dungeon_data ||
+        !rt->source_party_valid || !rt->record_pools_valid) return 0;
+    game = rt->boot->dm2_state;
+    dungeon = rt->boot->dungeon_data;
+    planned_queue = rt->timer_queue;
+    if (game->party_x != sx || game->party_y != sy ||
+        !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+            game->current_level, sx, sy, 0, game->party_dir & 3) ||
+        !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+            game->current_level, dx, dy, 1, game->party_dir & 3) ||
+        !dm2_v1_move_record_to(&rt->record_pools, dungeon, &rt->timer_queue,
+            (int16_t)0xffff, sx, sy, dx, dy, 0, game->current_level,
+            (uint32_t)rt->tick_count, &move) ||
+        !move.valid || !move.is_party_move || move.fail_closed) return 0;
+    rt->timer_queue = planned_queue;
+    game->party_x = dx;
+    game->party_y = dy;
+    rt->view_dir = game->party_dir & 3;
+    dm2_runtime_refresh_map_transition_context(rt);
+    dm2_runtime_refresh_source_weather_zone(rt);
+    return 1;
+}
+
 int dm2_v1_runtime_engage_command(
     const DM2_V1_EngageCommandRequest *request,
     DM2_V1_EngageCommandReceipt *receipt)
@@ -35521,6 +35636,54 @@ int dm2_v1_runtime_engage_command(
         return 0;
     }
     patched = *request;
+    if (patched.cmd.action_id == 10) {
+        static const int dx[4] = {0, 1, 0, -1};
+        static const int dy[4] = {-1, 0, 1, 0};
+        DM2_V1_GameState *game;
+        DM2_V1_DungeonData *dungeon;
+        int tx, ty, raw, square;
+        int16_t target;
+        if (!rt->source_party_valid || !rt->boot || !rt->boot->dm2_state ||
+            !rt->boot->dungeon_data || !rt->record_pools_valid) {
+            memset(receipt, 0, sizeof(*receipt));
+            receipt->fail_closed = 1;
+            return 0;
+        }
+        game = rt->boot->dm2_state;
+        dungeon = rt->boot->dungeon_data;
+        tx = game->party_x + dx[game->party_dir & 3];
+        ty = game->party_y + dy[game->party_dir & 3];
+        raw = dm2_v1_dungeon_get_tile_raw(dungeon, game->current_level, tx, ty);
+        square = raw < 0 ? -1 : dm2_runtime_normalize_square_type_for_dungeon(
+            dungeon, dm2_runtime_square_type_at(dungeon, game->current_level,
+                                               tx, ty, raw), raw);
+        patched.party_x = (int16_t)game->party_x;
+        patched.party_y = (int16_t)game->party_y;
+        patched.party_map = (int16_t)game->current_level;
+        patched.step_tile_type = square == DM2_SQUARE_FLOOR ? 2 : 0;
+        patched.step_target_x = (int16_t)tx;
+        patched.step_target_y = (int16_t)ty;
+        patched.step_creature_flags = -1;
+        if (raw >= 0) {
+            target = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
+                                            game->current_level, tx, ty);
+            if (target != DM2_V1_RECORD_HANDLE_NULL) {
+                uint8_t *record = dm2_v1_record_pool_address_mut(
+                    &rt->record_pools, target);
+                uint16_t flags;
+                if (!record || !dm2_v1_creature_ai_spec_flags(record[4], &flags)) {
+                    memset(receipt, 0, sizeof(*receipt));
+                    receipt->fail_closed = 1;
+                    return 0;
+                }
+                /* Preserve the source 0x8000 test without interpreting
+                 * other high bits as a permissive signed value. */
+                patched.step_creature_flags = (flags & 0x8000u) ? -32768 : 0;
+            }
+        }
+        patched.move_record_cb = dm2_runtime_engage_step;
+        patched.move_record_ctx = rt;
+    }
     if (patched.cmd.action_id == 5) {
         static const int dx[4] = {0, 1, 0, -1};
         static const int dy[4] = {-1, 0, 1, 0};
@@ -35812,7 +35975,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     if ((!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 9 &&
-           request.cmd.action_id != 11 && request.cmd.action_id != 36) ||
+           request.cmd.action_id != 10 && request.cmd.action_id != 11 &&
+           request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
@@ -35821,6 +35985,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 8 &&
          /* CMDSTR action 9 dispatches source case 8, Aura of Speed. */
          request.cmd.action_id != 9 &&
+         request.cmd.action_id != 10 && /* STEP_FORWARD, source case 9 */
          request.cmd.action_id != 11 && /* MANA_GAIN, source case 10 */
          request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
@@ -35841,7 +36006,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
-         request.cmd.action_id != 36) ||
+         request.cmd.action_id != 10 && request.cmd.action_id != 36) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
@@ -35849,8 +36014,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
-         request.cmd.action_id != 9 && request.cmd.action_id != 11 &&
-         request.cmd.action_id != 36)) {
+         request.cmd.action_id != 9 && request.cmd.action_id != 10 &&
+         request.cmd.action_id != 11 && request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -36113,6 +36278,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* SKULLWIN/c_engage.cpp:839-854 awards command skill XP after
      * stamina. HEAL_SELF replaces field 9 with its per-chunk XP. */
     if (!repeated && (request.cmd.action_id == 5 ||
+                      request.cmd.action_id == 10 ||
                       request.cmd.action_id == 11 ||
                       request.cmd.action_id == 36) &&
         receipt->skill_exp_gained != 0 && !receipt->fail_closed) {

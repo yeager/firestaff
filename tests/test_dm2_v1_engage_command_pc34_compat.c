@@ -620,8 +620,25 @@ static void test_step_forward_with_callback(void)
     req.step_tile_type = 4;
     g_move_called = 0;
     r = dm2_v1_engage_command(&req, &receipt);
-    assert(r == 0);
+    assert(r == 1);
+    assert(!receipt.stepped_forward && receipt.hand_cooldown_delay == 0);
+    assert(receipt.stamina_cost == req.cmd.power_random);
+    assert(receipt.skill_exp_gained == req.cmd.skill_exp);
     assert(!g_move_called);
+
+    /* A non-permissive creature also leaves the source command successful
+     * without calling the movement owner or applying a hand cooldown. */
+    req.step_tile_type = 2;
+    req.step_creature_flags = 0;
+    req.move_record_cb = NULL;
+    r = dm2_v1_engage_command(&req, &receipt);
+    assert(r == 1 && !receipt.stepped_forward && !receipt.fail_closed);
+    assert(receipt.hand_cooldown_delay == 0);
+
+    /* An allowed step needs a working runtime owner. */
+    req.step_creature_flags = -1;
+    r = dm2_v1_engage_command(&req, &receipt);
+    assert(r == 0 && receipt.fail_closed && !receipt.stepped_forward);
 
     printf("  PASS: step_forward_with_callback\n");
 }

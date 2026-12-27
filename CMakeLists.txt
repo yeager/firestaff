@@ -8378,6 +8378,7 @@ if(DM2_SOURCES)
     # private copy of the runtime solely for that test with its fixture API.
     add_library(firestaff_dm2_runtime_weather_fixture OBJECT
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10432,6 +10433,7 @@ add_executable(firestaff_dm2_v2_phase3_hud_overlay_probe
     src/dm2/dm2_v2_outdoor_enhanced.c
     src/dm2/dm2_v2_smooth_movement.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10512,6 +10514,7 @@ add_executable(firestaff_dm2_v2_hud_runtime_probe
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10590,6 +10593,7 @@ add_executable(firestaff_dm2_v2_touch_runtime_probe
     src/dm2/dm2_v2_touch_controller_affordance.c
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10668,6 +10672,7 @@ add_executable(firestaff_dm2_v2_lighting_runtime_probe
     src/dm2/dm2_v2_outdoor_enhanced.c
     src/dm2/dm2_v2_phase_gate.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10863,6 +10868,7 @@ add_executable(firestaff_dm2_v2_m11_game_loop_wireup_probe
     src/dm2/dm2_v2_smooth_movement.c
     src/dm2/dm2_v2_runtime.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -10948,6 +10954,7 @@ add_executable(firestaff_dm2_v2_verification_suite_probe
     src/dm2/dm2_v2_lighting_runtime.c
     src/dm2/dm2_v2_runtime.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11028,6 +11035,7 @@ add_executable(firestaff_dm2_v2_smooth_movement_probe
     src/dm2/dm2_v2_hud_overlay.c
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -11792,6 +11800,7 @@ add_executable(firestaff_dm2_v22_viewport_swap_wireup_probe
     src/dm2/dm2_v2_hud_overlay.c
     src/dm2/dm2_v2_interaction_feedback.c
     src/dm2/dm2_v1_runtime.c
+    src/dm2/dm2_v1_party_floor_sensor.c
     src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -21818,6 +21827,19 @@ endif()
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;push-pull;real-media;seeded")
 
+    add_executable(test_dm2_v1_dos_engage_step_real_media
+        tests/test_dm2_v1_dos_engage_step_real_media.c)
+    target_include_directories(test_dm2_v1_dos_engage_step_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_engage_step_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_step_real_media
+        COMMAND test_dm2_v1_dos_engage_step_real_media)
+    set_tests_properties(dm2_v1_dos_engage_step_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
     add_executable(test_dm2_v1_dos_engage_confuse_real_media
         tests/test_dm2_v1_dos_engage_confuse_real_media.c)
     target_include_directories(test_dm2_v1_dos_engage_confuse_real_media PRIVATE
@@ -22975,6 +22997,7 @@ endif()
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -23065,6 +23088,7 @@ endif()
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -23155,6 +23179,7 @@ endif()
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24695,6 +24720,7 @@ endif()
         src/dm2/dm2_v1_runtime_parity_pc34_compat.c
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24770,6 +24796,7 @@ endif()
         src/dm2/dm2_v1_world_model.c
         src/dm2/dm2_v1_record_pool_pc34_compat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24843,6 +24870,7 @@ endif()
         tests/test_dm2_v1_weather_seed_regression.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -24929,6 +24957,7 @@ endif()
         tests/test_dm2_v1_weather_timer_producer_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25015,6 +25044,7 @@ endif()
         tests/test_dm2_v1_think_creature_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25101,6 +25131,7 @@ endif()
         tests/test_dm2_v1_creature_schedule_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25187,6 +25218,7 @@ endif()
         tests/test_dm2_v1_caii_alloc_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25275,6 +25307,7 @@ endif()
         tests/test_dm2_v1_caii_reschedule_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25363,6 +25396,7 @@ endif()
         tests/test_dm2_v1_caii_free_runtime_pc34_compat.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -25461,6 +25495,7 @@ endif()
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_weather.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -27341,6 +27376,19 @@ endif()
     add_test(NAME dm2_v1_engage_confuse_command
         COMMAND test_dm2_v1_engage_confuse_command)
 
+    add_executable(test_dm2_v1_party_floor_sensor
+        tests/test_dm2_v1_party_floor_sensor.c
+        src/dm2/dm2_v1_party_floor_sensor.c)
+    target_include_directories(test_dm2_v1_party_floor_sensor PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(MSVC)
+        target_compile_options(test_dm2_v1_party_floor_sensor PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_dm2_v1_party_floor_sensor PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME dm2_v1_party_floor_sensor
+        COMMAND test_dm2_v1_party_floor_sensor)
+
     # ── DM2: input dispatcher (c_input.cpp) ──
     add_executable(test_dm2_v1_input_pc34_compat
         tests/test_dm2_v1_input_pc34_compat.c
@@ -28263,6 +28311,7 @@ endif()
         src/dm2/dm2_v1_game.c
         src/dm2/dm2_v1_shop.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_stat_bridge.c
         # The stat bridge calls the three-stat GDAT bar-colour helper.  Keep
         # its implementation in this standalone probe as well as its header;
@@ -28857,6 +28906,7 @@ endif()
         src/dm2/dm2_v2_hud_overlay.c
         src/dm2/dm2_v2_phase_gate.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -63370,6 +63420,7 @@ if(FALSE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_runtime_stati
     add_executable(test_dm2_v1_runtime_static_scene_receipt
         tests/test_dm2_v1_runtime_static_scene_receipt.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c
         src/dm2/dm2_v1_i18n.c
         src/dm2/dm2_v1_actuator_event_pc34_compat.c
@@ -63585,6 +63636,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_scene_light_control.c"
         src/dm2/dm2_v1_music_map.c
         src/dm2/dm2_v1_cdda_cd_dat.c
         src/dm2/dm2_v1_runtime.c
+        src/dm2/dm2_v1_party_floor_sensor.c
         src/dm2/dm2_v1_champion_stat_bridge.c
         src/dm2/dm2_v1_champion_hud_helpers.c
         src/dm2/dm2_v1_champion_lifecycle_pc34_compat.c

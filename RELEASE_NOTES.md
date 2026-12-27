@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Enable DM2 forward-step commands with bounded floor sensor handling.
+
 - Select DM2 map-chip mirroring from the projectile object direction.
 
 - Enable DM2 confusion commands with source resistance and miss experience.

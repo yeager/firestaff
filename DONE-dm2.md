@@ -5123,3 +5123,18 @@ object and timer directions. The legacy projectile drain does not retain
 an independent ObjectID direction, so live map-chip parity remains
 unverified. The separate DB14 flying-item path retains its own source
 geometry and mirror rules.
+
+## STEP_FORWARD and floor sensors
+
+SKULLWIN/c_engage.cpp:354-384 keeps a blocked step successful while
+clearing its hand cooldown. The command now binds the party movement
+owner and source creature flags. For ordinary floor transitions, the
+bounded c_moverec.cpp:1790-1973 sensor planner handles DB3 types 1 and 2
+and queues source-ordered actuator messages. Unsupported sensors, required
+sound effects and special-square transitions reject before movement.
+
+Focused command and sensor tests pass. A DOS saved-session fixture
+checks floor movement, blocked walls, seeded sensor arrival and departure
+timers, and unchanged state on an unsupported sensor. Natural hand
+selection, sound effects, other sensor types, and matched DOS behavior
+remain unverified.
