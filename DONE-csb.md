@@ -14640,3 +14640,13 @@ before and 107.16–115.50 ms after. The runs overlap substantially.
 The reduced display sampling is verified by the shader structure, while
 a sustained performance improvement and perceptual equivalence remain
 unproven.
+
+## CSB F0266 mixed-square kinetic impacts
+
+F0266 admits a kinetic pair in either square and a single kinetic C49 in
+the other, including distinct-cell pairs. Source impacts precede
+destination impacts, with the current F0176 occupant checked for each.
+The tick suite passed 4,630 checks. Twenty-six controlled CDATA/CJDATA
+probes passed, including both triple arrangements and three C30 requests.
+Larger chains, other categories, natural timing and lethal outcomes
+remain unverified.

@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB resolves bounded mixed-square kinetic projectile triples.
 - CSB Modern resolves multiscale bloom before display composition.
 - CSB Modern wide views retain Flamitt, Rock and Stick during object-as-projectile flight.
 - CSB Modern models the Flamitt as a sculpted dark glove.

@@ -45579,27 +45579,31 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266 scans the source before the destination. A same-cell
-         * pair is bounded to one square. The existing impact transaction
-         * walks list order and rechecks F0176 after every impact. */
-        if ((source_pair && (destination_projectile || destination_pair)) ||
-            (destination_pair && source_projectile) ||
-            (source_projectile > 1 && destination_projectile) ||
-            (destination_projectile > 1 && source_projectile)) {
+        /* F0266 scans the source before the destination. Admit one
+         * kinetic pair in either square and one C49 in the other. */
+        if ((source_pair && (destination_pair || destination_projectile > 1)) ||
+            (destination_pair && source_projectile > 1) ||
+            (source_projectile && destination_projectile &&
+             source_projectile + destination_projectile > 3)) {
             free(preview);
             return -1;
         }
-        if (source_projectile > 0 && destination_projectile > 0 &&
+        if (source_projectile > 0 && (destination_projectile > 0 || destination_pair) &&
             !source_ignore_impacts && !destination_ignore_impacts) {
             int slots[PROJECTILE_LIST_CAPACITY];
             int n = csb_v1_runtime_collect_c14_slots_at_square(
                 d, profile->current_level, x, y, source_projectile_cell,
                 slots, PROJECTILE_LIST_CAPACITY);
-            if (n != 1 ||
-                profile->projectiles.entries[slots[0]].projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
-                (profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
+            if (n != source_projectile) {
                 free(preview);
                 return -1;
+            }
+            for (int i = 0; i < n; ++i) {
+                if (profile->projectiles.entries[slots[i]].projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                    (profile->projectiles.entries[slots[i]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
+                    free(preview);
+                    return -1;
+                }
             }
         }
         if (source_projectile < 0 ||
@@ -45652,6 +45656,31 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             return 1; /* F0267 reports the killed group to F0225. */
         }
     }
+    if (source_pair) {
+        struct DM1_DispatchRecord_V1 impact_record;
+        memset(&impact_record, 0, sizeof(impact_record));
+        impact_record.mapIndex = profile->current_level;
+        impact_record.mapX = x;
+        impact_record.mapY = y;
+        for (int i = 0; i < 2; ++i) {
+            uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
+            int cell = pair_cells[i], impact = 0;
+            int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
+            if (!g) impact = -1;
+            else impact = csb_v1_runtime_f0218_group_cell_impacts(
+                profile, &impact_record, group, g, count, 0, cell);
+            if (impact < 0) {
+                memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
+                *profile = *before;
+                free(before); free(raw_before); free(preview);
+                return -1;
+            }
+            if (impact == 1) {
+                free(before); free(raw_before); free(preview);
+                return 1;
+            }
+        }
+    }
     if (destination_projectile && !destination_ignore_impacts && intermediary_source_cell >= 0) {
         struct DM1_DispatchRecord_V1 impact_record;
         uint8_t *group_record = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
@@ -45675,7 +45704,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             return 1;
         }
     }
-    if (source_pair || destination_pair) {
+    if (destination_pair) {
         struct DM1_DispatchRecord_V1 impact_record;
         memset(&impact_record, 0, sizeof(impact_record));
         impact_record.mapIndex = profile->current_level;
@@ -45686,10 +45715,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             int cell = pair_cells[i], impact = 0;
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
-            else if (source_pair) {
-                impact = csb_v1_runtime_f0218_group_cell_impacts(
-                    profile, &impact_record, group, g, count, 0, cell);
-            } else {
+            else {
                 int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
                 int source_cell = cell == ((primary + 3) & 3) ? primary :
                     cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;

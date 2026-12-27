@@ -4646,3 +4646,9 @@ Compare small bright highlights and moving torches against the previous
 display-space bloom at multiple scene scales. The quarter-resolution
 resolve may soften the finest highlights. Measure sustained GPU timings
 on representative hardware and natural scenes before claiming a speedup.
+
+## CSB F0266 larger projectile chains
+
+Verify natural timing and lethal outcomes for mixed-square kinetic
+triples. Chains above three and other projectile categories remain
+guarded pending separate source-backed tests.
