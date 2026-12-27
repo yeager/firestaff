@@ -250,7 +250,7 @@ static void test_exec_event_terminate(void)
     DM2_V1_ExecEventCallbacks cb;
     memset(&cb, 0, sizeof(cb));
 
-    int8_t bytecode[] = {(int8_t)0x80};
+    int8_t bytecode[] = {(int8_t)0x82};
     reset_exec_track();
 
     dm2_v1_exec_event(&cb, NULL, bytecode);
@@ -265,8 +265,8 @@ static void test_exec_event_set_delay(void)
     memset(&cb, 0, sizeof(cb));
     cb.set_delay = cb_set_delay;
 
-    /* bit6=1 (continue), opcode=0 (set_delay), arg=5, then terminate */
-    int8_t bytecode[] = {0x40, 0x05, (int8_t)0x80};
+    /* Bit 7 marks the last instruction and its operand is still read. */
+    int8_t bytecode[] = {(int8_t)0x80, 0x05};
     reset_exec_track();
 
     dm2_v1_exec_event(&cb, NULL, bytecode);
@@ -396,13 +396,65 @@ static void sequence_slot(void *ctx, uint8_t slot)
     sequence_step(ctx);
 }
 
+static void test_exec_event_terminal_opcode(void)
+{
+    DM2_V1_ExecEventCallbacks cb;
+    EventSequence state = {0, 0, 0};
+    /* SKWINDOS/src/dm2data.cpp table1d3efd + 0xc0:
+     * guide 0 is the terminal instruction after guide 1 and a UI event. */
+    const int8_t code[] = {0x4e, 0x01, 0x05, 0x00, 0x04, (int8_t)0x8e, 0x00};
+    const int8_t terminal_ui[] = {(int8_t)0x85};
+    memset(&cb, 0, sizeof(cb));
+    cb.handle_current_ui_event = sequence_ui;
+    {
+        const int8_t *cursor = terminal_ui;
+        state.blocked = 1;
+        dm2_v1_exec_event_step(&cb, &state, &cursor);
+        assert(cursor == terminal_ui && state.calls == 1);
+        state.blocked = 0;
+        dm2_v1_exec_event_step(&cb, &state, &cursor);
+        assert(!cursor && state.calls == 2);
+    }
+    {
+        EventOptions options = {0, 0, 0, 255, 0, 0};
+        memset(&cb, 0, sizeof(cb));
+        cb.add_charsheet_option_bits = cb_add_option_bits;
+        cb.draw_guide = cb_option_guide;
+        const int8_t *cursor = code;
+        dm2_v1_exec_event_step(&cb, &options, &cursor);
+        assert(cursor == code + 3 && options.guide == 1);
+        dm2_v1_exec_event_step(&cb, &options, &cursor);
+        assert(cursor == code + 5 && options.guide == 1);
+        dm2_v1_exec_event_step(&cb, &options, &cursor);
+        assert(!cursor && options.mask == 0 && options.guide == 0);
+    }
+    printf("  PASS: exec_event_terminal_opcode\n");
+}
+
+static void test_exec_event_source_option_timing(void)
+{
+    DM2_V1_ExecEventCallbacks cb;
+    EventOptions options = {1, 0, 0, 0, 0, 0};
+    /* SKWINDOS/src/dm2data.cpp table1d3efd + 0xb6 (Sleep). */
+    const int8_t code[] = {0x4d, 0x04, 0x00, 0x06, (int8_t)0x86};
+    const int8_t *cursor = code;
+    memset(&cb, 0, sizeof(cb));
+    cb.add_charsheet_option_bits = cb_add_option_bits;
+    cb.refresh_stat = cb_option_refresh;
+    dm2_v1_exec_event_step(&cb, &options, &cursor);
+    assert(cursor == code + 4 && options.mask == 4 && options.refreshed == 2);
+    dm2_v1_exec_event_step(&cb, &options, &cursor);
+    assert(!cursor);
+    printf("  PASS: exec_event_source_option_timing\n");
+}
+
 static void test_exec_event_source_sequence(void)
 {
     DM2_V1_ExecEventCallbacks cb;
     EventSequence state = {0, 0, 0};
     const int8_t code[] = {
         0x41, 0x44, 0x46, 0x45, 0x47, 1, 2, 3, 4,
-        0x48, 2, 0x49, 8, 0x4a, 0x4b, 0x0c, 5
+        0x48, 2, 0x49, 8, 0x4a, 0x4b, (int8_t)0x8c, 5
     };
     memset(&cb, 0, sizeof(cb));
     cb.schedule_event_step = sequence_step;
@@ -418,8 +470,15 @@ static void test_exec_event_source_sequence(void)
     dm2_v1_exec_event(&cb, &state, code);
     assert(state.rotations == 2 && state.calls == 8);
     state = (EventSequence){0, 0, 1};
-    dm2_v1_exec_event(&cb, &state, code);
-    assert(state.rotations == 1 && state.calls == 1);
+    {
+        const int8_t *cursor = code;
+        dm2_v1_exec_event_step(&cb, &state, &cursor);
+        assert(cursor == code + 1 && state.rotations == 1 && state.calls == 1);
+        state.blocked = 0;
+        state.rotations = 0;
+        dm2_v1_exec_event_step(&cb, &state, &cursor);
+        assert(!cursor && state.rotations == 2);
+    }
     printf("  PASS: exec_event_source_sequence\n");
 }
 
@@ -534,12 +593,14 @@ int main(void)
     test_exec_event_set_delay();
     test_exec_event_charsheet_options();
     test_exec_event_source_sequence();
+    test_exec_event_terminal_opcode();
+    test_exec_event_source_option_timing();
     test_exec_event_null_safety();
     test_1031_03f2_basic();
     test_handle_ui_event_spell();
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 16 tests passed.\n");
+    printf("All 18 tests passed.\n");
     return 0;
 }

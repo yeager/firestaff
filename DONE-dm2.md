@@ -11,6 +11,12 @@ callbacks. The focused input test checks chained operations and the
 no-selected-hero case. Live event-script ownership and matched DOS
 character-sheet presentation remain open.
 
+The interpreter now executes terminal opcodes before clearing its cursor.
+A retained cursor advances across source instruction slices and retries
+a blocked queue or UI instruction. Tests exercise the DOS guide sequence
+at table1d3efd + 0xc0 and the option sequence at +0xb6, including the
+six-tick delay operand. The caller must own scheduling and delay state.
+
 ## Experimental DM2 world door leaves
 
 The scene adapter now derives provisional unit-cell leaves for horizontal

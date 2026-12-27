@@ -181,26 +181,27 @@ void dm2_v1_handle_ui_event(
     receipt->handled = 1;
 }
 
-void dm2_v1_exec_event(
+void dm2_v1_exec_event_step(
     const DM2_V1_ExecEventCallbacks *cb,
     void *ctx,
-    const int8_t *bytecode)
+    const int8_t **cursor)
 {
     const uint8_t *p;
     uint8_t raw, opcode;
     int cont;
 
-    if (!bytecode || !cb) return;
+    if (!cursor || !*cursor || !cb) return;
 
-    p = (const uint8_t *)bytecode;
+    p = (const uint8_t *)*cursor;
 
     for (;;) {
+        const uint8_t *instruction = p;
         raw = *p++;
-        if (raw & 0x80) break;
-
+        /* SKWINDOS/dm2bya.cpp:6825-6830,7009-7018 executes
+         * the low opcode even when bit 7 ends the event. */
         cont = (raw & 0x40) != 0;
         opcode = raw & 0x3F;
-        if (opcode > 16) opcode = 16;
+        if (opcode > 16) { *cursor = NULL; return; }
 
         switch (opcode) {
         case 0: {
@@ -224,11 +225,17 @@ void dm2_v1_exec_event(
             /* SKWINDOS/dm2bya.cpp:6850-6879 rotates the click queue.
              * A full queue yields with this opcode pending. */
             if (cb->rotate_click_event &&
-                !cb->rotate_click_event(ctx, opcode == 6)) return;
+                !cb->rotate_click_event(ctx, opcode == 6)) {
+                *cursor = (const int8_t *)instruction;
+                return;
+            }
             break;
         case 5:
             if (cb->handle_current_ui_event &&
-                !cb->handle_current_ui_event(ctx)) return;
+                !cb->handle_current_ui_event(ctx)) {
+                *cursor = (const int8_t *)instruction;
+                return;
+            }
             break;
         case 7: {
             uint8_t category = *p++, entry = *p++, field = *p++;
@@ -283,8 +290,16 @@ void dm2_v1_exec_event(
         }
         }
 
-        if (!cont) break;
+        *cursor = (raw & 0x80) ? NULL : (const int8_t *)p;
+        if ((raw & 0x80) || !cont) return;
     }
+}
+
+void dm2_v1_exec_event(
+    const DM2_V1_ExecEventCallbacks *cb, void *ctx, const int8_t *bytecode)
+{
+    const int8_t *cursor = bytecode;
+    dm2_v1_exec_event_step(cb, ctx, &cursor);
 }
 
 void dm2_v1_input_check(

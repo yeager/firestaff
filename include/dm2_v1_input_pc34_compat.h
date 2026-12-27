@@ -117,6 +117,12 @@ void dm2_v1_handle_ui_event(
     const DM2_V1_HandleUiEventRequest *req,
     DM2_V1_HandleUiEventReceipt *receipt);
 
+/* Advance one source execution slice. The caller retains the cursor between
+ * slices and supplies source-owned delay/queue state. NULL means finished.
+ * Bytecode must point to a complete trusted source script. */
+void dm2_v1_exec_event_step(
+    const DM2_V1_ExecEventCallbacks *cb, void *ctx, const int8_t **cursor);
+
 void dm2_v1_exec_event(
     const DM2_V1_ExecEventCallbacks *cb,
     void *ctx,
