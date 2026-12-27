@@ -27,9 +27,15 @@ and verify fixed-drop allocation during combat against original captures.
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.
-Investigate GPU-to-GPU presentation to remove the remaining readback
-and upload. Evaluate a wider 3D aperture while preserving the original
-HUD and gameplay coordinates. The current path retains source framing.
+The current renderer synchronously reads its RGBA8 framebuffer back to
+the CPU, where the frame bridge composites source HUD and post overlays.
+M11 then uploads the result to the selected SDL renderer. Investigate an
+opt-in shared OpenGL texture path with explicit context sharing and
+synchronization. Preserve the CPU path for screenshots, unsupported
+backends and failures. Verify orientation, brightness, overlays, resize
+and Original mode against F31E/J captures before enabling it.
+Evaluate a wider 3D aperture while preserving the original HUD and
+gameplay coordinates. The current path retains source framing.
 
 ## CSB PC-9801 runtime verification
 
