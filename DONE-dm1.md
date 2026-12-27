@@ -11976,3 +11976,9 @@ and OpenGL. Sandals use an overhead projection matching the source view.
 Four PC34 armour identities share G508. The model reuses the Bob-authored CSB
 cap and straps with iron finishes. Raw subtype and inventory icons gate
 selection. Focused CPU/OpenGL tests cover the geometry and source binding.
+
+## Modern leather jerkin
+
+PC34 leather jerkin subtype 16 uses the shared Bob-authored CSB jerkin.
+The G522 floor graphic also serves other garments, so their identities retain
+the source presentation. Focused CPU/OpenGL and source checks cover the jerkin.

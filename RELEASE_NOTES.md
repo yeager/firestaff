@@ -20,6 +20,7 @@
 - Reuse Bob-authored footwear geometry for five source-bound DM1 armour
   variants with distinct leather and metal finishes.
 - Render the four PC34 iron helmet identities with shared Bob geometry.
+- Render the PC34 leather jerkin with the shared Bob-authored CSB model.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.
