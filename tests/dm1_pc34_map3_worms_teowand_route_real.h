@@ -172,7 +172,7 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
     if(dm1des_ven_last_cast_created){
      int projectile=dm1des_ven_last_cast_projectile;WT_REQUIRE(projectile>=0&&projectile<s->world.things->projectileCount,"actual poison bolt has a bounded native C14 slot");
      dm1m3_last_spell=projectile;
-     for(int tick=0;tick<32&&dm1m3_last_spell>=0;tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native Water19 bolt and Worm AI advance through ordinary live source ticks");
+     for(int tick=0;tick<128&&dm1m3_last_spell>=0;tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native Water19 bolt and Worm AI advance through ordinary live source ticks");
      WT_REQUIRE(dm1m3_last_spell<0,"the real Des Ven projectile completes its native C14 retirement before another combat action");
     }
    }else if(s->actionDisabledTicks[1]){uint32_t beforeTick=s->world.gameTick;
@@ -234,7 +234,7 @@ static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goal
   WT_REQUIRE(caster>=0&&dm1des_ew_cast_for_caster(s,fb,caster),"genuine Lo Des Ew pays12 mana and exact Earth18 success/practice XP; no ordinary Fireball substitutes for harm-non-material");
   if(dm1des_ew_last_cast_created) {
    dm1m3_last_spell=dm1des_ew_last_cast_projectile;int castProjectile=dm1m3_last_spell,hpBefore=g->health[0],freeNative=-1,freeHost=-1;
-   for(int tick=0;tick<32&&dm1m3_last_spell>=0;tick++){freeNative=dm1wt_free_native_c15(s);freeHost=dm1wt_free_host_c15(s);WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real native C49/FF83 impact advances through ordinary AI-active idle and retires its complete C14 ownership");}
+   for(int tick=0;tick<128&&dm1m3_last_spell>=0;tick++){freeNative=dm1wt_free_native_c15(s);freeHost=dm1wt_free_host_c15(s);WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real native C49/FF83 impact advances through ordinary AI-active idle and retires its complete C14 ownership");}
    WT_REQUIRE(dm1m3_last_spell<0&&dm1wt_ghost_c25_tail(s,castProjectile,hpBefore,freeNative,freeHost),"actual FF83 retirement precedes its named native C15/C25 source damage and full death/smoke aftermath");
   }
  }

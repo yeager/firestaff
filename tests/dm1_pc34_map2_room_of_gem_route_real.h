@@ -95,6 +95,14 @@ static int dm1gem_place_formation(M11_GameViewState *s,unsigned char *fb)
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
   /* IAIDO takes the front cell; both finite-resource casters stay behind. */
   targets[0]=1;targets[1]=2;targets[2]=3;
+  /* The southern Cavern's large Trolin group can repeatedly strike
+   * IAIDO's sole front cell. Put CHANI in the other front cell so
+   * ordinary source targeting distributes attacks across two champions. */
+  if(s->world.party.mapIndex==2&&
+     ((s->world.party.mapX>=16&&s->world.party.mapY>=25)||
+      (s->world.party.mapX>=25&&s->world.party.mapY<=15))){
+   targets[1]=3;targets[2]=0;
+  }
  }
  for(int step=0;step<3;step++) {
   int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
@@ -451,7 +459,10 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  fprintf(stderr,"actual Gem129 pickup27,1W tick%u HP%u/%u/%u\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
  static const int reverse[][3]={{27,2,2},{27,5,1},{29,5,2},{29,7,3},{27,7,2},{27,9,1},{29,9,2},{29,13,3},
   {25,13,0},{25,8,3},{21,8,2},{21,10,1},{23,10,2},{23,12,3},{21,12,3},{20,12,2},{20,14,1},{21,14,2}};
- GEM_REQUIRE(dm1cavern_path(s,fb,reverse,18)&&chain_has(s,2,20,14,weight)&&dm1cavern_owners(s,weight)==1&&
+ dm1cavern_northern_live_path=1;
+ int reversePassed=dm1cavern_path(s,fb,reverse,18);
+ dm1cavern_northern_live_path=0;
+ GEM_REQUIRE(reversePassed&&chain_has(s,2,20,14,weight)&&dm1cavern_owners(s,weight)==1&&
   !(dm1central_square(s,20,13)&8)&&!(dm1central_square(s,20,14)&8),
   "reverse the authentic corridor and physically cross the pit held closed by the same returned weight");
  GEM_REQUIRE(dm1gem_raw_sensor(s,100,0xfffe,0x4084,0x91c0,0x75a0)&&chain_has(s,2,21,15,0x0c64)&&

@@ -68,3 +68,19 @@ Run with `ctest -R '^m11_dm1_pc34_normal_map8_arrival_real$' --output-on-failure
 from a configured build with the original archive in the configured
 workspace data directory. Missing media skips the test. This checkpoint
 does not establish the subsequent map8 route or completion of the campaign.
+
+## Normal-resource Teowand checkpoint
+
+The opt-in `m11_dm1_pc34_normal_map3_teowand_real` test starts from
+the original PC34 media and uses the public game input path. It follows
+the finite-food route through the four map2 Gold gates and reaches map3
+Teowand with all three original champions alive. It verifies the real
+Des Ew projectile, native C25 Ghost32 death and smoke retirement, and
+the original Worm30/31, Teowand, Gold and Ra owners. No combat assist
+or resource injection is enabled.
+
+The checkpoint uses `FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1`,
+`FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP3_TEOWAND_ONLY=1` alongside native boot
+and normal resources. It ends at map3 (20,18,N). The subsequent
+west-food route remains unverified on this resource path.
