@@ -7249,8 +7249,10 @@ int dm2_v1_viewport_build_projectile_render_plan(
             category,
             src->projectile_type,
             src->frame_index);
+        /* SKWIN DRAW_MAP_CHIP uses timer direction for the frame class,
+         * but the missile ObjectID direction for the mirror table. */
         row->flip_mirror = dm2_v1_viewport_projectile_flip_for_direction(
-            src->direction,
+            src->object_direction,
             s->party_dir);
         row->cloud_flip_from_seed =
             (src->render_kind == DM2_V1_PROJECTILE_RENDER_CLOUD);

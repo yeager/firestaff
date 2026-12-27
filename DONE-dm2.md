@@ -5113,3 +5113,13 @@ Focused command tests and a seeded DOS saved-session target/empty-tile
 test pass. The latter checks source RNG advancement and the miss receipt.
 The command is constructed in that fixture. Natural hand selection,
 live XP awards and matched DOS presentation remain unverified.
+
+## Projectile map-chip mirror direction
+
+SKWIN/SkWinCore.cpp:10720-10725 selects the map-chip mirror from
+ObjectID direction relative to the party. The timer direction still
+selects the frame class. A focused render-plan test passes with distinct
+object and timer directions. The legacy projectile drain does not retain
+an independent ObjectID direction, so live map-chip parity remains
+unverified. The separate DB14 flying-item path retains its own source
+geometry and mirror rules.

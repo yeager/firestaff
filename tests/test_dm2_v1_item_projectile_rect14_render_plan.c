@@ -215,6 +215,12 @@ int main(void)
           projectile_plan.projectile_count == 1 &&
           projectile_plan.projectiles[0].source_static_object_order_valid == 0 &&
           projectile_plan.projectiles[0].source_static_object_order_candidate_valid == 1 &&
+          projectile_plan.projectiles[0].flip_mirror ==
+              dm2_v1_viewport_projectile_flip_for_direction(
+                  viewport.projectiles[0].object_direction, viewport.party_dir) &&
+          projectile_plan.projectiles[0].flip_mirror !=
+              dm2_v1_viewport_projectile_flip_for_direction(
+                  viewport.projectiles[0].direction, viewport.party_dir) &&
           projectile_plan.projectiles[0].source_static_object_position_5x5 == 18 &&
           projectile_plan.projectiles[0].source_static_object_display_index ==
               dm2_v1_viewport_static_object_display_index(3, 18));
