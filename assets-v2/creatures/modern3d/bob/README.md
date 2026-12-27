@@ -215,6 +215,12 @@ The Modern renderers wrap small convex lenses around each eye's rest
 centre. Their highlights move with the lighting. Facet spacing is
 inferred. The eyes keep their PC34 dark pigment through the strike.
 
+All four PC34 views show yellow (11) on the legs. Keep the three
+pairs of legs at offsets 1464, 1706 and 1934 before the pale feet
+at offset 2176. The renderer measures each pair from foot to knee in
+the resting pose. The exact widths of the brown and yellow bands are
+inferred.
+
 ## Animated Armour G643–G646
 
 [18-animated-armour.pipe](18-animated-armour.pipe) reposes the [DM1 study](../animated-armour-blender/README.md).

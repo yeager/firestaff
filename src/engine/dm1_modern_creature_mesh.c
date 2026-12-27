@@ -571,6 +571,12 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(17.0f*rest->x+11.0f*rest->z)/BOB_SCALE;
    p->v=rest->y/BOB_SCALE;
+  }else if(dm1_modern_wasp_leg(t,i)){
+   /* Measure from foot to knee on each pair of resting Bob legs.
+    * The front pair swings up to the wings during G642. */
+   float foot=i<1706?1.01f:i<1934?0.74f:0.76f;
+   float knee=i<1706?1.72f:i<1934?1.48f:1.65f;
+   p->v=(bobPoints[model->point+i].y/BOB_SCALE-foot)/(knee-foot);
   }else if(dm1_modern_wasp_eye(t,i)){
    /* Wrap each compound eye around its own centre in the Bob rest
     * pose. The seam faces the back of the head. */

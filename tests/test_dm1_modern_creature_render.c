@@ -489,6 +489,22 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* Sample outside the gold abdomen and face in G639 and G642. */
+static int wasp_legs(const float *pixels, const uint16_t *ids)
+{
+    unsigned gold[2] = {0, 0};
+    for (int i = 0; i < W*H; ++i) {
+        const float *c = pixels + 3*i;
+        int x = i%W;
+        if (x >= W/2-29 && x < W/2+29) continue;
+        if (ids[i] == 6 && c[0] > c[1] && c[1] > 0.69f*c[0] &&
+            c[1] > 3*c[2] && c[1] > 0.012f) ++gold[x >= W/2];
+    }
+    if (gold[0] >= 80 && gold[1] >= 80) return 1;
+    fprintf(stderr, "Wasp gold leg pixels left %u right %u\n", gold[0], gold[1]);
+    return 0;
+}
+
 /* Blue at both hinges in G584, with more cyan exposed in G587. */
 static int scorpion_claws(const float *pixels, const uint16_t *ids, int strike)
 {
@@ -967,6 +983,12 @@ int main(void)
 #endif
         }
         if (type == 17) {
+            if (view == 0 || view == 3) {
+                if (!wasp_legs(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+                if (!wasp_legs(gpuHdr,gpuMaterial)) return 1;
+#endif
+            }
             /* The red sting is visible from behind. Facing the player,
              * the two mandibles add a larger red patch below the eyes. */
             unsigned minimum = view == 0 || view == 3 ? 45 : 6;

@@ -468,6 +468,12 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] = 0.36f;
             mat.baseColor[2] = 0.026f;
             mat.roughness = 0.51f;
+        } else if (dm1_modern_wasp_leg(p->sourceCreatureType,index)) {
+            /* Yellow (11) appears at the knees and above the pale
+             * feet in G639–642. Leave a brown band between them. */
+            float gold = fminf(1.0f, fmaxf(0.0f, 4.5f*fabsf(point->v-0.64f)-0.58f));
+            mat.baseColor[0] += gold*(1.0f-mat.baseColor[0]);
+            mat.baseColor[1] += gold*(0.84f-mat.baseColor[1]);
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 19 &&

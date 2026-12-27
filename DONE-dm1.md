@@ -203,6 +203,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Giant Wasp leg markings
+
+Both Modern renderers follow the yellow bands on the three pairs of
+legs in PC34 G639–G642. Eight map 10 views and a controlled front and
+strike comparison at (25,13) facing south kept the original ownership
+masks. The raised forelegs retain their markings during the strike.
+
 ## Modern Giant Scorpion pincer joints
 
 The blue and cyan markings stay on both moving fingers in G584 and

@@ -508,6 +508,8 @@ int main(void){
      if(i<504&&q->z>p->z+1.0f)sting++;
      if(i>=504&&i<624)CHECK(p->y<0.82f);
      if(i>=624)CHECK(p->y>0.82f);
+    }else if(i>=1464&&i<2176){
+     CHECK(p->material==0&&q->v==p->v);
     }
     if(i>=1061&&i<1229){
      CHECK(p->material==2&&p->u==q->u&&p->v==q->v);
