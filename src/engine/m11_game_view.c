@@ -67478,7 +67478,7 @@ static int m11_dm1_authenticated_viewport_source_active(void)
     return 1;
 }
 
-static int m11_dm1_pc34_floor_layout_active(const M11_GameViewState* state)
+static int m11_dm1_pc34_layout_active(const M11_GameViewState* state)
 {
     return state == g_drawState && m11_dm1_authenticated_viewport_source_active() &&
         (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
@@ -67491,7 +67491,7 @@ static int m11_dm1_pc34_floor_layout_active(const M11_GameViewState* state)
 static int m11_dm1_pc34_floor_pile(const M11_GameViewState* state,
                                     const M11_ViewportCell* cell, int index)
 {
-    if (!m11_dm1_pc34_floor_layout_active(state)) return index;
+    if (!m11_dm1_pc34_layout_active(state)) return index;
     int pile = (THING_GET_CELL(cell->floorItemThings[index]) & 1) << 3;
     for (int previous = 0; previous < index; ++previous)
         if (cell->floorItemCells[previous] == cell->floorItemCells[index])
@@ -67840,7 +67840,7 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
              * center pane index would give D1C the full D0C bitmap. */
             int objectDepth = depthIndex;
             int pc34Center = cell->relSide == 0 && cell->relForward >= 1 &&
-                cell->relForward <= 3 && m11_dm1_pc34_floor_layout_active(g_drawState);
+                cell->relForward <= 3 && m11_dm1_pc34_layout_active(g_drawState);
             if (pc34Center) objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
@@ -72793,6 +72793,12 @@ static int m11_dm1_ornament_material(const M11_GameViewState* state,
     if (!m11_dm1_pc_wall_ornaments(state))
         return dm1_v1_wall_ornament_host_material_receipt_pc34(global, view, maxHeight, out);
     if (!dm1_v1_wall_ornament_native_material_pc34(global, view, out)) return 0;
+    /* I34E/I34M DUNVIEW.C F0107:3576,3608-3610,3722-3750.
+     * Only D1C advances to the front bitmap. The shared material
+     * selected that bitmap for all D1 lanes, so restore the first
+     * of the F0174 pair for either PC34 side. Retain the D1R flip. */
+    if ((view == 10 || view == 11) && m11_dm1_pc34_layout_active(state))
+        --out->plan.graphicIndex;
     /* F0791's unreadable-inscription seed overrides only its zone height. */
     out->plan.height = maxHeight;
     return 1;
@@ -75686,7 +75692,7 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     if (publishFloorItemHostReceipt && usesF0791Blit && sourceZone == -1 &&
         effectiveSourceZoneRow >= 0 && effectiveSourceZoneRow < 12 &&
         x >= M11_VIEWPORT_X && y >= M11_VIEWPORT_Y &&
-        m11_dm1_pc34_floor_layout_active(state) &&
+        m11_dm1_pc34_layout_active(state) &&
         dm1_viewport_3d_c2500_object_raw_zone_point(
             effectiveSourceZoneRow, relativeCell, NULL, NULL)) {
         plan.draw_x -= plan.draw_w & 1;
@@ -76917,7 +76923,7 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
-    int pairMember = creatureType == 14 && m11_dm1_pc34_floor_layout_active(state) &&
+    int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
         m11_dm1_pc34_vexirk_member(state,groupThing,sourceMapIndex,sourceMapX,sourceMapY,
                                    placement->source_depth_index,creatureOrdinal,&pair) > 0;
     if (pairMember) {
@@ -76927,7 +76933,7 @@ static int m11_draw_creature_sprite_source_anchored(
         useAttackPose = pair.attacking;
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13) &&
         creatureOrdinal == 0 &&
-        m11_dm1_pc34_floor_layout_active(state)) {
+        m11_dm1_pc34_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
         if (active) {
@@ -94450,7 +94456,7 @@ static void m11_dm1_draw_quarter_door_occupant(const M11_Dm1F0128DispatchContext
     if (!cell->valid || cell->elementType != DUNGEON_ELEMENT_DOOR ||
         cell->doorState != 1 || !cell->hasDoorThing || !cell->doorVertical ||
         cell->creatureGroupCount != 1 || cell->creatureCountsPerGroup[0] != 1 ||
-        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_floor_layout_active(state) ||
+        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_layout_active(state) ||
         !state->world.things || !state->world.things->groups ||
         state->world.creatureAICount < 0 ||
         state->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY) return;

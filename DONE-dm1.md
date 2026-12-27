@@ -11735,12 +11735,13 @@ resource refills; this does not establish a normal-resource campaign.
 
 ## PC 3.4 mirror depth material oracle
 
-The original-media C127 viewport-material test passes after correcting its
-expected native backing offset for view indices 10 and 11. The renderer
-already selected C346 and suppressed the side/depth portrait as the test
-requires; the previous failure came from an expected C345 in those two rows.
-The separate original-media mirror skills/equipment test also passes. These
-checks do not establish exact rendered pixels for every mirror pose.
+The PC34 host now uses G345 for D1 side mirrors and G346 for the
+front. The previous material check expected G346 in all three views.
+[Two DOSBox-X Hall views](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md#side-facing-hall-ornaments)
+confirmed the D1L mirror and D1R grate at every viewport pixel. The
+original-media C127 side and depth material test, mirror skills and
+equipment test, and shared ornament unit checks passed.
+
 ## Normal PC34 map8 Door122 and Door132 checkpoint (2026-12-21)
 
 A focused continuous original-media replay with

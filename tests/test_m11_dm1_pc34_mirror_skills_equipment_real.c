@@ -121,6 +121,27 @@ static int expected_xp(unsigned char nibble)
     unsigned exponent = (unsigned)(nibble - 'A');
     return exponent == 0 ? 0 : (int)(125UL << exponent);
 }
+/* RGB FNV-1a of the complete original English DOSBox-X Hall viewport.
+ * These two positions put a mirror and a grate on opposite D1 walls. */
+static int hall_side_view(int rightWall, uint32_t expected)
+{
+    M11_Dm1WallOrnamentHostPresentationReceipt wall;
+    unsigned char palette[256][3];
+    uint32_t hash = 2166136261u;
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
+    if (!wall.valid || wall.globalOrnamentIndex != (rightWall ? 34 : 43) ||
+        wall.viewWallIndex != (rightWall ? 11 : 10) ||
+        wall.graphicIndex != (rightWall ? 327 : 345) || wall.flipHorizontal != rightWall ||
+        wall.destinationX != (rightWall ? 161 : 41) || wall.destinationY != (rightWall ? 118 : 64) ||
+        wall.width != 16 || wall.height != (rightWall ? 19 : 35) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (int y = 33; y < 169; y++) for (int x = 0; x < 224; x++) {
+        const unsigned char *rgb = palette[frame[y * 320 + x]];
+        for (int c = 0; c < 3; c++) hash = (hash ^ rgb[c]) * 16777619u;
+    }
+    return hash == expected;
+}
+
 /* ReDMCSB DUNVIEW.C G2027/G2028:372-373, F0115:4807-4811,
  * 5004-5007,5030-5039. Use CHANI's real sandals. The same D1 item
  * must keep its scale when the party steps sideways. The untrimmed
@@ -1023,6 +1044,7 @@ int main(void)
             sandals_draw(&state, 8, 27, 37, 13, 54, 133) &&
             input(&state, M12_MENU_INPUT_STRAFE_LEFT) &&
             sandals_draw(&state, 10, 27, 37, 13, 198, 132) &&
+            hall_side_view(0, 0x0c518fe3u) &&
             input(&state, M12_MENU_INPUT_STRAFE_RIGHT) && click(&state, 74, 139) &&
             input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_UP) &&
             click(&state, 145, 157) && sandals_draw(&state, 11, 32, 44, 16, 133, 148),
@@ -1031,6 +1053,7 @@ int main(void)
             input(&state, M12_MENU_INPUT_DOWN) && sandals_draw(&state, 5, 14, 19, 7, 120, 104) &&
             input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_STRAFE_RIGHT) &&
             sandals_draw(&state, 9, 21, 29, 10, 7, 121) &&
+            hall_side_view(1, 0x376d76efu) &&
             input(&state, M12_MENU_INPUT_STRAFE_LEFT) && input(&state, M12_MENU_INPUT_UP) &&
             click(&state, 135, 157) && state.leaderHandObjectPresent,
             "odd-cell D1C, D2C and D1L match DOSBox-X and restore the pickup target");

@@ -156,10 +156,8 @@ and empty captures as above.
 | D1L far | 7,121 | 127 | 127 |
 
 All 990 original G554 writes match the corresponding DOSBox-X RGB
-pixels. Four occupied center viewports match throughout. The D1R
-view differs in 1,694 pixels around the wall mirror at x33–72,
-y60–102. D1L differs in 610 pixels around the grate at x153–184,
-y117–136. Both ornament discrepancies are outside the sandals.
+pixels. After the D1 ornament correction below, all six complete occupied
+viewports match as well.
 
 Modern uses the same validated first pile for the complementary G554
 views above. D1R crops the final 11 columns and D1L crops the first 12
@@ -185,6 +183,28 @@ the two long-neck drops. The projected origins are (145,131) and
 including six shadow samples. The 4×4 block at (155,136) had zero color
 difference on CPU and OpenGL. The earlier measurements in this document
 describe the previous pile rule.
+
+## Side-facing Hall ornaments
+
+The odd-cell comparison isolated two unrelated differences outside
+the sandals. In `DUNVIEW.C` F0107 lines 3576, 3608–3610 and 3722–3750,
+the D1C branch advances to the second of the F0174 bitmaps. D1L and
+D1R keep the first bitmap. D1R additionally flips it horizontally.
+The authenticated PC34 host now applies that choice when converting
+the shared material to a draw. The shared table, CSB paths, center
+mirror portrait and other editions are unchanged.
+
+| Party on map 0 | Item view | D1 ornament | Blit at screen X,Y | Wrong RGB pixels before / after | Viewport FNV-1a |
+| --- | --- | --- | --- | ---: | --- |
+| 15,3,S | D1R near | D1L mirror G345 | 41,64 at 16×35 | 1,694 / 0 | `0c518fe3` |
+| 13,4,S | D1L far | D1R grate G327 flipped | 161,118 at 16×19 | 610 / 0 | `376d76ef` |
+
+The English real-media mirror and equipment test checks each selected
+bitmap, size, position, flip and full viewport against the DOSBox-X
+captures. The checksum starts at 2166136261 and visits RGB bytes in
+row order from (0,33) to (223,168), exclusive of the HUD. The mirror
+catalog test also checks the side and distant backings across the Hall.
+No comparison of other language editions was made.
 
 ## Separate G555 diagnostic
 
