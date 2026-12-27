@@ -11,6 +11,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
 #include "dm1_modern_hosen_mesh.inc"
+#include "dm1_modern_wall_ring_mesh.inc"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 static const DM1ModernItemImport *build_item(
@@ -42,6 +43,37 @@ static const DM1ModernItemImport *build_item(
     if(!dm1_modern_item_import_valid(&candidate))return NULL;
     *asset=candidate;
     return asset;
+}
+
+const DM1ModernItemImport *dm1_modern_wall_ring_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.22f,0.044f,0.013f},0.82f,0.0f,{0}},
+        {{0.043f,0.040f,0.038f},0.34f,0.72f,{0}},
+        {{0.40f,0.40f,0.43f},0.31f,0.70f,{0}},
+        {{0.43f,0.006f,0.003f},0.78f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(wall_ring_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(wall_ring_vertices,COUNT(wall_ring_vertices),
+        wall_ring_indices,COUNT(wall_ring_indices),finishes,COUNT(finishes),
+        0.0f,0.0f,26.0f,&mesh,surfaces,&asset))return NULL;
+    /* Bake darker grain into the recessed fibers. Ambient occlusion
+     * is local to the board, immediately under the hoop and rivets. */
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=wall_ring_vertices+i;
+        if(v->mat || v->p[2]<1.52f)continue;
+        float x=v->p[0],z=v->p[1];
+        float ring=hypotf(x-0.36f,z-8.86f)-7.14f;
+        float pin=hypotf(fabsf(x-0.5f)-10.5f,fabsf(z-15.0f)-5.0f);
+        float value=1.14f+7.0f*(v->p[2]-1.581f);
+        value*=1.0f-0.58f*expf(-0.42f*ring*ring);
+        value*=1.0f-0.79f*expf(-0.56f*pin*pin);
+        for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=value;
+    }
+    return &asset;
 }
 
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void)

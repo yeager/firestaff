@@ -2340,6 +2340,64 @@ void M11_Dm1ModernInvalidateFullTemporal(void) {
     s_dm1_previous_gpu_temporal = 0;
 }
 
+/* ReDMCSB DUNVIEW.C F0107:3922-3924 retains the clickable D1C zone.
+ * Only fit the complete, final G272 raster. Keep that raster underneath
+ * for its painted shadow, and use its alpha as a hard mesh stencil. */
+static void m11_dm1_modern_wall_ring(const M11_GameViewState *view,
+    const uint8_t *indexed, Dm1ModernScene *scene, const Dm1ModernCamera *camera,
+    int direction, unsigned opaque)
+{
+    M11_Dm1WallOrnamentHostPresentationReceipt r = {0};
+    static const int dx[4] = {0, 1, 0, -1}, dz[4] = {-1, 0, 1, 0};
+    int stepX = dx[direction], stepZ = dz[direction];
+    const M11_AssetSlot *slot = NULL;
+    const uint8_t *wall = scene->sourceWallOrnamentsRgba;
+    int x = view->world.party.mapX + stepX, z = view->world.party.mapY + stepZ;
+    if (!wall || !scene->sourceWallBevel || scene->primitiveCount || opaque != 522u ||
+        x < 0 || z < 0 || x >= DM1_MODERN_GRID_SIZE || z >= DM1_MODERN_GRID_SIZE ||
+        !scene->solid[z][x] || scene->sourceClass[z][x] != 0) return;
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&r);
+    if (!r.valid || r.globalOrnamentIndex != 6 || r.viewWallIndex != 12 ||
+        r.graphicIndex != 272 || r.destinationX != 98 || r.destinationY != 70 ||
+        r.width != 28 || r.height != 26 || r.transparentColor != 10 ||
+        r.flipHorizontal || r.paletteMapValid || r.sourceScaleX32 != 32 ||
+        r.sourceScaleY32 != 32 || r.sampledSourceX || r.sampledSourceY ||
+        view->assetLoader.cacheUsed > M11_ASSET_CACHE_SLOTS) return;
+    for (int i = 0; i < view->assetLoader.cacheUsed; ++i) {
+        const M11_AssetSlot *s = &view->assetLoader.cache[i];
+        if (s->loaded && s->graphicIndex == 272) { slot = s; break; }
+    }
+    if (!slot || !slot->pixels || slot->width != r.width || slot->height != r.height) return;
+    size_t first = (size_t)(r.destinationY - 33) * 224u + r.destinationX;
+    for (int row = 0; row < r.height; ++row)
+        for (int col = 0; col < r.width; ++col) {
+            uint8_t c = slot->pixels[row*r.width + col];
+            size_t at = first + row*224u + col;
+            if (c >= 16 || (c != 10) != (wall[at*4u + 3u] != 0) ||
+                (c != 10 && indexed[(row+r.destinationY)*M11_FB_WIDTH+r.destinationX+col]
+                            != (0x10u | c))) return;
+        }
+
+    /* Bob Z=0..26 spans the source rectangle. Match the plate face
+     * at depth 0.495. XZ width uses the mesh's enclosing diameter. */
+    float unit = 0.495f * tanf(0.5f * camera->fieldOfViewRadians) / 112.0f;
+    Dm1ModernPrimitive p = {0};
+    p.kind = DM1_MODERN_ITEM;
+    p.materialId = 12;
+    p.sourceItemMesh = p.sourceWallRing = 1;
+    p.sourceItemFacing = (uint8_t)((direction + 2) & 3);
+    p.x = p.previousX = camera->x + 0.499f*stepX;
+    p.z = p.previousZ = camera->z + 0.499f*stepZ;
+    p.y = p.previousY = 18.0f*unit;
+    p.width = 28.083191f*unit;
+    p.height = 26.0f*unit;
+    p.sourceMaskX = r.destinationX;
+    p.sourceMaskY = r.destinationY;
+    p.sprite = (Dm1ModernTexture){wall + first*4u,r.width,r.height,224*4};
+    p.sourceVisibility = (Dm1ModernTexture){wall,224,136,224*4};
+    (void)dm1_modern_scene_add_primitive(scene, &p);
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed, int allowNativeCursor) {
     /* The progressive presenter owns the supported 3D leader-hand cursor. */
@@ -2475,6 +2533,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     uint64_t sourceFloorBound = 0;
     int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
     int sourceWallBound = 0;
+    unsigned sourceWallOpaque = 0;
     M11_Dm1WallSensorDrawFrameReceipt sourceWallSensors = {0};
     M11_Dm1ViewportInscriptionDrawFrameReceipt sourceWallInscriptions = {0};
     unsigned sourceCreatureCount = 0;
@@ -2818,6 +2877,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                   sourceWallInscriptions.direction != view->world.party.direction)))
                 return 0;
             sourceWallBound = 1;
+            sourceWallOpaque = opaque;
         }
     }
     if (sourceCreatureEnabled && strcmp(sourceCreatureEnabled, "1") == 0 &&
@@ -4502,6 +4562,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         p->sourceVisibility = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
     }
+    if (sourceWallBound && dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_WALL_RING"), enabled))
+        m11_dm1_modern_wall_ring(view, indexed, &scene, &camera, direction,
+            sourceWallOpaque);
     /* Even a failed GPU render can replace the adapter's history or
      * material resources. Do not let the progressive presenter reuse it. */
     if (gpuEligible) M11_Dm1ModernProgressiveResetTemporal();

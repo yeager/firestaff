@@ -126,6 +126,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t hasPreviousCreaturePose;
     uint8_t previousCreatureFacing;
     uint8_t sourceMaterializerCoreOnly; /* D1 G649 has no body below the orb. */
+    uint8_t sourceWallRing; /* G272 fixed to a wall, no floor or inventory Thing. */
     float previousCreaturePhase, previousCreatureAttack;
     float previousCreatureWidth, previousCreatureHeight;
 

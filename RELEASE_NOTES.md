@@ -4,6 +4,10 @@
   RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier
   output at all three tested sizes.
 
+- The front wood-mounted iron ring in Modern DM1 now has a modeled
+  loop, bracket, rivets and wood grain. The original interaction area
+  stays in place.
+
 - Authored Modern DM1 scenes can admit sunlight through a masked
   ceiling opening. Solid walls block sunlight in the air and on surfaces.
   Native PC34 rooms retain their existing lighting.

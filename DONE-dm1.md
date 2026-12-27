@@ -12,6 +12,12 @@ reopening. Clear-air checks also verified direct sunlight on walls and
 floors, including a single open canopy texel and a translucent canopy.
 Two native torch views remained byte-identical.
 
+## PC34 wood-mounted wall ring
+
+[Native movement and CPU and GL host captures](docs/dm1/modern_wall_ornaments.md#modeled-g272-fitting)
+verified the Bob G272 model, exact source coverage and fallback on a
+stale asset.
+
 ## Atmospheric perspective in PC34 rooms
 
 [CPU and OpenGL checks](docs/dm1/modern_scene_foundation.md#atmospheric-perspective-and-local-light)

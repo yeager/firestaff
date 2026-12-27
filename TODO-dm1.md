@@ -35,6 +35,8 @@ drawables can use higher GPU scene targets with adaptive scaling. Source
 ownership still limits ornament outlines and unregistered objects retain
 source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
+Check the G271 side projection and distant views of the wood-mounted
+ring against native movement before extending the full-size G272 model.
 The source-owned interface remains reconstructed from the original grid.
 
 Review ray bending and multiple glass layers. The current

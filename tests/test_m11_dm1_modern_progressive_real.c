@@ -104,7 +104,7 @@ static const uint8_t *vexirkWriters;
 static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
-static int observedMummyFacing,observedMummyAttack;
+static int observedMummyFacing,observedMummyAttack,observedWallRing;
 static uint16_t observedMummyWall[44*48];
 static int observedMummyWallValid;
 static int observedTrioFacing[3],observedTrioGaps;
@@ -231,6 +231,9 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernPostFx *post,float weight,int cut)
 {
     ++presentCalls;
+    observedWallRing=scene->primitiveCount==1 && scene->primitives[0].sourceWallRing &&
+        scene->primitives[0].materialId==12 && scene->primitives[0].sourceItemFacing==3 &&
+        scene->primitives[0].sourceVisibility.rgba8==scene->sourceWallOrnamentsRgba;
     observedRoomAir=scene->atmosphere.density>0.0f && scene->atmosphere.heightFalloff>0.0f &&
         scene->atmosphere.maxOpacity>0.0f && scene->atmosphere.maxOpacity<=0.15f;
     observedCut=cut;observedWeight=weight;
@@ -1503,6 +1506,68 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
         (void)M11_GameView_HandleInput(s,moves[*keys-'1']);
         for(int i=0;i<5;i++)M11_GameView_AdvanceIdleTick(s);
     }
+}
+
+/* F0107 G272. No injected party pose, ornament ordinal or wall sensor.
+ * Compare the actual 4x host page against the original fitting bevel. */
+static int wall_ring_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *reference)
+{
+    static uint8_t mask[224*136*4];
+    uint8_t palette6[256][3];
+    unsigned opaque=0,changed=0;
+    const char *setting="FIRESTAFF_DM1_MODERN_WALL_RING";
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    torch_walk(s,"55551112222211511515555533555114");
+    if(s->world.party.mapIndex || s->world.party.mapX!=9 || s->world.party.mapY!=12 ||
+       s->world.party.direction!=1 ||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+           &s->world.dungeon->maps[0],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1WallOrnamentHostPresentationReceipt r={0};
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&r);
+    const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,272);
+    if(!slot || !r.valid || r.graphicIndex!=272 || r.viewWallIndex!=12 ||
+       r.destinationX!=98 || r.destinationY!=70 || r.width!=28 || r.height!=26 ||
+       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,mask,sizeof(mask),&opaque) ||
+       opaque!=522u)return 0;
+    /* The narrow C13 backing extends above and below the wooden plate. */
+    for(int y=1;y<=22;y++)if(y<=2 || y>=19)
+        for(int x=12;x<=15;x++)if(slot->pixels[28*y+x]!=13)return 0;
+    for(int pass=0;pass<3;pass++){
+        int w,h;
+        if(pass==0?setenv(setting,"0",1):unsetenv(setting))return 0;
+        M11_Dm1ModernInvalidateFullTemporal();
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        /* The frame itself is still current, but the cached G272 no longer agrees. */
+        if(pass==2)slot->pixels[12]^=1;
+        int ok=M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100);
+        if(pass==2)slot->pixels[12]^=1;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!ok || !canvas || w!=1280 || h!=800 ||
+           memcmp(indexed,M11_Render_GetFramebuffer(),320*200))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedWallRing!=(pass==1)))return 0;
+#endif
+        if(!pass)memcpy(reference,canvas,w*h*4);
+        else if(pass==2){
+            if(memcmp(reference,canvas,w*h*4))return 0;
+        }else for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int i=(y*w+x)*4;
+            if(!memcmp(reference+i,canvas+i,4))continue;
+            if(x/4>=224 || y/4<33 || y/4>=169 ||
+               !mask[((y/4-33)*224+x/4)*4+3])return 0;
+            changed++;
+        }
+    }
+    torch_walk(s,"6");
+    if(M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,mask,sizeof(mask),&opaque))return 0;
+    printf("PC34 G272 Bob wall ring changed %u owned 4x samples\n",changed);
+    return changed>7000u;
 }
 
 static int torch_approach_mode(M11_GameViewState *s,uint8_t *indexed,int original)
@@ -5419,7 +5484,10 @@ int main(void)
 #endif
     M11_Render_Shutdown();
     if(M11_Render_Init(1280,800,M11_SCALE_FIT)!=M11_RENDER_OK)goto done;
-    if(!flask_pickup_check(&view,indexed,rgba))goto done;
+    if(!wall_ring_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!flask_pickup_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!synthetic_alcove_check(&view,indexed,rgba))goto done;
