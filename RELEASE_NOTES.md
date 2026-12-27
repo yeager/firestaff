@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add an optional beveled PBR volume for closed DM2 doors in the experimental GPU preview.
+
 - Compose source-bound DM2 doors with GPU creatures in eligible preview frames.
 
 - Extend the experimental DM2 GPU preview with source-bound door display passes and visibility clipping. Unsupported compositions retain V1 presentation.

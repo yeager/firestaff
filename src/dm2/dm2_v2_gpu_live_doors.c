@@ -1,5 +1,6 @@
 #include "dm2_v2_live_door_batch.h"
 #include "dm2_v2_door_material_rgba.h"
+#include "dm2_v22_door_mesh.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -47,8 +48,10 @@ int dm2_v2_live_door_batch_capture(const DM2_V1_ViewportM11FrameReceipt *frame,
             dm2_v1_runtime_copy_last_door_overlay_command(frame, (unsigned)i);
         DM2_V2_DoorMaterialSnapshot *door = NULL;
         DM2_V2_WallMaterialSnapshot *panel = NULL;
-        int rank, square, pos;
+        int rank, square, pos, closed;
         if (!copy) goto fail;
+        closed = copy->command.kind == DM2_V1_GDAT_DOOR_PANEL &&
+            copy->command.door_state == 4u;
         rank = door_painter_rank(copy->command.kind);
         square = copy->command.view_square;
         if (rank < 0 || copy->command.rect_x < 0 || copy->command.rect_y < 0 ||
@@ -123,11 +126,13 @@ int dm2_v2_live_door_batch_capture(const DM2_V1_ViewportM11FrameReceipt *frame,
         pos = (int)batch.count;
         while (pos > 0 && squares[pos - 1] == square && ranks[pos - 1] > rank) {
             batch.panels[pos] = batch.panels[pos - 1];
+            batch.closed_panel[pos] = batch.closed_panel[pos - 1];
             ranks[pos] = ranks[pos - 1];
             squares[pos] = squares[pos - 1];
             --pos;
         }
         batch.panels[pos] = panel;
+        batch.closed_panel[pos] = (unsigned char)closed;
         ranks[pos] = rank;
         squares[pos] = square;
         ++batch.count;
@@ -139,8 +144,9 @@ fail:
     return 0;
 }
 
-int dm2_v2_gpu_draw_door_batch(DM2_V2_GPUFrameOwner *owner,
-    const DM2_V2_LiveDoorBatch *batch)
+int dm2_v2_gpu_draw_door_batch_with_volume(DM2_V2_GPUFrameOwner *owner,
+    const DM2_V2_LiveDoorBatch *batch, DM2_V2_GPUCreature *volume,
+    const DM2_V2_GPUSceneFrame *lighting)
 {
     SDL_GPUCommandBuffer *commands;
     if (!owner || !owner->device || !owner->color || !owner->wall_epoch ||
@@ -163,7 +169,18 @@ int dm2_v2_gpu_draw_door_batch(DM2_V2_GPUFrameOwner *owner,
         panel.destination_y *= owner->presentation_scale;
         panel.destination_width *= owner->presentation_scale;
         panel.destination_height *= owner->presentation_scale;
-        if (!dm2_v2_gpu_wall_panel_draw(&owner->wall_panel, commands,
+        if (volume && batch->closed_panel[i]) {
+            CSB_V22_MummyMesh mesh;
+            DM2_V1_ViewportRect rect = {
+                panel.destination_x, panel.destination_y,
+                panel.destination_width, panel.destination_height
+            };
+            float half_width = 0.45f * rect.w / rect.h;
+            if (!lighting || !dm2_v22_door_mesh_build(half_width, &mesh) ||
+                !dm2_v2_gpu_creature_draw(volume, &owner->scene, commands,
+                    owner->color, texture, &mesh, &rect, half_width, lighting))
+                goto fail;
+        } else if (!dm2_v2_gpu_wall_panel_draw(&owner->wall_panel, commands,
                 owner->color, texture, &panel, owner->scene.width,
                 owner->scene.height, SDL_GPU_LOADOP_LOAD)) goto fail;
     }
@@ -175,4 +192,10 @@ clear:
     dm2_v2_gpu_rgba_cache_clear(&owner->wall_cache);
     dm2_v2_gpu_rgba_cache_init(&owner->wall_cache, owner->device);
     return 0;
+}
+
+int dm2_v2_gpu_draw_door_batch(DM2_V2_GPUFrameOwner *owner,
+    const DM2_V2_LiveDoorBatch *batch)
+{
+    return dm2_v2_gpu_draw_door_batch_with_volume(owner, batch, NULL, NULL);
 }

@@ -104,6 +104,17 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(test_dm2_v22_door_mesh tests/test_dm2_v22_door_mesh.c
+        src/dm2/dm2_v22_door_mesh.c)
+    target_include_directories(test_dm2_v22_door_mesh PRIVATE include)
+    if(NOT MSVC)
+        target_link_libraries(test_dm2_v22_door_mesh PRIVATE m)
+    endif()
+    add_test(NAME dm2_v22_door_mesh COMMAND test_dm2_v22_door_mesh)
+    set_tests_properties(dm2_v22_door_mesh PROPERTIES LABELS "dm2;door;mesh")
+endif()
+
+if(BUILD_TESTING)
     add_executable(test_csb_st_swoosh tests/test_csb_st_swoosh.c
         src/csb/csb_v1_atari_st_swoosh.c)
     target_include_directories(test_csb_st_swoosh PRIVATE include)

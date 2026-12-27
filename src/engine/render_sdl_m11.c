@@ -97,6 +97,7 @@ typedef struct {
     DM2_V2_GPUFrameOwner dm2PreviewOwner;
     DM2_V2_LiveWallBatchCache dm2WallCache;
     DM2_V2_GPULiveCreatures *dm2CreatureCache;
+    DM2_V2_GPUCreature dm2DoorVolume;
     int dm2PreviewOwnerTried;
     int dm2PreviewReported;
 #endif
@@ -1518,6 +1519,7 @@ void M11_Render_Shutdown(void) {
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
     dm2_v2_gpu_live_creatures_destroy(&g_state.dm2CreatureCache);
+    dm2_v2_gpu_creature_destroy(&g_state.dm2DoorVolume);
     dm2_v2_gpu_frame_owner_destroy(&g_state.dm2PreviewOwner);
 #endif
     m11_free_present_buffer();
@@ -1809,8 +1811,20 @@ static int m11_render_queue_dm2_v2_gpu_scene(
                 sizeof(dm2_v2_wall_panel_fragment_spirv))) return 0;
     } else if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
                    &frame, &scene->mesh)) return 0;
-    if (doors && !dm2_v2_gpu_draw_door_batch(&g_state.dm2PreviewOwner, doors))
-        return 0;
+    if (doors) {
+        const char *volume = getenv("FIRESTAFF_DM2_V2_GPU_DOOR_VOLUME");
+        if (volume && strcmp(volume, "1") == 0) {
+            if (!g_state.dm2DoorVolume.pipeline &&
+                !dm2_v2_gpu_creature_init(&g_state.dm2DoorVolume,
+                    &g_state.dm2PreviewOwner.scene,
+                    dm2_v2_creature_vertex_spirv, sizeof(dm2_v2_creature_vertex_spirv),
+                    dm2_v2_scene_fragment_spirv, sizeof(dm2_v2_scene_fragment_spirv)))
+                return 0;
+            if (!dm2_v2_gpu_draw_door_batch_with_volume(&g_state.dm2PreviewOwner,
+                    doors, &g_state.dm2DoorVolume, &frame)) return 0;
+        } else if (!dm2_v2_gpu_draw_door_batch(&g_state.dm2PreviewOwner, doors))
+            return 0;
+    }
     if (profile && scene->creature_blits.count &&
         !dm2_v2_gpu_live_creatures_draw(&g_state.dm2CreatureCache,
             &g_state.dm2PreviewOwner, profile, scene, walls, rgb8, &frame,
@@ -1882,6 +1896,7 @@ int M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
 void M11_Render_ClearDm2V2LiveWallCache(void)
 {
     dm2_v2_gpu_live_creatures_destroy(&g_state.dm2CreatureCache);
+    dm2_v2_gpu_creature_destroy(&g_state.dm2DoorVolume);
     if (g_state.dm2WallCache.batch.count ||
         g_state.dm2WallCache.rgb8_valid ||
         g_state.dm2WallCache.reuse_count ||
