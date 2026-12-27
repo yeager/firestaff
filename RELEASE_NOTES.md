@@ -55,13 +55,13 @@
 
 - Modern DM1 Vexirks have finer creases across their brows, cheeks
   and palms. Tiny highlights catch in their blue eyes. As their fingers
-  uncurl from gathered sleeves, a white flash fades towards the edges
-  of each eye. Golden light picks out the nails and knuckles while
-  the finger creases stay shaded. The robes retain the ochre colors seen
-  under torchlight on map 8. The hood folds back over the brow
-  and temples and gathers at the nape. The sleeves crease at the
-  elbows and tuck into the rolled cuffs as the hands rise. The front
-  panels of the robe part a little farther at the feet during a cast.
+  uncurl from gathered sleeves, a white flash lights the eyelids
+  and the bridge of the nose. Golden light picks out the nails and
+  knuckles while the finger creases stay shaded. The robes retain
+  the ochre colors seen under torchlight on map 8. The hood folds
+  back over the brow and temples and gathers at the nape. The sleeves
+  crease at the elbows and tuck into the rolled cuffs as the hands rise.
+  The front panels part a little farther at the feet during a cast.
 
 - Modern DM1 Trolins have a continuous ridged forehead, deeper eye
   sockets and a jaw that opens slightly as the club swings down.

@@ -138,6 +138,13 @@ sides of the opening. The four baked poses keep their previous
 bounds. CPU and OpenGL captures covered the front, profiles and
 both casting directions under torchlight on map 8.
 
+The G630 eye flash now reaches the surrounding skin. The Bob bake
+added a light table for the face and reproduced all previous tables
+byte for byte. Of 1,092 face vertices, 83 receive some light from
+the eyes. The two PC34 torchlit map 8 casts changed 414–418 pixels
+each at 1280×800 on CPU and OpenGL, all around the eyes. The G627
+and both G628 captures were byte-identical to their previous frames.
+
 ## Picking up flasks beside the Oitus
 
 [PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)

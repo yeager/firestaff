@@ -511,6 +511,19 @@ static int vexirk_eye_materials(void)
             if (cast && (a.emissive[0]<1 || b.emissive[0]>=b.emissive[2])) return 0;
             if (!cast && (a.emissive[0]>0.05f || a.emissive[2]<0.2f)) return 0;
         }
+        /* The G630 flash reaches skin above and below each eye.
+         * Coordinates are the face UVs in the resting Bob pose. */
+        unsigned lit[2][2]={{0}};
+        for (unsigned i=84;i<1176;i++) {
+            const DM1ModernCreatureVertex *v=m->vertices+i;
+            DM1ModernCreatureMaterial skin=dm1_creature_vertex_material(&p,slots,v,NULL,i);
+            const float *e=skin.emissive;
+            if (e[0]==0 && e[1]==0 && e[2]==0) continue;
+            if (!cast || fabsf(v->u-0.5f)>0.34f || fabsf(v->v-0.68f)>0.18f ||
+                !(e[0]>=e[1] && e[1]>e[2] && e[2]>0 && e[0]<0.5f)) return 0;
+            if (e[0]>0.01f) lit[v->u>0.5f][v->v>0.68f]++;
+        }
+        if (cast && (!lit[0][0] || !lit[0][1] || !lit[1][0] || !lit[1][1])) return 0;
     }
     return 1;
 }

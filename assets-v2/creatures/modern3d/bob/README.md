@@ -179,6 +179,14 @@ pupil. Each 26-point iris retreats behind the eye during the cast.
 G630 uses the five elliptical rings of each eye to fade the white
 flash towards the lids.
 
+The G630 face receives light from the forward-facing eye triangles.
+The Bob baker estimates their projected area at each face vertex
+in the casting pose and tapers the contribution over roughly one
+eye width. It stores one byte per vertex at offsets 84 through 1175.
+Both renderers apply this light only during the flash. Its intensity,
+the warm reflection and the scattering at the eyelid edges are inferred.
+The effect uses the fitted surface normals without ray tracing.
+
 The sleeves at [2335,2575) each have ten sections of twelve points.
 The shoulder sections spread the turn around the armpit. The diagonal
 creases narrow towards the wrist. The last ring follows the ellipse

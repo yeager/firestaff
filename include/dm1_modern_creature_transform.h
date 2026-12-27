@@ -450,6 +450,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             if (x>0.066f && x<0.30f && fabsf(brow)<0.026f)
                 for (int c=0;c<3;c++) mat.baseColor[c] *= 0.34f;
             mat.roughness = 0.61f-0.13f*light;
+            if (cast) {
+                /* The G630 flash reaches the lids and nose before it
+                 * falls off across the cheek. Keep the warm skin tone
+                 * beneath a softer neutral reflection. */
+                float spill = dm1_modern_vexirk_eye_light[index-84]/255.0f;
+                for (int c=0;c<3;c++)
+                    mat.emissive[c] = spill*(0.68f+4.8f*mat.baseColor[c]);
+            }
         } else if (index >= 2295 && index < 2335) {
             /* The central sash turns from dark brown in G627 to ochre in G630. */
             int ochre = cast && !dm1_vexirk_ochre_cast(p);
