@@ -12932,3 +12932,13 @@ The shared-item tests now compare source vertices in the reversed triangle
 order used by the reflected blade and throwing-star flight transforms.
 The dedicated winding test and shared-item test pass for all four directions.
 This checks mesh geometry and normals, with no claim about in-game flight timing.
+
+## CSB projectile impacts on doors
+
+F0217 now applies F0232's immediate destruction only to fully closed
+melee-destructible doors when the projectile attack meets the map door
+defense. Open Door impacts use the door button flag and enqueue C10 TOGGLE.
+The focused runtime suite passed 4,161 checks. Controlled impacts using
+original CDATA and CJDATA dungeon records passed in both editions.
+The tests do not establish a natural encounter or the separate explosion
+door-damage path, which remains open.

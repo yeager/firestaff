@@ -16090,6 +16090,88 @@ static void test_f0190_death_transaction_rolls_back_bad_slot_chain(void)
     }
 }
 
+/* F0217/F0232 use an immediate, conditional destruction, while
+ * OPEN_DOOR asks C10 to toggle only a door with a button. */
+static void test_csb_f0217_projectile_door(void)
+{
+    static const struct {
+        unsigned word;
+        unsigned set;
+        int subtype;
+        int expected_state;
+        int expected_toggle;
+    } cases[] = {
+        { 0x0100u, 1, PROJECTILE_SUBTYPE_LIGHTNING_BOLT, 5, 0 },
+        { 0x0000u, 1, PROJECTILE_SUBTYPE_FIREBALL, 4, 0 },
+        { 0x0100u, 2, PROJECTILE_SUBTYPE_FIREBALL, 4, 0 },
+        { 0x0040u, 1, PROJECTILE_SUBTYPE_OPEN_DOOR, 4, 1 },
+        { 0x0000u, 1, PROJECTILE_SUBTYPE_OPEN_DOOR, 4, 0 }
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[128];
+        struct ProjectileCreateInput_Compat input;
+        struct TimelineEvent_Compat move;
+        int slot = -1;
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.square_first_thing_base = 66;
+        d.square_first_thing_count = 1;
+        d.thing_data_bases[0] = 70;
+        d.thing_type_counts[0] = 1;
+        d.map_door_set0[0] = cases[i].set;
+        raw[real_format_square_offset(1, 1)] = (4u << 5) | 0x10u | 4u;
+        test_put_le16(raw, 60, 0u);
+        test_put_le16(raw, 62, 0u);
+        test_put_le16(raw, 64, 1u);
+        test_put_le16(raw, 66, 0u);
+        test_put_le16(raw, 70, 0xfffeu);
+        test_put_le16(raw, 72, (uint16_t)cases[i].word);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level = 0;
+        p.party_x = p.party_y = 0;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 2;
+        memset(&input, 0, sizeof(input));
+        input.category = PROJECTILE_CATEGORY_MAGICAL;
+        input.subtype = cases[i].subtype;
+        input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+        input.ownerIndex = 0;
+        input.mapIndex = 0;
+        input.mapX = 1;
+        input.mapY = 2;
+        input.cell = input.direction = 0;
+        input.firstMoveGraceFlag = 1;
+        input.kineticEnergy = 255;
+        input.attack = 255;
+        input.stepEnergy = 1;
+        input.associatedThing = 0xff00u | (unsigned)cases[i].subtype;
+        CHECK(F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &move),
+              "F0217 creates door-impact projectile");
+        queue_projectile_move_event(&p, &move);
+        for (int tick = 0; tick < 6 && p.projectiles.count; ++tick)
+            CHECK(csb_v1_runtime_tick_v1(&p), "F0217 advances door-impact projectile");
+        CHECK(p.projectiles.count == 0, "F0217 consumes the blocked projectile");
+        CHECK((raw[real_format_square_offset(1, 1)] & 7u) == cases[i].expected_state &&
+              count_queued_event_type(&p, DM1_EVENT_DOOR_DESTRUCTION) == 0,
+              "F0232 checks door flags and defense and changes state immediately");
+        int event_index = find_queued_event_type(&p, DM1_EVENT_DOOR);
+
+        CHECK((event_index >= 0) == cases[i].expected_toggle &&
+              (event_index < 0 || p.timeline_queue.events[event_index].c_effect == DM1_EFFECT_TOGGLE),
+              "F0217 publishes C10 TOGGLE only for a button");
+        if (cases[i].expected_toggle) {
+            CHECK(csb_v1_runtime_tick_v1(&p) &&
+                  (raw[real_format_square_offset(1, 1)] & 7u) < 4u,
+                  "F0217 button starts opening its door");
+        }
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_explosion_c25_door_destruction_writeback(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -23571,8 +23653,81 @@ static int test_original_f0283_inventory(const char *path)
     return !ok;
 }
 
+/* Original door records supply the button and map-door ownership. The
+ * projectile and closed state are controlled; the disk file is never written. */
+static int test_original_f0217_door(const char *path)
+{
+    CSB_V1_DungeonData d;
+    static const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+    int ok = 0;
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !ok; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !ok; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !ok; ++y) {
+                int first, type, size;
+                const uint8_t *door;
+                if ((csb_v1_dungeon_get_raw_square(&d, l, x, y) & 0xe0) != 0x80)
+                    continue;
+                first = csb_v1_dungeon_get_first_thing(&d, l, x, y);
+                door = first < 0 ? NULL : csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)first, &type, NULL, &size);
+                if (!door || type != 0 || size < 4 ||
+                    !(test_get_le16(door, 2) & 0x40u)) continue;
+                for (int dir = 0; dir < 4 && !ok; ++dir) {
+                    int sx = x - dx[dir], sy = y - dy[dir];
+                    CSB_V1_RuntimeProfile p;
+                    struct ProjectileCreateInput_Compat input;
+                    struct TimelineEvent_Compat move;
+                    int slot = -1, index;
+                    if ((csb_v1_dungeon_get_raw_square(&d, l, sx, sy) & 0xe0) != 0x20)
+                        continue;
+                    /* Replace the low state bits with CLOSED. */
+                    d.raw_data[d.level_offsets[l] + x * d.level_heights[l] + y] =
+                        (uint8_t)((d.raw_data[d.level_offsets[l] + x * d.level_heights[l] + y] & ~7u) | 4u);
+                    csb_v1_runtime_init(&p, NULL);
+                    p.dungeon_handle = &d;
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.current_level = l;
+                    p.party_x = p.party_y = -1;
+                    memset(&input, 0, sizeof(input));
+                    input.category = PROJECTILE_CATEGORY_MAGICAL;
+                    input.subtype = PROJECTILE_SUBTYPE_OPEN_DOOR;
+                    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+                    input.mapIndex = l;
+                    input.mapX = sx; input.mapY = sy;
+                    input.cell = input.direction = dir;
+                    input.firstMoveGraceFlag = 1;
+                    input.kineticEnergy = 100; input.attack = 90; input.stepEnergy = 1;
+                    input.associatedThing = 0xff84;
+                    if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &move)) {
+                        queue_projectile_move_event(&p, &move);
+                        for (int tick = 0; tick < 6 && p.projectiles.count; ++tick)
+                            (void)csb_v1_runtime_tick_v1(&p);
+                        index = find_queued_event_type(&p, DM1_EVENT_DOOR);
+                        ok = p.projectiles.count == 0 && index >= 0 &&
+                            p.timeline_queue.events[index].c_effect == DM1_EFFECT_TOGGLE &&
+                            p.timeline_queue.events[index].b_mapX == x &&
+                            p.timeline_queue.events[index].b_mapY == y;
+                    }
+                    p.dungeon_handle = NULL;
+                    csb_v1_runtime_cleanup(&p);
+                }
+            }
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("Original CSB door button produced C10 TOGGLE after controlled Open Door impact.");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0217-door") == 0)
+        return test_original_f0217_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)
         return test_original_f0283_inventory(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
@@ -23862,6 +24017,7 @@ int main(int argc, char **argv)
     test_csb_f0307_zero_antifire();
     test_explosion_c25_party_damage_and_group_hp_writeback();
     test_f0190_death_transaction_rolls_back_bad_slot_chain();
+    test_csb_f0217_projectile_door();
     test_explosion_c25_door_destruction_writeback();
     test_timeline_wall_gate_and_generator_sensor_mutations();
     test_input_forward_c008_party_possession_sensor();

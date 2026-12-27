@@ -27962,6 +27962,7 @@ static int csb_v1_runtime_build_projectile_digest(
             csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)first,
                                             &type, NULL, &size);
         if (door && type == 0 && size >= 4) {
+            out->destDoorHasButton = (csb_v1_runtime_read_u16(door + 2) & 0x0040u) != 0;
             int set = (csb_v1_runtime_read_u16(door + 2) & 1u)
                 ? dungeon->map_door_set1[out->destMapIndex]
                 : dungeon->map_door_set0[out->destMapIndex];
@@ -28557,6 +28558,33 @@ static int csb_v1_runtime_projectile_has_f0216_source(
     }
 }
 
+/* PROJEXPL.C F0217:485-506 calls F0232 with melee=false and
+ * ticks=0 for every blocked non-OPEN_DOOR projectile, including spells.
+ * F0232 changes only a fully closed, melee-destructible door whose map
+ * defense is met. Its caller has already rolled attack + random(attack). */
+static void csb_v1_runtime_projectile_door_impact(
+    CSB_V1_RuntimeProfile *profile, const struct TimelineEvent_Compat *impact)
+{
+    CSB_V1_DungeonData *dungeon;
+    const uint8_t *door;
+    uint8_t *square;
+    int square_type, first, type, size, door_word;
+    if (!profile || !impact || !(dungeon = profile->dungeon_handle)) return;
+    square = csb_v1_runtime_square_byte_ptr(
+        profile, impact->mapIndex, impact->mapX, impact->mapY, &square_type);
+    if (!square || square_type != 4 || (*square & 7u) != 4u) return;
+    first = csb_v1_dungeon_get_first_thing(
+        dungeon, impact->mapIndex, impact->mapX, impact->mapY);
+    door = first < 0 ? NULL : csb_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)first, &type, NULL, &size);
+    if (!door || type != 0 || size < 4) return;
+    door_word = csb_v1_runtime_read_u16(door + 2);
+    if (!(door_word & 0x0100u) ||
+        impact->aux0 < csb_v1_runtime_door_defense_pc34(
+            dungeon, impact->mapIndex, door_word & 1u)) return;
+    *square = (uint8_t)((*square & ~7u) | 5u);
+}
+
 static void csb_v1_runtime_apply_projectile_move_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -28728,6 +28756,23 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
         return;
     }
+    /* F0217 calls F0232 before creating any impact explosion. */
+    if (tick_result.emittedDoorDestructionEvent)
+        csb_v1_runtime_projectile_door_impact(profile, &tick_result.outNextTick);
+    if (tick_result.emittedDoorToggleEvent) {
+        struct DM1_Event_V1 door_event;
+        /* F0217:485-489 uses F0268 to enqueue C10 TOGGLE at +1.
+         * aux0 in the shared receipt is the event type, not its effect. */
+        memset(&door_event, 0, sizeof(door_event));
+        door_event.map_time = DM1_MAP_TIME_MAKE(
+            tick_result.outNextTick.mapIndex,
+            tick_result.outNextTick.fireAtTick);
+        door_event.type = DM1_EVENT_DOOR;
+        door_event.b_mapX = (uint8_t)tick_result.outNextTick.mapX;
+        door_event.b_mapY = (uint8_t)tick_result.outNextTick.mapY;
+        door_event.c_effect = DM1_EFFECT_TOGGLE;
+        (void)csb_v1_runtime_add_timeline_event(profile, &door_event);
+    }
     if (tick_result.emittedExplosion) {
         struct ExplosionCreateInput_Compat explosion_input;
         struct TimelineEvent_Compat first_advance;
@@ -28889,22 +28934,6 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         csb_v1_runtime_schedule_projectile_move_event(
             profile,
             &tick_result.outNextTick);
-    }
-    if (tick_result.emittedDoorDestructionEvent ||
-        tick_result.emittedDoorToggleEvent) {
-        struct DM1_Event_V1 door_event;
-        memset(&door_event, 0, sizeof(door_event));
-        door_event.map_time = DM1_MAP_TIME_MAKE(
-            tick_result.outNextTick.mapIndex,
-            tick_result.outNextTick.fireAtTick);
-        door_event.type = tick_result.emittedDoorDestructionEvent
-            ? DM1_EVENT_DOOR_DESTRUCTION
-            : DM1_EVENT_DOOR;
-        door_event.b_mapX = (uint8_t)tick_result.outNextTick.mapX;
-        door_event.b_mapY = (uint8_t)tick_result.outNextTick.mapY;
-        door_event.c_cell = (uint8_t)(tick_result.outNextTick.cell & 3);
-        door_event.c_effect = (uint8_t)tick_result.outNextTick.aux0;
-        (void)dm1v1_event_add(&profile->timeline_queue, &door_event);
     }
 }
 
