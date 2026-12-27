@@ -4329,8 +4329,9 @@ static int prepare_wide_floor_decals(
 }
 
 /* F31 DUNVIEW.C G0194 maps the global wall ornament to its C696
- * coordinate set. G0192 marks alcoves and G0193 marks fountains. Their
- * additional presentation paths are not part of this decal pass. */
+ * coordinate set. G0192 marks alcoves and G0193 marks fountains. F0107
+ * draws their native bitmaps through the same F0675/F0791 path as other
+ * ornaments. Alcove contents require the additional F0115 pass. */
 static const uint8_t f31_wall_coordinate_sets[60] = {
     7,1,1,1,0,0,0,8,0,8,0,2,2,0,0,0,0,0,0,0,
     0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,1,1,1,1,1,
@@ -4357,8 +4358,7 @@ static int wide_wall_slot(const CSB_V22_WideCell *cell, CSB_V22_WallOrnamentFace
  * The existing inscription resolver includes the ordered C02/C03 overrides
  * and random face permissions. F0172 T0172010 treats closed fake walls
  * as walls for explicit C02/C03 assignments, but bypasses F0171 random
- * decoration. The resolver preserves that distinction. Reject unsupported
- * inscription, alcove and fountain passes. */
+ * decoration. The resolver preserves that distinction. */
 static int prepare_wide_wall_decals(
     CSB_V22_GLViewportState *state, const CSB_V1_RuntimeProfile *runtime,
     const CSB_V1_BootProfile *profile, const uint8_t palette[16][3],
@@ -4483,7 +4483,18 @@ static int prepare_wide_wall_decals(
             }
             if (!ordinal) continue;
             global = ordinal - 1;
-            if (global < 4 || global == 35 || global >= 60) return -1;
+            if (global < 1 || global >= 60) return -1;
+            /* F0107 returns true for G0192 indices 1..3. The front-wall
+             * callers then invoke F0115 with the alcove cell order. Until
+             * that placement is supported, reject contents rather than
+             * incorrectly placing them on the floor. G0193 index 35 sets
+             * the facing-fountain interaction flag in F0107 and uses the
+             * ordinary wall bitmap. */
+            if (global >= 1 && global <= 3) {
+                for (int t = 0; t < scene->things.count; ++t)
+                    if (scene->things.items[t].map_x == cell->map_x &&
+                        scene->things.items[t].map_y == cell->map_y) return -1;
+            }
             int graphic = 259 + 2 * global +
                 (face == CSB_V22_WALL_ORNAMENT_FRONT);
             if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||

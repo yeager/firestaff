@@ -13532,3 +13532,15 @@ F31E/J GPU sampling tests passed against a CPU bilinear reference at native,
 scaled and wide sizes in both orientations. The viewport regression passed.
 The visual review used controlled source poses. Physical-display review
 remains open.
+
+## CSB Modern special wall artwork
+
+The wide wall pass now admits the source alcove and fountain ornament
+bitmaps. F0107 selects G0192 for alcoves and G0193 for fountains. Alcoves
+with drawable contents remain rejected until their object placement is
+supported.
+
+Controlled F31E/J GPU tests selected all three alcove variants and the
+fountain through explicit source sensors. CPU and shared output matched.
+The source projection tests passed. Natural alcove contents and fountain
+interaction remain open.

@@ -219,15 +219,43 @@ int main(int argc, char **argv)
     printf("F31%s closed fake wall explicit sensor: %zu changed pixels; "
            "random, zero and open suppressed\n",argv[4],fake_changed);
     dungeon.raw_data[target]=2;
-    /* Inscription, alcove and fountain art need additional source passes. */
-    const int unsupported[]={0,1,35};
-    for (size_t i=0;i<sizeof(unsupported)/sizeof(unsupported[0]);++i) {
-        dungeon.raw_data[ornament_offset]=(uint8_t)unsupported[i];
-        if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-                projection,shared,sizeof(shared),W*4,&quads) ||
-            csb_v22_gl_viewport_draw_wide_contents_shared(
-                &viewport,&profile,runtime,palette,projection,&shared_quads)) FAIL();
+    /* F0107 draws G0192 alcoves (1..3) and G0193 fountain (35)
+     * through the ordinary source bitmap path. Force an explicit C03
+     * because F0171 does not randomly place alcoves. */
+    dungeon.raw_data[target]=0;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !install_front_sensor(&dungeon,level,x,wall_y)) FAIL();
+    dungeon.raw_data[target]=0x10u; /* ordinary wall with explicit C03 */
+    const int specials[]={1,2,3,35};
+    for (size_t j=0;j<sizeof(specials)/sizeof(specials[0]);++j) {
+        dungeon.raw_data[ornament_offset]=(uint8_t)specials[j];
+        if (csb_v1_wall_aspect_inscription_ordinal_callback(
+                runtime,x,wall_y,10,NULL)!=specials[j]+1 ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        size_t pixels=0;
+        for (size_t i=0;i<sizeof(plain);i+=4)
+            pixels+=memcmp(plain+i,decorated+i,3)!=0;
+        if (pixels<20) FAIL();
+        texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,palette,projection,&shared_quads);
+        if (!texture || shared_quads!=quads) FAIL();
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+        if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+        printf("F31%s wall special %d: %zu changed pixels, CPU/shared equal\n",
+            argv[4],specials[j],pixels);
     }
+    /* Global zero is an unreadable plaque without a selected text Thing.
+     * Keep its existing rejection until its source raster is implemented. */
+    dungeon.raw_data[ornament_offset]=0;
+    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,shared,sizeof(shared),W*4,&quads) ||
+        csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,palette,projection,&shared_quads)) FAIL();
+    dungeon.raw_data[target]=2;
+    dungeon.raw_data[ornament_offset]=4;
     printf("F31%s controlled wall decal: %zu changed pixels, CPU/shared equal\n",
            argv[4],changed);
     result=0;
