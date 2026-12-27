@@ -1903,6 +1903,10 @@ int csb_v22_gl_viewport_open(
         csb_v22_gl_viewport_close(viewport);
         return 0;
     }
+    if (!csb_v22_gl_renderer_set_depth_of_field(&state->renderer, 0.65f)) {
+        csb_v22_gl_viewport_close(viewport);
+        return 0;
+    }
     /* Modern uses bundled materials when available. Original mode never
      * enters this viewport. Missing or incomplete packs retain source maps. */
     {
@@ -3546,6 +3550,7 @@ static int prepare_scene_actors(
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);
+                draws[count].dof_subject = 1;
                 ++count;
                 continue;
             }
@@ -3635,6 +3640,7 @@ static int prepare_scene_actors(
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);
+                draws[count].dof_subject = 1;
                 ++count;
                 continue;
             }
@@ -3716,6 +3722,7 @@ static int prepare_scene_actors(
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);
+                draws[count].dof_subject = 1;
                 ++count;
                 continue;
             }
@@ -4039,6 +4046,7 @@ static int prepare_scene_actors(
             draws[count].actor_key =
                 (((uint32_t)group->handle & 0x3fffu) << 2) |
                 (uint32_t)(member + 1);
+            draws[count].dof_subject = 1;
             ++count;
         }
     }

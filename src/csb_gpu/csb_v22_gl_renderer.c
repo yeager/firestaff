@@ -79,6 +79,7 @@ typedef struct CSB_V22_GLState {
     float temporal_weight;
     float motion_blur_strength;
     float contact_occlusion_strength;
+    float depth_of_field_strength;
     float torch_shadow_radius;
     int torch_actor_shadows;
     int temporal_aa, history_valid, history_index;
@@ -369,6 +370,7 @@ static const char display_fragment_source[] =
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
     "uniform sampler2D motion_map,scene_depth,bloom_scene;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
+    "uniform float dof_strength,dof_focus_depth;"
     "uniform vec2 jitter_delta_uv;\n"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
     "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
@@ -387,6 +389,24 @@ static const char display_fragment_source[] =
     "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
     "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
     "radiance=total/count;}}}\n"
+    /* Gather only a small depth-compatible disc. The in-focus band keeps
+     * creature eyes crisp and the depth test prevents foreground bleed. */
+    "if(dof_strength>0.0&&dof_focus_depth>=0.0){"
+    "float depth=texture(scene_depth,sample_uv).r;"
+    "float delta=depth-dof_focus_depth;"
+    "float coc=smoothstep(0.003,0.040,abs(delta))*"
+    "(delta<0.0?0.35:1.0)*dof_strength;"
+    "if(coc>0.01){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
+    "float radius=min(12.0,max(2.0,float(textureSize(scene_depth,0).y)/90.0))*coc;"
+    "vec2 taps[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),"
+    "vec2(0.5,0.5),vec2(-0.5,0.5),vec2(0.5,-0.5),vec2(-0.5,-0.5));"
+    "vec3 sum=radiance*2.0;float weight=2.0;"
+    "for(int k=0;k<8;k++){vec2 p=sample_uv+taps[k]*px*radius;"
+    "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
+    "float sd=texture(scene_depth,p).r;"
+    "float w=1.0-smoothstep(0.0015,0.006,abs(sd-depth));"
+    "sum+=texture(hdr_scene,p).rgb*w;weight+=w;}}"
+    "radiance=sum/weight;}}\n"
     "if(contact_occlusion_strength>0.0){"
     "float center=texture(scene_depth,sample_uv).r;"
     "float scale=max(fwidth(center),0.00005);"
@@ -1246,6 +1266,16 @@ int csb_v22_gl_renderer_set_motion_blur(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_depth_of_field(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->depth_of_field_strength = strength;
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_torch_shadow_radius(
     CSB_V22_GLRenderer *renderer, float radius)
 {
@@ -1431,6 +1461,45 @@ static float halton(unsigned int index, unsigned int base)
         fraction /= base;
     }
     return result;
+}
+
+/* Focus on the nearest visible upper-body surface, rather than a fixed
+ * screen center. The depth is in the same window-space units as scene_depth.
+ * The viewport marks only source creature groups as potential subjects. */
+static float creature_focus_depth(const CSB_V22_GLActorDraw *actors, int count,
+                                  const float vp[16])
+{
+    float nearest = 2.0f;
+    for (int a = 0; a < count; ++a) {
+        const CSB_V22_ActorPacket *packet = actors[a].packet;
+        const float *vertices;
+        float bottom = 0.0f, top = 0.0f;
+        if (!actors[a].dof_subject || !packet || packet->vertex_count < 1 ||
+            packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+            !(vertices = csb_v22_actor_packet_vertices(packet))) continue;
+        bottom = top = vertices[1];
+        for (int i = 1; i < packet->vertex_count; ++i) {
+            float y = vertices[i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1];
+            bottom = fminf(bottom, y);
+            top = fmaxf(top, y);
+        }
+        if (!isfinite(bottom) || !isfinite(top) || top <= bottom) continue;
+        for (int i = 0; i < packet->vertex_count; ++i) {
+            const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+            float x, y, z, w, depth;
+            if (v[1] < bottom + (top - bottom) * 0.65f ||
+                v[1] > bottom + (top - bottom) * 0.92f) continue;
+            x = vp[0]*v[0] + vp[4]*v[1] + vp[8]*v[2] + vp[12];
+            y = vp[1]*v[0] + vp[5]*v[1] + vp[9]*v[2] + vp[13];
+            z = vp[2]*v[0] + vp[6]*v[1] + vp[10]*v[2] + vp[14];
+            w = vp[3]*v[0] + vp[7]*v[1] + vp[11]*v[2] + vp[15];
+            if (!isfinite(w) || w <= 0.00001f || fabsf(x) > w ||
+                fabsf(y) > w || z < -w || z > w) continue;
+            depth = 0.5f * (z / w) + 0.5f;
+            if (isfinite(depth) && depth < nearest) nearest = depth;
+        }
+    }
+    return nearest <= 1.0f ? nearest : -1.0f;
 }
 
 static int draw_internal(
@@ -2025,6 +2094,14 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "contact_occlusion_strength"),
                 state->contact_occlusion_strength);
+    {
+        float focus = state->depth_of_field_strength > 0.0f
+            ? creature_focus_depth(actors, actor_count, view_projection) : -1.0f;
+        glUniform1f(glGetUniformLocation(state->display_program, "dof_strength"),
+                    state->depth_of_field_strength);
+        glUniform1f(glGetUniformLocation(state->display_program, "dof_focus_depth"),
+                    focus);
+    }
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "history_ready"),
                 state->temporal_aa && state->history_valid ? 1.0f : 0.0f);

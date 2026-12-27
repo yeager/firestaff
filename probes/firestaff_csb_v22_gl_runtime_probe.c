@@ -1355,6 +1355,44 @@ int main(int argc, char **argv)
                 memcmp(actor_first, actor_second, pixels) == 0;
         }
         if (actor_ok) {
+            CSB_V22_GLRenderer fresh = {0};
+            size_t changed = 0;
+            int drawn = csb_v22_gl_renderer_create(
+                &fresh, WIDTH, HEIGHT, material->albedo_rgba,
+                sizeof(material->albedo_rgba), material->detail_rgba,
+                sizeof(material->detail_rgba), environment, CSB_V22_ENV_FLOATS);
+            if (drawn) {
+                drawn = !csb_v22_gl_renderer_set_depth_of_field(&fresh, NAN) &&
+                    !csb_v22_gl_renderer_set_depth_of_field(&fresh, -0.01f) &&
+                    !csb_v22_gl_renderer_set_depth_of_field(&fresh, 1.01f) &&
+                    csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_first, pixels,
+                        WIDTH * 4) &&
+                    csb_v22_gl_renderer_set_depth_of_field(&fresh, 0.65f) &&
+                    csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_second, pixels,
+                        WIDTH * 4) && memcmp(actor_first, actor_second, pixels) == 0;
+                couatl_draw.dof_subject = 1;
+                if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(
+                    &fresh, &packet, &couatl_draw, 1, view_projection,
+                    actor_second, pixels, WIDTH * 4);
+                if (drawn) {
+                    for (size_t p = 0; p < pixels; p += 4)
+                        changed += memcmp(actor_first + p, actor_second + p, 3) != 0;
+                    drawn = changed > 0 &&
+                        csb_v22_gl_renderer_set_depth_of_field(&fresh, 0.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_second, pixels,
+                            WIDTH * 4) && memcmp(actor_first, actor_second, pixels) == 0;
+                }
+                couatl_draw.dof_subject = 0;
+            }
+            csb_v22_gl_renderer_destroy(&fresh);
+            if (!drawn) actor_ok = 0;
+            else printf("CSB creature depth of field: changed=%zu no_subject=exact disabled=exact\n",
+                        changed);
+        }
+        if (actor_ok) {
             uint8_t detail[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
             size_t texels = (size_t)width * height, changed = 0;
             for (step = 0; step < 4; ++step) {
@@ -2852,6 +2890,7 @@ int main(int argc, char **argv)
             group_draws[active_actor_count].height = height;
             group_draws[active_actor_count].detail_rgba = mummy_detail;
             group_draws[active_actor_count].detail_size = sizeof(mummy_detail);
+            group_draws[active_actor_count].dof_subject = 1;
             group_draws[active_actor_count].actor_key =
                 (((uint32_t)group->handle & 0x3fffu) << 2) |
                 (uint32_t)(member + 1);
@@ -2859,7 +2898,8 @@ int main(int argc, char **argv)
         }
     }
     if (active_actor_count != 3) goto cleanup;
-    if (!csb_v22_gl_renderer_draw_with_actors(
+    if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.65f) ||
+        !csb_v22_gl_renderer_draw_with_actors(
             &renderer, &packet, group_draws, active_actor_count,
             view_projection,
             second, pixels, WIDTH * 4) ||
@@ -2919,6 +2959,8 @@ int main(int argc, char **argv)
             &viewport_quads) || viewport_quads != active_quads ||
         memcmp(first, second, pixels) != 0 ||
         !write_capture(getenv("FIRESTAFF_CSB_MUMMY_CAPTURE"), first))
+        goto cleanup;
+    if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.0f))
         goto cleanup;
     if (getenv("FIRESTAFF_CSB_V22_MUMMY_BUNDLED_CAPTURE")) {
         CSB_V22_GLViewport bundle = {0};

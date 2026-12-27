@@ -39,6 +39,9 @@ typedef struct CSB_V22_GLActorDraw {
     /* Positive intensity enables a torch light. Continuous intensity and
      * associated emission changes retain temporal history. */
     float torch_light_intensity;
+    /* A creature may supply the cinematic focus point. Other Thing classes
+     * remain ordinary scene geometry. */
+    int dof_subject;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
@@ -142,6 +145,11 @@ int csb_v22_gl_renderer_set_torch_actor_shadows(
 /* Small-radius screen-space contact occlusion from the shared scene depth.
  * This is a local ambient darkening term, not a light-space shadow map. */
 int csb_v22_gl_renderer_set_contact_occlusion(
+    CSB_V22_GLRenderer *renderer, float strength);
+
+/* Subtle depth-aware display blur around the nearest visible creature's
+ * upper body. Zero disables it. Does not affect scene depth or HUD. */
+int csb_v22_gl_renderer_set_depth_of_field(
     CSB_V22_GLRenderer *renderer, float strength);
 
 /* Draw a source packet to HDR, apply the display curve, and return a
