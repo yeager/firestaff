@@ -213,3 +213,24 @@ aspect in the native run. The two captures were not tick-synchronized.
 They establish a naturally reachable encounter and expose the need for
 attack-specific material review. They do not establish frame parity.
 Original media and captures remain outside Git.
+
+## F31E new-game entrance check
+
+The new-game entrance was captured in Tsugaru after selecting English and
+Play Chaos Strikes Back. At the paused frame, the physical RAM dump had
+direction, X and Y words (2, 9, 0) at offset 0x90306. The F31E viewport
+origin was (0, 106) at 2× scale. Export the source-backed native raster
+to a new private file and compare it with the matching private screenshot.
+
+```sh
+build/csb_fmtowns_save_viewport en "$CSB_DATA" --new-game "$PRIVATE/start.idx"
+python3 tools/compare_csb_fmtowns_viewport.py \
+  --executable "$CSB_DATA/CHTWE.EXP" \
+  --indexed "$PRIVATE/start.idx" --reference "$PRIVATE/start.png" \
+  --capture-layout f31e
+```
+
+The tested capture had zero differing pixels across 30,464 native pixels
+and zero nonuniform scaled blocks. Keep captures and RAM dumps private.
+This checks the original indexed viewport at the entrance. Modern shading
+and later gameplay states require separate comparisons.

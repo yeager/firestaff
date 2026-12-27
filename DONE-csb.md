@@ -12991,3 +12991,12 @@ F31E/J GPU checks isolate rows zero and five with identical RGB6 input.
 Both changed 253,832 pixels and restored the first frame exactly.
 The wide GPU tests also verify the default response and invalid bounds.
 Natural-scene comparison across changing torch and magic light remains open.
+
+## CSB F31E new-game entrance viewport
+
+The new `--new-game` probe uses the source-backed boot pose without opening
+a save. A Tsugaru F31E entrance capture and matching paused RAM pose
+(9, 0, direction 2) compared with zero differences across 30,464 pixels
+and zero nonuniform scaled blocks. The focused original-media test also
+checks the raster digest and exclusive output creation. The capture and
+RAM remain private. This establishes the native entrance viewport only.

@@ -1,5 +1,5 @@
-/* Export a native indexed viewport from an authenticated local F31 save.
- * This is a parity diagnostic. It does not advance the source game clock. */
+/* Export a native indexed viewport from an authenticated F31 save or the
+ * original new-game start. This diagnostic does not advance the game clock. */
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -162,7 +162,7 @@ int main(int argc, char **argv)
     FILE *output = NULL;
     if ((argc != 5 && argc != 8) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE OUTPUT [X Y DIR]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game OUTPUT [X Y DIR]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -171,11 +171,14 @@ int main(int argc, char **argv)
     if (!state || !csb_v1_boot_startup_launch_alloc_with_variant_pc34(
             argv[2], NULL, NULL, NULL, NULL, variant, &launch)) goto done;
     profile = launch.profile;
-    if (!csb_v1_boot_bind_fmtowns_switch_language(profile, variant) ||
-        !csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
-        !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
-        !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
-        !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime)) goto done;
+    if (!csb_v1_boot_bind_fmtowns_switch_language(profile, variant)) goto done;
+    /* The launch profile already owns the source-backed new-game pose and
+     * dungeon. Only saved games need the additional authenticated handoff. */
+    if (strcmp(argv[3], "--new-game") != 0 &&
+        (!csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
+         !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
+         !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
+         !csb_v1_fmtowns_game_apply_startup_state(state, &profile->runtime))) goto done;
     dungeon = profile->runtime.dungeon_handle;
     if (!dungeon) goto done;
     if (argc == 8) {
@@ -227,6 +230,6 @@ done:
     if (state) csb_v1_fmtowns_game_startup_state_free(state);
     free(state);
     csb_v1_boot_startup_launch_cleanup_pc34(&launch);
-    if (result) fprintf(stderr, "Could not render the authenticated F31 save viewport.\n");
+    if (result) fprintf(stderr, "Could not render the authenticated F31 viewport.\n");
     return result;
 }
