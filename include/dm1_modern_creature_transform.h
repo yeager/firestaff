@@ -163,10 +163,10 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
 /* ReDMCSB DUNVIEW.C F0115:5321-5327,5529-5533 (I34E/I34M) flips
  * the complete side image for direction delta 1. The reflected front
  * and attack poses also need matching mesh, normal and floor transforms. */
-static inline int dm1_creature_mirrors_oitu_profile(const Dm1ModernPrimitive *p)
+static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
-    return p->sourceCreatureMesh && p->sourceCreatureType == 21 &&
-           p->sourceOituProfileMirror;
+    return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
+           (p->sourceCreatureType == 21 || (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 
 static inline void dm1_creature_transform(
@@ -179,7 +179,7 @@ static inline void dm1_creature_transform(
     float forwardX = fx[facing], forwardZ = fz[facing];
     float rightX = forwardZ, rightZ = -forwardX;
     float lateral = p->sourceItemMesh && p->sourceItemMirror ? -1.0f : 1.0f;
-    if (dm1_creature_mirrors_oitu_profile(p)) {
+    if (dm1_creature_mirrors_stance(p)) {
         rightX = -rightX;
         rightZ = -rightZ;
     }

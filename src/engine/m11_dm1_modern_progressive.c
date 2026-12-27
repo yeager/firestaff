@@ -1,5 +1,5 @@
 #include "m11_dm1_modern_progressive.h"
-#include "m11_dm1_oitu_pose.h"
+#include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_creature_mesh.h"
@@ -1205,11 +1205,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                 (draw.sourceMapY-view->world.party.mapY)*dy[direction];
         if(!found || forward<1 || forward>5) goto fail;
-        const struct CreatureAIState_Compat *oitu=draw.creatureType==21?
-            m11_dm1_pc34_oitu_active(view,draw.groupThing,draw.sourceMapIndex,
+        const struct CreatureAIState_Compat *single=(draw.creatureType==21 || draw.creatureType==14)?
+            m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
-        int oituFacing=oitu?m11_dm1_pc34_oitu_facing(oitu,&draw,direction):-1;
-        if(oitu && oituFacing<0)goto fail;
+        int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
+        if(single && singleFacing<0)goto fail;
         if(pairFirst){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
              * centre slot for each single Oitu. D1L/R precedes D1C. */
@@ -1217,7 +1217,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             int lane=hidden?-2:ordinal+1==pairFirst?-floorSide:0;
             /* G2033 maps D3L2 to raw row 3, D1C/L/R to 6/7/8. */
             int row=hidden?3:lane<0?7:lane>0?8:6;
-            if(!oitu)goto fail;
+            if(!single)goto fail;
             int x,y;
             if(draw.creatureType!=21 || draw.creatureOrdinal || things->groups[index].count ||
                draw.assetWidth!=(int)width || draw.assetHeight!=(int)height ||
@@ -1238,7 +1238,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             /* On the west approach the D1L Oitu turns in place. */
             if(!visible || width!=112 ||
                !(((draw.graphicsId==653 || (!lane && draw.graphicsId==656)) &&
-                  height==77 && oituFacing==((direction+2)&3)) ||
+                  height==77 && singleFacing==((direction+2)&3)) ||
                  (lane==-1 && draw.graphicsId==654 && height==81)))goto fail;
         }
         if(floorSensor->fieldForward && count>1){
@@ -1299,8 +1299,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        if(oitu)primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-        int meshFacing=oitu?oituFacing:dm1_modern_creature_draw_facing(draw.creatureType,
+        if(single && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+        int meshFacing=single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(floorSensor->mummyRear || floorSensor->mummyWall){
@@ -1393,7 +1394,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
         /* For the pair the checked F0115 selection already resolved
          * side/back precedence and the owning ACTIVE aspect. */
-        if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
+        if(single && draw.creatureType==14)
+            primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
+        else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
             if(active->reserved0==(int)index &&

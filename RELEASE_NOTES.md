@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Lone PC34 Vexirks now turn and cast with their active animation.
+  Modern restores the wall and floor behind their spell trails.
+
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep
   forward during the attack.

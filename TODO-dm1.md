@@ -1,3 +1,8 @@
+## PC34 Vexirk groups
+
+Verify per-member direction, casting and overlap for the map 8 pair
+0x1049. The single-member 0x103b and 0x104a controls are covered.
+
 ## Normal-resource campaign continuation
 
 The direct native stair route reaches map9 without collecting the Green Gem.

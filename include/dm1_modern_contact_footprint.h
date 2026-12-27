@@ -34,7 +34,7 @@ static inline void dm1_contact_project(const Dm1ModernPrimitive *p,
     if(p->sourceItemMesh && p->sourceItemMirror && !p->sourceItemGreavesFloor)x=-x;
     /* Reflect the center in mesh space before facing and camera projection.
      * The widths of the axis-aligned leg bounds stay unchanged. */
-    if(!p->sourceItemMesh && dm1_creature_mirrors_oitu_profile(p))x=-x;
+    if(!p->sourceItemMesh && dm1_creature_mirrors_stance(p))x=-x;
     float rx=fmaxf(0.035f,fminf(0.75f,(b->maxX-b->minX)*0.70f*scale));
     float rz=fmaxf(0.035f,fminf(0.75f,(b->maxZ-b->minZ)*0.70f*scale));
     ground[0]=p->x+fz[facing]*x+fx[facing]*z;

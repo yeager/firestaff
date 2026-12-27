@@ -16,7 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
-#include "m11_dm1_oitu_pose.h"
+#include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
@@ -76656,13 +76656,16 @@ static int m11_draw_creature_sprite_source_anchored(
         return 0;
     }
     const struct CreatureAIState_Compat *active = NULL;
-    if (creatureType == 21 && creatureOrdinal == 0 && m11_dm1_pc34_floor_layout_active(state)) {
-        active = m11_dm1_pc34_oitu_active(
+    if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
+        m11_dm1_pc34_floor_layout_active(state)) {
+        active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
         if (active) {
             creatureDir = active->groupDirection & 3;
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
+        else if (creatureType == 14 && state->attackCueTimer > 0 &&
+                 state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
                state->attackCueCreatureType == creatureType) {
         useAttackPose = 1;
@@ -76674,7 +76677,7 @@ static int m11_draw_creature_sprite_source_anchored(
                                                  state->world.party.direction,
                                                  useAttackPose, &useMirror);
         if (active) {
-            useMirror = m11_dm1_pc34_oitu_mirror(active, state->world.party.direction, depthIndex);
+            useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
         }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
             return 0;

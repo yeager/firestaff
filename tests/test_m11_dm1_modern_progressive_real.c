@@ -99,6 +99,9 @@ static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror;
+static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
+static const uint8_t *vexirkWriters;
+static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
 static int observedMummyFacing,observedMummyAttack;
@@ -238,6 +241,17 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
        scene->primitives[0].sourceCreatureType==10){
         observedMummyFacing=scene->primitives[0].sourceCreatureFacing;
         observedMummyAttack=scene->primitives[0].creatureAttack>0.5f;
+    }
+    observedVexirkMirror=observedVexirkCast=observedVexirkFacing=-1;
+    if(vexirkWriters && scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
+       scene->primitives[0].sourceCreatureType==14){
+        observedVexirkMirror=scene->primitives[0].sourceOituProfileMirror;
+        observedVexirkCast=scene->primitives[0].creatureAttack>=0.5f;
+        observedVexirkFacing=scene->primitives[0].sourceCreatureFacing;
+        missingVexirkBackground=0;
+        if(!scene->sourceSurfaceOwner || scene->sourceSurfaceOwnerStride!=224)missingVexirkBackground=1;
+        else for(int k=0;k<224*136;k++)
+            if(vexirkWriters[k] && !scene->sourceSurfaceOwner[k])missingVexirkBackground++;
     }
     observedTrioGaps=0;
     if(scene->primitiveCount==3 && scene->primitives[0].sourceCreatureType==10){
@@ -2395,8 +2409,8 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
 }
 
 /* Recruit Tiggy through the mirror and use a controlled F0003 entry. */
-static int oitu_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
-                        int x,int y,int direction)
+static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int map,int x,int y,int direction)
 {
     uint8_t palette6[256][3];
     int left=M11_DM1_MOUSE_MASK_LEFT;
@@ -2408,13 +2422,71 @@ static int oitu_approach(M11_GameViewState *s,const char *archive,uint8_t *frame
     if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
        !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
        memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
-    s->world.party.mapIndex=s->world.newPartyMapIndex=11;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=map;
     s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=direction;
     if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
-       s->world.partyMapIndex!=11 || s->world.newPartyMapIndex!=-1 ||
+       s->world.partyMapIndex!=map || s->world.newPartyMapIndex!=-1 ||
        !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
-            &s->world.dungeon->maps[11],palette6) ||
+            &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+/* G0219:1641 and F0115:5321-5344,5529-5533. Two genuine map 8
+ * single Vexirks turn toward Tiggy and cast on opposite aspect phases.
+ * Only the party entry is controlled. No pose or AI state is injected. */
+static int vexirk_cast_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t original[320*200],pixels[64*56*4],writer[224*136];
+    for(int west=0;west<2;west++){
+        if(!creature_approach(s,archive,frame,8,west?1:22,west?1:25,west?3:1))return 0;
+        int castTick=west?6:4,thing=west?0x104a:0x103b;
+        for(int tick=1;tick<=castTick;tick++){
+            if(tick>1 && M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            if(tick>2 && tick!=castTick)continue;
+            int side=tick==1,cast=tick==castTick,ai=0;
+            while(ai<s->world.creatureAICount &&
+                  s->world.creatureAI[ai].reserved0!=(thing&1023))ai++;
+            if(ai==s->world.creatureAICount || s->world.pc34ActiveGroupSourceSlotValid[ai]!=1 ||
+               s->world.creatureAI[ai].groupCells!=0xff ||
+               (s->world.creatureAI[ai].aspect[0]&0xc0)!=(cast?(west?0xc0:0x80):0))return 0;
+            s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+            M11_GameView_Draw(s,original,320,200);
+            s->presentationMode=M12_PRESENTATION_V22_MODERN;
+            M11_GameView_Draw(s,frame,320,200);
+            for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w,h,visible=0;
+            if(M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+               !M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writer,sizeof(writer)) ||
+               r.groupThing!=thing || r.graphicsId!=(side?628:cast?630:627) ||
+               r.mirrored!=(side?!west:cast&&west) || w!=(side?32u:64u) || h!=(cast?56u:49u) ||
+               r.destinationX!=(side?96:80) || r.destinationY!=(cast?88:95))return 0;
+            for(unsigned k=0;k<sizeof(writer);k++)visible+=writer[k]==1;
+            if(visible!=(side?907u:cast?1471u:1088u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=writer;
+            int before=presentSuccess;
+#endif
+            uint64_t cm=0,im=0;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im) ||
+               cm!=1 || im)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+            memcpy(M11_Render_GetFramebuffer(),frame,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=NULL;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+2 || missingVexirkBackground || observedVexirkCast!=cast ||
+                observedVexirkMirror!=(cast&&west) || observedVexirkFacing!=(side?0:west?1:3)))return 0;
+#endif
+            printf("PC34 Vexirk %x tick=%d G%d mirror=%d visible=%u\n",
+                   thing,tick,r.graphicsId,r.mirrored,visible);
+        }
+    }
     return 1;
 }
 
@@ -2431,7 +2503,7 @@ static int oitu_distance_check(M11_GameViewState *s,const char *archive,uint8_t 
         {0x1087,903,88,72,74,51,587,533,0}
     };
     for(int west=0;west<2;west++){
-        if(!oitu_approach(s,archive,frame,west?26:23,13,west?3:1) ||
+        if(!creature_approach(s,archive,frame,11,west?26:23,13,west?3:1) ||
            M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED || s->world.gameTick!=2)
             return 0;
         s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
@@ -2564,7 +2636,7 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
         int left=M11_DM1_MOUSE_MASK_LEFT;
         unsigned short thing=west?0xe035:0xa034;
         int graphic=west?566:567;
-        if(!oitu_approach(s,archive,frame,west?27:21,12,west?3:1) ||
+        if(!creature_approach(s,archive,frame,11,west?27:21,12,west?3:1) ||
            !oitu_flask_overlap_check(s,frame,rgba,west))return 0;
         uint64_t creatures=0,items=0;
         unsigned slot=west?0:2,w,h;
@@ -5349,6 +5421,7 @@ int main(void)
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!synthetic_alcove_check(&view,indexed,rgba))goto done;
     if(!footwear_check(&view,archive,indexed,rgba))goto done;
+    if(!vexirk_cast_check(&view,archive,indexed,rgba))goto done;
     if(!oitu_pickup_check(&view,archive,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",

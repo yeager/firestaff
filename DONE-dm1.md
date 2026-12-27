@@ -1,3 +1,9 @@
+## PC34 Vexirk casting
+
+[Map 8 checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-vexirk-profiles-and-casts)
+verified both G628 profiles, the G627 turn and both G630 cast reflections
+with original media on CPU and OpenGL.
+
 ## Picking up flasks beside the Oitus
 
 [PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
