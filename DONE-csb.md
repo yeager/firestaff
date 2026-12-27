@@ -1,3 +1,16 @@
+## CSB Modern riveted door
+
+Closed set-two panels have 20 beveled rails around four stepped recesses
+and 44 raised heads aligned to G254. The source mask defines the lower
+teeth. Bob verified closed solids and byte-identical repeat exports. G248
+and G251 also regenerated without changes.
+
+F31E/J GPU tests closed the doorway at (19,2) and selected set two in
+memory. All 44 fastener locations showed local contrast at 704x216, with
+1,152 additional triangles over the set-three control. Readback and
+shared output agreed, including on software GL. Natural encounters remain
+unverified.
+
 ## CSB Modern render-scale rounding
 
 Whole-percentage GPU scene scales now use integer ceiling arithmetic.

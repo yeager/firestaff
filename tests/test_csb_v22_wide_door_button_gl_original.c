@@ -334,11 +334,11 @@ int main(int argc, char **argv)
     printf("F31%s D1C transparent colour max delta: %d\n",argv[4],halo);
     if (halo>1) FAIL();
     /* Set two is the flat control. G248 adds 60 five-quad pieces. */
-    dungeon.map_door_set0[0]=2;
+    dungeon.map_door_set0[0]=3;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives)) FAIL();
     dungeon.map_door_set0[0]=0;
-    printf("F31%s D1C G248 vs set two primitives: %u/%u\n",
+    printf("F31%s D1C G248 vs set three primitives: %u/%u\n",
            argv[4],frame_primitives,flat_primitives);
     if (frame_primitives!=flat_primitives+60u*5u*2u) FAIL();
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
@@ -704,12 +704,50 @@ int main(int argc, char **argv)
     printf("F31%s G251 mean vertical second difference: %.2f\n",
            argv[4],(double)curvature/samples);
     if (curvature>5*samples) FAIL();
-    dungeon.map_door_set1[0]=2;
+    dungeon.map_door_set1[0]=3;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives)) FAIL();
-    printf("F31%s D1C G251 vs set two primitives: %u/%u\n",
+    printf("F31%s D1C G251 vs set three primitives: %u/%u\n",
            argv[4],frame_primitives,flat_primitives);
     if (frame_primitives!=flat_primitives+6u*9u*2u) FAIL();
+    /* Controlled map set substitution. F31E/J start with sets 0 and 1. */
+    dungeon.map_door_set1[0]=2;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,254,
+            decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
+        part.pixel_fnv1a!=0x5f1feedbu ||
+        !draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
+    printf("F31%s D1C G254 vs set three primitives: %u/%u\n",
+           argv[4],frame_primitives,flat_primitives);
+    if (frame_primitives!=flat_primitives+(20u+44u)*9u*2u) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* Palette 15 marks the upper left texel of each 2x2 fastener.
+     * Check both outer stiles where the jambs would obscure an unfitted panel. */
+    int rivets=0, visible_rivets=0;
+    double clip_w=projection[15]-0.98*projection[11];
+    for (int v=0;v<88;++v) for (int u=0;u<96;++u) {
+        if (decoded[v*96+u]!=15) continue;
+        ++rivets;
+        int x=(int)(W*0.5+((u+0.5)/95.0-0.5)*86.0*H/136.0);
+        double clip_y=projection[5]*(1.0-(v+0.5)/87.0)
+                      -0.98*projection[9]+projection[13];
+        int y=(int)(H*0.5*(1.0-clip_y/clip_w));
+        if (x<2 || x>=W-2 || y<2 || y>=H-2) FAIL();
+        int low=255,high=0;
+        for (int j=y-2;j<=y+2;++j) for (int i=x-2;i<=x+2;++i) {
+            int value=decorated[(j*W+i)*4];
+            if (value<low) low=value;
+            if (value>high) high=value;
+        }
+        visible_rivets+=high-low>=20;
+    }
+    printf("F31%s G254 rivet contrast: %d/%d\n",argv[4],visible_rivets,rivets);
+    if (rivets!=44 || visible_rivets!=rivets) FAIL();
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

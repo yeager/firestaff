@@ -4,6 +4,12 @@ Resolve F0266 projectile impacts during Chaos relocation, including source
 and adjacent destination checks. The native guard leaves these actions
 unpublished until the impact transaction can be applied.
 
+## CSB Modern riveted door review
+
+Find a natural set-two encounter and compare G254 against Tsugaru.
+Review oblique views, moving leaves and destruction. Only complete closed
+front panels have modeled rails and fasteners.
+
 ## CSB Modern door frame
 
 Review natural lateral encounters and side-facing doors, including the

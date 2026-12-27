@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake the Bob G248 or G251 relief above its original masked door panel."""
+"""Bake the Bob G248, G251 or G254 relief above its original masked door panel."""
 import argparse
 import json
 import math
@@ -12,10 +12,13 @@ def main():
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--bob", default="bob")
-    parser.add_argument("--timber", action="store_true", help="Export G251 instead of G248")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--riveted", action="store_true", help="Export G254 instead of G248")
+    group.add_argument("--timber", action="store_true", help="Export G251 instead of G248")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
-    model, name, count, quads = (("timber_door", "timber", 6, 9) if args.timber else
+    model, name, count, quads = (("riveted_door", "riveted", 64, 9) if args.riveted else
+                                 ("timber_door", "timber", 6, 9) if args.timber else
                                  ("iron_grate", "grate", 60, 5))
     obj = args.work_dir / (model + ".obj")
     subprocess.run([args.bob, "eval", "--strict", "--scene", "--out", obj,

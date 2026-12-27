@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds recessed panels and raised rivets to closed set-two doors.
 - CSB Modern uses consistent whole-percentage scene dimensions on wide displays.
 - CSB defers Chaos relocation when unresolved projectile impacts can affect it.
 - CSB Modern shows a recessed stone door track when looking sideways from inside a doorway.

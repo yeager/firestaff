@@ -90,11 +90,13 @@ typedef struct CSB_V22_GLActorTexture {
 typedef struct { unsigned short index[4]; float normal[3]; } DoorReliefFace;
 #include "csb_v22_iron_grate.inc"
 #include "csb_v22_timber_door.inc"
-_Static_assert(sizeof(timber_faces) <= sizeof(grate_faces), "Door vertex capacity");
-enum { GRATE_VERTEX_COUNT = 6 * (sizeof(grate_faces) / sizeof(*grate_faces)) };
+#include "csb_v22_riveted_door.inc"
+_Static_assert(sizeof(grate_faces) <= sizeof(riveted_faces), "Door vertex capacity");
+_Static_assert(sizeof(timber_faces) <= sizeof(riveted_faces), "Door vertex capacity");
+enum { DOOR_VERTEX_COUNT = 6 * (sizeof(riveted_faces) / sizeof(*riveted_faces)) };
 
 typedef struct CSB_V22_GLState {
-    float door_vertices[GRATE_VERTEX_COUNT * CSB_V22_DRAW_VERTEX_FLOATS];
+    float door_vertices[DOOR_VERTEX_COUNT * CSB_V22_DRAW_VERTEX_FLOATS];
     int width, height;
     int scene_width, scene_height;
     float background_rgb[3];
@@ -395,8 +397,14 @@ static const char scene_fragment_source[] =
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     /* Front frame relief follows the wall material with its own source UV and
      * per-face normals. Keep the native alpha test above for cutouts. */
-    "vec4 tr=shared_rects[5];"
-    "if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
+    /* G254 has four inset panels and bright fasteners. The shared door
+     * knocker would cover the center joint. Use the authored normals. */
+    "vec4 tr=shared_rects[5];vec4 rr=shared_rects[6];"
+    "if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,rr.xy))&&"
+    "all(lessThanEqual(uv,rr.zw))){"
+    "albedo=source_linear_tint(albedo_atlas,uv,rr).rgb;"
+    "detail=vec4(0.5,0.5,1.0,0.48);metal=0.64;}"
+    "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
     "all(lessThanEqual(uv,tr.zw))){"
     "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"
     "else if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
@@ -2116,25 +2124,48 @@ static const float native_timber[4] = {
     (CSB_V22_F31_TIMBER_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
 };
 
+static const float native_riveted[4] = {
+    (CSB_V22_F31_RIVETED_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_RIVETED_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
+    (CSB_V22_F31_RIVETED_X + 95.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_RIVETED_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
+};
+
 /* ReDMCSB DUNVIEW.C F0096:2651-2658 and F0111:4247-4260 select
- * G248 and G251 by map set and door type. Only complete closed front
+ * G248, G251 and G254 by map set and door type. Only complete closed front
  * panels receive relief. The source plane alone casts the shadow. */
 static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
 {
     const float *grate = state->shared_ready ? state->shared_rects[3] : native_grate;
     const float *timber = state->shared_ready ? state->shared_rects[5] : native_timber;
+    const float *riveted = state->shared_ready ? state->shared_rects[6] : native_riveted;
     for (int i = 0; i + 6 <= packet->vertex_count; i += 6) {
         const float *a = packet->vertices + i * CSB_V22_DRAW_VERTEX_FLOATS;
         const float *c = a + 2 * CSB_V22_DRAW_VERTEX_FLOATS;
         if (a[7] != 1.0f || a[2] != c[2] || c[0] <= a[0] ||
             c[1]-a[1] != 1.0f || a[2] >= 0.0f) continue;
-        int wood = a[3] == timber[0] && a[4] == timber[1];
-        const float *rect = wood ? timber : grate;
+        const float (*points)[3];
+        const DoorReliefFace *faces;
+        size_t count;
+        const float *rect;
+        if (a[3] == riveted[0] && a[4] == riveted[1]) {
+            rect = riveted;
+            points = riveted_points;
+            faces = riveted_faces;
+            count = sizeof(riveted_faces)/sizeof(*faces);
+        } else if (a[3] == timber[0] && a[4] == timber[1]) {
+            rect = timber;
+            points = timber_points;
+            faces = timber_faces;
+            count = sizeof(timber_faces)/sizeof(*faces);
+        } else {
+            rect = grate;
+            points = grate_points;
+            faces = grate_faces;
+            count = sizeof(grate_faces)/sizeof(*faces);
+        }
         if (a[3] != rect[0] || a[4] != rect[1] ||
             c[3] != rect[2] || c[4] != rect[3]) continue;
-        const float (*points)[3] = wood ? timber_points : grate_points;
-        const DoorReliefFace *faces = wood ? timber_faces : grate_faces;
-        size_t count = (wood ? sizeof(timber_faces) : sizeof(grate_faces))/sizeof(*faces);
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*a[2];
         for (size_t f = 0; f < count; ++f) {
             static const unsigned order[6] = {0,3,2,0,2,1};
@@ -2768,6 +2799,8 @@ static int draw_internal(
                      1, native_grate);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[5]"),
                      1, native_timber);
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[6]"),
+                     1, native_riveted);
     }
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
