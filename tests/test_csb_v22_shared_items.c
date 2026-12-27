@@ -552,6 +552,26 @@ int main(void)
     }
     assert(shield_bands == 7u);
     assert(shield_x > 0.35f && shield_z > 0.28f);
+    assert(!csb_v22_round_shield_build(front, 5856u*8u-1u, &n));
+    assert(csb_v22_round_shield_build(front, CSB_V22_ACTOR_PACKET_MAX_VERTICES*8u, &n));
+    assert(n == 5856);
+    float radius = 0, wood_radius = 0;
+    unsigned grips = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] >= 0 && v[3] > 0 && v[3] < 0.75f && v[4] > 0 && v[4] < 1);
+        float r = hypotf(v[0], v[2])*82.0f/0.9f;
+        radius = fmaxf(radius,r);
+        if (v[3] < 0.25f) wood_radius = fmaxf(wood_radius,r);
+        if (v[1] > 0.05f) {
+            assert(v[3] > 0.5f);
+            grips |= v[0] < 0 ? 1u : 2u;
+        }
+    }
+    assert(grips == 3u && fabsf(radius-28.5f) < 0.001f);
+    assert(fabsf(radius-wood_radius-6.0f) < 0.001f);
     assert(!csb_v22_wooden_shield_textures(palette, color, detail, 1));
     assert(csb_v22_wooden_shield_textures(palette, color, detail,
                                          CSB_V22_CHEST_TEXTURE_BYTES));

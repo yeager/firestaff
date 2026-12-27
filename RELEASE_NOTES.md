@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern gives the round shield a distinct forged rim and twin grips.
 - CSB Modern adds a filtered forged-metal finish to riveted doors.
 - CSB Modern adds recessed panels and raised rivets to closed set-two doors.
 - CSB Modern uses consistent whole-percentage scene dimensions on wide displays.

@@ -206,7 +206,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
     float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
-    int wooden_shield_vertex_count, wooden_shield_texture_valid;
+    int wooden_shield_vertex_count, round_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
     uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t wooden_shield_detail[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -551,13 +551,14 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int 
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (!state->wooden_shield_template) {
-        state->wooden_shield_template = malloc(capacity * sizeof(float));
-        if (!state->wooden_shield_template ||
-            !csb_v22_wooden_shield_build(state->wooden_shield_template, capacity,
-                &state->wooden_shield_vertex_count)) {
-            free(state->wooden_shield_template);
-            state->wooden_shield_template = NULL;
+    float **shape = round ? &state->round_shield_template : &state->wooden_shield_template;
+    int *count = round ? &state->round_shield_vertex_count : &state->wooden_shield_vertex_count;
+    if (!*shape) {
+        *shape = malloc(capacity * sizeof(float));
+        if (!*shape || !(round ? csb_v22_round_shield_build : csb_v22_wooden_shield_build)(
+                *shape, capacity, count)) {
+            free(*shape);
+            *shape = NULL;
             return 0;
         }
     }
@@ -568,26 +569,7 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int 
         state->wooden_shield_texture_id = state->next_texture_id;
         state->wooden_shield_texture_valid = 1;
     }
-    if (round && !state->round_shield_template) {
-        /* G553 is 57x23, compared with G509's 70x20. Keep the shared
-         * construction and transform normals by the inverse scale. */
-        const float sx = 57.0f/70.0f, sz = 23.0f/20.0f;
-        int n = state->wooden_shield_vertex_count;
-        float *shape = malloc((size_t)n * 8u * sizeof(float));
-        if (!shape) return 0;
-        memcpy(shape, state->wooden_shield_template, (size_t)n * 8u * sizeof(float));
-        for (int i = 0; i < n; ++i) {
-            float *v = shape + i*8;
-            float nx = v[5]/sx, ny = v[6], nz = v[7]/sz;
-            float length = sqrtf(nx*nx + ny*ny + nz*nz);
-            v[0] *= sx; v[2] *= sz;
-            v[5] = nx/length; v[6] = ny/length; v[7] = nz/length;
-        }
-        state->round_shield_template = shape;
-    }
-    place_small_object(packet, round ? state->round_shield_template :
-        state->wooden_shield_template, state->wooden_shield_vertex_count,
-        flying, x, z);
+    place_small_object(packet, *shape, *count, flying, x, z);
     packet->extended_shape_id = UINT32_C(0x57534844) +
         (unsigned)!!flying + 2u*(unsigned)!!round;
     draw->packet = packet;

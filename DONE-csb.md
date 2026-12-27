@@ -1,3 +1,15 @@
+## CSB Modern round shield
+
+G553 now has its own Bob-authored disc, forged rim and twin grips.
+It no longer scales the G509 wooden shield. The F31E/J full GPU probes
+and shared-item test passed on default and software GL. The model has
+25 closed solids and 1,952 triangles, with repeatable exports.
+Its construction is an interpretation of the source silhouette and
+still needs a natural encounter comparison with Tsugaru.
+
+The mirrored-normal GPU probe now samples a uniform atlas region so
+source-specific door material overrides cannot replace its test normals.
+
 ## CSB Modern forged-metal finish
 
 G254 uses source-coordinate forged-metal normals and roughness with

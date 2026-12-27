@@ -3,20 +3,23 @@
 #include <math.h>
 
 typedef struct { float x, y, z; } ShieldPoint;
+typedef struct { unsigned short a,b,c; unsigned char material; } ShieldFace;
 
 /* Bob coordinates are exported in native pixels with Y up. */
 #include "csb_v22_wooden_shield_mesh.inc"
 
-int csb_v22_wooden_shield_build(float *vertices, size_t capacity, int *vertex_count)
+#include "csb_v22_round_shield_mesh.inc"
+
+static int build_shield(const ShieldPoint *points, const ShieldFace *face,
+    size_t faces, float *vertices, size_t capacity, int *vertex_count)
 {
-    size_t faces = sizeof(wooden_shield_faces)/sizeof(wooden_shield_faces[0]);
     const float unit = 0.9f/82.0f;
     if (!vertices || !vertex_count || capacity < faces*24u) return 0;
     for (size_t i = 0; i < faces; ++i) {
         const ShieldPoint p[] = {
-            wooden_shield_points[wooden_shield_faces[i].a],
-            wooden_shield_points[wooden_shield_faces[i].b],
-            wooden_shield_points[wooden_shield_faces[i].c]
+            points[face[i].a],
+            points[face[i].b],
+            points[face[i].c]
         };
         float a[3] = {p[1].x-p[0].x,p[1].y-p[0].y,p[1].z-p[0].z};
         float b[3] = {p[2].x-p[0].x,p[2].y-p[0].y,p[2].z-p[0].z};
@@ -30,7 +33,7 @@ int csb_v22_wooden_shield_build(float *vertices, size_t capacity, int *vertex_co
             float u = ax > ay && ax > az ? p[c].z : p[c].x;
             float t = ay >= ax && ay >= az ? p[c].z : p[c].y - 2;
             v[0] = p[c].x*unit; v[1] = p[c].y*unit; v[2] = p[c].z*unit;
-            v[3] = (wooden_shield_faces[i].material + 0.08f +
+            v[3] = (face[i].material + 0.08f +
                     0.84f*fminf(1,fmaxf(0,(u+35)/70))) / 4;
             v[4] = 0.02f + 0.96f*fminf(1,fmaxf(0,(t+28)/56));
             v[5] = n[0]/length; v[6] = n[1]/length; v[7] = n[2]/length;
@@ -38,6 +41,23 @@ int csb_v22_wooden_shield_build(float *vertices, size_t capacity, int *vertex_co
     }
     *vertex_count = (int)(faces*3u);
     return 1;
+}
+
+int csb_v22_wooden_shield_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    return build_shield(wooden_shield_points, wooden_shield_faces,
+        sizeof(wooden_shield_faces)/sizeof(wooden_shield_faces[0]),
+        vertices, capacity, vertex_count);
+}
+
+/* ReDMCSB DUNVIEW.C F0115:4854,5896 uses G0209:1478 offset 55
+ * with DEFS.H M612:2391 base 498. F31E/J G553 has a 57-pixel disc,
+ * a wide metal flange and two grips, unlike the single G509 grip. */
+int csb_v22_round_shield_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    return build_shield(round_shield_points, round_shield_faces,
+        sizeof(round_shield_faces)/sizeof(round_shield_faces[0]),
+        vertices, capacity, vertex_count);
 }
 
 int csb_v22_wooden_shield_textures(const uint8_t palette[16][3],
