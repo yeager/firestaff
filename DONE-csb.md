@@ -12167,3 +12167,22 @@ The extent unit test covers 4K, 7680x2160 and invalid sizes. The optional
 scene into a 7680x2160 output at 0.5 scene scale and checked bounded
 readback and nonuniform pixels. This does not establish sustained frame
 times, 1.0-scale performance, or physical 32:9 display behavior.
+
+## CSB Modern light scattering and cinematic focus
+
+The Modern dungeon renderer integrates a bounded six-sample scattering
+estimate through each nearby torch volume, using the existing wall and
+door visibility tests. Distance attenuation now reduces contrast and
+chroma toward a cool haze. The display pass supports depth-aware blur
+around the nearest projected upper-body creature depth. The focus is a
+geometry approximation, with no explicit eye marker. With no projected
+subject, blur is disabled. Original mode and the separately composed HUD
+are unchanged.
+
+The F31E and F31J original-media GL probes passed on the desktop GPU.
+F31E also passed with Mesa software rendering. The probes check the
+scattering toggle, increased scattering with an unobstructed light path,
+and depth-of-field output with exact disabled and no-subject comparisons.
+The desktop F31E wall-shadow test measured incremental channel sums of
+962821 blocked and 965030 clear. These controlled renders do not establish
+sunlight through vegetation, exact eye tracking or sustained frame time.

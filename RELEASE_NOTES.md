@@ -74,6 +74,11 @@
   now casts small shadows beneath its feet in the rear view. The
   Mummy’s shoulders also hide the wall decoration behind them.
 
+- CSB Modern adds shadowed torch scattering, cool distance haze and
+  subtle creature-focused depth of field.
+- CSB Modern gives animated armour a brushed normal and roughness
+  material and accepts bounded 32:9 output up to 7680x2160.
+
 - Preserve CSB launcher objects when a wall-sensor effect cannot be queued.
 
 - The first Mummy remains visible when you close the grate on it in

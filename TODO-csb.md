@@ -4364,3 +4364,16 @@ The source-backed raster regression uses a synthetic narrow plaque.
 
 Compare the two-choice and English resume dialogs with matched Tsugaru
 captures. The verified Japanese capture covers the one-choice notice.
+
+## CSB Modern cinematic rendering
+
+Verify the new scattering, haze and focus during live dungeon movement
+and measure sustained frame times on physical 4K and 32:9 displays.
+Evaluate eye-specific focus if a supported creature mesh exposes an eye
+anchor. The current focus uses projected upper-body geometry.
+
+CSB's fountain is a wall ornament and the Water Elemental is a creature.
+The current scene has no independent water plane for real-time planar
+reflections, or tree canopy for sunlight shafts. Revisit planar reflections
+if a source-backed water surface is identified. Existing environment
+reflections remain available on PBR materials.
