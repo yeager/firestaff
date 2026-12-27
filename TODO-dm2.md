@@ -6129,3 +6129,10 @@ seeded retail menu and queue-full rollback are covered.
 Verify HERO_ACT selection during natural play and source behavior
 outside the bounded delay range. Seeded retail menus and mana
 boundaries are covered.
+
+## Remaining LOAD_GDAT_INTERFACE ownership
+
+Bind cross-map destinations, resumed mutable-map ownership and subtype-15
+global flag clearing after verifying their source transactions. Verify
+a naturally encountered interface command in DOS play. The seeded
+same-map test does not establish those paths.

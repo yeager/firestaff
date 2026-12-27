@@ -5264,3 +5264,12 @@ embedded shader headers locally. All seven DM2 shader modules pass
 SPIR-V validation, and the live door-leaf material test passes.
 This checks compilation and shader validity. It does not establish
 live GPU presentation or visual parity.
+
+## LOAD_GDAT_INTERFACE hand command
+
+PC action 54 binds the subtype-16 command marker to the first active
+subtype-15 text record in source map/x/y order. The bounded owner
+supports plain-floor moves on the current map. Missing matches update
+the source feedback counter and countdown. The seeded DOS test exercises
+the retail compacted menu, no-match countdown boundaries and a same-map
+destination. The test changes only in-memory session records.

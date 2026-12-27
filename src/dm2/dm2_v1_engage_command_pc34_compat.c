@@ -496,12 +496,12 @@ int dm2_v1_engage_command(
         break;
 
     case 53: /* LOAD_GDAT_INTERFACE — skengage.cpp:645-655 */
-        receipt->interface_loaded = 1;
         if (request->load_interface_cb) {
             int r = request->load_interface_cb(request->load_interface_ctx);
-            if (r) {
-                receipt->success = 0;
-            }
+            if (r < 0) receipt->fail_closed = 1;
+            else receipt->interface_loaded = r > 0;
+            /* A missing interface is an ordinary source failure with
+             * feedback, and RG61l remains set. */
         } else {
             receipt->fail_closed = 1;
         }

@@ -35910,6 +35910,82 @@ uint32_t dm2_v1_runtime_test_hand_dispatch_fingerprint(void)
     return hash;
 }
 
+static int dm2_runtime_interface_plain_floor(
+    const DM2_V1_DungeonData *, const DM2_V1_RecordPoolSet *, int, int, int);
+
+/* Test-only fixture: place the source subtype-16 command marker and an
+ * active subtype-15 destination on an otherwise empty map-0 floor. */
+/* Test-only observation of the source interface failure window. */
+int dm2_v1_runtime_test_interface_window(int seed_count)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->boot || !rt->boot->dm2_state) return -1;
+    if (seed_count >= 0 && seed_count <= 255)
+        (void)dm2_v1_update_glob_var_direct(
+            (DM2_V1_GlobVarState *)&((DM2_V1_GameState *)rt->boot->dm2_state)->glob_vars,
+            0x47, 6, (int16_t)seed_count);
+    return rt->source_v1e0b6c;
+}
+
+int dm2_v1_runtime_test_interface_fixture(int place)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_GameState *game;
+    if (!rt->boot || !rt->boot->dungeon_data || !rt->boot->dm2_state ||
+        !rt->record_pools_valid) return 0;
+    dungeon = rt->boot->dungeon_data;
+    game = rt->boot->dm2_state;
+    if (!place) {
+        for (int x = 0; x < dungeon->level_widths[0]; ++x)
+            for (int y = 0; y < dungeon->level_heights[0]; ++y) {
+                if (dm2_v1_dungeon_get_first_thing(dungeon, 0, x, y) != -1 ||
+                    !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools, 0, x, y))
+                    continue;
+                dm2_v1_runtime_set_position(0, x, y, game->party_dir);
+                return 1;
+            }
+        return 0;
+    }
+    {
+        /* The retail DB2 pool has no spare slots. Extend only the owned
+         * test-session copy; no serialized media is modified. */
+        DM2_V1_RecordPool *pool = &rt->record_pools.pools[2];
+        int index = pool->record_count;
+        int16_t marker, target;
+        uint8_t *a, *b, *grown;
+        if (!pool->bytes || pool->record_size < 4 || index < 0 ||
+            index + 2 > 1024 || pool->extension_count) return 0;
+        grown = realloc(pool->bytes, (size_t)(index + 2) * pool->record_size);
+        if (!grown) return 0;
+        pool->bytes = grown;
+        memset(grown + (size_t)index * pool->record_size, 0,
+               (size_t)2 * pool->record_size);
+        pool->record_count += 2;
+        marker = (int16_t)((2 << 10) | index);
+        target = (int16_t)((2 << 10) | (index + 1));
+        a = dm2_v1_record_pool_address_mut(&rt->record_pools, marker);
+        b = dm2_v1_record_pool_address_mut(&rt->record_pools, target);
+        if (!a || !b) return 0;
+        dm2_runtime_record_wr16(rt, a, 0xfffeu);
+        dm2_runtime_record_wr16(rt, a + 2, (uint16_t)((16u << 11) | 2u));
+        dm2_runtime_record_wr16(rt, b, 0xfffeu);
+        dm2_runtime_record_wr16(rt, b + 2, (uint16_t)((15u << 11) | 3u));
+        for (int x = 0; x < dungeon->level_widths[0]; ++x)
+            for (int y = 0; y < dungeon->level_heights[0]; ++y) {
+                if ((x == game->party_x && y == game->party_y) ||
+                    dm2_v1_dungeon_get_first_thing(dungeon, 0, x, y) != -1 ||
+                    !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools, 0, x, y))
+                    continue;
+                if (dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, 0,
+                        x, y, (uint16_t)target) != 0) return 0;
+                return dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, 0,
+                    game->party_x, game->party_y, (uint16_t)marker) == 0;
+            }
+        return 0;
+    }
+}
+
 int dm2_v1_runtime_test_set_hero_mp(int index, int16_t mp)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36092,6 +36168,130 @@ static int dm2_runtime_hand_create_cloud(void *ctx, int16_t type,
     return dm2_runtime_spell_create_cloud(rt, 12, power, 0, &record, &ticket);
 }
 
+/* SKW_LOAD_GDAT_INTERFACE_00_0A / R_3D93B(type 5): the subtype
+ * 16 route locates the first active subtype-15 text record in map/x/y
+ * order. Type 4 clears flags throughout the dungeon and remains unbound.
+ * Admit only same-map, plain-floor party moves without actuator chains. */
+static int dm2_runtime_interface_plain_floor(
+    const DM2_V1_DungeonData *dungeon, const DM2_V1_RecordPoolSet *pools,
+    int map, int x, int y)
+{
+    int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    int link;
+    if (raw < 0 || dm2_runtime_normalize_square_type_for_dungeon(dungeon,
+            dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
+            DM2_SQUARE_FLOOR) return 0;
+    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (link == -1) return 1; /* Unmarked empty square. */
+    for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
+        int16_t next;
+        if (n >= 1024 || (((uint16_t)link >> 10) & 15u) != 2u ||
+            !dm2_v1_record_pool_next_link(pools, (int16_t)link, &next))
+            return 0;
+        link = next;
+    }
+    return 1;
+}
+
+static int dm2_runtime_hand_load_interface(void *ctx)
+{
+    DM2_V1_RuntimeState *rt = ctx;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_GameState *game;
+    DM2_V1_MoveRecordToReceipt move;
+    int link, selector = -1, target_map = -1, tx = -1, ty = -1;
+    if (!rt || !rt->boot || !rt->boot->dungeon_data ||
+        !rt->boot->dm2_state || !rt->record_pools_valid ||
+        !rt->source_party_valid) return -1;
+    /* Resumed sessions own a mutable saved-map tile/link projection. The
+     * dungeon's original tile index is not authoritative for that owner. */
+    if (dm2_runtime_map_candidate(rt)) return -1;
+    dungeon = rt->boot->dungeon_data;
+    game = rt->boot->dm2_state;
+    if (game->current_level != rt->dungeon_level) return -1;
+    link = dm2_v1_dungeon_get_first_thing(dungeon, game->current_level,
+                                         game->party_x, game->party_y);
+    for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
+        const uint8_t *record;
+        int16_t next;
+        unsigned type = ((uint16_t)link >> 10) & 15u;
+        uint16_t word;
+        if (n >= 1024) return -1;
+        if (type > 3u) break;
+        if (type == 2u) {
+            record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)link);
+            if (!record) return -1;
+            word = dm2_runtime_record_rd16(rt, record + 2);
+            if ((word & 6u) == 2u) {
+                unsigned subtype = (word >> 11) & 31u;
+                if (subtype == 15u) return -1;
+                if (subtype == 16u) { selector = (word >> 3) & 255u; break; }
+            }
+        }
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)link, &next))
+            return -1;
+        link = next;
+    }
+    if (selector < 0) return 0;
+    /* R_3D93B(type 5) returns on the first enabled subtype 15. */
+    for (int map = 0; map < dungeon->level_count && target_map < 0; ++map) {
+        for (int x = 0; x < dungeon->level_widths[map] && target_map < 0; ++x) {
+            for (int y = 0; y < dungeon->level_heights[map] && target_map < 0; ++y) {
+                int head = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                for (unsigned n = 0; (uint16_t)head != 0xfffeu; ++n) {
+                    const uint8_t *record;
+                    int16_t next;
+                    unsigned type = ((uint16_t)head >> 10) & 15u;
+                    if (n >= 1024) return -1;
+                    if (type > 3u) break;
+                    if (type == 2u) {
+                        uint16_t word;
+                        record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)head);
+                        if (!record) return -1;
+                        word = dm2_runtime_record_rd16(rt, record + 2);
+                        if ((word & 6u) == 2u && ((word >> 11) & 31u) == 15u &&
+                            (word & 1u)) {
+                            target_map = map; tx = x; ty = y; break;
+                        }
+                    }
+                    if (!dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)head, &next))
+                        return -1;
+                    head = next;
+                }
+            }
+        }
+    }
+    if (target_map < 0) return 0;
+    if (target_map != game->current_level ||
+        !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
+            target_map, game->party_x, game->party_y) ||
+        !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
+            target_map, tx, ty)) return -1;
+    memset(&move, 0, sizeof(move));
+    if (!dm2_v1_move_record_to(&rt->record_pools, dungeon, &rt->timer_queue,
+            (int16_t)0xffff, (int16_t)game->party_x, (int16_t)game->party_y,
+            (int16_t)tx, (int16_t)ty, (int16_t)game->party_dir,
+            target_map, rt->tick_count, &move) || !move.valid ||
+            !move.is_party_move || move.fail_closed) return -1;
+    game->party_x = tx;
+    game->party_y = ty;
+    dm2_runtime_refresh_map_transition_context(rt);
+    dm2_runtime_refresh_source_weather_zone(rt);
+    {
+        DM2_V1_SoundQueueEnv env = rt->sound_env;
+        DM2_V1_SoundQueueReceipt sound;
+        env.current_map = (int16_t)target_map;
+        env.party_x = (int16_t)tx;
+        env.party_y = (int16_t)ty;
+        env.gametick = (int32_t)rt->tick_count;
+        memset(&sound, 0, sizeof(sound));
+        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x0a, selector,
+            (int8_t)0x88, (int8_t)0xfe, (int16_t)tx, (int16_t)ty,
+            1, 0x8c, 0x80, &env, &sound);
+    }
+    return 1;
+}
+
 int dm2_v1_runtime_engage_command(
     const DM2_V1_EngageCommandRequest *request,
     DM2_V1_EngageCommandReceipt *receipt)
@@ -36270,6 +36470,10 @@ int dm2_v1_runtime_engage_command(
         light_before = rt->source_light_level;
     }
 
+    if (patched.cmd.action_id == 54) {
+        patched.load_interface_cb = dm2_runtime_hand_load_interface;
+        patched.load_interface_ctx = rt;
+    }
     if (patched.cmd.action_id == 7) {
         patched.create_cloud_cb = dm2_runtime_hand_create_cloud;
         patched.create_cloud_ctx = rt;
@@ -36313,6 +36517,22 @@ int dm2_v1_runtime_engage_command(
         receipt->stamina_cost = 0;
         receipt->skill_exp_gained = 0;
         return 0;
+    }
+    if (result && patched.cmd.action_id == 54 && !receipt->interface_loaded) {
+        DM2_V1_GameState *game = rt->boot->dm2_state;
+        int32_t count;
+        if (!game) {
+            receipt->success = 0;
+            receipt->fail_closed = 1;
+            return 0;
+        }
+        count = dm2_v1_update_glob_var_direct(
+            (DM2_V1_GlobVarState *)&game->glob_vars, 0x47, 3, 1);
+        rt->source_v1e0b6c = (int16_t)(8 - count);
+        /* RG61l is one in this command. SKULLWIN/c_engage.cpp:650–653
+         * takes max(RG61l, 8 - updated global byte). */
+        if (rt->source_v1e0b6c < 1) rt->source_v1e0b6c = 1;
+        rt->source_v1e0b7c = -6;
     }
     if (result && patched.cmd.action_id >= 33 && patched.cmd.action_id <= 35)
         rt->source_party.hero[request->hero_index].curMP = enchant_hero.cur_mp;
@@ -36498,7 +36718,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* Retail speed commands may omit WHERE and damage type. Source queries
      * return zero for absent CMDSTR fields (c_querydb.cpp:344-361). */
     where = 0;
-    if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+    if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 54) ||
         (!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 9 &&
@@ -36506,11 +36727,12 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
            !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
            !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
            request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-           request.cmd.action_id != 36) ||
+           request.cmd.action_id != 54 && request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
          request.cmd.action_id != (DM2_ENGAGE_CAST_MISSILE + 1) &&
          request.cmd.action_id != (DM2_ENGAGE_WIELD_WEAPON + 1) &&
+         request.cmd.action_id != 54 && /* LOAD_GDAT_INTERFACE */
          request.cmd.action_id != 7 && /* CREATE_CLOUD */
          request.cmd.action_id != 5 && /* CONFUSE_CREATURE */
          request.cmd.action_id != 8 &&
@@ -36533,13 +36755,16 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          (!is_create_minion_action && !is_minion_missile_action)) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0,
                                      &request.cmd.skill_type) &&
-         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+         request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 54) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 3,
                                      &request.cmd.power_base) &&
-         request.cmd.action_id != 16 && request.cmd.action_id != 17) ||
+         request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
+         request.cmd.action_id != 54) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 4,
                                      &request.cmd.power_random) &&
-         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+         request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 54) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
@@ -36547,13 +36772,15 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
          !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 36) ||
+         request.cmd.action_id != 54 && request.cmd.action_id != 36) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) &&
-         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+         request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 54) ||
         (!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
                                      &request.cmd.skill_exp) &&
-         request.cmd.action_id != 17 && request.cmd.action_id != 16) ||
+         request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 54) ||
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 0x10,
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 8 &&
@@ -36562,7 +36789,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          !(request.cmd.action_id >= 12 && request.cmd.action_id <= 15) &&
          !(request.cmd.action_id >= 33 && request.cmd.action_id <= 35) &&
          request.cmd.action_id != 16 && request.cmd.action_id != 17 &&
-         request.cmd.action_id != 36)) {
+         request.cmd.action_id != 54 && request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -36583,7 +36810,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* c_engage.cpp stores CMDSTR field 2 (the action id) in handcmd, not the
      * zero-based command slot. Keep the slot separately for bounded runtime
      * lookups that need the original CMDSTR row. */
-    if (request.cmd.action_id == 7 ||
+    if (request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
         (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) {
         cloud_hand_before = rt->source_command_hand[
             rt->source_party.curacthero - 1][rt->source_party.curactmode];
@@ -36711,7 +36938,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     result = dm2_v1_runtime_engage_command(&request, receipt);
     /* A rejected cloud owner is an adapter failure. Restore the source
      * pre-dispatch state before the charge, repeat and cost epilogues. */
-    if ((request.cmd.action_id == 7 ||
+    if ((request.cmd.action_id == 7 || request.cmd.action_id == 54 ||
          (request.cmd.action_id >= 33 && request.cmd.action_id <= 35)) &&
         receipt->fail_closed) {
         rt->source_command_hand[rt->source_party.curacthero - 1]
