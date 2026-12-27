@@ -12016,3 +12016,8 @@ Both Modern presenters share validation of the existing 0.20-strength
 depth-aware velocity shutter. Invalid settings retain the default and
 `FIRESTAFF_DM1_MODERN_MOTION_BLUR=0` disables it. Camera cuts discard motion,
 and the shutter excludes TAA jitter. Focused policy and velocity tests pass.
+
+## Modern boulder
+
+PC34 junk subtype 25 and its inventory icon select the shared Bob-authored
+G575 boulder. Focused source and CPU/OpenGL tests cover its projection.

@@ -7,6 +7,7 @@
   preserving sharp seams and material boundaries.
 - Render the source-backed Mail Aketon and Mithral Aketon with ring relief.
 - Render the source-backed robe bodies with woven cloth relief.
+- Render the source-backed boulder with shared Bob geometry.
 
 - Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
   drawing for split and lifting panels.

@@ -44,6 +44,6 @@ int main(void)
             CHECK(a->rest==base->rest && a->materials!=base->materials);
         }
     }
-    CHECK(!dm1_modern_item_import(THING_TYPE_ARMOUR,5));
+    CHECK(!dm1_modern_item_import(THING_TYPE_ARMOUR,6));
     return 0;
 }
