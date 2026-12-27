@@ -1,3 +1,12 @@
+## CSB F31J utility text controls
+
+The utility dialog renderer now treats ESC and | as zero-width controls
+in Japanese text and measures titles and buttons accordingly, following
+ReDMCSB CEDT030.C F0952. A focused regression uses original UTILJ glyphs
+with injected controls and a synthetic font ROM. It fails on the previous
+renderer. The source strings have not been shown to contain these controls,
+and matching emulator framebuffers remain unverified.
+
 ## CSB F31 outer-square draw order
 
 F31 now dispatches all D3L2/D3R2 elements before the D3L/D3R

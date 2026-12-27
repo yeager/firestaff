@@ -1,3 +1,9 @@
+## CSB F31J utility text controls
+
+Compare a naturally occurring control-bearing utility dialog against
+Tsugaru if one can be reached. The focused regression injects controls
+into original UTILJ text.
+
 ## CSB F31 outer-square verification
 
 Capture visible D3 stairs and other stair zones, D2 outer

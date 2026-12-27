@@ -239,6 +239,8 @@ static int c06_japanese_text(int x, int y, uint8_t foreground,
         uint8_t glyph_height = 0u;
         int row, column, width;
         uint8_t lead = sjis[at++];
+        /* CEDT030.C F0952 returns zero width for these controls. */
+        if (lead == 0x1bu || lead == 0x7cu) continue;
         if ((lead >= 0x81u && lead <= 0x9fu) ||
             (lead >= 0xe0u && lead <= 0xfcu)) {
             if (at >= byte_count ||
@@ -276,6 +278,7 @@ static int c06_japanese_button(C06_Box box, const uint8_t *sjis,
     if (!sjis) return 0;
     for (at = 0u; at < byte_count;) {
         uint8_t lead = sjis[at++];
+        if (lead == 0x1bu || lead == 0x7cu) continue;
         if ((lead >= 0x81u && lead <= 0x9fu) ||
             (lead >= 0xe0u && lead <= 0xfcu)) {
             if (at >= byte_count) return 0;
@@ -361,10 +364,11 @@ static int c06_japanese_dialog_title(const uint8_t *message, size_t size,
     int baseline = 69;
     while (start < size && message[start]) {
         size_t end = start;
-        int width = 0, japanese = 0;
+        int width = 0, japanese = message[start] == 0x1bu;
         while (end < size && message[end] && message[end] != '\n') {
             uint8_t c = message[end++];
             japanese |= c >= 0x80u;
+            if (c == 0x1bu || c == 0x7cu) continue;
             if ((c >= 0x81u && c <= 0x9fu) ||
                 (c >= 0xe0u && c <= 0xfcu)) {
                 if (end >= size || !message[end] || message[end] == '\n')
