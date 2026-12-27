@@ -4415,7 +4415,9 @@ int csb_v22_gl_viewport_draw(
             return reject_frame(state);
         /* F0124 draws D1C after F0676/F0677. Restrict the source mask
          * to an undecorated wall in wall set zero and one outer field. */
-        if (d3_teleporter >= 14 && !d3_fluxcage && !d3_outer_pair && !d3_outer_flux_pair &&
+        if (((d3_teleporter >= 14 && !d3_fluxcage) ||
+             (d3_fluxcage >= 14 && !d3_teleporter)) &&
+            !d3_outer_pair && !d3_outer_flux_pair &&
             !d3_mixed_flux && !d3_outer_mixed && !d3_mixed_fields &&
             !d3_inner_mask && !drawable_things.count &&
             snapshot.cells[3].raw_square == 0 &&

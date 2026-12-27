@@ -6457,6 +6457,9 @@ int main(int argc, char **argv)
         int saved_x = runtime->party_x, saved_y = runtime->party_y;
         int saved_set = dungeon.map_wall_set[level], valid = 1, left, top;
         int saved_random = dungeon.map_random_wall_ornament_count[level];
+        int heads[2] = {-1, -1}, old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[15], old_count = dungeon.thing_type_counts[15];
+        uint8_t saved_heads[2][2] = {{0}};
         uint8_t original[16], wall[160u * 111u], palette[256][3] = {{0}};
         uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
         CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -6485,17 +6488,57 @@ int main(int argc, char **argv)
             receipt.width == 160 && receipt.height == 111 &&
             csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
                 97, 712, 160, 111, &left, &top) && left == 32 && top == 9;
+        /* C15 records are installed only in the original dungeon's RAM. */
+        for (int side = 0; valid && side < 2; ++side)
+            dungeon.raw_data[offsets[14 + side]] = 0x30u;
+        for (int side = 0; valid && side < 2; ++side) {
+            int x, y, column = 0, index, col_offset;
+            valid = csb_v22_scene_cell_map_position(14 + side, 4, 9, 3, &x, &y);
+            if (!valid) break;
+            for (int l = 0; l < level; ++l) column += dungeon.level_widths[l];
+            col_offset = 44 + dungeon.level_count * 16 + (column + x) * 2;
+            if (col_offset < 0 || col_offset + 2 > old_size) { valid = 0; break; }
+            index = dungeon.raw_data[col_offset] | (dungeon.raw_data[col_offset + 1] << 8);
+            for (int row = 0; row < y; ++row)
+                if (dungeon.raw_data[base + x * height + row] & 0x10u) ++index;
+            if (index < 0 || index >= dungeon.square_first_thing_count) { valid = 0; break; }
+            heads[side] = dungeon.square_first_thing_base + index * 2;
+            saved_heads[side][0] = dungeon.raw_data[heads[side]];
+            saved_heads[side][1] = dungeon.raw_data[heads[side] + 1];
+            dungeon.raw_data[heads[side]] = 0xfeu;
+            dungeon.raw_data[heads[side] + 1] = 0xffu;
+        }
+        if (valid && old_count == 0) {
+            uint8_t *expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 4u);
+            if (!expanded) valid = 0;
+            else {
+                dungeon.raw_data = expanded;
+                dungeon.raw_size = old_size + 4;
+                dungeon.thing_data_bases[15] = old_size;
+                dungeon.thing_type_counts[15] = 1;
+                expanded[old_size] = 0xfeu; expanded[old_size + 1] = 0xffu;
+                expanded[old_size + 2] = 50u; expanded[old_size + 3] = 80u;
+            }
+        } else valid = 0;
         size_t hidden = 0, visible = 0;
+        for (int field_kind = 0; valid && field_kind < 2; ++field_kind)
         for (int side = 0; valid && side < 2; ++side) {
             size_t side_hidden = 0, side_visible = 0;
-            dungeon.raw_data[offsets[14]] = 0x20u;
-            dungeon.raw_data[offsets[15]] = 0x20u;
+            dungeon.raw_data[offsets[14]] = field_kind ? 0x30u : 0x20u;
+            dungeon.raw_data[offsets[15]] = field_kind ? 0x30u : 0x20u;
+            for (int s = 0; s < 2; ++s) {
+                dungeon.raw_data[heads[s]] = 0xfeu;
+                dungeon.raw_data[heads[s] + 1] = 0xffu;
+            }
             dungeon.raw_data[offsets[13]] = 0x20u;
             valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4, &viewport_quads);
-            dungeon.raw_data[offsets[14 + side]] = 0xacu;
+            if (field_kind) {
+                dungeon.raw_data[heads[side]] = 0u;
+                dungeon.raw_data[heads[side] + 1] = 0x3cu;
+            } else dungeon.raw_data[offsets[14 + side]] = 0xacu;
             valid = valid && csb_v22_fmtowns_outer_field_fill(
-                graphics, graphics_size, (const uint8_t (*)[3])palette, 3, 0,
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 3, field_kind,
                 side ? 1 : -1, (int)((runtime->tick_count >> 1) & 1u),
                 (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
             if (valid) for (int y = 0; y < 136; ++y)
@@ -6533,13 +6576,19 @@ int main(int argc, char **argv)
             hidden += side_hidden;
             visible += side_visible;
         }
+        for (int side = 0; side < 2; ++side) if (heads[side] >= 0) {
+            dungeon.raw_data[heads[side]] = saved_heads[side][0];
+            dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];
+        }
+        dungeon.thing_data_bases[15] = old_base;
+        dungeon.thing_type_counts[15] = old_count;
         for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
         dungeon.map_wall_set[level] = saved_set;
         dungeon.map_random_wall_ornament_count[level] = saved_random;
         runtime->party_x = saved_x; runtime->party_y = saved_y;
         free(field);
         if (!valid) { fprintf(stderr, "D3 wall mask hidden=%zu visible=%zu\n", hidden, visible); goto cleanup; }
-        printf("CSB V2.2 D3 outer field behind D1C: source wall mask hidden=%zu visible=%zu exact second-wall=rejected\n",
+        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D1C: source wall mask hidden=%zu visible=%zu exact second-wall=rejected\n",
                hidden, visible);
     }
     {
