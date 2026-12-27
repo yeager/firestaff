@@ -12064,5 +12064,7 @@ wall baseline. Other wall sets and mixed fields remain guarded.
 The utility now holds the inverted OK/Cancel selection for five VBlanks
 before continuing. Both highlighted Tsugaru captures matched all
 256,000 RGB surface pixels, and the original-media raster tests passed.
-The focused M11 sources compiled. The full integrated handoff test was
-not run against a clean build.
+The focused M11 sources compiled. An isolated C harness exercised the
+actual pointer, clock and idle-continuation blocks with stubbed file
+existence and redraw, including the 83+1 ms boundary and input while
+waiting. The full integrated handoff test was not run against a clean build.
