@@ -31,6 +31,41 @@ static uint8_t *read_file(const char *path, size_t *size)
 #define FAIL() do { fprintf(stderr,"Wall viewport failed at line %d: %s\n", \
     __LINE__,SDL_GetError()); goto done; } while (0)
 
+static unsigned read16(const uint8_t *p)
+{
+    return (unsigned)p[0] | ((unsigned)p[1]<<8);
+}
+
+static void write16(uint8_t *p,unsigned v)
+{
+    p[0]=(uint8_t)v; p[1]=(uint8_t)(v>>8);
+}
+
+/* The controlled map replaces every square on this level with an unlinked
+ * square. Insert a single explicit C03 in the source square-first-Thing table.
+ * F0161 uses the per-column cumulative count and earlier list-present bits. */
+static int install_front_sensor(CSB_V1_DungeonData *d,int level,int x,int y)
+{
+    int column=x, index, offset, record;
+    for (int l=0;l<level;++l) column+=d->level_widths[l];
+    offset=44+d->level_count*16+column*2;
+    if (offset<0 || offset+2>d->raw_size || d->thing_type_counts[3]<1) return 0;
+    index=(int)read16(d->raw_data+offset);
+    for (int yy=0;yy<y;++yy)
+        if (d->raw_data[d->level_offsets[level]+x*d->level_heights[level]+yy]&0x10)
+            ++index;
+    offset=d->square_first_thing_base+index*2;
+    record=d->thing_data_bases[3];
+    if (index<0 || index>=d->square_first_thing_count || offset<0 ||
+        offset+2>d->raw_size || record<0 || record+6>d->raw_size) return 0;
+    write16(d->raw_data+offset,(2u<<14)|(3u<<10));
+    write16(d->raw_data+record,0xfffeu);
+    write16(d->raw_data+record+4,0x1000u);
+    int square=d->level_offsets[level]+x*d->level_heights[level]+y;
+    d->raw_data[square]=0xd0u; /* closed fake wall plus Thing list */
+    return csb_v1_dungeon_get_first_thing(d,level,x,y)==((2u<<14)|(3u<<10));
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -126,6 +161,64 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* F0172 skips random F0171 decoration on closed fake walls. Explicit
+     * C03 still selects the ornament on the matching face. */
+    /* Bit 1 would allow the selected random ordinary-wall ornament. */
+    dungeon.raw_data[target]=0xc2u;
+    if (csb_v1_wall_aspect_inscription_ordinal_callback(
+            runtime,x,wall_y,10,NULL)!=0 ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    if (!install_front_sensor(&dungeon,level,x,wall_y) ||
+        csb_v1_wall_aspect_inscription_ordinal_callback(
+            runtime,x,wall_y,10,NULL)!=5 ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    size_t fake_changed=0;
+    for (size_t i=0;i<sizeof(plain);i+=4)
+        fake_changed+=memcmp(plain+i,decorated+i,3)!=0;
+    if (fake_changed<20) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* The same C03 on a different face must not decorate this face. */
+    int column=x;
+    for (int l=0;l<level;++l) column+=dungeon.level_widths[l];
+    int column_offset=44+dungeon.level_count*16+column*2;
+    int first_index=(int)read16(dungeon.raw_data+column_offset);
+    for (int yy=0;yy<wall_y;++yy)
+        if (dungeon.raw_data[dungeon.level_offsets[level]+x*dungeon.level_heights[level]+yy]&0x10)
+            ++first_index;
+    int first_offset=dungeon.square_first_thing_base+first_index*2;
+    write16(dungeon.raw_data+first_offset,(1u<<14)|(3u<<10));
+    if (csb_v1_wall_aspect_inscription_ordinal_callback(
+            runtime,x,wall_y,10,NULL)!=0 ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads) ||
+        memcmp(plain,decorated,sizeof(plain))) FAIL();
+    write16(dungeon.raw_data+first_offset,(2u<<14)|(3u<<10));
+    /* A later zero assignment clears the face even with random decoration
+     * enabled. An open fake wall has no wall surface for the same sensor. */
+    write16(dungeon.raw_data+dungeon.thing_data_bases[3]+4,0);
+    if (csb_v1_wall_aspect_inscription_ordinal_callback(
+            runtime,x,wall_y,10,NULL)!=0 ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads) ||
+        memcmp(plain,decorated,sizeof(plain))) FAIL();
+    write16(dungeon.raw_data+dungeon.thing_data_bases[3]+4,0x1000u);
+    dungeon.raw_data[target]=0xd4u;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    dungeon.raw_data[target]=0xc4u;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads) ||
+        memcmp(plain,decorated,sizeof(plain))) FAIL();
+    printf("F31%s closed fake wall explicit sensor: %zu changed pixels; "
+           "random, zero and open suppressed\n",argv[4],fake_changed);
+    dungeon.raw_data[target]=2;
     /* Inscription, alcove and fountain art need additional source passes. */
     const int unsupported[]={0,1,35};
     for (size_t i=0;i<sizeof(unsupported)/sizeof(unsupported[0]);++i) {

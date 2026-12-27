@@ -172,7 +172,8 @@ int main(int argc, char **argv)
         if (csb_v1_boot_floor_ornament_ordinal_pc34(&profile,1,0)!=0) FAIL();
     }
     dungeon.raw_data[target]=0xc0;
-    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+    /* A closed fake wall belongs to the wall pass, not the floor pass. */
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads)) FAIL();
     printf("F31%s open fake-wall random ornament: %zu changed pixels\n",argv[4],changed);
     dungeon.raw_data[target]=0xcc;

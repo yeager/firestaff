@@ -4254,7 +4254,8 @@ static int prepare_wide_floor_decals(
         int raw = cell->raw_square;
         CSB_V22_WideFloorOrnament ornament;
         CSB_V22_WideFloorFootprints footprints;
-        if ((raw >> 5) == 0) continue; /* wall faces are handled separately */
+        if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4)))
+            continue; /* ordinary and closed fake walls use wall faces */
         /* F0172 routes pits and teleporters through the floor sensor
          * scan, and open fake walls through the corridor case. F0124
          * explicitly draws ornaments over open pits. Preserve the raw
@@ -4354,9 +4355,10 @@ static int wide_wall_slot(const CSB_V22_WideCell *cell, CSB_V22_WallOrnamentFace
 
 /* F0171/F0172 select the ornament independently for each wall face.
  * The existing inscription resolver includes the ordered C02/C03 overrides
- * and random face permissions. Resolve only exposed ordinary wall faces.
- * Reject inscriptions, alcoves, fountains and closed fake walls until their
- * additional source passes can be presented with the same depth. */
+ * and random face permissions. F0172 T0172010 treats closed fake walls
+ * as walls for explicit C02/C03 assignments, but bypasses F0171 random
+ * decoration. The resolver preserves that distinction. Reject unsupported
+ * inscription, alcove and fountain passes. */
 static int prepare_wide_wall_decals(
     CSB_V22_GLViewportState *state, const CSB_V1_RuntimeProfile *runtime,
     const CSB_V1_BootProfile *profile, const uint8_t palette[16][3],
@@ -4376,8 +4378,8 @@ static int prepare_wide_wall_decals(
     }
     for (int i = 0; i < scene->cells.count; ++i) {
         const CSB_V22_WideCell *cell = &scene->cells.cells[i];
-        if ((cell->raw_square >> 5) == 6 && !(cell->raw_square & 4)) return -1;
-        if ((cell->raw_square >> 5) != 0) continue;
+        int type = (cell->raw_square >> 5) & 7;
+        if (type != 0 && !(type == 6 && !(cell->raw_square & 4))) continue;
         if (cell->depth < 1 || cell->depth > 3) continue;
         for (int f = 0; f < 3; ++f) {
             CSB_V22_WallOrnamentFace face = (CSB_V22_WallOrnamentFace)f;

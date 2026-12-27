@@ -13510,3 +13510,14 @@ pixels respectively. CPU and shared output matched. The test injects a text
 Thing into a source dungeon and checks separate-runtime rejection. Native
 Japanese EGB glyph provision, unreadable plaques and natural encounters
 remain open.
+
+## CSB Modern closed fake-wall decoration
+
+The wide scene now admits closed fake walls to the wall ornament pass.
+F0172 applies explicit C02/C03 decoration before its closed-fake-wall
+branch suppresses random decoration. Open fake walls remain floor cells.
+
+F31E/J controlled GPU tests verify explicit sensor face selection, suppression
+on other faces and open walls, and CPU/shared equality. The terrain tests
+also verify the closed wall is accepted by the wall path. Natural mixed
+wall encounters remain unverified.
