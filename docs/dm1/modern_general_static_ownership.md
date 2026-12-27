@@ -821,7 +821,8 @@ click (167,81) at ticks 411 and 448. The first click opens the grate.
 The second closes it on the Mummy at (6,1). The test draws each tick,
 using the original PC34 data and native movement, pointer and idle
 commands. The party and monster start from the original entrance game.
-The table reports the Modern replay.
+The door state and Mummy HP agree in V1 and V2.2. The pixel counts
+come from the Modern ownership capture.
 
 | Tick | D1C state | Mummy HP | F0115 creature pixels | F0111 panel pixels |
 | --- | --- | ---: | ---: | ---: |
@@ -859,12 +860,25 @@ passes complete two material requests. CPU and OpenGL preserve all
 covers the native indexed effect. It does not establish a volumetric
 replacement, the separate D0C pattern pass or other door encounters.
 
+An earlier test replay left a V1 mouse release queued after equipping
+the torch at (33,19) on tick 312. The next movement call consumed
+the release and the first idle call executed the turn. With five idle
+calls per movement, V1 entered map 1 on tick 336 and V2.2 on tick 337.
+Waiting until tick 411 to press the button concealed this offset.
+It changed the damage at tick 456 and whether the Mummy fled at tick 460.
 
-A separate gameplay discrepancy predates this change. With the final
-presenter disabled, V1 and V2.2 both reached tick 453 with 11 HP on
-the Mummy. At tick 456 V1 had 6 HP and V2.2 had 7 HP. Both had 2 HP
-at tick 459. The V1 Mummy moved away at tick 460. In V2.2 it stayed
-in the doorway and died at tick 462. Both the earlier and current
-builds reproduced this difference. The door states and Mummy HP
-matched the baseline at each tick within each mode. These runs
-establish no cross-mode gameplay equivalence or retail DOS replay.
+The test now polls pending source commands between input events, as
+the main loop does when idle. Both modes enter map 1 on tick 337 and
+finish the approach at (6,0,E) on tick 372. Removing only the poll
+after release from a diagnostic copy failed this checkpoint. With
+polling, both modes matched on tick, master RNG seed, pose, party size
+and Mummy HP across 558 input, idle and draw records through tick 480.
+No runtime gameplay code changed.
+
+The regression starts each mode from the original entrance and compares
+the full 224 × 136 indexed viewport before presentation on every tick
+from 412 through 462. It also checks the party pose, master RNG seed,
+door square and Mummy HP. Both CPU and OpenGL runs matched on all 51
+ticks. Both replays had 7 HP at tick 456 and the death cloud at tick
+462. This covers one input schedule and excludes the mode-specific HUD.
+It does not establish equivalence for all timings or a retail DOS replay.

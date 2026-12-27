@@ -2,7 +2,9 @@
 
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
 verified the centred Mummy during all five impacts, the visible grate
-bars and the indexed death cloud.
+bars and the indexed death cloud. After polling the queued torch
+release, V1 and V2.2 matched on all 51 dungeon frames, party poses,
+door states, Mummy health values and master RNG seeds on ticks 412–462.
 
 ## Sidestepping the first Mummy
 

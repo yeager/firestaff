@@ -702,12 +702,24 @@ static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,
     return fixed ? lit>3000 && green>=4 : red/mask>2 && red/mask<32;
 }
 
+/* Mirror the main loop's source command polling between input events.
+ * A queued mouse-up after equipping the torch otherwise delays the next
+ * V1 turn by one command, changing the party's map entry tick. */
+static int poll_pointer_commands(M11_GameViewState *s)
+{
+    if(!M11_GameView_UsesDm1SourceCommandQueue(s))return 1;
+    for(int guard=0;guard<64 && s->dm1V1MovementPipeline.commandQueue.count;guard++)
+        (void)M11_GameView_PollDm1SourceCommands(s);
+    return !s->dm1V1MovementPipeline.commandQueue.count;
+}
+
 static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int button)
 {
     M11_GameView_Draw(s,frame,320,200);
     int result=M11_GameView_HandlePointerButton(s,x,y,button);
+    if(!poll_pointer_commands(s))return 0;
     M11_GameView_HandlePointerButtonRelease(s,x,y,button);
-    return result!=M11_GAME_INPUT_IGNORED;
+    return poll_pointer_commands(s) && result!=M11_GAME_INPUT_IGNORED;
 }
 
 /* Isolate the older absolute material color probes from F0337 without
@@ -1471,10 +1483,11 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
     }
 }
 
-static int torch_approach(M11_GameViewState *s,uint8_t *indexed)
+static int torch_approach_mode(M11_GameViewState *s,uint8_t *indexed,int original)
 {
     int left=M11_DM1_MOUSE_MASK_LEFT;
-    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->presentationMode=original?M12_PRESENTATION_V1_ORIGINAL:M12_PRESENTATION_V22_MODERN;
+    if(!!M11_GameView_UsesDm1SourceCommandQueue(s)!=original)return 0;
     torch_walk(s,"5555511122222115115111112166");
     if(!pointer_click(s,indexed,112,83,left)||s->candidateMirrorOrdinal!=5||
        !pointer_click(s,indexed,130,115,left)||s->world.party.championCount!=1)return 0;
@@ -1484,6 +1497,11 @@ static int torch_approach(M11_GameViewState *s,uint8_t *indexed)
     torch_walk(s,"4566153336");
     return s->world.party.mapIndex==1 && s->world.party.mapX==6 &&
            s->world.party.mapY==0 && s->world.party.direction==1;
+}
+
+static int torch_approach(M11_GameViewState *s,uint8_t *indexed)
+{
+    return torch_approach_mode(s,indexed,0);
 }
 
 /* Let the first Mummy leave the grate. Chani sidesteps and turns
@@ -1574,13 +1592,20 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
 /* Close the first grate on the approaching Mummy with the actual
  * button. Compare every occupied pass with the unobstructed G613
  * draw and the same G248 stage before the Mummy entered the cell. */
-static int torch_grate_hit_check(M11_GameViewState *s,uint8_t *indexed)
+typedef struct GrateTick {
+    uint32_t rng;
+    unsigned hp,door;
+    uint8_t viewport[136][224];
+} GrateTick;
+
+static int torch_grate_replay(M11_GameViewState *s,uint8_t *indexed,int original,
+                              GrateTick *trace)
 {
     static uint8_t owner[224*136],actor[224*136],door[224*136],frame[224*136];
     static uint8_t bare[224*136],silhouette[224*136],colors[224*136];
     static const unsigned hp[5]={20,15,11,7,2};
     uint8_t palette6[256][3],palette[256][3];
-    if(!torch_approach(s,indexed))return 0;
+    if(!torch_approach_mode(s,indexed,original) || s->world.gameTick!=372)return 0;
     torch_walk(s,"6");
     for(int i=0;i<64 && s->world.gameTick<411;i++)M11_GameView_AdvanceIdleTick(s);
     if(s->world.gameTick!=411 || !pointer_click(s,indexed,167,81,M11_DM1_MOUSE_MASK_LEFT))return 0;
@@ -1595,6 +1620,25 @@ static int torch_grate_hit_check(M11_GameViewState *s,uint8_t *indexed)
            M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
            !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
         M11_GameView_Draw(s,indexed,320,200);
+        /* Compare native pixels before Modern presentation. The HUD is
+         * mode-specific, so only check the 224 x 136 dungeon viewport. */
+        GrateTick *expected=&trace[tick-412];
+        const unsigned doorState=s->world.dungeon->tiles[1].squareData[
+            6*s->world.dungeon->maps[1].height+1];
+        const unsigned health=s->world.things->groups[169].health[0];
+        if(s->world.party.mapIndex!=1 || s->world.party.mapX!=6 ||
+           s->world.party.mapY!=0 || s->world.party.direction!=2)return 0;
+        if(original){
+            expected->rng=s->world.masterRng.seed;
+            expected->hp=health;
+            expected->door=doorState;
+            for(int y=0;y<136;y++)memcpy(expected->viewport[y],indexed+(33+y)*320,224);
+            continue;
+        }
+        if(expected->rng!=s->world.masterRng.seed || expected->hp!=health ||
+           expected->door!=doorState)return 0;
+        for(int y=0;y<136;y++)
+            if(memcmp(expected->viewport[y],indexed+(33+y)*320,224))return 0;
         int hit=tick>=449 && tick<=461 && (tick-449)%3==0;
         if(!hit && tick!=414 && tick!=446 && tick!=462)continue;
         int gx,gy;
@@ -1672,6 +1716,18 @@ static int torch_grate_hit_check(M11_GameViewState *s,uint8_t *indexed)
                tick,visible,cloth,bars,smoke);
     }
     return 1;
+}
+
+static int torch_grate_hit_check(M11_GameViewState *s,uint8_t *indexed,const char *archive)
+{
+    GrateTick *trace=malloc((462-412+1)*sizeof(*trace));
+    if(!trace)return 0;
+    int ok=torch_grate_replay(s,indexed,1,trace);
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    ok=ok && M11_GameView_StartDm1(s,archive) && torch_grate_replay(s,indexed,0,trace);
+    free(trace);
+    return ok;
 }
 
 /* Open the grate while the first Mummy is still facing away. Exercise
@@ -4583,7 +4639,7 @@ int main(void)
     }
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
-    if(!M11_GameView_StartDm1(&view,archive)||!torch_grate_hit_check(&view,indexed))goto done;
+    if(!M11_GameView_StartDm1(&view,archive)||!torch_grate_hit_check(&view,indexed,archive))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register(NULL,NULL);
 #endif
