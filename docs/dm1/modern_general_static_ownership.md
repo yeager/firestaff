@@ -237,3 +237,64 @@ view at (26,13,W), all six PC34 palette settings darkened the wall
 in sequence from 132 to 84 on both renderers. These checks cover
 the English PC34 media and offscreen host. They do not measure torch
 transitions during combat.
+
+## Visible teleporter fields
+
+ReDMCSB `DUNVIEW.C` F0113 draws a visible open teleporter after its
+square's F0115 pass. In `BLITMASK.C` F0133, the final F0132 pass leaves
+black transparent. The PC34 renderer now excludes each actual opaque
+write from room replacement. A nearer wall or object can still cover
+the effect. The original field pattern, phase, mask, palette and random
+draws are unchanged. The progressive presenter uses the existing EPX
+path for that foreground.
+
+Where the field covered a verified static surface, the overlay tag saves
+its owner and the low four colour bits before palette banking. A second
+field keeps that first underlay. The presenter restores it in a scratch
+copy for lighting and temporal history. The final owner page still
+excludes the effect. This prevents blue flecks from changing the stone
+colour or resetting the whole room's history on every phase. This
+restoration covers static backgrounds with no admitted item or creature
+meshes. An unsupported foreground keeps its native pixels.
+
+### Native input checks
+
+A local instrumented run used the normal-resource PC34 campaign route
+through the HOLD food weight, Mummy 3 and the two portals in
+`tests/dm1_pc34_hold_teleporter_route_real.h`. The I34E NEWGAME test
+requires V1 at startup. The harness selected V2.2 Modern immediately
+after startup and used the public input and live presentation paths.
+Both CPU and offscreen OpenGL presented each checkpoint twice at
+1280×800. The right strafe through portal 4 also rotated the party.
+
+| Tick | Map 1 pose | Action or result | Visible field pixels |
+| --- | --- | --- | --- |
+| 3270 | (29,3,E) | Step forward into portal 3 at (30,3) | 1,619 |
+| 3276 | (30,1,N) | Arrive beside the Gold key | 0 |
+| 3277 | (30,1,N) | Pick up the key and strafe right into portal 4 at (31,1) | 0 |
+| 3283 | (29,4,E) | Portal 3 visible on the left | 349 |
+
+Each field pixel produced sixteen blue or cyan output samples. The
+indexed screen and palette matched the previous code at all four
+checkpoints. The two middle presentations remained byte-identical.
+OpenGL discarded history on each teleport and resumed on the repeated
+frame. The mean absolute CPU/OpenGL difference was at most 0.58 RGB
+levels per channel across the viewport.
+
+A separate ordinary movement run in the Hall of Champions advanced
+five times, strafed left three times from (1,7,S) and returned with
+three right strafes. Five idle ticks followed each command. Returning
+to each square reproduced its viewport byte for byte. The OpenGL presentation callback ran at the two
+endpoints. Intermediate squares matched the CPU images exactly and
+did not use that callback.
+
+### Automated field checks
+
+The original-media regression places the camera at the two map 1
+field views above. A control draw clears only portal 3's visibility
+bit and then restores it. Two successive native phases must reproduce
+the captured room owners and colours underneath every write, display
+the expected EPX colour in each quadrant and preserve surrounding CPU
+pixels. OpenGL must cut on the camera change and retain history across
+the next phase. The test also rejects a stale camera receipt. This
+fixture tests field drawing independently of the longer campaign.

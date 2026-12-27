@@ -2266,7 +2266,7 @@ static struct {
     uint8_t wall[224u*136u];
     unsigned wallColors[DM1_WALL_SET_COUNT+1][16];
     int grateX,grateY;
-    uint8_t grateSquare;
+    uint8_t grateSquare,haveField;
     int havePlanes;
 } s_m11_dm1_modern_static_ownership;
 
@@ -2283,6 +2283,9 @@ static uint8_t s_m11_dm1_creature_background_owner[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
+/* 1 excludes a button. 16..47 encode the open frame and its button.
+ * F0113 saves the covered room owner and index in the low six bits. */
+enum { M11_DM1_FIELD_UNDERLAY = 64 };
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
 /* The source floor still owns these pixels for lighting. Track F0108
@@ -2318,7 +2321,8 @@ static void m11_dm1_progressive_button_rect(const M11_GameViewState *state,
         size_t at=(size_t)py*224u+(unsigned)px;
         uint8_t tag=1u;
         if(native && native->graphicIndex==315u && native->width==width && native->height==height &&
-           s_m11_dm1_progressive_overlay_pixels[at]>=16u){
+           s_m11_dm1_progressive_overlay_pixels[at]>=16u &&
+           s_m11_dm1_progressive_overlay_pixels[at]<M11_DM1_FIELD_UNDERLAY){
             unsigned pixel=native->pixels[(py-y)*width+px-x];
             if(pixel==10u)continue;
             if(pixel<16u)tag=(uint8_t)(32u|pixel);
@@ -68216,6 +68220,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
          * Save the oriented G78/G79 pair before walls, marks or sprites.
          * This underlay lights the floor and ceiling in the full presenter. */
         s_m11_dm1_modern_static_ownership.grateSquare=0;
+        s_m11_dm1_modern_static_ownership.haveField=0;
         memset(s_m11_dm1_modern_static_ownership.wall,0,
                sizeof(s_m11_dm1_modern_static_ownership.wall));
         memset(s_m11_dm1_modern_static_ownership.wallColors,0,
@@ -69414,6 +69419,27 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
              * as transparency, after the source-color and mask passes. */
             if (pc34FinalBlackTransparent &&
                 !dm1_v1_field_final_pixel_visible_pc34(pixel)) continue;
+            /* F0113 follows this square's F0115. Exclude exactly the
+             * F0133 writes from the room, even on equal colours. Keep
+             * the first static surface beneath overlapping fields for
+             * lighting. Nearer walls and objects clear this overlay. */
+            if (pc34FinalBlackTransparent &&
+                s_m11_dm1_modern_static_ownership.owner == state &&
+                (unsigned)(dstX+x)<224u && (unsigned)(dstY+y)<136u) {
+                size_t at=(size_t)(dstY+y)*224u+(unsigned)(dstX+x);
+                uint8_t tag=s_m11_dm1_progressive_overlay_pixels[at];
+                uint8_t owner=s_m11_dm1_modern_static_ownership.pixels[at];
+                if (!tag && owner && !s_m11_dm1_progressive_door_pixels[at] &&
+                    !s_m11_dm1_progressive_item_pixels[at] &&
+                    !s_m11_dm1_progressive_creature_pixels[at])
+                    tag=(uint8_t)(M11_DM1_FIELD_UNDERLAY | (owner<<4) |
+                                  (framebuffer[fbY*fbW+fbX]&15u));
+                m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
+                if (tag>=M11_DM1_FIELD_UNDERLAY) {
+                    s_m11_dm1_progressive_overlay_pixels[at]=tag;
+                    s_m11_dm1_modern_static_ownership.haveField=1;
+                }
+            }
             framebuffer[fbY * fbW + fbX] = pixel;
         }
     }
@@ -108501,6 +108527,23 @@ int M11_GameView_GetDm1ModernFrontGrate(
     return square;
 }
 
+int M11_GameView_CopyDm1ModernFieldBackground(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !s_m11_dm1_modern_static_ownership.haveField ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    int any=0;
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        pixels[i]=tag>=M11_DM1_FIELD_UNDERLAY?tag&63u:0;
+        any|=pixels[i];
+    }
+    return any!=0;
+}
+
 int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
 {
@@ -108513,7 +108556,7 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
        s_m11_dm1_progressive_item_invalid)return 0;
     for(size_t i=0;i<224u*136u;i++){
         uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
-        pixels[i]=tag>=16u?tag:0;
+        pixels[i]=tag>=16u && tag<M11_DM1_FIELD_UNDERLAY?tag:0;
     }
     return 1;
 }

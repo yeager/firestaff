@@ -4,6 +4,7 @@
 #include "main_loop_m11.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "menu_startup_m12.h"
@@ -694,6 +695,84 @@ static int fixed_room_light(int fixed)
 #else
     return fixed?!setenv(name,"0",1):!unsetenv(name);
 #endif
+}
+
+/* Controlled map 1 cameras before portal 3 and after portal 4. F0113
+ * draws portal 3 head-on and at the left edge respectively. Suppress
+ * just its visibility bit for a reference of the actual room beneath. */
+static int field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t plain[320*200],reference[224*136],owner[224*136];
+    static uint8_t covered[224*136],previous[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=1;
+    s->world.party.mapX=29;s->world.party.direction=1;
+    int stride=s->world.dungeon->maps[1].height;
+    uint8_t *tile=s->world.dungeon->tiles[1].squareData+30*stride+3;
+    uint8_t square=*tile;
+    if((square>>5)!=DUNGEON_ELEMENT_TELEPORTER ||
+       !dm1_v1_field_square_is_visible_open_pc34(square) ||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+       !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(int side=0;side<2;side++){
+        s->world.party.mapY=3+side;
+        if(side && M11_GameView_CopyDm1ModernFieldBackground(s,covered,sizeof(covered)))return 0;
+        *tile=(uint8_t)(square&~DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34);
+        M11_GameView_Draw(s,plain,320,200);
+        *tile=square;
+        if(M11_GameView_CopyDm1ModernFieldBackground(s,covered,sizeof(covered)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,reference,sizeof(reference)))return 0;
+        for(int phase=0;phase<2;phase++){
+            M11_GameView_Draw(s,indexed,320,200);
+            if(!M11_GameView_CopyDm1ModernFieldBackground(s,covered,sizeof(covered)) ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+#endif
+            memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+1 || observedCut!=!phase))return 0;
+#endif
+            int w,h,count=0,changed=0;
+            const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+            if(!canvas || w!=1280 || h!=800)return 0;
+            for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+                int k=y*224+x,src=(y+33)*320+x;
+                int field=plain[src]!=indexed[src];
+                if(field){
+                    if(!reference[k] || owner[k] ||
+                       covered[k]!=((reference[k]<<4)|(plain[src]&15)))return 0;
+                    for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                        unsigned color=expected_source(indexed,owner,x,y,i/2,j/2);
+                        int at=(((y+33)*4+j)*w+x*4+i)*4;
+                        if(memcmp(canvas+at,palette[color],3))return 0;
+                    }
+                    count++;
+                }else if(covered[k] || owner[k]!=reference[k])return 0;
+                if(phase){
+                    changed+=previous[k]!=covered[k];
+                    if(!previous[k] && !field && !getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+                        /* No shimmer phase may relight an adjacent room texel. */
+                        for(int j=0;j<4;j++){
+                            int at=(((y+33)*4+j)*w+x*4)*4;
+                            if(memcmp(canvas+at,rgba+at,16))return 0;
+                        }
+                    }
+                }
+            }
+            printf("PC34 F0113 side=%d phase=%d pixels=%d changes=%d\n",side,phase,count,changed);
+            if(count<(side?250:1400) || (phase && changed<count))return 0;
+            memcpy(previous,covered,sizeof(previous));
+            memcpy(rgba,canvas,1280*800*4);
+        }
+    }
+    return 1;
 }
 
 /* Native route to Chani, C013 torch and the first G248 grate. Public
@@ -3593,6 +3672,10 @@ int main(void)
         dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
+    if(!field_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
     if(!torch_transition_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);

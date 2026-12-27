@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore the blue shimmer of visible teleporters in Modern DM1.
+
 - Keep the first doorway visible during combat in Modern DM1 and
   prevent a sudden blur when a creature steps to a new square.
 

@@ -1606,7 +1606,11 @@ static int progressive_compose(const M11_GameViewState *view,
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;
-    if(creatures || allItems){
+    /* Keep the native field on top. Its changing F0113 phase must
+     * neither relight the floor nor invalidate static room history. */
+    int field=!creatures && !allItems &&
+        M11_GameView_CopyDm1ModernFieldBackground(view,sourceKind,sizeof(sourceKind));
+    if(creatures || allItems || field){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
@@ -1618,7 +1622,12 @@ static int progressive_compose(const M11_GameViewState *view,
         memcpy(backdrop,owner,sizeof(backdrop));
         for(unsigned y=0;y<SOURCE_H;y++)
             memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
-        if(allItems){
+        if(field){
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(sourceKind[i] && !owner[i]){
+                backdrop[i]=sourceKind[i]>>4;
+                indices[i]=16u|(sourceKind[i]&15u);
+            }
+        }else if(allItems){
             if(!M11_GameView_RestoreDm1ModernItemBackground(
                 view,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         }else if(!M11_GameView_RestoreDm1ModernCreatureBackground(

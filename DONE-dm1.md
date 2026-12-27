@@ -1,3 +1,10 @@
+## Visible portal fields
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#visible-teleporter-fields)
+cover the first two party portals on the normal-resource HOLD route.
+Modern preserves the original blue field head-on and at the edge after
+a right strafe. Field animation keeps the room lighting stable.
+
 ## First grate during combat
 
 Verified the [first Mummy step](docs/dm1/modern_source_local_light.md#doorway-and-grid-step)
