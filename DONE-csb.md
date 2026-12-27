@@ -14664,3 +14664,12 @@ Geometry tests and reproducible exports passed. F31E/J Modern GL
 original-media probes passed with default and software GL. These
 controlled checks establish model selection and visible output.
 Natural encounters and close-up visual review remain open.
+
+## CSB original projectile probe mode correction
+
+The original-media probe previously converted its mode argument to a
+Boolean, so earlier mode 2–12 runs only exercised mode 1. The CLI now
+preserves the integer and the two affected fixtures initialize their
+group state explicitly. All 13 modes were rerun for both CDATA and
+CJDATA and passed, alongside the 4,630 local checks. This corrects the
+coverage claimed by earlier probe runs.

@@ -24058,6 +24058,11 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
         p.game_time = 100; p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
         seed_test_active_group_target(&p, group.group_thing, tx - 1, ty, tx - 2, ty, 1);
         p.active_group_state[0].map_index = level;
+        if (probe_mode == 5 || probe_mode == 7) {
+            p.active_group_state[0].cells = 0xff;
+            test_put_le16(gr, 14, (uint16_t)(test_get_le16(gr, 14) & ~0x60u));
+            test_put_le16(gr, 6, 10000);
+        }
         memset(&input, 0, sizeof(input)); memset(&first_move, 0, sizeof(first_move));
         input.category = PROJECTILE_CATEGORY_KINETIC;
         input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
@@ -24624,7 +24629,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--original-f0283-inventory") == 0)
         return test_original_f0283_inventory(argv[2]);
     if ((argc == 3 || argc == 4) && strcmp(argv[1], "--original-f0225-closed-teleporter") == 0)
-        return test_original_f0225_closed_teleporter(argv[2], argc == 4 && atoi(argv[3]) != 0);
+        return test_original_f0225_closed_teleporter(argv[2], argc == 4 ? atoi(argv[3]) : 0);
     if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
         return test_original_f0221_square_types(argv[2]);
     test_csb_mirror_transfer_confirmation();
