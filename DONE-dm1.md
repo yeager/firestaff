@@ -10,6 +10,9 @@ The centre Oitu and the wall fully hide the third creature.
 The [G656 strike](docs/dm1/tripo-item-import.md#the-g656-strike)
 appears for the attacking Oitu alone. Original and Modern produced
 identical indexed viewports on ticks 7 and 9.
+[Distant Oitu checks](docs/dm1/tripo-item-import.md#distant-oitu-turns)
+verified the active direction during D2 and D3 turns, including
+the hidden rear G902 on the west approach.
 
 ## Fighting in the first doorway
 

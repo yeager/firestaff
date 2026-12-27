@@ -76634,17 +76634,20 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_anchor_y >= M11_VIEWPORT_H) {
         return 0;
     }
-    if (creatureType == 21 && creatureOrdinal == 0 &&
-        placement->source_depth_index == 0 && m11_dm1_pc34_floor_layout_active(state)) {
-        useAttackPose = m11_dm1_pc34_oitu_attacking(
-            state, groupThing, sourceMapIndex, sourceMapX, sourceMapY, creatureDir);
-    } else if (state->attackCueTimer > 0 &&
-               state->attackCueCreatureType == creatureType) {
-        useAttackPose = 1;
-    }
     if (placement->source_depth_index < 0 ||
         placement->source_depth_index > 2) {
         return 0;
+    }
+    if (creatureType == 21 && creatureOrdinal == 0 && m11_dm1_pc34_floor_layout_active(state)) {
+        const struct CreatureAIState_Compat *active = m11_dm1_pc34_oitu_active(
+            state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
+        if (active) {
+            creatureDir = active->groupDirection & 3;
+            useAttackPose = (active->aspect[0] & 0x80u) != 0;
+        }
+    } else if (state->attackCueTimer > 0 &&
+               state->attackCueCreatureType == creatureType) {
+        useAttackPose = 1;
     }
     {
         int depthIndex = placement->source_depth_index;

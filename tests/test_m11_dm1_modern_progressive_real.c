@@ -2261,8 +2261,8 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     const unsigned count=2+west;
     /* East and west at pickup, west strike, west strike after turn. */
     static const unsigned samples[][5]={
-        /* side, behind centre, behind D0, G900 behind actors, G900 behind wall */
-        {1717,823,69,0,0},{1705,799,105,406,79},{1483,1021,105,480,5},{1501,1051,0,479,6}
+        /* side, behind centre, behind D0, D3L2 behind actors, D3L2 behind wall */
+        {1717,823,69,0,0},{1705,799,105,393,101},{1483,1021,105,466,28},{1501,1051,0,479,6}
     };
     const unsigned *expected=samples[west+strike+turn];
     uint64_t creatures=0,items=0;
@@ -2307,11 +2307,11 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
         int far=j+2<count,center=j+1==count;
         int profile=turn && !far && !center;
         if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
-           r.graphicsId!=(far?900:profile?654:center && strike?656:653) ||
+           r.graphicsId!=(far?(turn?900:902):profile?654:center && strike?656:653) ||
            r.creatureType!=21 || r.mirrored!=profile ||
            r.groupThing!=(far?0x1087:center?(west?0x10ae:0x10ad):(west?0x10af:0x10ac)) ||
-           r.destinationX!=(far?88:center?56:west?21:90) || r.destinationY!=(far?87:profile?71:75) ||
-           w!=(far?49u:112u) || h!=(far?35u:profile?81u:77u))return 0;
+           r.destinationX!=(far?88:center?56:west?21:90) || r.destinationY!=(far?(turn?87:88):profile?71:75) ||
+           w!=(far?49u:112u) || h!=(far?(turn?35u:34u):profile?81u:77u))return 0;
         for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
             if(!pixels[(y*w+x)*4+3])continue;
             unsigned i=(r.destinationY-33+y)*224+r.destinationX+x;
@@ -2342,7 +2342,7 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
         red+=rgba[((fy+132+y)*1280+fx+x)*4];
     if(red<12*64 || red>50*64)return 0;
     /* A stale centre pixel or dead group must reject the
-     * formation. This includes the hidden G900 in the west view. */
+     * formation. This includes the hidden D3L2 Oitu in the west view. */
     frame[stale]=31;
     ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
     frame[stale]=16;
@@ -2358,31 +2358,115 @@ static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int
     return 1;
 }
 
+/* Recruit Tiggy through the mirror and use a controlled F0003 entry. */
+static int oitu_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int x,int y,int direction)
+{
+    uint8_t palette6[256][3];
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    if(!M11_GameView_StartDm1(s,archive))return 0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
+       memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=11;
+    s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=direction;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
+       s->world.partyMapIndex!=11 || s->world.newPartyMapIndex!=-1 ||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+            &s->world.dungeon->maps[11],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+/* On tick 2 the ACTIVE directions differ from the stored GROUP
+ * direction at D2R, D2L and D3L. Check the actual projected writes. */
+static int oitu_distance_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t original[320*200],pixels[74*53*4],writer[224*136],wall[224*136];
+    static const struct {
+        unsigned thing,graphic,x,y,w,h,visible,nearer,hidden;
+    } draws[]={
+        {0x10af,899,61,72,74,51,615,533,0},
+        {0x10ac,898,126,74,49,34,0,198,307},
+        {0x1087,903,88,72,74,51,632,488,0}
+    };
+    for(int west=0;west<2;west++){
+        if(!oitu_approach(s,archive,frame,west?26:23,13,west?3:1) ||
+           M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED || s->world.gameTick!=2)
+            return 0;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,frame,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+        if(M11_GameView_GetDm1CreatureDrawCount()!=2u+west ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writer,sizeof(writer)) ||
+           !M11_GameView_CopyDm1ModernWallCreatureOrder(s,wall,sizeof(wall)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        for(unsigned j=0;j<=(unsigned)west;j++){
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned k=j+west,w,h,visible=0,nearer=0,hidden=0;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+               r.groupThing!=draws[k].thing || (unsigned)r.graphicsId!=draws[k].graphic ||
+               (unsigned)r.destinationX!=draws[k].x || (unsigned)r.destinationY!=draws[k].y ||
+               w!=draws[k].w || h!=draws[k].h)return 0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                if(!pixels[(y*w+x)*4+3])continue;
+                unsigned i=(r.destinationY-33+y)*224+r.destinationX+x;
+                if(writer[i]==j+1)visible++;
+                else if(writer[i]>j+1)nearer++;
+                else if(wall[i]>j)hidden++;
+                else return 0;
+            }
+            if(visible!=draws[k].visible || nearer!=draws[k].nearer || hidden!=draws[k].hidden)return 0;
+            printf("PC34 G%d distant Oitu visible=%u nearer=%u wall=%u\n",r.graphicsId,visible,nearer,hidden);
+        }
+        /* Controlled changes to the first distant actor only. An
+         * invalid owner must use the GROUP profile. With the verified
+         * owner restored, the attack bit selects the D2/D3 derivative. */
+        int ai=0,group=west?0xac:0xaf;
+        while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=group)ai++;
+        if(ai==s->world.creatureAICount || s->world.pc34ActiveGroupSourceSlotValid[ai]!=1 ||
+           s->world.things->groups[group].direction!=2 ||
+           (s->world.pc34ActiveGroupDirections[ai]&3)!=(west?1:3))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
+        M11_GameView_Draw(s,frame,320,200);
+        int ok=M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) &&
+               r.graphicsId==(west?900:901);
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+        s->world.creatureAI[ai].aspect[0]^=0x80;
+        M11_GameView_Draw(s,frame,320,200);
+        ok=ok && M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) &&
+           r.graphicsId==(west?904:905);
+        s->world.creatureAI[ai].aspect[0]^=0x80;
+        M11_GameView_Draw(s,frame,320,200);
+        if(!ok || s->world.gameTick!=2)return 0;
+    }
+    return 1;
+}
+
 /* Controlled F0003 entry into map 11. Recruit Tiggy through the mirror
  * and use a native pickup from the party square in each direction. */
 static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
 {
     static uint8_t before[224*136],under[224*136],indices[224*136],projected[16*18*4];
-    uint8_t palette6[256][3];
     for(int west=0;west<2;west++){
         int left=M11_DM1_MOUSE_MASK_LEFT;
         unsigned short thing=west?0xe035:0xa034;
         int graphic=west?566:567;
-        M11_GameView_Shutdown(s);
-        M11_GameView_Init(s);
-        if(!M11_GameView_StartDm1(s,archive))return 0;
-        s->presentationMode=M12_PRESENTATION_V22_MODERN;
-        s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
-        if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
-           !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
-           memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
-        s->world.party.mapIndex=s->world.newPartyMapIndex=11;
-        s->world.party.mapX=west?27:21;s->world.party.mapY=12;s->world.party.direction=west?3:1;
-        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
-           s->world.partyMapIndex!=11 || s->world.newPartyMapIndex!=-1 ||
-           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
-                &s->world.dungeon->maps[11],palette6) ||
-           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+        if(!oitu_approach(s,archive,frame,west?27:21,12,west?3:1))return 0;
         M11_GameView_Draw(s,frame,320,200);
         uint64_t creatures=0,items=0;
         unsigned slot=west?0:2,w,h;
@@ -2419,7 +2503,7 @@ static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *f
                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
         }
     }
-    return 1;
+    return oitu_distance_check(s,archive,frame,rgba);
 }
 
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.

@@ -1150,7 +1150,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         if(pairFirst){
             /* The side face can reach the same columns as F0108. Check
-             * the actual opaque samples, including the hidden G900. */
+             * the actual opaque samples, including the hidden D3L2 Oitu. */
             for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
                 if(!arena[used+(y*width+x)*4u+3u])continue;
                 unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
@@ -1210,9 +1210,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             int lane=hidden?-2:ordinal+1==pairFirst?-floorSide:0;
             /* G2033 maps D3L2 to raw row 3, D1C/L/R to 6/7/8. */
             int row=hidden?3:lane<0?7:lane>0?8:6;
-            int x,y,mirror=0,facing=things->groups[index].direction;
-            int strike=!hidden && m11_dm1_pc34_oitu_attacking(view,draw.groupThing,
-                draw.sourceMapIndex,draw.sourceMapX,draw.sourceMapY,facing);
+            const struct CreatureAIState_Compat *active=m11_dm1_pc34_oitu_active(
+                view,draw.groupThing,draw.sourceMapIndex,draw.sourceMapX,draw.sourceMapY);
+            if(!active)goto fail;
+            int x,y,mirror=0,facing=active->groupDirection&3;
+            int strike=(active->aspect[0]&0x80u)!=0;
             if(draw.creatureType!=21 || draw.creatureOrdinal || things->groups[index].count ||
                draw.assetWidth!=(int)width || draw.assetHeight!=(int)height ||
                forward!=(hidden?3:1) || draw.depthIndex!=forward-1 ||
@@ -1224,7 +1226,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)
                 goto fail;
             if(hidden){
-                if(visible || mirror || draw.graphicsId!=900 || width!=49 || height!=35)goto fail;
+                /* The third Oitu turns from rear G902 to profile G900
+                 * without ever owning a pixel in the west approach. */
+                if(visible || mirror || width!=49 ||
+                   !((draw.graphicsId==902 && height==34) ||
+                     (draw.graphicsId==900 && height==35)))goto fail;
                 continue;
             }
             /* On the west approach the D1L Oitu turns in place. */
@@ -2248,7 +2254,7 @@ static int progressive_compose(const M11_GameViewState *view,
     memset(itemBound,0,sizeof(itemBound));
     unsigned itemMeshes=0;
     /* Preserve the verified D3 F0108 strip in both the profile
-     * and the pair view. Fully covered G901/G900 stay out of the scene. */
+     * and the pair view. Keep fully covered Oitus out of the scene. */
     int normalItems=progressive_source_scope(view,dungeon,map,tiles,NULL);
     int stripSide=!normalItems && floorSensor.oituProfiles && floorSensor.forward==3 &&
         ((creatures==1 && M11_GameView_GetDm1CreatureDrawCount()==2 &&
@@ -2334,7 +2340,7 @@ static int progressive_compose(const M11_GameViewState *view,
         int behindWall=!normalItems && primitive->sourceItemMesh &&
             primitive->sourceItemType==THING_TYPE_ARMOUR &&
             (primitive->sourceItemSubtype==56 || stripSide);
-        /* A hidden G900 counts in F0104 order but has no primitive. */
+        /* A hidden Oitu counts in F0104 order but has no primitive. */
         unsigned ordinal=p+(floorSensor.oituPairFirst?floorSensor.oituPairFirst-1:0);
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             int admitted=owner[i]!=0u ||

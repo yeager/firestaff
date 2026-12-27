@@ -4,30 +4,36 @@
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 
-/* ReDMCSB DUNVIEW.C F0115:5222,5242,5299,5321-5344 reads the
- * individual ACTIVE_GROUP aspect. A centred single Oitu has member
- * zero, so a second Oitu in the same view cannot inherit its strike.
- * Require the live owner and the same direction as the source plan. */
-static inline int m11_dm1_pc34_oitu_attacking(const M11_GameViewState *state,
-    unsigned short groupThing, int mapIndex, int mapX, int mapY, int direction)
+/* ReDMCSB DUNGEON.C F0147:1303-1310 uses ACTIVE_GROUP directions
+ * on the party map. DUNVIEW.C F0115:5222,5242-5244,5299,5321-5344
+ * selects the individual direction and aspect. A centred single Oitu
+ * has member zero. Require a unique live owner and the matching packed
+ * direction, including on the tick a turn precedes the GROUP mirror. */
+static inline const struct CreatureAIState_Compat *m11_dm1_pc34_oitu_active(
+    const M11_GameViewState *state, unsigned short groupThing,
+    int mapIndex, int mapX, int mapY)
 {
     const struct DungeonThings_Compat *things=state->world.things;
-    int group=THING_GET_INDEX(groupThing),attack=-1;
+    const struct CreatureAIState_Compat *owner=NULL;
+    int group=THING_GET_INDEX(groupThing);
     if(THING_GET_TYPE(groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
        group>=things->groupCount || things->groups[group].creatureType!=21 ||
        things->groups[group].count || !things->groups[group].health[0] ||
        mapIndex!=state->world.partyMapIndex || mapIndex!=state->world.party.mapIndex ||
        state->world.creatureAICount<1 ||
-       state->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
+       state->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return NULL;
     for(int i=0;i<state->world.creatureAICount;i++){
         const struct CreatureAIState_Compat *active=&state->world.creatureAI[i];
         if(active->reserved0!=group)continue;
-        if(attack>=0 || active->creatureType!=21 || active->groupMapIndex!=mapIndex ||
+        if(owner || active->creatureType!=21 || active->groupMapIndex!=mapIndex ||
            active->groupMapX!=mapX || active->groupMapY!=mapY ||
-           active->groupCells!=0xff || (active->groupDirection&3)!=direction)return 0;
-        attack=(active->aspect[0]&0x80u)!=0;
+           active->groupCells!=0xff || i>=state->world.pc34ActiveGroupSourceCount ||
+           state->world.pc34ActiveGroupSourceSlotValid[i]!=1 ||
+           (active->groupDirection&3)!=(state->world.pc34ActiveGroupDirections[i]&3))
+            return NULL;
+        owner=active;
     }
-    return attack==1;
+    return owner;
 }
 
 #endif

@@ -34,10 +34,10 @@ lacks a model or overlaps other items in a creature view.
 Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
-Check distant Oitu attacks and other creature types against the
-member-specific F0115 attack bit. The verified [G656 strike](docs/dm1/tripo-item-import.md#the-g656-strike)
-covers single centred Oitus in the nearest PC34 lanes. Check the
-D3L2 Oitu’s active direction against its group direction during turns.
+Check the [Oitu reflection](docs/dm1/tripo-item-import.md#distant-oitu-turns)
+against F0115 lines 5242 and 5529. Compare the direction difference
+and front, special D2 and attack flags. Check other creature types
+against the member-specific F0115 direction and attack bit.
 
 Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover

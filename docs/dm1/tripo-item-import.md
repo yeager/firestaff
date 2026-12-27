@@ -124,7 +124,7 @@ line 1648 selects coordinate set 1. F0115 at lines 5616–5627 uses
 C3200 rows 7 and 8 for the side lanes and row 6 for the centre.
 F0128 at lines 8525–8542 draws the side before the centre and the
 D0 walls last. The renderer verifies every opaque source sample
-against these draws and the F0104 wall order. G900 in D3L2 uses
+against these draws and the F0104 wall order. The D3L2 Oitu uses
 G2033 row 3. It remains hidden and casts no shadow.
 
 | PC34 side draw | Visible | Behind centre | Behind wall |
@@ -163,8 +163,37 @@ the entire 224×136 indexed viewport in Original and Modern at both
 ticks. Clearing the attack bit after capture rejects the stale Modern
 mesh. Drawing again with only the type-wide cue set leaves both Oitus
 out of the attack pose. These controls temporarily change presentation
-inputs and restore them before continuing the native route. Distant
-draws and other creature types retain their existing selectors.
+inputs and restore them before continuing the native route.
+
+### Distant Oitu turns
+
+ReDMCSB DUNGEON.C F0147 at lines 1303–1310 reads active directions
+on the party map. DUNVIEW.C F0115 at lines 5222 and 5242–5244 reads
+the selected member. For a single centred Oitu the host checks the
+source slot and packed direction against the active owner at that
+square. The stored GROUP direction can lag behind a turn.
+
+At tick 2 of the controlled map 11 approaches the stored direction
+is south for all three distant Oitus below. The live directions
+select different images. Original and Modern produce matching
+indexed viewports. These views retain the indexed creatures.
+
+| Party | Lane | Active direction | Image | Visible | Behind actors | Behind wall |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| (23,13) east | D2R | West | G899 front | 615 | 533 | 0 |
+| (26,13) west | D3L | East | G898 front | 0 | 198 | 307 |
+| (26,13) west | D2L | West | G903 rear | 632 | 488 | 0 |
+
+Invalidating a source slot in the test restores the stored profile.
+Controlled attack-bit changes then select G905 and G904. The west
+pickup route also selects the correct hidden D3L2 rear G902 through
+tick 7 and side G900 on ticks 8 and 9. Its final displayed pixels
+remain unchanged.
+
+Horizontal reflection needs a separate check. F0115 line 5242 takes
+party direction minus member direction. Line 5529 tests side delta 1
+and the attack, front and special D2 flip flags. The host currently
+takes the opposite direction difference for the side flip.
 
 ## Long-neck flasks
 
