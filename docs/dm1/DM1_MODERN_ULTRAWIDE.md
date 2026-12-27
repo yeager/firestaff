@@ -9,6 +9,28 @@ groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
 pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
 
+## Buckler in the side views
+
+The PC34 Buckler on map 1 is Thing 0x186B in the northwest quarter of
+(5,18). ReDMCSB `DUNGEON.C` G0237 line 178 maps armour subtype 28 to
+icon 105 and aspect 54. `DUNVIEW.C` G0209 line 1478 selects G553
+without the right-side reflection flag. The other shields that share
+G553 remain outside this exception.
+
+The side pass uses the existing floor model at (5.25,18.25). Its size
+comes from the 57 × 23 graphic at one square, with the same correction
+for the rim and grip as the central model. There is no PC34 sprite
+outside the native viewport. The side view estimates its projection
+from the actual quarter square and requires a matching wall grid.
+
+At controlled map 1 positions (1,21,E) and (3,20,E), the Buckler
+appears on the left. At (6,20,W) it appears on the right. A right
+turn from there transfers the same item to the original PC34 D2L draw
+at (−2,101). A left turn restores the side view. The test checks the
+source icon, dimensions, direction, floor contact and absence of
+central changes. In a separate 3840 × 1080 SDL readback at (6,20,W),
+both margins rendered and the 1728 × 1080 center stayed byte-identical.
+
 ## Hidden wall fittings
 
 ReDMCSB `DUNGEON.C` F0172 lines 2568–2621 select a wall ornament by

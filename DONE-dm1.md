@@ -87,6 +87,13 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 Buckler
+
+The [map 1 Buckler](docs/dm1/DM1_MODERN_ULTRAWIDE.md#buckler-in-the-side-views)
+uses its verified floor mesh on either side. Original-media CPU and
+OpenGL checks cover three views and the turn into a clipped D2L draw.
+A mismatched armour record or another shield with G553 prevents admission.
+
 ## Modern 32:9 hidden wall fittings
 
 The side views now remain visible behind a single

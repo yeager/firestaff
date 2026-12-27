@@ -136,6 +136,11 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }else if(!dm1_modern_lateral_item(scene,p,width,height) ||
                      dm1_item_sprite_index(p->sourceItemType,p->sourceItemSubtype)!=(unsigned)lateralExpected)
                 exit(1);
+            if(lateralExpected==553 &&
+               (p->sourceItemType!=THING_TYPE_ARMOUR || p->sourceItemSubtype!=28 ||
+                p->sourceItemMirror || p->x!=5.25f || p->z!=18.25f ||
+                !(p->width>0.348f && p->width<0.349f && p->height>0.032f && p->height<0.033f) ||
+                p->y!=-0.5f+0.5f*p->height || p->sourceItemFacing!=(sideLeft?3:1)))exit(1);
             if(!base || !dm1_modern_gl_adapter_lateral(user,&empty,camera,revision,width,height,
                                                 base,exposure))exit(1);
             for(int y=0;y<height;y++)for(int x=0;x<width;x++){
@@ -143,7 +148,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int delta=memcmp(rgba+4*at,base+4*at,3)!=0;
                 int hit=ids[(y/scale)*w+x/scale]==(creature?6u:13u);
                 if((hit || delta) && (x>=196*scale && x<516*scale))exit(1);
-                if(creature && (hit || delta) && (x<196*scale)!=sideLeft)exit(1);
+                if((creature || lateralExpected==553) && (hit || delta) &&
+                   (x<196*scale)!=sideLeft)exit(1);
                 object+=hit;
                 changed+=hit&&delta;
                 differences+=delta;
@@ -5322,7 +5328,9 @@ int main(void)
          * their cell placement may leak into the central HUD. */
         static const int poses[][7]={
             {1,3,29,3,498,47,27},{2,11,20,1,504,32,11},
-            {2,26,18,2,525,29,15},{10,23,16,3,504,32,11}
+            {2,26,18,2,525,29,15},{1,1,21,1,553,57,23},
+            {1,3,20,1,553,57,23},{1,6,20,3,553,57,23},
+            {10,23,16,3,504,32,11}
         };
         for(unsigned n=0;n<sizeof(poses)/sizeof(poses[0]);n++){
             const int *pose=poses[n];
@@ -5341,6 +5349,7 @@ int main(void)
             if(!M11_Dm1ModernProgressiveCompose(&view,indexed,center,sizeof(center)))goto done;
             M11_Render_SetDm1ModernCanvasFit(1);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(pose[4]==553)sideLeft=pose[3]==1;
             lateralExpected=pose[4];
 #endif
             if(!M11_Dm1ModernProgressiveCompose(&view,indexed,rgba,sizeof(rgba)) ||
@@ -5357,7 +5366,47 @@ int main(void)
             int stale=M11_Dm1ModernLateralSourceVisible(&view,&camera);
             view.world.party.direction=pose[3];
             if(!blocked || stale)goto done;
-            if(n==3){
+            if(pose[4]==553){
+                struct DungeonThings_Compat *t=view.world.things;
+                unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    view.world.dungeon,t,1,5,18);
+                int idx=THING_GET_INDEX(thing);
+                if(thing!=0x186b || !t->armours || idx>=t->armourCount ||
+                   !t->rawThingData[THING_TYPE_ARMOUR] || idx>=t->thingCounts[THING_TYPE_ARMOUR] ||
+                   t->armours[idx].type!=28 || dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=105 ||
+                   dm1_item_aspect_index(THING_TYPE_ARMOUR,28)!=54 ||
+                   dm1_object_aspect_graphic_info(54))goto done;
+                /* The Hide Shield uses the same G553. Neither a stale
+                 * record nor the other authentic subtype is a Buckler. */
+                unsigned char *raw=t->rawThingData[THING_TYPE_ARMOUR]+idx*s_thingDataByteCount[THING_TYPE_ARMOUR];
+                unsigned char saved=raw[2];
+                raw[2]^=1;
+                int accepted=M11_Dm1ModernLateralSourceVisible(&view,&camera);
+                t->armours[idx].type=29;
+                accepted|=M11_Dm1ModernLateralSourceVisible(&view,&camera);
+                t->armours[idx].type=28;
+                raw[2]=saved;
+                if(accepted || !M11_Dm1ModernLateralSourceVisible(&view,&camera))goto done;
+                if(pose[3]==3){
+                    /* Turn right into D2L, then back. The clipped native
+                     * image takes ownership at the central left edge. */
+                    torch_walk(&view,"6");
+                    M11_GameView_Draw(&view,indexed,320,200);
+                    M11_Dm1FloorItemHostPresentationReceipt r;
+                    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+                    camera.yawRadians=-1.570796327f;
+                    if(view.world.party.direction!=0 || !r.valid || r.sourceThing!=thing ||
+                       r.graphicsId!=553 || r.sourceMirrored || r.destinationX!=-2 ||
+                       r.destinationY!=101 || M11_GameView_GetDm1FloorItemDrawCount()!=1 ||
+                       M11_Dm1ModernLateralSourceVisible(&view,&camera))goto done;
+                    torch_walk(&view,"4");
+                    M11_GameView_Draw(&view,indexed,320,200);
+                    camera.yawRadians=2*1.570796327f;
+                    if(view.world.party.direction!=3 || M11_GameView_GetDm1FloorItemDrawCount() ||
+                       !M11_Dm1ModernLateralSourceVisible(&view,&camera))goto done;
+                }
+            }
+            if(pose[0]==10){
                 /* Change just the live side Thing. An unsupported subtype
                  * rejects the pose. A supported change invalidates the cache. */
                 unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
@@ -5376,7 +5425,7 @@ int main(void)
                 view.world.things->junks[index].type=35;
                 if(unsupported || !refreshed || memcmp(center,rgba,sizeof(rgba)))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-                if(lateralTest && lateralVerified!=5)goto done;
+                if(lateralTest && lateralVerified!=(int)n+2)goto done;
 #endif
             }
         }

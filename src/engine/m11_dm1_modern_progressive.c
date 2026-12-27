@@ -104,6 +104,7 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
     static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
+        {553,57,23,THING_TYPE_ARMOUR,28},  /* Buckler */
         {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
         {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
         {571,32,15,THING_TYPE_JUNK,45},    /* Rope */
@@ -132,6 +133,10 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
         p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
         p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
         p->width=assets[i].width/focal;p->height=assets[i].height/focal;
+        /* G0237:178 and G0209:1478 select the unmirrored G553.
+         * Fit its raised grip and receding rim as in the floor pass. */
+        if(type==THING_TYPE_ARMOUR&&subtype==28u)
+            dm1_modern_shield_size(dm1_modern_shield_icon(subtype),&p->width,&p->height);
         if(type==THING_TYPE_JUNK&&subtype==0u)
             p->height=p->width*(2.9327929f/15.388f);
         if(type==THING_TYPE_JUNK&&subtype==45u)
@@ -304,7 +309,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    return (fitting.thing==THING_NONE && !sensorCount && !mesh->sourceCreatureMesh) || !wallMismatch;
+    return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
+        !mesh->sourceCreatureMesh && mesh->sourceItemType!=THING_TYPE_ARMOUR);
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
