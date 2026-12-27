@@ -5643,6 +5643,15 @@ int main(int argc, char **argv)
             }
             printf("CSB Modern floor item %d: changed=%zu\n", subtype, changed);
         }
+        {
+            size_t changed=0;
+            item_record[2]=46; /* ReDMCSB C174 Corbamite / Corbum. */
+            if (!csb_v22_gl_viewport_draw(&viewport,profile,runtime,initial_palette,
+                    view_projection,second,pixels,WIDTH*4,&viewport_quads)) goto cleanup;
+            for (i=0;i<pixels;i+=4u) changed+=memcmp(saved+i,second+i,3u)!=0;
+            if (changed<10u) goto cleanup;
+            printf("CSB Modern Corbum: changed=%zu\n",changed);
+        }
         group_record[0] = old_next[0]; group_record[1] = old_next[1];
         dungeon.thing_data_bases[10] = old_base;
         dungeon.thing_type_counts[10] = old_count;

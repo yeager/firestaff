@@ -25,6 +25,7 @@
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_shared_gem.h"
+#include "csb_v22_corbum.h"
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
 #include "csb_v22_shared_scroll.h"
@@ -173,11 +174,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t chest_texture_id;
     uint8_t chest_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t chest_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *gem_templates[3];
-    int gem_vertex_count[3], gem_texture_valid[3];
-    uint64_t gem_texture_id[3];
-    uint8_t gem_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t gem_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *gem_templates[4];
+    int gem_vertex_count[4], gem_texture_valid[4];
+    uint64_t gem_texture_id[4];
+    uint8_t gem_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t gem_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
     float *food_templates[8];
     int food_vertex_count[8], food_texture_valid[8];
     uint64_t food_texture_id[8];
@@ -368,7 +369,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->rockpile_detail);
     free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
-    for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
+    for (slot = 0; slot < 4; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
     free(state->round_potion_template);
@@ -1342,21 +1343,25 @@ static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    int gem = subtype - 26;
-    if (gem < 0 || gem >= 3) return 0;
+    int gem = subtype == 46 ? 3 : subtype >= 26 && subtype <= 28 ? subtype - 26 : -1;
+    if (gem < 0 || gem >= 4) return 0;
     if (!state->gem_templates[gem]) {
         state->gem_templates[gem] = malloc(capacity * sizeof(float));
         if (!state->gem_templates[gem] ||
-            !csb_v22_shared_gem_build(subtype, state->gem_templates[gem],
-                capacity, &state->gem_vertex_count[gem])) {
+            !(gem == 3 ? csb_v22_corbum_build(state->gem_templates[gem],
+                capacity, &state->gem_vertex_count[gem]) :
+              csb_v22_shared_gem_build(subtype, state->gem_templates[gem],
+                capacity, &state->gem_vertex_count[gem]))) {
             free(state->gem_templates[gem]);
             state->gem_templates[gem] = NULL;
             return 0;
         }
     }
     if (!state->gem_texture_valid[gem]) {
-        if (!csb_v22_shared_gem_textures(subtype, palette, state->gem_color[gem],
-                state->gem_detail[gem], sizeof(state->gem_color[gem])) ||
+        if (!(gem == 3 ? csb_v22_corbum_textures(palette, state->gem_color[gem],
+                state->gem_detail[gem], sizeof(state->gem_color[gem])) :
+              csb_v22_shared_gem_textures(subtype, palette, state->gem_color[gem],
+                state->gem_detail[gem], sizeof(state->gem_color[gem]))) ||
             ++state->next_texture_id == 0) return 0;
         state->gem_texture_id[gem] = state->next_texture_id;
         state->gem_texture_valid[gem] = 1;
@@ -1373,7 +1378,7 @@ static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
     draw->texture_id = state->gem_texture_id[gem];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic = 0.05f;
+    draw->metallic = gem == 3 ? 0.55f : 0.05f;
     return 1;
 }
 
@@ -2639,10 +2644,11 @@ static int prepare_scene_actors(
                     continue;
                 }
             }
-            if (group->type == 10 && group->object_subtype >= 26 &&
+            if (group->type == 10 && ((group->object_subtype >= 26 &&
                 group->object_subtype <= 28 &&
                 native_graphic == (group->object_subtype == 26 ? 502 :
-                                   group->object_subtype == 27 ? 559 : 560)) {
+                                   group->object_subtype == 27 ? 559 : 560)) ||
+                (group->object_subtype == 46 && native_graphic == 572))) {
                 if (!prepare_gem_actor(state, group->object_subtype, 0,
                         actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
@@ -2974,10 +2980,11 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 10 && object.subtype_index >= 26 &&
+                if (object.thing_type == 10 && ((object.subtype_index >= 26 &&
                     object.subtype_index <= 28 &&
                     native_graphic == (object.subtype_index == 26 ? 502 :
-                        object.subtype_index == 27 ? 559 : 560)) {
+                        object.subtype_index == 27 ? 559 : 560)) ||
+                    (object.subtype_index == 46 && native_graphic == 572))) {
                     if (!prepare_gem_actor(state, object.subtype_index, 1,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;

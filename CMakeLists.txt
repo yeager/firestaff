@@ -9908,6 +9908,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_leather_jerkin.c
             src/csb_gpu/csb_v22_gl_woven_robe.c
             src/csb_gpu/csb_v22_gl_gem.c
+            src/csb_gpu/csb_v22_corbum.c
             src/csb_gpu/csb_v22_gl_food.c
             src/csb_gpu/csb_v22_gl_scroll.c
             src/csb_gpu/csb_v22_gl_waterskin.c
@@ -9942,6 +9943,21 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(bench_csb_v22_wide_viewport_gl_original PRIVATE
             firestaff_csb_v22_gpu)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_corbum tests/test_csb_v22_corbum.c)
+            target_link_libraries(test_csb_v22_corbum PRIVATE firestaff_csb_v22_gpu)
+            add_test(NAME csb_v22_corbum COMMAND test_csb_v22_corbum)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_corbum_data_dir CDATA)
+                else()
+                    set(_corbum_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_corbum_original_${_edition}
+                    COMMAND test_csb_v22_corbum
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_corbum_data_dir}/GRAPHICS.DAT")
+                set_tests_properties(csb_v22_corbum_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77)
+            endforeach()
             add_executable(test_csb_v22_gl_upscale_original
                 tests/test_csb_v22_gl_upscale_original.c)
             target_link_libraries(test_csb_v22_gl_upscale_original PRIVATE

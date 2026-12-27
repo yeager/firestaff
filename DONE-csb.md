@@ -13429,3 +13429,17 @@ Tests reject inscription, alcove and fountain variants.
 Special wall overlays, closed fake walls and physical face-edge clipping
 remain open. The selected original prison maps contain no natural positive
 wall-ornament pose for this controlled test. The live presenter is unchanged.
+
+## CSB Modern Corbum
+
+The CSB-specific Corbamite/Corbum junk subtype 46 now uses a beveled,
+faceted solid in the Modern object path. ReDMCSB DUNGEON.C G0237 and
+DUNVIEW.C G0209 select F31 G572. The original 16x7 image contains a yellow
+face and bright highlights. The solid uses the active yellow palette
+register and a metallic PBR material. Its depth and bevels are interpretations
+of the source silhouette.
+
+Local geometry and material checks, F31E/J source decode checks and the
+Modern GL viewport probe passed. The probe substitutes the object into a
+controlled original scene and checks visible pixel changes. A natural Corbum
+encounter and a generated Tripo replacement remain unverified.
