@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern caches contact occlusion for large scaled outputs.
 - CSB Modern adds a sculpted Dagger with source-aligned flight.
 - CSB resolves up to two kinetic projectiles per relocation square.
 - CSB Modern adds a sculpted Claw Bow.

@@ -12,6 +12,11 @@ int main(void)
     assert(!csb_v22_render_extent_valid(8192, 4096));
     assert(!csb_v22_render_extent_valid(0, 2160));
     assert(!csb_v22_render_extent_valid(INT_MAX, INT_MAX));
+    assert(!csb_v22_contact_cache_needed(3840, 2160, 2688, 1512));
+    assert(csb_v22_contact_cache_needed(7680, 2160, 5376, 1512));
+    assert(!csb_v22_contact_cache_needed(7680, 2160, 7680, 2160));
+    assert(!csb_v22_contact_cache_needed(7680, 2160, 0, 1512));
+    assert(!csb_v22_contact_cache_needed(7680, 2160, 7681, 1512));
     for (int percent = 50; percent <= 100; ++percent) {
         const int dimensions[] = {1080, 1440, 2160, 3840, 5120, 7680};
         for (unsigned i = 0; i < sizeof(dimensions) / sizeof(dimensions[0]); ++i)

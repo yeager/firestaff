@@ -9,6 +9,18 @@ static inline int csb_v22_render_extent_valid(int width, int height)
            (unsigned long long)width * (unsigned long long)height <= 16777216ULL;
 }
 
+/* The extra depth-aware contact pass pays off on the measured ultrawide
+ * output. Keep the direct shader at smaller extents and at native scale. */
+static inline int csb_v22_contact_cache_needed(int width, int height,
+                                              int scene_width, int scene_height)
+{
+    return csb_v22_render_extent_valid(width, height) &&
+           scene_width > 0 && scene_height > 0 &&
+           scene_width <= width && scene_height <= height &&
+           (scene_width < width || scene_height < height) &&
+           (unsigned long long)width * (unsigned long long)height >= 12000000ULL;
+}
+
 /* UI scales are whole percentages. Avoid rounding an exact integer upward
  * because a percentage such as 0.60 is not exactly representable in float.
  * Preserve fractional scales used by other renderer callers. */

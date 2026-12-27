@@ -14713,3 +14713,21 @@ F31E map-1 (18,1,S) matched all 30,464 Tsugaru indices for the D3C
 front stair. Map-0 (13,7,E) likewise matched the closed D2L fakewall.
 Both digests passed the original-media route test. These are controlled
 camera poses and do not verify fakewall traversal or group overlays.
+
+## CSB Modern ultrawide contact occlusion
+
+For scaled outputs of at least 12 million pixels, the contact kernel is
+evaluated at scene resolution. The display pass filters the result and
+recomputes the kernel when stored depth disagrees across an edge. Smaller
+outputs and native scale retain the direct kernel. The threshold reflects
+the local benchmark and is subject to hardware retuning.
+
+F31E/J Modern GL tests passed with default and software GL, including
+contact toggle and restoration at reduced scale. At 7680×2160 and 70
+percent scale, a controlled original-media A/B capture had mean absolute
+RGB channel error 0.159 and maximum 2 against the direct kernel.
+Three five-frame shared-output runs had median ranges 93.82–95.64 ms
+before and 89.46–92.19 ms after. Readback ranges were 109.60–111.56 ms
+and 107.20–108.00 ms. At 3840×2160 the direct path was faster in the
+comparison, so it remains selected. These offscreen measurements do not
+establish sustained frame rate or perceptual quality in motion.

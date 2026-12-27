@@ -132,7 +132,7 @@ typedef struct CSB_V22_GLState {
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
-    GLuint scene_program, temporal_program, bloom_program, bloom_resolve_program, display_program;
+    GLuint scene_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program;
     int shared_output;
     GLuint vao, vbo, wall_ubo, index_buffer;
     float *indexed_vertices;
@@ -145,7 +145,7 @@ typedef struct CSB_V22_GLState {
     GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color, bloom_fbo, bloom_color;
-    GLuint bloom_resolve_fbo, bloom_resolve_color;
+    GLuint bloom_resolve_fbo, bloom_resolve_color, contact_fbo, contact_color;
     uint8_t *readback;
     float environment_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
     float irradiance_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
@@ -637,16 +637,28 @@ static const char bloom_resolve_fragment_source[] =
     "glow+=textureLod(bloom_scene,uv+vec2(0.0,px.y),1.0).rgb*0.0625;"
     "glow+=textureLod(bloom_scene,uv-vec2(0.0,px.y),1.0).rgb*0.0625;"
     "result=vec4(glow,1.0);}";
+/* Cache the neighborhood at scene resolution when upscaling. Store depth
+ * alongside it so the display pass can recompute across depth boundaries. */
+static const char contact_fragment_source[] =
+    "#version 330 core\n"
+    "in vec2 uv;out vec2 result;uniform sampler2D scene_depth;"
+    "uniform vec2 derivative_scale;"
+#include "csb_v22_contact_glsl.inc"
+    "void main(){float center=texture(scene_depth,uv).r;"
+    "float scale=max(dot(abs(vec2(dFdx(center),dFdy(center))),derivative_scale),0.00005);"
+    "result=vec2(contact_occlusion(scene_depth,uv,center,scale),center);}";
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
-    "uniform sampler2D motion_map,scene_depth,bloom_scene;"
+    "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene;"
+    "uniform float use_contact_map;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
     "uniform float dof_strength,dof_focus_depth;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv,display_extent;\n"
 #include "csb_v22_dof_glsl.inc"
 #include "csb_v22_post_glsl.inc"
+#include "csb_v22_contact_glsl.inc"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
     "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
@@ -695,18 +707,12 @@ static const char display_fragment_source[] =
     "if(contact_occlusion_strength>0.0){"
     "float center=texture(scene_depth,sample_uv).r;"
     "float scale=max(fwidth(center),0.00005);"
-    "if(center<0.9999){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
-    "float occlusion=0.0;"
-    "for(int k=0;k<8;k++){"
-    "vec2 direction=k%4==0?vec2(1.0,0.0):"
-    "k%4==1?vec2(-1.0,0.0):"
-    "k%4==2?vec2(0.0,1.0):vec2(0.0,-1.0);"
-    "vec2 p=sample_uv+direction*px*(k<4?1.0:2.0);"
-    "float delta=center-texture(scene_depth,p).r;"
-    "occlusion+=smoothstep(0.4,3.0,delta/scale)*"
-    "(1.0-smoothstep(0.008,0.04,delta));}"
-    "radiance*=1.0-contact_occlusion_strength*"
-    "min(occlusion/8.0,1.0)*0.35;}}\n"
+    "if(center<0.9999){float occlusion;"
+    "if(use_contact_map>0.5){vec2 cached=texture(contact_scene,sample_uv).rg;"
+    "if(abs(cached.y-center)<=min(0.0005,max(0.00005,scale*2.0)))occlusion=cached.x;"
+    "else occlusion=contact_occlusion(scene_depth,sample_uv,center,scale);}"
+    "else occlusion=contact_occlusion(scene_depth,sample_uv,center,scale);"
+    "radiance*=1.0-contact_occlusion_strength*occlusion*0.35;}}\n"
     "if(bloom_strength>0.0){"
     "radiance+=texture(bloom_scene,sample_uv).rgb*bloom_strength;}\n"
     "radiance*=exposure;\n"
@@ -924,6 +930,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
     if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
+    if (state->contact_program) glDeleteProgram(state->contact_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
     if (state->index_buffer) glDeleteBuffers(1, &state->index_buffer);
     free(state->indexed_vertices);
@@ -956,11 +963,13 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->display_color) glDeleteTextures(1, &state->display_color);
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
     if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
+    if (state->contact_color) glDeleteTextures(1, &state->contact_color);
     if (state->hdr_fbo) glDeleteFramebuffers(1, &state->hdr_fbo);
     if (state->temporal_fbo) glDeleteFramebuffers(1, &state->temporal_fbo);
     if (state->display_fbo) glDeleteFramebuffers(1, &state->display_fbo);
     if (state->bloom_fbo) glDeleteFramebuffers(1, &state->bloom_fbo);
     if (state->bloom_resolve_fbo) glDeleteFramebuffers(1, &state->bloom_resolve_fbo);
+    if (state->contact_fbo) glDeleteFramebuffers(1, &state->contact_fbo);
     free(state->readback);
     free(state);
     renderer->state = NULL;
@@ -1086,7 +1095,8 @@ int csb_v22_gl_renderer_create_scaled(
                                         bloom_fragment_source);
     state->bloom_resolve_program = link_program(display_vertex_source,
                                                bloom_resolve_fragment_source);
-    if (!state->scene_program ||
+    state->contact_program = link_program(display_vertex_source, contact_fragment_source);
+    if (!state->contact_program || !state->scene_program ||
         !state->temporal_program || !state->display_program || !state->bloom_program ||
         !state->bloom_resolve_program)
         goto failed;
@@ -1223,6 +1233,21 @@ int csb_v22_gl_renderer_create_scaled(
                            GL_TEXTURE_2D, state->bloom_resolve_color, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         goto failed;
+    glGenTextures(1, &state->contact_color);
+    upload_texture(state->contact_color, GL_RG32F,
+                   csb_v22_contact_cache_needed(state->width, state->height,
+                       state->scene_width, state->scene_height)
+                       ? state->scene_width : 1,
+                   csb_v22_contact_cache_needed(state->width, state->height,
+                       state->scene_width, state->scene_height)
+                       ? state->scene_height : 1,
+                   GL_RG, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &state->contact_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->contact_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, state->contact_color, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        goto failed;
     glGenFramebuffers(3, framebuffers);
     state->hdr_fbo = framebuffers[0];
     state->display_fbo = framebuffers[1];
@@ -1348,8 +1373,8 @@ int csb_v22_gl_renderer_set_scene_scale(
 {
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     CSB_V22_GLHostBindings bindings;
-    GLuint textures[8] = {0}, fbos[4] = {0};
-    GLuint old_textures[8], old_fbos[4];
+    GLuint textures[9] = {0}, fbos[5] = {0};
+    GLuint old_textures[9], old_fbos[5];
     GLint draw_fbo, read_fbo, unpack_buffer;
     const GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     int width, height, ok = 0;
@@ -1364,8 +1389,8 @@ int csb_v22_gl_renderer_set_scene_scale(
     glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack_buffer);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     glActiveTexture(GL_TEXTURE0);
-    glGenTextures(8, textures);
-    glGenFramebuffers(4, fbos);
+    glGenTextures(9, textures);
+    glGenFramebuffers(5, fbos);
     /* HDR color, motion, scene depth, history depth, two history colors,
      * and the quarter-resolution bloom pyramid. */
     upload_texture(textures[0], GL_RGBA16F, width, height,
@@ -1388,6 +1413,14 @@ int csb_v22_gl_renderer_set_scene_scale(
     glBindFramebuffer(GL_FRAMEBUFFER, fbos[3]);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[7], 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
+    upload_texture(textures[8], GL_RG32F,
+                   csb_v22_contact_cache_needed(state->width, state->height, width, height) ? width : 1,
+                   csb_v22_contact_cache_needed(state->width, state->height, width, height) ? height : 1,
+                   GL_RG, GL_FLOAT,
+                   NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbos[4]);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[8], 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
     glBindFramebuffer(GL_FRAMEBUFFER, fbos[0]);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[0], 0);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, textures[1], 0);
@@ -1407,12 +1440,14 @@ int csb_v22_gl_renderer_set_scene_scale(
     old_textures[6] = state->bloom_color; old_textures[7] = state->bloom_resolve_color;
     old_fbos[0] = state->hdr_fbo; old_fbos[1] = state->temporal_fbo; old_fbos[2] = state->bloom_fbo;
     old_fbos[3] = state->bloom_resolve_fbo;
+    old_textures[8] = state->contact_color; old_fbos[4] = state->contact_fbo;
     state->hdr_color = textures[0]; state->motion_color = textures[1];
     state->hdr_depth = textures[2]; state->history_depth = textures[3];
     state->temporal_color[0] = textures[4]; state->temporal_color[1] = textures[5];
     state->bloom_color = textures[6]; state->bloom_resolve_color = textures[7];
     state->hdr_fbo = fbos[0]; state->temporal_fbo = fbos[1]; state->bloom_fbo = fbos[2];
     state->bloom_resolve_fbo = fbos[3];
+    state->contact_color = textures[8]; state->contact_fbo = fbos[4];
     state->scene_width = width; state->scene_height = height;
     state->history_valid = 0; state->history_index = 0; state->jitter_index = 0;
     ok = 1;
@@ -1422,11 +1457,11 @@ done:
     restore_host_bindings(&bindings);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack_buffer);
     if (ok) {
-        glDeleteTextures(8, old_textures);
-        glDeleteFramebuffers(4, old_fbos);
+        glDeleteTextures(9, old_textures);
+        glDeleteFramebuffers(5, old_fbos);
     } else {
-        glDeleteTextures(8, textures);
-        glDeleteFramebuffers(4, fbos);
+        glDeleteTextures(9, textures);
+        glDeleteFramebuffers(5, fbos);
         /* Allocation errors must not poison the next draw on the old targets. */
         for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
     }
@@ -3176,6 +3211,20 @@ static int draw_internal(
     glDisable(GL_FRAMEBUFFER_SRGB);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
+    if (state->contact_occlusion_strength > 0.0f &&
+        (csb_v22_contact_cache_needed(state->width, state->height,
+                       state->scene_width, state->scene_height))) {
+        glBindFramebuffer(GL_FRAMEBUFFER, state->contact_fbo);
+        glViewport(0, 0, state->scene_width, state->scene_height);
+        glUseProgram(state->contact_program);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, state->hdr_depth);
+        glUniform1i(glGetUniformLocation(state->contact_program, "scene_depth"), 0);
+        glUniform2f(glGetUniformLocation(state->contact_program, "derivative_scale"),
+                    (float)state->scene_width/state->width,
+                    (float)state->scene_height/state->height);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
     if (state->bloom_strength > 0.0f) {
         glBindFramebuffer(GL_FRAMEBUFFER, state->bloom_fbo);
         glViewport(0, 0, (state->scene_width+3)/4, (state->scene_height+3)/4);
@@ -3212,6 +3261,12 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->display_program, "motion_map"), 1);
     glUniform1i(glGetUniformLocation(state->display_program, "scene_depth"), 2);
     glUniform1i(glGetUniformLocation(state->display_program, "bloom_scene"), 3);
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, state->contact_color);
+    glUniform1i(glGetUniformLocation(state->display_program, "contact_scene"), 4);
+    glUniform1f(glGetUniformLocation(state->display_program, "use_contact_map"),
+        csb_v22_contact_cache_needed(state->width, state->height,
+                       state->scene_width, state->scene_height) ? 1.0f : 0.0f);
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "motion_blur_strength"),
                 state->motion_blur_strength);

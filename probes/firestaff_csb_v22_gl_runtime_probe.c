@@ -1142,6 +1142,19 @@ int main(int argc, char **argv)
                                        second, pixels, WIDTH * 4)) goto cleanup;
         for (size_t p = 0; p < pixels; p += 4)
             scaled_pixels += memcmp(first + p, second + p, 3) != 0;
+        {
+            size_t contact_pixels = 0;
+            if (!csb_v22_gl_renderer_set_contact_occlusion(&renderer, 0.0f) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                           saved, pixels, WIDTH * 4)) goto cleanup;
+            for (size_t p = 0; p < pixels; p += 4)
+                contact_pixels += memcmp(second + p, saved + p, 3) != 0;
+            if (contact_pixels < 100 ||
+                !csb_v22_gl_renderer_set_contact_occlusion(&renderer, 0.3f) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                           saved, pixels, WIDTH * 4) ||
+                memcmp(second, saved, pixels) != 0) goto cleanup;
+        }
         if (scaled_pixels < 100 ||
             !csb_v22_gl_renderer_set_scene_scale(&renderer, 1.0f) ||
             !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
