@@ -13,6 +13,7 @@
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
+#include "dm1_v1_viewport_fakewall_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
@@ -180,6 +181,17 @@ static int lateral_floor_model(const M11_GameViewState *view,unsigned short thin
     return 1;
 }
 
+static int lateral_pc34_pose(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    float fx,float fz)
+{
+    float heading=((view->world.party.direction&3)-1)*1.570796327f;
+    return !strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") &&
+        !M11_GameView_GetDm1FloorItemDrawCount() && !view->world.lifecycle.status.thievesEyeCount &&
+        fabsf(fx-cosf(heading))<=0.00001f && fabsf(fz-sinf(heading))<=0.00001f &&
+        camera->x==view->world.party.mapX+0.5f && camera->z==view->world.party.mapY+0.5f &&
+        fabsf(camera->fieldOfViewRadians-1.10f)<=0.00001f;
+}
+
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
  * no F0115 screen rectangles. Use the center of the original quarter
  * square and size the reviewed mesh from its native PC34 graphic at
@@ -187,13 +199,7 @@ static int lateral_floor_model(const M11_GameViewState *view,unsigned short thin
 static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
-    float heading=((view->world.party.direction&3)-1)*1.570796327f;
-    if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
-       M11_GameView_GetDm1FloorItemDrawCount() ||
-       view->world.lifecycle.status.thievesEyeCount ||
-       fabsf(fx-cosf(heading))>0.00001f || fabsf(fz-sinf(heading))>0.00001f ||
-       camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
-       fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
+    if(!lateral_pc34_pose(view,camera,fx,fz))return 0;
     if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
         return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
     if(!lateral_floor_model(view,thing,focal,p))return 0;
@@ -287,13 +293,13 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 }
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
- * wall fitting or up to two unmarked floor sensors. Never mix them. */
+ * wall fitting, one closed fake wall or up to two unmarked floor sensors. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene)
 {
     unsigned short found=THING_NONE;
-    int meshX=0,meshZ=0,wallMismatch=0;
+    int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
     LateralSensor sensors[2];
     int sensorCount=0;
     LateralSensor fitting={0,0,THING_NONE};
@@ -326,7 +332,21 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
         float edgeZ=(sz>0?z+1.0f-camera->z:camera->z-z)*deltaZ;
         for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
             if(x<0||z<0||x>=map->width||z>=map->height)break;
-            unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            int index=x*map->height+z;
+            unsigned char square=tiles[index];
+            unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            if(element==DUNGEON_ELEMENT_FAKEWALL){
+                /* PC34 DUNGEON.C F0172:2651-2664 jumps to line 2566
+                 * after the random ornament selection. Even an imaginary
+                 * wall draws as solid stone when seen from outside. */
+                if(fakeWall<0){
+                    if(!step || (square&(DUNGEON_SQUARE_MASK_THING_LIST|2u)) ||
+                       !DM1_V1_Viewport_SquareIsWallLikePc34Compat(square) ||
+                       !lateral_pc34_pose(view,camera,fx,fz))return 0;
+                    fakeWall=index;
+                }else if(fakeWall!=index)return 0;
+                element=DUNGEON_ELEMENT_WALL;
+            }
             if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
             if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
@@ -356,6 +376,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
+    if(fakeWall>=0)
+        return !wallMismatch && fitting.thing==THING_NONE && !sensorCount && found==THING_NONE;
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
         !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);
 }

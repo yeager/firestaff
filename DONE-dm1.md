@@ -87,6 +87,13 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 closed fake walls
+
+The side views stop at one [bare closed fake wall](docs/dm1/DM1_MODERN_ULTRAWIDE.md#closed-fake-walls).
+Four PC34 fixtures cover the imaginary and random flags on both
+backends. A native map 3 strafe enters the wall and returns. Open
+walls and mismatched grids cannot reuse the cached view.
+
 ## Modern 32:9 floor catalog
 
 The [floor catalog](docs/dm1/DM1_MODERN_ULTRAWIDE.md#floor-catalog-and-source-dimensions)

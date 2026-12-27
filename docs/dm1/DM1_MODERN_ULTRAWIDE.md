@@ -3,11 +3,42 @@
 The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
-item, one verified group, one hidden wall fitting or up to two
-unmarked floor sensors. Supported
-groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
+item, one verified group, one hidden wall fitting, one bare closed
+fake wall or up to two unmarked floor sensors. Supported groups are a
+lone walking Mummy, a lone Vexirk and the map 8 Vexirk
 pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
+
+## Closed fake walls
+
+PC34 uses a solid wall for a closed fake wall even when the party
+can walk through it. In ReDMCSB `DUNGEON.C` F0172 lines 2651–2664,
+the closed case jumps to line 2566, skipping random wall decoration.
+An explicit fitting could still be visible. Side rays therefore stop
+at one closed fake wall only when it has no Thing list, no reserved
+flag and the scene grid agrees with the source. Thieves’ Eye, an
+open wall, a camera inside the wall or another special square keeps
+the fitted view.
+
+The original-media test uses four controlled poses. It checks the
+central viewport’s effective wall classification and confirms that
+enabling the side views preserves the 1280 × 800 centre byte for byte.
+To measure occlusion it removes the wall in a separate rendering grid
+and counts the changed side pixels. The CPU renders 712 × 200 and
+OpenGL renders 2136 × 600, sampled at the same ray centres. No samples
+changed in the opposite band.
+
+| Map and pose | Wall | Square | Side | CPU | OpenGL | Both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (14,30,N) | (14,29) | 0xc0 | Left | 14160 | 14162 | 14140 |
+| 2 (7,8,S) | (7,9) | 0xc1 | Left | 13425 | 13439 | 13341 |
+| 2 (29,24,E) | (29,25) | 0xc8 | Right | 38490 | 38485 | 38404 |
+| 3 (8,18,S) | (7,18) | 0xc9 | Right | 39199 | 39198 | 39198 |
+
+On map 3 a right strafe enters the imaginary wall at (7,18).
+The side pass rejects that position and accepts (8,18) again after
+a left strafe. On map 1 separate negative controls open the wall
+or remove it from the rendering grid after caching the closed view.
 
 ## Floor catalog and source dimensions
 

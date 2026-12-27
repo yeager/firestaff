@@ -34,7 +34,7 @@ static Dm1ModernGlAdapter adapter,lateralAdapter;
 static int lateralCalls,lateralSuccess,lateralFail;
 static unsigned lateralAttempts;
 static int lateralExpected,lateralVerified;
-static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
+static int sideX,sideZ,sideFacing,sideVisible,sideLeft,sideFakeWall;
 static int coinSubtype,coinCell;
 static int sidePair,sideHidden,sideClipped;
 
@@ -128,6 +128,32 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 flipped+=abs((int)rgba[pos+c]-(int)cpu[((h-1-y)*w+x)*4+c]);
                 count++;
             }
+        }
+        if(sideFakeWall){
+            /* Remove just the fake wall in a copy of the render grid.
+             * Compare closed/open changes at matching ray centres. */
+            static Dm1ModernScene open;
+            uint8_t *base=malloc((size_t)width*height*4u),*without=malloc(n*4u);
+            open=*scene;
+            if(!base || !without || !open.solid[sideZ][sideX])exit(1);
+            open.solid[sideZ][sideX]=0;open.sourceClass[sideZ][sideX]=1;
+            if(!dm1_modern_gl_adapter_lateral(user,&open,camera,revision,width,height,base,exposure) ||
+               !dm1_modern_scene_render(&open,&reference,&frame) ||
+               !dm1_modern_tonemap_rgba8(&frame,without,w*4,exposure))exit(1);
+            unsigned hits=0,changes=0,both=0;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                if(x>=196 && x<516)continue;
+                int at=4*((y*scale+scale/2)*width+x*scale+scale/2);
+                int pos=4*(y*w+x);
+                int delta=memcmp(rgba+at,base+at,3)!=0;
+                int hit=memcmp(cpu+pos,without+pos,3)!=0;
+                if((hit || delta) && (x<196)!=sideLeft)exit(1);
+                hits+=hit;changes+=delta;both+=hit&&delta;
+            }
+            free(base);free(without);
+            fprintf(stderr,"Fake wall (%d,%d) CPU %u GL %u overlap %u\n",
+                    sideX,sideZ,hits,changes,both);
+            if(hits<5000 || both*10<9*hits || both*10<9*changes)exit(1);
         }
         if(lateralExpected){
             static Dm1ModernScene empty;
@@ -2173,6 +2199,93 @@ static int lateral_wall_sensor_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 hidden Hall mirror and wall switches on all four faces\n");
+    return 1;
+}
+
+/* PC34 C06 squares with the imaginary and random bits in all four
+ * combinations. The central viewport decides the effective element. */
+static int lateral_fake_wall_check(M11_GameViewState *s,const char *archive,
+                                    uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { int map,x,z,dir,forward,side,wallX,wallZ,square; } poses[]={
+        {1,14,30,0,1,0,14,29,0xc0},
+        {2, 7, 8,2,1,0, 7, 9,0xc1},
+        {2,29,24,1,0,1,29,25,0xc8},
+        {3, 8,18,2,0,1, 7,18,0xc9}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=x;s->world.party.mapY=z;s->world.party.direction=dir;
+        M11_GameView_Draw(s,indexed,320,200);
+        int mx,mz,element,effective,wall,open,ordinal;
+        unsigned char square;
+        if(!M11_GameView_ProbeViewportCellClass(s,poses[i].forward,poses[i].side,
+               &mx,&mz,&square,&element,&effective,&wall,&open) ||
+           mx!=poses[i].wallX || mz!=poses[i].wallZ || square!=poses[i].square ||
+           element!=DUNGEON_ELEMENT_FAKEWALL || effective!=DUNGEON_ELEMENT_WALL ||
+           !wall || open || !M11_GameView_ProbeViewportRenderMetadata(s,poses[i].forward,
+               poses[i].side,NULL,NULL,NULL,&ordinal,NULL,NULL,NULL) || ordinal!=-1)return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        sideFakeWall=1;sideX=mx;sideZ=mz;sideLeft=!poses[i].side;
+#endif
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        sideFakeWall=0;
+#endif
+        unsigned char *tile=&d->tiles[m].squareData[mx*d->maps[m].height+mz];
+        if(!i){
+            /* Independently check the queue on both backends. Neither
+             * a stale grid nor a newly opened square can reuse the image. */
+            static Dm1ModernScene grid;
+            const struct DungeonMapDesc_Compat *map=&d->maps[m];
+            dm1_modern_scene_init(&grid);
+            for(int j=0;j<map->height;j++)for(int k=0;k<map->width;k++){
+                int cell=d->tiles[m].squareData[k*map->height+j];
+                if(!dm1_modern_scene_set_cell(&grid,k,j,(cell>>5)!=DUNGEON_ELEMENT_CORRIDOR,0))
+                    return 0;
+            }
+            if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            grid.solid[mz][mx]=0;
+            if(M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            grid.solid[mz][mx]=1;
+            *tile=square|4;
+            int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            *tile=square;
+            if(reused)return 0;
+        }
+        /* Negative controls change one source condition at a time. */
+        *tile=square|4;
+        int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        *tile=square|DUNGEON_SQUARE_MASK_THING_LIST;
+        accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        *tile=square;
+        if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        if(m==3){
+            /* A right strafe enters the closed imaginary wall. Do
+             * not render side rays from inside it. Step back out. */
+            torch_walk(s,"3");
+            M11_GameView_Draw(s,indexed,320,200);
+            camera.x-=1.0f;
+            if(s->world.party.mapX!=7 || s->world.party.mapY!=18 || *tile!=square ||
+               M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+            torch_walk(s,"1");
+            M11_GameView_Draw(s,indexed,320,200);
+            camera.x+=1.0f;
+            if(s->world.party.mapX!=8 || s->world.party.mapY!=18 || *tile!=square ||
+               !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        }
+    }
+    printf("PC34 32:9 closed and imaginary walls, map 3 strafe and return\n");
     return 1;
 }
 
@@ -5674,6 +5787,7 @@ int main(void)
         if(!lateral_sensor_check(&view,indexed,rgba) ||
            !lateral_sensor_pair_check(&view,archive,indexed,rgba) ||
            !lateral_wall_sensor_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_fake_wall_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

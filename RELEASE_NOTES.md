@@ -145,6 +145,9 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Modern DM1 keeps the 32:9 side views in corridors with a bare
+  closed fake wall, including walls you can walk through.
+
 - Modern DM1’s 32:9 side views now show keys, scrolls, empty flasks
   and necklaces when a single item lies outside the central view.
 
