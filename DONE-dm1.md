@@ -719,6 +719,15 @@ camera no longer creates false vertical motion over projected floor and
 ceiling pixels. Tests cover jitter, protected marks and a bright G78
 patch beside the Boots of Speed on map 11.
 
+## Modern foreground stone
+
+[Nearby stone surfaces](docs/dm1/modern_stone_grain.md#close-stone-surfaces)
+use two perpendicular samples of the rock scan. The CPU and OpenGL
+tests measure the visible detail inside 37 flat G78 samples beneath the
+first Mummy. The native map 8 Vexirk check preserves the original black
+floor behind the left opening. The source joint and ownership checks
+remain in place.
+
 ## Modern floor cracks
 
 [Foreground G78 joints](docs/dm1/modern_general_static_ownership.md#foreground-g78-joints)

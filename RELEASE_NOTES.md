@@ -15,6 +15,8 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Nearby stone walls and floors in Modern DM1 show more grain while
+  retaining the original cracks and dark passages.
 - In PC DM1, mirrors and grates on nearby side walls now show the
   original angled artwork.
 - In PC DM1, items dropped on opposite sides of a square now land

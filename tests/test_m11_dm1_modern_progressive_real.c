@@ -2588,6 +2588,24 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
                 floorRed+=canvas[((y+132)*w+x)*4];
             if(green<90 || floorRed<135*12*18)return 0;
             if(poses[n].tick==446){
+                /* G78 has 37 flat 5x5 patches of index 13 in this strip.
+                 * Measure vertical detail within their enlarged centers,
+                 * away from source joints and highlights. The former scan
+                 * varied by 0.75..0.82 red levels per row on CPU and GL. */
+                unsigned faces=0,grain=0;
+                for(int y=155;y<167;y++)for(int x=36;x<187;x++){
+                    int flat=1;
+                    for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++)
+                        if(indexed[(y+j)*320+x+i]!=29)flat=0;
+                    if(!flat)continue;
+                    faces++;
+                    for(int j=0;j<3;j++)for(int i=0;i<4;i++){
+                        int k=((4*y+j)*w+4*x+i)*4;
+                        grain+=abs((int)canvas[k]-canvas[k+4*w]);
+                    }
+                }
+                printf("PC34 G78 unbroken faces=%u vertical grain=%u\n",faces,grain);
+                if(faces!=37 || grain<faces*18)return 0;
                 /* D2 pose velocity cut the average bandage edge from
                  * 21 levels to 8 at the instant G613 arrived. */
                 int edges=0;
@@ -3964,6 +3982,22 @@ static int vexirk_cast_check(M11_GameViewState *s,const char *archive,uint8_t *f
                (presentSuccess!=before+2 || missingVexirkBackground || observedVexirkCast!=cast ||
                 observedVexirkMirror!=(cast&&west) || observedVexirkFacing!=(side?0:west?1:3)))return 0;
 #endif
+            if(!west && tick==1){
+                /* F0098 starts G78 on row 39. The apparent rectangle
+                 * between the distant walls is black in the original.
+                 * Preserve the opening and keep foreground grain out. */
+                static uint8_t owner[224*136];
+                int width,height;
+                const uint8_t *canvas=M11_Render_GetPresentedRGBA(&width,&height);
+                if(!canvas || width!=1280 || height!=800 ||
+                   !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)))return 0;
+                for(int y=39;y<61;y++)for(int x=44;x<59;x++)
+                    if(owner[y*224+x]!=2 || original[(y+33)*320+x]!=16)return 0;
+                for(int y=4*(33+42);y<4*(33+59);y++)for(int x=4*47;x<4*56;x++){
+                    const uint8_t *c=canvas+(y*width+x)*4;
+                    if(c[0] || c[1] || c[2])return 0;
+                }
+            }
             printf("PC34 Vexirk %x tick=%d G%d mirror=%d visible=%u\n",
                    thing,tick,r.graphicsId,r.mirrored,visible);
         }
