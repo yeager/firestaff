@@ -52,6 +52,19 @@ int main(int argc, char **argv)
                 memcmp(scene.packet.walls, reference.walls,
                     (size_t)reference.wall_count * sizeof(reference.walls[0])))
                 return 1;
+            /* The live path must retain exactly the full packet, without
+             * first building and discarding the standalone visible packet. */
+            if (!csb_v22_wide_scene_prepare_full(runtime, aspect ? 32 : 16,
+                    9, rects, &scene) || !scene.valid ||
+                memcmp(before, runtime, sizeof(*before)) ||
+                !csb_v22_wide_draw_packet_build(&scene.mesh, rects, &reference) ||
+                scene.packet.vertex_count != reference.vertex_count ||
+                scene.packet.wall_count != reference.wall_count ||
+                memcmp(scene.packet.vertices, reference.vertices,
+                    (size_t)reference.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float)) ||
+                memcmp(scene.packet.walls, reference.walls,
+                    (size_t)reference.wall_count * sizeof(reference.walls[0])))
+                return 1;
         }
     }
     if (dungeon.level_count > 1) {

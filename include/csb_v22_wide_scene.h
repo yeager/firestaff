@@ -27,4 +27,12 @@ int csb_v22_wide_scene_prepare(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     CSB_V22_WideScene *workspace);
 
+/* Prepare full geometry for the live projection. The standalone visibility
+ * filter is calibrated to the original eye, so the live renderer retains
+ * every wall and quad until that calibration is verified. */
+int csb_v22_wide_scene_prepare_full(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace);
+
 #endif

@@ -14123,3 +14123,13 @@ The query test verified ring exhaustion and preservation of host queries
 and query-buffer bindings. F31E/J live SDL tests exercised 36 adaptive
 frames, fixed override and return to automatic control. These tests do
 not establish sustained frame rates or visual quality at each scale.
+
+## CSB Modern full-packet preparation
+
+The live panorama now builds the full geometry packet once. Previously
+it built a visibility-filtered packet and discarded it before building
+the full packet. The standalone visibility path is unchanged. F31E/J
+tests compared all live packet vertices and wall segments with the
+direct full builder at 16:9 and 32:9. Original-media GPU and SDL
+tests passed. The visibility filter still needs calibration to the
+live projection before it can safely reduce submitted geometry.

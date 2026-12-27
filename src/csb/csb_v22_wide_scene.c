@@ -11,10 +11,10 @@ static int read_door_set(void *context, int level, int x, int y)
     return csb_v22_door_set_from_dungeon(context, level, x, y);
 }
 
-int csb_v22_wide_scene_prepare(
+static int prepare(
     const CSB_V1_RuntimeProfile *runtime, int width, int height,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
-    CSB_V22_WideScene *workspace)
+    CSB_V22_WideScene *workspace, int full)
 {
     if (!workspace) return 0;
     workspace->valid = 0;
@@ -36,8 +36,10 @@ int csb_v22_wide_scene_prepare(
         !csb_v22_wide_mesh_build(&workspace->cells, runtime->current_level,
             runtime->party_dir, csb_v22_door_vertical_from_dungeon,
             read_door_set, runtime->dungeon_handle, &workspace->mesh) ||
-        !csb_v22_wide_visible_packet_build(&workspace->cells, &workspace->mesh,
-            rects, &workspace->packet) ||
+        !(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
+                     &workspace->packet) :
+                 csb_v22_wide_visible_packet_build(&workspace->cells,
+                     &workspace->mesh, rects, &workspace->packet)) ||
         !csb_v22_wide_things_collect_pc34(runtime->dungeon_handle,
             &workspace->cells, &workspace->snapshot, &workspace->things))
         return 0;
@@ -59,4 +61,20 @@ int csb_v22_wide_scene_prepare(
     }
     workspace->valid = 1;
     return 1;
+}
+
+int csb_v22_wide_scene_prepare(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace)
+{
+    return prepare(runtime, width, height, rects, workspace, 0);
+}
+
+int csb_v22_wide_scene_prepare_full(
+    const CSB_V1_RuntimeProfile *runtime, int width, int height,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_WideScene *workspace)
+{
+    return prepare(runtime, width, height, rects, workspace, 1);
 }
