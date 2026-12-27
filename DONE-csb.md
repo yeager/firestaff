@@ -1,3 +1,10 @@
+## CSB Modern depth-aware post effects
+
+Motion blur and depth of field now use the same distance-sensitive depth
+tolerance as temporal reprojection. F31E/J standard and wide GPU tests
+passed on default and software GL. The tests cover rendering and blur
+precision, with natural depth-edge quality still open for visual review.
+
 ## CSB F0266 same-cell projectile pair
 
 F0266 admits two nonexplosive kinetic C49s in one source or destination

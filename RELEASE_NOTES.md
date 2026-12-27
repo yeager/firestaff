@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern uses distance-sensitive depth checks for blur and depth of field.
 - CSB resolves bounded kinetic projectile pairs in the same cell.
 - CSB Modern sculpts the Poison Dart and distinguishes its flight colors.
 - CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.

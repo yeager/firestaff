@@ -647,10 +647,10 @@ static const char display_fragment_source[] =
     "int taps=clamp(int(ceil(length(velocity/px)/2.0)),4,8);"
     "for(int k=1;k<=8;k++){if(k>taps)break;"
     "vec2 p=sample_uv-velocity*(float(k)/float(taps));"
-    "if(all(greaterThanEqual(p,vec2(0.0)))&&"
-    "all(lessThanEqual(p,vec2(1.0)))&&"
-    "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
-    "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
+    "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
+    "float sd=texture(scene_depth,p).r;"
+    "if(abs(sd-center_depth)<post_history_depth_tolerance(max(sd,center_depth))){"
+    "total+=texture(hdr_scene,p).rgb;count+=1.0;}}}"
     "radiance=total/count;}}}\n"
     /* Gather a depth-compatible disc using a bounded thin-lens
      * approximation. The focus is the visible upper-body proxy. */
@@ -673,7 +673,8 @@ static const char display_fragment_source[] =
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
     /* Resolve exact texel-edge ties consistently. */
     "float sd=texture(scene_depth,p+px*0.001).r;"
-    "float w=1.0-smoothstep(0.0015,0.006,abs(sd-depth));"
+    "float tolerance=post_history_depth_tolerance(max(sd,depth));"
+    "float w=1.0-smoothstep(tolerance*0.6,tolerance*2.4,abs(sd-depth));"
     "sum+=texture(hdr_scene,p).rgb*w;weight+=w;}}"
     "radiance=mix(radiance,sum/weight,smoothstep(0.75,1.5,radius));}}\n"
     "if(contact_occlusion_strength>0.0){"
