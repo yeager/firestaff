@@ -14173,3 +14173,14 @@ The mean is refreshed with palette uploads. F31E/J original-media
 tests checked the mean against the decoded stipple histogram, and
 the wide GPU and live SDL tests passed. A 1920x1080 pose comparison
 showed the affected ceiling region. Original mode is unchanged.
+
+## CSB Modern front-door masonry
+
+GPT-6.3 Astra and Bob authored beveled G87 jambs and the G91 lintel
+for the nearest centered front-door view. The renderer retains the
+native mask, source placement and separate button. Other graphics and
+depths retain their existing drawing path. Bob validated 16 watertight
+solids and the regenerated export matched byte for byte. F31E/J GPU
+tests checked submitted geometry and button placement. Wide SDL tests
+passed. The model was also viewed at 1920x1080 and 3840x2160 in
+controlled source poses. Other frame views still need modernization.

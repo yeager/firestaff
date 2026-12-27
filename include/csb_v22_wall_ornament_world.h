@@ -12,7 +12,7 @@ typedef enum CSB_V22_WallOrnamentFace {
 } CSB_V22_WallOrnamentFace;
 
 typedef struct CSB_V22_WallOrnamentWorld {
-    int source_slot, zone_index, mirror, width, height;
+    int source_slot, zone_index, mirror, width, height, source_graphic;
     float position[4][3], uv[4][2], q[4];
     float normal[3];
 } CSB_V22_WallOrnamentWorld;

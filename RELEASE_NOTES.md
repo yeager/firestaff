@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds beveled masonry to the nearest centered G87/G91 door frame.
 - CSB Modern panoramic scenes now admit both source-selected flying axe variants.
 - CSB Modern adds a source-fitted Rive attack model and preserves its front-only facing.
 - CSB Modern offers opt-in GPU-timed panoramic resolution scaling.

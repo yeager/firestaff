@@ -4506,3 +4506,10 @@ transitions but do not prove a natural encounter.
 Measure sustained frame times and image quality on physical 4K and 32:9
 displays. The optional GPU timer excludes SDL composition and CPU work.
 Evaluate full-frame pacing before making adaptive resolution the default.
+
+## CSB Modern door-frame coverage
+
+Extend the source-specific relief to other wall sets and D2/D3 or
+lateral frame zones after checking their original shapes. The current
+G87/G91 model covers the complete D1C frame only. Review natural
+transitions between the modeled and remaining frame views.

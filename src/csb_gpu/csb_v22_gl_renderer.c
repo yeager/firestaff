@@ -357,7 +357,18 @@ static const char scene_fragment_source[] =
     "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
     "vec2 map_p=horizontal_map_uv(world_pos,horizontal_map_pose);"
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
-    "if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
+    /* D1C relief follows the wall material with its own source UV and
+     * per-face normals. Keep the native alpha test above for cutouts. */
+    "if(decal_mode==2 && shared_enabled!=0){"
+    "vec2 p=world_pos.xy*3.2+vec2(0.31,0.17);"
+    "vec3 stone=texture(shared_color,vec3(p,2.0)).rgb;"
+    "vec3 orm=texture(shared_orm,vec3(p,2.0)).rgb;"
+    "albedo=shared_material_tint(stone,source.rgb,2,1);"
+    "detail=vec4(texture(shared_normal,vec3(p,2.0)).rgb,orm.g);"
+    "detail.xy=mix(vec2(0.5),detail.xy,0.29);"
+    "normal_length=filtered_normal_length(detail.rgb);"
+    "ao=orm.r;metal=orm.b;}"
+    "else if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     /* Wall source color is interpolated within its atlas rectangle.
      * The native coverage test above remains unfiltered. */
@@ -388,7 +399,7 @@ static const char scene_fragment_source[] =
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
-    "vec3 n0=normalize(world_normal);\n"
+    "vec3 n0=decal_mode==2?normalize(cross(wall_px,wall_py)):normalize(world_normal);\n"
     /* Restrict structural contact to source horizontal planes. Do not
      * darken direct light, actors, stair treads or the mirrored pass. */
     "if(source_mask!=0&&planar_pass==0&&abs(n0.y)>0.95&&"
@@ -1933,6 +1944,58 @@ typedef struct CSB_V22_Submission {
     int wall_count, max_vertices, max_walls;
 } CSB_V22_Submission;
 
+#include "csb_v22_front_frame.inc"
+
+enum { FRAME_QUAD_LIMIT = 128 };
+_Static_assert(sizeof(frame_jamb)/sizeof(*frame_jamb) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_lintel)/sizeof(*frame_lintel) <= FRAME_QUAD_LIMIT,
+               "Frame mesh exceeds the decal vertex budget");
+
+/* ReDMCSB DUNVIEW.C F0095:2197-2209 loads the D1C jambs and lintel.
+ * F0124:7886-7893 selects C726/C727/C733. Restrict relief to these
+ * complete F31 G87/G91 projections. Retain the C696 anchor, frame mask
+ * and independent F0110 button plane. Depth extends away from the party. */
+static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
+                                const CSB_V22_WallClippedOrnament *clip,
+                                float *vertices)
+{
+    const CSB_V22_WallOrnamentWorld *w = decal->world;
+    const unsigned short (*faces)[4];
+    int count, mirror = w->zone_index == 727;
+    if (w->source_slot != 14 || !clip || clip->count != 4) return 0;
+    if ((w->zone_index == 726 || mirror) && w->source_graphic == 87 &&
+        decal->width == 25 && decal->height == 94) {
+        faces = frame_jamb;
+        count = sizeof(frame_jamb)/sizeof(*frame_jamb);
+    } else if (w->zone_index == 733 && w->source_graphic == 91 &&
+               decal->width == 102 && decal->height == 4) {
+        faces = frame_lintel;
+        count = sizeof(frame_lintel)/sizeof(*frame_lintel);
+    } else return 0;
+    const float dx = w->position[1][0] - w->position[0][0];
+    const float dy = w->position[3][1] - w->position[0][1];
+    for (int face = 0; face < count; ++face) {
+        static const int corners[6] = {0, 3, 2, 0, 2, 1};
+        for (int i = 0; i < 6; ++i) {
+            int k = corners[mirror ? 5-i : i];
+            const float *point = frame_points[faces[face][k]];
+            float u = point[0] / decal->width, v = point[1] / decal->height;
+            if (mirror) u = 1.0f-u;
+            float dz = point[2] * (1.0f/160.0f);
+            float q = w->q[0] - CSB_V22_PROJECTION_B*dz;
+            float scale = q / w->q[0];
+            float *out = vertices + (6*face+i)*CSB_V22_DRAW_VERTEX_FLOATS;
+            out[0] = (w->position[0][0] + dx*u)*scale;
+            out[1] = CSB_V22_PROJECTION_EYE_Y +
+                (w->position[0][1] + dy*v - CSB_V22_PROJECTION_EYE_Y)*scale;
+            out[2] = w->position[0][2] + dz;
+            out[3] = u*q; out[4] = v*q; out[5] = q;
+            out[6] = out[7] = 0;
+        }
+    }
+    return count*6;
+}
+
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_Submission *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
@@ -2605,8 +2668,8 @@ static int draw_internal(
             static const float floor_normal[3] = {0, 1, 0};
             CSB_V22_GLActorDraw image = {0};
             GLuint detail, texture;
-            float vertices[(CSB_V22_WALL_CLIP_MAX_VERTICES - 2) * 3 * CSB_V22_DRAW_VERTEX_FLOATS];
-            int vertex_count = 6;
+            float vertices[FRAME_QUAD_LIMIT * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
+            int vertex_count = 6, frame_vertices = 0;
             const CSB_V22_WallClippedOrnament *clip = NULL;
             if (d < decal_count) {
                 const CSB_V22_GLFloorDecal *decal = &decals[d];
@@ -2621,10 +2684,15 @@ static int draw_internal(
                 if (wall_clips) {
                     clip = &wall_clips[d - decal_count];
                     vertex_count = (clip->count - 2) * 3;
+                    frame_vertices = front_frame_vertices(decal, clip, vertices);
                 }
                 image.rgba = decal->rgba; image.rgba_size = decal->rgba_size;
                 image.width = decal->width; image.height = decal->height;
             }
+            glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"),
+                        frame_vertices ? 2 : 1);
+            glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
+                        frame_vertices && state->shared_ready);
             glUniform3fv(glGetUniformLocation(state->scene_program, "decal_normal"), 1, normal);
             glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
                         image.width > 160);
@@ -2633,7 +2701,8 @@ static int draw_internal(
             if (!texture) { decal_failed = 1; break; }
             glBindTexture(GL_TEXTURE_2D, texture);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, detail);
-            for (int v = 0; v < vertex_count; ++v) {
+            if (frame_vertices) vertex_count = frame_vertices;
+            else for (int v = 0; v < vertex_count; ++v) {
                 float *out = vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
                 if (clip) {
                     /* Match the original quad submission winding. */

@@ -31,6 +31,22 @@ static uint8_t *read_file(const char *path, size_t *size)
 #define FAIL() do { fprintf(stderr,"Door button viewport failed at line %d: %s\n", \
     __LINE__,SDL_GetError()); goto done; } while (0)
 
+static int draw_frame(CSB_V22_GLViewport *viewport, CSB_V1_BootProfile *profile,
+                      CSB_V1_RuntimeProfile *runtime, uint8_t palette[256][3],
+                      float projection[16], uint8_t *output, int *quads,
+                      GLuint *primitives)
+{
+    GLuint query;
+    glGenQueries(1, &query);
+    glBeginQuery(GL_PRIMITIVES_GENERATED, query);
+    int ok = csb_v22_gl_viewport_draw_wide_contents(viewport,profile,runtime,palette,
+        projection,output,sizeof(decorated),W*4,quads);
+    glEndQuery(GL_PRIMITIVES_GENERATED);
+    glGetQueryObjectuiv(query, GL_QUERY_RESULT, primitives);
+    glDeleteQueries(1, &query);
+    return ok && glGetError() == GL_NO_ERROR;
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -86,9 +102,10 @@ int main(int argc, char **argv)
     window=SDL_CreateWindow("CSB wide door button",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
     if (!csb_v22_source_projection(W,H,projection) ||
-        !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette) ||
-        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
+    GLuint frame_primitives, flat_primitives;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
     dungeon.raw_data[off]&=(uint8_t)~0x40;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads)) FAIL();
@@ -128,8 +145,14 @@ int main(int argc, char **argv)
     int saved_set=dungeon.map_wall_set[0];
     if (saved_set!=0) FAIL();
     dungeon.map_wall_set[0]=1;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    printf("F31%s D1C frame and flat primitives: %u/%u\n",
+           argv[4],frame_primitives,flat_primitives);
+    /* G87 contributes two 109-quad jambs and G91 a 19-quad lintel.
+     * Each replaces a single flat quad. Verify actual submitted geometry
+     * independently of palette, exposure and display postprocessing. */
+    if (frame_primitives < flat_primitives + 2u*(2u*109u+19u-3u)) FAIL();
     int jamb=0, top=0;
     for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
         size_t i=((size_t)y*W+x)*4;

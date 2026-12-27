@@ -1,0 +1,15 @@
+# F31 D1C jamb and lintel. Units follow G87 (25 x 94), G91 (102 x 4).
+# The two models sit side by side in the editable scene.
+def rect(x0,x1,y0,y1,z,r) = [(x0+r,y0+r,z),(x1-r,y0+r,z),
+                            (x1-r,y1-r,z),(x0+r,y1-r,z)]
+def stone(x0,x1,y0,y1,z,b) = loft([
+    rect(x0,x1,y0,y1,-5,0.06), rect(x0,x1,y0,y1,z-b,0.06),
+    rect(x0,x1,y0,y1,z-0.18*b,b*0.68), rect(x0,x1,y0,y1,z,b)])
+def course(y0,y1) = join(stone(0,16.5,y0,y1,0,0.68),
+    stone(16.5,20.5,y0,y1,-0.83,0.38), stone(20.5,25,y0,y1,-2.1,0.59))
+jamb = join(loft([rect(0,25,0,94,-6,0),rect(0,25,0,94,-5.1,0)]),
+            course(0,22),course(22,45.5),course(45.5,69.5),
+            course(69.5,94)) | mat("jamb",color="#b6b6b6")
+lintel = join(loft([rect(0,102,100,104,-6,0),rect(0,102,100,104,-5.1,0)]),
+              stone(0,102,100,102,-0.90,0.39),
+              stone(0,102,102,104,-2.3,0.36)) | mat("lintel",color="#929292")
