@@ -28,6 +28,8 @@
 - In English DOS DM1, stepping forward immediately after throwing an
   object or casting a projectile spell waits for the original four-tick
   delay. You can still step sideways while the projectile travels.
+- Ordinary thrown objects in the centre corridor now start at full size
+  and shrink with each half-step, matching the DOS silk shirt throw.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
   one or two Vexirks beside the main view. The Vexirks turn independently,

@@ -2424,7 +2424,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
-    static uint8_t sourceProjectileRgba[54 * 13 * 4];
+    static uint8_t sourceProjectileRgba[64 * 16 * 4];
     static uint8_t sourceFloorArrowRgba[46 * 5 * 4];
     static uint8_t sourceFloorWeaponRgba[2][64 * 16 * 4];
     /* Pack only the visible F0115 cutouts into a bounded per-frame arena.
@@ -2658,16 +2658,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             view->world.projectiles.entries[0].mapY == nextFrame &&
             sourceProjectile.sourceProjectileSlot == 0 &&
             sourceProjectile.objectMaterial == 1 && sourceProjectile.graphicsId == 523 &&
-            sourceProjectile.destinationX == (nextFrame ? 49 : 39) &&
-            sourceProjectile.destinationY == 68 &&
-            sourceProjectile.destinationW == 54 && sourceProjectile.destinationH == 13 &&
+            sourceProjectile.destinationX == (nextFrame ? 49 : 34) &&
+            sourceProjectile.destinationY == (nextFrame ? 68 : 65) &&
+            sourceProjectile.destinationW == (nextFrame ? 54 : 64) &&
+            sourceProjectile.destinationH == (nextFrame ? 13 : 16) &&
             sourceProjectile.transparentColor == 10 && !sourceProjectile.flipFlags &&
             M11_GameView_CopyDm1ProjectileProjectedRgba((M11_GameViewState *)view,
                 sourceProjectileRgba, sizeof(sourceProjectileRgba), &sw, &sh) &&
-            sw == 54u && sh == 13u) {
-            for (size_t i = 0; i < sizeof(sourceProjectileRgba); ++i)
+            sw == (unsigned)sourceProjectile.destinationW &&
+            sh == (unsigned)sourceProjectile.destinationH) {
+            for (size_t i = 0; i < (size_t)sw * sh * 4u; ++i)
                 checksum = (checksum ^ sourceProjectileRgba[i]) * 16777619u;
-            liveT448ProjectileTrial = checksum == 0x8801222eu;
+            liveT448ProjectileTrial = checksum == (nextFrame ? 0xd4fa3552u : 0x2e270053u);
         }
     }
     if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
@@ -4184,7 +4186,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     if (!sourceProjectileReceipts && liveT448ProjectileTrial) {
         Dm1ModernPrimitive projectile;
-        Dm1ModernTexture texture = { sourceProjectileRgba, 54, 13, 54 * 4 };
+        int nextFrame = view->world.gameTick == 449u;
+        int w = nextFrame ? 54 : 64, h = nextFrame ? 13 : 16;
+        Dm1ModernTexture texture = { sourceProjectileRgba, w, h, w * 4 };
         Dm1ModernCamera sourceCamera = {0};
         sourceCamera.x = 6.5f;
         sourceCamera.z = 0.5f;
@@ -4194,7 +4198,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
          * flight ticks; keep its foreground draw order over the Mummy. */
         if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
                 0.25f,
-                view->world.gameTick == 449u ? 49 : 39, 68, 54, 13, 0,
+                nextFrame ? 49 : 34, nextFrame ? 68 : 65, w, h, 0,
                 &texture, &projectile)) return 0;
         projectile.kind = DM1_MODERN_PROJECTILE;
         projectile.materialId = 15;

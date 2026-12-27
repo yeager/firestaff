@@ -45,6 +45,9 @@ and moved frames match DOSBox-X.
 also keeps a forward step queued while the shirt flies. Both input types
 and presentation modes waited for the original delay. The action hand
 and full projectile pool paths passed separate synthetic checks.
+[Silk shirt projection](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-projection)
+matched nine DOSBox-X views across the two front cells. CPU, OpenGL and
+the host agreed on the map 1 launch and next-frame masks.
 
 ## Modern 32:9 side Vexirk pair
 

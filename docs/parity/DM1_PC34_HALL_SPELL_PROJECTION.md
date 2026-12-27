@@ -235,11 +235,52 @@ It checks both keyboard and pointer in Original and Modern.
 The synthetic F0165 test also checks the action hand and the full
 projectile pool case where F0212 drops the object.
 
+## Silk shirt projection
+
+Repeat the right throw above. For a second run use (80,60) to throw
+left and leave the party stationary. These are the two front cells of
+the centre corridor. On each run, capture an empty view with the shirt
+on the pointer outside the dungeon, then measure each stable flight
+frame with `tools/dm1_measure_pc34_spell.py`.
+
+DUNVIEW.C F0115 lines 5896–5900 sends an ordinary object to the G0209
+path with a C2900 anchor. Lines 5005–5040 use the original bitmap at
+D0 and G2030 at greater physical depth. Each half-cell has its own
+scale. STARTUP2.C lines 781–783 binds the corresponding G2031 palette.
+The prior M11 path projected the first three frames at 54×13 with
+edge sampling. It now shares F0675 centred sampling with spells.
+
+| Position | Size | Scale | Opaque | Changed | Left FNV | Right FNV |
+|---|---|---|---|---|---|---|
+| D0C | 64×16 | 32 | 638 | 613 | c96920cf | 4ff26a3b |
+| D1C near | 54×13 | 27 | 441 | 420 | bc5e3d76 | 466e6ec6 |
+| D1C far | 42×10 | 21 | 267 | 254 | fb04a19c | 2eaa7172 |
+| D2C near | 36×9 | 18 | 202 | 194 | 88d31626 | e6de6546 |
+| D2C far | 28×7 | 14 | 123 | 109 | 87973f95 | party moved |
+
+All nine visible deltas matched in position and RGB. Opaque counts
+come from M11. Black folds over the black corridor are indistinguishable
+from the background in DOSBox-X. A separate local comparison composited
+the projected RGBA over the clean DOS viewport and found no differing
+pixels in any of the nine views. The left DOS throw landed after D2C.
+The matching M11 flight lasted longer. This test compares the shared
+visible frames and makes no claim about matching RNG or landing time.
+
+The first-monster test also checks G523 at map 1 (6,0,S). It waits
+for tick 447 with ordinary idle ticks if the first hit landed earlier.
+At ticks 448 and 449 the Original and Modern diagnostic masks agree
+on 638 and 441 source pixels. The two-times CPU and GL probes agreed
+on 2,552 and 1,764 pixels with zero material mismatches. The 1280×800
+host kept the full HUD unchanged. F0115 line 4923 hides Thing 0xdc1d
+in relative cell 1 at D3C. The check confirms the item remains on
+(6,3) and never appears in the draw. This map 1 test uses original
+media in M11. The retail DOS captures are from the Hall only.
+
 ## Limits
 
 These tests do not establish left-lane, high-energy, explosion or
 creature-cast edge parity. The Modern CPU/GL checks and the surrounding
 wall, party, HUD and creature rendering are separate. The movement
 change targets English PC34 rune spells and throws. Bows and magical item
-actions require their own movement checks. The throw test checks movement
-and ownership. The projected shirt sizes still differ from DOSBox-X.
+actions require their own movement checks. Verify D3C, side corridors
+and other object aspects against separate retail throws.

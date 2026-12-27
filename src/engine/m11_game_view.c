@@ -62883,23 +62883,25 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
     s_m11_dm1_projectile_draws.used += bytes;
 }
 
-/* ReDMCSB DUNVIEW.C:372-373,1557,4807,5713-5721. G2027 supplies
- * physical depth, while G2028 selects the C2900 row. BASE.C:1640-1649
- * takes the larger of 96 and energy+1. Keep the compatibility renderer
- * for other materials and editions. */
-static int m11_draw_pc34_spell(const M11_GameViewState *state,
-    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
-    int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807. Only the registered centre and
+ * right-hand C2900 rows are admitted by the current spell path. */
+static int m11_pc34_projectile_depth(int row)
 {
     static const signed char depths[] = {3, -1, 3, -1, -1, 2, -1, 2, 1, -1, 1, 0};
-    int depth = (unsigned)row < sizeof(depths) ? depths[row] : -1;
+    return (unsigned)row < sizeof(depths) ? depths[row] : -1;
+}
+
+/* G2027 physical depth and G2028 C2900 row are distinct. Spells and
+ * objects share F0675/F0791 sampling, with separate scale and palette
+ * selection in DUNVIEW.C F0115. Preserve this exact raster for Modern. */
+static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int scale, int mirror, const uint8_t *palette,
+    DM1_ProjectileSpriteBlitPlan *plan)
+{
     int zx, zy;
-    if (depth < 0 || (unsigned)cell > 3u || (unsigned)energy > 255u ||
-        !frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
+    if (!frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
         !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
-    int scale = dm1_v1_projectile_scale_units(depth, cell);
-    scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
-    if (scale < 2) scale = 2;
     /* F0675 uses M078 on the native pixel dimensions. C696 type 7
      * anchors the last row, centred with half width rounded up
      * (COORD.C:2355-2357). F0791 then clips the resulting bitmap. */
@@ -62910,17 +62912,13 @@ static int m11_draw_pc34_spell(const M11_GameViewState *state,
         h < 1 || h > M11_VIEWPORT_H || y + h > M11_VIEWPORT_Y + M11_VIEWPORT_H)
         return 0;
     if (x + width > M11_VIEWPORT_W) width = M11_VIEWPORT_W - x;
-    /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
-     * indices 4 and 5. F0129 uses centred 6.6 sampling. */
-    int scaleIndex = 2 * depth - (cell >> 1);
-    const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
     uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
     s_m11_dm1_projectile_projected.owner = NULL;
     memset(pixels, 255, (size_t)width * h);
     if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
             pixels, width, h, width, 0, 0, width, h, slot->pixels,
             slot->width, slot->height, slot->width, 0, 0, scale, scale,
-            10, 0, palette)) return 0;
+            10, mirror, palette)) return 0;
     for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
         uint8_t color = pixels[v * width + u];
         if (color != 255u) frame[(y + v) * stride + x + u] = color;
@@ -62933,8 +62931,29 @@ static int m11_draw_pc34_spell(const M11_GameViewState *state,
     plan->draw_w = width;
     plan->draw_h = h;
     plan->scale_units = scale;
-    plan->flip_flags = 0;
+    plan->flip_flags = mirror;
     return 1;
+}
+
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807,5713-5721. G2027 supplies
+ * physical depth, while G2028 selects the C2900 row. BASE.C:1640-1649
+ * takes the larger of 96 and energy+1. Keep the compatibility renderer
+ * for other materials and editions. */
+static int m11_draw_pc34_spell(const M11_GameViewState *state,
+    const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
+    int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
+{
+    int depth = m11_pc34_projectile_depth(row);
+    if (depth < 0 || (unsigned)cell > 3u || (unsigned)energy > 255u) return 0;
+    int scale = dm1_v1_projectile_scale_units(depth, cell);
+    scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
+    if (scale < 2) scale = 2;
+    /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
+     * indices 4 and 5. F0129 uses centred 6.6 sampling. */
+    int scaleIndex = 2 * depth - (cell >> 1);
+    const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
+    return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
+        row, cell, scale, 0, palette, plan);
 }
 
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
@@ -63105,19 +63124,43 @@ static int m11_draw_thrown_object_projectile_sprite(
             (int)slot->height, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h, plan.use_mirror);
     }
-    if (plan.use_mirror) {
-        M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
-                                         framebufferHeight, plan.draw_x,
-                                         plan.draw_y, plan.draw_w, plan.draw_h,
-                                         plan.transparent_color);
+    int depth = m11_pc34_projectile_depth(sourceZoneRow);
+    if (s_m11_dm1_projectile_draws.owner == state &&
+        m11_dm1_english_input_identity(state) && viewLane == 0 && depth >= 0 &&
+        dm1_viewport_3d_f0115_c2500_c2900_row(depth, 0) == sourceZoneRow) {
+        /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
+         * G2030/G2031 use physical depth and the near/far half-cell
+         * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */
+        if ((!depth && relativeCell >= 2) || (depth == 3 && relativeCell < 2)) return 0;
+        int index = depth ? 2 * depth - 1 - (relativeCell >> 1) : -1;
+        int scale = depth ? dm1_viewport_3d_object_source_scale_units(index) : 32;
+        int paletteIndex = (index + 1) >> 1;
+        const uint8_t *palette = paletteIndex == 1 ? DM1_FloorOrnPalette_D2 :
+                                 paletteIndex == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+        DM1_ProjectileSpriteBlitPlan raster;
+        if (!m11_draw_pc34_projectile_raster(state, slot, framebuffer, framebufferWidth,
+                framebufferHeight, sourceZoneRow, relativeCell, scale, plan.use_mirror,
+                palette, &raster)) return 0;
+        plan.draw_x = raster.draw_x;
+        plan.draw_y = raster.draw_y;
+        plan.draw_w = raster.draw_w;
+        plan.draw_h = raster.draw_h;
+        s_m11_dm1_projectile_host_presentation_receipt.scaleUnits = scale;
     } else {
-        M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
-                                   framebufferHeight, plan.draw_x, plan.draw_y,
-                                   plan.draw_w, plan.draw_h,
-                                   plan.transparent_color);
+        if (plan.use_mirror) {
+            M11_AssetLoader_BlitScaledMirror(slot, framebuffer, framebufferWidth,
+                                             framebufferHeight, plan.draw_x,
+                                             plan.draw_y, plan.draw_w, plan.draw_h,
+                                             plan.transparent_color);
+        } else {
+            M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
+                                       framebufferHeight, plan.draw_x, plan.draw_y,
+                                       plan.draw_w, plan.draw_h,
+                                       plan.transparent_color);
+        }
+        m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
+            plan.draw_h, plan.use_mirror ? 1 : 0, plan.transparent_color);
     }
-    m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
-        plan.draw_h, plan.use_mirror ? 1 : 0, plan.transparent_color);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_projectile_host_presentation_receipt.valid = 1;
         s_m11_dm1_projectile_host_presentation_receipt.projectileLane = 1;

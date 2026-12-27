@@ -241,11 +241,13 @@ The CPU and GL paths apply the correction after shading. Adaptive exposure
 disables it, and changing the option invalidates temporal history. Legacy
 named-pose sprites and unrelated objects remain unchanged.
 
-Original PC34 source-sprite fixture RGB MAE improved from 40.097 to 30.044
-on CPU and 40.514 to 33.059 on GL for the projectile. The floor item
-fixture improved from 33.667 to 24.000 and 28.000 to 19.667 respectively.
-The T449 host projectile improved from 33.453 to 23.172 with zero material
-or HUD changes.
+With the [corrected G523 projection](../parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-projection),
+the first-monster projectile fixture measured RGB MAE 40.317 to 30.192
+on CPU and 40.955 to 33.452 on GL at T448. At T449 the host comparison
+improved from 48.381 to 46.534 with zero material or HUD changes.
+The D3C floor item in this view is behind the cutoff in F0115 line
+4923. The projectile test checks its absence and the separate floor
+tests below measure floor-item luminance.
 
 Four original-media floor receipt host poses measured 20.192 to 17.188,
 19.038 to 16.333, 28.158 to 21.929, and 30.676 to 22.335 RGB MAE.
@@ -273,18 +275,16 @@ Unmatched or newly visible projectiles retain their current position.
 Changing the option invalidates history. The resulting vectors feed both
 temporal resolve and velocity-based motion blur.
 
-In original PC34 T448→449 the source projectile moved 10 indexed pixels,
-or 20 viewport pixels. CPU and GL probes measured 20.000 horizontal pixels
-on all 1,752 opaque viewport pixels. The previous projection reported zero.
-With source sprite luminance enabled, TAA on and blur off, the union of
-the old and new cutout masks measured RGB MAE 32.538 without reprojection
-and 28.418 with it. The overlapping region changed from 31.398 to 22.644.
+In the original-media T448→449 sequence the G523 bitmap now shrinks
+from 64×16 to 54×13. The dimension check prevents rigid translation of
+the old bitmap. All 1,764 samples in the T449 diagnostic mask retained
+zero velocity within 0.02 pixels, with and without the option. The GL
+control translates a fixed-size sprite by 10 indexed pixels and checks
+for 20 viewport pixels of horizontal motion. This control is synthetic.
 
 `FIRESTAFF_DM1_MODERN_MOTION_BLUR` accepts a strength from 0 to 1.
-The existing default is 0.2. With that blur enabled, the corrected vector
-smears the projectile and the same sharp-source comparison rose to 35.322.
-The original PC34 image contains no cinematic shutter blur. Motion
-reprojection remains opt-in pending more animated scenes.
+The existing default is 0.2. Motion reprojection remains opt-in pending
+more animated scenes.
 
 The first-monster test supports
 `FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_PROBE=1` for the CPU velocity

@@ -138,15 +138,17 @@ static int sandals_draw(M11_GameViewState *s, int row, int scale, int w, int h,
 }
 
 /* DOSBox-X PC34 English Hall deltas from tools/dm1_measure_pc34_spell.py.
- * ReDMCSB DUNVIEW.C F0115:5668-5721 projects both caster types using the
- * same C2900 rows. Compare the opaque pixels at absolute screen coordinates,
- * including colour and transparent gaps, without storing original art. */
-static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
-                           unsigned samples, uint32_t expected)
+ * ReDMCSB DUNVIEW.C F0115:5668-5721,5896-5900 uses C2900 for spells and
+ * thrown objects. Compare absolute screen coordinates and RGB. The clean
+ * view behind G523 is black, so keep its black folds in the opacity count
+ * and omit them only from the DOS delta checksum. */
+static int hall_projectile_draw(M11_GameViewState *s, int graphic, int row,
+                                unsigned samples, uint32_t expected,
+                                unsigned expectedOpaque, int scale)
 {
     M11_Dm1ProjectileHostPresentationReceipt r;
-    unsigned char rgba[32 * 32 * 4], palette[256][3];
-    unsigned w, h, count = 0;
+    unsigned char rgba[64 * 16 * 4], palette[256][3];
+    unsigned w, h, count = 0, opaque = 0;
     uint32_t hash = 2166136261u;
     M11_GameView_Draw(s, frame, 320, 200);
     if (!M11_Render_CopyIndexedPaletteRgb8(palette) ||
@@ -164,18 +166,46 @@ static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
             unsigned index = frame[(r.destinationY + y) * 320 + r.destinationX + x];
             if (p[3] != 255 || index < 16 || index > 31 ||
                 memcmp(palette[index], p, 3)) return 0;
+            ++opaque;
+            if (graphic == 523 && !(p[0] | p[1] | p[2])) continue;
             hash = (hash ^ (r.destinationX + x)) * 16777619u;
             hash = (hash ^ (r.destinationY + y)) * 16777619u;
             for (int c = 0; c < 3; ++c) hash = (hash ^ p[c]) * 16777619u;
             ++count;
         }
     }
+    if (opaque != expectedOpaque || (graphic == 523 &&
+        (!r.objectMaterial || r.scaleUnits != scale))) return 0;
     if (count != samples || hash != expected) {
         fprintf(stderr, "G%d row %d got %u pixels %08x, expected %u %08x\n",
                 graphic, row, count, (unsigned)hash, samples, (unsigned)expected);
         return 0;
     }
     return 1;
+}
+
+static int hall_spell_draw(M11_GameViewState *s, int graphic, int row,
+                           unsigned samples, uint32_t expected)
+{
+    return hall_projectile_draw(s, graphic, row, samples, expected, samples, 0);
+}
+
+static int hall_shirt_draw(M11_GameViewState *s, int right, unsigned step)
+{
+    static const struct {
+        unsigned row, scale, opaque, changed;
+        uint32_t leftHash, rightHash;
+    } shots[] = {
+        {11, 32, 638, 613, 0xc96920cfu, 0x4ff26a3bu},
+        { 8, 27, 441, 420, 0xbc5e3d76u, 0x466e6ec6u},
+        { 8, 21, 267, 254, 0xfb04a19cu, 0x2eaa7172u},
+        { 5, 18, 202, 194, 0x88d31626u, 0xe6de6546u},
+        { 5, 14, 123, 109, 0x87973f95u, 0u}
+    };
+    if (step >= sizeof(shots) / sizeof(shots[0])) return 0;
+    uint32_t hash = right ? shots[step].rightHash : shots[step].leftHash;
+    return hash && hall_projectile_draw(s, 523, shots[step].row, shots[step].changed,
+                                        hash, shots[step].opaque, shots[step].scale);
 }
 
 static const M12_MenuInput route[] = {
@@ -222,6 +252,27 @@ done:
     return 0;
 }
 
+static int hall_throw_shirt(M11_GameViewState *s, int right)
+{
+    /* F0375/F0329. The throw zone selects the flight cell,
+     * while G0312 still tracks south, regardless of CHANI's slot. */
+    REQUIRE(click(s, 54, 14) && s->inventoryPanelActive && click(s, 42, 87) &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == 0x9827,
+            "lift CHANI's silk shirt");
+    (void)M11_GameView_HandlePointerButtonRelease(s, 42, 87, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_PollDm1SourceCommands(s);
+    REQUIRE(!s->v1InventoryDragActive && click(s, 54, 14) &&
+            !s->inventoryPanelActive && click(s, right ? 142 : 80, right ? 70 : 60) &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+            !party_owners(s, 0x9827) && s->world.projectiles.count == 1 &&
+            s->world.things->projectiles[0].slot == 0x9827 &&
+            s->world.projectiles.entries[0].cell == (right ? 3 : 2),
+            "throw CHANI's silk shirt along the corridor");
+    return 1;
+done:
+    return 0;
+}
+
 /* CHAMPION.C F0326:2065-2069 and F0328:2189-2193, GAMELOOP.C:150-155
  * and COMMAND.C F0380:2096-2106. Launch consumes the first of four
  * ticks. Queue retries must not advance another tick. */
@@ -231,19 +282,7 @@ static int hall_projectile_wait(M11_GameViewState *s, const char *archive,
     REQUIRE(hall_spell_entry(s, archive, !throwing), "prepare CHANI's forward-step control");
     if (modern) s->presentationMode = M12_PRESENTATION_V22_MODERN;
     if (throwing) {
-        /* F0375/F0329. The right throw zone selects the flight cell,
-         * while G0312 still tracks south, regardless of CHANI's slot. */
-        REQUIRE(click(s, 54, 14) && s->inventoryPanelActive && click(s, 42, 87) &&
-                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == 0x9827,
-                "lift CHANI's silk shirt");
-        (void)M11_GameView_HandlePointerButtonRelease(s, 42, 87, M11_DM1_MOUSE_MASK_LEFT);
-        (void)M11_GameView_PollDm1SourceCommands(s);
-        REQUIRE(!s->v1InventoryDragActive && click(s, 54, 14) && !s->inventoryPanelActive && click(s, 142, 70) &&
-                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
-                !party_owners(s, 0x9827) && s->world.projectiles.count == 1 &&
-                s->world.things->projectiles[0].slot == 0x9827 &&
-                s->world.projectiles.entries[0].cell == 3,
-                "throw CHANI's silk shirt down the right side of the corridor");
+        REQUIRE(hall_throw_shirt(s, 1), "throw CHANI's shirt before stepping");
     } else {
         REQUIRE(click(s, 236, 52) && click(s, 292, 52) && click(s, 250, 52) && click(s, 250, 68),
                 "cast Lo Des Ew before stepping in its direction");
@@ -264,11 +303,15 @@ static int hall_projectile_wait(M11_GameViewState *s, const char *archive,
                     s->world.projectileDisabledMovementTicks == wait,
                     "forward command waits without advancing on polling");
         }
+        if (throwing)
+            REQUIRE(hall_shirt_draw(s, 1, 3 - wait),
+                    "silk shirt matches the DOS launch and both D1C views");
         idle(s, 1);
     }
     REQUIRE(!pipeline->projectileDisabledMovementTicks && !s->world.projectileDisabledMovementTicks &&
             s->world.party.mapY == 3 && pipeline->commandQueue.count == 1 &&
-            (throwing || hall_spell_draw(s, 483, 5, 3, 0xeaefa52bu)),
+            (throwing ? hall_shirt_draw(s, 1, 3)
+                      : hall_spell_draw(s, 483, 5, 3, 0xeaefa52bu)),
             "last stationary DOS frame precedes the step");
     if (throwing) {
         const struct ProjectileInstance_Compat *flight = &s->world.projectiles.entries[0];
@@ -843,6 +886,13 @@ int main(void)
             flight->cell == 3 && !M11_GameView_GetDm1ProjectileDrawCount() &&
             !M11_GameView_GetDm1ProjectileDrawOverflow(),
             "D3C suppresses the farther half without losing the live C14");
+    REQUIRE(hall_spell_entry(&state, archive, 0) && hall_throw_shirt(&state, 0),
+            "throw left without moving forward");
+    for (unsigned step = 0; step < 5; ++step) {
+        if (step) idle(&state, 1);
+        REQUIRE(hall_shirt_draw(&state, 0, step),
+                "left throw matches DOS through both halves of D2C");
+    }
     for (int modern = 0; modern <= 1; ++modern)
         for (int mouse = 0; mouse <= 1; ++mouse) {
             REQUIRE(hall_projectile_wait(&state, archive, modern, mouse, 0),

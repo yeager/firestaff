@@ -16,7 +16,9 @@ aspects, interleaved or overlapping shots and native save timelines. Reproduce t
 The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 covers player casts at D0C through D3C and D1R through D3R.
 Check the movement lock after firing a bow or using a magic item.
-Resolve the G523 shirt size differences seen in the Hall throw test. Review kinetic scaling for other materials and CSB.
+Check later G523 flight and landing times, D3C and side corridors.
+The left DOS shirt throw landed earlier than the M11 test throw.
+Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
 
