@@ -22,6 +22,7 @@
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_tripo_golem.h"
 #include "csb_v22_bob_creature.h"
 #include "csb_v22_mummy_aspect_pc34.h"
 #include "csb_v22_scene_things_pc34.h"
@@ -407,6 +408,54 @@ done:
     return ok;
 }
 
+static int check_golem_index(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const float projection[16],
+    const uint8_t palette[16][3], uint8_t *plain, uint8_t *indexed,
+    uint8_t *fallback, size_t size)
+{
+    int count = csb_v22_tripo_golem_vertex_count(), unique, ok = 0;
+    size_t floats = (size_t)count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+    float *local = malloc(floats * sizeof(float)), *world = malloc(floats * sizeof(float));
+    uint16_t *indices = malloc((size_t)count * sizeof(*indices));
+    uint16_t *reps = malloc((size_t)count * sizeof(*reps));
+    uint8_t *color = malloc(CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES);
+    CSB_V22_ActorPacket packet = {0};
+    CSB_V22_GLActorDraw actor = {0};
+    if (!local || !world || !indices || !reps || !color) goto done;
+    unique = csb_v22_tripo_golem_index_map(indices, reps, (size_t)count);
+    if (!unique || !csb_v22_tripo_golem_build(0, 0, local, floats) ||
+        !csb_v22_tripo_golem_place(local, count, 0.0f, -1.5f, world, floats) ||
+        !csb_v22_tripo_golem_texture(palette, color, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES))
+        goto done;
+    packet.vertex_count = count;
+    packet.extended_vertices = world;
+    actor.packet = &packet;
+    actor.rgba = color;
+    actor.rgba_size = CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES;
+    actor.width = CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH;
+    actor.height = CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT;
+    actor.detail_rgba = csb_v22_tripo_golem_pbr();
+    actor.detail_size = CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+                                             projection, plain, size, WIDTH*4)) goto done;
+    actor.indices = indices;
+    actor.representatives = reps;
+    actor.indexed_vertex_count = unique;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+                                             projection, indexed, size, WIDTH*4) ||
+        memcmp(plain, indexed, size)) goto done;
+    indices[0] = (uint16_t)unique;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+                                             projection, fallback, size, WIDTH*4) ||
+        memcmp(plain, fallback, size)) goto done;
+    printf("CSB Golem indexed GL: %d -> %d vertices, exact=1 invalid_map=fallback\n",
+           count, unique);
+    ok = 1;
+done:
+    free(color); free(reps); free(indices); free(world); free(local);
+    return ok;
+}
+
 static int check_scene_scale(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment,
     const float projection[16], const uint8_t *native, uint8_t *scaled,
@@ -709,6 +758,11 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-golem-index") == 0) {
+        ok = check_golem_index(&renderer, &packet, view_projection, palette,
+                               first, second, saved, pixels);
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-planar-reflection") == 0) {
         ok = check_planar_reflection(&renderer, &packet, view_projection,
                                      first, second, saved, pixels);

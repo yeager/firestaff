@@ -124,6 +124,9 @@ typedef struct CSB_V22_GLViewportState {
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
     float *tripo_templates[16];
+    uint16_t golem_indices[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
+    uint16_t golem_representatives[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES];
+    int golem_index_count;
     float *shared_templates[CSB_V22_SHARED_CREATURE_COUNT * 8];
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
@@ -3640,6 +3643,19 @@ static int prepare_scene_actors(
                 draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
                 draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr() : NULL;
                 draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES : 0;
+                if (golem) {
+                    if (!state->golem_index_count) {
+                        state->golem_index_count = csb_v22_tripo_golem_index_map(
+                            state->golem_indices, state->golem_representatives,
+                            CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
+                        if (!state->golem_index_count) state->golem_index_count = -1;
+                    }
+                    if (state->golem_index_count > 0) {
+                        draws[count].indices = state->golem_indices;
+                        draws[count].representatives = state->golem_representatives;
+                        draws[count].indexed_vertex_count = state->golem_index_count;
+                    }
+                }
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

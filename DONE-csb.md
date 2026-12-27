@@ -12318,3 +12318,22 @@ planar probes for F31E and F31J. Missing media or an unavailable GL
 context returns skip 77. Four tests passed on the desktop GPU and Mesa
 software rendering. An explicit missing-file invocation returned 77.
 These tests use controlled scenes and do not establish live parity.
+
+## CSB Modern indexed Tripo Golem submission
+
+The Modern Golem uses a source-vertex and projected-UV-tile index map.
+Normals and UV seams remain distinct. The renderer verifies every expanded
+corner against its representative before using indexed submission and falls
+back to the expanded draw if the map or allocation is invalid. Other actors
+keep their existing path.
+
+The Golem submits 7,666 unique vertices and 23,997 indices instead of
+23,997 expanded vertices. This reduces vertex upload size, while actual
+vertex shader invocations depend on GPU cache behavior. Optional offline
+meshoptimizer ordering can improve the index order further. No sustained
+frame-rate improvement has been established.
+
+All eight Golem poses passed exact attribute comparisons. Original FM Towns
+English and Japanese GL captures matched the preceding renderer byte-for-byte
+on AMD and Mesa. The focused `--check-golem-index` probe also compared
+expanded and indexed draws and verified invalid-map fallback on both drivers.

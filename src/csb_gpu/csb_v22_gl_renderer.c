@@ -111,7 +111,8 @@ typedef struct CSB_V22_GLState {
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, bloom_program, display_program;
-    GLuint vao, vbo, wall_ubo;
+    GLuint vao, vbo, wall_ubo, index_buffer;
+    float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint shared_maps[3];
     GLfloat shared_rects[11][4];
@@ -705,6 +706,8 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
+    if (state->index_buffer) glDeleteBuffers(1, &state->index_buffer);
+    free(state->indexed_vertices);
     if (state->wall_ubo) glDeleteBuffers(1, &state->wall_ubo);
     if (state->vao) glDeleteVertexArrays(1, &state->vao);
     if (state->albedo) glDeleteTextures(1, &state->albedo);
@@ -1675,6 +1678,49 @@ static float creature_focus_depth(const CSB_V22_GLActorDraw *actors, int count,
     return nearest <= 1.0f ? nearest : -1.0f;
 }
 
+/* Compact only exact duplicate attributes. An invalid map or allocation
+ * failure leaves the ordinary expanded draw available. The map is owned
+ * by the caller and may preserve UV seams and per-vertex normals. */
+static int draw_indexed_actor(CSB_V22_GLState *state,
+                              const CSB_V22_GLActorDraw *actor)
+{
+    const float *source = csb_v22_actor_packet_vertices(actor->packet);
+    const int count = actor->packet->vertex_count, unique = actor->indexed_vertex_count;
+    const size_t stride = CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float);
+    if (!actor->indices || !actor->representatives || unique < 1 ||
+        unique >= count || count > UINT16_MAX) return 0;
+    for (int i = 0; i < unique; ++i)
+        if (actor->representatives[i] >= count) return 0;
+    for (int i = 0; i < count; ++i) {
+        unsigned int index = actor->indices[i];
+        if (index >= (unsigned int)unique ||
+            memcmp(source + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS,
+                   source + actor->representatives[index]*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS,
+                   stride) != 0) return 0;
+    }
+    if (!state->indexed_vertices) {
+        state->indexed_vertices = malloc((size_t)CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
+                                         stride);
+        if (!state->indexed_vertices) return 0;
+    }
+    if (!state->index_buffer) {
+        glGenBuffers(1, &state->index_buffer);
+        if (!state->index_buffer) return 0;
+    }
+    for (int i = 0; i < unique; ++i)
+        memcpy(state->indexed_vertices + i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS,
+               source + actor->representatives[i]*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS,
+               stride);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)unique * stride),
+                 state->indexed_vertices, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, state->index_buffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(uint16_t)),
+                 actor->indices, GL_DYNAMIC_DRAW);
+    glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, NULL);
+    return 1;
+}
+
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
@@ -2262,12 +2308,14 @@ static int draw_internal(
                         ? state->previous_actor_z[prior] -
                           csb_v22_actor_packet_vertices(actor->packet)[2] : 0.0f);
         }
-        glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
-        glBufferData(GL_ARRAY_BUFFER,
-                     (GLsizeiptr)actor->packet->vertex_count *
-                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float),
-                     csb_v22_actor_packet_vertices(actor->packet), GL_DYNAMIC_DRAW);
-        glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
+        if (!draw_indexed_actor(state, actor)) {
+            glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+            glBufferData(GL_ARRAY_BUFFER,
+                         (GLsizeiptr)actor->packet->vertex_count *
+                             CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float),
+                         csb_v22_actor_packet_vertices(actor->packet), GL_DYNAMIC_DRAW);
+            glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
+        }
     }
     } /* mirrored and normal scene passes */
     if (state->temporal_aa) {

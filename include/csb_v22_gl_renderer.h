@@ -42,6 +42,11 @@ typedef struct CSB_V22_GLActorDraw {
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
+    /* Optional indexed submission of an expanded packet. indices has one
+     * entry per corner, representatives maps each unique vertex to a corner.
+     * Invalid or nonidentical attributes fall back to the expanded draw. */
+    const uint16_t *indices, *representatives;
+    int indexed_vertex_count;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
