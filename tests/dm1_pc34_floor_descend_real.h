@@ -173,7 +173,7 @@ static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
 }
 /* ReDMCSB MENU.C:44-49,65 and SYMBOL.C:F0399:17-39 define
  * the paid power and Ya symbols for the original stamina potion. */
-static int dm1fd_prepare_ya(M11_GameViewState *s,unsigned char *fb)
+static int dm1fd_prepare_ya(M11_GameViewState *s,unsigned char *fb,int power)
 {
  int slot=-1;
  unsigned short flask=THING_NONE;
@@ -186,7 +186,7 @@ static int dm1fd_prepare_ya(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"Map8 native Ya resources caster2 mana%u skill%d flaskSlot%d type%d flask%04x owners%d cursor%04x T%u\n",
   mana,skill,slot,s->world.things->potions[21].type,flask,slot>=0?dm1cavern_owners(s,flask):-1,
   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),s->world.gameTick);
- FD_REQUIRE(slot>=0&&s->world.things->potions[21].type==20&&mana>=5u&&skill>=2&&
+ FD_REQUIRE(slot>=0&&s->world.things->potions[21].type==20&&power>=1&&power<=2&&mana>=(power==1?3u:5u)&&skill>=2&&
   dm1cavern_owners(s,flask)==1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
   "original empty flask, actual Healing skill and finite mana admit Lo Ya");
  unsigned short hand=s->world.party.champions[2].inventory[CHAMPION_SLOT_ACTION_HAND];
@@ -202,11 +202,11 @@ static int dm1fd_prepare_ya(M11_GameViewState *s,unsigned char *fb)
  if(!s->spellPanelOpen)FD_REQUIRE(dm1heal_click(s,fb,319,74),"open original rune panel");
  if(s->dm1SpellCasting.magicCasterIndex!=2)FD_REQUIRE(dm1heal_click(s,fb,295,43)&&
   s->dm1SpellCasting.magicCasterIndex==2,"actual caster tab selects WUUF");
- FD_REQUIRE(s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,250,52)&&
-  s->world.party.champions[2].mana.current==mana-2&&dm1heal_click(s,fb,236,52)&&
-  s->world.party.champions[2].mana.current==mana-5u&&dm1heal_click(s,fb,250,68)&&
+ FD_REQUIRE(s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,236+(power-1)*14,52)&&
+  s->world.party.champions[2].mana.current==mana-(unsigned)power&&dm1heal_click(s,fb,236,52)&&
+  s->world.party.champions[2].mana.current==mana-(power==1?3u:5u)&&dm1heal_click(s,fb,250,68)&&
   s->spellBuffer.runeCount==0&&s->world.things->potions[21].type==11&&
-  s->world.things->potions[21].power>=80&&s->world.things->potions[21].power<=95,
+  s->world.things->potions[21].power>=power*40&&s->world.things->potions[21].power<=power*40+15,
   "real Lo Ya pays exact rune costs and creates a source-bounded native stamina potion");
  if(slot!=CHAMPION_SLOT_ACTION_HAND){
   FD_REQUIRE(dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
@@ -238,6 +238,24 @@ static int dm1fd_drink_ya(M11_GameViewState *s,unsigned char *fb,int recipient)
   !dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,slot)||!dm1heal_close_inventory(s,fb,2))return 0;
  fprintf(stderr,"Map8 native Ya recipient%d stamina%u->%u T%u\n",recipient,before,s->world.party.champions[recipient].stamina.current,s->world.gameTick);
  return 1;
+}
+/* Recover native mana at the opened Door132 before spending another
+ * original flask dose. Rest can wake normally when a creature approaches. */
+static int dm1fd_map8_recover_ya(M11_GameViewState *s,unsigned char *fb)
+{
+ unsigned start=s->world.gameTick;
+ if(s->world.party.champions[2].mana.current<3){
+  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
+  for(int n=0;n<256&&s->resting&&s->world.party.champions[2].mana.current<3;n++){
+   if(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<3)break;
+   if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s))return 0;
+  }
+  if(s->resting)(void)M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE);
+ }
+ fprintf(stderr,"Map8 native rest for Ya T%u->%u mana%u stamina%u nearest%d\n",
+  start,s->world.gameTick,s->world.party.champions[2].mana.current,
+  s->world.party.champions[2].stamina.current,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY));
+ return s->world.party.champions[2].mana.current>=3&&dm1fd_prepare_ya(s,fb,1)&&dm1fd_drink_ya(s,fb,2);
 }
 /* Follow the source terrain route through the southern passage. Stop if a
  * live group blocks a step; the caller must not install a pose or clear it. */
@@ -698,7 +716,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
       (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")||getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY"))){
     if(getenv("FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE")){
-     FD_REQUIRE(dm1fd_prepare_ya(s,fb)&&dm1fd_drink_ya(s,fb,2),
+     FD_REQUIRE(dm1fd_prepare_ya(s,fb,1)&&dm1fd_drink_ya(s,fb,2)&&
+      dm1fd_prepare_ya(s,fb,1)&&dm1fd_drink_ya(s,fb,0),
       "WUUF pays for an original flask of Lo Ya and drinks it through the native mouth");
     } else {
      unsigned hp=s->world.party.champions[0].hp.current;
@@ -859,6 +878,20 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       for(int wait=0;secondOpen&&wait<64&&(*door132&7);wait++)
        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
       fprintf(stderr,"Map8 alternate stair route Door132 east-side rendered button click%d state%d\n",secondOpen,*door132&7);
+     }
+     if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_DIRECT_STAIR_ONLY")&&
+        getenv("FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE")&&secondOpen&&(*door132&7)==0){
+      int a=-1,x=-1,y=-1;
+      int terrain=dm1fd_plan_down_stair(s,8,9,&a,&x,&y,1);
+      int live=dm1fd_plan_down_stair(s,8,9,&a,&x,&y,0);
+      fprintf(stderr,"Map8 native down-stair plan terrain%d live%d action%d stair%d,%d GT%u\n",
+       terrain,live,a,x,y,s->world.gameTick);
+      if(!live||!dm1fd_map8_recover_ya(s,fb))return 0;
+      int descended=dm1_pc34_floor_descend_real(s,8);
+      fprintf(stderr,"Map9 native direct arrival%d map%d:%d,%d GT%u HP%u/%u/%u\n",
+       descended,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,
+       s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+      return descended&&s->world.party.mapIndex==9&&dm1iron_party_alive(s);
      }
      if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||

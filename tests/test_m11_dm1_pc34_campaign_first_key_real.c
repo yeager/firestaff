@@ -6176,6 +6176,7 @@ int main(void)
         int gem = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY") != NULL;
         int door98 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY") != NULL;
         int map9 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY") != NULL;
+        int directMap9 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_DIRECT_STAIR_ONLY") != NULL;
         int returned = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY") != NULL;
         int directPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DIRECT_PLATE_ONLY") != NULL;
         int firstPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIRST_PLATE_ONLY") != NULL;
@@ -6854,6 +6855,10 @@ int main(void)
                          dm1cavern_owners(&state, 0x2405u) == 1 &&
                          dm1cavern_owners(&state, 0x2848u) == 1 &&
                          (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2848u) :
+             directMap9 ? (map9 && pose(&state, 9, 12, 0, 2) &&
+                           getenv("FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE") &&
+                           state.world.things->sensors[252].sensorType != 0 &&
+                           state.world.things->sensors[253].sensorType != 0) :
              map9 ? (pose(&state, 9, 12, 0, 2) &&
                      dm1cavern_owners(&state, 0x2405u) == 1 &&
                      dm1cavern_owners(&state, 0x2848u) == 1 &&
@@ -6912,6 +6917,8 @@ int main(void)
                                        "FAIL normal-resource PC34 direct six-plate entry") :
              returned ? (verified ? "PASS normal-resource PC34 reciprocal map8 return" :
                                    "FAIL normal-resource PC34 reciprocal map8 return") :
+             directMap9 ? (verified ? "PASS normal-resource PC34 direct map9 stair arrival without gem" :
+                                      "FAIL normal-resource PC34 direct map9 stair arrival without gem") :
              map9 ? (verified ? "PASS normal-resource PC34 native map9 stair arrival" :
                                 "FAIL normal-resource PC34 native map9 stair arrival") :
              door98 ? (verified ? "PASS normal-resource PC34 map8 Door98 Gem crossing" :
