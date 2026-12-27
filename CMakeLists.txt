@@ -81116,6 +81116,10 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_rope.c
     src/engine/dm1_modern_box.c
     src/engine/dm1_modern_amulet.c
+    src/engine/dm1_modern_boots.c
+    src/csb_gpu/csb_v22_gl_boots.c
+    src/csb_gpu/csb_v22_gl_upright_boots.c
+    src/csb_gpu/csb_v22_gl_leather_sandals.c
     src/csb_gpu/csb_v22_gl_amulet.c
     src/csb_gpu/csb_v22_gl_gem.c
     src/csb_gpu/csb_v22_gl_compass.c
@@ -81159,6 +81163,9 @@ if(BUILD_TESTING)
         firestaff_dm1_modern_creature_mesh)
     add_test(NAME dm1_modern_red_potion_render COMMAND test_dm1_modern_red_potion_render)
     add_executable(test_dm1_modern_item_source tests/test_dm1_modern_item_source.c)
+    add_executable(test_dm1_modern_boots tests/test_dm1_modern_boots.c)
+    target_link_libraries(test_dm1_modern_boots PRIVATE firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_boots COMMAND test_dm1_modern_boots)
     target_link_libraries(test_dm1_modern_item_source PRIVATE firestaff_m11)
     add_test(NAME dm1_modern_item_source COMMAND test_dm1_modern_item_source)
     add_executable(test_dm1_modern_native_hd

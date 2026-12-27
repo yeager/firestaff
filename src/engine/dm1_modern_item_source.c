@@ -33,6 +33,14 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* F0141/F0033 select the PC34 footwear icons from G0237. Require
+     * the raw subtype and icon as well as the decoded armour record. */
+    if(type==THING_TYPE_ARMOUR){
+        int icon=sub==4u?114:sub==18u?113:sub==15u?119:
+                 sub==56u?194:sub==3u?112:-1;
+        if(icon>=0 && (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon))return 0;
+    }
     /* The waterskin's inventory icon changes with the raw charge bits,
      * while its floor graphic remains G505. F0141/F0033 own both decisions.
      * Reject a stale decoded mirror before selecting the shared mesh. */

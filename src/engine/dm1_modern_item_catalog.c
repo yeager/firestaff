@@ -15,6 +15,7 @@ const DM1ModernItemImport *dm1_modern_compass_import(void);
 const DM1ModernItemImport *dm1_modern_rope_import(void);
 const DM1ModernItemImport *dm1_modern_box_import(void);
 const DM1ModernItemImport *dm1_modern_amulet_import(void);
+const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype);
 
 /* ReDMCSB DUNGEON.C G0237:89-98,103 and DUNVIEW.C G0209:1426,1504.
  * Both editions use one long-neck silhouette for the liquid and empty
@@ -112,6 +113,7 @@ static const DM1ModernItemImport *long_flask(int empty)
  * Other identities retain their authenticated source sprites. */
 const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
 {
+    if(type==THING_TYPE_ARMOUR)return dm1_modern_boots_import(subtype);
     /* DUNGEON.C G0237 row 0 and DUNVIEW.C G0209 select G500. */
     if(type==THING_TYPE_SCROLL&&subtype==0u)return &dm1_scroll_import;
     /* DUNGEON.C G0237 rows 2–7 and 18–21 select G566 and G567. */
