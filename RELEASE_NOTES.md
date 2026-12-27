@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Modern DM1 gently blurs the distant background when a creature is
+  visible, keeping the focus plane sharp during camera movement.
+
 - Lone PC34 Vexirks now turn and cast with their active animation.
   Modern restores the wall and floor behind their spell trails.
 
