@@ -1,3 +1,9 @@
+## Two Screamers beside a wall ornament
+
+[PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)
+verified the approach to group 160 through three distances, including
+the original G268 pixels beside the pair.
+
 ## Three Mummies and the floor marking
 
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)

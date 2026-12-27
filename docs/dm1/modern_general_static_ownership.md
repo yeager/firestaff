@@ -728,3 +728,38 @@ the baseline at 380708ea854. The largest mean absolute RGB difference
 between CPU and OpenGL was 0.46 levels. This check covers the
 three-member group in the centre lane without a teleporter. It does
 not extend to attack images, other group sizes or field intersections.
+
+### Two Screamers beside a wall ornament
+
+Start a fresh PC34 game with a controlled camera at (19,16,W) on
+map 1. Draw tick 0 and step forward on ticks 1 and 7. Use native
+idle updates otherwise and draw through tick 13. Group 160 stays
+at (16,16). The test leaves creature and sensor updates to the game.
+
+| Tick | Range | Graphic | F0115 pixels per member | G268 pixels |
+| --- | --- | --- | ---: | ---: |
+| 0 | D3C | G798 | 380 | 0 |
+| 1 | D2C | G799 | 864 | 97 |
+| 7 and 13 | D1C | G603 | 2014 | 191 |
+
+ReDMCSB DUNVIEW.C F0128 lines 8466–8542 place the wall Things
+at (15,13) outside the drawing passes along this route. The portal
+at (13,16) never reaches F0113. DUNGEON.C F0172 line 2573 maps the
+text at (14,16) to the back face when it reaches D3C. The check
+requires an empty F0107 inscription list for this case. The corridor
+sensor at (14,14) has ornament ordinal zero and no F0108 marks survive.
+
+The progressive presenter verifies two live members, distinct F0145
+cells and the two rear C3200 anchors. The meshes use the same rear
+quarter-cell offset as a full group. Every pixel must belong to a
+room surface, a matching F0115 write or the recorded F0107 wall
+ornament. The latter keeps its indexed EPX output. The original-media
+test checks all 16 output samples per ornament pixel and verifies that
+a changed ornament pixel or duplicate cells prevent mesh admission.
+
+The indexed frames, palette, owner pages and projected writer order
+matched the baseline at e847cfab401 in both renderers. The largest
+mean absolute CPU versus OpenGL RGB difference in the four viewport
+captures was 0.39 levels. This is a controlled native approach to a
+centre pair. It does not show a group inside a field or establish a
+campaign route.

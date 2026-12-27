@@ -55,7 +55,9 @@ cover three recorded draws in both lanes. Verify a D1R view with actual
 indexed creature draws.
 [Three Mummies](docs/dm1/modern_general_static_ownership.md#three-mummies-and-the-floor-marking)
 cover a partially occupied centre formation and F0108 floor markings.
-Check two-member groups and attack poses separately.
+[Two Screamers](docs/dm1/modern_general_static_ownership.md#two-screamers-beside-a-wall-ornament)
+cover a centre pair beside G268. Check lateral pairs, other creature
+types and attack poses separately.
 [Two separate D2 fields](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
 cover one moving Ghost with a fully visible silhouette. Verify views
 where the fields or a foreground wall obstruct the actor.

@@ -1155,6 +1155,94 @@ static int split_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
     return 1;
 }
 
+/* Controlled map 1 start. Native steps bring group 160 into D2 then
+ * D1 beside G268. Check both meshes and every protected ornament pixel
+ * through the live presenter at all three distances. */
+static int screamer_pair_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static const int graphic[3]={603,799,798};
+    static const unsigned seen[3]={2014,864,380},wall[3]={191,97,0};
+    static uint8_t owner[224*136],actor[224*136],ornament[224*136*4];
+    uint8_t palette6[256][3],palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=1;
+    s->world.party.mapX=19;s->world.party.mapY=16;s->world.party.direction=3;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(int tick=0;tick<=13;tick++){
+        if(tick==1 || tick==7){
+            if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
+        }else if(tick)M11_GameView_AdvanceIdleTick(s);
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=0 && tick!=1 && tick!=7 && tick!=13)continue;
+        int depth=!tick?3:tick==1?2:1;
+        unsigned opaque;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid || r.groupThing!=0x10a0 || r.graphicsId!=graphic[depth-1] ||
+           r.sourceMapX!=16 || r.sourceMapY!=16 || s->world.party.mapX!=16+depth ||
+           M11_GameView_GetDm1CreatureDrawCount()!=2 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,ornament,sizeof(ornament),&opaque) ||
+           opaque!=wall[depth-1])return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+        int w,h;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            if(presentSuccess!=before+1 || observedPreviousPoses!=(tick==13?2:0))return 0;
+            for(int j=0;j<2;j++){
+                float error=observedScreamerDepth[j]-depth-0.25f;
+                if(error>0.0001f || error< -0.0001f)return 0;
+            }
+        }
+#endif
+        unsigned visible[2]={0},green[2]={0};
+        for(int k=0;k<224*136;k++){
+            int u=k%224,v=k/224;
+            if(actor[k]>2 || (actor[k]!=0)+(owner[k]!=0)+(ornament[k*4+3]!=0)!=1)return 0;
+            if(actor[k]){
+                const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
+                visible[actor[k]-1]++;
+                if(p[1]>p[0]+6 && p[1]>p[2]+3)green[actor[k]-1]++;
+            }
+            if(!ornament[k*4+3])continue;
+            for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+                const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
+                if(memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3))return 0;
+            }
+        }
+        for(unsigned j=0;j<2;j++)if(visible[j]!=seen[depth-1] || green[j]<40)return 0;
+        printf("PC34 pair G%d tick=%d visible=%u/%u ornament=%u\n",
+               graphic[depth-1],tick,visible[0],visible[1],opaque);
+    }
+    /* Reject stale indexed ornament pixels and coincident group cells. */
+    uint64_t meshes=0;
+    if(!M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,1280*800*4,&meshes) ||
+       meshes!=3u)return 0;
+    for(int k=0;k<224*136;k++)if(ornament[k*4+3]){
+        uint8_t *pixel=indexed+(k/224+33)*320+k%224;
+        uint8_t old=*pixel;
+        *pixel=15;
+        int ok=M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,1280*800*4,&meshes);
+        *pixel=old;
+        if(!ok || meshes)return 0;
+        break;
+    }
+    if(!dm1_v1_dungeon_set_group_cells_f0146_pc34(s->world.things,s->world.creatureAI,
+         s->world.creatureAICount,s->world.partyMapIndex,1,160,0))return 0;
+    return M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,1280*800*4,&meshes) && !meshes;
+}
+
 /* Controlled map 1 starts, then native movement and idle updates. The
  * full group supplies four centre draws or three recorded side draws. */
 static int screamer_group_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int route)
@@ -4278,6 +4366,9 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!mummy_trio_check(&view,indexed,rgba,west))goto done;
     }
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!screamer_pair_check(&view,indexed,rgba))goto done;
     for(int route=0;route<4;route++){
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);

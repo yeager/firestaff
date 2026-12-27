@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Modern DM1 now shows both Screamers in 3D as you approach the
+  westward corridor on map 1. The wall ornament beside them keeps
+  its original colours.
+
 - Keep the three Mummies on map 1 in separate rows when they turn.
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
