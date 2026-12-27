@@ -1,7 +1,8 @@
 ## CSB Modern door frame
 
 Review natural lateral encounters and side-facing
-doors. D1C and D2C source jambs and lintels now render.
+doors. Compare G453 button contrast across distances against Tsugaru,
+particularly in a natural D3R view.
 
 ## CSB Modern carried projectile coverage
 

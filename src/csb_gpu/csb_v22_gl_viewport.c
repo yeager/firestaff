@@ -4837,7 +4837,7 @@ static int append_wide_front_door_frames(
         CSB_V22_WallOrnamentWorld *world=&state->wall_world[count];
         CSB_V22_WallClippedOrnament *clip=&state->wall_clips[count];
         memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
-        world->source_slot=14; world->zone_index=zone;
+        world->source_slot=14; world->zone_index=zone; world->source_graphic=453;
         world->width=width; world->height=height; world->normal[2]=1;
         clip->count=4; clip->normal[2]=1;
         /* Mount on the near face of the frame, ahead of the recessed panel. */

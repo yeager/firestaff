@@ -23,7 +23,8 @@ def main():
     points = []
     sizes = {"jamb": (25, 94, 0), "lintel": (102, 4, 100),
              "d2jamb": (18, 65, 110), "d2lintel": (70, 3, 180),
-             "d3jamb": (10, 42, 190), "corner": (16, 43, 240)}
+             "d3jamb": (10, 42, 190), "corner": (16, 43, 240),
+             "button": (8, 9, 290)}
     quads = {name: [] for name in sizes}
     part = None
     for line in obj.read_text().splitlines():
@@ -36,7 +37,7 @@ def main():
             x, y, z = map(float, fields[1:4])
             width, height, offset = sizes[part]
             y -= offset
-            if not (0 <= x <= width and 0 <= y <= height and -6 <= z <= 0):
+            if not (0 <= x <= width and 0 <= y <= height and -6 <= z <= (1.5 if part == "button" else 0)):
                 raise ValueError("Vertex outside the native frame")
             points.append((x, y, z))
         elif fields[0] == "f":

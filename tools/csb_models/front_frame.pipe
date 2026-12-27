@@ -40,3 +40,10 @@ corner = join(loft([rect(0,16,240,283,-6,0),rect(0,16,240,283,-5.1,0)]),
               corner_course(240,250.5),corner_course(250.5,259.5),
               corner_course(259.5,270.5),corner_course(270.5,283)
               ) | mat("corner",color="#6d6d6d")
+
+# G453 (8 x 9). A one-unit rim surrounds a dark socket. The raised
+# rectangular switch occupies columns 2..5 and rows 2..6.
+def bezel(r,z) = rect(0,8,290,299,z,r)
+button = loft([bezel(0,-0.30),bezel(0,0),bezel(0.75,0.42),
+               bezel(1.05,0.08),bezel(1.95,0.08),bezel(2.16,0.94),
+               bezel(2.73,1.40)]) | mat("button",color="#929292")

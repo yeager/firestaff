@@ -92,6 +92,9 @@ int main(int argc, char **argv)
     static uint8_t decoded[65536];
     CSB_V1_FmtownsItemDecodeReceipt part;
     int sx,sy;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,453,
+            decoded,sizeof(decoded),&part) || part.width!=8 || part.height!=9 ||
+        part.pixel_fnv1a!=0x657ad4f8u) FAIL();
     for (size_t i=0;i<sizeof(frames)/sizeof(frames[0]);++i) {
         if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,frames[i].graphic,
                 decoded,sizeof(decoded),&part) ||
@@ -142,12 +145,14 @@ int main(int argc, char **argv)
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
     if (!csb_v22_source_projection(W,H,projection) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
+    /* G453 has five beveled bands of four quads and one front cap. */
+    const GLuint button_triangles=2u*(5u*4u+1u);
     GLuint frame_primitives, flat_primitives;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                     &quads,&frame_primitives)) FAIL();
     dungeon.raw_data[off]&=(uint8_t)~0x40;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives) || frame_primitives!=flat_primitives+button_triangles) FAIL();
     size_t changed=0;
     int minx=W,miny=H,maxx=-1,maxy=-1;
     for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
@@ -278,8 +283,8 @@ int main(int argc, char **argv)
     /* At D2 F0110 shrinks G453 with C21 and G0199, then
      * F0791 places the 5x6 result in C1952. */
     dungeon.raw_data[off]&=(uint8_t)~0x40;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads) ||
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives) || frame_primitives!=flat_primitives+button_triangles ||
         !csb_v1_media720_f0635_object_origin(layout,layout_size,1952,5,6,0,0,
                                              &sx,&sy)) FAIL();
     changed=0; minx=W; miny=H; maxx=maxy=-1;
@@ -316,8 +321,8 @@ int main(int argc, char **argv)
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                     &quads,&frame_primitives)) FAIL();
     dungeon.raw_data[off]&=(uint8_t)~0x40;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads) ||
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives) || frame_primitives!=flat_primitives+button_triangles ||
         !csb_v1_media720_f0635_object_origin(layout,layout_size,1951,4,4,0,0,
                                              &sx,&sy)) FAIL();
     changed=0; minx=W; miny=H; maxx=-1; maxy=-1;
@@ -407,11 +412,11 @@ int main(int argc, char **argv)
         dungeon.raw_data[pos]=0x20;
     }
     runtime->party_x=15; runtime->party_y=5;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
     dungeon.raw_data[off]&=(uint8_t)~0x40;
-    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,plain,sizeof(plain),W*4,&quads) ||
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives) || frame_primitives!=flat_primitives+button_triangles ||
         !csb_v1_media720_f0635_object_origin(layout,layout_size,1950,4,4,0,0,
                                              &sx,&sy)) FAIL();
     changed=0; minx=W; miny=H; maxx=-1; maxy=-1;

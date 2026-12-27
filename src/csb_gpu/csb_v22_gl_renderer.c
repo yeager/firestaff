@@ -1991,7 +1991,8 @@ typedef struct CSB_V22_Submission {
 #include "csb_v22_front_frame.inc"
 
 enum { FRAME_QUAD_LIMIT = 128 };
-_Static_assert(sizeof(frame_jamb)/sizeof(*frame_jamb) <= FRAME_QUAD_LIMIT &&
+_Static_assert(sizeof(frame_button)/sizeof(*frame_button) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_jamb)/sizeof(*frame_jamb) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_lintel)/sizeof(*frame_lintel) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_d2jamb)/sizeof(*frame_d2jamb) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_d2lintel)/sizeof(*frame_d2lintel) <= FRAME_QUAD_LIMIT &&
@@ -2019,7 +2020,19 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
     const int mirror = zone == 727 || zone == 725 || zone == 723 ||
                        zone == 721 || zone == 719;
     if (w->source_slot != 14 || !clip || clip->count != 4) return 0;
-    if ((zone == 726 || zone == 727) && w->source_graphic == 87 &&
+    float width = decal->width, height = decal->height;
+    /* DUNVIEW.C F0110:4159-4165,4181-4211 scales G453 for D2C,
+     * D3C and D3R. Fit the same bezel and switch to each derived
+     * rectangle while retaining its pre-scaled source texture. */
+    if (w->source_graphic == 453 &&
+        ((zone == 1953 && width == 8 && height == 9) ||
+         (zone == 1952 && width == 5 && height == 6) ||
+         ((zone == 1950 || zone == 1951) && width == 4 && height == 4))) {
+        faces = frame_button;
+        count = sizeof(frame_button)/sizeof(*frame_button);
+        width = 8;
+        height = 9;
+    } else if ((zone == 726 || zone == 727) && w->source_graphic == 87 &&
         decal->width == 25 && decal->height == 94) {
         faces = frame_jamb;
         count = sizeof(frame_jamb)/sizeof(*frame_jamb);
@@ -2051,7 +2064,7 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
         for (int i = 0; i < 6; ++i) {
             int k = corners[mirror ? 5-i : i];
             const float *point = frame_points[faces[face][k]];
-            float u = point[0] / decal->width, v = point[1] / decal->height;
+            float u = point[0] / width, v = point[1] / height;
             if (mirror) u = 1.0f-u;
             float dz = point[2] * (1.0f/160.0f);
             float q = w->q[0] - CSB_V22_PROJECTION_B*dz;
@@ -2791,7 +2804,7 @@ static int draw_internal(
             CSB_V22_GLActorDraw image = {0};
             GLuint detail, texture;
             float vertices[FRAME_QUAD_LIMIT * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
-            int vertex_count = 6, frame_vertices = 0;
+            int vertex_count = 6, frame_vertices = 0, masonry = 0;
             const CSB_V22_WallClippedOrnament *clip = NULL;
             if (d < decal_count) {
                 const CSB_V22_GLFloorDecal *decal = &decals[d];
@@ -2807,6 +2820,7 @@ static int draw_internal(
                     clip = &wall_clips[d - decal_count];
                     vertex_count = (clip->count - 2) * 3;
                     frame_vertices = front_frame_vertices(decal, clip, vertices);
+                    masonry = frame_vertices && decal->world->source_graphic != 453;
                 }
                 image.rgba = decal->rgba; image.rgba_size = decal->rgba_size;
                 image.width = decal->width; image.height = decal->height;
@@ -2814,7 +2828,7 @@ static int draw_internal(
             glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"),
                         frame_vertices ? 2 : 1);
             glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
-                        frame_vertices && state->shared_ready);
+                        masonry && state->shared_ready);
             glUniform3fv(glGetUniformLocation(state->scene_program, "decal_normal"), 1, normal);
             glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
                         image.width > 160);

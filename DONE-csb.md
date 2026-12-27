@@ -14263,3 +14263,14 @@ transparent-color invariance. The baseline palette probe differed by
 65 RGB steps, while the revised probe differed by zero. Other door
 states retain their existing geometry. The source mask still has
 stepped edges, and natural encounters need visual review.
+
+## CSB Modern G453 door button
+
+The F31 button now has a beveled rim, recessed socket and raised switch.
+The same Bob mesh fits the original D1C, D2C, D3C and D3R rectangles.
+Each view retains its own source texture and palette mapping.
+
+Two strict exports produced byte-identical geometry. The original-media
+F31E/J GPU test verified the G453 digest, 42 triangles per button, visible
+bounds and the existing shared-output comparisons. The D1C pose at
+(17,6) east is natural. The lateral approaches were opened in memory.
