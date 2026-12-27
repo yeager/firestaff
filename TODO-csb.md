@@ -1,3 +1,8 @@
+## CSB Modern Flamitt review
+
+Compare G536 glove orientation and charge appearance in natural encounters
+with Tsugaru.
+
 ## CSB F0266 distinct-cell follow-up
 
 Verify natural timing and lethal outcomes. Mixed-square pairs, more than

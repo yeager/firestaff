@@ -553,67 +553,32 @@ int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:107 maps weapon 3 to aspect 37.
+ * DUNVIEW.C G0209:1461 and F0115:4927-4933 add 38 to DEFS.H M612:2391.
+ * OBJECT.C F0033:200-206 selects G042 icons 14/15 by charge. Both
+ * inform the glove silhouette. Floor and thrown views share G536. */
+#include "csb_v22_flamitt_mesh.inc"
+
 int csb_v22_flamitt_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* G536 is a 24x8 short weapon. Its dark blade has a wavering edge
-     * and a broad red hilt at the right of the source aspect. */
-    enum { BLADE = 6, GRIP = 4, SIDES = 8,
-           COUNT = (BLADE-1)*4*6 + 4*3 + (GRIP-1)*SIDES*6 +
-                   2*SIDES*3 + 6*6 };
-    static const float bx[BLADE] = {-11,-8,-5,-2,1,4};
-    static const float bz[BLADE] = {0,0.65f,-0.5f,0.6f,-0.3f,0};
-    static const float bw[BLADE] = {0.15f,1.15f,1.55f,1.2f,1.7f,1.3f};
-    static const float gx[GRIP] = {4.7f,5.5f,9.3f,10.8f};
-    static const float gr[GRIP] = {1.05f,0.9f,0.95f,1.35f};
-    SwordPoint blade[BLADE][4], grip[GRIP][SIDES];
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int r = 0; r < BLADE; ++r) {
-        blade[r][0] = (SwordPoint){bx[r],0.65f,bz[r]};
-        blade[r][1] = (SwordPoint){bx[r],0.48f,bz[r]+bw[r]};
-        blade[r][2] = (SwordPoint){bx[r],0.10f,bz[r]};
-        blade[r][3] = (SwordPoint){bx[r],0.48f,bz[r]-bw[r]};
+    size_t faces = sizeof(flamitt_faces)/sizeof(flamitt_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            flamitt_points[flamitt_faces[i].a],
+            flamitt_points[flamitt_faces[i].b],
+            flamitt_points[flamitt_faces[i].c],
+            flamitt_faces[i].material);
     }
-    for (int r = 0; r < GRIP; ++r) for (int i = 0; i < SIDES; ++i) {
-        float a = 6.28318530718f*i/SIDES;
-        grip[r][i] = (SwordPoint){gx[r],0.85f+gr[r]*0.55f*cosf(a),gr[r]*sinf(a)};
-    }
-    int n = 0;
-    for (int r = 0; r < BLADE-1; ++r) for (int i = 0; i < 4; ++i) {
-        int j = (i+1)%4;
-        sword_quad(vertices+n*8,blade[r][j],blade[r][i],blade[r+1][i],
-                   blade[r+1][j],i == 0 || i == 3 ? 0 : 1);
-        n += 6;
-    }
-    for (int i = 0; i < 4; ++i) {
-        sword_triangle(vertices+n*8,(SwordPoint){-11.4f,0.47f,0},
-                       blade[0][(i+1)%4],blade[0][i],0); n += 3;
-    }
-    for (int r = 0; r < GRIP-1; ++r) for (int i = 0; i < SIDES; ++i) {
-        int j = (i+1)%SIDES;
-        sword_quad(vertices+n*8,grip[r][i],grip[r][j],grip[r+1][j],grip[r+1][i],
-                   r == 1 ? 2 : 3); n += 6;
-    }
-    for (int end = 0; end < 2; ++end) for (int i = 0; i < SIDES; ++i) {
-        int r = end ? GRIP-1 : 0, j = (i+1)%SIDES;
-        sword_triangle(vertices+n*8,(SwordPoint){gx[r],0.85f,0},
-                       grip[r][end ? i : j],grip[r][end ? j : i],3); n += 3;
-    }
-    for (int side = 0; side < 6; ++side) {
-        static const float x[6] = {3.8f,4.7f,5.2f,4.7f,3.8f,3.4f};
-        static const float z[6] = {-2.7f,-2.4f,0,2.4f,2.7f,0};
-        int j = (side+1)%6;
-        SwordPoint a={x[side],0.15f,z[side]}, b={x[j],0.15f,z[j]};
-        SwordPoint c={x[j],1.2f,z[j]}, d={x[side],1.2f,z[side]};
-        sword_quad(vertices+n*8,b,a,d,c,3); n += 6;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    *vertex_count = (int)(faces*3u);
+    return 1;
 }
 
 int csb_v22_flamitt_textures(const uint8_t palette[16][3], uint8_t *color,
                               uint8_t *detail, size_t capacity)
 {
-    static const int indices[4] = {8,0,12,8};
+    static const int indices[4] = {8,0,12,1};
+    static const int roughness[4] = {95,194,163,178};
     if (!csb_v22_sword_textures(palette, color, detail, capacity)) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
@@ -624,7 +589,7 @@ int csb_v22_flamitt_textures(const uint8_t palette[16][3], uint8_t *color,
         detail[i] = (uint8_t)(128+grain*7);
         detail[i+1] = (uint8_t)(128+grain*8);
         detail[i+2] = 254;
-        detail[i+3] = (uint8_t)(95+grain*8);
+        detail[i+3] = (uint8_t)(roughness[band]+grain*8);
     }
     return 1;
 }

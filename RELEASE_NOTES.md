@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern models the Flamitt as a sculpted dark glove.
 - CSB resolves bounded kinetic pairs across distinct creature cells.
 - CSB Modern uses distance-sensitive depth checks for blur and depth of field.
 - CSB resolves bounded kinetic projectile pairs in the same cell.

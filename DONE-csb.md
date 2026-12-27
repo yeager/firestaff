@@ -1,3 +1,11 @@
+## CSB Modern Flamitt
+
+G536 and the charge icons support an Astra-authored single dark glove.
+The source-selected object and inventory behavior remains unchanged.
+Geometry and repeat-export checks passed, as did controlled F31E/J GPU
+tests on AMD and software GL. The glove interpretation and orientation
+still need review in natural encounters.
+
 ## CSB F31E visible front stair verification
 
 A controlled Tsugaru position edit and turn at (19,6,S) exposed the

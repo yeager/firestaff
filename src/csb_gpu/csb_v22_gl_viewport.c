@@ -1711,7 +1711,7 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic_bands = kind == 2 ? 7u : 0u;
+    draw->metallic_bands = 0u;
     return 1;
 }
 

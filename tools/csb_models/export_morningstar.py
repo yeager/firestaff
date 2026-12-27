@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
-                                 "stick", "throwing_star", "dart"))
+                                 "stick", "throwing_star", "dart", "flamitt"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -31,6 +31,8 @@ def main():
     elif model == "dart":
         # Eight half-bands, including the two projectile colours.
         materials = {"shaft": 0, "tip": 2, "vanes": 4, "needle": 5, "collars": 6}
+    elif model == "flamitt":
+        materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:

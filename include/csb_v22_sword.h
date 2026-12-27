@@ -24,7 +24,7 @@ int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
 int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity);
 int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count);
-/* F31 G536 Flamitt, a short flame-shaped blade. */
+/* F31 G536 Flamitt, a single dark glove with red accents. */
 int csb_v22_flamitt_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_flamitt_textures(const uint8_t palette[16][3], uint8_t *color,
                               uint8_t *detail, size_t capacity);

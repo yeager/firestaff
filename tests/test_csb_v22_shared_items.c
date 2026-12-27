@@ -356,15 +356,34 @@ int main(void)
     }
     assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
     assert(!csb_v22_flamitt_build(front, 1, &n));
-    assert(csb_v22_flamitt_build(front, capacity, &n) && n == 360);
+    assert(csb_v22_flamitt_build(front, capacity, &n) && n == 4728);
+    assert(!csb_v22_flamitt_build(front, (size_t)n*8u-1, &n));
+    unsigned glove_bands = 0;
+    float fingers = 0, thumb = 0, cuff = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[1] < 0.04f && fabsf(v[2]) < 0.041f);
+        assert(v[3] > 0 && v[3] < 1);
+        unsigned band = (unsigned)(4*v[3]);
+        glove_bands |= 1u << band;
+        if (band == 1) {
+            fingers = fminf(fingers, v[0]);
+            thumb = fminf(thumb, v[2]);
+        }
+        if (band == 2) cuff = fmaxf(cuff, v[0]);
     }
+    assert(glove_bands == 15 && thumb < -0.038f);
+    assert(fingers < -0.12f && cuff > 0.12f);
     assert(!csb_v22_flamitt_textures(palette, color, detail, 1));
     assert(csb_v22_flamitt_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    assert(detail[3] < 110);
+    assert(detail[3] < 110 && detail[131] > 180 && detail[259] > 150);
+    for (int band = 0; band < 4; ++band) {
+        int index = (int[]){8,0,12,1}[band];
+        for (int c = 0; c < 3; ++c)
+            assert(color[band*128+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
+    }
     assert(!csb_v22_stick_build(front, 1, &n));
     assert(csb_v22_stick_build(front, capacity, &n) && n == 6024);
     assert(!csb_v22_stick_build(front, (size_t)n*8u-1, &n));
