@@ -63,6 +63,11 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:173-174, OBJECT.C F0033:147-213. Calista and
+     * Crown of Nerra have the same aspect but different icon rows. */
+    if(type==THING_TYPE_ARMOUR&&(sub==23u||sub==24u)&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+80))return 0;
     /* F0033 selects distinct inventory icons for the four G508 helmet rows. */
     if(type==THING_TYPE_ARMOUR&&(sub==25u||sub==26u||sub==27u||sub==36u)){
         int icon=sub==36u?99:(int)sub+71;
@@ -179,6 +184,20 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
 
+    /* G552 includes the visible inside of the circlet. Use only its
+     * physical height for the upright ring and keep its bottom anchored. */
+    if(type==THING_TYPE_ARMOUR&&(subtype==23u||subtype==24u)){
+        if(item->graphicsId!=552||item->assetWidth!=23||item->assetHeight!=14){
+            p->sourceItemMesh=0;
+            return;
+        }
+        float oldHeight=p->height;
+        p->height=p->width*(6.32f/21.0f);
+        p->y+=0.5f*(p->height-oldHeight);
+        p->previousY=p->y;
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* G508 is 32x20. The cap and straps occupy the central 24 columns. */
     if(type==THING_TYPE_ARMOUR&&(subtype==25u||subtype==26u||
        subtype==27u||subtype==36u)&&item->graphicsId==508&&

@@ -10,6 +10,8 @@
 - Render the source-backed boulder with shared Bob geometry.
 - Scale PC34 DM1 floor items directly ahead at the same distance as
   items in the side lanes. This also corrects the pickup rectangles.
+- Render Calista and Crown of Nerra in Modern DM1 with a shared gold circlet
+  and faceted jewels.
 
 - Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU
   drawing for split and lifting panels.

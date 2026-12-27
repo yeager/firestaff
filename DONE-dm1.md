@@ -12029,3 +12029,11 @@ and the shutter excludes TAA jitter. Focused policy and velocity tests pass.
 
 PC34 junk subtype 25 and its inventory icon select the shared Bob-authored
 G575 boulder. Focused source and CPU/OpenGL tests cover its projection.
+
+## Modern Calista and Crown of Nerra
+
+PC34 G552 shares the CSB Bob circlet across armour rows 23 and 24. DM1
+checks icons 103 and 104 and uses blue front jewels. Bob reproduced the
+804-point, 1,560-triangle export byte for byte. Focused source and CPU/GL
+tests passed for both rows and both viewing angles. Live inventory and
+floor captures remain unverified.

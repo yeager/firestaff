@@ -26,7 +26,10 @@ static unsigned greavesSubtype=46;
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
 #endif
-#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
+#ifdef DM1_ITEM_CROWN_TEST
+static unsigned crownSubtype=23,crownTilt;
+#endif
+#if !defined(DM1_ITEM_CROWN_TEST) && !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -128,7 +131,10 @@ static int render(int clipped,unsigned *coverage)
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
-#ifdef DM1_ITEM_BOULDER_TEST
+#ifdef DM1_ITEM_CROWN_TEST
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=crownSubtype;p.sourceItemFacing=3;
+ p.sourceItemDisplayTilt=crownTilt;
+#elif defined(DM1_ITEM_BOULDER_TEST)
  p.sourceItemType=THING_TYPE_JUNK;p.sourceItemSubtype=25;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_ROBE_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=robeSubtype;p.sourceItemFacing=3;
@@ -157,7 +163,9 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_GREAVES_TEST
  p.height=p.width*(25.0f/64.0f);
 #endif
-#ifdef DM1_ITEM_BOULDER_TEST
+#ifdef DM1_ITEM_CROWN_TEST
+ p.height=p.width*(6.32f/21.0f);
+#elif defined(DM1_ITEM_BOULDER_TEST)
  p.height=p.width*(14.0f/23.0f);
 #endif
 #ifdef DM1_ITEM_ROBE_TEST
@@ -200,7 +208,7 @@ static int render(int clipped,unsigned *coverage)
   int i=y*W+x;
   if(material[i]!=13)continue;
   if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-#if defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST) || defined(DM1_ITEM_BOULDER_TEST)
+#if defined(DM1_ITEM_CROWN_TEST) || defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST) || defined(DM1_ITEM_BOULDER_TEST)
   float n2=0;
   for(int c=0;c<3;c++)n2+=normal[3*i+c]*normal[3*i+c];
   if(!isfinite(n2)||n2<0.9f||n2>1.1f)return 0;
@@ -307,6 +315,27 @@ int main(void)
   potionSubtype=20;
   if(!render(0,&smooth)||smooth!=full)return 1;
   potionSubtype=16;
+ }
+#endif
+#if defined(DM1_ITEM_CROWN_TEST)
+ {
+  const DM1ModernItemImport *ring=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,23);
+  unsigned roles=0,coverage;
+  if(!ring||ring!=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,24)||
+     ring->materialCount!=4||ring->rest->vertexCount!=804||ring->rest->indexCount!=4680||
+     ring->surfaceCount!=4680||ring->materials[0].metallic<0.7f||
+     ring->materials[1].metallic<0.7f||ring->materials[2].metallic!=0)return 1;
+  for(unsigned i=0;i<ring->surfaceCount;i++){
+   const float *n=ring->surfaces[ring->corners[i]].normal;
+   float len=n[0]*n[0]+n[1]*n[1]+n[2]*n[2];
+   if(!isfinite(len)||fabsf(len-1)>0.001f)return 1;
+   roles|=1u<<ring->rest->vertices[ring->rest->indices[i]].material;
+  }
+  if(roles!=15||ring->materials[3].baseColor[2]<=ring->materials[3].baseColor[0])return 1;
+  for(crownSubtype=23;crownSubtype<=24;crownSubtype++)
+   for(crownTilt=0;crownTilt<=1;crownTilt++)
+    if(!render(0,&coverage)||coverage<100)return 1;
+  crownSubtype=23;crownTilt=0;
  }
 #endif
 #if defined(DM1_ITEM_BOULDER_TEST)
@@ -452,6 +481,8 @@ int main(void)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
     dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
     dm1_modern_item_import(THING_TYPE_POTION,21)||
+#elif defined(DM1_ITEM_CROWN_TEST)
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,23))||
 #elif defined(DM1_ITEM_BOULDER_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_JUNK,25))||
 #elif defined(DM1_ITEM_ROBE_TEST)
