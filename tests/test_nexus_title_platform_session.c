@@ -805,7 +805,11 @@ int main(int argc, char **argv)
                     }
                     visible += (preview[i] | preview[i + 1] | preview[i + 2]) != 0;
                 }
-                if (!visible) { fprintf(stderr, "Owned title preview is empty\n"); goto done; }
+                /* This pinned bootstrap preview includes the source pool switch
+                 * and both Gouraud buffers. This is a host regression count. */
+                if (visible != 48710u) {
+                    fprintf(stderr, "Owned title preview pixel count differs\n"); goto done;
+                }
                 printf("Recorded title preview: %zu visible pixels\n", visible);
             }
             memset(&title_plan_surface, 0, sizeof(title_plan_surface));

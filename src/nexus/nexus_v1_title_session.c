@@ -238,15 +238,18 @@ int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     return title_session_render_scene(title, session, &session->host, rgba, capacity);
 }
 
-int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *title,
-    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt)
+static int title_session_render_recorded_packets(const Nexus_TitleScreen *title,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt,
+    int prepare_frame)
 {
     struct Nexus_V1_TitleSession *session;
     const Nexus_V1_TitleSceneRenderInput *scene;
     Nexus_V1_ScenePacketOrigin *origins = NULL;
     Nexus_V1_SceneVdp1WordSurface *scratch = NULL;
     Nexus_V1_SceneVdp1RasterWorkspace workspace = {0};
-    uint8_t *ram = NULL;
+    uint8_t *ram = NULL, *frame_vram = NULL, *frame_le = NULL;
+    Nexus_V1_SceneVdp1Bank bank;
+    Nexus_V1_SceneVdp1RasterState raster;
     uint32_t directory;
     size_t processed = 0, count = 0;
     int ok = 0;
@@ -263,6 +266,26 @@ int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *titl
     workspace.packed_image = malloc(workspace.packed_capacity);
     if (!ram || !origins || !scratch || !workspace.decoded_pixels || !workspace.packed_image) goto done;
     memcpy(ram, session->ram, 0x100000u);
+    bank = session->bank;
+    raster = session->raster;
+    if (prepare_frame) {
+        /* 06011076 calls 0601128E, which switches the render pool before
+         * the title update. Keep this diagnostic frame private. */
+        frame_vram = malloc(0x80000u);
+        frame_le = malloc(0x80000u);
+        if (!frame_vram || !frame_le || !bank.vram_bus || bank.vram_size != 0x80000u) goto done;
+        memcpy(frame_vram, bank.vram_bus, 0x80000u);
+        if (!nexus_v1_scene_select_render_pool(ram, 0x100000u, frame_vram,
+                0x80000u, 1, 1)) goto done;
+        for (size_t i = 0; i < 0x80000u; i += 2) {
+            frame_le[i] = frame_vram[i + 1];
+            frame_le[i + 1] = frame_vram[i];
+        }
+        bank.vram_bus = frame_vram;
+        raster.vram_le = frame_le;
+        raster.vram_size = 0x80000;
+        raster.vram_verified = 1;
+    }
     if (!nexus_v1_scene_render_prepare_shade(ram, 0x100000u, 1) ||
         !nexus_v1_scene_depth_begin(ram, 0x100000u, 1) ||
         !nexus_v1_scene_bounds_render_frame_recorded(ram, 0x100000u, 1,
@@ -271,15 +294,23 @@ int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *titl
             NULL, &processed, origins, 65534u, &count) || !processed ||
         !nexus_v1_title_rasterize_recorded_packets(output, scratch, ram, 0x100000u, 1,
             directory, scene->dgn, (size_t)scene->dgn_size, session->host.dm, session->host.dm_size,
-            origins, count, &session->bank, &session->raster, &workspace, receipt)) goto done;
+            origins, count, &bank, &raster, &workspace, receipt)) goto done;
     ok = 1;
 done:
+    free(frame_le);
+    free(frame_vram);
     free(workspace.packed_image);
     free(workspace.decoded_pixels);
     free(scratch);
     free(origins);
     free(ram);
     return ok;
+}
+
+int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *title,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt)
+{
+    return title_session_render_recorded_packets(title, output, receipt, 0);
 }
 
 int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
@@ -303,7 +334,7 @@ int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *titl
     memory = calloc(1, 0x81000U);
     if (!surface || !frame || !memory) goto done;
     memset(surface->command_owner, 0xff, sizeof(surface->command_owner));
-    if (!nexus_v1_title_session_render_recorded_packets(title, surface, &packets) ||
+    if (!title_session_render_recorded_packets(title, surface, &packets, 1) ||
         !nexus_v1_title_maps_initialize(session->host.dm, session->host.dm_size,
             session->host.scene->work_ram_high, session->host.scene->work_ram_size,
             session->host.scene->work_ram_scene_verified, memory, 0x80000U)) goto done;

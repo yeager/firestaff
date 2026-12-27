@@ -6314,3 +6314,15 @@ at `06095234` and `06095244`. Both 256-byte tables match the Ymir title
 VRAM capture at address units `1814` and `3084`. The loader rejects
 overlapping ranges before writing either table. The platform session
 regression checks both tables after bank restoration.
+
+The composed diagnostic preview stages the frame-start pool switch and shade
+setup on private memory before recording packets. The source main loop calls
+`0601128E` from `06011076`, before the title update. The packet-only API
+retains its existing snapshot semantics. The preview does not advance the
+owned session or replace presentation.
+
+The pinned bootstrap preview now has 48,710 nonblack pixels in the host
+regression. This count detects a regression in the diagnostic path. It
+does not establish pixel parity with an emulated display frame. In
+particular, frame timing and the displayed command-buffer selection still
+require a matched Ymir capture.
