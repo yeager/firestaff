@@ -1,3 +1,16 @@
+## CSB Modern wide alcove contents
+
+Front-wall alcoves now compose source-selected C05–C10 objects using
+F0115 zones, scale and pile shifts. Source graphics are clipped to
+the wall and ordered by the source chain. The wide path corrects the
+center/left G2029 row mapping locally. Planar images and shelf depth
+are approximations. Alcove effects still require source framing.
+
+Original F31E/J placement checks covered seven source slots, four
+headings and six object classes. Controlled GPU tests verified 51 changed
+pixels per edition, shared/readback equality and wrong-face suppression.
+Natural alcove encounters and individually modeled contents remain open.
+
 ## CSB Modern pit shaft lighting
 
 The source-selected open pit uses an inset shaft in Modern. Direct light

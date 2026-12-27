@@ -8502,6 +8502,20 @@ if(BUILD_TESTING)
         set_tests_properties(csb_v22_wide_floor_ornament_original_${_edition}
             PROPERTIES SKIP_RETURN_CODE 77)
     endforeach()
+    add_executable(test_csb_v22_wide_alcove tests/test_csb_v22_wide_alcove.c)
+    target_link_libraries(test_csb_v22_wide_alcove PRIVATE firestaff_csb_v2 m)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_alcove_data_dir CDATA)
+        else()
+            set(_alcove_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_alcove_original_${_edition}
+            COMMAND test_csb_v22_wide_alcove
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_alcove_data_dir}/GRAPHICS.DAT")
+        set_tests_properties(csb_v22_wide_alcove_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_csb_v22_wide_door_decor_original
         tests/test_csb_v22_wide_door_decor_original.c
         src/csb/csb_v22_wide_door_decor.c)
@@ -10197,6 +10211,25 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
                     "${_edition}")
                 set_tests_properties(csb_v22_wide_wall_viewport_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
+            add_executable(test_csb_v22_wide_alcove_viewport_gl_original
+                tests/test_csb_v22_wide_alcove_gl_original.c)
+            target_link_libraries(test_csb_v22_wide_alcove_viewport_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_wall_view_data_dir CDATA)
+                else()
+                    set(_wall_view_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_wide_alcove_viewport_gl_original_${_edition}
+                    COMMAND test_csb_v22_wide_alcove_viewport_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wall_view_data_dir}/DUNGEON.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wall_view_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
+                    "${_edition}")
+                set_tests_properties(csb_v22_wide_alcove_viewport_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
             add_executable(test_csb_v22_wall_scene_decal_gl

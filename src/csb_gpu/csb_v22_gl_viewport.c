@@ -6,6 +6,7 @@
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_creature.h"
 #include "csb_v22_wide_floor_object.h"
+#include "csb_v22_wide_alcove.h"
 #include "csb_v22_wide_potion.h"
 #include "csb_v22_wide_floor_ornament.h"
 #include "csb_v22_wide_floor_footprints.h"
@@ -4489,17 +4490,6 @@ static int prepare_wide_wall_decals(
             if (!ordinal) continue;
             global = ordinal - 1;
             if (global < 1 || global >= 60) return -1;
-            /* F0107 returns true for G0192 indices 1..3. The front-wall
-             * callers then invoke F0115 with the alcove cell order. Until
-             * that placement is supported, reject contents rather than
-             * incorrectly placing them on the floor. G0193 index 35 sets
-             * the facing-fountain interaction flag in F0107 and uses the
-             * ordinary wall bitmap. */
-            if (global >= 1 && global <= 3) {
-                for (int t = 0; t < scene->things.count; ++t)
-                    if (scene->things.items[t].map_x == cell->map_x &&
-                        scene->things.items[t].map_y == cell->map_y) return -1;
-            }
             int graphic = 259 + 2 * global +
                 (face == CSB_V22_WALL_ORNAMENT_FRONT);
             if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||
@@ -4543,6 +4533,72 @@ static int prepare_wide_wall_decals(
             draws[count].rgba_size = (size_t)width * height * 4u;
             draws[count].width = width; draws[count].height = height;
             ++count;
+            /* F0107 returns alcove only to the front-wall caller. F0115
+             * then traverses C05..C10 on the cell opposite the view direction.
+             * Side-wall calls ignore the return value. */
+            if (face == CSB_V22_WALL_ORNAMENT_FRONT && global >= 1 && global <= 3) {
+                int pile = 0;
+                for (int t = 0; t < scene->things.count; ++t) {
+                    const CSB_V22_SceneThing *thing = &scene->things.items[t];
+                    CSB_V1_F0115AlcovePlan plan;
+                    CSB_V22_WideAlcoveObject object;
+                    int native, width, height;
+                    if (thing->map_x != cell->map_x || thing->map_y != cell->map_y ||
+                        thing->cell != ((runtime->party_dir + 2) & 3)) continue;
+                    if (thing->type == 4) continue; /* F0115 breaks before creatures. */
+                    if (thing->type < 5 || thing->type > 10) return -1;
+                    native = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        thing->type, thing->object_subtype);
+                    if (!csb_v1_viewport_f0115_alcove_plan_pc34(native, slot,
+                            runtime->party_dir, pile, &plan) ||
+                        count >= CSB_V22_GL_MAX_WALL_DECALS) return -1;
+                    if (state->wall_graphic[count] != plan.graphic) {
+                        state->wall_graphic[count] = 0;
+                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                                (uint16_t)plan.graphic, indices, sizeof(indices), &receipt) ||
+                            !receipt.width || !receipt.height || receipt.width > 160 ||
+                            receipt.height > 112 ||
+                            receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
+                            receipt.pixel_count != (size_t)receipt.width * receipt.height)
+                            return -1;
+                        if (!state->wall_rgba[count])
+                            state->wall_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                        if (!state->wall_rgba[count]) return -1;
+                        for (size_t px = 0; px < receipt.pixel_count; ++px) {
+                            unsigned index = indices[px];
+                            uint8_t *rgba = state->wall_rgba[count] + px * 4u;
+                            if (index >= 16) return -1;
+                            for (int c = 0; c < 3; ++c) {
+                                if (palette[index][c] > 63) return -1;
+                                rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                            }
+                            rgba[3] = index == 10 ? 0 : 255;
+                        }
+                        state->wall_graphic[count] = plan.graphic;
+                        state->wall_width[count] = receipt.width;
+                        state->wall_height[count] = receipt.height;
+                    }
+                    width = state->wall_width[count];
+                    height = state->wall_height[count];
+                    if (!csb_v22_wide_alcove_object_build(profile->fmtowns_layout696_bytes,
+                            profile->fmtowns_layout696_size, cell, thing,
+                            runtime->party_dir, slot, pile++, width, height, &object) ||
+                        !csb_v22_wall_ornament_clip(&object.world, cell, face,
+                            &state->wall_clips[count])) return -1;
+                    if (!state->wall_clips[count].count) continue;
+                    state->wall_world[count] = object.world;
+                    /* Draw objects in front of their plaque, in F0115 list
+                     * order. Clip on the exact wall plane before biasing. */
+                    for (int v = 0; v < state->wall_clips[count].count; ++v)
+                        state->wall_clips[count].vertex[v].position[2] +=
+                            0.0001f * (float)(pile + 1);
+                    draws[count].world = &state->wall_world[count];
+                    draws[count].rgba = state->wall_rgba[count];
+                    draws[count].rgba_size = (size_t)width * height * 4u;
+                    draws[count].width = width; draws[count].height = height;
+                    ++count;
+                }
+            }
         }
     }
     return count;
@@ -4611,16 +4667,22 @@ static int draw_wide_contents_internal(
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
         if (wall_count < 0) return 0;
-        /* Reject every unsupported Thing, including occluded candidates.
-         * The geometry-only occlusion proof does not cover effects. */
-        for (int i = 0; i < scene->things.count; ++i)
-            if ((scene->things.items[i].type == 4 &&
-                 !scene->things.items[i].active_group_resolved) ||
-                (scene->things.items[i].type != 4 &&
-                 (scene->things.items[i].type < 5 ||
-                  scene->things.items[i].type > 10))) return 0;
-        count = scene->things.count ? prepare_scene_actors(state, profile, runtime,
-            active_palette_rgb6, NULL, &scene->things, &scene->cells, draws) : 0;
+        /* Wall Things are handled by F0107/F0115 above. Ordinary walls
+         * return without a Thing pass; groups are never drawn in alcoves. */
+        CSB_V22_WideThings floor_things = {0};
+        for (int i = 0; i < scene->things.count; ++i) {
+            const CSB_V22_SceneThing *thing = &scene->things.items[i];
+            int ci = scene->things.cell_indices[i];
+            if (ci < 0 || ci >= scene->cells.count) return 0;
+            int raw = scene->cells.cells[ci].raw_square;
+            if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
+            if ((thing->type == 4 && !thing->active_group_resolved) ||
+                (thing->type != 4 && (thing->type < 5 || thing->type > 10))) return 0;
+            floor_things.items[floor_things.count] = *thing;
+            floor_things.cell_indices[floor_things.count++] = ci;
+        }
+        count = floor_things.count ? prepare_scene_actors(state, profile, runtime,
+            active_palette_rgb6, NULL, &floor_things, &scene->cells, draws) : 0;
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
                 light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
