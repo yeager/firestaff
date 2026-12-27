@@ -320,6 +320,21 @@ stays fixed in the rest pose and stretches on some side surfaces.
 The jaw arc, throat depth and tail motion are inferred. The profile
 retains a higher tail loop and a more turned head than G666.
 
+## Lord Order G669 and Grey Lord G670
+
+The two 64×93 PC34 fronts share brown skin (index 5). G669 has black
+eyes and 38 blue shoulder pixels. G670 uses blue only at (28,13) and
+(34,13). Yellow trim follows the cuffs and hem. Both robes use neutral
+greys, with more white in G669. The Grey Lord's beard is white.
+
+[lords.pipe](lords.pipe) supplies the common face, eyes and pleats.
+[Lord Order](25-lord-order.pipe) and the [Grey Lord](26-grey-lord.pipe)
+each add two sleeves with four eight-point rings. Their first sleeve
+vertices are 470 and 638 respectively. The two cuffs wind in opposite
+directions. Recheck the ranges in `dm1_creature_vertex_material` if
+the part order changes. The extent of the trim is inferred from the
+fronts. Neither creature has a separate source profile or attack.
+
 ## Rebuild or inspect
 
 Normal builds compile the checked-in C tables. To reproduce them from the

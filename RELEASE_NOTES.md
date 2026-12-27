@@ -46,6 +46,10 @@
 - Restore the gray streaks along the Black Flame’s curling branches
   in Modern DM1. They fade as the red attack flares up.
 
+- Restore Lord Order’s blue shoulders and the Grey Lord’s gold trim
+  in Modern DM1. Both faces now have natural skin tones, and their
+  eyes no longer glow amber.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

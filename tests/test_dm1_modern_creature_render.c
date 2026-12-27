@@ -151,6 +151,10 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * 89.0f / 64.0f;
         p.y = 0.04f;
     }
+    if (type == 25 || type == 26) {
+        p.width = 0.54f;
+        p.height = p.width * 93.0f/64.0f;
+    }
     if (type == 24) {
         p.width = 1.05f * ((facing & 1u) ? 128.0f : 144.0f) / 128.0f;
         p.height = 1.05f * 94.0f / 128.0f;
@@ -584,6 +588,30 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* G669 puts blue at the shoulders. G670 has blue eyes above
+ * a gold border on each sleeve and along the hem. */
+static int lord_colors(const float *pixels, const uint16_t *ids, int type)
+{
+    unsigned blue = 0, face = 0, cuffs[2] = {0, 0}, hem = 0;
+    for (int i=0; i<N; ++i) {
+        if (ids[i]!=6) continue;
+        const float *c = pixels+3*i;
+        int y=i/W;
+        if (c[2]>0.025f && c[2]>1.8f*c[0] && c[2]>1.8f*c[1] &&
+            (type==25 ? y>=85 && y<115 : y<80)) ++blue;
+        if (y<85 && c[0]>0.019f && c[0]>1.6f*c[1] && c[1]>1.25f*c[2]) ++face;
+        if (c[1]>0.025f && c[1]>2*c[2] && c[0]>2*c[2] && c[0]<1.6f*c[1]) {
+            if (y>=200) ++hem;
+            else if (y>=110) ++cuffs[i%W>=W/2];
+        }
+    }
+    if (face>40 && blue>(type==25 ? 60u : 8u) &&
+        (type==25 || (cuffs[0]>10 && cuffs[1]>10 && hem>10))) return 1;
+    fprintf(stderr,"Lord %d face=%u blue=%u cuffs=%u,%u hem=%u\n",
+            type,face,blue,cuffs[0],cuffs[1],hem);
+    return 0;
+}
+
 static unsigned creature_span(const uint16_t *ids)
 {
     int left = W, right = -1;
@@ -662,6 +690,12 @@ int main(void)
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G653-G656 claws, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
+    for (int type=25; type<=26; ++type) {
+        if (!render(type,3,0) || !lord_colors(hdr,material,type)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (!lord_colors(gpuHdr,gpuMaterial,type)) return 1;
+#endif
+    }
     Dm1ModernSpecularEnvironment specular = {0};
     const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)

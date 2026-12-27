@@ -492,6 +492,36 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
         mat.roughness = 0.53f - 0.16f*ridge;
     }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        (p->sourceCreatureType == 25 || p->sourceCreatureType == 26)) {
+        /* G669/G670 share Bob's face. Only the Grey Lord exposes
+         * his hands. Leave the dark robe seam, cord and belt alone. */
+        int grey = p->sourceCreatureType == 26;
+        if (point->material == 2 && ((index >= 344 && index < 386) ||
+            (grey && index >= 702 && index < 1206))) {
+            mat.baseColor[0] = 0.287f;
+            mat.baseColor[1] = 0.067f;
+            mat.baseColor[2] = 0.0f;
+        }
+        /* Each sleeve has four eight-point rings from shoulder to
+         * wrist. The gold border of G670 continues around the hem. */
+        unsigned sleeve = grey ? 638 : 470;
+        if (index >= sleeve && index < sleeve+64) {
+            unsigned ring = (index-sleeve)%32 / 8;
+            if (!grey && ring == 0) {
+                mat.baseColor[0] = mat.baseColor[1] = 0.0f;
+                mat.baseColor[2] = 1.0f;
+            } else if (grey && ring == 3) {
+                mat.baseColor[0] = mat.baseColor[1] = 1.0f;
+                /* The two cuffs wind in opposite directions. */
+                unsigned rim = (index-sleeve)%8;
+                if (index >= sleeve+32) rim = (8-rim)%8;
+                mat.baseColor[2] = rim < 4 ? 1.0f : 0.0f;
+            }
+        }
+        if (grey && index >= 1374 && point->material == 1 && point->ny < 0.0f)
+            mat.baseColor[2] = 0.0f;
+    }
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
         mat.roughness = finish[index].roughness / 255.0f;

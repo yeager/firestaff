@@ -130,6 +130,15 @@ views of map 12 groups `0x1081` and `0x1082` retained their original
 source ownership masks with room lighting on and off. Two G617 views
 covered 2,023 pixels each and five G827 views covered 899 each.
 
+## Modern Lord Order and Grey Lord colors
+
+Decoded the 64×93 PC34 fronts G669 and G670. Bob 1.3.1 reproduces the
+912 and 1,518 vertices at rest and in the baked motion poses. The
+material test checks that neither pair of eyes emits light. CPU and GL
+fixtures check both faces, Lord Order's blue shoulders and the Grey
+Lord's blue eyes, gold cuffs and gold hem. These are isolated front
+views. The fusion sequence was not exercised.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
