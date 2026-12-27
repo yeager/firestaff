@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- CSB Modern adds source-guided floor and ceiling relief, clips wall
+  ornaments to their physical faces and supports source-selected scent
+  footprints on the experimental wide scene path.
+
 - CSB Modern frames the dungeon floor and ceiling with a camera fitted
   to the original perspective tables. Surface detail stays stable as
   the source light changes.
