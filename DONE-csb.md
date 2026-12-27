@@ -12435,15 +12435,17 @@ synthetic pixel comparisons cover 1080p, 4K, 32:9 and overlay ordering.
 The retry test covers mode changes and capture before close. These checks do not
 establish sustained performance or live gameplay parity on other drivers.
 
-A separate focused benchmark used an accelerated Ryzen 9 9950X3D
-radeonsi Mesa 26.2.4 context, a hidden SDL OpenGL window, vsync off and
-glFinish after presentation. Three alternating runs used two warmup and
-five timed frames each. F31E at a 1920×1200 page measured 15.1–15.8 ms
-for CPU presentation and 7.1–7.9 ms shared. At 3840×2400 the ranges were
-58.1–62.8 ms and 29.6–30.9 ms. F31J showed similar ranges. The scene
-and temporal settings were fixed. These short offscreen measurements
-include synchronization and do not establish live frame pacing or
-performance on discrete GPUs.
+A focused benchmark of the persistent target used an accelerated
+Ryzen 9 9950X3D radeonsi Mesa 26.2.4 context, a hidden SDL OpenGL window,
+vsync off and glFinish after presentation. Three alternating runs used two
+warmup and five timed frames each. With fixed scale, TAA and motion blur,
+F31E at 1920×1080 measured 15.19–17.46 ms for CPU presentation and
+7.75–8.57 ms shared. At 3840×2160 the ranges were 65.18–92.94 ms and
+30.82–36.33 ms. F31J measured 16.50–18.00 ms versus 7.89–8.40 ms at
+1080p and 64.54–74.22 ms versus 32.32–37.79 ms at 4K. The CPU path
+included readback, page expansion and upload. The shared path included
+target composition and SDL scaling. These short offscreen measurements
+do not establish live frame pacing or performance on discrete GPUs.
 
 
 ## CSB Modern uncovered dungeon pixels
