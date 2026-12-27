@@ -101,7 +101,7 @@ static int check_overdue_cloud(const M11_GameViewState *view)
     return 0;
 }
 
-static int check_resurrection_continuation(void)
+static int check_resurrection_continuation(int require_actuator)
 {
     const DM2_V1_DungeonData *dungeon = NULL;
     const DM2_V1_RecordPoolSet *pools = NULL;
@@ -109,6 +109,8 @@ static int check_resurrection_continuation(void)
     DM2_V1_SourceTimer timer, pending[DM2_V1_SOURCE_TIMER_MAX];
     uint16_t indices[DM2_V1_SOURCE_TIMER_MAX];
     int map, x, y, dir, found = 0, continuation = 0, cloud = 0;
+    int16_t original_head = (int16_t)0xfffe, original_tail = (int16_t)0xfffe;
+    int16_t cloud_handle = (int16_t)0xffff;
     uint32_t due, now;
     size_t count;
     if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
@@ -116,24 +118,29 @@ static int check_resurrection_continuation(void)
         !dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir)) return 0;
     for (int ty = 0; ty < dungeon->level_heights[map] && !found; ++ty) {
         for (int tx = 0; tx < dungeon->level_widths[map] && !found; ++tx) {
-            int16_t link;
-            int steps = 0, valid = 1;
+            int16_t link, tail = (int16_t)0xfffe;
+            int steps = 0, valid = 1, has_actuator = 0;
             if (dm2_v1_dungeon_get_square_type(dungeon, map, tx, ty) != 1)
                 continue;
             link = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, tx, ty);
             while (link != (int16_t)0xfffe && steps++ < 256) {
                 int16_t next;
+                if (dm2_v1_record_handle_pool(link) == 3) has_actuator = 1;
                 if (link == (int16_t)0xffff ||
-                    dm2_v1_record_handle_pool(link) == 3 ||
                     !dm2_v1_record_pool_next_link(pools, link, &next)) {
                     valid = 0;
                     break;
                 }
+                tail = link;
                 link = next;
             }
-            if (valid && link == (int16_t)0xfffe) {
+            if (valid && link == (int16_t)0xfffe &&
+                has_actuator == require_actuator) {
                 x = tx;
                 y = ty;
+                original_head = (int16_t)dm2_v1_dungeon_get_first_thing(
+                    dungeon, map, tx, ty);
+                original_tail = tail;
                 found = 1;
             }
         }
@@ -162,10 +169,31 @@ static int check_resurrection_continuation(void)
             continuation++;
         if (pending[i].type == DM2_V1_TIMER_PROCESS_CLOUD &&
             dm2_v1_source_timer_tick(&pending[i]) ==
-                ((now + 6u) & DM2_V1_SOURCE_TIMER_TICK_MASK))
+                ((now + 6u) & DM2_V1_SOURCE_TIMER_TICK_MASK)) {
             cloud++;
+            cloud_handle = pending[i].value_b;
+        }
     }
-    return continuation == 1 && cloud == 1;
+    if (continuation != 1 || cloud != 1 ||
+        dm2_v1_record_handle_pool(cloud_handle) != 15) return 0;
+    {
+        const uint8_t *record = dm2_v1_record_pool_address(pools, cloud_handle);
+        int16_t next;
+        if (!record || (record[2] & 0x7fu) != 0x64u ||
+            !dm2_v1_record_pool_next_link(pools, cloud_handle, &next) ||
+            next != (int16_t)0xfffe) return 0;
+        if (original_tail == (int16_t)0xfffe)
+            return (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) ==
+                cloud_handle;
+        record = dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)original_tail, NULL, NULL, NULL);
+        return (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) ==
+                   original_head &&
+            dm2_v1_record_pool_next_link(pools, original_tail, &next) &&
+            next == cloud_handle && record &&
+            ((uint16_t)record[0] | ((uint16_t)record[1] << 8)) ==
+                (uint16_t)cloud_handle;
+    }
 }
 
 int main(int argc, char **argv)
@@ -202,8 +230,10 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    if (argc == 2 && strcmp(argv[1], "--resurrection-timing") == 0) {
-        int ok = check_resurrection_continuation();
+    if (argc == 2 && (strcmp(argv[1], "--resurrection-timing") == 0 ||
+                      strcmp(argv[1], "--resurrection-actuator") == 0)) {
+        int ok = check_resurrection_continuation(
+            strcmp(argv[1], "--resurrection-actuator") == 0);
         M11_GameView_Shutdown(&view);
         puts(ok ? "PASS: resurrection continuation timing" :
                   "FAIL: resurrection continuation timing");

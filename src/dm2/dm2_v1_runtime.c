@@ -14061,8 +14061,8 @@ static int dm2_runtime_resurrection_timer(void *user,
                 !dm2_v1_record_pool_next_link(
                     &rt->record_pools, chain_link, &next_link))
                 goto resurrection_phase2_reject;
-            if (dm2_v1_record_handle_pool(chain_link) == 3)
-                goto resurrection_phase2_reject;
+            /* c_cloud.cpp::DM2_CREATE_CLOUD appends to the complete tile
+             * chain. Actuators are valid predecessors of the new DB15. */
             (void)record;
             dungeon_last = chain_link;
             chain_link = next_link;

@@ -4959,3 +4959,13 @@ now checks the record's low seven bits instead of its pool index. The DOS
 startup fixture uses a nonzero DB10 index and passes the complete gate.
 The previous runtime fails both the bone removal and revival assertions.
 The fixture is source-shaped and does not establish a natural altar route.
+
+## Revival clouds on actuator tiles
+
+SKULLWIN/c_cloud.cpp::DM2_CREATE_CLOUD appends the new DB15 record to
+the tile chain. The resurrection handler no longer rejects a DB3
+predecessor. A DOS save fixture selects an existing actuator tile,
+checks the original head and tail, the appended cloud, its raw tail
+mirror and its scheduled continuation. The old guard fails this test.
+The complete DOS startup gate and the normal cloud timing tests pass.
+Natural altar interaction and other platform routes remain unverified.

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Continue DM2 resurrection after consuming bones and support revival clouds
+  on actuator tiles. Correct cloud timer catch-up and bones identification.
+  DOS save and startup fixtures cover these paths.
+
 - Keep a lone creature in 3D beside a separate teleporter field in
   Modern DM1 and correct which way the Mummy faces from the side.
 
