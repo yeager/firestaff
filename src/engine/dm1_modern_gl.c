@@ -499,6 +499,19 @@ static const char fragment_shader[]=
  " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1)));\n"
  "  base=min(vec3(1),base*((vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0));}\n"
+ /* Match draw_creature_mesh. Never fetch a neighboring owner through glass. */
+ " vec3 transmitted=vec3(0);\n"
+ " if(sourceMaterial==13.0&&vTint< -2.125&&vTint> -2.375&&sourceLuminanceActive==1){\n"
+ "  vec4 floorSample=texelFetch(sourceSurfaceMap,sourcePixel(),0);\n"
+ "  if(int(floorSample.r*255.0+0.5)==2){\n"
+ "   vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ "   float luma=sourceSmoothSurfaces==1?smoothSource(sourceSurfaceMap,at,2,false).b:floorSample.b;\n"
+ "   float y=pow(luma,2.2),a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "   float pass=0.96*(1.0-pow(1.0-clamp(dot(normalize(vNormal),v),0.0,1.0),5.0));\n"
+ "   float transmission=0.69*pass*pass*pass*pass;\n"
+ "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
+ "   base*=1.0-transmission;metal=0.0;transmitted=transmission*vec3(0.63,0.88,1.0)*mix(vec3(min(target,1.0)),floorDiffuse,0.4);}}\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
@@ -544,7 +557,7 @@ static const char fragment_shader[]=
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
  " pointIntensity*attenuation*pNl*visibility; }\n"
- " linear+=vEmission; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
+ " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
  " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
  " float density=clamp(atmosphereDensity,0.0,0.25);\n"
@@ -1649,6 +1662,11 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
+  /* -2.25 keeps plain mesh shading and admits isolated flask glass. */
+  if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
+     scene->primitiveCount==1 && scene->sourceSurfaceLuminance &&
+     dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,point->material))
+   v.tint=-2.25f;
   /* Meshes sample the full-screen writer mask, independently of the
    * original sprite rectangle and alpha. */
   v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);

@@ -14,8 +14,9 @@ source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
-Review glass transmission and residual sprite shadows where a floor item
-is fully obscured, lacks a model or shares the view with creatures.
+Review glass refraction and transmission between overlapping items.
+Check residual sprite shadows where a floor item is fully obscured,
+lacks a model or shares the view with creatures.
 
 Verify the Couatl’s G626 bite during live combat and find an eligible
 G624 profile. The observed map 4 profiles still use the original

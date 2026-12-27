@@ -34,7 +34,8 @@
 - Show long-neck potions and empty flasks in Modern DM1 on the floor,
   in the inventory and in chests. Remove leftover sprite shadows under
   floor items, including overlapping bottles when the entire stack
-  has visible models.
+  has visible models. In single-bottle views, light from the floor
+  shows through the glass neck and empty flask.
 
 - Show the Modern DM1 Couatl in six map 4 views previously blocked
   by distant teleporters. Restore its coiled body, blue wings, gold

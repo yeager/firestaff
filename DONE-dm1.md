@@ -105,6 +105,17 @@ CPU and OpenGL map 12 probes preserved 206 D1 and 374 D2 side-floor
 pixels. The other 26 creature meshes remained unchanged. The gait is
 inferred and the arm tips are thicker than the source silhouette.
 
+## Modern long-neck glass transmission
+
+Verified G501 and G579 on PC34 maps 4 and 3. CPU and OpenGL kept all
+1,413 blue liquid samples in G501 and 178 stopper samples in each view.
+A separate dark-to-bright floor test changed 2,583 neck samples per
+model and roughly 9,576 empty-body samples. The blue body and all
+14,993 samples over a wall were unchanged. The test also checks depth
+and material IDs. Transmission uses the saved floor and an estimate of
+diffuse lighting. It is limited to a single model with eligible floor
+samples.
+
 ## Modern flask pickup and stacked shadows
 
 Recruited TIGGY through her mirror and used normal pointer input to pick up

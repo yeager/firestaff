@@ -60,7 +60,21 @@ has the matching body width, neck and stopper. Both games link the same
 32-sided procedural model. DM1 indexes its rings once and adjusts the
 shoulder and lip heights for PC34, correcting the normals with the same
 scale. The filled flask has a polished blue body and the empty flask has
-pale grey glass. Both finishes are opaque. No Tripo generation is needed.
+pale grey glass. No Tripo generation is needed.
+
+For a single visible model the clear necks and the empty body can transmit
+light from the floor. The CPU and OpenGL paths use the floor luminance
+saved before F0115 and a diffuse lighting estimate for the stone. The
+filter accepts only floor pixels with the same owner. It never samples
+a neighboring wall or another item. A Schlick approximation with 4%
+normal-incidence reflectance at each of four air/glass interfaces limits
+transmission to about 59% at normal incidence. The renderer reduces the
+diffuse contribution and keeps the GGX reflection.
+
+This is a tinted, same-pixel approximation. It does not bend rays or
+transmit other models. The stopper, bright rim, liquid, inventory icons
+and multi-model views retain their opaque finishes. Depth, motion and
+the original visibility mask are unchanged.
 
 The PC34 checks face east on map 4 at (8, 3) for the Ku potion 0xe013
 and on map 3 at (2, 18) for the empty flask 0x2004. The first chest

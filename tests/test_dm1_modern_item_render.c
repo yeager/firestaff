@@ -57,6 +57,53 @@ static int green_pixels(const uint16_t *ids)
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[N];
 #endif
+#ifdef DM1_ITEM_RED_POTION_TEST
+/* Only the left half is eligible floor. Varying the background must
+ * affect the neck and empty body, preserving depth and ownership. */
+static int glass_check(const Dm1ModernCamera *camera,int gpu)
+{
+ static uint8_t owner[224*136],luma[224*136];
+ static float dark[N*3],opaqueDepth[N];
+ static uint16_t ids[N];
+ Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
+ for(int i=0;i<224*136;i++)owner[i]=i%224<112?2:1;
+ scene.sourceSurfaceOwner=owner;
+ scene.sourceSurfaceOwnerStride=224;
+ scene.sourceSurfaceLuminance=luma;
+ scene.sourceSmoothSurfaces=1;
+ for(int pass=0;pass<2;pass++){
+  memset(luma,pass?160:20,sizeof(luma));
+#ifdef DM1_ITEM_RENDER_GL
+  if(gpu){
+   if(!dm1_modern_gl_render(&gl,&scene,camera,&frame))return 0;
+  }else
+#endif
+  if(!dm1_modern_scene_render(&scene,camera,&frame))return 0;
+  if(!pass){
+   memcpy(dark,hdr,sizeof(dark));memcpy(opaqueDepth,depth,sizeof(depth));
+   memcpy(ids,material,sizeof(ids));
+  }
+ }
+ unsigned neck=0,body=0,blocked=0;
+ for(int i=0;i<N;i++){
+  if(ids[i]!=material[i])return 0;
+  if(material[i]!=13)continue;
+  if(opaqueDepth[i]!=depth[i])return 0;
+  float change=hdr[3*i+2]-dark[3*i+2];
+  if(!isfinite(change)||change< -0.001f||change>0.32f)return 0;
+  if(i%W>=W/2){
+   if(fabsf(change)>0.001f)return 0;
+   blocked++;
+  }else if(change>0.01f){
+   if(i/W<H/2-12)neck++;
+   if(i/W>H/2+12)body++;
+  }
+ }
+ printf("G%d %s transmitted neck %u, body %u, protected %u\n",
+        potionSubtype==20?579:501,gpu?"GL":"CPU",neck,body,blocked);
+ return neck>100 && blocked>500 && (potionSubtype==20?body>500:body==0);
+}
+#endif
 static int render(int clipped,unsigned *coverage)
 {
  Dm1ModernCamera camera={0};Dm1ModernPrimitive p={0};
@@ -116,6 +163,14 @@ static int render(int clipped,unsigned *coverage)
  if(potionSubtype==0 && green_pixels(gpuMaterial)<20)return 0;
  if((potionSubtype==6||potionSubtype==20)&&!flask_pixels(gpuMaterial))return 0;
 #endif
+#endif
+#ifdef DM1_ITEM_RED_POTION_TEST
+ if(!clipped && (potionSubtype==6 || potionSubtype==20)){
+  if(!glass_check(&camera,0))return 0;
+#ifdef DM1_ITEM_RENDER_GL
+  if(!glass_check(&camera,1))return 0;
+#endif
+ }
 #endif
  return clipped==2?*coverage==0:*coverage>20;
 }

@@ -1223,6 +1223,17 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   }
   out->roughness=mat.roughness;out->metallic=mat.metallic;out->u=v->u;out->v=v->v;
  }
+ const int isolatedItem=p->sourceItemMesh && p->materialId==13 &&
+     p->sourceVisibility.rgba8 && scene->primitiveCount==1 && scene->sourceSurfaceLuminance;
+ float floorDiffuse[3];
+ if(isolatedItem){
+  float light[3]={scene->lightDirection[0],scene->lightDirection[1],scene->lightDirection[2]};
+  unit(light);
+  float direct=fmaxf(light[1],0.0f)*scene->lightIntensity/3.14159265f;
+  for(int k=0;k<3;k++)
+   floorDiffuse[k]=scene->materials[1].baseColor[k]*scene->sourceStaticHdrScale*
+       (direct*scene->lightColor[k]+scene->environmentColor[k]*0.55f);
+ }
  for(unsigned i=0;i<mesh->indexCount;i+=3){
   const CreatureCpuVertex *a,*b,*c;
   float area;
@@ -1252,6 +1263,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
+  int glass=isolatedItem &&
+      dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,
+                            mesh->vertices[mesh->indices[i]].material);
   int tree=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==6&&
            mesh->vertices[mesh->indices[i]].material!=3;
   int scales=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&
@@ -1356,6 +1370,31 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       for(int k=0;k<3;k++)normal[k]-=(t[k]*dx+b[k]*dy)*relief;
       unit(normal);
       mat.normal=(Dm1ModernTexture){0};
+     }
+    }
+   }
+   /* ReDMCSB DUNVIEW.C F0115:5109. Use only captured floor samples.
+    * Approximate four air/glass interfaces with Schlick transmission.
+    * Substitute the transmitted radiance for part of the diffuse term,
+    * retaining the dielectric GGX highlight and the original depth. */
+   if(glass){
+    size_t pixel=(size_t)(y/sourceScale)*s->sourceSurfaceOwnerStride+x/sourceScale;
+    if(s->sourceSurfaceOwner[pixel]==2u){
+     unsigned luma=s->sourceSurfaceLuminance[pixel];
+     if(s->sourceSmoothSurfaces){
+      uint8_t sample[4]={0};
+      source_surface_sample(s,x,y,sourceScale,2,2,sample);
+      luma=sample[0];
+     }
+     float nv=limit(dot(normal,view),0.0f,1.0f);
+     float pass=0.96f*(1.0f-powf(1.0f-nv,5.0f));
+     float transmission=0.69f*pass*pass*pass*pass;
+     float floorLight=fminf(1.0f,source_luminance_hdr(luma));
+     static const float tint[3]={0.63f,0.88f,1.0f};
+     mat.metallic=0;
+     for(int k=0;k<3;k++){
+      mat.baseColor[k]*=1.0f-transmission;
+      emissive[k]+=transmission*tint[k]*(0.60f*floorLight+0.40f*floorDiffuse[k]);
      }
     }
    }
