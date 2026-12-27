@@ -578,6 +578,24 @@ static void test_handle_ui_event_viewport(void)
     printf("  PASS: handle_ui_event_viewport\n");
 }
 
+static void test_option_script_selection(void)
+{
+    const int8_t *b1 = dm2_v1_option_event_script(0x0b);
+    const int8_t *b6 = dm2_v1_option_event_script(0x8e);
+    const int8_t *bb = dm2_v1_option_event_script(0x8c);
+    assert(b1 && b6 && bb);
+    assert(b1 == dm2_v1_option_event_script(0x93));
+    assert(!dm2_v1_option_event_script(0x91));
+    assert(!dm2_v1_option_event_script(0));
+    assert((uint8_t)b1[1] == 2 && (uint8_t)b1[4] == 0x86);
+    assert((uint8_t)b6[1] == 4 && (uint8_t)b6[4] == 0x85);
+    assert((uint8_t)bb[1] == 8 && (uint8_t)bb[4] == 0x86);
+    assert(b1[2] == 0 && b1[3] == 6);
+    assert(b6[2] == 0 && b6[3] == 6);
+    assert(bb[2] == 0 && bb[3] == 6);
+    printf("  PASS: option_script_selection\n");
+}
+
 static void clock_delay(void *ctx, uint8_t delay)
 {
     ((DM2_V1_EventClock *)ctx)->delay = delay;
@@ -626,6 +644,7 @@ int main(void)
     test_exec_event_charsheet_options();
     test_exec_event_source_sequence();
     test_event_clock();
+    test_option_script_selection();
     test_exec_event_terminal_opcode();
     test_exec_event_source_option_timing();
     test_exec_event_null_safety();
@@ -634,6 +653,6 @@ int main(void)
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 19 tests passed.\n");
+    printf("All 20 tests passed.\n");
     return 0;
 }

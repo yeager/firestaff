@@ -117,6 +117,10 @@ void dm2_v1_handle_ui_event(
     const DM2_V1_HandleUiEventRequest *req,
     DM2_V1_HandleUiEventReceipt *receipt);
 
+/* Resolve the DOS option scripts selected by SKW_TRANSMIT_UI_EVENT.
+ * Returns NULL for events outside this source-backed subset. */
+const int8_t *dm2_v1_option_event_script(uint8_t event_index);
+
 /* Source SKW_1031_111e delay and input gates. The caller owns the
  * cursor and clears the blocking flags at their source lifecycle points. */
 typedef struct {

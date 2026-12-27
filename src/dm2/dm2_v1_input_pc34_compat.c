@@ -295,6 +295,21 @@ void dm2_v1_exec_event_step(
     }
 }
 
+const int8_t *dm2_v1_option_event_script(uint8_t event_index)
+{
+    /* SKWINDOS/dm2byh.cpp:229-234 selects table1d3efd offsets
+     * B1, B6 and BB. Bytes include the source delay and queue opcode. */
+    static const int8_t option_b1[] = {0x4d, 0x02, 0x00, 0x06, (int8_t)0x86};
+    static const int8_t option_b6[] = {0x4d, 0x04, 0x00, 0x06, (int8_t)0x85};
+    static const int8_t option_bb[] = {0x4d, 0x08, 0x00, 0x06, (int8_t)0x86};
+    switch (event_index) {
+    case 0x0b: case 0x93: return option_b1;
+    case 0x8e: return option_b6;
+    case 0x8c: return option_bb;
+    default: return NULL;
+    }
+}
+
 int dm2_v1_event_clock_advance(DM2_V1_EventClock *clock, uint16_t elapsed,
                               const DM2_V1_ExecEventCallbacks *cb, void *ctx)
 {

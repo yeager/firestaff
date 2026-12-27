@@ -1,3 +1,11 @@
+## DOS option event script selection
+
+SKW_TRANSMIT_UI_EVENT maps 0x0B/0x93, 0x8E and 0x8C to
+table1d3efd offsets B1, B6 and BB. The compatibility resolver retains
+the source option masks, six-unit delays and terminal queue/UI opcodes.
+The focused test checks all four event IDs and rejects unrelated IDs.
+Live dispatch still requires the source click queue and flag lifecycle.
+
 ## DOS event clock gate
 
 The compatibility event clock now follows SKW_1031_111e
