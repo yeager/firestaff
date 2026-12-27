@@ -301,6 +301,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
     int fieldPlate,splitField;
+    unsigned short screamerGroup;
     const uint8_t *plateWriters,*wallOrder;
 } ProgressiveFloorSensor;
 
@@ -361,7 +362,8 @@ static int progressive_source_scope(const M11_GameViewState *view,
     int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
     int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
-    if(floorSensor && drawCount>=1 && drawCount<=3){
+    unsigned short fullGroup=0;
+    if(floorSensor && drawCount>=1 && drawCount<=4){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
         if(draw.valid && draw.creatureLane){
@@ -369,11 +371,17 @@ static int progressive_source_scope(const M11_GameViewState *view,
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
             int planned=schedule.valid && schedule.planReady &&
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            if(planned && drawCount==4 && !M11_GameView_GetDm1FloorItemDrawCount() &&
+               draw.creatureType==6 && draw.creatureOrdinal==3 && draw.depthIndex>=0 &&
+               draw.depthIndex<=2 && draw.sourceMapIndex==view->world.party.mapIndex &&
+               draw.sourceMapX==view->world.party.mapX+(1+draw.depthIndex)*dx[direction] &&
+               draw.sourceMapY==view->world.party.mapY+(1+draw.depthIndex)*dy[direction])
+                fullGroup=draw.groupThing;
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
             /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
              * before D1C. A central field can therefore cover a
              * lateral actor as well as a group in the same lane. */
-            if(planned && !M11_GameView_GetDm1FloorItemDrawCount() &&
+            if(planned && drawCount<=3 && !M11_GameView_GetDm1FloorItemDrawCount() &&
                !draw.creatureOrdinal && draw.sourceMapIndex==view->world.party.mapIndex &&
                draw.depthIndex>=0 && draw.depthIndex<=2){
                 int vx=draw.sourceMapX-view->world.party.mapX;
@@ -402,7 +410,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                     }
                 }
             }
-            oituProfile=planned && draw.creatureType==21 &&
+            oituProfile=planned && drawCount<=3 && draw.creatureType==21 &&
                 draw.graphicsId==654 && draw.depthIndex==0;
             /* The same D4 exclusions apply when the first Mummy
              * presents its back in D3C before turning toward the party. */
@@ -533,6 +541,25 @@ static int progressive_source_scope(const M11_GameViewState *view,
                        index>=(unsigned)things->weaponCount)))return 0;
                 thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
                 continue;
+            }
+            /* DUNGEON.C F0172:2573 maps cells relative to the party.
+             * DUNVIEW.C F0676:6263 and F0677:6330 draw only the right
+             * face of D3L2 and left face of D3R2. There is no D4L2/R2
+             * or D5 wall pass. Require the actual F0107 list to agree. */
+            if(fullGroup && type==THING_TYPE_TEXTSTRING && !guard &&
+               element==DUNGEON_ELEMENT_WALL && forward>=3 && abs(side)==2 &&
+               things->textStrings && things->textStringCount>0 &&
+               index<(unsigned)things->textStringCount &&
+               F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST){
+                int face=(THING_GET_CELL(thing)+4-direction)&3;
+                M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+                if((forward==3 && face==(side<0?1:3)) || !frame.valid ||
+                   frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
+                   frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
+                   frame.count || frame.overflow)return 0;
+                floorSensor->screamerGroup=fullGroup;
+                break;
             }
             /* F0107 draws the unreadable inscription on the D2 side
              * wall. Match the actual draw and its TextString before
@@ -777,7 +804,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         floorSensor->wallOrder=order;
     }
     const uint8_t *wallOrder=floorSensor->wallOrder;
-    if(floorSensor->fieldPlate || floorSensor->splitField){
+    if(floorSensor->screamerGroup && (floorSensor->side || floorSensor->fieldForward))return 0;
+    if(floorSensor->fieldPlate || floorSensor->splitField || floorSensor->screamerGroup){
         static uint8_t marks[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
         int marked=0;
@@ -812,7 +840,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int visible=0,forward;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i]==ordinal+1u){visible=1;break;}
-        if(!visible && floorSensor->fieldForward)goto fail;
+        if(!visible && (floorSensor->fieldForward || floorSensor->screamerGroup))goto fail;
         if(!visible && !floorSensor->oituProfiles)continue;
         if(used>=sizeof(arena) ||
            !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
@@ -944,7 +972,38 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
         Dm1ModernPrimitive primitive;
-        if(!dm1_modern_source_creature_from_pc34_rect(camera,(float)forward,
+        float depth=(float)forward;
+        if(floorSensor->screamerGroup){
+            static const int graphics[3]={603,799,798};
+            int x,y;
+            if(draw.groupThing!=floorSensor->screamerGroup || draw.creatureType!=6 ||
+               draw.creatureOrdinal!=(int)ordinal || things->groups[index].count!=3 ||
+               forward>3 || draw.depthIndex!=forward-1 || draw.graphicsId!=graphics[forward-1] ||
+               !dm1_viewport_3d_c3200_creature_zone_point(0,forward-1,4,(int)ordinal,&x,&y) ||
+               draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)goto fail;
+            if(!ordinal){
+                unsigned cells,occupied=0;
+                if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+                     view->world.creatureAICount,view->world.partyMapIndex,
+                     view->world.party.mapIndex,(int)index,&cells))goto fail;
+                for(unsigned j=0;j<4;j++)occupied|=1u<<((cells>>(j*2u))&3u);
+                if(occupied!=15u)goto fail;
+            }
+            /* Every opaque sample must survive or belong to a later
+             * member. No extra wall, object or ornament may cover it. */
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                unsigned sx=i%SOURCE_W-draw.destinationX;
+                unsigned sy=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
+                if((writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1 || writers[i]>count ||
+                   (opaque && writers[i]<=ordinal) || (!opaque && writers[i]==ordinal+1u))goto fail;
+            }
+            /* F0115 C3200 slots 0/1 are the back row and 2/3 the
+             * front. Project each rectangle at its quarter-cell centre
+             * so the two rows do not share a depth plane. */
+            depth+=ordinal<2?0.25f:-0.25f;
+        }
+        if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;

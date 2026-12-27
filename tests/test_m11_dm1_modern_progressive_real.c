@@ -100,6 +100,7 @@ static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
+static float observedScreamerDepth[4];
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
 static const uint8_t *checkOrnament;
@@ -226,9 +227,12 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedCut=cut;observedWeight=weight;
     observedJitterX=camera->jitterX;observedJitterY=camera->jitterY;
     observedBlur=post->motionBlurStrength;
+    memset(observedScreamerDepth,0,sizeof(observedScreamerDepth));
     observedPreviousPoses=observedPoseMotion=0;
     for(int i=0;i<scene->primitiveCount;i++){
         const Dm1ModernPrimitive *p=&scene->primitives[i];
+        if(i<4 && p->sourceCreatureMesh && p->sourceCreatureType==6)
+            observedScreamerDepth[i]=camera->x-p->x;
         if(p->hasPreviousCreaturePose){
             ++observedPreviousPoses;
             observedPoseMotion+=p->previousCreaturePhase!=p->creaturePhase;
@@ -1135,6 +1139,91 @@ static int split_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
         if(!ok || meshes || items)return 0;
     }
     return 1;
+}
+
+/* Controlled camera, then three ordinary forward steps. The original
+ * four-member Screamer group stays at (20,29) as the party approaches. */
+static int screamer_group_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t owner[224*136],actor[224*136],expected[224*136],projected[224*136*4];
+    static const unsigned seen[3][4]={{856,807,2014,2014},{293,285,864,864},{138,156,380,380}};
+    static const int graphic[3]={603,799,798};
+    struct DungeonThings_Compat *things=s->world.things;
+    uint8_t palette6[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=1;
+    s->world.party.mapX=24;s->world.party.mapY=29;s->world.party.direction=3;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(int tick=1;tick<=15;tick++){
+        int advance=tick==1 || tick==7 || tick==13;
+        if(advance){
+            if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
+        }else M11_GameView_AdvanceIdleTick(s);
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(!advance && tick!=15)continue;
+        int depth=tick==1?3:tick==7?2:1;
+        if(s->world.party.mapX!=20+depth || s->world.party.mapY!=29 ||
+           M11_GameView_GetDm1CreatureDrawCount()!=4 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)))return 0;
+        memset(expected,0,sizeof(expected));
+        for(unsigned j=0;j<4;j++){
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w,h;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,projected,sizeof(projected),&w,&h) ||
+               !r.valid || r.groupThing!=0x1099 || r.creatureOrdinal!=(int)j ||
+               r.sourceMapX!=20 || r.sourceMapY!=29 || r.graphicsId!=graphic[depth-1] ||
+               r.destinationX<0 || r.destinationY<33 || w>224u || h>136u ||
+               r.destinationX>224-(int)w || r.destinationY>169-(int)h)return 0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)
+                if(projected[4*(y*w+x)+3])expected[(r.destinationY-33+y)*224+r.destinationX+x]=(uint8_t)(j+1);
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeForDisplay(s,indexed,rgba,1280*800*4,4,4))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            if(presentSuccess!=before+1 || observedCut!=advance ||
+               observedPreviousPoses!=(advance?0:4))return 0;
+            for(int j=0;j<4;j++){
+                float error=observedScreamerDepth[j]-depth-(j<2?0.25f:-0.25f);
+                if(error>0.0001f || error< -0.0001f)return 0;
+            }
+        }
+#endif
+        unsigned visible[4]={0},green[4]={0};
+        for(int k=0;k<224*136;k++){
+            if(actor[k]!=expected[k] || (actor[k]!=0)+(owner[k]!=0)!=1)return 0;
+            if(!actor[k])continue;
+            const uint8_t *p=rgba+(((k/224+33)*4+2)*1280+(k%224)*4+2)*4;
+            visible[actor[k]-1]++;
+            if(p[1]>p[0]+6 && p[1]>p[2]+3)green[actor[k]-1]++;
+        }
+        for(int j=0;j<4;j++)if(visible[j]!=seen[depth-1][j] || green[j]<40)return 0;
+        printf("PC34 four G%d tick=%d visible=%u/%u/%u/%u\n",graphic[depth-1],tick,
+               visible[0],visible[1],visible[2],visible[3]);
+    }
+    /* Reject stale receipts with a missing subcell or the inscription
+     * on the visible left face of D3R2. Only controls change the data. */
+    unsigned cells;
+    uint64_t meshes=0,items=0;
+    if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items) ||
+       meshes!=15 || items)return 0;
+    if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,s->world.creatureAI,
+           s->world.creatureAICount,s->world.partyMapIndex,1,153,&cells) ||
+       !dm1_v1_dungeon_set_group_cells_f0146_pc34(things,s->world.creatureAI,
+           s->world.creatureAICount,s->world.partyMapIndex,1,153,0))return 0;
+    int ok=M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,1280*800*4,&meshes);
+    if(!dm1_v1_dungeon_set_group_cells_f0146_pc34(things,s->world.creatureAI,
+           s->world.creatureAICount,s->world.partyMapIndex,1,153,cells) || !ok || meshes)return 0;
+    if(F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,things,1,18,27)!=0x0822 ||
+       !F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,things,0x0822,THING_ENDOFLIST,1,18,27) ||
+       !F0514_DUNGEON_LinkThingToList_Compat(s->world.dungeon,things,0x8822,THING_ENDOFLIST,1,18,27))return 0;
+    return M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,1280*800*4,&meshes) && !meshes;
 }
 
 /* Native route to Chani, C013 torch and the first G248 grate. Public
@@ -4047,6 +4136,9 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!split_field_check(&view,indexed,rgba,right))goto done;
     }
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!screamer_group_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;

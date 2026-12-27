@@ -575,3 +575,51 @@ of view and the full viewport also matched. Mean absolute RGB
 differences between CPU and OpenGL peaked at 0.52 levels across
 the six viewports. On tick 17 at x=16 the model faces east with
 the moving group, while PC34 still uses its G607 front sprite.
+
+### Four Screamers in the map 1 corridor
+
+A fresh PC34 game with a controlled start at (24,29,W) on map 1
+reaches Screamer group 153 through three forward inputs at ticks
+1, 7 and 13. Advance idle ticks between commands and draw every tick.
+The group remains at (20,29). No group, item or wall record changes
+in this replay. The camera start does not establish a campaign route.
+
+The old presentation rejected all four meshes because of TextString
+34 at (18,27). The first two views put the text outside the F0128
+wall schedule. In the third view the square is D3R2. ReDMCSB
+DUNGEON.C F0172 line 2573 maps the north cell to the right face
+when looking west. DUNVIEW.C F0677 line 6330 reads only the left
+face. F0676 line 6263 reads the opposite face in D3L2. The renderer
+requires a single TextString on the wall and a current empty F0107
+inscription list. A visible face still blocks the new path.
+
+F0145 returns packed cells 198, with all four subcells occupied.
+DUNVIEW.C lines 6813, 7356 and 7925 draw the back row first. F0115
+selects C3200 anchors for each member. Modern projects each source
+rectangle through its own quarter-cell centre, one quarter tile behind
+or ahead of the square centre. This separates the roots and crowns
+in depth without moving the projected anchors. It is a presentation
+choice and changes no dungeon coordinates or combat calculations.
+
+| Tick | Graphic | Back left | Back right | Front right | Front left |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | G798 | 138 | 156 | 380 | 380 |
+| 7 | G799 | 293 | 285 | 864 | 864 |
+| 13 and 15 | G603 | 856 | 807 | 2014 | 2014 |
+
+Counts follow draw order, with left and right taken from screen
+positions. The original-media test rebuilds every F0115 writer from the projected
+alpha masks. Each opaque pixel belongs to that draw or a later
+member. All other pixels must belong to the room. OpenGL checks the
+four submitted depths, resets history on each party step and reuses
+all four poses on tick 15. Negative controls collapse the four
+subcells into one and move the inscription to the visible wall face.
+Each control restores the indexed creature presentation.
+
+A separate game-presenter replay preserved the indexed frame, owner
+page, projected writer order and palette byte for byte against the
+previous renderer at all four ticks. The largest mean absolute RGB
+difference between CPU and OpenGL was 0.44 levels across the viewport.
+This test covers the four-member centre formation at a hidden wall
+inscription. The nearby portal at (26,29) lies behind the camera.
+No field or other group overlaps the four Screamers here.

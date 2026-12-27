@@ -1,3 +1,9 @@
+## Four Screamers in the map 1 corridor
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#four-screamers-in-the-map-1-corridor)
+verified both rows of group 153 at three distances and fallback
+when the wall text faces the party or the group loses a subcell.
+
 ## Ghost between separate teleporter fields
 
 [Map 7 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#ghost-between-two-separate-fields)
