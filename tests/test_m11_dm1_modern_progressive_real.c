@@ -747,16 +747,42 @@ static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int but
     return poll_pointer_commands(s) && result!=M11_GAME_INPUT_IGNORED;
 }
 
+static int modern_test_setting(const char *name,const char *value)
+{
+#ifdef _WIN32
+    return !_putenv_s(name,value?value:"");
+#else
+    return value?!setenv(name,value,1):!unsetenv(name);
+#endif
+}
+
+/* The G551 wall comparison checks exact geometry ownership. A nearby
+ * helmet changes which neighboring wall samples enter the DOF filter
+ * even when its own color is rejected. Disable only that filter during
+ * the two compared draws and restore the caller's setting after each. */
+static int oitu_compose(const M11_GameViewState *s,const uint8_t *indexed,
+    uint8_t *rgba,size_t size,uint64_t *creatures,uint64_t *items,int compareWall)
+{
+    const char *name="FIRESTAFF_DM1_MODERN_DOF";
+    if(!compareWall)return M11_Dm1ModernProgressiveComposeWithObjects(
+        s,indexed,rgba,size,creatures,items);
+    const char *setting=getenv(name);
+    char *saved=setting?strdup(setting):NULL;
+    if((setting && !saved) || !modern_test_setting(name,"0")){
+        free(saved);
+        return 0;
+    }
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,size,creatures,items);
+    int restored=modern_test_setting(name,saved);
+    free(saved);
+    return ok && restored;
+}
+
 /* Isolate the older absolute material color probes from F0337 without
  * changing the installed PC34 palette or any native owner receipts. */
 static int fixed_room_light(int fixed)
 {
-    const char *name="FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT";
-#ifdef _WIN32
-    return !_putenv_s(name,fixed?"0":"");
-#else
-    return fixed?!setenv(name,"0",1):!unsetenv(name);
-#endif
+    return modern_test_setting("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT",fixed?"0":NULL);
 }
 
 /* Controlled map 1 cameras before portal 3 and after portal 4. F0113
@@ -1536,7 +1562,7 @@ static int wall_ring_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *refere
         for(int x=12;x<=15;x++)if(slot->pixels[28*y+x]!=13)return 0;
     for(int pass=0;pass<3;pass++){
         int w,h;
-        if(pass==0?setenv(setting,"0",1):unsetenv(setting))return 0;
+        if(!modern_test_setting(setting,pass==0?"0":NULL))return 0;
         M11_Dm1ModernInvalidateFullTemporal();
         memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
@@ -4043,8 +4069,8 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
-        if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-               &creatures,&items) || creatures!=mask[row] || items!=itemMasks[row][mirror])goto done;
+        if(!oitu_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!row && !mirror) ||
+           creatures!=mask[row] || items!=itemMasks[row][mirror])goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(gpuTest && presentSuccess!=before+1)goto done;
 #endif
@@ -4126,8 +4152,7 @@ int main(void)
              * beyond the G551 cut must be identical without the mesh. */
             uint8_t saved=indexed[stale];
             indexed[stale]=saved==31?16:31;
-            int ok=M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-                                                             &creatures,&items);
+            int ok=oitu_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!mirror);
             indexed[stale]=saved;
             if(!ok || creatures!=2 || items)goto done;
             if(!mirror)for(int y=0;y<56;y++)
@@ -5349,11 +5374,14 @@ int main(void)
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    if(gpuTest)dm1_modern_backend_register_present_only(render_present_only,&adapter);
+    /* gpuTest tracks the earlier forced-fallback case and is cleared by
+     * that test. This native walk uses the re-registered GPU presenter. */
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU"))
+        dm1_modern_backend_register_present_only(render_present_only,&adapter);
 #endif
     if(!M11_GameView_StartDm1(&view,archive)||!torch_threshold_check(&view,indexed,rgba))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    if(gpuTest)dm1_modern_backend_register_present_only(NULL,NULL);
+    dm1_modern_backend_register_present_only(NULL,NULL);
 #endif
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);

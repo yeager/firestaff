@@ -69,7 +69,9 @@ behind each flask neck.
 verified the rear G823 pose, both sole contacts, the G613 turn and
 the first hit. Four overlapping floor items and the visible parts of
 G358 kept their original indexed colours. The Mummy covers the wall
-decoration wherever the mesh wins the depth test.
+decoration wherever the mesh wins the depth test. The OpenGL regression
+requests the 44×48 material region again after the forced fallback case.
+At ticks 417, 427 and 447 it counted 165, 12 and 25 covered samples.
 
 ## Closing the first grate
 
