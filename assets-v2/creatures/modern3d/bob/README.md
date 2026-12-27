@@ -589,8 +589,34 @@ a narrow tail loop above them. The 144×94 profile guides the forearm
 reach and depth. The Pipe omits the study's wings, long horns and crest.
 G668 turns the head forward, lifts the upper fangs and opens the jaw
 around a dark throat. Keep the 90-point tongue first for its separate
-finish. Bob verifies 84 closed components in the 2,888-vertex,
-5,440-triangle mesh at rest, attack and both gait extremes.
+finish. Bob verifies 122 closed components in the 4,038-vertex,
+7,588-triangle mesh at rest, attack and both gait extremes. The Dragon
+uses the existing 24,000-index allocation for detailed actors. The
+importer checks the vertex ranges of the six throat plates, the brow,
+the nostril rims and the two pairs of arm guards. The softer throat
+and harder scales have different roughness.
+
+Map 13 allows only creature 24. ReDMCSB DUNVIEW.C G0219:1651 gives its
+replacement ordinals as 0xCB. DEFS.H:2018–2019 reads 11 for color 9 and
+12 for color 10. DUNVIEW.C:2805–2814 subtracts one (COMPILE.H:1039)
+before F0093:2017 installs the sets. C25 VIDEODRV.C G8175:854–867 and
+F8160:3543–3560 give RGB6 (32,0,0) and (24,0,0) at LIGHT0. Index 8
+adds (63,0,0). The native G665 bitmap contains 3,481 pixels of index
+9, 1,990 of index 10 and 386 of index 8. The Modern vermilion hide
+and copper highlights interpret those reds under room lighting.
+
+The current host D1 draw uses the shrink table and substitutes indices
+1 and 14 for 9 and 10. This produces grey and blue in the indexed
+capture. The palette comparison uses decoded G665–G668 with the C25
+replacement colors. The mesh checks use the actual host writer masks.
+
+On map 13 at (24,8) facing south, the isolated D1 front, side, rear and
+attack silhouettes overlap the source by 68.8%, 63.7%, 76.2% and 72.6%
+respectively (intersection over union, including the baked shadow).
+The projected reach of the nearest claws determines the lower edge so
+the toes remain visible. CPU and GL produced identical creature masks
+for the five controlled poses at 896×544. The live fireball tick checks
+the indexed image separately from the isolated mesh views.
 
 In PC34 G668, rows 48–56 show a pair of light grey bands (index 2)
 converging around a groove (indices 12 and 1). The tongue uses its

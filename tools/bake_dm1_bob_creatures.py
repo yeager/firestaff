@@ -372,6 +372,20 @@ def bake(directory):
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
+        if path.name.startswith("24-"):
+            # dm1_creature_vertex_material uses the tongue, throat plates,
+            # brow, muzzle, shoulder shields and forearm scales in this order.
+            ranges = {}
+            offset = 0
+            for name, (vertices, _) in rest.items():
+                ranges[name] = offset, offset + len(vertices)
+                offset += len(vertices)
+            expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
+                        "body_brow": (1528, 1727), "body_snout": (1727, 1901),
+                        "body_shield_left": (3020, 3126), "body_shield_right": (3126, 3232),
+                        "body_plates_left": (3232, 3323), "body_plates_right": (3323, 3414)}
+            if any(ranges.get(part) != span for part, span in expected.items()):
+                raise ValueError("Check Dragon material ranges after editing the Bob scene")
         first, start = len(points), len(parts)
         count = 0
         for name, (vertices, indices) in rest.items():
@@ -395,7 +409,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > (24000 if path.name.startswith("14-") else 16384):
+        if size > 4096 or count > (24000 if path.name.startswith(("14-", "24-")) else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -514,6 +528,12 @@ def color_scene(script, creature):
             elif creature == 24 and line.startswith("dark_tongue "):
                 slot, rough = "tongue", 0.49
                 palette[slot] = "605254"
+            elif creature == 24 and line.startswith("body_gorget "):
+                slot, rough = "gorget", 0.66
+                palette[slot] = "d06f3d"
+            elif creature == 24 and line.startswith(("body_brow ", "body_snout ", "body_shield_", "body_plates_")):
+                slot, rough = "scute", 0.39
+                palette[slot] = "d15431"
             elif creature == 24 and slot in ("body", "accent"):
                 rough = 0.54 if slot == "body" else 0.34
             elif slot in ("body", "accent"):

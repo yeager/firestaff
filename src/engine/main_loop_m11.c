@@ -3988,7 +3988,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
                                 draw->depthIndex, draw->graphicsId);
                         } else if (single && draw->creatureType == 24) {
-                            m11_dm1_pc34_dragon_pose(&primitive, draw);
+                            m11_dm1_pc34_dragon_pose(&primitive, draw, sourceDepth);
                         } else if ((single || vexirkPair) && draw->creatureType == 14) {
                             if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);

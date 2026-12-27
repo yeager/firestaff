@@ -836,6 +836,24 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.roughness += (1.0f-mat.roughness)*(1.0f-front);
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
+        !p->sourceItemMesh && point->material == 0) {
+        /* G665–G668 place copper highlights next to deep red scales.
+         * The six throat plates are softer than the polished brow,
+         * shoulder shields and forearm scales of the Bob study. */
+        int plate = (index >= 1528 && index < 1901) || (index >= 3020 && index < 3414);
+        if (index >= 342 && index < 477) {
+            mat.baseColor[0] = 0.63f;
+            mat.baseColor[1] = 0.16f;
+            mat.baseColor[2] = 0.046f;
+            mat.roughness = 0.66f;
+        } else if (plate) {
+            mat.baseColor[0] = 0.64f;
+            mat.baseColor[1] = 0.092f;
+            mat.baseColor[2] = 0.031f;
+            mat.roughness = 0.39f;
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 2 && index < 90u) {
         /* The first Bob part is the tongue exposed in G668. Leave
          * the throat, sockets and nostrils in the dark slot. */
@@ -843,7 +861,7 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         float height = fminf(1.0f, fmaxf(0.0f, (point->v-0.29f)*3.0f));
         float distance = fabsf(point->u) - (0.025f+0.087f*height);
         float ridge = fmaxf(0.0f, 1.0f-190.0f*distance*distance);
-        float grey = 0.07f + 0.27f*ridge*ridge;
+        float grey = 0.12f + 0.64f*ridge*ridge;
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
         mat.roughness = 0.53f - 0.16f*ridge;
     }

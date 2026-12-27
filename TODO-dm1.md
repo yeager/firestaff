@@ -1,3 +1,10 @@
+## PC34 Dragon palette and projectile
+
+Check the indexed D1 colors against a live VGA capture on map 13.
+The host currently remaps slots 9 and 10 before the dungeon palette
+takes effect. Verify the 3D Dragon together with the live fireball
+and compare the D2/D3 silhouettes against the derived source views.
+
 ## Modern Mummy
 
 Check alternating foot plants and cloth motion against PC34 views before

@@ -479,6 +479,16 @@ darkness at rest and on attack, along with the green mouth opening.
 Map 7 group `0x1073` retained its 388 source pixels from (21,14) east
 and (22,15) north on both renderers.
 
+## Modern Red Dragon anatomy and finish
+
+The Bob rig retains the study's throat and shoulder plates, snout scales,
+nostril rims and hind talons. Its tail sweeps around the haunch. A
+perspective adjustment keeps the splayed forefeet inside the close
+source frame. Map 13 mask overlap improved from 63.7% to 68.8% in G665,
+55.9% to 63.7% in G666, 67.6% to 76.2% in G667 and 68.2% to 72.6%
+in G668. The focused CPU and OpenGL checks covered both profiles.
+The palette evidence is in the Bob scene README.
+
 ## PC34 Red Dragon facing and strike
 
 The single live Dragon follows the active direction and aspect through

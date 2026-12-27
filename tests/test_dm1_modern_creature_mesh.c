@@ -65,7 +65,7 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==14?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==14||t==24?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
@@ -881,7 +881,7 @@ int main(void){
   }else if(t==24){
    /* G665 braces on spread talons. G668 lifts the muzzle as the
     * lower tooth row drops and the tail sweeps out to the right. */
-   CHECK(!asset&&a.vertexCount==2888&&a.indexCount==16320);
+   CHECK(!asset&&a.vertexCount==4038&&a.indexCount==22764);
    unsigned upper=0,lower=0,claws=0,eyes=0,tail=0,advance=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;

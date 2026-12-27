@@ -150,7 +150,7 @@ static const unsigned char colors[27][6]={
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
- {151,39,30,232,224,201},{224,224,224,182,182,182},{164,164,164,255,255,255}
+ {190,56,28,246,236,218},{224,224,224,182,182,182},{164,164,164,255,255,255}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
 int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
@@ -711,7 +711,7 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    /* Oblique rest projection keeps the scales fixed on the jaw and
     * tail throughout the roar, including the side of the muzzle. */
    const BobPoint *rest=bobPoints+model->point+i;
-   p->u=0.5f+(0.21f*rest->x+0.097f*rest->z)/BOB_SCALE;
+   p->u=0.5f+(0.21f*rest->x+0.157f*rest->z)/BOB_SCALE;
    p->v=0.19f+(0.23f*rest->y-0.128f*rest->z)/BOB_SCALE;
   }else{
    p->u=0.5f+atan2f(p->x,p->z)/(2.0f*PI);

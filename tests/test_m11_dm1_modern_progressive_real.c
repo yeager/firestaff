@@ -339,6 +339,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType==24)
+                minimum=(p->sourceCreatureFacing&1)?61:p->sourceCreatureFacing==2?72:65;
             else if(p->sourceCreatureType!=3)return 0;
             unsigned both=0,either=0,different=0;
             if(!frame->materialId ||
@@ -3400,6 +3402,21 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
     int ai=0;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x61)ai++;
     if(ai==s->world.creatureAICount)return 0;
+    /* Capture the actual G665–G668 source slots before host palette
+     * conversion. DUNVIEW.C G0219:1651 and F0093:2017 select red
+     * replacement sets for both slots through VIDEODRV.C F8160. */
+    static const unsigned red[4][2]={{3481,1990},{5169,2318},{4253,1616},{2532,2099}};
+    for(unsigned i=0;i<4;i++){
+        const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,665+i);
+        if(!native||!native->loaded||!native->pixels||native->width!=(i==1?144:128)||
+           native->height!=94)return 0;
+        unsigned a=0,b=0;
+        for(unsigned j=0;j<(unsigned)native->width*native->height;j++){
+            a+=native->pixels[j]==9;
+            b+=native->pixels[j]==10;
+        }
+        if(a!=red[i][0]||b!=red[i][1])return 0;
+    }
     /* Side and rear images suppress the attack even when latched. */
     static const struct {int facing,aspect,graphic,mirror;} cases[]={
         {0,0,665,0},{0,0xc0,668,1},{1,0x80,666,1},{2,0x80,667,0},{3,0x80,666,0}
@@ -3418,10 +3435,16 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
            M11_GameView_GetDm1CreatureDrawCount()!=1||M11_GameView_GetDm1ProjectileDrawCount())return 0;
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        uint8_t writers[224*136];
+        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+        silhouetteWriters=writers;
         int before=presentSuccess;
 #endif
-        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items)||
-           meshes!=1||items)return 0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        silhouetteWriters=NULL;
+#endif
+        if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
            (presentSuccess!=before+1||observedDragonFacing!=dir||observedDragonMirror!=r.mirrored||

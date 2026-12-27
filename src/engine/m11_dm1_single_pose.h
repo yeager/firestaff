@@ -255,8 +255,21 @@ static inline int m11_dm1_pc34_single_facing(const struct CreatureAIState_Compat
  * STARTUP2.C F0460:907-926. Only the selected G668 or its two
  * derivatives open the jaw. Side and back take precedence. */
 static inline void m11_dm1_pc34_dragon_pose(Dm1ModernPrimitive *p,
-    const M11_Dm1CreatureHostPresentationReceipt *draw)
+    const M11_Dm1CreatureHostPresentationReceipt *draw, float depth)
 {
+    /* Project the nearest talons onto the last rows of G665–G668.
+     * Their forward reach is about 70% of the fitted mesh radius.
+     * In the rear view the hind feet reach only half that far. */
+    int rear=draw->graphicsId==667 || draw->graphicsId==927 || draw->graphicsId==926;
+    int side=draw->graphicsId==666 || draw->graphicsId==925 || draw->graphicsId==924;
+    float scale=0.5f*p->width/depth;
+    /* In G666 the high arc of the tail passes closer to the camera.
+     * Reserve its lateral overhang as well as the splay of the claws. */
+    float top=(p->y+0.5f*p->height)*(1.0f-(rear?0.35f:side?0.23f:0.04f)*scale);
+    float bottom=(p->y-0.5f*p->height)*(1.0f-(rear?0.39f:side?0.80f:0.71f)*scale);
+    p->width*=1.0f-(rear?0.0f:side?0.12f:0.10f)*scale;
+    p->height=top-bottom;
+    p->previousY=p->y=0.5f*(top+bottom);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
     p->creatureAttack=(float)(draw->graphicsId==668 || draw->graphicsId==929 ||
                                draw->graphicsId==928);

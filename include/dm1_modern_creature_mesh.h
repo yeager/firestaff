@@ -6,12 +6,12 @@
 #define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
-/* Only the articulated Vexirk needs extra triangles for its facial
+/* The Vexirk and Red Dragon need extra triangles for facial
  * features and seams. Keep ordinary Bob models and item imports
  * within their original limits. Both fit the CSB actor packet. */
-#define DM1_MODERN_VEXIRK_MAX_INDICES 24000u
+#define DM1_MODERN_DETAILED_MAX_INDICES 24000u
 static inline unsigned dm1_modern_creature_index_limit(int type){
-    return type==14 ? DM1_MODERN_VEXIRK_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+    return type==14 || type==24 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
 }
 
 /* G627 and G630 ambient visibility through the second cuff welt. */
@@ -60,7 +60,7 @@ typedef struct DM1ModernCreatureVertex {
 typedef struct DM1ModernCreatureMesh {
     unsigned vertexCount,indexCount;
     DM1ModernCreatureVertex vertices[DM1_MODERN_CREATURE_MAX_VERTICES];
-    uint16_t indices[DM1_MODERN_VEXIRK_MAX_INDICES];
+    uint16_t indices[DM1_MODERN_DETAILED_MAX_INDICES];
     float shearX,shearZ; /* Imported corner normals follow the fitted pose. */
 } DM1ModernCreatureMesh;
 typedef struct DM1ModernCreatureMaterial {
