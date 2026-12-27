@@ -122,6 +122,44 @@ int main(void)
             }
         free(front);
     }
+    {
+        int stone_detail = 0, bark_detail = 0;
+        assert(!csb_v22_rockpile_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+        assert(csb_v22_rockpile_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+        for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y) {
+            for (int material = 0; material < 4; ++material) {
+                size_t first = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH +
+                                material * 144) * 4u;
+                size_t last = first + 143u * 4u;
+                for (int c = 0; c < 4; ++c)
+                    assert(abs((int)texture[first+c] - texture[last+c]) <= 1);
+                for (int x = 0; x < 144; ++x) {
+                    size_t i = first + (size_t)x * 4u;
+                    if (material == 0) {
+                        assert(texture[i+3] >= 167 && texture[i+3] <= 200);
+                        stone_detail += abs((int)texture[i] - 128) > 2 ||
+                                        abs((int)texture[i+1] - 128) > 2;
+                    } else if (material == 1) {
+                        assert(texture[i+3] >= 150 && texture[i+3] <= 185);
+                        bark_detail += abs((int)texture[i] - 128) > 2 ||
+                                       abs((int)texture[i+1] - 128) > 2;
+                    } else {
+                        assert(texture[i] == 128 && texture[i+1] == 128 &&
+                               texture[i+2] == 255);
+                        assert(texture[i+3] == (material == 2 ? 71 : 46));
+                    }
+                }
+            }
+        }
+        for (int x = 0; x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            size_t top = (size_t)x * 4u;
+            size_t bottom = ((size_t)(CSB_V22_SHARED_TEXTURE_HEIGHT-1) *
+                             CSB_V22_SHARED_TEXTURE_WIDTH + x) * 4u;
+            for (int c = 0; c < 4; ++c)
+                assert(abs((int)texture[top+c] - texture[bottom+c]) <= 1);
+        }
+        assert(stone_detail > 100 && bark_detail > 100);
+    }
     int count = 0;
     assert(!csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

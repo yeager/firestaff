@@ -12398,6 +12398,14 @@ on the desktop GPU and Mesa software GL. The slot mapping and emission
 are Modern interpretations. The live attack captures remain unsynchronized
 and no post-change full-application visual comparison was performed.
 
+Rockpile now supplies separate normal and roughness data for stone, bark,
+eye and spark slots. The slot identities follow the authored Rockpile
+styles in tools/import_dm1_tripo_glb.py. Periodic procedural stone and
+bark detail is generated once per viewport. Unit checks cover UV seams,
+roughness ranges and material slots. The F31E/J GL probe compares the
+same attack geometry with and without the supplied detail. The surface
+patterns are authored approximations and need live visual review.
+
 ## CSB Modern shared OpenGL presentation experiment
 
 An opt-in Linux path shares the Modern viewport texture with an already

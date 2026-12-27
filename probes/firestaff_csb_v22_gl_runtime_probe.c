@@ -517,6 +517,7 @@ static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
 {
     uint8_t indexed[160*112], *front = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
     uint8_t *attack = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    uint8_t *detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -524,7 +525,7 @@ static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
     CSB_V22_GLActorDraw actor = {0};
     unsigned colors[16] = {0};
     int count, ok = 0, stage = 0;
-    if (!front || !attack || !vertices ||
+    if (!front || !attack || !detail || !vertices ||
         !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 606,
             indexed, sizeof(indexed), &receipt)) goto done;
     stage = 1;
@@ -537,6 +538,7 @@ static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
                                          CSB_V22_SHARED_TEXTURE_BYTES) ||
         !csb_v22_rockpile_attack_texture(palette, attack,
                                           CSB_V22_SHARED_TEXTURE_BYTES) ||
+        !csb_v22_rockpile_detail(detail, CSB_V22_SHARED_TEXTURE_BYTES) ||
         !csb_v22_shared_creature_build(7, 0, 1, vertices, capacity, &count))
         goto done;
     stage = 2;
@@ -560,13 +562,21 @@ static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
     for (size_t i = 0; i < size; i += 4)
         changed += memcmp(front_frame+i, attack_frame+i, 3) != 0;
     if (changed < 100) goto done;
-    printf("CSB Rockpile G606: red=%u white=%u attack_material_pixels=%zu\n",
-           colors[8], colors[15], changed);
+    actor.detail_rgba = detail;
+    actor.detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+            projection, front_frame, size, WIDTH*4)) goto done;
+    size_t detail_changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        detail_changed += memcmp(front_frame+i, attack_frame+i, 3) != 0;
+    if (detail_changed < 100) goto done;
+    printf("CSB Rockpile G606: red=%u white=%u attack_material_pixels=%zu detail_pixels=%zu\n",
+           colors[8], colors[15], changed, detail_changed);
     ok = 1;
 done:
     if (!ok) fprintf(stderr, "Rockpile check failed at %d colors=%u/%u\n",
                      stage, colors[8], colors[15]);
-    free(vertices); free(attack); free(front);
+    free(vertices); free(detail); free(attack); free(front);
     return ok;
 }
 

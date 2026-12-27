@@ -227,3 +227,75 @@ int csb_v22_rockpile_attack_texture(const uint8_t palette[16][3],
         }
     return 1;
 }
+
+/* Periodic value noise keeps the material tiles continuous at UV seams. */
+static float rockpile_noise(int x, int y, int nx, int ny)
+{
+    unsigned h;
+    x = (x % nx + nx) % nx;
+    y = (y % ny + ny) % ny;
+    h = (unsigned)x * 73856093u ^ (unsigned)y * 19349663u;
+    h ^= h >> 13;
+    h *= 1274126177u;
+    return (float)(h & 65535u) / 65535.0f;
+}
+
+static float rockpile_field(float u, float v, int nx, int ny)
+{
+    float x = u * nx, y = v * ny;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    float a = x - floorf(x), b = y - floorf(y);
+    a = a*a*(3.0f-2.0f*a);
+    b = b*b*(3.0f-2.0f*b);
+    float top = rockpile_noise(ix, iy, nx, ny)*(1-a) +
+                rockpile_noise(ix+1, iy, nx, ny)*a;
+    float bottom = rockpile_noise(ix, iy+1, nx, ny)*(1-a) +
+                   rockpile_noise(ix+1, iy+1, nx, ny)*a;
+    return top*(1-b) + bottom*b;
+}
+
+static float rockpile_height(int material, float u, float v)
+{
+    if (material == 0) {
+        float coarse = rockpile_field(u, v, 5, 9);
+        float fracture = fabsf(coarse - 0.5f);
+        return 0.48f*coarse + 0.28f*fracture +
+               0.16f*rockpile_field(u, v, 13, 27) +
+               0.06f*rockpile_field(u, v, 31, 63);
+    }
+    if (material == 1) {
+        const float tau = 6.28318530718f;
+        float warp = sinf(tau * (3.0f*v + u));
+        return 0.5f + 0.20f*sinf(tau*16.0f*u + 1.8f*warp) +
+               0.08f*rockpile_field(u, v, 13, 27);
+    }
+    return 0;
+}
+
+int csb_v22_rockpile_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[4] = {0.72f, 0.66f, 0.28f, 0.18f};
+    const float du = 1.0f/143.0f, dv = 1.0f/383.0f;
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y)
+        for (int x = 0; x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            int material = x / 144;
+            float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
+            float nx = 0, ny = 0, rough = roughness[material];
+            if (material < 2) {
+                nx = -3.2f * (rockpile_height(material, u+du, v) -
+                               rockpile_height(material, u-du, v));
+                ny = -3.2f * (383.0f/143.0f) *
+                    (rockpile_height(material, u, v+dv) -
+                     rockpile_height(material, u, v-dv));
+                rough += 0.12f * (rockpile_field(u, v, 9, 17) - 0.5f);
+            }
+            float length = sqrtf(nx*nx + ny*ny + 1.0f);
+            size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x)*4u;
+            detail[i] = (uint8_t)(127.5f + 127.5f*nx/length + 0.5f);
+            detail[i+1] = (uint8_t)(127.5f + 127.5f*ny/length + 0.5f);
+            detail[i+2] = (uint8_t)(127.5f + 127.5f/length + 0.5f);
+            detail[i+3] = (uint8_t)(255.0f*rough + 0.5f);
+        }
+    return 1;
+}

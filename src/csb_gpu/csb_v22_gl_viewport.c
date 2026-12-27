@@ -133,6 +133,7 @@ typedef struct CSB_V22_GLViewportState {
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
     uint8_t *rockpile_attack_rgba;
+    uint8_t *rockpile_detail;
     int rockpile_attack_texture_valid;
     uint64_t rockpile_attack_texture_id;
     uint8_t *oitu_detail;
@@ -333,6 +334,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
     free(state->rockpile_attack_rgba);
+    free(state->rockpile_detail);
     free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
@@ -3504,6 +3506,16 @@ static int prepare_scene_actors(
                     state->rockpile_attack_texture_id = state->next_texture_id;
                     state->rockpile_attack_texture_valid = 1;
                 }
+                if (group->creature_type == 7 && !state->rockpile_detail) {
+                    state->rockpile_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->rockpile_detail ||
+                        !csb_v22_rockpile_detail(state->rockpile_detail,
+                            CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->rockpile_detail);
+                        state->rockpile_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 21 && !state->oitu_detail) {
                     state->oitu_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->oitu_detail ||
@@ -3575,6 +3587,10 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];
+                if (group->creature_type == 7) {
+                    draws[count].detail_rgba = state->rockpile_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
                 if (group->creature_type == 7 && attack) {
                     draws[count].rgba = state->rockpile_attack_rgba;
                     draws[count].texture_id = state->rockpile_attack_texture_id;
