@@ -509,6 +509,15 @@ G587. Four map 9 views and a controlled guard and strike comparison
 at (18,30) facing south kept the original ownership masks on CPU and
 OpenGL. Only the two claws changed in the controlled pair.
 
+## Controlled lighting for Modern material checks
+
+PC34 CPU and OpenGL probes use the fixed atrium only for the
+[calibrated color measurements](docs/dm1/modern_source_local_light.md).
+The original absolute limits pass for food, flasks, Oitus and the
+adjacent helmet and wall, the Trolin, Couatls and the first Mummy.
+Map 11 LIGHT0 and LIGHT5 and the first open door also ran under
+ordinary cellar lighting. The default game lighting is unchanged.
+
 ## Modern Trolin leg markings
 
 Both Modern renderers follow the green streaks above the feet in

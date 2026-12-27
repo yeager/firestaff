@@ -877,11 +877,11 @@ static int oitu_compose(const M11_GameViewState *s,const uint8_t *indexed,
     return ok && restored;
 }
 
-/* Isolate the older absolute material color probes from F0337 without
- * changing the installed PC34 palette or any native owner receipts. */
+/* Absolute color and silhouette probes were measured in the atrium
+ * without F0337. Restore the default cellar for source lighting checks. */
 static int fixed_room_light(int fixed)
 {
-    return modern_test_setting("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT",fixed?"0":NULL);
+    return modern_test_setting("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT",fixed?"test-atrium":NULL);
 }
 
 /* Controlled map 1 cameras before portal 3 and after portal 4. F0113

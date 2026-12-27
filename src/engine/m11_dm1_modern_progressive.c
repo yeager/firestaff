@@ -2392,10 +2392,20 @@ static int progressive_compose(const M11_GameViewState *view,
     if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
         getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
-    static float cellarPixels[DM1_MODERN_ATRIUM_FLOATS];
-    static Dm1ModernEnvironment cellar;
-    static Dm1ModernSpecularEnvironment specular;
-    static int environmentAttempted, environmentReady, specularReady;
+    /* Absolute material probes use the original fixed atrium. Keep the
+     * two irradiance caches and GPU revisions distinct across test draws.
+     * Ordinary composition, including the "0" room-light override, uses
+     * the cellar. Only "1" or the ordinary default enables F0337. */
+    const char *roomLight=getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT");
+    int reference=roomLight && !strcmp(roomLight,"test-atrium");
+    uint64_t materialRevision=reference?2u:1u;
+    static struct Lighting {
+        float pixels[DM1_MODERN_ATRIUM_FLOATS];
+        Dm1ModernEnvironment environment;
+        Dm1ModernSpecularEnvironment specular;
+        int attempted,ready,specularReady;
+    } lights[2];
+    struct Lighting *light=&lights[reference];
     Dm1ModernCamera camera = {0};
     uint8_t palette[256][3];
     const struct DungeonDatState_Compat *dungeon;
@@ -2418,17 +2428,17 @@ static int progressive_compose(const M11_GameViewState *view,
     scene.sourceSmoothSurfaces=1;
     scene.primitiveContactShadowStrength=0.6f;
     scene.creatureMeshDetailStrength=0.8f;
-    if(!environmentAttempted){
-        environmentAttempted=1;
-        environmentReady=dm1_modern_hdri_make_cellar(cellarPixels,
-            DM1_MODERN_ATRIUM_FLOATS,&cellar);
-        if(environmentReady)
-            specularReady=dm1_modern_specular_environment_build(
-                &specular,&cellar,scene.environmentColor);
+    if(!light->attempted){
+        light->attempted=1;
+        light->ready=(reference?dm1_modern_hdri_make_atrium:dm1_modern_hdri_make_cellar)(
+            light->pixels,DM1_MODERN_ATRIUM_FLOATS,&light->environment);
+        if(light->ready)
+            light->specularReady=dm1_modern_specular_environment_build(
+                &light->specular,&light->environment,scene.environmentColor);
     }
-    if(environmentReady){
-        scene.environment=cellar;
-        if(specularReady)scene.specularEnvironment=&specular;
+    if(light->ready){
+        scene.environment=light->environment;
+        if(light->specularReady)scene.specularEnvironment=&light->specular;
     }
     for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
         int solid=1; unsigned kind=0;
@@ -2563,7 +2573,7 @@ static int progressive_compose(const M11_GameViewState *view,
            !getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE"))
             dm1_modern_source_ceiling_light(&scene,luminance);
         if(dm1_modern_source_feature_requested(view->presentationMode,
-               getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT"),getenv("FIRESTAFF_DM1_MODERN_3D")))
+               roomLight,getenv("FIRESTAFF_DM1_MODERN_3D")))
             dm1_modern_source_room_light(&scene,palette);
         if(dm1_modern_source_feature_requested(view->presentationMode,
                getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE"),getenv("FIRESTAFF_DM1_MODERN_3D")))
@@ -2720,13 +2730,13 @@ static int progressive_compose(const M11_GameViewState *view,
         int rendered=0;
         if(dm1_modern_backend_can_render_present_only()){
             if(patch.ids)fx.materialRegion=&patch;
-            rendered=dm1_modern_backend_render_present_only(&scene,&camera,1u,
+            rendered=dm1_modern_backend_render_present_only(&scene,&camera,materialRevision,
                 SOURCE_W*sceneScale,SOURCE_H*sceneScale);
         }else if(dm1_modern_backend_can_render_materials()){
             uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
             if(!nextIds)return 0;
             ids=nextIds;frame.materialId=ids;
-            rendered=dm1_modern_backend_render_materials(&scene,&camera,1u,&frame);
+            rendered=dm1_modern_backend_render_materials(&scene,&camera,materialRevision,&frame);
         }
         if(rendered)
             gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,SOURCE_W*sceneScale*4,
