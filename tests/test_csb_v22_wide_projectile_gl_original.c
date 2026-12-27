@@ -174,6 +174,22 @@ int main(int argc, char **argv)
     for (size_t i=0;i<sizeof(plain);i+=4)
         large+=memcmp(plain+i,decorated+i,3)!=0;
     if (small<5 || large<=small) FAIL();
+    /* F31 G2028 has no D4 object/projectile zone. The F0128
+     * object-only pass still admits groups through G2034. Test both a
+     * source D4C and a panoramic D4 lane with a controlled C14. */
+    dungeon.raw_data[target]=0x20u;
+    for (int lane=0;lane<=4;lane+=4) {
+        int fx=x+lane, fy=y-4;
+        dungeon.raw_data[dungeon.level_offsets[level]+fx*dungeon.level_heights[level]+fy]=0x20u;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&quads) ||
+            !install_projectile(&dungeon,level,fx,fy) ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads) ||
+            memcmp(plain,decorated,sizeof(plain))) FAIL();
+        dungeon.raw_data[dungeon.level_offsets[level]+fx*dungeon.level_heights[level]+fy]=0x20u;
+    }
+    puts("D4 source and wide-lane C14 omitted without changing the frame");
     /* An extra panoramic lane is projected through the same depth buffer. */
     dungeon.raw_data[target]=0x20u;
     int side_x=x+3, side_y=y-3;

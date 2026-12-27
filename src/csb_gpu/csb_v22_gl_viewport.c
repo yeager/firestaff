@@ -4732,6 +4732,11 @@ static int draw_wide_contents_internal(
             if (thing->type == 15 && thing->explosion_type == 50u) continue;
             int ci = scene->things.cell_indices[i];
             if (ci < 0 || ci >= scene->cells.count) return 0;
+            /* F31 DUNVIEW.C G2028/G2035 and F0115:5668-5677,
+             * 5920-5923 have no D4 object, projectile, explosion or
+             * field zone. G2034 still admits creature groups at D4.
+             * Keep the original chain for simulation and other poses. */
+            if (scene->cells.cells[ci].depth == 4 && thing->type != 4) continue;
             int raw = scene->cells.cells[ci].raw_square;
             if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
             if (thing->type == 15) {

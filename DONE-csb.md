@@ -1,3 +1,13 @@
+## CSB Modern distant non-creature Things
+
+D4 source visibility tables omit floor objects, projectiles and
+explosions while retaining creature groups. Wide Modern now skips
+non-group D4 Things before composing them.
+
+F31E/J GPU tests checked controlled D4 center and lateral projectiles
+against empty frames. The original dungeon sampled here has no C14
+projectiles. Natural D4 projectile verification remains open.
+
 ## CSB Modern directional daggers
 
 Wide C14 daggers now use the source direction and the existing 3D
