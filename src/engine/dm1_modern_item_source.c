@@ -37,6 +37,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=1||
            (icon!=8&&icon!=9))return 0;
     }
+    /* G503 is shared by SAR and gold coins. F0033 icons 125 and 127
+     * identify their different finishes. G582 silver remains separate. */
+    if(type==THING_TYPE_JUNK&&(sub==6u||sub==8u)){
+        int icon=dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0);
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           icon!=(sub==6u?125:127))return 0;
+    }
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected||expected!=(unsigned)graphic)return 0;
     *outType=type;*outSubtype=sub;return 1;
@@ -55,6 +62,19 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G503 is 10x4. Column 0 is transparent and column 9 is
+     * cast shadow. The eight-column coin is centered in the source
+     * rectangle. Keep its full height, including the dark lower rim. */
+    if(type==THING_TYPE_JUNK&&(subtype==6u||subtype==8u)&&
+       item->graphicsId==503&&item->assetWidth==10&&item->assetHeight==4){
+        p->width*=8.0f/10.0f;
+        /* The shared coin is a horizontal solid. Anchor its lower face
+         * at the source rectangle's projected floor center. */
+        p->y+=0.5f*p->height;
+        p->previousY=p->y;
+        return;
+    }
 
     /* G505's last two columns and last row are cast shadow. F0129
      * scales the complete 40x13 bitmap; keep the source mask unchanged. */

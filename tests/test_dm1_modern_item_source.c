@@ -99,6 +99,49 @@ int main(void)
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
   if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
+ /* F0033 inventory icons 125 and 127 identify SAR and gold.
+  * Both use G503 on the floor, regardless of charge bits. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short coin=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  const DM1ModernItemImport *copper=dm1_modern_item_import_checked(THING_TYPE_JUNK,6);
+  const DM1ModernItemImport *gold=dm1_modern_item_import_checked(THING_TYPE_JUNK,8);
+  if(!copper||!gold||copper->rest!=gold->rest||copper->materialCount!=3||
+     gold->materials[0].baseColor[1]<=copper->materials[0].baseColor[1])return 1;
+  for(unsigned subcoin=6;subcoin<=8;subcoin+=2)for(unsigned charge=0;charge<4;charge++){
+   junk[0].type=subcoin;raw[2]=(unsigned char)subcoin;raw[3]=(unsigned char)(charge<<6);
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,coin,0)!=(subcoin==6?125:127)||
+      dm1_item_sprite_index(THING_TYPE_JUNK,subcoin)!=503||
+      !dm1_modern_item_identity(&things,coin,503,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=subcoin||
+      dm1_modern_item_identity(&things,coin,582,&type,&sub))return 1;
+  }
+  raw[2]=6;
+  if(dm1_modern_item_identity(&things,coin,503,&type,&sub))return 1;
+  raw[2]=8;things.rawThingData[THING_TYPE_JUNK]=NULL;
+  if(dm1_modern_item_identity(&things,coin,503,&type,&sub))return 1;
+  if(dm1_item_sprite_index(THING_TYPE_JUNK,7)!=582)return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  for(unsigned subtype=6;subtype<=8;subtype+=2){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.graphicsId=503;r.assetWidth=10;r.assetHeight=4;r.sourceMirrored=mirror;
+   r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+   p.width=10;p.height=4;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+   if(p.width!=8||p.height!=4||p.y!=2||p.x!=0||p.z!=0||
+      p.previousY!=p.y||p.sourceMaskX!=89||p.sourceMaskY!=99||
+      p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;
+   p=(Dm1ModernPrimitive){0};p.width=10;p.height=4;r.assetWidth=9;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+   if(p.width!=10||p.y!=0)return 1;
+  }
+ }
  /* F0129 scales the complete sprite. A mirrored projection swaps the
   * shadow side, while the mask stays in full source coordinates. */
  for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
