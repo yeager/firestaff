@@ -12,6 +12,7 @@
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
@@ -96,6 +97,89 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
         type,active->groupDirection&3,0,0.25f,p);
 }
 
+/* ReDMCSB DUNGEON.C F0141:1136 and G0237:79-259, DUNVIEW.C
+ * G0209:1423-1508 and F0115:4854-4863. Select the floor model from
+ * the central catalog and read the native bitmap dimensions without
+ * allocating a sprite. Only these graphic families have a reviewed
+ * world fit independent of a particular central draw rectangle. */
+static int lateral_floor_model(const M11_GameViewState *view,unsigned short thing,
+    float focal,Dm1ModernPrimitive *p)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
+    if(raw<0 || THING_GET_TYPE(thing)==THING_TYPE_WEAPON)return 0;
+    unsigned graphic=dm1_item_sprite_index(THING_GET_TYPE(thing),raw);
+    unsigned type,subtype;
+    unsigned short w,h;
+    if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
+       subtype!=(unsigned)raw ||
+       !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h))return 0;
+
+    /* Use the physical body without the sprite's cast shadow. The
+     * quarter-cell anchor is already its centre, so the compensating
+     * screen offsets from dm1_modern_bind_floor_mesh do not apply. */
+    p->width=w/focal;p->height=h/focal;
+    switch(graphic){
+    case 498: /* chest */
+        if(w!=47 || h!=27)return 0;
+        break;
+    case 504: /* drumstick */
+        if(w!=32 || h!=11)return 0;
+        break;
+    case 500: /* scroll */
+        if(w!=39 || h!=8)return 0;
+        p->width=(w-7)/focal;p->height=(h-1)/focal;
+        break;
+    case 503: /* SAR and gold */
+        if(w!=10 || h!=4)return 0;
+        p->width=(w-2)/focal;
+        break;
+    case 508: /* Basinet cap and straps */
+        if(subtype!=27 || w!=32 || h!=20)return 0;
+        p->width=(w-8)/focal;
+        break;
+    case 514: /* necklace */
+        if(w!=32 || h!=9)return 0;
+        p->width=(w-1)/focal;p->height=p->width*(2.5f/31.0f);
+        break;
+    case 517: /* silver keys */
+    case 561: /* gold keys */
+        if(w!=16 || h!=(graphic==517?4:5))return 0;
+        p->height=p->width*DM1_MODERN_KEY_HEIGHT_RATIO;
+        break;
+    case 525: /* cheese */
+    case 579: /* empty flask */
+        if(graphic==525 ? w!=29 || h!=15 : w!=16 || h!=18)return 0;
+        p->width=(w-4)/focal;
+        break;
+    case 533: /* compass */
+        if(w!=16 || h!=7)return 0;
+        p->height=p->width*(2.9327929f/15.388f);
+        break;
+    case 553: /* Buckler */
+        if(subtype!=28 || w!=57 || h!=23)return 0;
+        dm1_modern_shield_size(dm1_modern_shield_icon(subtype),&p->width,&p->height);
+        break;
+    case 562: /* green magical box */
+        if(w!=15 || h!=13)return 0;
+        p->width*=13.0f/15.0f;
+        p->height=p->width*0.68f;p->width*=1.34f;
+        break;
+    case 571: /* rope */
+        if(w!=32 || h!=15)return 0;
+        p->height=p->width*(1.06151f/13.3f);
+        break;
+    default:
+        return 0;
+    }
+    if(!dm1_modern_floor_item_import_checked(type,subtype))return 0;
+    p->kind=DM1_MODERN_ITEM;p->materialId=13;
+    p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
+    p->sourceItemSubtype=(uint8_t)subtype;
+    p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+    return 1;
+}
+
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
  * no F0115 screen rectangles. Use the center of the original quarter
  * square and size the reviewed mesh from its native PC34 graphic at
@@ -103,25 +187,6 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
 static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
-    static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
-        /* G0237:177, G0209:1433. Use the central Basinet fit for
-         * the cap and straps within the unmirrored 32x20 G508. */
-        {508,24,20,THING_TYPE_ARMOUR,27},
-        {553,57,23,THING_TYPE_ARMOUR,28},  /* Buckler */
-        {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
-        {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
-        {571,32,15,THING_TYPE_JUNK,45},    /* Rope */
-        {562,15,13,THING_TYPE_JUNK,43},    /* Magical box */
-        {514,32,9,THING_TYPE_JUNK,2},      /* Jewel Symal */
-        {514,32,9,THING_TYPE_JUNK,3},      /* Illumulet */
-        /* G503 columns 1..8 contain the coin. Column 0 is clear
-         * and column 9 is cast shadow, as in the central floor pass. */
-        {503,8,4,THING_TYPE_JUNK,6},       /* SAR */
-        {503,8,4,THING_TYPE_JUNK,8},       /* Gold */
-        {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
-        {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
-    };
-    unsigned type,subtype;
     float heading=((view->world.party.direction&3)-1)*1.570796327f;
     if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
        M11_GameView_GetDm1FloorItemDrawCount() ||
@@ -131,49 +196,21 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
        fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
     if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
         return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
-    for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
-        if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
-                                      &type,&subtype))continue;
-        /* DUNGEON.C G0237:214-216 shares aspect 4 between the two
-         * coins. Keep searching for the exact F0033 finish. */
-        if(assets[i].graphic==503 && subtype!=assets[i].subtype)continue;
-        if(type!=assets[i].type || subtype!=assets[i].subtype ||
-           !dm1_modern_item_import_checked(type,subtype))return 0;
-        unsigned cell=THING_GET_CELL(thing);
-        p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
-        p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
-        p->width=assets[i].width/focal;p->height=assets[i].height/focal;
-        /* G0237:178 and G0209:1478 select the unmirrored G553.
-         * Fit its raised grip and receding rim as in the floor pass. */
-        if(type==THING_TYPE_ARMOUR&&subtype==28u)
-            dm1_modern_shield_size(dm1_modern_shield_icon(subtype),&p->width,&p->height);
-        if(type==THING_TYPE_JUNK&&subtype==0u)
-            p->height=p->width*(2.9327929f/15.388f);
-        if(type==THING_TYPE_JUNK&&subtype==45u)
-            p->height=p->width*(1.06151f/13.3f);
-        if(type==THING_TYPE_JUNK&&subtype==43u){
-            float width=p->width*(13.0f/15.0f);
-            p->width=width*1.34f;p->height=width*0.68f;
-        }
-        if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u))
-            p->height=p->width*(2.5f/31.0f);
-        p->y=p->previousY=-0.5f+p->height*0.5f;
-        float dx=p->x-camera->x,dz=p->z-camera->z;
-        float depth=dx*fx+dz*fz,radius=p->width*0.5f;
-        if(depth<1.0f)return 0;
-        float offset=focal*(dz*fx-dx*fz)/depth;
-        float center=LATERAL_VIEW_CENTER+offset;
-        /* dm1_creature_horizontal_scale fits the mesh in this circle. */
-        float extent=(focal+fabsf(offset))*radius/(depth-radius);
-        if(center+extent>=LATERAL_CENTER_X &&
-           center-extent<=LATERAL_CENTER_X+320)return 0;
-        p->kind=DM1_MODERN_ITEM;p->materialId=13;
-        p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
-        p->sourceItemSubtype=(uint8_t)subtype;
-        p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
-        return 1;
-    }
-    return 0;
+    if(!lateral_floor_model(view,thing,focal,p))return 0;
+    unsigned cell=THING_GET_CELL(thing);
+    p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
+    p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
+    p->y=p->previousY=-0.5f+p->height*0.5f;
+    float dx=p->x-camera->x,dz=p->z-camera->z;
+    float depth=dx*fx+dz*fz,radius=p->width*0.5f;
+    if(depth<1.0f)return 0;
+    float offset=focal*(dz*fx-dx*fz)/depth;
+    float center=LATERAL_VIEW_CENTER+offset;
+    /* dm1_creature_horizontal_scale fits the mesh in this circle. */
+    float extent=(focal+fabsf(offset))*radius/(depth-radius);
+    if(center+extent>=LATERAL_CENTER_X &&
+       center-extent<=LATERAL_CENTER_X+320)return 0;
+    return 1;
 }
 
 typedef struct LateralSensor {
@@ -320,9 +357,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
         }
     }
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
-        !mesh->sourceCreatureMesh && mesh->sourceItemType!=THING_TYPE_ARMOUR &&
-        !(mesh->sourceItemType==THING_TYPE_JUNK &&
-          (mesh->sourceItemSubtype==6 || mesh->sourceItemSubtype==8)));
+        !mesh->sourceCreatureMesh && !mesh->sourceItemMesh);
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,

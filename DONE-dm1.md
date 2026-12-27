@@ -87,6 +87,15 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 floor catalog
+
+The [floor catalog](docs/dm1/DM1_MODERN_ULTRAWIDE.md#floor-catalog-and-source-dimensions)
+uses the original PC34 subtype and graphic dimensions to place one
+reviewed floor model. CPU and OpenGL checks covered six side views
+with Gold and Solid Keys, an Empty Flask, the Gem of Ages and a Scroll.
+Central floor draws, the D1C Magnifier fit and stale compact records
+keep the fitted view.
+
 ## Modern 32:9 Basinet
 
 The [map 3 Basinet](docs/dm1/DM1_MODERN_ULTRAWIDE.md#basinet-behind-a-wall)

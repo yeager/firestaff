@@ -143,6 +143,9 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Modern DM1’s 32:9 side views now show keys, scrolls, empty flasks
+  and necklaces when a single item lies outside the central view.
+
 - The Basinet appears around a corner in Modern DM1’s 32:9
   side view as you walk past the wall.
 

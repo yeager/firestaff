@@ -13,12 +13,20 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
+typedef struct LateralFloorPose {
+    int map,x,z,dir,tx,tz,thing,subtype,graphic,w,h;
+    float bodyW,bodyH;
+    int left,centralDraws;
+} LateralFloorPose;
+
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+static const LateralFloorPose *sideFloor;
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
 
@@ -93,9 +101,9 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                                          rgba,exposure);
     lateralSuccess+=ok!=0;
     if(ok){
-        /* Compare G503 and G508 at 3x to resolve the small coin and
-         * the helmet silhouette near the edge of a wall. */
-        int exactItem=lateralExpected==503 || lateralExpected==508;
+        /* Use equal resolution at 3x for small floor meshes and the
+         * helmet silhouette near the edge of a wall. */
+        int exactItem=sideFloor || lateralExpected==503 || lateralExpected==508;
         const int unit=width/712;
         const int referenceScale=exactItem && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
@@ -140,6 +148,18 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }else if(!dm1_modern_lateral_item(scene,p,width,height) ||
                      dm1_item_sprite_index(p->sourceItemType,p->sourceItemSubtype)!=(unsigned)lateralExpected)
                 exit(1);
+            if(sideFloor){
+                unsigned cell=THING_GET_CELL(sideFloor->thing);
+                float focal=112.0f/tanf(0.55f);
+                if(p->sourceItemType!=THING_GET_TYPE(sideFloor->thing) ||
+                   p->sourceItemSubtype!=sideFloor->subtype || p->sourceItemMirror ||
+                   p->sourceItemFacing!=((sideFloor->dir+2)&3) ||
+                   p->x!=sideFloor->tx+((cell==1||cell==2)?0.75f:0.25f) ||
+                   p->z!=sideFloor->tz+(cell<2?0.25f:0.75f) ||
+                   p->y!=-0.5f+0.5f*p->height ||
+                   fabsf(p->width*focal-sideFloor->bodyW)>0.001f ||
+                   fabsf(p->height*focal-sideFloor->bodyH)>0.001f)exit(1);
+            }
             if(lateralExpected==503 &&
                (p->sourceItemType!=THING_TYPE_JUNK || p->sourceItemSubtype!=coinSubtype ||
                 p->sourceItemMirror || p->sourceItemFacing!=sideFacing ||
@@ -187,8 +207,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }
             if(exactItem && unit==3 && (lateralExpected!=508 || sideVisible)){
                 /* Bound mean RGB error per channel to one byte for
-                 * the coins and two for the brighter helmet highlights. */
-                unsigned limit=lateralExpected==508?2:1;
+                 * most objects and two for bright metal highlights. */
+                unsigned limit=(lateralExpected==508 || lateralExpected==514)?2:1;
                 if(object<(lateralExpected==508?250u:40u) || changed*10<9*object ||
                    itemError>3*limit*object)exit(1);
             }
@@ -2223,6 +2243,59 @@ static int lateral_coin_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 G503 SAR and gold coins, map 13 D1C strafe and return\n");
+    return 1;
+}
+
+/* Controlled viewpoints with the original PC34 Things and wall grid.
+ * Key height is the reviewed shaft and raised bow profile at width 16. */
+static int lateral_catalog_check(M11_GameViewState *s,const char *archive,
+                                 uint8_t *indexed,uint8_t *rgba)
+{
+    static const LateralFloorPose poses[]={
+        {1, 9, 2,3, 8, 3,0xe813,17,561,16, 5,16,1.174f,1,0},
+        {2,26,19,3,25,17,0x2821,17,561,16, 5,16,1.174f,0,0},
+        {3, 1,19,0, 3,18,0x2004,20,579,16,18,12,18,0,0},
+        {4,22,25,1,24,27,0xe83c,37,514,32, 9,31,2.5f,0,0},
+        {5,21, 2,3,20, 3,0xe88f,11,517,16, 4,16,1.174f,1,0},
+        {8, 9,22,2,10,23,0x9c0d, 0,500,39, 8,32,7,1,0},
+        /* A central draw owns the first view. G577 needs a D1C fit. */
+        {1,10, 2,2, 8, 3,0xe813,17,561,16, 5,0,0,0,2},
+        {9,17, 1,1,18, 3,0xa912,50,577,17, 9,0,0,0,0}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        const LateralFloorPose *r=poses+i;
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=r->map;
+        s->world.party.mapX=r->x;s->world.party.mapY=r->z;s->world.party.direction=r->dir;
+        M11_GameView_Draw(s,indexed,320,200);
+        struct DungeonThings_Compat *t=s->world.things;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            s->world.dungeon,t,r->map,r->tx,r->tz);
+        const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,r->graphic);
+        if(thing!=r->thing || !slot || slot->width!=r->w || slot->height!=r->h ||
+           dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=r->subtype ||
+           dm1_item_sprite_index(THING_GET_TYPE(thing),r->subtype)!=(unsigned)r->graphic ||
+           M11_GameView_GetDm1FloorItemDrawCount()!=r->centralDraws)return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=r->x+0.5f;camera.z=r->z+0.5f;
+        camera.yawRadians=(r->dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        if(!r->bodyW){
+            if(M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+            continue;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        sideFloor=r;lateralExpected=r->graphic;sideLeft=r->left;
+#endif
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        sideFloor=NULL;
+#endif
+    }
+    printf("PC34 32:9 floor catalog keys, flask, necklace, scroll and two rejected poses\n");
     return 1;
 }
 
@@ -5694,14 +5767,21 @@ int main(void)
                 if(THING_GET_TYPE(thing)!=THING_TYPE_JUNK ||
                    index>=(unsigned)view.world.things->junkCount ||
                    view.world.things->junks[index].type!=35)goto done;
+                unsigned char *raw=view.world.things->rawThingData[THING_TYPE_JUNK]+
+                    index*s_thingDataByteCount[THING_TYPE_JUNK];
+                unsigned char saved=raw[2];
+                raw[2]=(saved&0x80u)|29u;
                 view.world.things->junks[index].type=29;
                 int unsupported=M11_Dm1ModernLateralSourceVisible(&view,&camera);
                 view.world.things->junks[index].type=32;
+                unsupported|=M11_Dm1ModernLateralSourceVisible(&view,&camera);
+                raw[2]=(saved&0x80u)|32u;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 lateralExpected=525;
 #endif
                 int refreshed=M11_Dm1ModernProgressiveCompose(&view,indexed,rgba,sizeof(rgba));
                 view.world.things->junks[index].type=35;
+                raw[2]=saved;
                 if(unsupported || !refreshed || memcmp(center,rgba,sizeof(rgba)))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 if(lateralTest && lateralVerified!=(int)n+2)goto done;
@@ -5710,6 +5790,7 @@ int main(void)
         }
         if(!lateral_coin_check(&view,archive,indexed,rgba) ||
            !lateral_basinet_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
             {1,26,17,3,0x1005,10,613,82,
              {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},

@@ -9,6 +9,46 @@ groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
 pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
 
+## Floor catalog and source dimensions
+
+The side pass reads the compact Thing subtype and verifies it against
+the decoded object. ReDMCSB `DUNGEON.C` F0141 lines 1136–1162 and
+G0237 lines 79–259 select the aspect. `DUNVIEW.C` G0209 lines 1423–1508
+and F0115 lines 4854–4863 identify the native floor graphic. The PC34
+archive supplies its dimensions. The checked floor catalog supplies
+the model, including the shared chain for the Gem of Ages and the
+two key finishes for all sixteen key rows.
+
+The original game has no side viewport. The extra view centres the
+physical model on the Thing’s quarter square and uses the reviewed
+body dimensions at one cell distance. For example, the scroll occupies
+32 × 7 of its 39 × 8 image. Its cast shadow contributes no body width.
+No central sprite rectangle is synthesized. Each graphic family needs
+a reviewed fit, and the renderer must agree with the source wall grid
+along every side ray. Multiple items, stale records, unreviewed fits
+and a central floor draw suppress the side pass.
+
+These controlled PC34 viewpoints retain the original Things. At
+2136 × 600, every CPU item sample changed in the OpenGL comparison
+against the same scene without its item. The 1280 × 800 centre was
+byte-identical with and without the side pass. Neither the central
+canvas nor the opposite band contained any changed item pixels.
+
+| Map and pose | Thing | Item | Graphic | Side | CPU samples |
+| --- | --- | --- | --- | --- | --- |
+| 1 (9,2,W) | 0xe813 | Gold Key | G561 | Left | 148 |
+| 2 (26,19,W) | 0x2821 | Gold Key | G561 | Right | 162 |
+| 3 (1,19,N) | 0x2004 | Empty Flask | G579 | Right | 1273 |
+| 4 (22,25,E) | 0xe83c | Gem of Ages | G514 | Right | 213 |
+| 5 (21,2,W) | 0xe88f | Solid Key | G517 | Left | 148 |
+| 8 (9,22,S) | 0x9c0d | Scroll | G500 | Left | 1415 |
+
+Map 1 (10,2,S) has two central draws. Map 9 (17,1,E) has a G577
+Magnifier whose fit requires the D1C rectangle. Both retain the
+fitted central canvas. The map 10 cache test changes a Drumstick
+to Cheese in memory and rejects a mismatch between its compact and
+decoded records before allowing the consistent change.
+
 ## Basinet behind a wall
 
 The PC34 Basinet on map 3 is Thing 0x5859 in the northeast quarter
