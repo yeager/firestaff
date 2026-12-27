@@ -49,6 +49,15 @@ static void map_last_stair_riser(CSB_V22_SceneMesh *mesh, float sign)
     }
 }
 
+/* A destroyed door's cutout must occupy the same world positions on both
+ * faces. The back quad reverses vertex order, so reverse its image U too. */
+static void align_last_destroyed_door_back(CSB_V22_SceneMesh *mesh)
+{
+    CSB_V22_MeshQuad *back = &mesh->quads[mesh->quad_count - 1];
+    back->vertices[0].u = back->vertices[3].u = 1.0f;
+    back->vertices[1].u = back->vertices[2].u = 0.0f;
+}
+
 static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
                             int side_facing, float center_plane,
                             float first, float second, float u0, float u1)
@@ -389,6 +398,8 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                             CSB_V22_MESH_DOOR_DESTROYED;
                     next->quads[next->quad_count - 1].vertices[2].v = top_uv;
                     next->quads[next->quad_count - 1].vertices[3].v = top_uv;
+                    if (cell->door_state == 5)
+                        align_last_destroyed_door_back(next);
                 } else {
                     float center = (near_z + far_z) * 0.5f;
                     const float front[4][3] = {
@@ -413,6 +424,8 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                             CSB_V22_MESH_DOOR_DESTROYED;
                     next->quads[next->quad_count - 1].vertices[2].v = top_uv;
                     next->quads[next->quad_count - 1].vertices[3].v = top_uv;
+                    if (cell->door_state == 5)
+                        align_last_destroyed_door_back(next);
                 }
                 }
             }

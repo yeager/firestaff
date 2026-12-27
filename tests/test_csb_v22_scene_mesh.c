@@ -79,11 +79,26 @@ int main(void)
     assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR_DESTROYED);
     assert(mesh.quads[31].surface == CSB_V22_MESH_DOOR_DESTROYED);
     assert(mesh.quads[30].vertices[0].y == 0.0f);
+    /* A destroyed mask must cut the same world-space holes on both faces. */
+    for (int i = 0; i < 4; ++i) {
+        static const int opposite[4] = {1, 0, 3, 2};
+        assert(mesh.quads[30].vertices[i].u ==
+               mesh.quads[31].vertices[opposite[i]].u);
+        assert(mesh.quads[30].vertices[i].v ==
+               mesh.quads[31].vertices[opposite[i]].v);
+    }
     check_winding(&mesh);
     snapshot.cells[14].raw_square &= ~8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(mesh.quads[30].normal[0] == -1.0f);
     assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR_DESTROYED);
+    for (int i = 0; i < 4; ++i) {
+        static const int opposite[4] = {1, 0, 3, 2};
+        assert(mesh.quads[30].vertices[i].u ==
+               mesh.quads[31].vertices[opposite[i]].u);
+        assert(mesh.quads[30].vertices[i].v ==
+               mesh.quads[31].vertices[opposite[i]].v);
+    }
     check_winding(&mesh);
     snapshot.cells[14].door_state = 0;
     snapshot.cells[14].raw_square = (4 << 5) | 8;

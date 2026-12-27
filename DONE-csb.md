@@ -12678,3 +12678,11 @@ terrain retains the existing retry behavior.
 The tick suite covers successful and rejected controlled attempts.
 F31E/J closed-square smoke checks pass, with no natural Chaos encounter
 verified by these tests.
+
+## CSB Modern destroyed-door cutouts
+
+Destroyed-door rear faces now mirror U so the source mask holes align
+through the panel. Intact doors and front faces retain their mapping.
+The F31E/J source masks each contain 684 pixels differing from their
+horizontal mirror. Mesh tests pass across eight orientations.
+This is a Modern two-sided interpretation of the original mask.
