@@ -2332,6 +2332,9 @@ static int progressive_compose(const M11_GameViewState *view,
         if(dm1_modern_source_feature_requested(view->presentationMode,
                getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT"),getenv("FIRESTAFF_DM1_MODERN_3D")))
             dm1_modern_source_room_light(&scene,palette);
+        if(dm1_modern_source_feature_requested(view->presentationMode,
+               getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE"),getenv("FIRESTAFF_DM1_MODERN_3D")))
+            dm1_modern_source_atmosphere(&scene);
     }
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes

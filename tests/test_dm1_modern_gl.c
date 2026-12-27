@@ -47,6 +47,45 @@ static void check_material_anisotropy(Dm1ModernGl *backend,Dm1ModernScene *scene
         fminf(maximum,8.0f),maximum);
 }
 
+/* The centre ray reaches a wall outside the lamp's radius. Only the
+ * illuminated air before that hit can contribute to the difference.
+ * A side wall between the light and ray must remove that contribution. */
+static void check_air_shadow(Dm1ModernGl *backend,Dm1ModernFrame *frame)
+{
+ Dm1ModernScene *room=malloc(sizeof(*room));
+ Dm1ModernCamera camera={0};
+ int i=(frame->height/2)*frame->width+frame->width/2;
+ float cpu[3],gpu[3];
+ assert(room);
+ dm1_modern_scene_init(room);
+ camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+ assert(dm1_modern_scene_set_cell(room,10,5,1,0));
+ room->pointLightPosition[0]=6.5f;
+ room->pointLightPosition[2]=7.5f;
+ room->pointLightRadius=3.0f;
+ room->pointLightColor[0]=1.0f;
+ room->pointLightPhysical=1;
+ room->atmosphere.density=0.15f;
+ room->atmosphere.heightFalloff=1.2f;
+ assert(dm1_modern_gl_upload_materials(backend,room));
+ for(int pass=0;pass<3;pass++){
+  if(pass==1)room->pointLightIntensity=4.0f;
+  if(pass==2)for(int x=4;x<=10;x++)assert(dm1_modern_scene_set_cell(room,x,6,1,0));
+  assert(dm1_modern_scene_render(room,&camera,frame));
+  cpu[pass]=frame->hdrRgb[3*i];
+  assert(frame->materialId[i]==0 && fabsf(frame->depth[i]-4.5f)<0.001f);
+  assert(dm1_modern_gl_render(backend,room,&camera,frame));
+  gpu[pass]=frame->hdrRgb[3*i];
+  assert(frame->materialId[i]==0 && fabsf(frame->depth[i]-4.5f)<0.001f);
+ }
+ printf("Modern air, visible lamp CPU %.6f GL %.6f, occluded CPU %.6f GL %.6f\n",
+        cpu[1]-cpu[0],gpu[1]-gpu[0],cpu[2]-cpu[0],gpu[2]-gpu[0]);
+ assert(cpu[1]-cpu[0]>0.001f && gpu[1]-gpu[0]>0.001f);
+ assert(fabsf((cpu[1]-cpu[0])-(gpu[1]-gpu[0]))<0.0005f);
+ assert(fabsf(cpu[2]-cpu[0])<0.00001f && fabsf(gpu[2]-gpu[0])<0.00001f);
+ free(room);
+}
+
 int main(void){
  enum { W=96,H=64,N=W*H };
  SDL_Window *window;
@@ -942,6 +981,7 @@ int main(void){
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);
  }
+ check_air_shadow(&backend,&frame);
  dm1_modern_gl_destroy(&backend);
  free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);

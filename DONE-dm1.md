@@ -1,3 +1,9 @@
+## Atmospheric perspective in PC34 rooms
+
+[CPU and OpenGL checks](docs/dm1/modern_scene_foundation.md#atmospheric-perspective-and-local-light)
+verified height-dependent extinction, local light scattering and wall
+shadows. Native torch transitions preserved all 4,454 indexed grate samples.
+
 ## PC34 Vexirk casting
 
 [Map 8 checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-vexirk-profiles-and-casts)

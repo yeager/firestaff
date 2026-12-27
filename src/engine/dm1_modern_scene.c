@@ -7,6 +7,7 @@
 #include "dm1_modern_mail_detail.h"
 #include "dm1_modern_cloth_detail.h"
 #include "dm1_modern_dof.h"
+#include "dm1_modern_atmosphere.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1109,15 +1110,6 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
           (emissive?emissive[c]:0.0f))*(1.0f-fog)+
       s->environmentColor[c]*room*fog;
  }
- if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
-  float density=limit(s->atmosphere.density,0.0f,0.25f);
-  float falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
-  float height=limit(position[1]+0.5f,0.0f,1.5f);
-  float cap=limit(s->atmosphere.maxOpacity,0.0f,id>=2?0.15f:0.35f);
-  float opacity=fminf(1.0f-expf(-depth*density*expf(-falloff*height)),cap);
-  for(c=0;c<3;c++)
-   out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*room*opacity;
- }
 }
 
 /* Reconstruct color within the source owner's footprint. The nearest
@@ -1826,6 +1818,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    }
    shade(s,p->materialId,normal,view,position,u,v,distance,
          pointShadow,NULL,color,normal,cache,&mat,emissive,NULL);
+   dm1_modern_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
    }
@@ -1908,6 +1901,12 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL);
+    /* Preserve centre lighting for source sprites. Their air path
+     * terminates at the actual billboard sample, as on the GPU. */
+    position[0]-=forwardZ*localX;
+    position[1]+=(0.5f-v)*p->height;
+    position[2]+=forwardX*localX;
+    dm1_modern_air_shade(scene,camera,position,p->materialId,pointShadow,color);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
        p->sourceSpriteLuminance==1u)&&sprite){
@@ -2178,6 +2177,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
       for(int c=0;c<3;c++)color[c]=color[c]*(1-fresnel)+refColor[c]*fresnel;
      }
     }
+    dm1_modern_air_shade(s,camera,position,material,pointShadowValues,color);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
@@ -2504,6 +2504,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
          depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL);
+   dm1_modern_air_shade(s,camera,position,15,pointShadowValues,color);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
     calibrate_source_luminance(color,doorTarget[luma]);

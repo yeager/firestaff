@@ -98,7 +98,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
-static int observedOituMirror;
+static int observedOituMirror,observedRoomAir;
 static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
 static const uint8_t *vexirkWriters;
 static int missingVexirkBackground;
@@ -231,6 +231,8 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernPostFx *post,float weight,int cut)
 {
     ++presentCalls;
+    observedRoomAir=scene->atmosphere.density>0.0f && scene->atmosphere.heightFalloff>0.0f &&
+        scene->atmosphere.maxOpacity>0.0f && scene->atmosphere.maxOpacity<=0.15f;
     observedCut=cut;observedWeight=weight;
     observedJitterX=camera->jitterX;observedJitterY=camera->jitterY;
     observedBlur=post->motionBlurStrength;
@@ -2096,6 +2098,7 @@ static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t 
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
                (presentSuccess!=before+1 || (step!=3&&!observedCut) ||
+                (!getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE") && !observedRoomAir) ||
                 !M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100) ||
                 presentSuccess!=before+2 || observedCut))return 0;
 #endif

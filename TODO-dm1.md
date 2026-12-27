@@ -1,3 +1,9 @@
+## Light shafts in Modern DM1
+
+Find a source-supported lit opening for directional shafts. Verify the
+occluded volume against the actual aperture, including gaps in grates.
+The current local-light model tests solid grid blockers.
+
 ## PC34 Vexirk groups
 
 Verify per-member direction, casting and overlap for the map 8 pair

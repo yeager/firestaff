@@ -234,6 +234,17 @@ static inline void dm1_modern_source_room_light(Dm1ModernScene *s,const uint8_t 
        white[0]==white[1] && white[0]==white[2])s->sourceRoomWhite=white[0];
 }
 
+/* Use the calibrated F0337 room bank for the air as well as the
+ * stone. The atmospheric volume adds no independent light source. */
+static inline void dm1_modern_source_atmosphere(Dm1ModernScene *s)
+{
+    if(s->sourceStoneLight && s->sourceCeilingLight){
+        s->atmosphere.density=0.045f;
+        s->atmosphere.heightFalloff=1.2f;
+        s->atmosphere.maxOpacity=0.115f;
+    }
+}
+
 static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
 {
     const Dm1ModernMaterial *floor=&s->materials[1];
