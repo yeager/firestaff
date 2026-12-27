@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB resolves bounded kinetic projectile pairs in the same cell.
 - CSB Modern sculpts the Poison Dart and distinguishes its flight colors.
 - CSB Modern sculpts the throwing star and distinguishes its floor and flight bevels.
 - CSB resolves bounded source and destination kinetic impacts in order.

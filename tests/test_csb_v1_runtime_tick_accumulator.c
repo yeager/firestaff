@@ -21709,6 +21709,64 @@ static void test_csb_f0225_destination_impact(void)
     }
 }
 
+static void test_csb_f0225_same_cell_pair(void)
+{
+    for (int destination = 0; destination < 2; ++destination) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+        uint8_t *raw = malloc(160);
+        struct ProjectileCreateInput_Compat input;
+        struct TimelineEvent_Compat first;
+        if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate same-cell fixture"); return; }
+        make_real_format_square_event_dungeon(d, raw, 160);
+        d->square_first_thing_base = 66; d->square_first_thing_count = 2;
+        d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+        d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 2;
+        raw[real_format_square_offset(1, 1)] = 0x30;
+        raw[real_format_square_offset(2, 1)] = destination ? 0x30 : 0x20;
+        raw[real_format_square_offset(0, 1)] = 0;
+        raw[real_format_square_offset(1, 0)] = 0;
+        raw[real_format_square_offset(1, 2)] = 0;
+        test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
+        test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0x3800);
+        test_put_le16(raw, 70, destination ? 0xfffe : 0x7800);
+        raw[74] = 23; raw[75] = 0xff;
+        test_put_le16(raw, 76, 10000); test_put_le16(raw, 84, 0x0207);
+        make_test_c14_record(raw, 112, 0, destination ? 0x3801 : 0x7801);
+        make_test_c14_record(raw, 112, 1, 0xfffe);
+        csb_v1_dungeon_set_current(d);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = d; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+        seed_test_active_group_target(&p, 0x1000, 1, 1, 0, 1, 1);
+        p.active_group_state[0].cells = 0xff;
+        memset(&input, 0, sizeof(input));
+        input.category = PROJECTILE_CATEGORY_KINETIC;
+        input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+        input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
+        input.mapIndex = 0; input.mapX = destination ? 2 : 1; input.mapY = 1;
+        input.cell = destination ? 0 : 1; input.direction = 2;
+        input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
+        input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = THING_NONE;
+        for (int i = 0; i < 2; ++i) {
+            int slot = -1;
+            memset(&first, 0, sizeof(first));
+            if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
+                CHECK(slot == i, "same-cell C14 owns its source slot");
+                queue_projectile_move_event(&p, &first);
+            } else CHECK(0, "create same-cell C14");
+        }
+        CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 && p.projectiles.count == 0 &&
+              count_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE) == 0 &&
+              count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 2 &&
+              csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
+              "F0266 consumes both same-cell C14s and schedules both reactions");
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+    }
+}
+
 static void test_csb_f0225_endgame_guard(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -23896,8 +23954,8 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
         csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) < 0 &&
         p.csbwin_random_seed == 0x63856519u;
-    for (int destination = probe_mode == 3 ? 0 : probe_mode ? 1 : 0;
-         ok && destination < (probe_mode == 3 ? 1 : 2); ++destination) {
+    for (int destination = probe_mode == 3 || probe_mode == 5 ? 0 : probe_mode ? 1 : 0;
+         ok && destination < (probe_mode == 3 || probe_mode == 5 ? 1 : 2); ++destination) {
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first_move;
         uint16_t projectile, next;
@@ -23925,7 +23983,8 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
         input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
         input.ownerKind = PROJECTILE_OWNER_CHAMPION; input.ownerIndex = 0;
         input.mapIndex = level; input.mapX = destination ? tx : tx - 1; input.mapY = ty;
-        input.cell = 0; input.direction = 2; input.firstMoveGraceFlag = probe_mode != 4;
+        input.cell = probe_mode == 5 ? 1 : 0; input.direction = 2;
+        input.firstMoveGraceFlag = probe_mode < 4;
         input.kineticEnergy = input.attack = 255; input.launcherStrength = 100;
         input.stepEnergy = 8; input.currentTick = 100; input.associatedThing = THING_NONE;
         projectile = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 14, NULL, NULL);
@@ -23934,6 +23993,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
             F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first_move) == 1 &&
             (projectile & 0x03ffu) == slot;
         if (ok) {
+            if (probe_mode == 5) projectile |= 0x4000u;
             next = test_get_le16(gr, 0);
             test_put_le16(d.raw_data, (int)(pr - d.raw_data), next);
             test_put_le16(gr, 0, projectile);
@@ -23947,18 +24007,24 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 test_put_le16(gr, 6, 10000);
             }
             queue_projectile_move_event(&p, &first_move);
-            if (probe_mode == 4) {
+            if (probe_mode >= 4) {
                 uint16_t source = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 14, NULL, NULL);
                 const uint8_t *sr = csb_v1_dungeon_get_thing_record(&d, source, &kind, NULL, &size);
                 int source_slot = -1;
-                input.mapX = tx - 1; input.cell = 1;
+                input.mapX = probe_mode == 6 ? tx : tx - 1;
+                input.cell = probe_mode == 6 ? 0 : 1;
                 ok = ok && source != 0xffffu && sr && kind == 14 && size >= 2 &&
                     F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &source_slot, &first_move) == 1 &&
                     (source & 0x03ffu) == source_slot;
                 if (ok) {
-                    source |= 0x4000u;
-                    test_put_le16(d.raw_data, (int)(sr - d.raw_data), test_get_le16(gr, 0));
-                    test_put_le16(gr, 0, source);
+                    if (probe_mode != 6) source |= 0x4000u;
+                    if (probe_mode == 6) {
+                        test_put_le16(d.raw_data, (int)(sr - d.raw_data), test_get_le16(d.raw_data, (int)(pr - d.raw_data)));
+                        test_put_le16(d.raw_data, (int)(pr - d.raw_data), source);
+                    } else {
+                        test_put_le16(d.raw_data, (int)(sr - d.raw_data), test_get_le16(gr, 0));
+                        test_put_le16(gr, 0, source);
+                    }
                     queue_projectile_move_event(&p, &first_move);
                 }
             }
@@ -23982,7 +24048,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                     test_get_le16(d.raw_data, (int)(pr - d.raw_data)) == group.group_thing &&
                     memcmp(&ignore_before, &p.timeline_queue.events[ignore_event], sizeof(ignore_before)) == 0 &&
                     count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0;
-            } else if (probe_mode == 4) {
+            } else if (probe_mode >= 4) {
                 ok = ok && p.projectiles.count == 0 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
                     count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 2;
@@ -24570,6 +24636,7 @@ int main(int argc, char **argv)
     test_csb_f0446_cleanup();
     test_csb_f0225_source_impact();
     test_csb_f0225_destination_impact();
+    test_csb_f0225_same_cell_pair();
     test_csb_f0225_endgame_guard();
     test_csb_f0412_poison();
     test_csb_f0412_footprints();

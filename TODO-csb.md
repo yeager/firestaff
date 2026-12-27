@@ -1,3 +1,8 @@
+## CSB F0266 same-cell follow-up
+
+Verify natural timing and lethal outcomes. Different-cell pairs,
+mixed-square chains and other projectile categories remain guarded.
+
 ## CSB Modern Poison Dart review
 
 Compare G547 during natural combat and flight with Tsugaru.

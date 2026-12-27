@@ -1,3 +1,11 @@
+## CSB F0266 same-cell projectile pair
+
+F0266 admits two nonexplosive kinetic C49s in one source or destination
+cell. The impact transaction follows list order and rechecks the creature
+ordinal. The tick suite passed 4,568 checks. Fourteen controlled
+CDATA/CJDATA probes passed, including paired consumption and C30 requests.
+Natural timing and lethal outcomes remain unverified.
+
 ## CSB Modern Poison Dart
 
 G547 uses an Astra-authored Bob needle, four collars and split tail vanes.

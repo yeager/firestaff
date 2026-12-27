@@ -45257,8 +45257,8 @@ static int csb_v1_runtime_f0225_square_has_projectile(
     return 1;
 }
 
-/* Bound each F0266 square to one C14 with a live move event.
- * A non-null ignore_impacts reports C48 without resolving its impact. */
+/* Bound F0266 to one C14, or two kinetic C49s in the same cell.
+ * A non-null ignore_impacts reports a single C48 without resolving it. */
 static int csb_v1_runtime_f0225_source_projectile(
     const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cell,
     int *ignore_impacts)
@@ -45269,26 +45269,46 @@ static int csb_v1_runtime_f0225_source_projectile(
         int slots[PROJECTILE_LIST_CAPACITY];
         int n = csb_v1_runtime_collect_c14_slots_at_square(
             p->dungeon_handle, level, x, y, c, slots, PROJECTILE_LIST_CAPACITY);
-        const struct ProjectileInstance_Compat *projectile;
-        int event;
-        if (n < 0 || total + n > 1) return -1;
+        if (n < 0 || total + n > 2 || (total && n)) return -1;
         if (!n) continue;
-        ++total;
-        projectile = &p->projectiles.entries[slots[0]];
-        if (!csb_v1_runtime_projectile_instance_active(projectile) ||
-            projectile->mapIndex != level || projectile->mapX != x ||
-            projectile->mapY != y || (projectile->cell & 3) != c ||
-            (event = csb_v1_runtime_find_c14_move_event(p, slots[0], projectile)) < 0 ||
-            !p->csbwin_random_seed_valid) return -1;
-        if (p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE) {
-            if (!ignore_impacts ||
-                p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
-                !projectile->firstMoveGraceFlag) return -1;
-            *ignore_impacts = 1;
+        for (int i = 0; i < n; ++i) {
+            const struct ProjectileInstance_Compat *projectile = &p->projectiles.entries[slots[i]];
+            int event;
+            if (!csb_v1_runtime_projectile_instance_active(projectile) ||
+                projectile->mapIndex != level || projectile->mapX != x ||
+                projectile->mapY != y || (projectile->cell & 3) != c ||
+                (event = csb_v1_runtime_find_c14_move_event(p, slots[i], projectile)) < 0 ||
+                !p->csbwin_random_seed_valid) return -1;
+            if (n == 2 && (projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION))) return -1;
+            if (p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE) {
+                if (n != 1 || !ignore_impacts ||
+                    p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+                    !projectile->firstMoveGraceFlag) return -1;
+                *ignore_impacts = 1;
+            }
         }
+        total = n;
         *cell = c;
     }
     return total;
+}
+
+/* A destination chain must contain only the admitted C14s. */
+static int csb_v1_runtime_f0225_projectile_only_chain(
+    const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    for (int count = 0; count <= 2; ++count) {
+        int type, size;
+        const uint8_t *record;
+        if (thing == THING_ENDOFLIST) return count > 0;
+        if (thing < 0 || count == 2) return 0;
+        record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
+        if (!record || type != THING_TYPE_PROJECTILE || size < 2) return 0;
+        thing = csb_v1_runtime_read_u16(record);
+    }
+    return 0;
 }
 
 /* F0223 admits door squares without checking the door state. F0267
@@ -45473,24 +45493,20 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             profile, profile->current_level, x, y, &source_projectile_cell,
             &source_ignore_impacts);
         if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny)) {
-            int head = csb_v1_dungeon_get_first_thing(d, profile->current_level, nx, ny);
-            int type, size;
-            const uint8_t *r = head >= 0 ? csb_v1_dungeon_get_thing_record(
-                d, (uint16_t)head, &type, NULL, &size) : NULL;
-            /* Bound destination impacts to one owned, nonexplosive kinetic
-             * C14 on an otherwise empty corridor. F0266 maps the two
+            /* Bound destination impacts to up to two owned, nonexplosive kinetic
+             * C14s in one cell on an otherwise empty corridor. F0266 maps the two
              * destination-facing cells to the source group's occupied cells. */
-            if (square_type == 1 && r && type == THING_TYPE_PROJECTILE &&
-                size >= 2 && csb_v1_runtime_read_u16(r) == THING_ENDOFLIST) {
+            if (square_type == 1 && csb_v1_runtime_f0225_projectile_only_chain(
+                    d, profile->current_level, nx, ny)) {
                 destination_projectile = csb_v1_runtime_f0225_source_projectile(
                     profile, profile->current_level, nx, ny, &destination_projectile_cell,
                     &destination_ignore_impacts);
-                if (destination_projectile == 1) {
+                if (destination_projectile > 0) {
                     int slots[PROJECTILE_LIST_CAPACITY];
                     int n = csb_v1_runtime_collect_c14_slots_at_square(d, profile->current_level,
                         nx, ny, destination_projectile_cell, slots, PROJECTILE_LIST_CAPACITY);
                     uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
-                    if (n == 1 && g &&
+                    if (n == destination_projectile && g &&
                         profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
                         !(profile->projectiles.entries[slots[0]].flags & PROJECTILE_FLAG_CREATES_EXPLOSION)) {
                         int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
@@ -45517,9 +45533,14 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266 scans the source before the destination. Permit one
-         * nonexplosive kinetic C49 in each square. The destination
-         * transaction rechecks F0176 after the source impact. */
+        /* F0266 scans the source before the destination. A same-cell
+         * pair is bounded to one square. The existing impact transaction
+         * walks list order and rechecks F0176 after every impact. */
+        if ((source_projectile > 1 && destination_projectile) ||
+            (destination_projectile > 1 && source_projectile)) {
+            free(preview);
+            return -1;
+        }
         if (source_projectile > 0 && destination_projectile > 0 &&
             !source_ignore_impacts && !destination_ignore_impacts) {
             int slots[PROJECTILE_LIST_CAPACITY];
