@@ -118,8 +118,9 @@ int csb_v22_draw_packet_build(
                 wall.z1 = source->vertices[b].z;
                 if (source->surface != CSB_V22_MESH_WALL) {
                     int duplicate = 0;
-                    /* The two faces of a panel share a plane. Keep one
-                     * source mask and preserve each independently moving half. */
+                    /* ReDMCSB DUNVIEW.C F0111:4301-4336 applies the
+                     * destroyed mask and shifts the panel zones. The two
+                     * faces share a plane. Keep one source mask per half. */
                     for (int j = 0; j < next.wall_count; ++j) {
                         const CSB_V22_DrawWall *old = &next.walls[j];
                         if (old->masked && old->bottom == wall.bottom &&

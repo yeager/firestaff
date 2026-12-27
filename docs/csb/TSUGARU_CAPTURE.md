@@ -44,3 +44,35 @@ Capture the language-selected game, and crop the native Firestaff
 frame at its edition's viewport origin before comparing. Both routes
 matched all 913,920 logical pixels each, with no nonuniform 2× blocks.
 These comparisons cover the recorded lighting and route only.
+
+## Batch comparison
+
+The route tool accepts a private JSON manifest. Paths are relative to the
+manifest or absolute. Each indexed file contains one byte per native
+viewport pixel in row-major order. The memory dump must correspond to
+the same paused frame as its capture.
+
+```json
+{
+  "edition": "f31e",
+  "executable": "UTILE.EXP",
+  "memory_offset": 590598,
+  "scale": 2,
+  "light": 0,
+  "frames": [
+    {
+      "pose": [9, 0, 2],
+      "memory": "frame-0.bin",
+      "indexed": "frame-0.idx",
+      "capture": "frame-0.png"
+    }
+  ]
+}
+```
+
+Run `python3 tools/compare_csb_fmtowns_route.py /private/route.json`.
+Exit status 0 means every declared pose and pixel matched. Status 1
+indicates a pixel difference, and status 2 indicates invalid input or
+a pose mismatch. Keep manifests, dumps and captures outside Git.
+The tool checks the supplied pose against RAM and does not establish
+that the selected memory offset or lighting is correct.
