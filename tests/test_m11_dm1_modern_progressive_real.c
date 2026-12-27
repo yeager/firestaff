@@ -2567,13 +2567,20 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
                 if(!sole || gap-sole<(level?1:5)*2*radius*rows)return 0;
             }
         }
-        /* The rear view has a broader back than the west-facing profile.
-         * The flat sprite averages 115 here, the side mesh 55. */
+        /* Measure the default cellar HDRI with live torch light. The
+         * neutral test-atrium also suppresses F0337 dimming. At T415
+         * the rear G822 covers about 3,480 bright samples in this box,
+         * versus 2,323 for the incorrect west-facing profile. */
         printf("PC34 torch combat tick=%u G%d red=%d hp=%d\n",s->world.gameTick,
                r.graphicsId,red,s->world.party.champions[0].hp.current);
         if(!n){
-            if(red<75 || red>88)return 0;
-        }else if(level ? red<8 || red>28 : red<90)return 0;
+            unsigned bright=0;
+            for(int y=160;y<280;y++)for(int x=420;x<476;x++)
+                bright+=canvas[((y+132)*w+x)*4]>40;
+            if(red<40 || red>50 || bright<3200 || bright>3750)return 0;
+        }else if(level){
+            if(red<5 || red>11)return 0;
+        }else if(r.graphicsId==819 ? red<46 || red>65 : red<58 || red>90)return 0;
     }
     return s->world.lifecycle.lastCreatureAttackTime>=464u &&
            s->world.lifecycle.lastCreatureAttackTime<480u &&

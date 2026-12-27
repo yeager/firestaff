@@ -291,7 +291,9 @@ G78 floor at both feet in G822 and G819 and retain the G613 result.
 Original-media CPU and OpenGL runs followed group `0x10a9` through
 G822, G819 and G613 at the first open door. The rear view retained
 337 source owner pixels. The [combat replay](docs/dm1/modern_source_local_light.md#first-mummy-encounter)
-covered torch removal and replacement during attacks. A separate
+covered torch removal and replacement during attacks. The default
+cellar lighting check distinguishes the actual rear pose from an
+incorrect west-facing mesh and verifies both dim frames. A separate
 run reached burnout between two attacks.
 
 ## Modern torch burnout

@@ -163,17 +163,28 @@ one indexed pixel or withdrawing that direction rejects the binding.
 The D4 sensor and weapon exclusions remain subject to the same
 source schedule and bounds checks as G819 and G613.
 
+The current default cellar environment gives the following results.
+The earlier neutral atrium produced a mean red of 81 for the first
+frame. The fixed atrium control also suppresses source dimming, so the
+combat replay keeps the live light response throughout. At tick 415
+the rear pose covers 3,480 CPU and 3,479 OpenGL samples above red 40.
+A local negative control forced only the mesh to the incorrect west
+profile while leaving the source pose intact. It produced 2,323 and
+2,312 such samples, with mean red 34 on both paths. The test checks
+both coverage and mean brightness as well as sole contact.
+
 | Tick | Image | Torch power | Mean red on CPU / OpenGL |
 | --- | --- | --- | --- |
-| 415 | G822 rear | 100 | 81 / 81 |
-| 427 | G819 front | 100 | 101 / 101 |
-| 435 | G819 front | 0 | 15 / 15 |
-| 439 | G819 front | 100 | 101 / 101 |
-| 446 | G613 front | 100 | 124 / 125 |
-| 447 | G613 front | 100 | 124 / 125 |
-| 448 | G613 front | 100 | 121 / 123 |
-| 460 | G613 front | 0 | 20 / 20 |
-| 464 | G613 front | 100 | 130 / 130 |
+| 415 | G822 rear | 100 | 45 / 45 |
+| 427 | G819 front | 100 | 56 / 56 |
+| 435 | G819 front | 0 | 7 / 7 |
+| 439 | G819 front | 100 | 53 / 53 |
+| 446 | G613 front | 100 | 79 / 79 |
+| 447 | G613 front | 100 | 79 / 79 |
+| 448 | G613 front | 100 | 78 / 79 |
+| 460 | G613 front | 0 | 7 / 7 |
+| 464 | G613 front | 100 | 67 / 67 |
+| 480 | G613 front | 100 | 79 / 80 |
 
 These integer means cover x=420–475, y=160–279 relative to the
 896×544 viewport. Click Chani's action hand at (33,19) on ticks
