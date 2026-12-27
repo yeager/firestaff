@@ -1,3 +1,9 @@
+## Mummy and teleporter
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
+kept portal 3 visible beside the approaching Mummy and verified
+its turn from G821 to G613. Synthetic overlaps retained source art.
+
 ## Visible portal fields
 
 [CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#visible-teleporter-fields)

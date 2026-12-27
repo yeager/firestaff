@@ -775,6 +775,78 @@ static int field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
     return 1;
 }
 
+/* Synthetic placements of the real PC34 group 3. Reproduce the turn
+ * beside portal 3, then put the group inside the field to verify that
+ * overlapping F0113/F0115 pixels retain the native foreground. */
+static int mixed_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t plain[320*200],reference[224*136],owner[224*136];
+    uint8_t palette[256][3];
+    struct DungeonThings_Compat *things=s->world.things;
+    uint8_t *portal=&s->world.dungeon->tiles[1].squareData[
+        30*s->world.dungeon->maps[1].height+3];
+    int oldX=27,oldY=2;
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int pose=0;pose<5;pose++){
+        int groupX=pose>=3?30:29,groupY=pose<2?4:3;
+        int direction=pose==0?1:pose==1||pose==4?3:0;
+        if(groupX!=oldX || groupY!=oldY){
+            if(!F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,things,
+                   0x1003,THING_ENDOFLIST,1,oldX,oldY) ||
+               !F0514_DUNGEON_LinkThingToList_Compat(s->world.dungeon,things,
+                   0x1003,THING_ENDOFLIST,1,groupX,groupY))return 0;
+            oldX=groupX;oldY=groupY;
+        }
+        if(!dm1_v1_dungeon_set_group_directions_f0148_pc34(things,s->world.creatureAI,
+               s->world.creatureAICount,s->world.partyMapIndex,1,3,direction))return 0;
+        s->world.party.mapY=pose==4?3:2;
+        s->world.party.direction=pose==4?1:2;
+        uint8_t saved=*portal;
+        *portal=(uint8_t)(saved&~DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34);
+        M11_GameView_Draw(s,plain,320,200);
+        *portal=saved;
+        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,reference,sizeof(reference)))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!r.valid || r.groupThing!=0x1003 || r.graphicsId!=(pose<2?821:613) ||
+           r.mirrored!=(pose==1) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,
+               &creatures,&items) || creatures!=(uint64_t)(pose<3) || items)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        int field=0,overlap=0;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            int k=y*224+x,src=(y+33)*320+x;
+            if(plain[src]==indexed[src])continue;
+            if(owner[k])return 0;
+            field++;overlap+=reference[k]!=0;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                unsigned color=expected_source(indexed,owner,x,y,i/2,j/2);
+                int at=(((y+33)*4+j)*1280+x*4+i)*4;
+                if(memcmp(rgba+at,palette[color],3))return 0;
+            }
+        }
+        printf("PC34 mixed G%d field=%d overlap=%d mesh=%u\n",
+               r.graphicsId,field,overlap,(unsigned)creatures);
+        if(field<150 || (pose<3?overlap!=0:overlap==0))return 0;
+        if(pose<2){
+            /* G821's extended arms point right unless F0115 mirrors it. */
+            int reach[2]={0};
+            for(int side=0;side<2;side++)for(int y=190;y<235;y++)for(int x=388;x<420;x++)
+                reach[side]+=rgba[((y+132)*1280+x+88*side)*4]>20;
+            if(reach[1-pose]<100 || reach[pose]>20)return 0;
+        }
+    }
+    return 1;
+}
+
 /* Native route to Chani, C013 torch and the first G248 grate. Public
  * movement and clicks only. No injected position, object, light or tick. */
 static void torch_walk(M11_GameViewState *s,const char *keys)
@@ -3672,7 +3744,7 @@ int main(void)
         dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
-    if(!field_check(&view,indexed,rgba))goto done;
+    if(!field_check(&view,indexed,rgba) || !mixed_field_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;

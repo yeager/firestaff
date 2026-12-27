@@ -254,8 +254,8 @@ field keeps that first underlay. The presenter restores it in a scratch
 copy for lighting and temporal history. The final owner page still
 excludes the effect. This prevents blue flecks from changing the stone
 colour or resetting the whole room's history on every phase. This
-restoration covers static backgrounds with no admitted item or creature
-meshes. An unsupported foreground keeps its native pixels.
+restoration covers static backgrounds and the separate creature
+case below. An unsupported foreground keeps its native pixels.
 
 ### Native input checks
 
@@ -298,3 +298,56 @@ the expected EPX colour in each quadrant and preserve surrounding CPU
 pixels. OpenGL must cut on the camera change and retain history across
 the next phase. The test also rejects a stale camera receipt. This
 fixture tests field drawing independently of the longer campaign.
+
+### A creature beside a field
+
+The progressive presenter can keep a single 3D creature beside an
+active D1L or D1R field. F0128 must own the draw schedule. The portal
+must be the only Thing on its square. The complete F0113 field zone
+and the creature's F0115 rectangle must be horizontally separate.
+Every viewport texel must have exactly one final writer among the
+static room, field and creature. All surviving field writes must lie
+inside the matching PC34 zone. This permits restoring the two
+backgrounds independently. The final field still uses its indexed
+colours. Intersecting rectangles, missing underlays, extra overlays
+and unverified writers retain the native foreground.
+
+A second native input run branched from the HOLD route at map 1
+(29,2,N), tick 3240, while following group `0x1003`. Turn right,
+advance five idle ticks and turn right again. Before the next idle
+tick the party faces south. Portal 3 is at (30,3) on the left. The
+group moved into the nearer square one tick later. The same native
+test startup and Modern presentation switch described above apply.
+
+| Tick | Mummy | Creature pixels | F0113 pixels | OpenGL history |
+| --- | --- | --- | --- | --- |
+| 3247 | G821 side at (29,4) | 705 | 230 | Start |
+| 3248 | G613 front at (29,3) | 1,880 | 230 | Reset |
+| 3249 | G613 front at (29,3) | 1,880 | 249 | Reuse |
+
+ReDMCSB `DUNVIEW.C` F0115 and `STARTUP2.C` F0460 select G614
+and its G821/G820 side views. The unmirrored G821 arms reach to
+the right. The mesh now follows the authenticated bitmap and
+mirror bit at each depth. Other Mummy views keep their existing
+direction rules.
+
+CPU and OpenGL presented twelve sampled ticks through 3277, with
+two presentations per sample. On the first presentation at every
+sample the original viewport and owner page matched the previous
+OpenGL run. Every field sample also matched the earlier output on
+both renderers. The mean absolute CPU/OpenGL difference was at
+most 1.33 levels across the viewport.
+
+The automated fixture separately repositions the actual group and
+tests both G821 mirrors and G613. A control hides the field to
+measure native creature coverage before F0113. Two intentionally
+overlapping placements put the group inside the portal. The field
+covered 2 side-view pixels and 178 central pixels. Both retained
+the original art. The live route covers the left field only.
+
+A separate local control moved portal 3 to the opposite side of the
+corridor in memory. An additional wall sensor then contributed 94
+unclassified pixels in the first G821 view, so the mesh stayed off.
+Removing that sensor in the control admitted both G821 mirrors and
+G613. The right-hand field occupied 563–569 pixels. These synthetic
+placements do not establish an ordinary right-hand encounter.

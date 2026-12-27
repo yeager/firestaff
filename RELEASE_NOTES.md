@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Keep a lone creature in 3D beside a separate teleporter field in
+  Modern DM1 and correct which way the Mummy faces from the side.
+
 - Restore the blue shimmer of visible teleporters in Modern DM1.
 
 - Keep the first doorway visible during combat in Modern DM1 and

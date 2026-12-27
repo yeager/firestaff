@@ -60,14 +60,19 @@ const char *dm1_modern_creature_name(int t){return t>=0&&t<27?names[t]:0;}
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C F0115:5314-5379 and STARTUP2.C F0460:907-926.
-  * G624 Couatl, G636 Trolin, G654 Oitu and G658 Demon look right. Their
+  * G614 Mummy, G624 Couatl, G636 Trolin, G654 Oitu and G658 Demon look right. Their
   * derived views retain that orientation. Require the source bitmap and
   * the F0115 mirror flag before mapping a profile to screen space. */
- static const int couatl[3]={624,841,840};
+ static const int mummy[3]={614,821,820},couatl[3]={624,841,840};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
  const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
+  case 10:
+   /* The active direction can lead the indexed GROUP image during a
+    * turn. Keep the existing front and rear admission rules. */
+   if(graphicsId!=mummy[0]&&graphicsId!=mummy[1]&&graphicsId!=mummy[2])return facing;
+   profile=mummy;break;
   case 13:profile=couatl;break;
   case 16:profile=trolin;break;
   case 21:profile=oitu;break;

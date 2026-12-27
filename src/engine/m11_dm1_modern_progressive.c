@@ -6,6 +6,7 @@
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_floor_ornament_pc34_compat.h"
+#include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
@@ -298,7 +299,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 }
 
 typedef struct ProgressiveFloorSensor {
-    int forward,side,outside,oituProfiles,mummyRear;
+    int forward,side,outside,oituProfiles,mummyRear,fieldSide;
 } ProgressiveFloorSensor;
 
 static int progressive_single_item(void)
@@ -346,7 +347,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
     int wallOrnamentsVerified=0;
-    int oituProfile=0,mummyLane=0;
+    int oituProfile=0,mummyLane=0,singleCreature=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     if(floorSensor && drawCount>=1 && drawCount<=3){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
@@ -356,6 +357,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
             int planned=schedule.valid && schedule.planReady &&
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
             oituProfile=planned && draw.creatureType==21 &&
                 draw.graphicsId==654 && draw.depthIndex==0;
             /* The same D4 exclusions apply when the first Mummy
@@ -409,6 +411,21 @@ static int progressive_source_scope(const M11_GameViewState *view,
         if(remote && forward==3 && abs(side)==3 &&
            element==DUNGEON_ELEMENT_FAKEWALL && !(square&DUNGEON_SQUARE_MASK_THING_LIST)){
             floorSensor->oituProfiles=1;
+            continue;
+        }
+        /* F0128 draws a D1L or D1R field after that square's F0115.
+         * Admit a single bare side portal provisionally. The actual field
+         * writes must still be separate from the creature below. */
+        if(singleCreature && element==DUNGEON_ELEMENT_TELEPORTER &&
+           forward==1 && abs(side)==1 && !floorSensor->fieldSide &&
+           dm1_v1_field_square_is_visible_open_pc34(square)){
+            unsigned short portal=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                dungeon,things,view->world.party.mapIndex,x,y);
+            unsigned index=THING_GET_INDEX(portal);
+            if(THING_GET_TYPE(portal)!=THING_TYPE_TELEPORTER || !things->teleporters ||
+               things->teleporterCount<=0 || index>=(unsigned)things->teleporterCount ||
+               things->teleporters[index].next!=THING_ENDOFLIST)return 0;
+            floorSensor->fieldSide=side;
             continue;
         }
         if(element!=DUNGEON_ELEMENT_WALL &&
@@ -580,6 +597,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
                                                             SOURCE_W*SOURCE_H) ||
        !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
+    if(floorSensor->fieldSide && (floorSensor->side || floorSensor->oituProfiles ||
+       !M11_GameView_CopyDm1ModernFieldBackground(view,ornaments,SOURCE_W*SOURCE_H)))return 0;
     int floorSide=floorSensor->side;
     int floorEdge=floorSide>0?SOURCE_W:-1;
     if(floorSide){
@@ -620,6 +639,23 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
            width==0 || height==0 ||
            width>(unsigned)(SOURCE_W-draw.destinationX) ||
            height>(unsigned)(VIEW_Y+SOURCE_H-draw.destinationY)) goto fail;
+        if(floorSensor->fieldSide){
+            DM1_FieldRenderPlanPc34 field;
+            if(!dm1_v1_field_render_plan_for_relative_pc34(1,floorSensor->fieldSide,&field) ||
+               (draw.destinationX<field.dstX+field.dstW &&
+                draw.destinationX+(int)width>field.dstX))goto fail;
+            /* No field texel may be missing its static underlay, occupy a
+             * different zone, or share a final writer. This also rejects
+             * hidden field writes over another sprite and unknown masks. */
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                if((ornaments[i]!=0)+(writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)
+                    goto fail;
+                if(!ornaments[i])continue;
+                int x=(int)(i%SOURCE_W),y=(int)(i/SOURCE_W);
+                if(x<field.dstX || x>=field.dstX+field.dstW ||
+                   y<field.dstY || y>=field.dstY+field.dstH)goto fail;
+            }
+        }
         if(floorSensor->oituProfiles){
             static const int profiles[3]={654,901,900};
             unsigned depth=count-1-ordinal;
@@ -1608,8 +1644,8 @@ static int progressive_compose(const M11_GameViewState *view,
     if(!allItems)scene.sourceFlaskStack=0;
     /* Keep the native field on top. Its changing F0113 phase must
      * neither relight the floor nor invalidate static room history. */
-    int field=!creatures && !allItems &&
-        M11_GameView_CopyDm1ModernFieldBackground(view,sourceKind,sizeof(sourceKind));
+    int field=creatures?floorSensor.fieldSide!=0:
+        !allItems && M11_GameView_CopyDm1ModernFieldBackground(view,sourceKind,sizeof(sourceKind));
     if(creatures || allItems || field){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
@@ -1627,10 +1663,11 @@ static int progressive_compose(const M11_GameViewState *view,
                 backdrop[i]=sourceKind[i]>>4;
                 indices[i]=16u|(sourceKind[i]&15u);
             }
-        }else if(allItems){
+        }
+        if(allItems){
             if(!M11_GameView_RestoreDm1ModernItemBackground(
                 view,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
-        }else if(!M11_GameView_RestoreDm1ModernCreatureBackground(
+        }else if(creatures && !M11_GameView_RestoreDm1ModernCreatureBackground(
             view,admitted,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         scene.sourceSurfaceOwner=backdrop;
         surface=indices;stride=SOURCE_W;

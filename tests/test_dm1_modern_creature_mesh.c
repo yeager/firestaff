@@ -12,14 +12,14 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G624, G636, G654 and G658 look right before mirroring. Each derived depth
+ /* G614, G624, G636, G654 and G658 look right before mirroring. Each derived depth
   * must identify the same profile and agree with the source mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=13&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   static const struct {int type,ids[3];} profiles[]={
-   {13,{624,841,840}},{16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
+   {10,{614,821,820}},{13,{624,841,840}},{16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
    int type=profiles[i].type;
@@ -37,6 +37,7 @@ int main(void){
    }
   }
  }
+ CHECK(dm1_modern_creature_draw_facing(10,3,2,2,822,0)==3);
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
  CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
  CHECK(dm1_modern_creature_draw_facing(21,3,1,0,656,0)==3);
