@@ -391,8 +391,6 @@ static inline int dm1_creature_uv_continuous(int type,float u0,float v0,float u1
     return du<limit && dv<limit;
 }
 
-/* PC34 G594 has a gray iris. G595 turns it red during the attack.
- * Use the rest position so that the color follows the moving eye. */
 /* G613-G616 show narrow overlapping linen at the face and broader
  * diagonal turns around the torso. Parameterize on the imported rest
  * mesh so the wrap follows Bob's arm motion across UV islands. */
@@ -410,6 +408,8 @@ static inline float dm1_mummy_linen_turn(const DM1ModernCreatureVertex *v)
     return turn+head*(face-turn)+0.04f*sinf(43.0f*x+23.0f*z+18.0f*y);
 }
 
+/* PC34 G594 has a gray iris. G595 turns it red during the attack.
+ * Use the rest position so that the color follows the moving eye. */
 static inline void dm1_creature_surface_color(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *rest,
     const DM1ModernCreatureSurface *surface, float color[3])

@@ -913,8 +913,8 @@ static void material_anisotropy_init(GlState *state){
  GLfloat maximum=1.0f;
  if(!SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") &&
     !SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic"))return;
- get_float=(GlGetFloatvProc *)(void *)SDL_GL_GetProcAddress("glGetFloatv");
- state->textureParameterf=(GlTexParameterfProc *)(void *)SDL_GL_GetProcAddress("glTexParameterf");
+ get_float=(GlGetFloatvProc *)SDL_GL_GetProcAddress("glGetFloatv");
+ state->textureParameterf=(GlTexParameterfProc *)SDL_GL_GetProcAddress("glTexParameterf");
  if(!get_float||!state->textureParameterf)return;
  get_float(MAX_ANISOTROPY,&maximum);
  if(!isfinite(maximum)||maximum<1.0f)return;

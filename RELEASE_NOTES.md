@@ -11,6 +11,8 @@
 - Present the front Mummy in eligible PC34 scenes with non-drawing D4 wall
   records while retaining source item ownership.
 - Add source-bound Jewel Symal and Illumulet models using the shared chain.
+- Filter smooth Modern material maps anisotropically on supported GPUs and
+  add layered linen shading to the moving Mummy.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.

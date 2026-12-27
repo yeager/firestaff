@@ -11936,3 +11936,9 @@ no-pack session confirmed the mesh and native controls at map 1 (6,0,S).
 PC34 G514 Jewel Symal and Illumulet reuse the CSB chain and the reviewed
 faceted gem. Raw subtype and charge icons gate the model. Focused source,
 inventory, mirror and CPU/OpenGL projection checks passed.
+
+## Modern material filtering and Mummy linen
+
+Supported GPUs use up to 8x anisotropic filtering on smooth material maps.
+The OpenGL smoke test checks enablement and reset on all three maps.
+The moving PC34 Mummy uses layered linen shading in CPU and OpenGL.

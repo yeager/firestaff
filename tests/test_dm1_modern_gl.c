@@ -24,10 +24,10 @@ static void check_material_anisotropy(Dm1ModernGl *backend,Dm1ModernScene *scene
 {
  if(!SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") &&
     !SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic"))return;
- GetFloatProc *get_float=(GetFloatProc *)(void *)SDL_GL_GetProcAddress("glGetFloatv");
- GetTexFloatProc *get_texture=(GetTexFloatProc *)(void *)SDL_GL_GetProcAddress("glGetTexParameterfv");
- GetIntegerProc *get_integer=(GetIntegerProc *)(void *)SDL_GL_GetProcAddress("glGetIntegerv");
- ActiveTextureProc *active=(ActiveTextureProc *)(void *)SDL_GL_GetProcAddress("glActiveTexture");
+ GetFloatProc *get_float=(GetFloatProc *)SDL_GL_GetProcAddress("glGetFloatv");
+ GetTexFloatProc *get_texture=(GetTexFloatProc *)SDL_GL_GetProcAddress("glGetTexParameterfv");
+ GetIntegerProc *get_integer=(GetIntegerProc *)SDL_GL_GetProcAddress("glGetIntegerv");
+ ActiveTextureProc *active=(ActiveTextureProc *)SDL_GL_GetProcAddress("glActiveTexture");
  GLfloat maximum=0.0f,value=0.0f;
  GLint previous=0;
  assert(get_float&&get_texture&&get_integer&&active);
