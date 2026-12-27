@@ -20,3 +20,13 @@
 "float w=(x==0?2.0:1.0)*(y==0?2.0:1.0);"
 "sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"
 "return sum*(1.0/16.0);}"
+
+/* Interpolate source color inside one atlas rectangle. Coverage is sampled
+ * separately at native texel precision. */
+"vec4 source_linear_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 size=vec2(textureSize(atlas,0));"
+"vec2 lo=rect.xy*size-0.5,hi=rect.zw*size-0.5;"
+"vec2 t=clamp(p*size-0.5,lo,hi);ivec2 a=ivec2(floor(t+0.00001));"
+"ivec2 b=min(a+ivec2(1),ivec2(round(hi)));vec2 f=clamp(t-vec2(a),0.0,1.0);"
+"return mix(mix(texelFetch(atlas,a,0),texelFetch(atlas,ivec2(b.x,a.y),0),f.x),"
+"mix(texelFetch(atlas,ivec2(a.x,b.y),0),texelFetch(atlas,b,0),f.x),f.y);}"

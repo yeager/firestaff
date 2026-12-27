@@ -318,6 +318,9 @@ static const char scene_fragment_source[] =
     "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
     "if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
+    /* Wall source color is interpolated within its atlas rectangle.
+     * The native coverage test above remains unfiltered. */
+    "if(i==2&&source_mask!=0&&planar_pass==0)source=source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     "float layer=i<3?float(i):3.0;"

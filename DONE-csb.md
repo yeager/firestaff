@@ -13349,3 +13349,12 @@ F31E/J GPU tests matched the clamped CPU filter within one byte at native,
 scaled and wide sizes in both orientations. The complete Modern GL smoke
 tests passed. This checks tint sampling, and visual fidelity still needs
 review in natural scenes.
+
+## CSB wall source tint interpolation
+
+The Modern shared-material wall pass now interpolates source color in
+linear space inside the wall atlas rectangle. Native alpha coverage remains
+nearest-sampled. The GPU helper was checked against CPU bilinear sampling
+on F31E/J source rasters at three extents and both orientations. The complete
+Modern GL smoke also passed. This improves sampling continuity and does not
+supply new source wall geometry or establish emulator visual parity.

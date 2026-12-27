@@ -19,7 +19,9 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
     "void main(){int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
     "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
-    "float v=(filtered!=0?horizontal_filtered_tint(atlas,p,c!=0?ceiling_rect:floor_rect,c!=0?2.0:1.0):"
+    "vec4 r=c!=0?ceiling_rect:floor_rect;"
+    "float v=(filtered==2?source_linear_tint(atlas,p,r):"
+    "filtered==1?horizontal_filtered_tint(atlas,p,r,c!=0?2.0:1.0):"
     "texture(atlas,p)).r;color=vec4(vec3(v),1);}";
 static const char vertex[] =
     "#version 330 core\n"
@@ -102,7 +104,7 @@ int main(int argc,char **argv)
         for (int dir=0;dir<4;++dir)
             if (csb_v22_source_horizontal_flip(x,y,dir) != ((x+y+dir)&1))
                 goto done;
-    for (int filtered=0;filtered<2;++filtered)
+    for (int filtered=0;filtered<3;++filtered)
     for (int flipped=0;flipped<2;++flipped)
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i) {
         glUniform1i(glGetUniformLocation(program,"flipped"),flipped);
@@ -127,7 +129,7 @@ int main(int argc,char **argv)
             int sy=(int)floorf(v*(c?38:96)+.5f);
             int ax=c?CSB_V22_F31_CEILING_X:CSB_V22_F31_FLOOR_X;
             int want=atlas[(CSB_V22_F31_HORIZONTAL_Y+sy)*CSB_V22_F31_ATLAS_WIDTH+ax+sx];
-            if (filtered) {
+            if (filtered==1) {
                 int sum=0;
                 for (int dy=-1;dy<=1;++dy) for (int dx=-1;dx<=1;++dx) {
                     int radius=c?2:1;
@@ -140,6 +142,17 @@ int main(int argc,char **argv)
                          (dx==0?2:1)*(dy==0?2:1);
                 }
                 want=(sum+8)/16;
+            }
+            if (filtered==2) {
+                float fx=u*223.0f, fy=v*(c?38:96);
+                int x0=(int)floorf(fx), y0=(int)floorf(fy);
+                int x1=x0<223 ? x0+1 : x0, y1=y0<(c?38:96) ? y0+1 : y0;
+                float tx=fx-x0, ty=fy-y0;
+                const uint8_t *base=atlas+CSB_V22_F31_HORIZONTAL_Y*CSB_V22_F31_ATLAS_WIDTH+ax;
+                int stride=CSB_V22_F31_ATLAS_WIDTH;
+                float a=base[y0*stride+x0]*(1-tx)+base[y0*stride+x1]*tx;
+                float b=base[y1*stride+x0]*(1-tx)+base[y1*stride+x1]*tx;
+                want=(int)floorf(a*(1-ty)+b*ty+0.5f);
             }
             int got=result_pixels[((size_t)y*w+x)*4];
             if (abs(want-got)>1) {
