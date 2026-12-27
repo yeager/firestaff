@@ -980,11 +980,12 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
 {
     static uint8_t owner[224*136],actor[224*136],field[224*136],prior[224*136];
     static uint8_t planes[224*136],marks[224*136],projected[224*136*4];
+    static uint8_t order[224*136];
     uint8_t palette6[256][3],palette[256][3];
     s->presentationMode=M12_PRESENTATION_V22_MODERN;
     s->world.party.mapIndex=s->world.newPartyMapIndex=7;
     s->world.party.mapX=14;s->world.party.mapY=right?23:20;s->world.party.direction=right?0:2;
-    for(int tick=1;tick<=(right?149:1);tick++){
+    for(int tick=1;tick<=(right?197:1);tick++){
         if(right)M11_GameView_AdvanceIdleTick(s);
         else if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
         /* Preserve the native draw cadence and its F0113 random calls. */
@@ -994,7 +995,8 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
            M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
            !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
         M11_GameView_Draw(s,indexed,320,200);
-        if(tick!=1 && tick!=3 && tick!=81 && tick!=85 && tick!=93 && tick!=149)continue;
+        if(tick!=1 && tick!=3 && tick!=81 && tick!=85 && tick!=93 &&
+           tick!=149 && tick!=153 && tick!=197)continue;
         unsigned n=tick<81?1u:tick<149?2u:3u;
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
@@ -1002,33 +1004,48 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
 #endif
         if(M11_GameView_GetDm1CreatureDrawCount()!=n ||
            !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items) ||
-           items || meshes!=(n==3?0u:(1u<<n)-1u))return 0;
+           items || meshes!=((1u<<n)-1u))return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
 #endif
-        /* The third actor is clipped by a nearer wall. */
-        if(n==3)continue;
         if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
            !M11_GameView_CopyDm1ModernFieldBackground(s,field,sizeof(field)) ||
-           !M11_GameView_CopyDm1ModernPlanes(s,planes,marks,sizeof(marks)))return 0;
+           !M11_GameView_CopyDm1ModernPlanes(s,planes,marks,sizeof(marks)) ||
+           (n==3 && !M11_GameView_CopyDm1ModernWallCreatureOrder(s,order,sizeof(order))))return 0;
         memset(prior,0,sizeof(prior));
         for(unsigned j=0;j<n;j++){
             M11_Dm1CreatureHostPresentationReceipt r={0};
             unsigned w=0,h=0;
+            unsigned group=j==n-1?0x1042u:j+2==n?0x1040u:0x103fu;
+            int graphic=607;
+            if(n==3 && tick<197)graphic=j==0?806:j==1?807:607;
+            else if(!j && (tick==93 || tick==197))graphic=807;
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,projected,sizeof(projected),&w,&h) ||
-               !r.valid || r.groupThing!=(j==n-1?0x1042:0x1040) ||
-               r.graphicsId!=(j==0 && tick==93?807:607) ||
+               !r.valid || r.groupThing!=group || r.graphicsId!=graphic ||
                (tick==1 && r.destinationX!=(right?112:47)) ||
                r.destinationX<0 || r.destinationY<33 ||
                w>224u || h>136u || r.destinationX>224-(int)w || r.destinationY>169-(int)h)return 0;
             for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)
                 if(projected[4*(y*w+x)+3])prior[(r.destinationY-33+y)*224+r.destinationX+x]=(uint8_t)(j+1);
         }
-        unsigned hidden[3]={0},plate=0;
+        unsigned hidden[4]={0},plate=0,wall=0;
         for(int y=0;y<136;y++)for(int x=0;x<224;x++){
             int k=y*224+x;
             unsigned covered=field[k]>>6;
+            /* At ticks 149 and 153 a nearer wall covers 39 of
+             * G806's opaque texels. No green wisps or red eye pixels
+             * may leak through, even at the edge under the shimmer. */
+            if(n==3 && prior[k] && order[k]>=prior[k]){
+                if(prior[k]!=1 || (field[k]?((field[k]>>4)&3u):owner[k])!=1)return 0;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    const uint8_t *c=rgba+(((y+33)*4+j)*1280+x*4+i)*4;
+                    if((c[1]>60 && c[1]>2*c[0] && c[1]>2*c[2]) ||
+                       (c[0]>80 && 2*c[0]>3*c[1]))return 0;
+                }
+                prior[k]=0;
+                wall++;
+            }
             if(covered>n || (field[k]!=0)+(actor[k]!=0)+(owner[k]!=0)!=1 ||
                prior[k]!=(covered?covered:actor[k]))return 0;
             if(covered)hidden[covered]++;
@@ -1039,9 +1056,10 @@ static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rg
                 if(memcmp(rgba+(((y+33)*4+j)*1280+x*4+i)*4,palette[color],3))return 0;
             }
         }
-        printf("PC34 lateral right=%d tick=%d hidden=%u/%u plate=%u\n",
-               right,tick,hidden[1],hidden[2],plate);
-        if(!hidden[1] || (n==2 && !hidden[2]) || (!!plate!=right))return 0;
+        printf("PC34 lateral right=%d tick=%d hidden=%u/%u/%u wall=%u plate=%u\n",
+               right,tick,hidden[1],hidden[2],hidden[3],wall,plate);
+        if(!hidden[1] || (n>=2 && !hidden[2]) || (n==3 && !hidden[3]) ||
+           wall!=(n==3 && tick<197?39u:0u) || (!!plate!=right))return 0;
     }
     return 1;
 }

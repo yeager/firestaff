@@ -301,7 +301,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
     int fieldPlate;
-    const uint8_t *plateWriters;
+    const uint8_t *plateWriters,*wallOrder;
 } ProgressiveFloorSensor;
 
 static int progressive_single_item(void)
@@ -364,7 +364,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
             /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
              * before D1C. A central field can therefore cover a
              * lateral actor as well as a group in the same lane. */
-            if(planned && drawCount<=2 && !M11_GameView_GetDm1FloorItemDrawCount() &&
+            if(planned && !M11_GameView_GetDm1FloorItemDrawCount() &&
                !draw.creatureOrdinal && draw.sourceMapIndex==view->world.party.mapIndex &&
                draw.depthIndex>=0 && draw.depthIndex<=2){
                 int vx=draw.sourceMapX-view->world.party.mapX;
@@ -738,6 +738,12 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
        !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
     if(floorSensor->fieldForward && (floorSensor->side || floorSensor->oituProfiles ||
        !M11_GameView_CopyDm1ModernFieldBackground(view,ornaments,SOURCE_W*SOURCE_H)))return 0;
+    if(floorSensor->fieldForward && count==3){
+        static uint8_t order[SOURCE_W*SOURCE_H];
+        if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
+        floorSensor->wallOrder=order;
+    }
+    const uint8_t *wallOrder=floorSensor->wallOrder;
     if(floorSensor->fieldPlate){
         static uint8_t marks[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernPlanes(view,arena,marks,sizeof(marks)))return 0;
@@ -802,7 +808,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 view,&draw,indexed,palette,masks[ordinal]))goto fail;
             /* Each final pixel belongs to exactly one writer. Every
              * opaque F0115 texel must survive, be covered by a later
-             * verified creature, or be recorded beneath F0113. */
+             * verified creature or wall, or be recorded beneath F0113. */
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
                 int x=(int)(i%SOURCE_W),y=(int)(i/SOURCE_W);
                 int wall=inscription && masks[ordinal][4u*i+3u];
@@ -817,7 +823,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                     unsigned sy=(unsigned)(y+VIEW_Y-draw.destinationY);
                     int opaque=sx<width && sy<height && arena[used+(sy*width+sx)*4u+3u]==255;
                     unsigned last=covered?covered:writers[i];
-                    if(last>count || (opaque && last<ordinal+1u) ||
+                    unsigned wallAfter=wallOrder?wallOrder[i]:0;
+                    unsigned surface=ornaments[i]?(ornaments[i]>>4)&3u:scene->sourceSurfaceOwner[i];
+                    int clipped=!last && wallAfter>ordinal && surface==1u;
+                    if(last>count || wallAfter>count || (last && last<=wallAfter) ||
+                       (opaque && last<=ordinal && !clipped) ||
                        (!opaque && last==ordinal+1u))goto fail;
                 }
             }
@@ -885,7 +895,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(floorSensor->fieldForward && count>1){
             int side=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
                      (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
-            if(forward>2 || abs(side)>1 || draw.depthIndex!=forward-1 ||
+            if(forward>(wallOrder?3:2) || abs(side)>1 || draw.depthIndex!=forward-1 ||
                draw.creatureOrdinal || things->groups[index].count)goto fail;
         }
         Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
@@ -987,13 +997,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
             masks[ordinal][i*4u+2u]=255u;
-            /* The native field is a final overlay. Render the complete
-             * 3D surface behind it so shimmer cannot punch moving holes
-             * into geometry or temporal history. */
-            unsigned field=floorSensor->fieldForward?ornaments[i]:0;
-            unsigned writer=field?field>>6:writers[i];
-            masks[ordinal][i*4u+3u]=(writer==ordinal+1u ||
-                (!writer && (scene->sourceSurfaceOwner[i] || field)))?255u:0u;
+            masks[ordinal][i*4u+3u]=0u; /* Filled after all mesh admissions. */
         }
         primitive.sourceVisibility=(Dm1ModernTexture){
             masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
@@ -1896,6 +1900,15 @@ static int progressive_compose(const M11_GameViewState *view,
             int admitted=owner[i]!=0u ||
                 (creatureWriters[i] && creatureBound[creatureWriters[i]-1u]) ||
                 (itemWriters[i] && itemBound[itemWriters[i]-1u]);
+            /* Keep the native field as the final EPX overlay, with
+             * complete geometry behind its changing shimmer. This pass
+             * admits every F0115 draw in order. A later F0104 wall
+             * blocks the full mesh, including newly exposed edges. */
+            if(creatures && field && primitive->sourceCreatureMesh){
+                if(sourceKind[i])admitted=1;
+                if(floorSensor.wallOrder && floorSensor.wallOrder[i]>(unsigned)p)
+                    admitted=0;
+            }
             if(behindWall && owner[i]==1u)admitted=0;
             if(creatures && floorSensor.side && ornaments[i])admitted=0;
             mask[i*4u+3u]=admitted?255u:0u;

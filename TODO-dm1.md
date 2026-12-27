@@ -50,7 +50,9 @@ at moving ornament edges and in encounters beyond the first Mummy.
 Check separate field zones and groups with multiple members.
 [Two map 7 Ghosts](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
 cover lateral approaches and two single-member groups at one field.
-The third Ghost at tick 149 needs verified wall clipping.
+[The third Ghost](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
+covers clipping behind a nearer wall. Verify other occluders, including
+doors, before extending this path.
 The [portal 4 return](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
 covers two nested right-side fields. Verify a mirrored encounter with
 the same wall inscription checks.

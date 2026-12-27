@@ -3859,6 +3859,10 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
 int M11_GameView_ApplyDm1ModernWallLight(
     const M11_GameViewState *state,uint8_t *luma,const uint8_t *owner,
     size_t capacity,const uint8_t palette[256][3]);
+/* Number of F0115 creature draws preceding each final opaque
+ * G93..G107 wall write. Zero also denotes no later wall. */
+int M11_GameView_CopyDm1ModernWallCreatureOrder(
+    const M11_GameViewState *state,uint8_t *order,size_t capacity);
 /* Same-frame PC34 G78/G79 underlay and F0108 marks, packed 224x136.
  * Indices include the dungeon palette bank. */
 int M11_GameView_CopyDm1ModernPlanes(
@@ -3876,7 +3880,7 @@ int M11_GameView_GetDm1ModernFrontGrate(
     const M11_GameViewState *state,int *x,int *y);
 /* F0113 opaque writes over verified room surfaces. Each of the 224x136
  * entries packs (owner << 4) | original colour, or zero with no underlay.
- * The high two bits record the covered F0115 writer, 1 or 2.
+ * The high two bits record the covered F0115 writer, 1 through 3.
  * A zero writer denotes a field directly over the room. */
 enum { M11_DM1_FIELD_CREATURE_UNDERLAY = 0xc0 };
 int M11_GameView_CopyDm1ModernFieldBackground(

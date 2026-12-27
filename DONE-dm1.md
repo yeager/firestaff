@@ -1,3 +1,9 @@
+## Third Ghost and wall clipping
+
+[Original-media checks](docs/dm1/modern_general_static_ownership.md#third-ghost-behind-the-wall)
+verified all 39 covered G806 pixels and the original teleporter shimmer
+over three moving Ghosts on map 7.
+
 ## Two Ghosts at portal 93
 
 [Controlled original-media checks](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)

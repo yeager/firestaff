@@ -464,7 +464,7 @@ A forward input from (14,20,S) shows Ghost 66 to the left of the
 field. From (14,23,N), ordinary idle ticks show the same Ghost on
 the right before it enters the portal. The latter run draws each
 of the first eleven ticks, then ticks 13, 17 and every fourth tick
-through 149. This keeps the original field random calls reproducible.
+through 197. This keeps the original field random calls reproducible.
 No group, plate or portal is repositioned.
 
 | View | Tick | First draw under field | Second draw under field | Plate samples |
@@ -480,12 +480,56 @@ CPU and OpenGL matched the reconstructed F0115 order, every final
 field sample and every visible plate sample. A separate live
 presentation replay cut OpenGL history when Ghost 64 arrived at tick
 81. Ticks 85 and 89 reused both previous poses. Tick 93 cut history
-as Ghost 64 stepped back. By tick 149 Ghost 63 supplied a third draw.
-A nearer wall covered part of G806, including viewport pixel (75,38).
-The three-creature frame retains the original art.
+as Ghost 64 stepped back. By tick 149 Ghost 63 supplied a third draw,
+which requires the [wall order check](#third-ghost-behind-the-wall).
 
 These are mirrored approaches to one central field. A scan of the
 initial PC34 corridor squares found no simple left-hand mirror of
 the paired D1R and D3R2 portals on map 1. The four D1L and D3L2
 matches on map 4 contained six to nine active field zones each.
 The scan excludes later puzzle changes.
+
+
+### Third Ghost behind the wall
+
+At tick 149 the PC34 viewport draws G806 for Ghost 63 at (15,20),
+G807 for Ghost 64 at (14,21) and G607 for Ghost 66 on portal 93.
+A nearer wall covers 39 of the original G806 pixels, including
+viewport pixel (75,38). F0113 covers two of those wall pixels later.
+Recovering only the final room and creature colours would lose the
+order of these writes.
+
+For each opaque G93–G107 wall pixel, the upper nibble now records how
+many F0115 draws had completed when F0104 or F0105 wrote that wall.
+The lower nibble still selects the wall material. The field receipt
+can identify any of three preceding creature writers. Its internal
+byte has 192 available values, enough for four writer states, three
+surfaces and sixteen colours. The same layout still exposes the
+room owner, palette index and writer to the presenter.
+
+The three-draw pass requires separate single-member groups, a D1C
+field with a group on its own square, and visible pixels from every
+creature. All draws must be within the first three rows and one lane
+of the centre. A missing opaque texel is accepted only if a verified
+later write accounts for it. The final mesh mask also clips new
+geometry outside the old sprite against the complete later wall.
+Nearer creatures remain visible in front of it. The native field and
+plate are composited last.
+
+| Tick | First draw under field | Second | Third | Wall covers | Plate samples |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 149 | 3 | 21 | 33 | 39 | 38 |
+| 153 | 3 | 13 | 37 | 39 | 39 |
+| 197 | 12 | 42 | 31 | 0 | 33 |
+
+The original-media regression compares the projected creatures with
+the field and wall writers, checks every field and plate sample and
+checks the covered area for green wisps or red eye pixels. The
+separate live CPU and OpenGL replay sampled ticks 149, 153, 157,
+165, 177 and 197. The wall order agreed with the independent
+`FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC=1` page at all 39
+covered pixels on ticks 149, 153, 157 and 177. With the diagnostic
+off, both renderers preserved the earlier indexed viewport, owner
+page, palette and field pixels. The largest mean absolute RGB
+difference between backends was 0.74 levels. At tick 153 OpenGL
+reused all three poses. At tick 157 a step cut history.
