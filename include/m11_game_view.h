@@ -3854,9 +3854,9 @@ unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
  * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
-/* Same-frame PC34 G78 underlay and F0108 marks, packed 224x136.
+/* Same-frame PC34 G78/G79 underlay and F0108 marks, packed 224x136.
  * Indices include the dungeon palette bank. */
-int M11_GameView_CopyDm1ModernG78(
+int M11_GameView_CopyDm1ModernPlanes(
     const M11_GameViewState *state,uint8_t *indices,uint8_t *marks,size_t capacity);
 /* For a current native D1–D3 side sensor draw, copy the banked indices of
  * final opaque F0108 writes. Zero denotes another writer. This mask

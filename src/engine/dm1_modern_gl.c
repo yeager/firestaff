@@ -328,7 +328,7 @@ static const char fragment_shader[]=
  "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask; uniform float sourceFloorRoughness;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
- "uniform float sourceCeilingBounce;\n"
+ "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
  "uniform float sourceStaticHdrScale;\n"
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
@@ -384,7 +384,7 @@ static const char fragment_shader[]=
  " if(owner!=0&&sourceDetailActive==1){\n"
  "  if(sourceSmoothSurfaces==1)surface.g=smoothSource(sourceSurfaceMap,sourceAt,owner,false).g;\n"
  "  sourceDetail=surface.g*(255.0/128.0);}\n"
- " if(owner!=0&&(sourceLuminanceActive==1||(owner==2&&sourceFloorRoughness>0.0))){\n"
+ " if(owner!=0&&(sourceLuminanceActive==1||(owner==2&&sourceFloorRoughness>0.0)||(owner==3&&sourceCeilingReference>0.0))){\n"
  "  if(sourceSmoothSurfaces==1)surface=smoothSource(sourceSurfaceMap,sourceAt,owner,false);\n"
  "  if(owner==2&&sourceFloorRoughness>0.0){sourceFloor=true;joint=surface.r*255.0;floorSlope=(surface.ga*255.0-128.0)/127.0;}\n"
  "  sourceLuminance=surface.b;}\n"
@@ -681,7 +681,9 @@ static const char fragment_shader[]=
  "   float a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
- "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);\n"
+ "   if(sourceMaterial==7.0&&sourceCeilingReference>0.0)\n"
+ "    shaded*=target/max(0.5*(sourceCeilingReference+luma),0.00001);\n"
+ "   else shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);\n"
  /* PC34 F0098 floor above the physical horizon has no plane
   * intersection. Match the CPU transition from D4 to the far clip. */
  "   if(sourceSmoothSurfaces==1&&sourceMaterial==1.0)\n"
@@ -2452,7 +2454,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
  if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance||
-     scene->sourceFloorLuminance)&&
+     scene->sourcePlaneLuminance)&&
     !scene->sourceSurfaceOwner)return 0;
  if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -2554,8 +2556,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
      packed[dst]|=(uint8_t)(relief[2]<<2);
      packed[dst+1u]=relief[0];
      packed[dst+3u]=relief[1];
-     if(!scene->sourceSurfaceLuminance)packed[dst+2u]=scene->sourceFloorLuminance[at];
     }
+    if(!scene->sourceSurfaceLuminance&&scene->sourcePlaneLuminance&&
+       (packed[dst]&3u)>=2u)packed[dst+2u]=scene->sourcePlaneLuminance[at];
    }
    int rows=136;
    if(scene->sourceSmoothSurfaces){
@@ -2675,7 +2678,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
  uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
  uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
- uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingBounce);
+ uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingLight?1.0f:scene->sourceCeilingBounce);
+ uniform1(g,state->program,"sourceCeilingReference",dm1_modern_ceiling_reference(scene));
  uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",

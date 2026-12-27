@@ -155,3 +155,41 @@ runs. Before the fix they were both about 150 at the entrance.
 The first four positions now retain the source pattern as the
 presentation path changes. Other maps and continuous movement through
 every dungeon transition have not been checked this way.
+
+## Live ceiling transitions
+
+The same entrance walk exposed a separate lighting change. The full
+presenter had estimated ceiling brightness from all visible ceiling
+pixels. A nearby wall could hide much of the dark area and make the
+remaining stone brighter. The progressive presenter used the dither
+directly with limited indirect light. Switching presenters between
+steps made the ceiling flash.
+
+ReDMCSB DUNVIEW.C F0098 (lines 2962–3000) and F0128 (lines 8333–8434)
+provide the 224×39 ceiling and its orientation. The full presenter
+now retains both G78 and G79 in the current background capture.
+The progressive presenter uses the corresponding restored source
+pixels. Both filter the active G79 luminance on the source grid with
+a nine-tap tent in each direction. The filter stops at other owners.
+Each renderer lights the built-in stone with a unit diffuse bounce,
+then scales it to the filtered PC34 light level. Averaging the shaded
+response with the response of a plain stone face keeps the surface
+detail. Explicit ceiling overrides and custom maps retain their own
+handling.
+
+With the native route above, the G79 patch at source screen x=78–145,
+y=33–40 contains 89 white pixels at all four entrance positions.
+Its Modern mean RGB level previously changed from 129 to 63 to 58
+and then 180. After the change it measured 181, 185, 181 and 185.
+The underlying indexed viewport and owner maps matched the baseline
+at all 16 poses. The largest mean absolute CPU versus OpenGL-enabled
+difference over the visible ceiling was 0.74 RGB levels. Thirteen
+poses used OpenGL and three used CPU fallback. Postprocessing also
+changed a few pixels along ceiling edges and some floor channels by
+one level.
+
+A separate controlled map 11 check at (26,13,W) covered all six
+PC34 light levels. The mean brightness of the 5,381 ceiling samples
+stayed within two levels of the indexed source on CPU and OpenGL.
+These measurements cover the native English application and local
+offscreen checks. They do not establish parity for other editions.

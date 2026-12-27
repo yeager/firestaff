@@ -1419,25 +1419,26 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
-    /* The entrance walk alternates the orientation of G78 and switches
+    /* The entrance walk alternates the orientation of G78/G79 and switches
      * between full and progressive presentation. Repeat the four poses
      * through the host presenter on the actual PC34 floor set. */
     {
-        static uint8_t first[224*136],g78[224*136],marks[224*136];
+        static uint8_t first[224*136],planes[224*136],marks[224*136];
         view.world.party.mapIndex=view.world.newPartyMapIndex=0;
         view.world.party.mapX=1;view.world.party.direction=2;
+        int firstCeiling=0;
         for(int z=3;z<=6;z++){
             int width,height;
             unsigned sum[2]={0},count[2]={0};
             view.world.party.mapY=z;
-            if(z>3 && M11_GameView_CopyDm1ModernG78(&view,g78,marks,sizeof(g78)))goto done;
+            if(z>3 && M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(planes)))goto done;
             M11_GameView_Draw(&view,indexed,320,200);
-            if(!M11_GameView_CopyDm1ModernG78(&view,g78,marks,sizeof(g78)) ||
+            if(!M11_GameView_CopyDm1ModernPlanes(&view,planes,marks,sizeof(planes)) ||
                !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))
                 goto done;
-            if(z==3)memcpy(first,g78,sizeof(first));
-            for(int y=39;y<136;y++)for(int x=0;x<224;x++)
-                if(g78[y*224+x]!=first[y*224+(z%2?x:223-x)])goto done;
+            if(z==3)memcpy(first,planes,sizeof(first));
+            for(int y=0;y<136;y++)for(int x=0;x<224;x++)
+                if(planes[y*224+x]!=first[y*224+(z%2?x:223-x)])goto done;
             memcpy(M11_Render_GetFramebuffer(),indexed,sizeof(indexed));
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             int before=presentSuccess;
@@ -1450,9 +1451,9 @@ int main(void)
             if(!canvas||width!=1280||height!=800)goto done;
             for(int y=150;y<166;y++)for(int x=76;x<148;x++){
                 int k=(y-33)*224+x;
-                if(owner[k]!=2 || marks[k] || g78[k]!=indexed[y*320+x])goto done;
-                if(g78[k]!=17 && g78[k]!=29)continue;
-                int face=g78[k]==29;
+                if(owner[k]!=2 || marks[k] || planes[k]!=indexed[y*320+x])goto done;
+                if(planes[k]!=17 && planes[k]!=29)continue;
+                int face=planes[k]==29;
                 for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                     const uint8_t *p=canvas+((y*4+j)*1280+x*4+i)*4;
                     sum[face]+=p[0]+p[1]+p[2];
@@ -1463,6 +1464,30 @@ int main(void)
             unsigned crack=sum[0]/count[0],face=sum[1]/count[1];
             printf("PC34 entrance G78 y=%d face=%u crack=%u\n",z,face,crack);
             if(face<crack+15)goto done;
+            /* Both presenters see this central patch of dithered
+             * G79. It used to jump from 129 to 63 to 58 to 180. */
+            unsigned total=0,white=0;
+            for(int y=0;y<8;y++)for(int x=78;x<146;x++){
+                int k=y*224+x;
+                if(owner[k]!=3 || planes[k]!=indexed[(y+33)*320+x])goto done;
+                white+=planes[k]==31;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    const uint8_t *p=canvas+(((y+33)*4+j)*1280+x*4+i)*4;
+                    total+=p[0]+p[1]+p[2];
+                }
+            }
+            int ceiling=(int)(total/(8*68*16*3));
+            if(z==3)firstCeiling=ceiling;
+            printf("PC34 entrance G79 y=%d ceiling=%d\n",z,ceiling);
+            if(white!=89 || ceiling<165 || ceiling>205 ||
+               abs(ceiling-firstCeiling)>10)goto done;
+            if(z<5)for(int y=35;y<39;y++)for(int x=100;x<124;x++){
+                if(owner[y*224+x]!=3 || indexed[(y+33)*320+x]!=16)goto done;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    const uint8_t *p=canvas+(((y+33)*4+j)*1280+x*4+i)*4;
+                    if(p[0]>4 || p[1]>4 || p[2]>4)goto done;
+                }
+            }
         }
     }
     /* DUNVIEW.C:3913-3928 draws C346 then C026. The Hall mirror backing

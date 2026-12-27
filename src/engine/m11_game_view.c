@@ -2262,8 +2262,8 @@ static struct {
     int mapIndex, partyX, partyY, direction;
     unsigned int gameTick;
     uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
-    uint8_t g78[224u*97u];
-    int haveG78;
+    uint8_t planes[224u*136u];
+    int havePlanes;
 } s_m11_dm1_modern_static_ownership;
 
 /* Source palette indices of visible PC34 wall ornaments. Zero means no
@@ -68203,14 +68203,14 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_progressive_floor_ornaments));
         memset(s_m11_dm1_progressive_side_ordinal,0,sizeof(s_m11_dm1_progressive_side_ordinal));
         /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
-         * Save the oriented G78 before any wall, F0108 mark or sprite.
-         * This underlay supplies floor relief in the full presenter. */
-        s_m11_dm1_modern_static_ownership.haveG78 =
+         * Save the oriented G78/G79 pair before walls, marks or sprites.
+         * This underlay lights the floor and ceiling in the full presenter. */
+        s_m11_dm1_modern_static_ownership.havePlanes =
             provider.pc34_pair == 3u && provider.floor_graphic == 78 &&
             m11_dm1_modern_general_static_capture(state);
-        if (s_m11_dm1_modern_static_ownership.haveG78)
-            memcpy(s_m11_dm1_modern_static_ownership.g78,viewport+39u*224u,
-                   sizeof(s_m11_dm1_modern_static_ownership.g78));
+        if (s_m11_dm1_modern_static_ownership.havePlanes)
+            memcpy(s_m11_dm1_modern_static_ownership.planes,viewport,
+                   sizeof(s_m11_dm1_modern_static_ownership.planes));
         s_m11_dm1_modern_static_ownership.owner = state;
         s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
         s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
@@ -108361,16 +108361,15 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
     return 1;
 }
 
-int M11_GameView_CopyDm1ModernG78(
+int M11_GameView_CopyDm1ModernPlanes(
     const M11_GameViewState *state,uint8_t *indices,uint8_t *marks,size_t capacity)
 {
     if (!state || !indices || !marks || capacity<224u*136u ||
         !m11_dm1_modern_general_static_capture(state) ||
         !m11_dm1_modern_static_page_current(state) ||
-        !s_m11_dm1_modern_static_ownership.haveG78) return 0;
-    memset(indices,0,39u*224u);
-    for (unsigned i=0;i<sizeof(s_m11_dm1_modern_static_ownership.g78);i++)
-        indices[39u*224u+i]=0x10u|(s_m11_dm1_modern_static_ownership.g78[i]&15u);
+        !s_m11_dm1_modern_static_ownership.havePlanes) return 0;
+    for (unsigned i=0;i<sizeof(s_m11_dm1_modern_static_ownership.planes);i++)
+        indices[i]=0x10u|(s_m11_dm1_modern_static_ownership.planes[i]&15u);
     memcpy(marks,s_m11_dm1_progressive_floor_ornaments,224u*136u);
     return 1;
 }

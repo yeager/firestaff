@@ -172,6 +172,7 @@ typedef struct Dm1ModernScene {
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;
     uint8_t sourceFlaskStack; /* Restored F0115 floor stack ending in a clear flask. */
+    uint8_t sourceCeilingLight; /* Filtered G79 bounce on the built-in ceiling. */
     float environmentColor[3];
     Dm1ModernAtmosphere atmosphere;
     Dm1ModernEnvironment environment;
@@ -208,21 +209,29 @@ typedef struct Dm1ModernScene {
     /* Optional packed 224x136 G78 tangent slopes and joint depth.
      * Three bytes per pixel, flat is (128,128,0). Valid only for the built-in source floor. */
     const uint8_t *sourceFloorRelief;
-    /* Optional owner-stride G78 luminance when the full presenter
+    /* Optional owner-stride G78/G79 luminance when the full presenter
      * calibrates other materials separately. */
-    const uint8_t *sourceFloorLuminance;
+    const uint8_t *sourcePlaneLuminance;
 } Dm1ModernScene;
 
 static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
 {
     const Dm1ModernMaterial *floor=&s->materials[1];
     return s->sourceFloorRelief && s->sourceSmoothSurfaces &&
-        (s->sourceSurfaceLuminance || s->sourceFloorLuminance) &&
+        (s->sourceSurfaceLuminance || s->sourcePlaneLuminance) &&
         !s->sourceSurfaceDetail &&
         floor->albedo.rgba8 && floor->albedo.rgba8==s->proceduralAlbedo[1] &&
         floor->normal.rgba8 && floor->normal.rgba8==s->proceduralNormal[1] &&
         floor->roughnessMap.rgba8 &&
         floor->roughnessMap.rgba8==s->proceduralSurfaceRoughness[1];
+}
+
+/* The built-in stone face is 0.88 sRGB, about 0.76 in linear light.
+ * Use that diffuse response as the reference for a white light probe. */
+static inline float dm1_modern_ceiling_reference(const Dm1ModernScene *s)
+{
+    const float *c=s->materials[7].baseColor;
+    return s->sourceCeilingLight ? 0.76f*(0.2126f*c[0]+0.7152f*c[1]+0.0722f*c[2]) : 0.0f;
 }
 
 /* ReDMCSB DUNGEON.C F0172:2698-2703. The same orientation test
@@ -255,6 +264,10 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
  * luminance page. Leave other owners and optional F0108 marks intact. */
 void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
     const uint8_t *marks,float fieldOfViewRadians);
+
+/* Filter G79 dither in a packed 224x136 working luminance page.
+ * Bind the result only to the source-owned built-in ceiling. */
+void dm1_modern_source_ceiling_light(Dm1ModernScene *scene,uint8_t *luma);
 
 /* G78 uses the restored indexed floor and undimmed VGA palette for relief.
  * Only filter the packed active luminance page inside the same floor owner. */

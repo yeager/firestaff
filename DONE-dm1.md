@@ -32,6 +32,14 @@ also verified that the full and progressive presenters retain the
 same G78 joints on consecutive steps. All 16 poses preserved the
 expected orientation on CPU and with OpenGL enabled.
 
+## Modern ceiling lighting
+
+The [G79 ceiling](docs/dm1/modern_general_static_ownership.md#live-ceiling-transitions)
+now follows the original light gradient on both presentation paths.
+Across the first four Hall views, the near ceiling varied by four
+levels instead of 122. The native walk and six controlled map 11
+light settings were checked on CPU and with OpenGL enabled.
+
 ## Shadows across Modern floor joints
 
 The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)

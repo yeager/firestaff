@@ -454,21 +454,47 @@ static float stone_hash(int x,int y,int period,unsigned salt){
 
 static float stone_smooth(float t){return t*t*(3.0f-2.0f*t);}
 
-/* G78 encodes distant floor tones with alternating palette indices.
+/* G78 and G79 encode distance with alternating palette indices.
  * A separable tent averages them in display space before the ACES
- * inversion. Stop at each non-floor writer and F0108 mark. */
-static uint8_t floor_average(const uint8_t *luma,const uint8_t *owner,
+ * inversion. Stop at ownership changes and F0108 marks. */
+static uint8_t plane_average(const uint8_t *luma,const uint8_t *owner,
     const uint8_t *marks,int at,int step,int position,int length)
 {
  int sum=5*luma[at],weight=5;
  for(int sign=-1;sign<=1;sign+=2)for(int i=1;i<5;i++){
   int k=at+i*sign*step;
   if(position+i*sign<0 || position+i*sign>=length ||
-     owner[k]!=2u || (marks&&marks[k]))break;
+     owner[k]!=owner[at] || (marks&&marks[k]))break;
   sum+=(5-i)*luma[k];
   weight+=5-i;
  }
  return (uint8_t)((sum+weight/2)/weight);
+}
+
+void dm1_modern_source_ceiling_light(Dm1ModernScene *s,uint8_t *luma)
+{
+ if(!s)return;
+ s->sourceCeilingLight=0;
+ const uint8_t *owner=s->sourceSurfaceOwner;
+ const Dm1ModernMaterial *m=&s->materials[7];
+ if(!luma||!owner||s->sourceSurfaceOwnerStride!=224||
+    luma!=(s->sourceSurfaceLuminance?s->sourceSurfaceLuminance:s->sourcePlaneLuminance)||
+    !dm1_modern_source_floor_active(s)||!m->albedo.rgba8||
+    m->albedo.rgba8!=s->proceduralAlbedo[0]||
+    m->normal.rgba8!=s->proceduralNormal[0]||
+    m->roughnessMap.rgba8!=s->proceduralSurfaceRoughness[0])return;
+ /* ReDMCSB DUNVIEW.C F0098:2962-3000. The PC34 ceiling occupies
+  * the top 39 rows and fades to a black opening at its far edge. */
+ uint8_t horizontal[224*39];
+ for(int y=0;y<39;y++)for(int x=0;x<224;x++){
+  int k=y*224+x;
+  if(owner[k]==3u)horizontal[k]=plane_average(luma,owner,NULL,k,1,x,224);
+ }
+ for(int y=0;y<39;y++)for(int x=0;x<224;x++){
+  int k=y*224+x;
+  if(owner[k]==3u)luma[k]=plane_average(horizontal,owner,NULL,k,224,y,39);
+ }
+ s->sourceCeilingLight=1;
 }
 
 void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
@@ -484,14 +510,14 @@ void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
  for(int y=0;y<end+4&&y<136;y++)for(int x=0;x<224;x++){
   int k=y*224+x;
   if(owner[k]==2u && (!marks||!marks[k]))
-   horizontal[k]=floor_average(luma,owner,marks,k,1,x,224);
+   horizontal[k]=plane_average(luma,owner,marks,k,1,x,224);
  }
  for(int y=0;y<end;y++){
   float blend=stone_smooth(limit((y+0.5f-68.0f-farRow)/(d4Row-farRow),0.0f,1.0f));
   for(int x=0;x<224;x++){
    int k=y*224+x;
    if(owner[k]!=2u || (marks&&marks[k]))continue;
-   float mean=floor_average(horizontal,owner,marks,k,224,y,136);
+   float mean=plane_average(horizontal,owner,marks,k,224,y,136);
    luma[k]=(uint8_t)(mean+blend*(luma[k]-mean)+0.5f);
   }
  }
@@ -1055,7 +1081,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
   }
   float ceilingBounce=id==7u?
-      base[c]*fmaxf(0.0f,s->sourceCeilingBounce):0.0f;
+      base[c]*(s->sourceCeilingLight?1.0f:fmaxf(0.0f,s->sourceCeilingBounce)):0.0f;
   out[c]=(direct+ambient+pointDirect+pointSpecular+ceilingBounce+
           (emissive?emissive[c]:0.0f))*(1.0f-fog)+
       s->environmentColor[c]*fog;
@@ -1093,7 +1119,7 @@ static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
    for(int c=0;c<3;c++)value[c]+=weight*p[c];
   }else if(channel==2){
    const uint8_t *luma=s->sourceSurfaceLuminance?
-       s->sourceSurfaceLuminance:s->sourceFloorLuminance;
+       s->sourceSurfaceLuminance:s->sourcePlaneLuminance;
    value[0]+=weight*luma[at];
   }else{
    value[0]+=weight*s->sourceSurfaceDetail[at];
@@ -2098,7 +2124,7 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
  if(s->sourceSurfaceOwner&&
     (!sourceScale||s->sourceSurfaceOwnerStride<224u))return 0;
  if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance||
-     s->sourceFloorLuminance)&&
+     s->sourcePlaneLuminance)&&
     !s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -2149,8 +2175,9 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
   * Calibrate the floor before capturing the underlay, as GL does. */
  if(!s->sourceFlaskStack && !draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                      &environmentCache))return 0;
+ const float ceiling=dm1_modern_ceiling_reference(s);
  const uint8_t *luma=s->sourceSurfaceLuminance;
- if(!luma&&dm1_modern_source_floor_active(s))luma=s->sourceFloorLuminance;
+ if(!luma&&dm1_modern_source_floor_active(s))luma=s->sourcePlaneLuminance;
  if(s->sourceStaticHdrScale!=1.0f||luma){
   float target[256];
   if(luma)
@@ -2162,7 +2189,9 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
     if(luma){
      size_t at=(i/(size_t)frame->width/(unsigned)sourceScale)*s->sourceSurfaceOwnerStride+
                (i%(size_t)frame->width/(unsigned)sourceScale);
-     if(s->sourceSurfaceOwner[at]&&(s->sourceSurfaceLuminance||s->sourceSurfaceOwner[at]==2u)){
+     int lightCeiling=ceiling>0.0f&&s->sourceSurfaceOwner[at]==3u;
+     if(s->sourceSurfaceOwner[at]&&(s->sourceSurfaceLuminance||
+        s->sourceSurfaceOwner[at]==2u||lightCeiling)){
       uint8_t luminance=luma[at];
       if(s->sourceSmoothSurfaces){
        uint8_t filtered[4]={0};
@@ -2170,7 +2199,14 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
            (int)(i/(size_t)frame->width),sourceScale,s->sourceSurfaceOwner[at],2,filtered);
        luminance=filtered[0];
       }
-      calibrate_source_luminance(frame->hdrRgb+i*3u,target[luminance]);
+      if(lightCeiling&&frame->materialId[i]==7u){
+       /* Scale the unit diffuse response to G79. Average its local
+        * luminance with a plain stone face to retain material detail. */
+       float *c=frame->hdrRgb+i*3u;
+       float measured=0.2126f*c[0]+0.7152f*c[1]+0.0722f*c[2];
+       float gain=target[luminance]/fmaxf(0.5f*(ceiling+measured),0.00001f);
+       for(int j=0;j<3;j++)c[j]*=gain;
+      }else calibrate_source_luminance(frame->hdrRgb+i*3u,target[luminance]);
       /* The PC34 F0098 floor starts on viewport row 39, above
        * the camera horizon at row 68. Past the last F0128 row
        * (D4), blend to the captured luminance at the far clip. */
@@ -2240,7 +2276,8 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  workspace->sourceSurfaceDetail=NULL;
  workspace->sourceSurfaceLuminance=NULL;
  workspace->sourceFloorRelief=NULL;
- workspace->sourceFloorLuminance=NULL;
+ workspace->sourcePlaneLuminance=NULL;
+ workspace->sourceCeilingLight=0;
  workspace->sourceFlaskStack=0;
  workspace->sourceWallLuminance=0;
  workspace->sourceWallTemporal=0;

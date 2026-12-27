@@ -267,7 +267,7 @@ int main(void){
 #ifdef DM1_SMOOTH_SURFACES_GL
   memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
 #endif
-  scene.sourceSurfaceLuminance=NULL;scene.sourceFloorLuminance=luminance;
+  scene.sourceSurfaceLuminance=NULL;scene.sourcePlaneLuminance=luminance;
   if(!dm1_modern_scene_render(&scene,&camera,&frame))return 74;
 #ifdef DM1_SMOOTH_SURFACES_GL
   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 75;
@@ -281,7 +281,39 @@ int main(void){
       (fabsf(gpuHdr[at*3]-gpuBaseline[at*3])>0.0001f)!=wall)return 78;
 #endif
   }
-  scene.sourceFloorLuminance=NULL;scene.sourceFloorRelief=NULL;
+  /* A bright dithered G79 strip borders a one-column wall and a
+   * black opening. Both filters must stop at the wall. */
+  for(int y=0;y<39;y++)for(int x=0;x<224;x++){
+   int at=y*224+x;
+   owner[at]=x==112?1:3;
+   luminance[at]=x==112?255:x>112?0:((x+y)&1)?120:200;
+  }
+  const uint8_t *ceilingMap=scene.materials[7].normal.rgba8;
+  scene.materials[7].normal.rgba8=scene.proceduralNormal[1];
+  dm1_modern_source_ceiling_light(&scene,luminance);
+  if(scene.sourceCeilingLight || luminance[0]!=200)return 79;
+  scene.materials[7].normal.rgba8=ceilingMap;
+  dm1_modern_source_ceiling_light(&scene,luminance);
+  if(!scene.sourceCeilingLight || luminance[39*224+100]!=255)return 80;
+  for(int y=0;y<39;y++)for(int x=0;x<224;x++){
+   int v=luminance[y*224+x];
+   if(x==112?v!=255:x>112?v!=0:abs(v-160)>6)return 81;
+  }
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 82;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 83;
+#endif
+  for(int x=212;x<238;x++){
+   int at=40*W+x,wall=x/2==112;
+   if(material[at]!=(wall?0:7)||!isfinite(hdr[at*3])||
+      (x<224?hdr[at*3]<0.05f:x>=226&&hdr[at*3]!=0))return 84;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[at]!=material[at]||!isfinite(gpuHdr[at*3])||
+      (x<224?gpuHdr[at*3]<0.05f:x>=226&&gpuHdr[at*3]!=0))return 85;
+#endif
+  }
+  scene.sourceCeilingLight=0;
+  scene.sourcePlaneLuminance=NULL;scene.sourceFloorRelief=NULL;
  }
  /* A PC34 floor/ceiling mask can extend over a nearer vertical face.
   * At the two sampled rows the camera ray reaches the horizontal plane

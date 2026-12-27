@@ -42,7 +42,7 @@ Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover
 the original G78 pattern beside the Boots of Speed.
 
-Extend the [live G78 walk](docs/dm1/modern_general_static_ownership.md#live-floor-transitions)
+Extend the [G78/G79 walk](docs/dm1/modern_general_static_ownership.md#live-ceiling-transitions)
 to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 

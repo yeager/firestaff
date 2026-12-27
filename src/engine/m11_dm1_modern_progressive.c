@@ -1596,6 +1596,9 @@ static int progressive_compose(const M11_GameViewState *view,
             creatures && floorSensor.side?ornaments:NULL,surface,stride,pigment,
             direction,camera.fieldOfViewRadians);
         scene.sourceFloorRelief=slopes;
+        if(!getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA") &&
+           !getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE"))
+            dm1_modern_source_ceiling_light(&scene,luminance);
     }
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes
