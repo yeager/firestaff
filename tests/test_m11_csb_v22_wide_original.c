@@ -151,10 +151,12 @@ int main(int argc, char **argv)
     CHECK(M11_CsbV22Present_Draw(view,page));
     CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
     {
-        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160},{3840,1080}};
-        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 5 : 3;
+        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160},{3840,1080},{5120,1440}};
+        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 6 : 3;
         for (int i=0;i<count;++i) {
             int rw=sizes[i][0],rh=sizes[i][1];
+            /* Exercise native scene resolution on the high-resolution displays. */
+            if (i==3) CHECK(SDL_setenv_unsafe("FIRESTAFF_CSB_WIDE_PERCENT","100",1)==0);
             CHECK(M11_Render_SetWindowSize(rw,rh)==M11_RENDER_OK);
             CHECK(M11_CsbV22Present_Draw(view,page));
             CHECK(M11_CsbV22Wide_MapPointer(rw/2,rh/2,&x,&y)==1);
@@ -162,6 +164,9 @@ int main(int argc, char **argv)
                                 page,(const uint8_t (*)[3])palette));
         }
     }
+    CHECK(M11_Render_SetWindowSize(8193,1)==M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_SetWindowSize(8192,4096)==M11_RENDER_ERR_INVALID_ARG);
+    CHECK(SDL_unsetenv_unsafe("FIRESTAFF_CSB_WIDE_PERCENT")==0);
     CHECK(M11_Render_SetWindowSize(640,480)==M11_RENDER_OK);
     CHECK(!M11_CsbV22Wide_Requested());
     CHECK(M11_CsbV22Present_Draw(view,page));

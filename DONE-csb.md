@@ -14090,3 +14090,13 @@ the previous saturation threshold. The original F31 floor's flagstone
 joints remain visible alongside the continuous PBR detail. A visual
 comparison at (17,6) east and five focused GPU tests verified the change.
 The contrast curve is a Modern interpretation of the original palette.
+
+## CSB Modern native 4K and 32:9
+
+The shared M11 window resize API now admits widths above 4096 within
+the existing 16-megapixel allocation budget. Live F31E/J SDL tests
+passed at 3840x2160, 3840x1080 and 5120x1440 with the scene scale set
+to 100 percent. They also checked rejected oversized requests, HUD
+capture and pointer mapping. These offscreen tests establish native
+dimensions and presentation behavior. Sustained performance on physical
+displays remains unverified.
