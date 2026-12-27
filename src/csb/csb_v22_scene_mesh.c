@@ -197,6 +197,13 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
     float far_z = near_z - 1.0f;
     if (cell->raw_square < 0 || cell->raw_square > 255 ||
         cell->square_type != (cell->raw_square >> 5)) return 0;
+        /* CLIKMENU.C F0366:287 permits entering a closed imaginary fake
+         * wall. F0172 still presents it as a wall to other squares, but its
+         * near face must not enclose the camera when the party occupies it.
+         * Preserve the raw square for all other source-aspect decisions. */
+        if (cell->local.depth == 0 && cell->local.lateral == 0 &&
+            (cell->raw_square & 0xe5) == 0xc1)
+            geometry_type = 1;
         /* ReDMCSB DUNGEON.C F0172:2651-2670 resolves a fake wall to a
          * wall until MASK0x0004_FAKEWALL_OPEN is set, then a corridor. */
         if (geometry_type == 6) {

@@ -3,8 +3,7 @@
 Investigate the left passage at Tsugaru F31E (15,6) north. The wide
 scene shows shaded geometry where the original capture is mostly
 black. Trace source view admission and compare the visible face
-selection. The narrow Modern path also still draws the occupied
-imaginary wall.
+selection. The occupied narrow wall is now corrected.
 
 ## CSB Modern natural scene review
 

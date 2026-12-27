@@ -1,3 +1,14 @@
+## CSB Modern narrow imaginary walls
+
+The occupied imaginary wall now uses corridor geometry in the narrow
+Modern scene, matching the wide camera rule. Neighboring imaginary walls
+retain their source wall appearance and the raw square remains unchanged.
+
+F31E/J GPU tests checked all four headings at the original (15,6)
+position, controlled corridor and solid-wall comparisons, and neighboring
+imaginary walls. The pre-fix mesh failed the occupied-pose check.
+This verifies geometry admission, without native pixel equivalence.
+
 ## CSB Modern wide fixed projectiles
 
 The six source fixed pseudo-Thing projectile slots now use the wide

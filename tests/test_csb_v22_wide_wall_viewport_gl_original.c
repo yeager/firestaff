@@ -146,6 +146,41 @@ int main(int argc, char **argv)
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
     if (!csb_v22_source_projection(W,H,projection) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
+    /* Read the unmodified F31 map independently of the controlled wall
+     * fixture. The occupied imaginary wall at (15,6) is walkable under
+     * F0366, while the same square remains a wall to other observers. */
+    {
+        CSB_V1_DungeonData original={0};
+        int original_level=runtime->current_level, original_x=runtime->party_x;
+        int original_y=runtime->party_y, original_dir=runtime->party_dir;
+        int offset;
+        if (csb_v1_dungeon_load_from_file(&original,argv[1]) ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&original) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&original)) FAIL();
+        if ((csb_v1_dungeon_get_raw_square(&original,0,15,6)&0xe5)!=0xc1) FAIL();
+        offset=original.level_offsets[0]+15*original.level_heights[0]+6;
+        uint8_t raw=original.raw_data[offset];
+        runtime->dungeon_handle=&original;
+        runtime->current_level=0; runtime->party_x=15; runtime->party_y=6;
+        for (int heading=0;heading<4;++heading) {
+            runtime->party_dir=heading;
+            original.raw_data[offset]=0x20;
+            if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                    projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+            original.raw_data[offset]=raw;
+            if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads) ||
+                memcmp(plain,decorated,sizeof(plain))) FAIL();
+            original.raw_data[offset]=0xc0;
+            if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads) ||
+                !memcmp(plain,decorated,sizeof(plain))) FAIL();
+        }
+        runtime->dungeon_handle=&dungeon;
+        runtime->current_level=original_level; runtime->party_x=original_x;
+        runtime->party_y=original_y; runtime->party_dir=original_dir;
+        csb_v1_dungeon_free(&original);
+    }
     dungeon.raw_data[target]=0;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads)) FAIL();
@@ -272,6 +307,33 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
                 projection,decorated,sizeof(decorated),W*4,&quads) ||
             memcmp(plain,decorated,sizeof(plain))) FAIL();
+        /* A closed imaginary wall in another square still renders solid. */
+        dungeon.raw_data[target]=0xc0;
+        if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+        dungeon.raw_data[target]=0xc1;
+        if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads) ||
+            memcmp(plain,decorated,sizeof(plain))) FAIL();
+        dungeon.raw_data[target]=0;
+        /* The narrow source-framed path must use the same camera rule.
+         * Check every heading with the actual F31 square and materials.
+         * A non-imaginary closed fake wall remains solid. */
+        for (int heading=0;heading<4;++heading) {
+            runtime->party_dir=heading;
+            dungeon.raw_data[center]=0x20;
+            if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                    projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+            dungeon.raw_data[center]=0xc1;
+            if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads) ||
+                memcmp(plain,decorated,sizeof(plain))) FAIL();
+            dungeon.raw_data[center]=0xc0;
+            if (!csb_v22_gl_viewport_draw(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads) ||
+                !memcmp(plain,decorated,sizeof(plain))) FAIL();
+        }
+        runtime->party_dir=0;
         dungeon.raw_data[center]=0xc0;
         if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
                 projection,decorated,sizeof(decorated),W*4,&quads) ||
