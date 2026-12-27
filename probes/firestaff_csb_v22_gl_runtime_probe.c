@@ -6663,6 +6663,7 @@ int main(int argc, char **argv)
             memset(expanded + old_size + 2, 0, 6u);
             group_record[0] = 0x00u;
             group_record[1] = (uint8_t)(type << 2);
+            uint64_t plate_hash = 0;
             for (int subtype = 0; subtype < family_count[type]; ++subtype) {
                 size_t changed = 0;
                 if (type == 8)
@@ -6676,6 +6677,24 @@ int main(int argc, char **argv)
                     fprintf(stderr, "floor GPU failed type=%d subtype=%d\n",
                             type, subtype);
                     goto cleanup;
+                }
+                if (type == 6 && (subtype == 39 || subtype == 44 || subtype == 49)) {
+                    uint64_t hash = UINT64_C(14695981039346656037);
+                    size_t plate_changed = 0;
+                    for (i = 0; i < pixels; ++i) {
+                        hash = (hash ^ second[i]) * UINT64_C(1099511628211);
+                        if (i % 4u == 0)
+                            plate_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    }
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 519 || plate_changed < 20u ||
+                        (subtype != 39 && hash != plate_hash)) goto cleanup;
+                    plate_hash = hash;
+                    if (subtype == 49) {
+                        if (!write_capture(getenv("FIRESTAFF_CSB_V22_PLATE_CAPTURE"), second))
+                            goto cleanup;
+                        printf("CSB V2.2 F31 plate viewport: changed=%zu\n", plate_changed);
+                    }
                 }
                 if (type == 6 && subtype == 32) memcpy(first, second, pixels);
                 if (type == 6 && (subtype == 32 || subtype == 33 ||

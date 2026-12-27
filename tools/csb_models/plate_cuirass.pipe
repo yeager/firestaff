@@ -1,0 +1,17 @@
+# F31 G0209 G519, C06 plate cuirass aspect, 59 by 25 native pixels.
+# The broad shoulder plates sit at the right of the horizontal breastplate.
+_body = extrude2d([(-25,-8),(-22,-10),(-13,-9),(-3,-8),(8,-10),
+                    (17,-9),(23,-5),(20,-2),(20,2),(23,5),(17,9),
+                    (8,10),(-3,8),(-13,9),(-22,10),(-25,8)],0,1.8)
+_breast = icosphere(1,2) | scale(19,8,2.7) | move(-3,0,1.5)
+def shoulder(s) = icosphere(1,1) | scale(8.5,4.2,3.2) | move(17,s*8,1.9)
+_steel = join(_body,_breast,[shoulder(s) for s in (-1,1)])
+steel = _steel | mat("steel",color="#929397",metallic=0.8)
+def ridge(x) = tube([(x-1,-7,2.4),(x+0.6,0,4.3),(x-1,7,2.4)],0.55,segs=6)
+def edge(s) = tube([(-24,s*8,1.8),(-17,s*8.6,2.3),(-7,s*7.8,2.8),
+                      (5,s*9,2.3),(13,s*9,2.5)],0.6,segs=6)
+def rivet(x,y) = icosphere(0.7,1) | move(x,y,3)
+trim = join([ridge(x) for x in (-19,-12,-5)],
+            [edge(s) for s in (-1,1)],
+            [rivet(x,s*8.2) for x in (-21,-11,7,15) for s in (-1,1)])
+    | mat("trim",color="#b7b7ba",metallic=0.85)

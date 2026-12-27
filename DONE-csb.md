@@ -11188,3 +11188,22 @@ reported the intentionally changed mapping. Focused geometry tests
 and F31E/J hardware and Mesa floor sweeps passed. These checks establish
 table selection and controlled rendering. Natural encounters and
 individual object appearance still need visual review.
+
+## CSB Modern plate cuirass
+
+ReDMCSB G0237 and G0209 select F31 G519 for C06 subtypes 39, 44 and
+49. Modern floor and projectile rendering now share a Bob-authored
+cuirass with raised breastplate, shoulder plates, ridges and rivets.
+The steel and edge materials use the active palette and PBR detail.
+
+The local geometry test passed, including finite unit normals and
+material bands. The Bob export was byte-identical on a second run.
+English and Japanese original-media floor sweeps passed on hardware
+and Mesa. All three subtypes rendered identically, with 1,688 changed
+hardware pixels in the controlled viewport. Injected construction
+failure was rejected cleanly under AddressSanitizer. The pcrecomp
+instruction comparisons also passed.
+
+The source establishes the shared bitmap selection. The modeled
+depth and relief are interpretations. Natural encounters and the
+projectile appearance still need visual review.

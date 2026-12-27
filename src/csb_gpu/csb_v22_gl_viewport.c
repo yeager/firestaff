@@ -27,6 +27,7 @@
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
 #include "csb_v22_iron_helmet.h"
+#include "csb_v22_plate_cuirass.h"
 #include "csb_v22_boots.h"
 #include "csb_v22_mail_aketon.h"
 #include "csb_v1_viewport_pc34_compat.h"
@@ -140,6 +141,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t iron_helmet_texture_id;
     uint8_t iron_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t iron_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *plate_cuirass_template;
+    int plate_cuirass_vertex_count, plate_cuirass_texture_valid;
+    uint64_t plate_cuirass_texture_id;
+    uint8_t plate_cuirass_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t plate_cuirass_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *mail_aketon_template;
     int mail_aketon_vertex_count, mail_aketon_texture_valid;
     uint64_t mail_aketon_texture_id;
@@ -247,6 +253,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->round_shield_template);
     free(state->iron_helmet_template);
     free(state->boots_template);
+    free(state->plate_cuirass_template);
     free(state->mail_aketon_template);
     free(state->sword_template);
     free(state->dagger_template);
@@ -452,6 +459,43 @@ static int prepare_iron_helmet(CSB_V22_GLViewportState *state, int flying,
     draw->rgba_size = sizeof(state->iron_helmet_color);
     draw->detail_size = sizeof(state->iron_helmet_detail);
     draw->texture_id = state->iron_helmet_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 3u;
+    return 1;
+}
+
+static int prepare_plate_cuirass(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->plate_cuirass_template) {
+        state->plate_cuirass_template = malloc(capacity * sizeof(float));
+        if (!state->plate_cuirass_template ||
+            !csb_v22_plate_cuirass_build(state->plate_cuirass_template, capacity,
+                &state->plate_cuirass_vertex_count)) {
+            free(state->plate_cuirass_template);
+            state->plate_cuirass_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->plate_cuirass_texture_valid) {
+        if (!csb_v22_plate_cuirass_textures(palette, state->plate_cuirass_color,
+                state->plate_cuirass_detail, sizeof(state->plate_cuirass_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->plate_cuirass_texture_id = state->next_texture_id;
+        state->plate_cuirass_texture_valid = 1;
+    }
+    place_small_object(packet, state->plate_cuirass_template,
+        state->plate_cuirass_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x504c4154) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->plate_cuirass_color;
+    draw->detail_rgba = state->plate_cuirass_detail;
+    draw->rgba_size = sizeof(state->plate_cuirass_color);
+    draw->detail_size = sizeof(state->plate_cuirass_detail);
+    draw->texture_id = state->plate_cuirass_texture_id;
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 3u;
@@ -1191,6 +1235,7 @@ static int prepare_scene_actors(
         state->amulet_texture_valid = 0;
         state->wooden_shield_texture_valid = 0;
         state->iron_helmet_texture_valid = 0;
+        state->plate_cuirass_texture_valid = 0;
         state->mail_aketon_texture_valid = 0;
         state->boots_texture_valid[0] = state->boots_texture_valid[1] = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
@@ -1257,7 +1302,16 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 6 && native_graphic == 518) {
+            if (group->type == 6 && native_graphic == 519) {
+                if (!prepare_plate_cuirass(state, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+                        if (group->type == 6 && native_graphic == 518) {
                 if (!prepare_mail_aketon(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1669,7 +1723,16 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 6 && native_graphic == 518) {
+                if (object.thing_type == 6 && native_graphic == 519) {
+                    if (!prepare_plate_cuirass(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                                if (object.thing_type == 6 && native_graphic == 518) {
                     if (!prepare_mail_aketon(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
