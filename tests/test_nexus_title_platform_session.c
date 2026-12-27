@@ -229,18 +229,21 @@ static int bootstrap_title_platform(const uint8_t *dm, const uint8_t *rhi,
                 !memcmp(ready_view.vdp2, view.vdp2, 0x80000u) &&
                 !memcmp(ready_view.aperture, view.aperture, 0x3000u) &&
                 !memcmp(ready_view.vdp1_registers, view.vdp1_registers, 12u);
-            nexus_v1_platform_bootstrap_destroy(ready);
             Nexus_V1_PlatformBootstrap *invalid_ready = nexus_v1_platform_bootstrap_create_ready(
                 dm, 555144, damaged_rhi, sizeof(damaged_rhi), rlow, 72332, 0x0020c000U);
             int rejected = !invalid_ready;
             nexus_v1_platform_bootstrap_destroy(invalid_ready);
-            if (!same || !rejected) goto done;
+            if (!same || !rejected) {
+                nexus_v1_platform_bootstrap_destroy(ready);
+                goto done;
+            }
             memcpy(ram, view.high, 0x100000);
             memcpy(vram, view.vdp1, 0x80000);
             if (low) memcpy(low, view.low, 0x100000);
             if (owner) {
-                *owner = boot;
-                boot = NULL;
+                *owner = ready;
+            } else {
+                nexus_v1_platform_bootstrap_destroy(ready);
             }
             ok = 1;
             break;
