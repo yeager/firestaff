@@ -474,7 +474,7 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     struct ChampionState_Compat *champ=&view->world.party.champions[0];
     const unsigned short chest=THING_TYPE_CONTAINER<<10;
     const unsigned food[5]={35,30,32,31,31};
-    int left[6],top[6],x,y,w,h;
+    int left[7],top[7],x,y,w,h;
     unsigned type,sub;
     champ->inventory[CHAMPION_SLOT_BACKPACK_1]=THING_NONE;
     champ->inventory[CHAMPION_SLOT_ACTION_HAND]=chest;
@@ -485,10 +485,13 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
            !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38+i,&left[i],&top[i],&type,&sub)||
            left[i]!=x||top[i]!=33+y||type!=THING_TYPE_JUNK||sub!=food[i])return 0;
     }
+    if(!M11_GameView_GetV1ChestSlotBoxZone(6,&x,&y,&w,&h)||w!=16||h!=16||
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,44,&left[5],&top[5],&type,&sub)||
+       left[5]!=x||top[5]!=33+y||type!=THING_TYPE_SCROLL||sub!=0)return 0;
     if(view->v1OpenChestSlots[7]!=0x2003||
        !M11_GameView_GetV1ChestSlotBoxZone(7,&x,&y,&w,&h)||w!=16||h!=16||
-       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,45,&left[5],&top[5],&type,&sub)||
-       left[5]!=x||top[5]!=33+y||type!=THING_TYPE_POTION||sub!=20)return 0;
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,45,&left[6],&top[6],&type,&sub)||
+       left[6]!=x||top[6]!=33+y||type!=THING_TYPE_POTION||sub!=20)return 0;
     for(int overlay=0;overlay<2;overlay++){
         unsigned mask=0;
         if(overlay)indexed[top[0]*320+left[0]]^=1;
@@ -497,11 +500,11 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
         for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
             if(!memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4))continue;
             int k=0;
-            while(k<6&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
-            if(k==6)return 0;
+            while(k<7&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
+            if(k==7)return 0;
             mask|=1u<<k;
         }
-        if(mask!=(overlay?62u:63u))return 0;
+        if(mask!=(overlay?126u:127u))return 0;
     }
     indexed[top[0]*320+left[0]]^=1;
     view->pointerPositionKnown=1;view->pointerX=left[0];view->pointerY=top[0];
@@ -520,7 +523,7 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     view->v1OpenChestSlotsOwner=chest;
     DM1_V1_M11Runtime_CloseOpenChestPc34Compat(view);
     if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
-    puts("PC34 C537-C544 verified five food meshes, empty flask, holes and overlay exclusions");
+    puts("PC34 C537-C544 verified five food meshes, scroll, empty flask, holes and overlay exclusions");
     return 1;
 }
 
