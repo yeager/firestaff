@@ -341,6 +341,10 @@ static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
             int u=(2*x+1)*low/24,v=(2*y+1)*low/24;
             const uint8_t *small=reference+(v*320*low+u)*4;
             const uint8_t *large=native+(y*320*12+x)*4;
+            /* At exact 2:1 each 2x2 block must be identical, including
+             * alpha and the last pair on either side of every owner edge. */
+            if(low==6 && (((x&1) && memcmp(large,large-4,4)) ||
+                          ((y&1) && memcmp(large,large-320*12*4,4))))goto done;
             int at=(y/12-33)*224+x/12;
             int scene=x<224*12 && y>=33*12 && y<169*12 &&
                 (unionOwner[at] || unionCreature[at] || unionItem[at]);

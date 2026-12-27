@@ -1301,6 +1301,18 @@ static void progressive_temporal_commit(const M11_GameViewState *view,
     }
 }
 
+/* Each 2:1 run contains complete pairs of RGBA output pixels. Keep the
+ * loads and stores safe for byte-aligned caller-owned canvases. */
+static void progressive_double_run(uint8_t *out,const uint8_t *in,int count)
+{
+    for(int i=0;i<count;i++){
+        uint32_t color;
+        memcpy(&color,in+i*4,4);
+        memcpy(out+i*8,&color,4);
+        memcpy(out+i*8+4,&color,4);
+    }
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
@@ -1733,7 +1745,10 @@ static int progressive_compose(const M11_GameViewState *view,
     uint16_t sourceX[SOURCE_W*12];
     uint8_t expanded[SOURCE_W*12*4];
     int lastRow=-1;
-    if(sceneScale!=scale)for(int x=0;x<W;x++)
+    /* At 2:1, each scene sample covers exactly two canvas columns.
+     * Door fallback samples the expanded row at individual canvas pixels. */
+    const int doubleScene=!doorPresented && scale==2*sceneScale;
+    if(sceneScale!=scale && !doubleScene)for(int x=0;x<W;x++)
         sourceX[x]=(uint16_t)(((2*x+1)*sceneScale)/(2*SCALE));
     for(int y=0;y<H;y++){
         uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
@@ -1744,8 +1759,10 @@ static int progressive_compose(const M11_GameViewState *view,
             memcpy(dst,dst-(size_t)OUT_W*4u,(size_t)W*4u);
             continue;
         }
-        const uint8_t *sceneRow=viewport+(size_t)y*W*4u;
-        if(sceneScale!=scale){
+        const uint8_t *sceneRow;
+        if(doubleScene){
+            sceneRow=viewport+(size_t)(y/2)*SOURCE_W*sceneScale*4u;
+        }else if(sceneScale!=scale){
             int sy=((2*y+1)*sceneScale)/(2*SCALE);
             if(sy!=lastRow){
                 const uint8_t *src=viewport+(size_t)sy*SOURCE_W*sceneScale*4u;
@@ -1753,6 +1770,8 @@ static int progressive_compose(const M11_GameViewState *view,
                 lastRow=sy;
             }
             sceneRow=expanded;
+        }else{
+            sceneRow=viewport+(size_t)y*W*4u;
         }
         size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;
         const uint8_t *epx=sourceEpx+(size_t)(y/repeat)*SOURCE_W*2u;
@@ -1762,7 +1781,11 @@ static int progressive_compose(const M11_GameViewState *view,
             uint8_t *pixel=dst+(size_t)sx*SCALE*4u;
             int end=runEnd[src];
             if(sourceKind[src]==1u){
-                memcpy(pixel,sceneRow+(size_t)sx*SCALE*4u,(size_t)(end-sx)*SCALE*4u);
+                if(doubleScene)
+                    progressive_double_run(pixel,sceneRow+(size_t)sx*sceneScale*4u,
+                                           (end-sx)*sceneScale);
+                else
+                    memcpy(pixel,sceneRow+(size_t)sx*SCALE*4u,(size_t)(end-sx)*SCALE*4u);
             }else if(sourceKind[src]==2u){
                 for(int x=sx;x<end;x++)for(int k=0;k<SCALE;k++){
                     size_t pos=row+(unsigned)x*SCALE+(unsigned)k;

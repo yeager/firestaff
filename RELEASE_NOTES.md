@@ -9,7 +9,8 @@
   preserving their inventory appearance.
 
 - Reuse identical output rows during adaptive Modern scaling when no door
-  overlay requires per-pixel composition.
+  overlay requires per-pixel composition. At 2× enlargement, copy scene
+  pixels directly to the canvas within each source-owned region.
 
 - Share motion-blur setting validation between the Modern DM1 presenters,
   retaining the existing 0.20 default and the zero-strength override.

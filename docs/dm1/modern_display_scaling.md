@@ -54,6 +54,18 @@ from 114.13 to 112.27 ms over 22 warm frames per version. A separate
 comparison matched every byte of ten presented RGBA frames across four
 drawable sizes, all four 4K scene scales and a forced fallback.
 
+A further 4K check measured direct horizontal expansion from a 6× scene
+to the 12× canvas. Each scene-owned pixel is copied twice within its
+original run. EPX pixels retain their separate ownership, and frames with
+door overlays keep the general sampling path. Two 207-frame runs at the
+same map 7 pose alternated both methods in opposite orders within the
+instrumented host, with the compositor compiled at `-O3`. All 414 frames
+used GPU presentation. After scale transitions and warmup, 164 samples
+per method gave median viewport composition times of 2.31 ms with the
+scratch row and 2.10 ms with direct expansion. The corresponding host
+medians were 39.88 and 39.49 ms. Separate process timings varied by more
+than the small frame-time difference.
+
 The Modern DM1 canvas retains its authored proportions when the 32:9
 preference is selected. Rendering and pointer mapping use the same fitted
 central rectangle, including on high-density displays. The saved display

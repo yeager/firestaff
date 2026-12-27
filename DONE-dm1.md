@@ -12038,6 +12038,12 @@ composition. The focused row-policy test covers all supported scale pairs.
 An original-media OpenGL A/B check compared 1,290,240,000 output bytes across
 three scenes, seven scale pairs and both TAA settings without a difference.
 
+Direct expansion of 6× scene runs onto the 12× canvas matched all
+1,622,016,000 RGBA bytes in a separate original-media OpenGL check.
+This covered all eleven supported scale pairs with TAA on and off at
+map 11 (21,12,E), map 11 (29,29,S) and the closed door at map 1 (6,2,N).
+The mixed map 2 test also checks every 2×2 block across owner boundaries.
+
 ## Modern high-resolution RGBA buffers
 
 The large DM1 Modern presenter now swaps renderer-owned RGBA buffers after
