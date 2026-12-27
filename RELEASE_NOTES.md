@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern renders the Rive idle aspect as a source-fitted 3D light field.
 
 - CSB Modern panoramic scenes now show supported fixed projectile aspects.
 

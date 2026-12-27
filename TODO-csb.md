@@ -4492,3 +4492,11 @@ Connect special wall overlays and inscription plaques.
 Decode visible source floor ornaments and submit the projected decals from
 the wide viewport, including the shared-texture route. Verify natural
 occlusion and the source palette roles before enabling presentation.
+
+## CSB Modern Rive attack
+
+The G607 idle model now follows the sparse original light field.
+Build a source-specific G608 attack aspect and verify it against the
+original palette and dimensions. Verify natural encounters when a
+dungeon containing C08 is available. The controlled F31E/J GPU probes
+cover transitions but do not prove a natural encounter.

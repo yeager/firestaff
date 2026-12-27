@@ -14100,3 +14100,14 @@ to 100 percent. They also checked rejected oversized requests, HUD
 capture and pointer mapping. These offscreen tests establish native
 dimensions and presentation behavior. Sustained performance on physical
 displays remains unverified.
+
+## CSB Modern Rive idle model
+
+The F31 C08 idle aspect is now a three-dimensional field of lights
+authored with Bob and fitted to the G607 envelope. The reproducible
+export produces 672 vertices and 1,232 triangles. Regeneration matched
+the checked-in mesh byte for byte. Focused shared-creature tests and
+F31E/J GPU probes on Radeon and software rendering verified the
+front, mirrored and attack transitions. The attack still uses the
+shared Ghost mesh. The probes construct a C08 group in original
+dungeon data and do not establish a natural encounter or full parity.

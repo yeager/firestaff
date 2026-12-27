@@ -1,5 +1,6 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
+#include "csb_v22_rive_idle.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -31,6 +32,35 @@ int csb_v22_shared_creature_index(int type)
     return -1;
 }
 
+/* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
+ * select M618+23 for C08 at rest. F31E/J G607 is 64x13 with only
+ * 61 white and 11 grey pixels. The DM1 shroud stays in the attack pose.
+ * Keep the lights in atlas slots 1 (F) and 0 (D) for active DAC changes. */
+static int rive_idle(float cs, float sn, float *vertices, size_t capacity,
+                     int *vertex_count)
+{
+    const size_t faces = sizeof(rive_faces) / sizeof(rive_faces[0]);
+    if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        capacity < faces * 3u * 8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        const unsigned short *face = rive_faces[i];
+        for (int j = 0; j < 3; ++j) {
+            const float *v = rive_points[face[j]];
+            float *out = vertices + (i*3u + j)*8u;
+            out[0] = cs*v[0] + sn*v[2];
+            out[1] = v[1];
+            out[2] = -sn*v[0] + cs*v[2];
+            out[3] = (face[3] + 0.5f) * 0.25f;
+            out[4] = 0.5f;
+            out[5] = cs*v[3] + sn*v[5];
+            out[6] = v[4];
+            out[7] = -sn*v[3] + cs*v[5];
+        }
+    }
+    *vertex_count = (int)(faces * 3u);
+    return 1;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -44,6 +74,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int asset = csb_v22_shared_creature_index(type);
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
+    cs = cosine[delta];
+    sn = sine[delta];
+    if (type == 8 && !attack)
+        return rive_idle(cs, sn, vertices, capacity, vertex_count);
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
     if (!mesh) return 0;
     if (!dm1_modern_creature_mesh_build_pose(type, 0, (float)attack, mesh) ||
@@ -52,14 +86,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         free(mesh);
         return 0;
     }
-    cs = cosine[delta];
-    sn = sine[delta];
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    /* F31 M618+23/24, +33/34 and +67/68 have distinct
+    /* F31 M618+4/5, +33/34 and +67/68 have distinct
      * front and attack heights. */
     const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
-                       type == 8 ? (attack ? 1.0f : 13.0f/93.0f) :
                        type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {

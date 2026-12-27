@@ -36,8 +36,12 @@ int main(void)
             for (int attack = 0; attack < 2; ++attack) {
                 assert(csb_v22_shared_creature_build(type, direction, attack,
                     vertices, capacity, &count));
-                assert(count == reference_count && count % 3 == 0);
-                if (direction != 2 || attack)
+                assert(count > 1000 && count % 3 == 0);
+                if (type == 8 && attack)
+                    assert(count != reference_count);
+                else
+                    assert(count == reference_count);
+                if (count == reference_count && (direction != 2 || attack))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
@@ -85,7 +89,29 @@ int main(void)
                     native_height[pose] = fmaxf(native_height[pose], mesh->vertices[i].y);
             }
             assert(native_height[0] > 0);
-            expected *= native_height[1] / native_height[0];
+            if (type == 8) {
+                /* G607 is a sparse 64x13 field of lights, independent
+                 * of the geometry and pose deformation of DM1 C08. */
+                assert(fabsf(front_height - 13.0f*0.9f/82.0f) < 0.0001f);
+                assert(fabsf(attack_height - native_height[1]*93.0f*0.9f/
+                             (1.8f*82.0f)) < 0.0001f);
+                int bright = 0, dim = 0;
+                float left = 0, right = 0;
+                for (int i = 0; i < reference_count; ++i) {
+                    const float *v = reference + i*8;
+                    left = fminf(left, v[0]);
+                    right = fmaxf(right, v[0]);
+                    bright += v[3] == 0.375f;
+                    dim += v[3] == 0.125f;
+                }
+                assert(fabsf(right - left - 64.0f*0.9f/82.0f) < 0.0001f);
+                assert(bright + dim == reference_count && dim > 0 && bright > dim);
+                assert(!csb_v22_shared_creature_build(type, 2, 0, reference,
+                    (size_t)reference_count*8u - 1u, &count));
+                expected *= native_height[1] / 1.8f;
+            } else {
+                expected *= native_height[1] / native_height[0];
+            }
             free(mesh);
             assert(fabsf(ratio - expected) < 0.001f);
         }
