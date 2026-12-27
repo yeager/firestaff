@@ -244,11 +244,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[8];
-    int weapon_vertex_count[8], weapon_texture_valid[8];
-    uint64_t weapon_texture_id[8];
-    uint8_t weapon_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t weapon_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[9];
+    int weapon_vertex_count[9], weapon_texture_valid[9];
+    uint64_t weapon_texture_id[9];
+    uint8_t weapon_color[9][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t weapon_detail[9][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -363,6 +363,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->weapon_template[5]);
     free(state->weapon_template[6]);
     free(state->weapon_template[7]);
+    free(state->weapon_template[8]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -1602,6 +1603,54 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     return 1;
 }
 
+static int prepare_dart(CSB_V22_GLViewportState *state, int direction,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const int model = 8;
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->weapon_template[model]) {
+        state->weapon_template[model] = malloc(capacity * sizeof(float));
+        if (!state->weapon_template[model] ||
+            !csb_v22_dart_build(state->weapon_template[model], capacity,
+                                &state->weapon_vertex_count[model])) {
+            free(state->weapon_template[model]);
+            state->weapon_template[model] = NULL;
+            return 0;
+        }
+    }
+    if (!state->weapon_texture_valid[model]) {
+        if (!csb_v22_dart_textures(palette, state->weapon_color[model],
+                state->weapon_detail[model], sizeof(state->weapon_color[model])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->weapon_texture_id[model] = state->next_texture_id;
+        state->weapon_texture_valid[model] = 1;
+    }
+    packet->vertex_count = state->weapon_vertex_count[model];
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = UINT32_C(0x44415254) +
+        (unsigned)(direction + 1);
+    memcpy(packet->vertices, state->weapon_template[model],
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    if (direction >= 0) {
+        if (!csb_v22_slayer_flight_transform(packet->vertices,
+                packet->vertex_count, direction, x, z)) return 0;
+    } else for (int i = 0; i < packet->vertex_count; ++i) {
+        packet->vertices[i*8] += x;
+        packet->vertices[i*8+2] += z;
+    }
+    draw->packet = packet;
+    draw->rgba = state->weapon_color[model];
+    draw->rgba_size = sizeof(state->weapon_color[model]);
+    draw->detail_rgba = state->weapon_detail[model];
+    draw->detail_size = sizeof(state->weapon_detail[model]);
+    draw->texture_id = state->weapon_texture_id[model];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 2u;
+    return 1;
+}
+
 static int prepare_flying_arrow(
     CSB_V22_GLViewportState *state, CSB_V22_ActorPacket *packet,
     int slayer, int direction, float x, float z, const uint8_t palette[16][3],
@@ -2118,6 +2167,16 @@ static int prepare_scene_actors(
             if (group->type == 5 && group->object_subtype == 7 &&
                 native_graphic == 538) {
                 if (!prepare_firestaff(state, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 5 && group->object_subtype == 31 &&
+                native_graphic == 547) {
+                if (!prepare_dart(state, -1, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -2827,6 +2886,18 @@ static int prepare_scene_actors(
                         int floor_graphic =
                             csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                                 weapon.thing_type, weapon.subtype_index);
+                        if (weapon.subtype_index == 31 && floor_graphic == 547 &&
+                            graphic >= 474 && graphic <= 476) {
+                            packet = &state->actor_packets[count];
+                            if (!prepare_dart(state,
+                                    (direction - runtime->party_dir + 4) & 3,
+                                    actor_x, actor_z, active_palette_rgb6,
+                                    packet, &draws[count])) return -1;
+                            draws[count].actor_key =
+                                (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                            ++count;
+                            continue;
+                        }
                         if ((floor_graphic == 543 && graphic >= 468 && graphic <= 470) ||
                             (floor_graphic == 542 && graphic >= 471 && graphic <= 473)) {
                             packet = &state->actor_packets[count];

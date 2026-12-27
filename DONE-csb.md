@@ -1,3 +1,21 @@
+## CSB Modern poison dart
+
+ReDMCSB DUNGEON.C G0238 identifies C10 subtype 31 as a poison dart.
+F31 G0209 selects graphic 547, a 27x5 floor aspect. DUNVIEW.C G0210
+provides the directional projectile aspects 474–476. The Modern path
+uses a proportionally scaled Slayer mesh with source-palette bands,
+and transforms its positions and normals for flight.
+
+The shared-item geometry and texture test passed. F31E and F31J
+original-media probes passed on hardware OpenGL and Mesa software
+rendering. The controlled viewport changed for the dart on the floor
+and across flight directions. The full floor sweep drew all 180
+source objects and restored the original viewport afterward.
+
+The mesh and material relief are artistic interpretations of the small
+source aspect. Natural combat animation and close-up visual fidelity
+remain to be reviewed.
+
 ## CSB F31E Tsugaru movement comparison
 
 A second private Tsugaru run captured 13 paused frames after forward

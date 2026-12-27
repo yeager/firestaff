@@ -585,6 +585,35 @@ int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+int csb_v22_dart_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* F31 G547 is 27x5, with a left-facing head and a short vane.
+     * Reuse the Slayer's closed shaft and facets at the source proportions. */
+    const float sx = 27.0f/47.0f, cross = 5.0f/7.0f;
+    if (!csb_v22_slayer_build(vertices, capacity, vertex_count)) return 0;
+    for (int i = 0; i < *vertex_count; ++i) {
+        float *v = vertices + i*8;
+        float nx = v[5]/sx, ny = v[6]/cross, nz = v[7]/cross;
+        float length = sqrtf(nx*nx + ny*ny + nz*nz);
+        v[0] *= sx; v[1] *= cross; v[2] *= cross;
+        v[5] = nx/length; v[6] = ny/length; v[7] = nz/length;
+    }
+    return 1;
+}
+
+int csb_v22_dart_textures(const uint8_t palette[16][3], uint8_t *color,
+                          uint8_t *detail, size_t capacity)
+{
+    static const int indices[4] = {1, 8, 4, 0};
+    if (!csb_v22_slayer_textures(palette, color, detail, capacity)) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[indices[x/32]][c]*255.0f/63.0f + 0.5f);
+    }
+    return 1;
+}
+
 int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
                                     int relative_direction, float x, float z)
 {

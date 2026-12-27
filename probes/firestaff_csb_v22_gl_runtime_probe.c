@@ -6697,9 +6697,9 @@ int main(int argc, char **argv)
                            subtype, turn);
                 }
                 {
-                    const int subtypes[] = {6, 8, 18, 23, 24};
-                    const int first_graphics[] = {477, 457, 460, 471, 468};
-                    for (int blade = 0; blade < 5; ++blade) {
+                    const int subtypes[] = {6, 8, 18, 23, 24, 31};
+                    const int first_graphics[] = {477, 457, 460, 471, 468, 474};
+                    for (int blade = 0; blade < 6; ++blade) {
                         size_t visible = 0, turned = 0;
                         expanded[old_size + 10] = (uint8_t)subtypes[blade];
                         if (!csb_v22_scene_weapon_projectile_image_pc34(
@@ -7297,6 +7297,13 @@ int main(int argc, char **argv)
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 545 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 Slayer viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 31) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 547 || changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_DART_CAPTURE"), second))
+                        goto cleanup;
+                    printf("CSB V2.2 F31 poison dart viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && (subtype == 4 || subtype == 29 ||
                     subtype == 34 || (subtype >= 37 && subtype <= 39))) {

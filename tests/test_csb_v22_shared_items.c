@@ -327,6 +327,17 @@ int main(void)
         }
     }
     assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
+    assert(!csb_v22_dart_build(front, 1, &n));
+    assert(csb_v22_dart_build(front, capacity, &n) && n == 144);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[0] >= -0.9f*23/82*(27.0f/47.0f)-0.00001f);
+        assert(v[0] <= 0.9f*22/82*(27.0f/47.0f)+0.00001f);
+    }
+    assert(!csb_v22_dart_textures(palette, color, detail, 1));
+    assert(csb_v22_dart_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] == 85);
     {
         for (int club = 0; club < 2; ++club) {
             int object = club ? 543 : 542, first = club ? 468 : 471;
