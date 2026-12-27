@@ -393,6 +393,57 @@ int main(void){
     for(int c=0;c<3;c++)
      if(abs((int)expected[at*4+c]-actual[at*4+c])>2)return 73;
    }
+   /* G654 reverses the lateral center of the asymmetric low vertices.
+    * On this empty receiver a mirrored south-facing pose must cast the
+    * same shadow as translating the plain pose by twice that offset. */
+   Dm1ModernPrimitive saved=*p;
+   p->sourceCreatureType=21;p->sourceCreatureFacing=2;
+   const DM1ModernCreatureMesh *oitu=dm1_creature_cached_mesh(21,0.0f,0.0f);
+   if(!oitu)return 74;
+   float lo=1e6f,hi=-1e6f,bottom=1e6f;
+   for(unsigned k=0;k<oitu->vertexCount;k++)bottom=fminf(bottom,oitu->vertices[k].y);
+   for(unsigned k=0;k<oitu->vertexCount;k++){
+    const DM1ModernCreatureVertex *v=oitu->vertices+k;
+    if(v->y>bottom+0.18f)continue;
+    lo=fminf(lo,v->x);hi=fmaxf(hi,v->x);
+   }
+   float shift=-(lo+hi)*dm1_creature_pose_horizontal_scale(oitu,p->width,p->height,21);
+   if(fabsf(shift)<0.001f)return 75;
+   const float rightX[4]={-1,0,1,0},rightZ[4]={0,-1,0,1};
+   float projection=-0.5f/(p->y+(bottom/1.8f-0.5f)*p->height);
+   for(int f=0;f<4;f++){
+    float a[4],b[4];
+    p->sourceCreatureFacing=f;p->sourceOituProfileMirror=0;
+    if(!dm1_contact_ground_footprint(p,&camera,a))return 82;
+    p->sourceOituProfileMirror=1;
+    if(!dm1_contact_ground_footprint(p,&camera,b) ||
+       fabsf(b[0]-a[0]-rightX[f]*shift*projection)>0.0001f ||
+       fabsf(b[1]-a[1]-rightZ[f]*shift*projection)>0.0001f ||
+       a[2]!=b[2] || a[3]!=b[3])return 83;
+   }
+   p->sourceCreatureFacing=2;p->sourceOituProfileMirror=0;
+   uint8_t *plain=malloc(N*4u);
+   if(!plain || !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,plain,W*4,1.0f,0.0f))return 76;
+   p->sourceOituProfileMirror=1;
+   memcpy(gpu.hdrRgb,gpuBase,N*3*sizeof(float));
+   if(!dm1_modern_contact_shadows(&scene,&camera,&gpu) ||
+      !dm1_modern_tonemap_rgba8(&gpu,expected,W*4,1.0f) ||
+      !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,actual,W*4,1.0f,0.0f))return 77;
+   int changed=0;
+   double error=0;
+   for(int at=0;at<N;at++){
+    if(!memcmp(actual+at*4,plain+at*4,3))continue;
+    if(gpu.materialId[at]!=scene.floorMaterialId || gpu.normalXyz[at*3+1]<0.9f)return 78;
+    for(int c=0;c<3;c++)error+=abs((int)expected[at*4+c]-actual[at*4+c]);
+    changed++;
+   }
+   if(changed<100 || error>changed*3.0)return 79;
+   printf("G654 mirrored contact pixels=%d CPU/GL MAE=%.3f\n",changed,error/(3*changed));
+   p->sourceOituProfileMirror=0;p->x+=shift;
+   if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,plain,W*4,1.0f,0.0f))return 80;
+   for(int i=0;i<N*4;i++)if(abs((int)plain[i]-actual[i])>1)return 81;
+   *p=saved;
+   free(plain);
    free(actual);free(expected);
   }
   scene.primitiveContactShadowStrength=0.0f;

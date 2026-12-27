@@ -141,6 +141,15 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
     *z=(*z+t*side)*c;
 }
 
+/* ReDMCSB DUNVIEW.C F0115:5321-5327,5529-5533 (I34E/I34M) flips
+ * the complete side image for direction delta 1. G654 and its scaled
+ * derivatives need the same lateral reflection on the mesh and floor. */
+static inline int dm1_creature_mirrors_oitu_profile(const Dm1ModernPrimitive *p)
+{
+    return p->sourceCreatureMesh && p->sourceCreatureType == 21 &&
+           p->sourceOituProfileMirror;
+}
+
 static inline void dm1_creature_transform(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *v,
     float horizontalScale, float position[3], float normal[3])
@@ -151,10 +160,7 @@ static inline void dm1_creature_transform(
     float forwardX = fx[facing], forwardZ = fz[facing];
     float rightX = forwardZ, rightZ = -forwardX;
     float lateral = p->sourceItemMesh && p->sourceItemMirror ? -1.0f : 1.0f;
-    /* ReDMCSB DUNVIEW.C F0115:5314-5379 mirrors G654 as a whole.
-     * Facing alone swaps which of the two splayed legs is nearest.
-     * Reflect the local lateral axis for positions and normals alike. */
-    if (p->sourceOituProfileMirror && p->sourceCreatureType == 21 && p->sourceCreatureMesh) {
+    if (dm1_creature_mirrors_oitu_profile(p)) {
         rightX = -rightX;
         rightZ = -rightZ;
     }

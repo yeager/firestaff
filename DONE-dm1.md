@@ -11444,6 +11444,13 @@ the solid-cell and pit controls. The controlled PC34 G613 doorway pose
 lost the concentrated shadow between the feet. Its G819 control stayed
 byte-identical. See [floor contacts](docs/dm1/MODERN_CONTACT_SHADOWS.md).
 
+## Modern Oitu profile contact
+
+The mirrored G654 profile now reflects its floor contact with the mesh.
+CPU and OpenGL checks covered four facings and ten controlled PC34 map 11
+views. Only the two west-facing views with a visible shifted contact
+changed. See [Oitu profiles](docs/dm1/MODERN_CONTACT_SHADOWS.md#oitu-profiles).
+
 ## Modern contact shadow solid-cell gate (2026-12-23)
 
 CPU and GPU floor-contact paths now suppress a primitive whose projected

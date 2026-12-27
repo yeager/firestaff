@@ -36,6 +36,28 @@ foot region, within x=373–522 and y=559–591 in the 1280×800 output.
 The distant G819 frame stayed byte-identical in both renderers.
 This tests a selected pose and does not establish live combat coverage.
 
+## Oitu profiles
+
+ReDMCSB `DUNVIEW.C` F0115, lines 5321–5327 and 5529–5533 in the I34E
+and I34M path, mirrors the side image at direction delta 1. The G654
+profile and its scaled derivatives share the mesh reflection flag.
+Reflecting the local X center of the low vertices before facing and
+camera projection keeps the single soft contact under the mirrored
+stance. Its radii are unchanged.
+
+The controlled 448×272 floor test checks all four facings and compares
+the reflected shadow with an independently translated plain caster.
+On RadeonSI, 12,750 floor pixels changed when the profile was mirrored.
+The mean absolute difference between CPU and GL on those pixels was
+0.037 per RGB channel on an 8-bit scale.
+
+In ten controlled PC34 map 11 views per renderer, only (25,13,W) and
+(26,13,W) changed, by at most eight levels per channel. In the isolated
+(24,13,W) view, the projected X center moved from 21.83560 to 21.95795.
+Both centers land in a solid cell, so that shadow remains suppressed.
+The east-facing control and the front and rear views also stayed
+byte-identical. These checks cover selected poses and floor receivers.
+
 ## Earlier single-item fixture
 
 The 448×272 hidden OpenGL fixture finds 3,554 affected floor pixels in each renderer with complete coverage overlap for one item. It also checks the CPU path for all three primitive kinds. A local software GL run measured the shared overlay itself at about 0.11 ms for one primitive; cost scales with primitive count. Full frame timing varies with driver warmup and readback.

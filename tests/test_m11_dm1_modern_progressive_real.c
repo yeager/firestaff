@@ -97,6 +97,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
+static int observedOituMirror;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
@@ -115,7 +116,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     int creatures=0,items=0;
     observedChestMeshes=0;
     observedArmourSubtype=-1;
+    observedOituMirror=-1;
     for(int i=0;i<scene->primitiveCount;i++){
+        if(scene->primitives[i].sourceCreatureMesh && scene->primitives[i].sourceCreatureType==21)
+            observedOituMirror=scene->primitives[i].sourceOituProfileMirror;
         creatures+=scene->primitives[i].sourceCreatureMesh!=0;
         items+=scene->primitives[i].sourceItemMesh!=0;
         if(scene->primitives[i].sourceItemMesh&&scene->primitives[i].sourceItemType==THING_TYPE_ARMOUR){
@@ -1658,7 +1662,7 @@ int main(void)
            !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(gpuTest && presentSuccess!=before+1)goto done;
+        if(gpuTest && (presentSuccess!=before+1 || observedOituMirror!=0))goto done;
 #endif
         for(int y=59;y<168;y++)for(int x=45;x<180;x++){
             const uint8_t *c=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
@@ -1714,7 +1718,7 @@ int main(void)
            !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,after,sizeof(after)) ||
            memcmp(owner,after,sizeof(after)))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(gpuTest && presentSuccess!=before+1)goto done;
+        if(gpuTest && (presentSuccess!=before+1 || observedOituMirror!=mirror))goto done;
 #endif
         for(int y=33;y<169;y++)for(int x=0;x<224;x++){
             unsigned at=(y-33)*224+x;
