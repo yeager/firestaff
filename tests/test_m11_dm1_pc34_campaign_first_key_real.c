@@ -6022,7 +6022,10 @@ int main(void)
         REQUIRE(dm1_pc34_floor_descend_real(&state,10)&&pose(&state,11,8,16,2)&&
             dm1iron_party_alive(&state)&&dm1cavern_owners(&state,0x2015)==1,
             "the original adjacent map10 stair reaches map11 without resource assistance");
-        puts("PASS normal-resource PC34 short native map9 through map11 entrance");
+        REQUIRE(dm1_pc34_floor_descend_real(&state,11)&&pose(&state,12,3,8,2)&&
+            dm1iron_party_alive(&state)&&dm1cavern_owners(&state,0x2015)==1,
+            "the original adjacent map11 stair reaches map12 without resource assistance");
+        puts("PASS normal-resource PC34 short native map9 through map12 entrance");
         M11_GameView_Shutdown(&state);return 0;
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
