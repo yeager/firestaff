@@ -14011,9 +14011,16 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
     test_put_le16(raw, 86, 0u);
     test_put_le16(raw, 88, 0xfffeu);
     test_put_le16(raw, 90,
-                  (uint16_t)((self_target ? 1u : 2u) | (1u << 5) | (1u << 10) |
+                  (uint16_t)((self_target == 1 ? 1u : 2u) | (1u << 5) | (1u << 10) |
                              (1u << 13) | 0x8000u));
     test_put_le16(raw, 92, 0u);
+    if (self_target == 2) {
+        dungeon.thing_data_bases[0] = 120;
+        dungeon.thing_type_counts[0] = 1;
+        raw[real_format_square_offset(2, 1)] = 0x94; /* closed C00 */
+        test_put_le16(raw, 72, 0u);
+        test_put_le16(raw, 120, 0xfffeu);
+    }
     test_put_le16(raw, 100, 0xfffeu);
     test_put_le16(raw, 102, 0u);
     raw[104] = 9u;
@@ -14062,7 +14069,19 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 group chained teleporter fixture dispatches the approach event");
-    if (self_target) {
+    if (self_target == 2) {
+        CHECK(test_get_le16(raw, 72) == 0u &&
+              test_get_le16(raw, 120) == (uint16_t)(4u << 10) &&
+              test_get_le16(raw, 100) == 0xfffeu,
+              "F0267 links the teleported group behind the closed C00");
+        event_index = find_queued_group_boundary(&profile);
+        CHECK(event_index >= 0 &&
+              profile.timeline_queue.events[event_index].b_mapX == 2 &&
+              profile.timeline_queue.events[event_index].b_mapY == 1,
+              "C37 requeues on the closed door destination");
+        return;
+    }
+    if (self_target == 1) {
         flags = test_get_le16(raw, 114);
         CHECK(test_get_le16(raw, 68) == (uint16_t)(1u << 10) &&
               test_get_le16(raw, 70) == (uint16_t)((1u << 10) | 1u) &&
@@ -23571,6 +23590,7 @@ int main(int argc, char **argv)
     test_c38_hidden_party_returns_to_group_approach();
     test_c37_group_approach_teleporter_rotation(0);
     test_c37_group_approach_teleporter_rotation(1);
+    test_c37_group_approach_teleporter_rotation(2);
     test_c37_group_stair_transition();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();

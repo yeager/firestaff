@@ -12606,3 +12606,14 @@ Unit tests cover the retained cases and invalid input. Each original
 F31E/J test checks 336 poses and independently verifies four corner rays
 for each of 17,629 wall proofs. This does not establish full visibility
 or integrate culling into the renderer.
+
+## CSB teleport destinations behind closed doors
+
+MOVESENS.C F0267:825–840 checks party and group occupancy after
+teleportation. The bounded runtime now admits an isolated C00 closed
+door at the destination, while retaining mixed-list and occupancy guards.
+
+A controlled two-teleporter tick test checks the group link and requeued
+C37 at the door. The previous code failed both assertions. F31E/J
+closed-square regression tests pass. A natural closed-door teleport
+capture remains open.

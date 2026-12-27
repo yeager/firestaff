@@ -8587,7 +8587,22 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         if (!self_target && csb_v1_runtime_group_destination_is_blocked(
                 dungeon, teleporter.target_map_index,
                 teleporter.target_map_x, teleporter.target_map_y)) {
-            break;
+            /* F0267:830-840 checks party/group occupancy after a teleport,
+             * without F0202's door collision test. Admit a closed door
+             * with an isolated C00; mixed lists retain the fallback. */
+            int square = csb_v1_dungeon_get_raw_square(dungeon,
+                teleporter.target_map_index, teleporter.target_map_x,
+                teleporter.target_map_y);
+            int first = csb_v1_dungeon_get_first_thing(dungeon,
+                teleporter.target_map_index, teleporter.target_map_x,
+                teleporter.target_map_y);
+            int type, size;
+            const uint8_t *door = first < 0 ? NULL :
+                csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)first,
+                                                &type, NULL, &size);
+            if (square < 0 || ((square >> 5) & 7) != 4 ||
+                !door || type != THING_TYPE_DOOR || size < 4 ||
+                csb_v1_runtime_read_u16(door) != THING_ENDOFLIST) break;
         }
         if (!self_target && csb_v1_runtime_group_destination_has_party_or_group(
                 profile,
