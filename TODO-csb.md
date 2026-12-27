@@ -4674,3 +4674,7 @@ matches the Tsugaru indexed viewport.
 
 Verify natural timing and lethal outcomes for four kinetic projectiles.
 More than two per square and other categories remain guarded.
+
+## CSB G516 Dagger review
+
+Review the dagger in natural floor and flight poses against Tsugaru.

@@ -222,15 +222,22 @@ int main(void)
 
     assert(front[6] < 0); /* The first blade facet faces down. */
     assert(!csb_v22_dagger_build(front, 1, &n));
-    assert(csb_v22_dagger_build(front, capacity, &n) && n == 684);
+    assert(csb_v22_dagger_build(front, capacity, &n) && n == 4908);
+    assert(!csb_v22_dagger_build(front, (size_t)n*8u-1, &n));
+    unsigned dagger_bands = 0;
     float dagger_left = 0, dagger_right = 0, dagger_min_z = 0, dagger_max_z = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[1] < 0.024f && v[3] > 0 && v[3] < 1);
+        dagger_bands |= 1u << (unsigned)(4*v[3]);
+        if (v[0] > 0.135f) assert(v[2] < -0.04f);
+        if (v[0] < -0.135f) assert(v[2] > 0.01f);
         dagger_left = fminf(dagger_left, v[0]); dagger_right = fmaxf(dagger_right, v[0]);
         dagger_min_z = fminf(dagger_min_z, v[2]); dagger_max_z = fmaxf(dagger_max_z, v[2]);
     }
+    assert(dagger_bands == 15);
     assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
     assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
     assert(!csb_v22_axe_build(front, 1, &n));
@@ -595,12 +602,30 @@ int main(void)
                 memcpy(mirror, front, (size_t)n*8u*sizeof(float));
                 assert(csb_v22_blade_flight_transform(
                     mirror, n, graphics[model], dir, 0.3f, -0.7f));
+                float tip = 0, guard = 0;
                 for (int i = 0; i < n; ++i) {
                     int source = i - i%3 + (i%3 ? 3-i%3 : 0);
                     const float *a = front+source*8, *b = mirror+i*8;
                     float forward = (b[0]-0.3f)*dx[dir]+(b[2]+0.7f)*dz[dir];
-                    assert(fabsf(forward-a[0]) < 0.00001f);
+                    if (graphics[model] == 516) {
+                        if (!(i%3)) {
+                            /* After undoing the floor fit, the normal still
+                             * follows the reflected triangle winding. */
+                            float ux = b[8]-b[0], uy = b[9]-b[1], uz = b[10]-b[2];
+                            float vx = b[16]-b[0], vy = b[17]-b[1], vz = b[18]-b[2];
+                            float nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+                            float length = sqrtf(nx*nx+ny*ny+nz*nz);
+                            assert(nx*b[5]+ny*b[6]+nz*b[7] > 0.999f*length);
+                        }
+                        tip = fmaxf(tip, forward);
+                        guard = fmaxf(guard, fabsf(b[1]-0.5f));
+                        if (forward > 0.169f) assert(fabsf(b[1]-0.5f) < 0.001f);
+                    } else assert(fabsf(forward-a[0]) < 0.00001f);
                     assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+                }
+                if (graphics[model] == 516) {
+                    assert(fabsf(tip-15.5f*0.9f/82) < 0.00001f);
+                    assert(fabsf(guard-5.15f*0.9f/82) < 0.00001f);
                 }
             }
         }

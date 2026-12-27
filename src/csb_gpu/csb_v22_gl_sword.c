@@ -114,24 +114,33 @@ int csb_v22_sword_build(float *vertices, size_t capacity, int *vertex_count)
     return n == COUNT;
 }
 
+/* ReDMCSB DUNGEON.C G0237:112 gives weapon 8 aspect 17. DUNVIEW.C
+ * G0209:1441 and F0115:4927-4933 add 18 to DEFS.H M612:2391 for G516.
+ * G0238:271 gives G0210:1513 (M613 + 3), the G457–459 flight views.
+ * Fit the G459 broadside to the diagonal G516 floor silhouette using
+ * the point, grip and guard tips as landmarks in native pixels. */
+#include "csb_v22_dagger_mesh.inc"
+static const float dagger_xx = 0.8f, dagger_xz = 0.7f, dagger_x0 = 0.08f;
+static const float dagger_zx = -0.21f, dagger_zz = 0.565f, dagger_z0 = -0.68f;
+
+static SwordPoint dagger_floor_point(SwordPoint p)
+{
+    return (SwordPoint){dagger_xx*p.x + dagger_xz*p.z + dagger_x0, p.y,
+                        dagger_zx*p.x + dagger_zz*p.z + dagger_z0};
+}
+
 int csb_v22_dagger_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 bitmap 516 is a 26 by 9 diagonal dagger. Reuse the sword's
-     * construction at the native length and rotate it on the floor.
-     * Transform normals by the inverse transpose of the scale. */
-    const float sx = 0.35f, sy = 0.65f, sz = 0.55f;
-    const float cosine = 0.9396926f, sine = -0.3420201f;
-    if (!csb_v22_sword_build(vertices, capacity, vertex_count)) return 0;
-    for (int i = 0; i < *vertex_count; ++i) {
-        float *v = vertices + i*8;
-        float x = v[0]*sx, z = v[2]*sz;
-        float nx = v[5]/sx, ny = v[6]/sy, nz = v[7]/sz;
-        float length = sqrtf(nx*nx+ny*ny+nz*nz);
-        v[0] = cosine*x-sine*z; v[1] *= sy; v[2] = sine*x+cosine*z;
-        v[5] = (cosine*nx-sine*nz)/length;
-        v[6] = ny/length;
-        v[7] = (sine*nx+cosine*nz)/length;
+    size_t faces = sizeof(dagger_faces)/sizeof(dagger_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            dagger_floor_point(dagger_points[dagger_faces[i].a]),
+            dagger_floor_point(dagger_points[dagger_faces[i].b]),
+            dagger_floor_point(dagger_points[dagger_faces[i].c]),
+            dagger_faces[i].material);
     }
+    *vertex_count = (int)(faces*3u);
     return 1;
 }
 
@@ -720,10 +729,24 @@ int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
         !isfinite(x) || !isfinite(z)) return 0;
     for (int i = 0; i < vertex_count; ++i) {
         float *v = vertices + i*8;
-        float px = v[0], pz = v[1] - (graphic == 516 ? 0.009f : 0.0132f);
+        float px = v[0], py = v[2], pz = v[1] - 0.0132f;
         float nx = v[5], ny = v[6], nz = v[7];
+        if (graphic == 516) {
+            /* Undo the G516 floor fit before applying the C14 direction.
+             * Positions use its inverse and normals its transpose. */
+            const float unit = 0.9f/82.0f;
+            float det = dagger_xx*dagger_zz - dagger_xz*dagger_zx;
+            float u = px - dagger_x0*unit, w = py - dagger_z0*unit;
+            px = (dagger_zz*u - dagger_xz*w)/det;
+            py = (dagger_xx*w - dagger_zx*u)/det;
+            pz = v[1] - 1.12f*unit;
+            nx = dagger_xx*v[5] + dagger_zx*v[7];
+            nz = dagger_xz*v[5] + dagger_zz*v[7];
+            float length = sqrtf(nx*nx+ny*ny+nz*nz);
+            nx /= length; ny /= length; nz /= length;
+        }
         v[0] = x + dx[direction]*px + dz[direction]*pz;
-        v[1] = 0.5f - v[2];
+        v[1] = 0.5f - py;
         v[2] = z + dz[direction]*px - dx[direction]*pz;
         v[5] = dx[direction]*nx + dz[direction]*ny;
         v[6] = -nz;

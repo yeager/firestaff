@@ -308,7 +308,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t weapon_texture_id[13];
     uint8_t weapon_color[13][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t weapon_detail[13][CSB_V22_CHEST_TEXTURE_BYTES];
-    int sword_vertex_count, axe_vertex_count, sword_texture_valid;
+    int sword_vertex_count, dagger_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t sword_detail[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -1626,7 +1626,7 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     float **model = graphic == 512 ? &state->axe_template :
                     graphic == 516 ? &state->dagger_template : &state->sword_template;
     int *count = graphic == 512 ? &state->axe_vertex_count :
-                 &state->sword_vertex_count;
+                 graphic == 516 ? &state->dagger_vertex_count : &state->sword_vertex_count;
     if ((graphic != 511 && graphic != 512 && graphic != 516) ||
         direction < 0 || direction > 3) return 0;
     if (!*model) {
@@ -2514,8 +2514,8 @@ static int prepare_scene_actors(
                 float **model = native_graphic == 512 ? &state->axe_template :
                     native_graphic == 516
                     ? &state->dagger_template : &state->sword_template;
-                int *vertex_count = native_graphic == 512
-                    ? &state->axe_vertex_count : &state->sword_vertex_count;
+                int *vertex_count = native_graphic == 512 ? &state->axe_vertex_count :
+                    native_graphic == 516 ? &state->dagger_vertex_count : &state->sword_vertex_count;
                 if (!*model) {
                     *model = malloc(capacity * sizeof(float));
                     if (!*model || !(native_graphic == 512

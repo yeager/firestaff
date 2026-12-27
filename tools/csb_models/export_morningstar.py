@@ -12,7 +12,8 @@ def main():
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
-                                 "stick", "throwing_star", "dart", "flamitt", "crossbow", "bow"))
+                                 "stick", "throwing_star", "dart", "flamitt", "crossbow",
+                                 "bow", "dagger"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -37,6 +38,8 @@ def main():
         materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}
     elif model == "bow":
         materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
+    elif model == "dagger":
+        materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -74,6 +77,10 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "dagger" and material == 0:
+                        # G459 has a continuous darker longitudinal ridge.
+                        if abs(p[2]+q[2]+r[2]) < 1.15:
+                            band = 1
                     elif model == "bow" and material == 0:
                         # G513 has a dark grip core and pale limb edges.
                         x = (p[0]+q[0]+r[0])/3

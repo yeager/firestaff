@@ -14699,3 +14699,10 @@ suite passed 4,657 checks. All 34 integer-dispatched original-media
 probes passed for CDATA/CJDATA, covering modes 0–16 and four C30 requests.
 Natural timing, lethal outcomes, other categories and larger per-square
 chains remain unverified.
+
+## CSB G516 Dagger
+
+GPT-6.3 Astra authored a distinct Bob dagger and aligned flight to the
+horizontal source aspect. Sword and dagger now retain separate vertex
+counts. Geometry and reproducible export checks passed, as did F31E/J
+Modern GL on default and software GL. Natural combat review remains open.
