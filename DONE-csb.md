@@ -13280,3 +13280,9 @@ these decals.
 The wide renderer can submit floor decals to its borrowed display texture
 without readback. Synthetic and F31E/J GPU tests matched CPU output byte for
 byte and checked invalid weights and output policy restoration.
+
+## CSB ceiling tint filter verification
+
+Original F31E/J GPU tests now compare every filtered ceiling sample against
+the nine-tap source raster calculation at native, scaled and wide extents.
+The filter uses integral two-texel offsets. The full Modern smoke passed.

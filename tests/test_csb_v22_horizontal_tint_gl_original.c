@@ -15,11 +15,12 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform sampler2D atlas;uniform vec2 extent;"
-    "uniform int flipped;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
+    "uniform int flipped,filtered;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
     "void main(){int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
     "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
-    "color=vec4(texture(atlas,p).rrr,1);}";
+    "float v=(c!=0&&filtered!=0?horizontal_ceiling_tint(atlas,p,ceiling_rect):"
+    "texture(atlas,p)).r;color=vec4(vec3(v),1);}";
 static const char vertex[] =
     "#version 330 core\n"
     "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
@@ -101,9 +102,11 @@ int main(int argc,char **argv)
         for (int dir=0;dir<4;++dir)
             if (csb_v22_source_horizontal_flip(x,y,dir) != ((x+y+dir)&1))
                 goto done;
+    for (int filtered=0;filtered<2;++filtered)
     for (int flipped=0;flipped<2;++flipped)
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i) {
         glUniform1i(glGetUniformLocation(program,"flipped"),flipped);
+        glUniform1i(glGetUniformLocation(program,"filtered"),filtered);
         int w=sizes[i][0],h=sizes[i][1];
         glBindTexture(GL_TEXTURE_2D,target);
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
@@ -124,6 +127,19 @@ int main(int argc,char **argv)
             int sy=(int)floorf(v*(c?38:96)+.5f);
             int ax=c?CSB_V22_F31_CEILING_X:CSB_V22_F31_FLOOR_X;
             int want=atlas[(CSB_V22_F31_HORIZONTAL_Y+sy)*CSB_V22_F31_ATLAS_WIDTH+ax+sx];
+            if (filtered && c) {
+                int sum=0;
+                for (int dy=-1;dy<=1;++dy) for (int dx=-1;dx<=1;++dx) {
+                    int tx=sx+dx*2, ty=sy+dy*2;
+                    if (tx<0) tx=0;
+                    if (tx>223) tx=223;
+                    if (ty<0) ty=0;
+                    if (ty>38) ty=38;
+                    sum+=atlas[(CSB_V22_F31_HORIZONTAL_Y+ty)*CSB_V22_F31_ATLAS_WIDTH+ax+tx] *
+                         (dx==0?2:1)*(dy==0?2:1);
+                }
+                want=(sum+8)/16;
+            }
             int got=result_pixels[((size_t)y*w+x)*4];
             if (abs(want-got)>1) {
                 fprintf(stderr,"projection %dx%d at %d,%d: %d != %d\n",w,h,x,y,got,want);
@@ -131,7 +147,7 @@ int main(int argc,char **argv)
             }
         }
     }
-    puts("F31 horizontal tint: original raster sampling, both source orientations and wide reflection passed");
+    puts("F31 horizontal tint: original raster sampling, filtered ceiling, both orientations and wide reflection passed");
     result=0;
 done:
     if (context) {
