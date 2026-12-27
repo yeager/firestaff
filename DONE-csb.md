@@ -1,3 +1,16 @@
+## CSB Modern visual review at Tsugaru checkpoints
+
+The original F31E captures at (16,3) east and (15,6) north were
+reviewed beside the central crop of the 32:9 Modern world. Wall
+placement at (16,3) broadly follows the source. At (15,6), the wide
+scene shows shaded geometry in part of the left passage where the
+source capture is mostly black. The narrow Modern path still draws
+the occupied imaginary wall in this case.
+
+The local comparison is a visual diagnostic. Modern uses different
+lighting and materials, and the camera placement probe does not run
+gameplay. No source-image pixel parity is claimed for Modern.
+
 ## CSB Modern stairs and open doors in wide views
 
 F0172 bypasses the floor ornament scan for stairs and doors. Stairs
