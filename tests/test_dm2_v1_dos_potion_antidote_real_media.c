@@ -252,6 +252,13 @@ static int check_case(const char *archive, int mode)
             }
             if (!dm2_v1_runtime_get_source_hero_state(1, &second_before) ||
                 !dm2_v1_runtime_get_hero_ench_countdown(&countdown_before)) goto done;
+            /* Strengthen the defeated hero's in-memory inventory to check
+             * that revival clears the source and presentation owners. */
+            if (dm2_v1_runtime_set_champion_inventory_object(
+                    1, 29, (uint32_t)flask) != 0 ||
+                !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                ((const DM2_ChampionRecord *)snapshot.champion_data[1])
+                    ->inventory[29] != (uint32_t)flask) goto done;
             dm2_v1_runtime_tick();
             if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_after) ||
                 countdown_after != (uint8_t)(countdown_before - 1u) ||
@@ -267,6 +274,10 @@ static int check_case(const char *archive, int mode)
                 expected_position < 0 ||
                 second_hero.party_position != expected_position ||
                 second_hero.absolute_direction != party_dir ||
+                dm2_v1_runtime_get_champion_inventory_object(1, 29) != 0u ||
+                !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
+                ((const DM2_ChampionRecord *)snapshot.champion_data[1])
+                    ->inventory[29] != 0u ||
                 second_hero.max_hp !=
                     (second_before.max_hp - second_before.max_hp / 64 - 1 < 25
                          ? 25 : second_before.max_hp - second_before.max_hp / 64 - 1) ||

@@ -14310,13 +14310,18 @@ resurrection_phase1_rollback:
     new_max = (int16_t)(hero->maxHP - hero->maxHP / 64 - 1);
     if (new_max < 25) new_max = 25;
     hero->weight = 0;
-    for (int i = 0; i < DM2_NUM_ITEMS; ++i)
+    for (int i = 0; i < DM2_NUM_ITEMS; ++i) {
         hero->item[i] = -1;
+        rt->champion_inventory_objects[hero_index][i] = 0u;
+    }
     hero->maxHP = new_max;
     hero->curHP = (int16_t)(new_max / 2);
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x4000u);
     hero->ench_aura = 0;
     hero->ench_power = 0;
+    if (rt->session_snapshot_valid)
+        dm2_runtime_copy_source_hero_to_snapshot(
+            &rt->session_snapshot, hero_index, hero);
 
     return 1;
 }

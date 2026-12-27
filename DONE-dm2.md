@@ -4883,3 +4883,8 @@ The DOS save fixture seeds a defeated hero on an occupied position with a
 different facing and checks the resulting position, facing and HP. The
 previous implementation fails the focused test. This covers phase-zero
 revival in a strengthened fixture. Natural altar interaction remains open.
+
+Revival now also clears the inventory projection and updates the session
+snapshot from the live hero. The DOS fixture seeds an in-memory possession
+on the defeated hero and checks both live and snapshot slots after revival.
+The previous handler leaves the snapshot stale and fails this check.
