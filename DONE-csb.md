@@ -12869,3 +12869,15 @@ F31E/J tests compare the assembled packet with the individual builders
 at 16:9 and 32:9 in four directions. They verify unchanged runtime
 state, controlled live-group resolution and rejection of invalid
 aspects. The workspace is not connected to the active presenter.
+
+## CSB Modern wide floor-object placement
+
+The standalone floor-object adapter selects the source native graphic
+for model dispatch and preserves central position, mirror and pile shifts.
+Extra cells use quarter-square positions and the nearest source depth's
+pile cycle. The D3 cycle is reused at D4 as a Modern interpretation.
+
+The local test covers object types, subtypes, directions and cells.
+F31E/J decode six source graphics and test controlled object candidates
+at original group locations. The initial dungeons contain no C05–C10
+floor records. Model drawing and natural encounters remain unverified.
