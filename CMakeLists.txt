@@ -9780,6 +9780,23 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_horizontal_tint_gl_original
+                tests/test_csb_v22_horizontal_tint_gl_original.c
+                src/csb/csb_v1_fmtowns_graphics_dat.c)
+            target_include_directories(test_csb_v22_horizontal_tint_gl_original PRIVATE include)
+            target_link_libraries(test_csb_v22_horizontal_tint_gl_original PRIVATE SDL3::SDL3 OpenGL::GL m)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_tint_data_dir CDATA)
+                else()
+                    set(_tint_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_horizontal_tint_gl_original_${_edition}
+                    COMMAND test_csb_v22_horizontal_tint_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_tint_data_dir}/GRAPHICS.DAT")
+                set_tests_properties(csb_v22_horizontal_tint_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77)
+            endforeach()
             add_executable(test_csb_v22_dof_gl tests/test_csb_v22_dof_gl.c)
             target_link_libraries(test_csb_v22_dof_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_dof_gl COMMAND test_csb_v22_dof_gl)

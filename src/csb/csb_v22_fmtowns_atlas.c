@@ -127,9 +127,9 @@ int csb_v22_fmtowns_build_albedo_atlas(
     CSB_V22_AtlasRect output_rects[CSB_V22_F31_SURFACE_COUNT])
 {
     static const int x[CSB_V22_F31_SURFACE_COUNT] =
-        {1, 227, 1, 163, 261, 261, 410, 410, 1, 99, 197, 1, 99, 197};
+        {CSB_V22_F31_FLOOR_X, CSB_V22_F31_CEILING_X, 1, 163, 261, 261, 410, 410, 1, 99, 197, 1, 99, 197};
     static const int y[CSB_V22_F31_SURFACE_COUNT] =
-        {1, 1, 100, 100, 100, 127, 100, 134, 257, 257, 257, 346, 346, 346};
+        {CSB_V22_F31_HORIZONTAL_Y, CSB_V22_F31_HORIZONTAL_Y, 100, 100, 100, 127, 100, 134, 257, 257, 257, 346, 346, 346};
     uint8_t field_indexed[32u * 32u];
     uint8_t door_indexed[4][96u * 88u];
     uint8_t destroyed_mask[96u * 88u];
@@ -186,6 +186,10 @@ int csb_v22_fmtowns_build_albedo_atlas(
         if (!csb_v22_fmtowns_material_from_graphics(
                 graphics, graphics_size, (CSB_V22_F31Surface)surface,
                 palette_rgb6, pixels, 224u * 136u, &width, &height) ||
+            (surface == CSB_V22_F31_FLOOR_SET0 &&
+             (width != CSB_V22_F31_HORIZONTAL_WIDTH || height != CSB_V22_F31_FLOOR_HEIGHT)) ||
+            (surface == CSB_V22_F31_CEILING_SET0 &&
+             (width != CSB_V22_F31_HORIZONTAL_WIDTH || height != CSB_V22_F31_CEILING_HEIGHT)) ||
             x[surface] + width >= CSB_V22_F31_ATLAS_WIDTH ||
             y[surface] + height >= CSB_V22_F31_ATLAS_HEIGHT) {
             free(next); free(pixels);

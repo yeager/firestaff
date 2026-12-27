@@ -173,7 +173,7 @@ static const char scene_fragment_source[] =
     "uniform float volumetric_scattering;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
-    "uniform vec2 scene_extent;\n"
+    "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
@@ -276,10 +276,20 @@ static const char scene_fragment_source[] =
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);"
     "return (albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl;}\n"
 #include "csb_v22_normal_filter_glsl.inc"
+#include "csb_v22_horizontal_tint_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
     "vec4 source=texture(albedo_atlas,uv);\n"
+    /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
+     * and project only the source tint on horizontal dungeon surfaces.
+     * Reflections retain their ordinary UVs in the mirrored pass. */
+    "if(source_mask!=0&&planar_pass==0&&abs(world_normal.y)>0.95){"
+    "vec4 r=world_normal.y>0.0?floor_source_rect:ceiling_source_rect;"
+    "if(all(greaterThanEqual(uv,r.xy-0.000001))&&"
+    "all(lessThanEqual(uv,r.zw+0.000001)))"
+    "source=texture(albedo_atlas,horizontal_tint_uv(gl_FragCoord.xy,"
+    "scene_extent,r,world_normal.y>0.0?0:1));}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
     "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
@@ -2176,6 +2186,21 @@ static int draw_internal(
                 state->planar_ripple_phase);
     glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
+    /* Atlas layout is shared with the F31 decoder. Texel-center bounds
+     * prevent filtering into the adjacent atlas entries. */
+    const float atlas_w = CSB_V22_F31_ATLAS_WIDTH;
+    const float atlas_h = CSB_V22_F31_ATLAS_HEIGHT;
+    glUniform4f(glGetUniformLocation(state->scene_program, "floor_source_rect"),
+        (CSB_V22_F31_FLOOR_X + 0.5f)/atlas_w,
+        (CSB_V22_F31_HORIZONTAL_Y + 0.5f)/atlas_h,
+        (CSB_V22_F31_FLOOR_X + CSB_V22_F31_HORIZONTAL_WIDTH - 0.5f)/atlas_w,
+        (CSB_V22_F31_HORIZONTAL_Y + CSB_V22_F31_FLOOR_HEIGHT - 0.5f)/atlas_h);
+    glUniform4f(glGetUniformLocation(state->scene_program, "ceiling_source_rect"),
+        (CSB_V22_F31_CEILING_X + 0.5f)/atlas_w,
+        (CSB_V22_F31_HORIZONTAL_Y + 0.5f)/atlas_h,
+        (CSB_V22_F31_CEILING_X + CSB_V22_F31_HORIZONTAL_WIDTH - 0.5f)/atlas_w,
+        (CSB_V22_F31_HORIZONTAL_Y + CSB_V22_F31_CEILING_HEIGHT - 0.5f)/atlas_h);
+
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->albedo);

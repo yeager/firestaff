@@ -12942,3 +12942,17 @@ The focused runtime suite passed 4,161 checks. Controlled impacts using
 original CDATA and CJDATA dungeon records passed in both editions.
 The tests do not establish a natural encounter or the separate explosion
 door-damage path, which remains open.
+
+## CSB Modern floor and ceiling source tint
+
+F31 F0098/F0674 copy the 224×97 floor and 224×39 ceiling perspective
+rasters into the viewport once. Modern now projects their tint in viewport
+space while retaining world-space PBR coordinates for surface detail.
+The reflected pass keeps its existing mapping. Wide views mirror the source
+horizontally beyond the central view and clamp vertically at the horizon.
+
+The original-media GPU sampling tests passed for CDATA and CJDATA at
+224×136, 448×272 and 768×216. The production Modern GL smoke tests passed
+for both editions. These tests establish raster sampling and shader execution.
+A matched natural-scene visual comparison and wide-view artistic review remain
+open.
