@@ -11396,3 +11396,17 @@ passed for all 180 objects, with 287 English and 286 Japanese pixels
 changed for the compass. Injected construction failure was rejected
 cleanly under AddressSanitizer. Dial markings and depth are interpretations.
 Natural encounters and projectile appearance remain open for visual review.
+
+## CSB Modern Firestaff
+
+ReDMCSB C07 THE FIRESTAFF selects F31 G538, a 71 by 9 pixel object
+aspect. A Bob-authored shaft, metal setting and mineral core replace the
+bitmap in Modern floor and projectile views. The source silhouette guides
+the proportions and the palette controls the material colors.
+
+Geometry and repeatable export tests passed. Original English and Japanese
+media confirmed the aspect dimensions. Hardware and Mesa controlled sweeps
+passed for all 180 objects, with 1,353 and 1,341 changed pixels respectively
+for the Firestaff. Injected construction failure was rejected cleanly under
+AddressSanitizer. The setting and core are interpretations. Natural encounters
+and projectile appearance still need visual review.

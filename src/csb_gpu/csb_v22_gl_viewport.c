@@ -32,6 +32,7 @@
 #include "csb_v22_golden_halter.h"
 #include "csb_v22_boulder.h"
 #include "csb_v22_compass.h"
+#include "csb_v22_firestaff.h"
 #include "csb_v22_leather_sandals.h"
 #include "csb_v22_upright_boots.h"
 #include "csb_v22_plate_cuirass.h"
@@ -162,6 +163,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t leather_sandals_texture_id;
     uint8_t leather_sandals_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t leather_sandals_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *firestaff_template;
+    int firestaff_vertex_count, firestaff_texture_valid;
+    uint64_t firestaff_texture_id;
+    uint8_t firestaff_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t firestaff_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *compass_template;
     int compass_vertex_count, compass_texture_valid;
     uint64_t compass_texture_id;
@@ -320,6 +326,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->white_boots_template);
     free(state->upright_boots_template);
     free(state->leather_sandals_template);
+    free(state->firestaff_template);
     free(state->compass_template);
     free(state->boulder_template);
     free(state->golden_halter_template);
@@ -632,6 +639,43 @@ static int prepare_leather_sandals(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 4u;
+    return 1;
+}
+
+static int prepare_firestaff(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->firestaff_template) {
+        state->firestaff_template = malloc(capacity * sizeof(float));
+        if (!state->firestaff_template ||
+            !csb_v22_firestaff_build(state->firestaff_template, capacity,
+                &state->firestaff_vertex_count)) {
+            free(state->firestaff_template);
+            state->firestaff_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->firestaff_texture_valid) {
+        if (!csb_v22_firestaff_textures(palette, state->firestaff_color,
+                state->firestaff_detail, sizeof(state->firestaff_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->firestaff_texture_id = state->next_texture_id;
+        state->firestaff_texture_valid = 1;
+    }
+    place_small_object(packet, state->firestaff_template,
+        state->firestaff_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x46495245) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->firestaff_color;
+    draw->detail_rgba = state->firestaff_detail;
+    draw->rgba_size = sizeof(state->firestaff_color);
+    draw->detail_size = sizeof(state->firestaff_detail);
+    draw->texture_id = state->firestaff_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 2u;
     return 1;
 }
 
@@ -1758,6 +1802,7 @@ static int prepare_scene_actors(
         state->wooden_shield_texture_valid = 0;
         memset(state->upright_boots_texture_valid, 0, sizeof(state->upright_boots_texture_valid));
         state->leather_sandals_texture_valid = 0;
+        state->firestaff_texture_valid = 0;
         state->compass_texture_valid = 0;
         state->boulder_texture_valid = 0;
         state->golden_halter_texture_valid = 0;
@@ -1956,6 +2001,17 @@ static int prepare_scene_actors(
             }
             if (group->type == 6 && (native_graphic == 509 || native_graphic == 553)) {
                 if (!prepare_wooden_shield(state, native_graphic == 553, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            /* ReDMCSB C07 THE FIRESTAFF uses the F31 G538 object aspect. */
+            if (group->type == 5 && group->object_subtype == 7 &&
+                native_graphic == 538) {
+                if (!prepare_firestaff(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -2550,6 +2606,16 @@ static int prepare_scene_actors(
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))
                         return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 5 && object.subtype_index == 7 &&
+                    native_graphic == 538) {
+                    if (!prepare_firestaff(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

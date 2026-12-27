@@ -6678,6 +6678,16 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 5 && subtype == 7) {
+                    size_t firestaff_changed = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        firestaff_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 538 || firestaff_changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_FIRESTAFF_CAPTURE"), second))
+                        goto cleanup;
+                    printf("CSB V2.2 F31 Firestaff viewport: changed=%zu\n", firestaff_changed);
+                }
                 if (type == 10 && subtype == 0) {
                     size_t compass_changed = 0;
                     for (i = 0; i < pixels; i += 4u)
