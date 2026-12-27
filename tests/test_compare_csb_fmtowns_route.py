@@ -45,6 +45,34 @@ class RouteComparisonTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "pose mismatch"):
                     route.compare_route(path)
 
+    def test_probe_renders_only_after_pose_validation(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            (root / "exe").write_bytes(b"synthetic")
+            (root / "memory").write_bytes(struct.pack("<HHH", 2, 9, 0))
+            Image.new("RGB", (448, 374), (3, 3, 3)).save(root / "capture.png")
+            manifest = dict(edition="f31j", executable="exe", memory_offset=0,
+                            frames=[dict(pose=[9, 0, 2], memory="memory", capture="capture.png")])
+            path = root / "route.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            def render(command, **kwargs):
+                self.assertEqual(command[1], "ja")
+                self.assertEqual(command[-3:], ["9", "0", "2"])
+                Path(command[4]).write_bytes(bytes([3]) * (224 * 136))
+            options = dict(probe=root / "probe", data_dir=root, save=root / "save", work_dir=root)
+            with patch.object(route, "dungeon_palette", return_value=[(i, i, i) for i in range(16)]), \
+                 patch.object(route.subprocess, "run", side_effect=render) as run:
+                self.assertEqual(route.compare_route(path, **options), [((9, 0, 2), 0, 0)])
+                self.assertEqual(run.call_count, 1)
+                manifest["frames"][0]["pose"] = [9, 1, 2]
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "pose mismatch"):
+                    route.compare_route(path, **options)
+                self.assertEqual(run.call_count, 1)
+            with self.assertRaisesRegex(ValueError, "supplied together"):
+                route.compare_route(path, probe=root / "probe")
+            self.assertFalse(any(root.glob("tmp*")))
+
     def test_invalid_memory_is_rejected(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             path = Path(directory) / "memory"

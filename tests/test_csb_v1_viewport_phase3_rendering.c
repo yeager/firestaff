@@ -11809,6 +11809,41 @@ static void test_f31_extra_wall_order(void)
     for (int i = 0; i < order.count; ++i)
         if (order.order[i] == DM1_VIEW_SQUARE_D3R2) ++occurrences;
     check_int("F31 outer wall dispatched once", occurrences, 1);
+    occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D3L2) ++occurrences;
+    check_int("F31 left outer wall dispatched once", occurrences, 1);
+
+    /* Non-wall D3L2/R2 elements use the same F0676/F0677 order. */
+    memset(&order, 0, sizeof(order));
+    state.dungeon_grid = grid;
+    grid[5 * 16 + 6] = 19;  /* north-facing front stair */
+    grid[5 * 16 + 10] = 19;
+    dm1_viewport_3d_draw_frame(&state, 0, 8, 8);
+    l3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3L2);
+    r3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3R2);
+    c3 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D3C);
+    check_true("F31 outer stairs precede D3 center",
+               l3 >= 0 && l3 < r3 && r3 < c3);
+    occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D3R2) ++occurrences;
+    check_int("F31 outer stair dispatched once", occurrences, 1);
+
+    /* F0678/F0679 also dispatch visible teleporter fields before D2L/R. */
+    memset(&order, 0, sizeof(order));
+    grid[6 * 16 + 6] = 5;
+    grid[6 * 16 + 10] = 5;
+    dm1_viewport_3d_draw_frame(&state, 0, 8, 8);
+    l2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2L2);
+    r2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2R2);
+    c2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2C);
+    check_true("F31 outer fields precede D2 center",
+               l2 >= 0 && l2 < r2 && r2 < c2);
+    occurrences = 0;
+    for (int i = 0; i < order.count; ++i)
+        if (order.order[i] == DM1_VIEW_SQUARE_D2R2) ++occurrences;
+    check_int("F31 outer field dispatched once", occurrences, 1);
 }
 
 int main(void)

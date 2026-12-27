@@ -1,3 +1,9 @@
+## CSB F31 outer-square verification
+
+Capture visible D3 stairs and other stair zones, D2 outer
+teleporters, floor ornaments and mixed foreground objects against Tsugaru. The verified D3L2 stair
+was occluded by a nearer wall.
+
 ## CSB Modern large displays
 
 Measure sustained frame times on a physical 4K and 32:9 display.
@@ -4289,11 +4295,11 @@ under different lighting. F31E and F31J matched the 30-pose map 0 route.
 The focused wall-geometry test passes independently of the packed
 M11 startup route.
 
-The Japanese saved-game corridor and front-wall portrait matched
-11 captured frames using the live page 1 palette. Extend the save
-probe to front inscriptions, alcoves and source-owned ornament
-geometry before comparing those scenes. Camera overrides do not
-replay simulation changes.
+The Japanese saved-game route matched 13 captured frames including
+a D3 down stair using the live page 1 palette. Compare other stair
+zones and floor ornaments. Extend the save probe to front
+inscriptions and alcoves before comparing those scenes. Camera
+overrides do not replay simulation changes.
 
 ## CSB Modern door shadow review
 

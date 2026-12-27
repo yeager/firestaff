@@ -77,13 +77,40 @@ static int graphic(void *user, int index, const uint8_t **out, int *width, int *
     return 1;
 }
 
-static int geometry(void *user, int index, int zone, int width, int height,
-                    int *x, int *y)
+/* Match M11's MEDIA720 F0104/F0105 and F0635 stair/pit placement.
+ * ReDMCSB DUNVIEW.C F0094/F0128 selects the active wall set.
+ * DUNVIEW.C:7983-8090 uses distinct front and side stair boxes. */
+static int geometry(void *user, int graphic_index, int zone_index,
+                    int bitmap_width, int bitmap_height, int *out_x, int *out_y)
+{
+    const CSB_V1_BootProfile *profile = ((GraphicCache *)user)->profile;
+    const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+    int level = profile->runtime.current_level;
+    int wall_set = dungeon && level >= 0 && level < dungeon->level_count
+        ? dungeon->map_wall_set[level] : -1;
+    return csb_v1_fmtowns_floor_pit_origin(profile->fmtowns_layout696_bytes,
+        profile->fmtowns_layout696_size, wall_set, graphic_index, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+}
+
+/* MEDIA720 F0108 resolves the native C696 floor ornament coordinates. */
+static int floor_ornament_geometry(void *user, int index, int zone,
+                                   int width, int height, int *x, int *y)
 {
     GraphicCache *cache = user;
-    return csb_v1_fmtowns_media720_floorpit_layout_origin(
+    return csb_v1_fmtowns_media720_floor_ornament_layout_origin(
         cache->profile->fmtowns_layout696_bytes,
         cache->profile->fmtowns_layout696_size, index, zone, width, height, x, y);
+}
+
+/* F0172 publishes the map-local ornament and independent footprint bit. */
+static int floor_ornament_ordinal(void *user, int forward, int side)
+{
+    GraphicCache *cache = user;
+    int ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(cache->profile, forward, side);
+    if (csb_v1_boot_floor_footprints_visible_pc34(cache->profile, forward, side))
+        ordinal |= 0x8000;
+    return ordinal;
 }
 
 /* F0107 draws C026 after the D1C ornament. Readable inscriptions return
@@ -170,6 +197,11 @@ int main(int argc, char **argv)
     binding.graphic_provider_user_data = &cache;
     binding.floor_pit_geometry_callback = geometry;
     binding.floor_pit_geometry_user_data = &cache;
+    binding.floor_ornament_geometry_callback = floor_ornament_geometry;
+    binding.floor_ornament_geometry_user_data = &cache;
+    /* The boot renderer supplies the native F31 wall geometry and palette. */
+    binding.floor_ornament_ordinal_callback = floor_ornament_ordinal;
+    binding.floor_ornament_ordinal_user_data = &cache;
     binding.front_wall_portrait_callback = front_portrait;
     binding.front_wall_portrait_user_data = &cache;
     binding.front_inscription_callback = unsupported_inscription;

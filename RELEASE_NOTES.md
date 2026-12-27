@@ -310,6 +310,9 @@
 - Reuse identical output rows during adaptive Modern scaling when no door
   overlay requires per-pixel composition. At 2× enlargement, copy scene
   pixels directly to the canvas within each source-owned region.
+- Correct F31 CSB outer-square draw order so nearer walls cover
+  farther stairs and objects. Apply source order to D2 outer fields
+  and verify saved-view routes against Tsugaru.
 
 - Share motion-blur setting validation between the Modern DM1 presenters,
   retaining the existing 0.20 default and the zero-strength override.

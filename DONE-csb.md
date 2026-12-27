@@ -1,3 +1,39 @@
+## CSB F31 outer-square draw order
+
+F31 now dispatches all D3L2/D3R2 elements before the D3L/D3R
+walls, following ReDMCSB DUNVIEW.C F0128:8478-8499. Previously
+only outer walls ran early, so a farther stair could paint over a
+nearer wall. The live renderer and save probe share F0635 stair
+and pit placement. The focused viewport test checks single dispatch
+and ordering for both walls and stairs. The stair ordering assertion
+fails with the previous renderer and passes with the correction.
+The same source-order correction dispatches D2L2/D2R2 teleporter
+fields before D2L/D2R, as specified by F0678/F0679 and F0128.
+A data-free test checks the field dispatch order. A matched
+teleporter capture remains open.
+
+The F31J Tsugaru route reached (9,13), direction 3. The old order
+left 1,621 differing pixels in each of two frames. With the corrected
+order all 396,032 viewport pixels across 13 frames matched, using
+each frame's captured palette and RAM pose. The stair is occluded
+by the nearer wall in those two frames. Other stair zones, floor
+ornaments and full interactive composition remain open.
+
+Continuing the route to (8,13), direction 3, produced 14 matching
+frames (426,496 viewport pixels). The stair remained occluded.
+
+A second F31J route reached a front-wall portrait at (12,14),
+direction 2. All six captured frames matched 182,784 viewport pixels
+with the same per-frame palette and RAM checks. This covers the
+recorded portrait route only.
+A third route reached (14,9), direction 1. Its ten frames matched
+304,640 viewport pixels with zero nonuniform blocks.
+A fourth route reached (14,4), direction 1. Its fifteen frames
+matched 456,960 viewport pixels with zero nonuniform blocks.
+A fifth route reached (15,1), direction 0. Its twenty frames matched
+609,280 viewport pixels. The route tool can now render verified poses
+directly from the local save in a private work directory.
+
 ## CSB Modern actor torch shadows
 
 Modern derives a bounded ellipsoid from the middle-height vertices of

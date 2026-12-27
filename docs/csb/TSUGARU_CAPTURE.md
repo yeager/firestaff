@@ -71,6 +71,19 @@ the same paused frame as its capture.
 ```
 
 Run `python3 tools/compare_csb_fmtowns_route.py /private/route.json`.
+
+To render the indexed viewports directly from the matching local save,
+omit each frame's `indexed` entry and supply the probe and private paths.
+
+```sh
+python3 tools/compare_csb_fmtowns_route.py /private/route.json \
+  --probe build/csb_fmtowns_save_viewport --data-dir /private/f31-data \
+  --save /private/CSBGAME.DAT --work-dir /private/work
+```
+
+The work directory must already exist. Temporary indexed viewports
+are removed after each comparison. The probe changes only the camera
+pose and does not advance the saved simulation.
 Exit status 0 means every declared pose and pixel matched. Status 1
 indicates a pixel difference, and status 2 indicates invalid input or
 a pose mismatch. Keep manifests, dumps and captures outside Git.
@@ -136,3 +149,38 @@ the light row is selected. The existing M11 source path uses
 replacement sets 8 and 12 when the map has no assigned colors.
 The static G8151 table alone therefore does not describe the
 effective palette for this corridor.
+
+The save probe also binds F0108 floor geometry and F0172 ornament
+selection. The live renderer and probe share the F31 stair and pit
+placement rules. In a separate F31J capture, the camera reached
+(9,13), direction 3. A D3L2 down stair was behind a nearer wall.
+ReDMCSB F0128:8478-8499 draws F0676/F0677 before F0116/F0117.
+The previous order painted the stair over the wall, differing at
+1,621 pixels in each of two frames. Dispatching all D3 outer
+elements in source order matched all 396,032 viewport pixels in
+13 frames with their individual dumped palettes and RAM poses.
+Other stair zones and floor ornament cases still need matching captures.
+
+An additional F31J route continued one step west to (8,13), direction
+3. All 426,496 viewport pixels across its 14 frames matched using the
+per-frame palettes and RAM poses. The nearer view still shows a wall,
+so this route does not establish visible stair raster parity.
+
+A second F31J route reached a front-wall portrait at (12,14),
+direction 2. All six frames matched 182,784 viewport pixels with
+zero nonuniform blocks, using each frame's palette and RAM pose.
+
+F31 D2 outer teleporter fields now also dispatch before D2 side
+squares, matching F0678/F0679 and F0128. The local test verifies
+dispatch order. The recorded routes do not contain a matched
+D2 outer teleporter field.
+
+A third F31J route reached (14,9), direction 1. All ten frames
+matched 304,640 viewport pixels with zero nonuniform blocks.
+
+A fourth F31J route reached (14,4), direction 1. All fifteen frames
+matched 456,960 viewport pixels with zero nonuniform blocks.
+
+A fifth F31J route reached (15,1), direction 0. All twenty frames
+matched 609,280 viewport pixels with zero nonuniform blocks. This
+route was also checked through the route tool's live save probe.
