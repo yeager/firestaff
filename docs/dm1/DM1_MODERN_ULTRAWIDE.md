@@ -9,6 +9,31 @@ groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
 pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
 
+## SAR and gold coins
+
+PC34 uses G503 for both coins. ReDMCSB `DUNGEON.C` G0237 lines
+214–216 give SAR and gold the same aspect 4, with distinct icons
+125 and 127. `DUNVIEW.C` G0209 line 1428 selects G503 without
+reflection. Only the eight coin columns of the 10 × 4 image contribute
+to the estimated width. The clear column and cast shadow are excluded.
+The central and lateral passes share the existing metal finishes and
+floor model. Silver uses G582 and remains outside this exception.
+
+The original-media test compares a 2136 × 600 OpenGL render against
+a CPU render at the same resolution for these small objects.
+
+| Map | Controlled pose | Coin | Square | CPU coin pixels also changed in OpenGL |
+| --- | --- | --- | --- | --- |
+| 1 | (28,21,E) | SAR 0x280A | (30,19) | 51 of 51 |
+| 3 | (8,10,E) | Gold 0x2838 | (10,8) | 51 of 51 |
+| 13 | (10,9,W) | SAR 0xE889 | (9,10) | 130 of 130 |
+
+All three appear on the left. On map 13 a left strafe brings the
+same coin into the original central draw at (78,129). A right strafe
+restores the side view. A separate SDL readback at 3840 × 1080 at
+the starting position preserved every central pixel and filled both
+previously black margins.
+
 ## Buckler in the side views
 
 The PC34 Buckler on map 1 is Thing 0x186B in the northwest quarter of

@@ -111,6 +111,10 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
         {562,15,13,THING_TYPE_JUNK,43},    /* Magical box */
         {514,32,9,THING_TYPE_JUNK,2},      /* Jewel Symal */
         {514,32,9,THING_TYPE_JUNK,3},      /* Illumulet */
+        /* G503 columns 1..8 contain the coin. Column 0 is clear
+         * and column 9 is cast shadow, as in the central floor pass. */
+        {503,8,4,THING_TYPE_JUNK,6},       /* SAR */
+        {503,8,4,THING_TYPE_JUNK,8},       /* Gold */
         {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
         {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
     };
@@ -127,6 +131,9 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
         if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
                                       &type,&subtype))continue;
+        /* DUNGEON.C G0237:214-216 shares aspect 4 between the two
+         * coins. Keep searching for the exact F0033 finish. */
+        if(assets[i].graphic==503 && subtype!=assets[i].subtype)continue;
         if(type!=assets[i].type || subtype!=assets[i].subtype ||
            !dm1_modern_item_import_checked(type,subtype))return 0;
         unsigned cell=THING_GET_CELL(thing);
@@ -310,7 +317,9 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
         }
     }
     return !wallMismatch || (fitting.thing==THING_NONE && !sensorCount &&
-        !mesh->sourceCreatureMesh && mesh->sourceItemType!=THING_TYPE_ARMOUR);
+        !mesh->sourceCreatureMesh && mesh->sourceItemType!=THING_TYPE_ARMOUR &&
+        !(mesh->sourceItemType==THING_TYPE_JUNK &&
+          (mesh->sourceItemSubtype==6 || mesh->sourceItemSubtype==8)));
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,

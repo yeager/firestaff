@@ -27,6 +27,7 @@ static int lateralCalls,lateralSuccess,lateralFail;
 static unsigned lateralAttempts;
 static int lateralExpected,lateralVerified;
 static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
+static int coinSubtype,coinCell;
 static int sidePair,sideHidden,sideClipped;
 
 /* On the reviewed poses the two projected robes are disjoint. Render
@@ -92,9 +93,11 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                                          rgba,exposure);
     lateralSuccess+=ok!=0;
     if(ok){
-        /* Compare against a lower-resolution CPU reference. Sampling the
-         * center of each block also detects a flipped or shifted projection. */
-        const int scale=width/712,w=712,h=200;
+        /* A G503 coin spans only a few rows. Compare each sample
+         * at 3x instead of replicating a much coarser CPU mask. */
+        const int unit=width/712;
+        const int referenceScale=lateralExpected==503 && unit==3 ? 3 : 1;
+        const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
         size_t n=(size_t)w*h;
         float *buf=calloc(n*9u,sizeof(*buf));
         uint16_t *ids=malloc(n*sizeof(*ids));
@@ -109,7 +112,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         double direct=0,flipped=0;
         size_t count=0;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-            if(x>=196 && x<516)continue;
+            if(x>=196*referenceScale && x<516*referenceScale)continue;
             int pos=((y*scale+scale/2)*width+x*scale+scale/2)*4;
             for(int c=0;c<3;c++){
                 direct+=abs((int)rgba[pos+c]-(int)cpu[(y*w+x)*4+c]);
@@ -121,7 +124,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             static Dm1ModernScene empty;
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
-            unsigned object=0,changed=0,differences=0;
+            unsigned object=0,changed=0,differences=0,coinError=0;
             int creature=lateralExpected==613?10:lateralExpected==627?14:0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
@@ -136,6 +139,12 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }else if(!dm1_modern_lateral_item(scene,p,width,height) ||
                      dm1_item_sprite_index(p->sourceItemType,p->sourceItemSubtype)!=(unsigned)lateralExpected)
                 exit(1);
+            if(lateralExpected==503 &&
+               (p->sourceItemType!=THING_TYPE_JUNK || p->sourceItemSubtype!=coinSubtype ||
+                p->sourceItemMirror || p->sourceItemFacing!=sideFacing ||
+                p->x!=sideX+0.25f || p->z!=sideZ+(coinCell==3?0.75f:0.25f) ||
+                !(p->width>0.0437f && p->width<0.0439f && p->height==0.5f*p->width) ||
+                p->y!=-0.5f+0.5f*p->height))exit(1);
             if(lateralExpected==553 &&
                (p->sourceItemType!=THING_TYPE_ARMOUR || p->sourceItemSubtype!=28 ||
                 p->sourceItemMirror || p->x!=5.25f || p->z!=18.25f ||
@@ -147,15 +156,19 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int at=y*width+x;
                 int delta=memcmp(rgba+4*at,base+4*at,3)!=0;
                 int hit=ids[(y/scale)*w+x/scale]==(creature?6u:13u);
-                if((hit || delta) && (x>=196*scale && x<516*scale))exit(1);
-                if((creature || lateralExpected==553) && (hit || delta) &&
-                   (x<196*scale)!=sideLeft)exit(1);
+                if(lateralExpected==503 && scale==1 && hit)
+                    for(int c=0;c<3;c++)coinError+=abs((int)rgba[4*at+c]-cpu[4*at+c]);
+                if((hit || delta) && (x>=196*unit && x<516*unit))exit(1);
+                if((creature || lateralExpected==553 || lateralExpected==503) && (hit || delta) &&
+                   (x<196*unit)!=sideLeft)exit(1);
                 object+=hit;
                 changed+=hit&&delta;
                 differences+=delta;
             }
             fprintf(stderr,"G%d side mesh CPU samples=%u GPU changes=%u\n",
                     lateralExpected,object,changed);
+            if(lateralExpected==503 && unit==3 &&
+               (object<40 || changed*10<9*object || coinError>3*object))exit(1);
             if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
                 exposure,&reference,&frame,base,rgba,differences,object);
             free(base);
@@ -1865,7 +1878,7 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
     }
 }
 
-static int lateral_sensor_present(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+static int lateral_center_unchanged(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
 {
     static uint8_t center[1280*800*4];
     M11_Render_SetDm1ModernCanvasFit(0);
@@ -1908,7 +1921,7 @@ static int lateral_sensor_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         camera.yawRadians=-1.570796327f;camera.fieldOfViewRadians=1.10f;
         if(sensor->sensorType!=3 || sensor->ornamentOrdinal || sensor->next!=THING_ENDOFLIST ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
-        if(!lateral_sensor_present(s,indexed,rgba))return 0;
+        if(!lateral_center_unchanged(s,indexed,rgba))return 0;
         if(!k){
             /* Composition can still succeed without a side image.
              * Check the queue result independently on both backends. */
@@ -2027,7 +2040,7 @@ static int lateral_sensor_pair_check(M11_GameViewState *s,const char *archive,
                 tail[0]=0xfe;tail[1]=0xff;t->sensors[0x7c].next=THING_ENDOFLIST;
                 if(overflow)return 0;
             }
-            if(!visible || !lateral_sensor_present(s,indexed,rgba))return 0;
+            if(!visible || !lateral_center_unchanged(s,indexed,rgba))return 0;
         }
     }
     printf("PC34 32:9 unmarked generator, two sensor squares and C003 chain\n");
@@ -2079,7 +2092,7 @@ static int lateral_wall_sensor_check(M11_GameViewState *s,const char *archive,
                 continue;
             }
             if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
-               !lateral_sensor_present(s,indexed,rgba))return 0;
+               !lateral_center_unchanged(s,indexed,rgba))return 0;
             /* Keep this same camera and change only the sensor cell
              * to face the camera, then restore the original record. */
             int slot=F0510_DUNGEON_GetSquareFirstThingIndex_Compat(d,m,x,z);
@@ -2108,11 +2121,83 @@ static int lateral_wall_sensor_check(M11_GameViewState *s,const char *archive,
                 M11_GameView_Draw(s,indexed,320,200);
                 camera.yawRadians=(2*k-1)*1.570796327f;
                 if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
-                   !lateral_sensor_present(s,indexed,rgba))return 0;
+                   !lateral_center_unchanged(s,indexed,rgba))return 0;
             }
         }
     }
     printf("PC34 32:9 hidden Hall mirror and wall switches on all four faces\n");
+    return 1;
+}
+
+/* Original G503, with two F0033 metal finishes and two different
+ * quarter squares. No silver G582 or invented object placement. */
+static int lateral_coin_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { int map,x,z,dir,tx,tz,thing,subtype; } poses[]={
+        {1,28,21,1,30,19,0x280a,6},
+        {3,8,10,1,10,8,0x2838,8},
+        {13,10,9,3,9,10,0xe889,6}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=x;s->world.party.mapY=z;s->world.party.direction=dir;
+        M11_GameView_Draw(s,indexed,320,200);
+        struct DungeonThings_Compat *t=s->world.things;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            s->world.dungeon,t,m,poses[i].tx,poses[i].tz);
+        int idx=THING_GET_INDEX(thing),sub=poses[i].subtype;
+        const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,503);
+        if(thing!=poses[i].thing || !slot || slot->width!=10 || slot->height!=4 ||
+           !t->junks || idx>=t->junkCount || !t->rawThingData[THING_TYPE_JUNK] ||
+           idx>=t->thingCounts[THING_TYPE_JUNK] || t->junks[idx].type!=sub ||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=119+sub ||
+           dm1_item_aspect_index(THING_TYPE_JUNK,sub)!=4 || dm1_object_aspect_graphic_info(4) ||
+           M11_GameView_GetDm1FloorItemDrawCount())return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        lateralExpected=503;sideLeft=1;sideFacing=(dir+2)&3;
+        sideX=poses[i].tx;sideZ=poses[i].tz;coinCell=THING_GET_CELL(thing);coinSubtype=sub;
+#endif
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+        /* Reject both a stale compact record and a consistent silver
+         * coin, even after the lateral image has been cached. */
+        unsigned char *raw=t->rawThingData[THING_TYPE_JUNK]+idx*s_thingDataByteCount[THING_TYPE_JUNK];
+        unsigned char saved=raw[2];
+        raw[2]=7;
+        int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        t->junks[idx].type=7;
+        accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+        t->junks[idx].type=sub;
+        raw[2]=saved;
+        if(accepted || !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        if(m==13){
+            /* A left strafe moves the same SAR coin to D1C. */
+            torch_walk(s,"1");
+            M11_GameView_Draw(s,indexed,320,200);
+            M11_Dm1FloorItemHostPresentationReceipt r;
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+            camera.z+=1.0f;
+            if(s->world.party.mapX!=10 || s->world.party.mapY!=10 ||
+               !r.valid || r.sourceThing!=thing || r.graphicsId!=503 || r.sourceMirrored ||
+               r.destinationX!=78 || r.destinationY!=129 || M11_GameView_GetDm1FloorItemDrawCount()!=1 ||
+               M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+            torch_walk(s,"3");
+            M11_GameView_Draw(s,indexed,320,200);
+            camera.z-=1.0f;
+            if(M11_GameView_GetDm1FloorItemDrawCount() ||
+               !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        }
+    }
+    printf("PC34 32:9 G503 SAR and gold coins, map 13 D1C strafe and return\n");
     return 1;
 }
 
@@ -5489,6 +5574,7 @@ int main(void)
 #endif
             }
         }
+        if(!lateral_coin_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
             {1,26,17,3,0x1005,10,613,82,
              {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},

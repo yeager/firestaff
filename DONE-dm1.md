@@ -87,6 +87,14 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 G503 coins
+
+[SAR and gold coins](docs/dm1/DM1_MODERN_ULTRAWIDE.md#sar-and-gold-coins)
+now use their own metal finishes in the side views. Original-media tests
+covered maps 1, 3 and 13, a sidestep into D1C and back, stale records
+and silver coin rejection. CPU and OpenGL used equal-resolution samples
+for the small coin silhouettes.
+
 ## Modern 32:9 Buckler
 
 The [map 1 Buckler](docs/dm1/DM1_MODERN_ULTRAWIDE.md#buckler-in-the-side-views)
