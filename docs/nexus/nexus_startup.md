@@ -6204,3 +6204,16 @@ The retail projection test compares the packet entry point with the typed
 command path and checks rejection after a source-word mutation. This provides
 a checked route for individual recorded packets. A complete live frame still
 requires source ownership for every admitted command and ordered composition.
+
+### Ordered packet ownership plan
+
+`nexus_v1_scene_packet_plan` combines the recorded origins with the retail
+bucket order and resolves each packet to its Structure3 source row. It rejects
+missing or duplicate packet origins and publishes the plan only on success.
+External and invalid rows retain their explicit ownership status. The packet
+bytes are copied before link rewriting and do not authorize rasterization.
+
+The bootstrapped title test with provisional depth reports 119 bound packets
+and 24 external packets, with zero changed or invalid rows. The external
+meshes require their own source binding. The test also rejects duplicate
+origins. The frame remains subject to texture-bank and raster-state checks.

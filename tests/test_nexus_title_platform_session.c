@@ -12,6 +12,7 @@
 #include "nexus_v1_scene_camera.h"
 #include "nexus_v1_scene_flush_plan.h"
 #include "nexus_v1_relocated_scene_directory.h"
+#include "nexus_v1_scene_packet_plan.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -121,10 +122,49 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                 ((size_t)dgn[34] << 8) | dgn[35];
             uint16_t material_base = (uint16_t)(((unsigned)high[0x49b0a] << 8) | high[0x49b0b]);
             size_t bound = 0, relocated = 0;
+            Nexus_V1_SceneBoundPacket *plan = malloc(origin_count * sizeof(*plan));
+            size_t planned = 0, planned_bound = 0, external = 0, changed = 0;
             if (payload_size < 12u || payload_offset > dgn_size || payload_size > dgn_size - payload_offset) {
+                free(plan);
                 free(origins);
                 goto done;
             }
+            if (!plan || !nexus_v1_scene_packet_plan(ordered, 0x100000u, 1, directory,
+                    dgn + payload_offset, payload_size, material_base, origins, origin_count,
+                    plan, origin_count, &planned) || planned != origin_count) {
+                free(plan);
+                free(origins);
+                goto done;
+            }
+            for (size_t i = 0; i < planned; ++i) {
+                uint32_t address = plan[i].origin.command_address;
+                if (address < 0x06000000u || address > 0x060fffe0u ||
+                    memcmp(plan[i].packet, ordered + (address - 0x06000000u), 32)) {
+                    free(plan);
+                    free(origins);
+                    goto done;
+                }
+                planned_bound += plan[i].ownership == NEXUS_SCENE_DIRECTORY_BOUND;
+                external += plan[i].ownership == NEXUS_SCENE_DIRECTORY_EXTERNAL;
+                changed += plan[i].ownership == NEXUS_SCENE_DIRECTORY_INVALID;
+            }
+            printf("Title packet owners: %zu bound, %zu external, %zu changed or invalid\n",
+                planned_bound, external, changed);
+            if (origin_count > 1u) {
+                uint32_t saved_address = origins[1].command_address;
+                size_t unchanged = 99;
+                origins[1].command_address = origins[0].command_address;
+                int accepted = nexus_v1_scene_packet_plan(ordered, 0x100000u, 1, directory,
+                    dgn + payload_offset, payload_size, material_base, origins, origin_count,
+                    plan, origin_count, &unchanged);
+                origins[1].command_address = saved_address;
+                if (accepted || unchanged != 99) {
+                    free(plan);
+                    free(origins);
+                    goto done;
+                }
+            }
+            free(plan);
             for (size_t i = 0; i < origin_count; ++i) {
                 Nexus_V1_RelocatedFaceOwner owner;
                 Nexus_SceneDirectoryResult result = nexus_v1_relocated_scene_face_bind(ordered,
@@ -159,7 +199,7 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                     ++bound;
                 }
             }
-            if (!bound || !relocated) {
+            if (!bound || !relocated || planned_bound != bound) {
                 free(origins);
                 fprintf(stderr, "No retail packet faces bound to Structure3\n");
                 goto done;
