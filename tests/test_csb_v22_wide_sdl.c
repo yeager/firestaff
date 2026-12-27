@@ -102,6 +102,26 @@ int main(int argc, char **argv)
     CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4));
     CHECK(world.calls==1 && !memcmp(captured,expected,bytes));
     CHECK(!csb_v22_wide_sdl_capture(state,captured,bytes-1,width*4) && world.calls==1);
+    CHECK(state->hud_valid &&
+          csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+    /* A changed index and then a palette-only change must both invalidate
+     * the cached page, including its deferred capture. */
+    indices[0]=1;
+    CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+    CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4));
+    CHECK(captured[0]==(uint8_t)((palette[1][0]<<2)|(palette[1][0]>>4)));
+    palette[1][0]=42;
+    CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+    CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) && captured[0]==170);
+    SDL_DestroySurface(converted);
+    SDL_DestroySurface(surface);
+    converted=NULL;
+    surface=SDL_RenderReadPixels(renderer,NULL);
+    CHECK(surface && (converted=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32)) &&
+          ((uint8_t *)converted->pixels)[0]==170);
+    palette[1][0]=64;
+    CHECK(!csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+    palette[1][0]=42;
     CHECK(!csb_v22_wide_sdl_compose(state,renderer,0,&hud,indices,palette,capture,&world));
     CHECK(!csb_v22_wide_sdl_capture(state,captured,bytes,width*4));
     csb_v22_wide_sdl_reset(state);

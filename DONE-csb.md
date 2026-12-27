@@ -13295,3 +13295,13 @@ shared texture and standalone SDL compositor at 768x216. F31E/J matched
 and texture ownership after reset. The test also decodes the original F31 C013 movement panel at the live
 English and Japanese positions, clearing the remaining HUD lanes. The
 partial HUD uses the original palette. The game loop remains unchanged.
+
+## CSB wide HUD upload reuse
+
+The standalone SDL compositor now retains the indexed HUD page and palette
+and skips conversion and texture upload when both are unchanged. Index-only
+and palette-only changes invalidate the cache. SDL tests at 803x401, 1920x540
+and 3840x2160 verified the composed pixels, changed palette upload and
+deferred capture. Original F31E/J wide viewport composition also passed.
+This does not activate the wide presenter in the game loop or measure
+frame-time gains on a physical display.

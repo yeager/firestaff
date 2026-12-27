@@ -91,15 +91,25 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
             state->hud = NULL;
             return 0;
         }
+        state->hud_valid = 0;
     }
-    for (int i=0; i<320*200; ++i) {
-        for (int c=0; c<3; ++c) {
-            uint8_t v = palette[indices[i]][c];
-            state->hud_rgba[i*4+c] = (uint8_t)((v << 2) | (v >> 4));
+    /* The source page often stays unchanged across world frames. Avoid
+     * expanding and uploading it again until either input changes. */
+    if (!state->hud_valid || memcmp(state->hud_indices, indices, sizeof(state->hud_indices)) ||
+        memcmp(state->hud_palette, palette, sizeof(state->hud_palette))) {
+        state->hud_valid = 0;
+        for (int i=0; i<320*200; ++i) {
+            for (int c=0; c<3; ++c) {
+                uint8_t v = palette[indices[i]][c];
+                state->hud_rgba[i*4+c] = (uint8_t)((v << 2) | (v >> 4));
+            }
+            state->hud_rgba[i*4+3] = 255;
         }
-        state->hud_rgba[i*4+3] = 255;
+        if (!SDL_UpdateTexture(state->hud, NULL, state->hud_rgba, 320*4)) return 0;
+        memcpy(state->hud_indices, indices, sizeof(state->hud_indices));
+        memcpy(state->hud_palette, palette, sizeof(state->hud_palette));
+        state->hud_valid = 1;
     }
-    if (!SDL_UpdateTexture(state->hud, NULL, state->hud_rgba, 320*4)) return 0;
     full = (SDL_FRect){0, 0, (float)layout->width, (float)layout->height};
     if (!SDL_RenderTexture(renderer, state->world, NULL, &full)) return 0;
     for (int i=0; i<3; ++i) {
