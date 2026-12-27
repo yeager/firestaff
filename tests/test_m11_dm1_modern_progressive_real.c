@@ -93,10 +93,11 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                                          rgba,exposure);
     lateralSuccess+=ok!=0;
     if(ok){
-        /* A G503 coin spans only a few rows. Compare each sample
-         * at 3x instead of replicating a much coarser CPU mask. */
+        /* Compare G503 and G508 at 3x to resolve the small coin and
+         * the helmet silhouette near the edge of a wall. */
+        int exactItem=lateralExpected==503 || lateralExpected==508;
         const int unit=width/712;
-        const int referenceScale=lateralExpected==503 && unit==3 ? 3 : 1;
+        const int referenceScale=exactItem && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
         size_t n=(size_t)w*h;
         float *buf=calloc(n*9u,sizeof(*buf));
@@ -124,7 +125,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             static Dm1ModernScene empty;
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
-            unsigned object=0,changed=0,differences=0,coinError=0;
+            unsigned object=0,changed=0,differences=0,itemError=0;
             int creature=lateralExpected==613?10:lateralExpected==627?14:0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
@@ -145,6 +146,11 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 p->x!=sideX+0.25f || p->z!=sideZ+(coinCell==3?0.75f:0.25f) ||
                 !(p->width>0.0437f && p->width<0.0439f && p->height==0.5f*p->width) ||
                 p->y!=-0.5f+0.5f*p->height))exit(1);
+            if(lateralExpected==508 &&
+               (p->sourceItemType!=THING_TYPE_ARMOUR || p->sourceItemSubtype!=27 ||
+                p->sourceItemMirror || p->sourceItemFacing!=sideFacing ||
+                p->x!=18.75f || p->z!=2.25f || p->y!=-0.5f+0.5f*p->height ||
+                !(p->width>0.131f && p->width<0.132f && p->height>0.109f && p->height<0.110f)))exit(1);
             if(lateralExpected==553 &&
                (p->sourceItemType!=THING_TYPE_ARMOUR || p->sourceItemSubtype!=28 ||
                 p->sourceItemMirror || p->x!=5.25f || p->z!=18.25f ||
@@ -156,10 +162,10 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int at=y*width+x;
                 int delta=memcmp(rgba+4*at,base+4*at,3)!=0;
                 int hit=ids[(y/scale)*w+x/scale]==(creature?6u:13u);
-                if(lateralExpected==503 && scale==1 && hit)
-                    for(int c=0;c<3;c++)coinError+=abs((int)rgba[4*at+c]-cpu[4*at+c]);
+                if(exactItem && scale==1 && hit)
+                    for(int c=0;c<3;c++)itemError+=abs((int)rgba[4*at+c]-cpu[4*at+c]);
                 if((hit || delta) && (x>=196*unit && x<516*unit))exit(1);
-                if((creature || lateralExpected==553 || lateralExpected==503) && (hit || delta) &&
+                if((creature || lateralExpected==553 || exactItem) && (hit || delta) &&
                    (x<196*unit)!=sideLeft)exit(1);
                 object+=hit;
                 changed+=hit&&delta;
@@ -167,12 +173,29 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             }
             fprintf(stderr,"G%d side mesh CPU samples=%u GPU changes=%u\n",
                     lateralExpected,object,changed);
-            if(lateralExpected==503 && unit==3 &&
-               (object<40 || changed*10<9*object || coinError>3*object))exit(1);
+            if(lateralExpected==508){
+                /* Remove only (17,2) in the CPU control. In the native
+                 * grid it hides the entire Basinet or about half. */
+                empty=*scene;
+                if(!empty.solid[2][17])exit(1);
+                empty.solid[2][17]=0;
+                if(!dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                unsigned open=0;
+                for(size_t i=0;i<n;i++)open+=ids[i]==13;
+                if(!open || (sideVisible && unit==3 &&
+                    (5*object<2*open || 5*object>3*open)))exit(1);
+            }
+            if(exactItem && unit==3 && (lateralExpected!=508 || sideVisible)){
+                /* Bound mean RGB error per channel to one byte for
+                 * the coins and two for the brighter helmet highlights. */
+                unsigned limit=lateralExpected==508?2:1;
+                if(object<(lateralExpected==508?250u:40u) || changed*10<9*object ||
+                   itemError>3*limit*object)exit(1);
+            }
             if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
                 exposure,&reference,&frame,base,rgba,differences,object);
             free(base);
-            if(creature && !sideVisible){
+            if((creature || lateralExpected==508) && !sideVisible){
                 if(object || differences)exit(1);
             }else if(!object || changed<object/2u)exit(1);
             ++lateralVerified;
@@ -2198,6 +2221,70 @@ static int lateral_coin_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 G503 SAR and gold coins, map 13 D1C strafe and return\n");
+    return 1;
+}
+
+/* Original PC34 map 3. The Basinet remains on (18,2) through
+ * wall occlusion, two side-only poses, the clipped D2R and back. */
+static int lateral_basinet_check(M11_GameViewState *s,const char *archive,
+                                  uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { const char *keys; int x,z,dir; unsigned central; } route[]={
+        {"",15,4,0,0},{"65",16,4,1,0},{"51",17,3,1,0},
+        {"34",17,4,0,1},{"61",17,3,1,0}
+    };
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    if(!M11_GameView_StartDm1(s,archive))return 0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=3;
+    s->world.party.mapX=15;s->world.party.mapY=4;s->world.party.direction=0;
+    const struct DungeonDatState_Compat *d=s->world.dungeon;
+    struct DungeonThings_Compat *t=s->world.things;
+    const M11_AssetSlot *g=M11_AssetLoader_Load(&s->assetLoader,508);
+    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,3,18,2);
+    int idx=THING_GET_INDEX(thing);
+    if(!g || g->width!=32 || g->height!=20 || thing!=0x5859 ||
+       !t->armours || idx>=t->armourCount || !t->rawThingData[THING_TYPE_ARMOUR] ||
+       idx>=t->thingCounts[THING_TYPE_ARMOUR] || t->armours[idx].type!=27 ||
+       dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=98 ||
+       dm1_item_aspect_index(THING_TYPE_ARMOUR,27)!=9 || dm1_object_aspect_graphic_info(9) ||
+       (d->tiles[3].squareData[17*d->maps[3].height+2]>>5)!=DUNGEON_ELEMENT_WALL)return 0;
+    for(size_t i=0;i<sizeof(route)/sizeof(route[0]);i++){
+        torch_walk(s,route[i].keys);
+        M11_GameView_Draw(s,indexed,320,200);
+        if(s->world.party.mapIndex!=3 || s->world.party.mapX!=route[i].x ||
+           s->world.party.mapY!=route[i].z || s->world.party.direction!=route[i].dir ||
+           F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,3,18,2)!=thing ||
+           M11_GameView_GetDm1FloorItemDrawCount()!=route[i].central)return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=route[i].x+0.5f;camera.z=route[i].z+0.5f;
+        camera.yawRadians=(route[i].dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        if(route[i].central){
+            M11_Dm1FloorItemHostPresentationReceipt r;
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+            if(!r.valid || r.sourceThing!=thing || r.graphicsId!=508 || r.sourceMirrored ||
+               r.destinationX!=210 || r.destinationY!=103)return 0;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        lateralExpected=route[i].central?0:508;
+        sideLeft=route[i].dir==1;sideFacing=(route[i].dir+2)&3;sideVisible=i!=0;
+#endif
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+        if(i==1){
+            /* Armour subtype 26 shares G508 but has a different icon. */
+            unsigned char *raw=t->rawThingData[THING_TYPE_ARMOUR]+idx*s_thingDataByteCount[THING_TYPE_ARMOUR];
+            unsigned char saved=raw[2];
+            raw[2]^=1;
+            int accepted=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            t->armours[idx].type=26;
+            accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            t->armours[idx].type=27;raw[2]=saved;
+            if(accepted)return 0;
+        }
+    }
+    printf("PC34 32:9 G508 Basinet behind a wall, side views, D2R and back\n");
     return 1;
 }
 
@@ -5574,7 +5661,8 @@ int main(void)
 #endif
             }
         }
-        if(!lateral_coin_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_coin_check(&view,archive,indexed,rgba) ||
+           !lateral_basinet_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
             {1,26,17,3,0x1005,10,613,82,
              {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},

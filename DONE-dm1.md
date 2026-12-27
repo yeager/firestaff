@@ -87,6 +87,13 @@ The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-aft
 match the retail pixel changes after restoring odd-cell pile shifts at
 D2C and D3C and keeping corridor text separate from mirror possessions.
 
+## Modern 32:9 Basinet
+
+The [map 3 Basinet](docs/dm1/DM1_MODERN_ULTRAWIDE.md#basinet-behind-a-wall)
+now appears in the left side view when walking past a corner. CPU and
+OpenGL checks cover complete and partial wall occlusion, the original
+D2R draw and the return to the side view.
+
 ## Modern 32:9 G503 coins
 
 [SAR and gold coins](docs/dm1/DM1_MODERN_ULTRAWIDE.md#sar-and-gold-coins)

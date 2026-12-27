@@ -9,6 +9,33 @@ groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
 pair. Additional Things, visible projectiles, doors and special terrain
 retain the fitted central canvas.
 
+## Basinet behind a wall
+
+The PC34 Basinet on map 3 is Thing 0x5859 in the northeast quarter
+of (18,2). ReDMCSB `DUNGEON.C` G0237 line 177 maps armour subtype
+27 to icon 98 and aspect 9. `DUNVIEW.C` G0209 line 1433 selects
+G508 without reflection. The side pass reuses the central model’s
+24 × 20 fit within the 32 × 20 graphic. Three other helmets share
+G508 and remain outside this exception.
+
+The original-media check starts at the controlled pose (15,4,N) and
+uses ordinary movement commands. Each step retains the same central
+pixels with and without the side pass. The last column is a CPU control
+that removes (17,2) only from a copy of the rendering grid. The counts
+use a 2136 × 600 side render.
+
+| Commands | Pose | CPU helmet pixels | Also changed on OpenGL | Without wall |
+| --- | --- | --- | --- | --- |
+| Start | (15,4,N) | 0 | 0 | 742 |
+| Turn right, step forward | (16,4,E) | 310 | 310 | 633 |
+| Step forward, strafe left | (17,3,E) | 1091 | 1091 | 2248 |
+| Strafe right, turn left | (17,4,N) | Central D2R only | No side mesh | — |
+| Turn right, strafe left | (17,3,E) | 1091 | 1091 | 2248 |
+
+The D2R receipt places G508 at (210,103). The side pass submits no
+duplicate. A separate 3840 × 1080 SDL readback at (17,3,E) showed the
+Basinet partly behind the left wall and preserved the 1728 × 1080 center.
+
 ## SAR and gold coins
 
 PC34 uses G503 for both coins. ReDMCSB `DUNGEON.C` G0237 lines

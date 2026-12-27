@@ -104,6 +104,9 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
     static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
+        /* G0237:177, G0209:1433. Use the central Basinet fit for
+         * the cap and straps within the unmirrored 32x20 G508. */
+        {508,24,20,THING_TYPE_ARMOUR,27},
         {553,57,23,THING_TYPE_ARMOUR,28},  /* Buckler */
         {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
         {533,16,7,THING_TYPE_JUNK,0},      /* Compass */
