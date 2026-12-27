@@ -14030,6 +14030,7 @@ static int dm2_runtime_resurrection_timer(void *user,
         uint8_t *dungeon_cloud;
         DM2_V1_SoundQueueEnv sound_env;
         DM2_V1_SoundQueueReceipt sound_receipt;
+        DM2_V1_SourceTimerQueue queue_backup = rt->timer_queue;
         uint32_t phase_game_tick = receipt ? receipt->game_tick :
             (uint32_t)rt->tick_count;
 
@@ -14130,15 +14131,27 @@ static int dm2_runtime_resurrection_timer(void *user,
         cloud_timer.type = DM2_V1_TIMER_PROCESS_CLOUD;
         cloud_timer.value_a = timer->value_a;
         cloud_timer.value_b = cloud_record;
-        if (dm2_v1_source_timer_enqueue(
-                &rt->timer_queue, &cloud_timer, source_index) !=
-            DM2_V1_SOURCE_TIMER_OK)
-            goto resurrection_phase2_rollback;
+        {
+            DM2_V1_SourceTimer continuation = *timer;
+            /* c_tim_proc.cpp:118-124 queues the original timer after
+             * creating the cloud, advancing its source time and phase. */
+            continuation.ticks_and_map = timer->ticks_and_map + 5u;
+            continuation.value_b = (int16_t)(
+                ((uint16_t)timer->value_b & 0x00ffu) | 0x0100u);
+            if (dm2_v1_source_timer_enqueue_allocated(
+                    &rt->timer_queue, &cloud_timer, NULL, NULL) !=
+                    DM2_V1_SOURCE_TIMER_OK ||
+                dm2_v1_source_timer_enqueue_allocated(
+                    &rt->timer_queue, &continuation, NULL, NULL) !=
+                    DM2_V1_SOURCE_TIMER_OK)
+                goto resurrection_phase2_rollback;
+        }
         dm2_v1_record_pool_set_free(&pool_backup);
         free(raw_backup);
         return 1;
 
 resurrection_phase2_rollback:
+        rt->timer_queue = queue_backup;
         if (raw_backup)
             memcpy(dungeon->raw_data, raw_backup, (size_t)dungeon->raw_size);
         if (pool_cloned) {
@@ -14198,7 +14211,8 @@ resurrection_phase2_reject:
             cursor = next;
         }
         if (found_record < 0) {
-            if (receipt) receipt->handler_rejected_count++;
+            /* c_tim_proc.cpp:80-81 returns when the chain ends without
+             * matching bones. This is a consumed source no-op. */
             return 1;
         }
 
@@ -14261,6 +14275,17 @@ resurrection_phase2_reject:
             if (!pool_record) goto resurrection_phase1_rollback;
             pool_record[0] = 0xffu;
             pool_record[1] = 0xffu;
+        }
+        {
+            DM2_V1_SourceTimer continuation = *timer;
+            /* c_tim_proc.cpp:100-124 advances time after cutting bones
+             * and queues phase zero to bring the champion back to life. */
+            continuation.ticks_and_map = timer->ticks_and_map + 1u;
+            continuation.value_b = (int16_t)((uint16_t)timer->value_b & 0xffu);
+            if (dm2_v1_source_timer_enqueue_allocated(
+                    &rt->timer_queue, &continuation, NULL, NULL) !=
+                DM2_V1_SOURCE_TIMER_OK)
+                goto resurrection_phase1_rollback;
         }
         dm2_v1_record_pool_set_free(&pool_backup);
         free(raw_backup);

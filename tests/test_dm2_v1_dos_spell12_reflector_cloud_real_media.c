@@ -101,6 +101,73 @@ static int check_overdue_cloud(const M11_GameViewState *view)
     return 0;
 }
 
+static int check_resurrection_continuation(void)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_SourceTimer timer, pending[DM2_V1_SOURCE_TIMER_MAX];
+    uint16_t indices[DM2_V1_SOURCE_TIMER_MAX];
+    int map, x, y, dir, found = 0, continuation = 0, cloud = 0;
+    uint32_t due, now;
+    size_t count;
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
+        !dungeon || !pools || !loader ||
+        !dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir)) return 0;
+    for (int ty = 0; ty < dungeon->level_heights[map] && !found; ++ty) {
+        for (int tx = 0; tx < dungeon->level_widths[map] && !found; ++tx) {
+            int16_t link;
+            int steps = 0, valid = 1;
+            if (dm2_v1_dungeon_get_square_type(dungeon, map, tx, ty) != 1)
+                continue;
+            link = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, tx, ty);
+            while (link != (int16_t)0xfffe && steps++ < 256) {
+                int16_t next;
+                if (link == (int16_t)0xffff ||
+                    dm2_v1_record_handle_pool(link) == 3 ||
+                    !dm2_v1_record_pool_next_link(pools, link, &next)) {
+                    valid = 0;
+                    break;
+                }
+                link = next;
+            }
+            if (valid && link == (int16_t)0xfffe) {
+                x = tx;
+                y = ty;
+                found = 1;
+            }
+        }
+    }
+    if (!found) return 0;
+    for (int i = 0; i < 5; ++i) dm2_v1_runtime_tick();
+    now = (uint32_t)dm2_v1_runtime_get_tick_count();
+    due = (now - 2u) & DM2_V1_SOURCE_TIMER_TICK_MASK;
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = ((uint32_t)map << 24) | due;
+    timer.type = DM2_V1_TIMER_RESURRECTION;
+    timer.value_a = (int16_t)((uint8_t)x | ((uint16_t)(uint8_t)y << 8));
+    timer.value_b = (int16_t)0x02ffu;
+    if (dm2_v1_runtime_allocate_source_timer(&timer, NULL) !=
+        DM2_V1_SOURCE_TIMER_OK) return 0;
+    dm2_v1_runtime_tick();
+    count = dm2_v1_runtime_copy_source_timers(pending, indices,
+                                              DM2_V1_SOURCE_TIMER_MAX);
+    for (size_t i = 0; i < count; ++i) {
+        if (pending[i].value_a != timer.value_a ||
+            (pending[i].ticks_and_map >> 24) != (uint32_t)map) continue;
+        if (pending[i].type == DM2_V1_TIMER_RESURRECTION &&
+            (uint16_t)pending[i].value_b == 0x01ffu &&
+            dm2_v1_source_timer_tick(&pending[i]) ==
+                ((due + 5u) & DM2_V1_SOURCE_TIMER_TICK_MASK))
+            continuation++;
+        if (pending[i].type == DM2_V1_TIMER_PROCESS_CLOUD &&
+            dm2_v1_source_timer_tick(&pending[i]) ==
+                ((now + 6u) & DM2_V1_SOURCE_TIMER_TICK_MASK))
+            cloud++;
+    }
+    return continuation == 1 && cloud == 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -134,6 +201,13 @@ int main(int argc, char **argv)
         fputs("FAIL: authentic DOS SKSAVE1 did not load\n", stderr);
         M11_GameView_Shutdown(&view);
         return 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--resurrection-timing") == 0) {
+        int ok = check_resurrection_continuation();
+        M11_GameView_Shutdown(&view);
+        puts(ok ? "PASS: resurrection continuation timing" :
+                  "FAIL: resurrection continuation timing");
+        return ok ? 0 : 1;
     }
     memset(&receipt, 0, sizeof(receipt));
     if (argc == 2 && strcmp(argv[1], "--overdue-cloud") == 0)

@@ -68835,6 +68835,12 @@ set_tests_properties(test_dm2_v1_dos_spell12_reflector_cloud_real_media PROPERTI
     LABELS "tier2;dm2;dos;resume;spell;cloud;real-media;in-memory;native")
 add_test(NAME test_dm2_v1_dos_overdue_cloud_real_media
     COMMAND test_dm2_v1_dos_spell12_reflector_cloud_real_media --overdue-cloud)
+add_test(NAME test_dm2_v1_dos_resurrection_timing_real_media
+    COMMAND test_dm2_v1_dos_spell12_reflector_cloud_real_media --resurrection-timing)
+set_tests_properties(test_dm2_v1_dos_resurrection_timing_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_AUDIODRIVER=dummy"
+    LABELS "tier2;dm2;dos;resume;resurrection;real-media;in-memory;native")
 set_tests_properties(test_dm2_v1_dos_overdue_cloud_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_AUDIODRIVER=dummy"

@@ -10276,7 +10276,19 @@ int main(void) {
                                 &resurrection_timer, 4u) ==
                                 DM2_V1_SOURCE_TIMER_OK,
                             "DM2 admits source 0x0D altar phase one after GAME_LOAD commit");
+                expect_true(dm2_v1_runtime_get_source_hero_state(
+                                0u, &resurrection_before) == 1,
+                            "DM2 captures the hero before bone consumption");
                 dm2_v1_runtime_tick();
+                expect_true(dm2_v1_runtime_get_source_hero_state(
+                                0u, &resurrection_after) == 1 &&
+                                resurrection_after.max_hp ==
+                                    (resurrection_before.max_hp -
+                                     resurrection_before.max_hp / 64 - 1 < 25
+                                         ? 25
+                                         : resurrection_before.max_hp -
+                                           resurrection_before.max_hp / 64 - 1),
+                            "DM2 dispatches overdue phase-zero revival after consuming bones");
                 {
                     const uint8_t *altar_after = dm2_v1_dungeon_get_thing_record(
                         (const DM2_V1_DungeonData *)commit_profile->dungeon_data,

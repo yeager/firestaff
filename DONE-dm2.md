@@ -4931,3 +4931,22 @@ A separate invocation seeds an in-memory subtype 0x28 cloud on the
 retail-allocated DB15 record and verifies three dispatches in one pass.
 The previous implementation fails this strengthened fixture. Natural
 overdue clouds and matching emulator frames remain unverified.
+
+## Resurrection phase continuations
+
+SKULLWIN/c_tim_proc.cpp:100-124 queues phase zero one source tick after
+consuming matching bones. Phase two creates a cloud, advances its original
+timer by five ticks and queues phase one. The runtime now owns both
+continuations, including allocation and phase-two rollback of the timer queue.
+A valid tile without matching bones is a consumed no-op as in the source.
+
+The DOS startup gate checks that an overdue bone timer triggers phase-zero
+HP changes in the same pass. The focused assertion fails with the previous
+runtime. A separate DOS save fixture checks the phase-two continuation's
+original due time and the cloud's independently scheduled expiry. Natural
+altar use and matched executable presentation remain unverified.
+
+The DOS startup gate passed after rebuilding the current viewport and boot
+objects for the local link. With the same objects the baseline runtime fails
+the new revival assertion. The gate reports its existing optional item-root
+fixture as skipped for the selected party.
