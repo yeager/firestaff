@@ -399,6 +399,24 @@ static int rat_tail_rings(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G594/G595 show gold along the stalks and below the central eye. */
+static int wizard_gold(const float *pixels, const uint16_t *ids)
+{
+    unsigned crown=0,lower=0,cyan=0;
+    for (int i=0;i<N;i++) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6) continue;
+        if (c[1]>2.0f*c[0] && c[2]>2.0f*c[0] && c[2]>0.025f) cyan++;
+        if (c[0]<0.025f || c[0]<2.0f*c[2] || c[1]<2.0f*c[2] ||
+            c[1]<0.55f*c[0] || c[1]>1.6f*c[0]) continue;
+        if (i/W<H/2-56) crown++;
+        if (i/W>=H/2+34) lower++;
+    }
+    if (crown>=140 && lower>=200 && cyan>=300) return 1;
+    fprintf(stderr,"Wizard Eye gold crown=%u lower=%u cyan=%u\n",crown,lower,cyan);
+    return 0;
+}
+
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 {
     unsigned count = 0;
@@ -604,6 +622,12 @@ int main(void)
             if (!giggler_arms(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!giggler_arms(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 3 && (view == 0 || view == 3)) {
+            if (!wizard_gold(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!wizard_gold(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 4 && view == 2) {

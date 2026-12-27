@@ -47,6 +47,14 @@ three separate bands on the visible outer curl. The previous renderer
 showed none. Bob reproduced the 306 articulated additions to the
 imported body.
 
+## Modern Wizard Eye highlights
+
+Five PC34 map 5 views kept their ownership masks on CPU and OpenGL
+under source and fixed lighting. The render fixture checks gold on
+the crown and below the iris in G594 and G595 while retaining cyan
+on the globe. Bob reproduced all 1,134 articulated vertices and their
+gait and attack deltas.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

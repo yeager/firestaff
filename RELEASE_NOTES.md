@@ -15,6 +15,9 @@
 
 - Restore the dark bands around the Pain Rat’s curled tail in Modern DM1.
 
+- Restore the gold highlights along the Wizard Eye’s stalks and scales
+  in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

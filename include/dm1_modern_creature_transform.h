@@ -544,6 +544,26 @@ static inline void dm1_creature_surface_color(
         float rim = fmaxf(0.0f, rest->ny);
         for (int k = 0; k < 3; k++) color[k] *= 1.0f - flash * (0.85f - 0.62f*rim*rim);
     }
+    /* G594/G595 show gold (11) amid the cyan (9) on both the crown
+     * and the globe. Follow the brighter Tripo scales and the raised
+     * sides of the Bob stalks in the rest pose. Keep the iris clear. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
+        !p->sourceItemMesh && (rest->material == 0 || rest->material == 3)) {
+        float gold=0.0f;
+        if (rest->material == 3) {
+            gold=fmaxf(rest->ny*0.94f, color[0]*1.7f);
+        } else if (rest->z>0.0f) {
+            float x=rest->x/0.35f, y=(rest->y-0.61f)/0.264f;
+            float radius2=x*x+y*y;
+            if (radius2>1.18f)
+                gold=fmaxf(color[0]*1.6f, (color[2]-0.28f-0.18f*rest->y)*11.0f);
+        }
+        gold=fminf(1.0f,fmaxf(0.0f,gold));
+        gold*=gold*(3.0f-2.0f*gold);
+        color[0]+=(1.0f-color[0])*gold;
+        color[1]+=(0.80f-color[1])*gold;
+        color[2]+=(0.022f-color[2])*gold;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
         p->creatureAttack >= 0.5f && rest->material == 0 && rest->z > 0.3f) {
         float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.264f;

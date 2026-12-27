@@ -159,6 +159,12 @@ the crown inward, rounds the central pupil and changes its gray iris to
 red. The native table includes attack deltas for position and normal.
 The original seven-stalk Bob study is retained as a fallback.
 
+G594 and G595 have 360 and 347 gold samples (11) respectively. The
+renderers place gold along the raised sides of the Bob stalks and on
+bright scales around the iris. A height correction accounts for the
+brighter brow in the Tripo texture. The pattern remains attached to
+the surface as the stalks curl inward.
+
 Both renderers sample a 256×256 radial iris pattern on the cornea. This
 map occupies the alpha channel of the existing GL contrast layer. The
 rear projects to its neutral margin and triangles crossing the rear pole
