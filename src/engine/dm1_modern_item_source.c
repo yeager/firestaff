@@ -111,6 +111,11 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            (icon!=base&&icon!=base+1))return 0;
     }
+    /* DUNGEON.C G0237:245-246. Gem of Ages and Ekkhard Cross share
+     * G514 on the floor but retain distinct fixed icons 120 and 121. */
+    if(type==THING_TYPE_JUNK&&(sub==37u||sub==38u)&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+83))return 0;
     /* F0033 icons 125..127 identify SAR, silver and gold. Silver uses
      * G582 on the floor, while SAR and gold share G503. */
     if(type==THING_TYPE_JUNK&&sub>=6u&&sub<=8u){
@@ -298,9 +303,15 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
 
+    if(type==THING_TYPE_JUNK&&(subtype==37u||subtype==38u)&&
+       (item->sourceZone!=2500||item->graphicsId!=514||
+        item->assetWidth!=32||item->assetHeight!=9)){
+        p->sourceItemMesh=0;
+        return;
+    }
     /* G514 is 32x9. The rightmost column is cast shadow. Retain the
      * chain and pendant and mirror their placement together. */
-    if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u)&&
+    if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u||subtype==37u||subtype==38u)&&
        item->graphicsId==514&&item->assetWidth==32&&item->assetHeight==9){
         static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
         float side=p->width*(item->sourceMirrored?0.5f:-0.5f)/32.0f;

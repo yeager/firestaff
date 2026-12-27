@@ -534,7 +534,9 @@ int main(void)
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
   if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
- /* Jewel Symal and Illumulet share G514, including equipped icons. */
+ /* Four necklaces share G514. Only Jewel Symal and Illumulet change
+  * inventory icons when equipped. */
+ static const unsigned necklaces[]={2,3,37,38};
  {
   struct DungeonJunk_Compat junk[1]={{0}};
   unsigned char raw[4]={0};
@@ -545,30 +547,36 @@ int main(void)
   const DM1ModernItemImport *jewel=dm1_modern_item_import_checked(THING_TYPE_JUNK,2);
   const DM1ModernItemImport *amuletAsset=dm1_modern_item_import_checked(THING_TYPE_JUNK,3);
   if(!jewel||jewel!=amuletAsset||jewel->materialCount!=2)return 1;
-  for(unsigned subtype=2;subtype<=3;subtype++)for(unsigned charge=0;charge<4;charge++){
+  for(unsigned n=0;n<4;n++)for(unsigned charge=0;charge<4;charge++){
+   unsigned subtype=necklaces[n];
+   if(dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,subtype)!=jewel||
+      (subtype>=37&&dm1_modern_item_import_checked(THING_TYPE_JUNK,subtype)))return 1;
    junk[0].type=subtype;raw[2]=(unsigned char)subtype;
    raw[3]=(unsigned char)(charge<<6);
    if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,amulet,0)!=
-        (int)(subtype==2?10+(charge!=0):12+(charge!=0))||
+        (int)(subtype>=37?subtype+83:subtype==2?10+(charge!=0):12+(charge!=0))||
       dm1_item_sprite_index(THING_TYPE_JUNK,subtype)!=514||
       !dm1_modern_item_identity(&things,amulet,514,&type,&sub)||
       type!=THING_TYPE_JUNK||sub!=subtype||
       dm1_modern_item_identity(&things,amulet,505,&type,&sub))return 1;
   }
-  raw[2]=2;
-  if(dm1_modern_item_identity(&things,amulet,514,&type,&sub))return 1;
+  for(unsigned n=0;n<4;n++){
+   junk[0].type=necklaces[n];raw[2]=necklaces[n^1];
+   if(dm1_modern_item_identity(&things,amulet,514,&type,&sub))return 1;
+  }
  }
  for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
-  for(unsigned subtype=2;subtype<=3;subtype++){
+  for(unsigned n=0;n<4;n++){
+   unsigned subtype=necklaces[n];
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
    static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
-   r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;r.sourceMirrored=mirror;
+   r.sourceZone=2500;r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;r.sourceMirrored=mirror;
    r.destinationX=89;r.destinationY=99;r.drawSequence=3;
    p.width=32;p.height=9;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
    float side=mirror?0.5f:-0.5f;
-   if(p.width!=31||p.height!=2.5f||p.y!=1.25f||
+   if(!p.sourceItemMesh||p.sourceItemSubtype!=subtype||p.width!=31||p.height!=2.5f||p.y!=1.25f||
       p.x!=side*rightX[d]||p.z!=side*rightZ[d]||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
       p.sourceItemMirror!=mirror||p.sourceMaskX!=89||p.sourceMaskY!=99||
@@ -576,6 +584,15 @@ int main(void)
    p=(Dm1ModernPrimitive){0};p.width=32;p.height=9;r.assetWidth=31;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
    if(p.width!=32||p.height!=9||p.y!=0||p.sourceItemMirror)return 1;
+   if(subtype>=37){
+    if(p.sourceItemMesh)return 1;
+    r.assetWidth=32;r.sourceZone=2548;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+    if(p.sourceItemMesh)return 1;
+    r.sourceZone=2500;r.graphicsId=505;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,d);
+    if(p.sourceItemMesh)return 1;
+   }
   }
  }
  /* C42 and C43 have matching masks, distinct colors, icons and clasps. */

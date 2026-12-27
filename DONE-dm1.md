@@ -12130,3 +12130,18 @@ covered both finishes, mirroring, clipping and placement. Original-media
 probes on both renderers showed the blue box at map 1 (15,31) from
 (14,30,S), (14,31,E) and (15,30,S), and the green box from map 6
 (4,14,S). Other sampled views retained source presentation.
+
+## Modern PC34 Gem of Ages and Ekkhard Cross
+
+Junk rows 37 and 38 use G514 on the floor, just like Jewel Symal and
+Illumulet. Reuse the CSB chain and pendant only for matching 32×9
+floor receipts in zone 2500. Inventory and cursor retain icons 120
+and 121. Bob found no boundary or non-manifold edges in the shared
+1,840-triangle mesh. Focused source and CPU/OpenGL tests passed for
+all four necklaces, including mirrored and clipped views.
+
+The sampled original map 4 views retained their sprites. The map 6
+item had no visible draw in the sampled views. In an isolated test
+using original media, the three Things were moved one at a time to
+map 1 (15,31) in memory. Both renderers showed all three from
+(14,31,E) and (15,30,S). The scene guards remain unchanged.

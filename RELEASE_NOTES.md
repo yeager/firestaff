@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show the Gem of Ages and Ekkhard Cross with the shared necklace model
+  on the Modern DM1 floor while preserving their distinct icons.
+
 - Show the blue magical box with its silver cross clasp on the Modern DM1
   floor while preserving its inventory and cursor icon.
 

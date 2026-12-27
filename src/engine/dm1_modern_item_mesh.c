@@ -53,6 +53,9 @@ const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
 {
+    /* G514 uses the same chain and pendant for all four necklace rows. */
+    if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
+        return dm1_modern_item_import_checked(type,2);
     if(type==THING_TYPE_JUNK&&subtype==42)return dm1_modern_blue_box_import();
     if(type==THING_TYPE_JUNK&&subtype>=9&&subtype<=24)
         return dm1_modern_key_import_checked(subtype);

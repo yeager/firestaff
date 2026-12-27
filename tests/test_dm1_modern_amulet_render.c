@@ -29,7 +29,7 @@ static int projected_footprint(void)
  M11_Dm1FloorItemHostPresentationReceipt r={0};
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
- r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;
+ r.sourceZone=2500;r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;
  r.destinationX=96;r.destinationY=132;
  float focal=W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f));
  float floorDepth=0.5f*focal/71.0f;
@@ -66,7 +66,7 @@ static unsigned render(int mirror,int clipped,int tilt,unsigned subtype)
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.y=p.previousY=-0.35f;
  p.width=0.8f;p.height=0.35f;
  p.sprite=(Dm1ModernTexture){source,32,9,128};
- r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;r.sourceMirrored=mirror;
+ r.sourceZone=2500;r.graphicsId=514;r.assetWidth=32;r.assetHeight=9;r.sourceMirrored=mirror;
  r.destinationX=0;r.destinationY=33;
  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,1);
  p.sourceItemDisplayTilt=(uint8_t)tilt;
@@ -122,6 +122,9 @@ int main(void)
  for(int mirror=0;mirror<2;mirror++){
   unsigned full=render(mirror,0,0,2),clip=render(mirror,1,0,2);
   if(full<20||!clip||clip>=full)return 4;
+  for(unsigned sub=37;sub<=38;sub++){
+   if(render(mirror,0,0,sub)!=full||render(mirror,1,0,sub)!=clip)return 12;
+  }
   if(!mirror){
    if(!render(0,0,0,2))return 5;
    memcpy(unmirrored,material,sizeof(material));
