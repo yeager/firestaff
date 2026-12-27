@@ -47,10 +47,11 @@ to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
 at moving ornament edges and in encounters beyond the first Mummy.
-Check lateral creature steps, the right-side field in live combat,
-and groups crossing a visible portal. [The Mummy route](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
-covers a moving group beside a left-side field. Actual overlap
-still uses the original artwork.
+Check lateral creature steps, multiple fields and multi-creature groups.
+[The map 7 Ghost](docs/dm1/modern_general_static_ownership.md#a-creature-behind-or-inside-a-field)
+covers a single moving creature behind and inside a central portal.
+The right-side field in the map 1 Mummy fight still uses source art
+for the creature after the return through portal 4.
 Review distant creature contacts in other corridors. The
 [first Mummy](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
 is the only verified case for projecting soles directly onto G78.

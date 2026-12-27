@@ -351,3 +351,53 @@ unclassified pixels in the first G821 view, so the mesh stayed off.
 Removing that sensor in the control admitted both G821 mirrors and
 G613. The right-hand field occupied 563–569 pixels. These synthetic
 placements do not establish an ordinary right-hand encounter.
+
+### A creature behind or inside a field
+
+The map 7 Ghost demonstrates an actual F0113 and F0115 intersection.
+The field can cover a creature on its own square or one square
+farther from the party. ReDMCSB `DUNVIEW.C` F0128 visits D3C before
+D2C and D2C before D1C. F0113 writes the field after F0115 on the
+same square.
+
+The progressive presenter accepts a single scheduled creature in
+the centre lane, with one active D1C or D2C field. When the creature
+occupies the portal, the teleporter must link directly to the single
+group and the chain must end there. Otherwise the teleporter must be
+alone. A field over a verified first creature write now saves the
+room surface from before F0115. Bit 7 in the field receipt identifies
+those intersections. Every opaque projected creature texel must match
+a surviving writer or one of these intersections. All 30,464 viewport
+pixels must have exactly one final owner among the room, creature
+and field, with every field pixel inside its source zone.
+
+Both renderers draw the complete 3D surface behind the field. OpenGL
+checks the pre-field creature silhouette for history changes, so each
+new shimmer phase can reuse the previous pose. Movement to another
+square still cuts history. The indexed shimmer stays on top through
+the final EPX pass.
+
+The original-media test starts with a controlled camera at map 7
+(12,22,E). It leaves Ghost 66 at (15,22) and portal 93 at (14,22).
+An ordinary forward input at tick 1 and two idle ticks let the Ghost
+walk onto the portal. A backward input at tick 16 changes the depth.
+A second draw with just the visibility bit suppressed supplies the
+reference silhouette for each sample. CPU and OpenGL matched every
+output sample of the field, including the covered creature pixels.
+
+| Tick | Image | Field pixels | Intersections | OpenGL history |
+| --- | --- | ---: | ---: | --- |
+| 0 | G806 | 715 | 8 | Start |
+| 1 | G807 | 1,611 | 16 | Party step |
+| 2 | G807 | 1,612 | 22 | Reused |
+| 3 | G607 | 1,607 | 38 | Ghost step |
+| 16 | G807 | 709 | 18 | Party step |
+| 17 | G807 | 716 | 26 | Reused |
+
+This fixture exercises the native input and simulation after camera
+placement. It does not establish a campaign route to map 7. A separate
+normal-resource campaign probe took portal 3 during the Mummy fight,
+then strafed through portal 4 and turned north at (29,4). The Mummy
+remained in source art beside the right field and teleported from
+(29,3) to (30,1) at tick 3290. Neither a visible Mummy on the portal
+nor 3D support for that multi-portal view was established.

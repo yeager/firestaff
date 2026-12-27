@@ -1,3 +1,10 @@
+## Ghost and teleporter
+
+[CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-behind-or-inside-a-field)
+kept Ghost 66 in 3D as it walked onto portal 93. From a controlled
+map 7 start, the native field covered 8–38 original creature pixels
+per sample. Each retained its exact indexed foreground.
+
 ## Mummy and teleporter
 
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)

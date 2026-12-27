@@ -69434,6 +69434,17 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                     !s_m11_dm1_progressive_creature_pixels[at])
                     tag=(uint8_t)(M11_DM1_FIELD_UNDERLAY | (owner<<4) |
                                   (framebuffer[fbY*fbW+fbX]&15u));
+                /* A nearer F0113 can replace an opaque F0115 write.
+                 * Keep that exact intersection and its pre-creature
+                 * surface. Never infer it from equal palette colours. */
+                if (!tag && !owner && s_m11_dm1_progressive_creature_pixels[at]==1u &&
+                    !s_m11_dm1_progressive_door_pixels[at] &&
+                    !s_m11_dm1_progressive_item_pixels[at] &&
+                    !s_m11_dm1_creature_background_item[at] &&
+                    s_m11_dm1_creature_background_owner[at])
+                    tag=(uint8_t)(M11_DM1_FIELD_UNDERLAY | M11_DM1_FIELD_CREATURE_UNDERLAY |
+                                  (s_m11_dm1_creature_background_owner[at]<<4) |
+                                  (s_m11_dm1_creature_background_index[at]&15u));
                 m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
                 if (tag>=M11_DM1_FIELD_UNDERLAY) {
                     s_m11_dm1_progressive_overlay_pixels[at]=tag;
@@ -108538,7 +108549,7 @@ int M11_GameView_CopyDm1ModernFieldBackground(
     int any=0;
     for(size_t i=0;i<224u*136u;i++){
         uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
-        pixels[i]=tag>=M11_DM1_FIELD_UNDERLAY?tag&63u:0;
+        pixels[i]=tag>=M11_DM1_FIELD_UNDERLAY?tag&~M11_DM1_FIELD_UNDERLAY:0;
         any|=pixels[i];
     }
     return any!=0;

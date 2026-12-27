@@ -847,6 +847,85 @@ static int mixed_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
     return 1;
 }
 
+/* Controlled camera only. Map 7's original Ghost 66 moves onto portal
+ * 93 through the normal tick pipeline. Suppress only the visibility bit
+ * for a reference of the F0115 silhouette before each F0113 pass. */
+static int moving_field_check(M11_GameViewState *s,uint8_t *indexed)
+{
+    static uint8_t plain[320*200],reference[224*136],owner[224*136];
+    static uint8_t actor[224*136],field[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=7;
+    s->world.party.mapX=12;s->world.party.mapY=22;s->world.party.direction=1;
+    int stride=s->world.dungeon->maps[7].height;
+    uint8_t *tile=s->world.dungeon->tiles[7].squareData+14*stride+22;
+    uint8_t square=*tile;
+    if((square>>5)!=DUNGEON_ELEMENT_TELEPORTER ||
+       !dm1_v1_field_square_is_visible_open_pc34(square))return 0;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(int tick=0;tick<=17;tick++){
+        if(tick==1 || tick==16){
+            if(M11_GameView_HandleInput(s,tick==1?M12_MENU_INPUT_UP:M12_MENU_INPUT_DOWN)
+               ==M11_GAME_INPUT_IGNORED)return 0;
+        }else if(tick)M11_GameView_AdvanceIdleTick(s);
+        if(tick>3 && tick<16)continue;
+        int near=tick>=1 && tick<16,onField=tick>=3;
+        if(s->world.party.mapX!=(near?13:12) ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[7],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        *tile=(uint8_t)(square&~DM1_FIELD_TELEPORTER_VISIBLE_MASK_PC34);
+        M11_GameView_Draw(s,plain,320,200);
+        *tile=square;
+        if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,reference,sizeof(reference)))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(!r.valid || r.groupThing!=0x1042 || r.sourceMapX!=(onField?14:15) ||
+           r.sourceMapY!=22 || r.graphicsId!=(near?(onField?607:807):(onField?807:806)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernFieldBackground(s,field,sizeof(field)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        /* The shimmer must not cut history. Moving the party or the
+         * Ghost onto a different source square must cut it. */
+        int same=tick==2 || tick==17;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedCut==same ||
+            observedPreviousPoses!=same || observedPoseMotion!=same))return 0;
+#endif
+        int w,h,count=0,overlap=0,mesh=0;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            int k=y*224+x;
+            int covered=(field[k]&M11_DM1_FIELD_CREATURE_UNDERLAY)!=0;
+            if((field[k]!=0)+(actor[k]!=0)+(owner[k]!=0)!=1 ||
+               (reference[k]!=0)!=(actor[k] || covered))return 0;
+            overlap+=covered;
+            count+=field[k]!=0;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                const uint8_t *p=canvas+(((y+33)*4+j)*w+x*4+i)*4;
+                if(field[k]){
+                    unsigned color=expected_source(indexed,owner,x,y,i/2,j/2);
+                    if(memcmp(p,palette[color],3))return 0;
+                }else if(p[1]>90 && p[1]>2*p[0] && p[1]>2*p[2])mesh++;
+            }
+        }
+        printf("PC34 moving G%d tick=%d field=%d overlap=%d mesh=%d\n",
+               r.graphicsId,tick,count,overlap,mesh);
+        if(count<(near?1400:600) || !overlap || mesh<100)return 0;
+    }
+    return 1;
+}
+
 /* Native route to Chani, C013 torch and the first G248 grate. Public
  * movement and clicks only. No injected position, object, light or tick. */
 static void torch_walk(M11_GameViewState *s,const char *keys)
@@ -3745,6 +3824,10 @@ int main(void)
     }
 #endif
     if(!field_check(&view,indexed,rgba) || !mixed_field_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
+    if(!moving_field_check(&view,indexed))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
