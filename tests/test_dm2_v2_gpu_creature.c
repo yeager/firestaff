@@ -1,6 +1,7 @@
 #include "dm2_v2_gpu_creature.h"
 #include "dm2_v2_gpu_rgba_material.h"
 #include "dm2_v2_gpu_live_creatures.h"
+#include "dm2_v2_live_door_batch.h"
 #include "dm2_v1_creature.h"
 
 #include <SDL3/SDL.h>
@@ -79,6 +80,41 @@ static int eligible_check(void)
     ownership.item_gdat_blits = 0;
     ++frame.frame_generation;
     return !dm2_v2_gpu_live_creatures_eligible(&scene, &frame, &ownership, &walls);
+}
+
+static int door_creature_guard_check(void)
+{
+    DM2_V2_LiveScene scene = {0};
+    DM2_V1_ViewportM11FrameReceipt frame = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V2_LiveWallBatch walls = {0};
+    DM2_V2_LiveDoorBatch doors = {0};
+    frame.valid = ownership.valid = 1;
+    frame.frame_generation = walls.frame_generation =
+        scene.creature_blits.generation = doors.generation = 1;
+    frame.creature_material_plan_required = frame.creature_material_plan_consumed = 1;
+    frame.door_material_plan_consumed = 1;
+    frame.door_material_plan_hash = doors.plan_hash = 42;
+    frame.door_material_plan_command_count = doors.count = 1;
+    ownership.creature_gdat_blits = scene.creature_blits.count = 1;
+    scene.creature_blits.blits[0].dst_rect = (DM2_V1_ViewportRect){10, 10, 20, 20};
+    scene.creature_blits.blits[0].frame_w = 20;
+    scene.creature_blits.blits[0].frame_h = 20;
+    scene.doors.count = 1;
+    scene.mesh.unresolved_mask = 1;
+    if (!dm2_v2_gpu_live_scene_eligible_with_doors(
+            &scene, &frame, &ownership, &walls, &doors)) return 0;
+    ++doors.generation;
+    if (dm2_v2_gpu_live_scene_eligible_with_doors(
+            &scene, &frame, &ownership, &walls, &doors)) return 0;
+    --doors.generation;
+    ++doors.plan_hash;
+    if (dm2_v2_gpu_live_scene_eligible_with_doors(
+            &scene, &frame, &ownership, &walls, &doors)) return 0;
+    --doors.plan_hash;
+    scene.mesh.unresolved_mask |= 2;
+    return !dm2_v2_gpu_live_scene_eligible_with_doors(
+        &scene, &frame, &ownership, &walls, &doors);
 }
 
 static int overlay_guard_check(void)
@@ -209,7 +245,8 @@ int main(int argc, char **argv)
     const uint8_t *pixels;
     int result = 1;
     if (argc > 2 || (argc == 2 && strcmp(argv[1], "--real-media"))) goto done;
-    if (!vs || !fs || !cube || !eligible_check() || !overlay_guard_check()) goto done;
+    if (!vs || !fs || !cube || !eligible_check() || !overlay_guard_check() ||
+        !door_creature_guard_check()) goto done;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !(device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL))) {
         result = 77;

@@ -4,8 +4,9 @@ The opt-in GPU preview can now draw source-bound door panels, frames and
 buttons for eligible indoor frames. It clips source texels against the accepted
 V1 frame to preserve nearer scenery. The mounted DOS door fixture exercises
 GPU readback and checks the visible door pixels against V1. This is a
-screen-space source display pass. Physical door meshes, simultaneous
-creatures and doors, and matched original-executable captures remain open.
+screen-space source display pass. A DOS map-7 fixture also verifies combined GPU door and creature passes
+with readback before and after the creature draw. Physical door meshes and
+matched original-executable captures remain open.
 
 ## DOS fatal menu source layout
 

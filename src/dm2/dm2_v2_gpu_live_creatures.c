@@ -51,7 +51,7 @@ int dm2_v2_gpu_live_scene_eligible_with_doors(const DM2_V2_LiveScene *scene,
             doors->plan_hash != frame->door_material_plan_hash ||
             !frame->door_material_plan_consumed ||
             doors->count != (unsigned)frame->door_material_plan_command_count ||
-            scene->creature_blits.count || !scene->doors.count ||
+            !scene->doors.count ||
             scene->doors.count > DM2_V2_SCENE_CELL_COUNT) return 0;
         for (unsigned i = 0; i < scene->doors.count; ++i) {
             unsigned cell = scene->doors.doors[i].cell_index;

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Compose source-bound DM2 doors with GPU creatures in eligible preview frames.
+
 - Extend the experimental DM2 GPU preview with source-bound door display passes and visibility clipping. Unsupported compositions retain V1 presentation.
 
 - Adapt Modern DM1 GPU scene resolution under sustained load while

@@ -1,10 +1,8 @@
 ## DM2 Modern door composition
 
-The experimental GPU preview supports source-bound doors without creatures or
-other unresolved overlays. Visible door pixels are checked against the
-accepted V1 frame in the DOS GPU readback fixture. Continue with source-depth
-composition for doors and creatures together, animated/open door states and
-physical geometry. Validate against matched DOS executable captures before
+The experimental GPU preview supports source-bound doors and creatures
+together in eligible indoor frames. Continue with physical door geometry,
+source-depth composition for other overlays, and animated door verification. Validate against matched DOS executable captures before
 claiming visual parity. Greatstone's DM2 gallery is a visual reference only.
 Keep game assets sourced from the installed original media.
 
