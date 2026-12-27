@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include "csb_v22_gl_renderer.h"
+#include "csb_v22_horizontal_source_mean.h"
 #include "csb_v22_actor_detail.h"
 #include "csb_v22_brdf_lut.h"
 #include "csb_v22_ceiling_pbr.h"
@@ -95,6 +96,7 @@ typedef struct CSB_V22_GLState {
     int environment_quarter_turn;
     int horizontal_source_flip;
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
+    float ceiling_source_mean[3];
     int hdr_lighting;
     float exposure;
     float source_specular_light;
@@ -184,6 +186,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
+    "uniform vec3 ceiling_source_mean;\n"
     "uniform int horizontal_source_flip;\n"
     "uniform vec3 horizontal_map_pose;\n"
     "uniform float environment_turn;\n"
@@ -327,7 +330,9 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,r.zw+0.000001))){"
     "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
-    "source=world_normal.y<0.0?horizontal_ceiling_tint(albedo_atlas,tint_uv,r):"
+    /* A projected stipple stretches across nearby ceilings. Retain its
+     * palette mean and use world-space PBR for the Modern surface detail. */
+    "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
     "horizontal_floor_smooth_tint(albedo_atlas,tint_uv,r);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
@@ -1049,6 +1054,7 @@ int csb_v22_gl_renderer_create_scaled(
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
                    GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba,
                    GL_LINEAR, GL_CLAMP_TO_EDGE);
+    csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
     glActiveTexture(GL_TEXTURE1);
     upload_texture(state->detail, GL_RGBA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
@@ -1413,6 +1419,7 @@ int csb_v22_gl_renderer_update_materials(
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)host_unpack_buffer);
     restore_host_bindings(&host_bindings);
     if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
+    csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
     if (cache_slot < 0) {
         for (cache_slot = 0; cache_slot < CSB_V22_ENV_CACHE_SLOTS;
              ++cache_slot)
@@ -2454,6 +2461,8 @@ static int draw_internal(
                 (float)state->horizontal_map_direction);
     glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
+    glUniform3fv(glGetUniformLocation(state->scene_program, "ceiling_source_mean"),
+                 1, state->ceiling_source_mean);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds
      * prevent filtering into the adjacent atlas entries. */
     const float atlas_w = CSB_V22_F31_ATLAS_WIDTH;

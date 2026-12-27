@@ -1,6 +1,7 @@
 /* Exercise the production horizontal tint projection on decoded F31 media.
  * This verifies source sampling, not final lit scene or emulator parity. */
 #include "csb_v22_fmtowns_atlas.h"
+#include "csb_v22_horizontal_source_mean.h"
 #include "csb_v22_source_horizontal.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include <SDL3/SDL.h>
@@ -110,6 +111,32 @@ int main(int argc,char **argv)
         for (int y=0;y<h;++y) for (int x=0;x<224;++x)
             atlas[(CSB_V22_F31_HORIZONTAL_Y+y)*CSB_V22_F31_ATLAS_WIDTH+ax+x]=
                 (uint8_t)(indexed[(h-1-y)*224+x]*17);
+    }
+    /* Check the production linear-space mean against the original G79
+     * stipple histogram. Other atlas regions must not affect the result. */
+    {
+        static uint8_t rgba[CSB_V22_F31_ATLAS_RGBA_BYTES];
+        unsigned histogram[256]={0};
+        float mean[3],expected=0;
+        for (int y=0;y<CSB_V22_F31_CEILING_HEIGHT;++y)
+            for (int x=0;x<CSB_V22_F31_HORIZONTAL_WIDTH;++x) {
+                size_t p=(size_t)(CSB_V22_F31_HORIZONTAL_Y+y)*CSB_V22_F31_ATLAS_WIDTH+
+                         CSB_V22_F31_CEILING_X+x;
+                unsigned value=atlas[p];
+                ++histogram[value];
+                rgba[p*4]=rgba[p*4+1]=rgba[p*4+2]=(uint8_t)value;
+                rgba[p*4+3]=255;
+            }
+        for (int i=0;i<256;++i) {
+            float s=i/255.0f;
+            float linear=s<=0.04045f?s/12.92f:powf((s+0.055f)/1.055f,2.4f);
+            expected+=histogram[i]*linear/(224.0f*39.0f);
+        }
+        csb_v22_ceiling_source_mean(rgba,mean);
+        for (int c=0;c<3;++c) if (fabsf(mean[c]-expected)>0.00001f) goto done;
+        memset(rgba,255,4);
+        csb_v22_ceiling_source_mean(rgba,mean);
+        for (int c=0;c<3;++c) if (fabsf(mean[c]-expected)>0.00001f) goto done;
     }
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||

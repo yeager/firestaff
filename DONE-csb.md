@@ -14163,3 +14163,13 @@ aspects already handled by the blade builder. F31E/J GPU tests checked
 both axe subtypes in four directions and an off-center D3 placement.
 The controlled source-media fixture also compared CPU and shared output.
 A naturally thrown axe in a live encounter remains unverified.
+
+## CSB Modern ceiling tint
+
+Modern now averages the source ceiling stipple in linear color space
+before applying the world-space rock material. This prevents the
+perspective-painted source raster from stretching across the ceiling.
+The mean is refreshed with palette uploads. F31E/J original-media
+tests checked the mean against the decoded stipple histogram, and
+the wide GPU and live SDL tests passed. A 1920x1080 pose comparison
+showed the affected ceiling region. Original mode is unchanged.
