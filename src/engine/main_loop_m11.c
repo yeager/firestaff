@@ -3969,7 +3969,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             }
                         }
                         if (vexirkPair) m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
-                        if ((single || vexirkPair) && draw->creatureType == 14) {
+                        if (draw->creatureType == 3) {
+                            /* F0115:5330-5350 selects G594/G595 without a side or back. */
+                            primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
+                            primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
+                                draw->depthIndex, draw->graphicsId);
+                        } else if ((single || vexirkPair) && draw->creatureType == 14) {
                             if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);
                         }

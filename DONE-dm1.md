@@ -347,6 +347,17 @@ three separate bands on the visible outer curl. The previous renderer
 showed none. Bob reproduced the 306 articulated additions to the
 imported body.
 
+## Modern Wizard Eye orientation
+
+The PC34 Wizard Eye has no side or rear graphic. In controlled map 5
+views from (1,7), the groups at (1,6) and (0,7) both faced north.
+Looking north had shown the back of the model and looking west had
+shown its side. Both views now show the iris with the original crown
+reflection. G594 retained 2,570 source pixels in both views. Selecting
+G595 with a controlled attack cue retained 2,554 pixels and opened the
+pupil. CPU and GL passed these views and the G781 and G783 pair checks
+from (1,8,N) and (2,7,W). The group directions and AI were unchanged.
+
 ## Modern Wizard Eye attack iris
 
 A controlled facing and attack cue on map 5 at (1,7) north gave

@@ -79,6 +79,16 @@ static const char *const names[27]={
 };
 const char *dm1_modern_creature_name(int t){return t>=0&&t<27?names[t]:0;}
 
+/* ReDMCSB DUNVIEW.C G0219:1630 and F0115:5321-5350. The Wizard
+ * Eye has only front and attack images. STARTUP2.C F0460:907-926
+ * allocates the D3 and D2 pair for each, in that order. */
+int dm1_modern_wizard_eye_pose(int depthIndex,int graphicsId)
+{
+ static const int front[3]={594,781,780},attack[3]={595,783,782};
+ if((unsigned)depthIndex>=3u)return -1;
+ return graphicsId==front[depthIndex]?0:graphicsId==attack[depthIndex]?1:-1;
+}
+
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C G0219:1627,1642, F0115:5314-5379,5529-5533
@@ -94,6 +104,9 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
   case 0:profile=scorpion;break;
+  case 3:
+   /* Keep the pupil in view regardless of the GROUP travel direction. */
+   return dm1_modern_wizard_eye_pose(depthIndex,graphicsId)<0?-1:((partyFacing+2)&3);
   case 10:
    /* The active direction can lead the indexed GROUP image during a
     * turn. Keep the existing front and rear admission rules. */

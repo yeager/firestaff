@@ -1623,7 +1623,12 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
         /* For the pair the checked F0115 selection already resolved
          * side/back precedence and the owning ACTIVE aspect. */
-        if((single || vexirkPair) && draw.creatureType==14)
+        if(draw.creatureType==3){
+            /* G594/G595 show the same front-facing crown from every
+             * direction. Reflect Bob's stalks with the indexed image. */
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
+        }else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
         else if(single && draw.creatureType==13)
             /* F0115 prefers side/back views even while the ACTIVE aspect

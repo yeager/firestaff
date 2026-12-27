@@ -16,8 +16,18 @@ int main(void){
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=0&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
+  /* G594/G595 show the iris even as a group moves away. */
+  static const int eyes[2][3]={{594,781,780},{595,783,782}};
+  for(int hit=0;hit<2;hit++)for(int depth=0;depth<3;depth++){
+   int graphic=eyes[hit][depth];
+   CHECK(dm1_modern_wizard_eye_pose(depth,graphic)==hit);
+   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,depth,graphic,0)==((camera+2)&3));
+   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,depth,graphic,1)==((camera+2)&3));
+   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,(depth+1)%3,graphic,0)<0);
+  }
+  CHECK(dm1_modern_creature_draw_facing(3,dir,camera,0,592,0)<0);
   static const struct {int type,ids[3];} profiles[]={
    {0,{585,765,764}},{10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
    {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}

@@ -165,6 +165,7 @@ static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
+static int observedEyeFacing,observedEyeMirror,observedEyeAttack;
 static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
 static int observedPair,pairOccluded,pairFacing[2],pairCast[2],pairFlip[2];
 static float pairDepth[2],pairX[2],singleZ;
@@ -368,6 +369,14 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     observedBlur=post->motionBlurStrength;
     memset(observedScreamerDepth,0,sizeof(observedScreamerDepth));
     memset(observedTrioX,0,sizeof(observedTrioX));
+    observedEyeFacing=-1;
+    if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
+       scene->primitives[0].sourceCreatureType==3){
+        const Dm1ModernPrimitive *p=scene->primitives;
+        observedEyeFacing=p->sourceCreatureFacing;
+        observedEyeMirror=dm1_creature_mirrors_stance(p);
+        observedEyeAttack=p->creatureAttack>0.5f;
+    }
     observedMummyFacing=-1;observedMummyAttack=0;
     if(scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        scene->primitives[0].sourceCreatureType==10){
@@ -3052,6 +3061,42 @@ static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *f
        !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
             &s->world.dungeon->maps[map],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+/* Both map 5 groups face north. PC34 draws a frontal G594 or
+ * G595 for both, reflected only in the westward view. A controlled
+ * host cue requests the attack bitmap without changing the AI. */
+static int wizard_eye_check(M11_GameViewState *s,const char *archive,
+                            uint8_t *indexed,uint8_t *rgba)
+{
+    if(!creature_approach(s,archive,indexed,5,1,7,0))return 0;
+    for(int hit=0;hit<2;hit++)for(int west=0;west<2;west++){
+        uint8_t writers[224*136];
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        uint64_t meshes=0,items=0;
+        s->world.party.direction=west?3:0;
+        s->attackCueTimer=hit;s->attackCueCreatureType=3;
+        M11_GameView_Draw(s,indexed,320,200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!r.valid||r.groupThing!=(west?0x10a1:0x10a3)||r.creatureType!=3||
+           r.graphicsId!=594+hit||r.mirrored!=west||r.destinationX!=80||r.destinationY!=53||
+           r.destinationW!=64||r.destinationH!=61||M11_GameView_GetDm1CreatureDrawCount()!=1||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers))||
+           !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items)||
+           meshes!=1||items)return 0;
+        unsigned opaque=0;
+        for(unsigned i=0;i<sizeof(writers);i++)opaque+=writers[i]==1;
+        if(opaque!=(hit?2554u:2570u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1||observedEyeFacing!=(west?1:2)||
+            observedEyeMirror!=west||observedEyeAttack!=hit))return 0;
+#endif
+    }
     return 1;
 }
 
@@ -7073,6 +7118,10 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;
     }
+    if(!wizard_eye_check(&view,archive,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
     if(!wall_ring_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);

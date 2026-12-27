@@ -166,7 +166,8 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
 static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
-           (p->sourceCreatureType == 15 || p->sourceCreatureType == 21 ||
+           (p->sourceCreatureType == 3 || p->sourceCreatureType == 15 ||
+            p->sourceCreatureType == 21 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 
