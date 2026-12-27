@@ -13965,3 +13965,13 @@ C14 wood and stone clubs now use the source F0115 directional selection
 for their existing flight models. F31E/J GPU tests exercise the source
 subtypes in all headings, compare CPU and shared output, and check a
 controlled peripheral flight. Natural-play coverage remains open.
+
+## CSB Modern metallic roughness
+
+The scene shader now preserves authored perceptual roughness at every
+metalness value. Metalness still controls the diffuse and specular
+balance. The F31E/J armour GPU test holds geometry, color and normals
+fixed while changing roughness on a fully metallic surface. The two
+renders now differ, where the previous shader erased that difference.
+This validates the material response, not the physical calibration of
+every source-derived material or performance on dedicated GPUs.

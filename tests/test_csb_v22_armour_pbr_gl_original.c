@@ -110,6 +110,38 @@ int main(int argc, char **argv)
     draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
     if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
             projection, image, sizeof(image), W*4)) goto done;
+    /* A fully metallic authored surface still has independently authored
+     * roughness. Hold F31-derived color, geometry and normal detail fixed
+     * while changing only the linear roughness channel. */
+    {
+        unsigned char glossy[sizeof(detail)], matte[sizeof(detail)];
+        int changed_pixels = 0;
+        memcpy(glossy, detail, sizeof(detail));
+        memcpy(matte, detail, sizeof(detail));
+        for (size_t i = 3; i < sizeof(detail); i += 4) {
+            glossy[i] = 32;
+            matte[i] = 224;
+        }
+        draw.metallic = 1.0f;
+        draw.detail_rgba = glossy;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        draw.detail_rgba = matte;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        for (size_t i = 0; i < sizeof(prior); i += 4)
+            if (abs((int)prior[i] - (int)hostile[i]) +
+                abs((int)prior[i+1] - (int)hostile[i+1]) +
+                abs((int)prior[i+2] - (int)hostile[i+2]) >= 3)
+                ++changed_pixels;
+        printf("CSB metallic roughness: %d changed pixels\n", changed_pixels);
+        if (changed_pixels < 20) {
+            fputs("Metalness suppressed authored roughness\n", stderr);
+            goto done;
+        }
+        draw.metallic = 0.65f;
+        draw.detail_rgba = detail;
+    }
     /* A caller using a zero depth clear must not affect our GL_LESS pass,
      * and its clear value must survive the draw. */
     {

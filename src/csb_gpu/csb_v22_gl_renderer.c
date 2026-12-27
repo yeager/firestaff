@@ -410,7 +410,9 @@ static const char scene_fragment_source[] =
     "if(horizontal_relief&&planar_pass==0){"
     "vec3 relief_n=horizontal_relief_normal(n0,dpdx,dpdy,hx,hy);"
     "n=normalize(n+relief_n-n0);}\n"
-    "float rough=clamp(mix(detail.a,0.32,metal),0.08,1.0);"
+    /* ORM/actor detail alpha is perceptual roughness. Metalness changes
+     * the diffuse/F0 split, not the authored microfacet distribution. */
+    "float rough=clamp(detail.a,0.08,1.0);"
     "rough=filtered_roughness(rough,normal_length);\n"
     "if(planar_pass!=0 && world_pos.y<=planar_height+0.001) discard;"
     "vec3 eye=scene_eye;if(planar_pass!=0)eye.y=2.0*planar_height-eye.y;"
