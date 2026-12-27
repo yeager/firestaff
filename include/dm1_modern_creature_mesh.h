@@ -6,12 +6,12 @@
 #define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
-/* The Vexirk, Red Dragon and both final Lords need extra triangles for facial
- * features and seams. Keep ordinary Bob models and item imports
+/* The Couatl, Vexirk, Red Dragon and both final Lords need extra
+ * triangles for feathers, faces and seams. Keep ordinary Bob models and item imports
  * within their original limits. All fit the CSB actor packet. */
 #define DM1_MODERN_DETAILED_MAX_INDICES 24000u
 static inline unsigned dm1_modern_creature_index_limit(int type){
-    return type==14 || type==24 || type==25 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+    return type==13 || type==14 || type==24 || type==25 || type==26 ? DM1_MODERN_DETAILED_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
 }
 
 /* G627 and G630 ambient visibility through the second cuff welt. */
@@ -117,6 +117,17 @@ int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *o
  * Zero produces exactly the ordinary gait mesh. */
 int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
     DM1ModernCreatureMesh *out);
+/* The coil spans 65 sections of 16 corners. Resolve the seam
+ * before reducing the six-cell texture from 72 scales around each
+ * section to 12, preserving detail at the size of the PC34 frame. */
+#define DM1_MODERN_COUATL_COIL (65u*16u)
+#define DM1_MODERN_COUATL_UV_GAIN (1.0f/6.0f)
+/* G623 banks, G624 sweeps the wings back and G625 lifts them.
+ * G626 is the separate attack pose on the same topology. */
+typedef enum DM1CouatlForm {
+    DM1_COUATL_FRONT, DM1_COUATL_PROFILE, DM1_COUATL_REAR
+} DM1CouatlForm;
+int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out);
 /* G648 keeps the sparks and G649 retains only the core. */
 #define DM1_MATERIALIZER_CORE_VERTICES 162u
 typedef enum DM1MaterializerForm {

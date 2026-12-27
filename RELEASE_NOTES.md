@@ -116,6 +116,8 @@
 
 - In Modern DM1, Lord Chaos now faces the correct way in profile and raises a clawed hand from his torn cloak to cast.
 
+- The Modern DM1 Couatl banks, lifts its wings and bares its fangs to match the original poses. Overlapping feathers and scales follow its movement.
+
 - The Modern DM1 Materializer sheds its amber coils in a shower of sparks and gathers them around the blue core to attack.
 
 - Modern DM1 Lord Order folds his arms over a red-lined robe and wears a ridged headdress and blue shoulders striped with gold.

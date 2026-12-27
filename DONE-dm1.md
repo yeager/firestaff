@@ -617,6 +617,16 @@ fixtures check both faces, Lord Order's blue shoulders and the Grey
 Lord's blue eyes, gold cuffs and gold hem. These are isolated front
 views. The fusion sequence was not exercised.
 
+## Modern Couatl flight and bite
+
+The [editable Couatl](assets-v2/creatures/modern3d/bob/README.md#couatl-g623g626)
+banks in G623, folds both wings back in G624 and raises them in G625.
+The live G626 bite exposes the gold belly and the recessed palate.
+The [map 4 checks](docs/dm1/modern_couatl_bite.md) cover both mirrored
+profiles and three natural bite frames. CPU and OpenGL matched all
+seven D1 creature masks. The 26 other meshes retained their geometry
+in four sampled poses.
+
 ## Modern Couatl attack colors
 
 In a controlled original-media probe on map 4 at (28,15) south,

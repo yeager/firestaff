@@ -1908,12 +1908,25 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
         else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
-        else if(single && draw.creatureType==13)
-            /* F0115 prefers side/back views even while the ACTIVE aspect
-             * is attacking. Pose the bite only for its selected bitmap. */
-            primitive.creatureAttack=(float)(draw.graphicsId==626 ||
-                draw.graphicsId==844 || draw.graphicsId==845);
-        else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
+        else if(draw.creatureType==13){
+            /* DUNVIEW.C G0219:1640, F0115:5321–5331 and STARTUP2.C
+             * F0460:907–926. Side and rear precede ACTIVE's attack. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==626 || g==844 || g==845);
+            if(g==624 || g==840 || g==841)
+                primitive.sourceCouatlForm=DM1_COUATL_PROFILE;
+            if(g==625 || g==842 || g==843)
+                primitive.sourceCouatlForm=DM1_COUATL_REAR;
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            /* The open jaw projects six rows beyond the 90-row
+             * D1 frame. Leave room above it and fix the coil base. */
+            if(g==626){
+                float excess=primitive.height*(6.0f/90.0f);
+                primitive.height-=excess;
+                primitive.y-=0.5f*excess;
+                primitive.previousY=primitive.y;
+            }
+        }else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
             if(active->reserved0==(int)index &&
@@ -2808,6 +2821,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                 if(t->poses[j].key!=keys[i] ||
                    old->sourceCreatureFacing!=p->sourceCreatureFacing ||
                    old->sourceMaterializerForm!=p->sourceMaterializerForm ||
+                   old->sourceCouatlForm!=p->sourceCouatlForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;

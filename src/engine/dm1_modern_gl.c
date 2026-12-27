@@ -2212,6 +2212,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
    if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&
       triangle[k].tint!=-19.0f&&triangle[k].tint!=-20.0f&&
       hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   if(triangle[k].tint==-11.0f&&mesh->indices[i]<DM1_MODERN_COUATL_COIL){
+    triangle[k].u*=DM1_MODERN_COUATL_UV_GAIN;
+    triangle[k].v*=DM1_MODERN_COUATL_UV_GAIN;
+   }
    list->data[list->count++]=triangle[k];
   }
  }

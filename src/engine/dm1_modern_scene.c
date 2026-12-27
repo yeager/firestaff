@@ -1754,6 +1754,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
    float u=(wa*au+wb*bu+wc*cu)*8.0f;
    float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
+   if(scales&&p->sourceCreatureType==13&&mesh->indices[i]<DM1_MODERN_COUATL_COIL){
+    u*=DM1_MODERN_COUATL_UV_GAIN;v*=DM1_MODERN_COUATL_UV_GAIN;
+   }
    if(mapped){
     float factor=creature_contrast(contrast,DM1_MODERN_CREATURE_ATLAS_SIZE,u*0.125f,v*0.125f);
     if(p->sourceCreatureType==10){

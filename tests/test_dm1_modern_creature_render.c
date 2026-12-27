@@ -129,6 +129,8 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
     }
     if (type == 13) {
+        p.sourceCouatlForm = !(facing&1u) ? DM1_COUATL_PROFILE :
+                             facing==1 ? DM1_COUATL_REAR : DM1_COUATL_FRONT;
         p.width = 0.55f * ((facing & 1u) ? 64.0f : 112.0f) / 64.0f;
         p.height = 0.55f * ((facing & 1u) ? (attack ? 90.0f : 96.0f) : 93.0f) / 64.0f;
     }
@@ -1036,14 +1038,19 @@ static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
 static int couatl_strike(const float *pixels, const uint16_t *ids)
 {
     unsigned cyan[2] = {0, 0}, blue[2] = {0, 0}, palate = 0;
-    for (int y=10; y<30; ++y)
+    /* The recessed palate lies behind the fangs, below the green
+     * upper lip. Exclude both the dark throat and red tongue. */
+    for (int y=34; y<54; ++y)
         for (int x=W/2-14; x<W/2+14; ++x) {
             unsigned i=y*W+x;
             const float *c=pixels+3*i;
             if (ids[i]==6 && c[0]>0.012f && c[0]>1.3f*c[1] && c[0]>1.1f*c[2])
                 ++palate;
         }
-    if (palate<200) return 0;
+    if (palate<200) {
+        fprintf(stderr,"G626 palate=%u\n",palate);
+        return 0;
+    }
     for (int i=0; i<W*160; ++i) {
         const float *c = pixels+3*i;
         if (ids[i]!=6 || c[2]<0.02f || c[2]<1.5f*c[0]) continue;
@@ -1052,7 +1059,10 @@ static int couatl_strike(const float *pixels, const uint16_t *ids)
         if (c[2]>2.0f*c[1]) ++blue[wing];
     }
     for (int k=0; k<2; ++k)
-        if (cyan[k]<400 || blue[k]<15 || cyan[k]<3*blue[k]) return 0;
+        if (cyan[k]<400 || blue[k]<15 || cyan[k]<3*blue[k]) {
+            fprintf(stderr,"G626 wing=%d cyan=%u blue=%u\n",k,cyan[k],blue[k]);
+            return 0;
+        }
     return 1;
 }
 

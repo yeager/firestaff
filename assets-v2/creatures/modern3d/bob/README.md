@@ -151,28 +151,38 @@ The separate kneecaps retain the original bone material.
 
 ## Couatl G623–G626
 
-[13-couatl.pipe](13-couatl.pipe) reposes the existing DM1 Bob model
-using the four original PC34 frames. The S-shaped coil has 65 rings
-of 16 points, followed by the tongue and its fork, both eyes and three
-pairs of teeth. Keep these parts in order for the shared CPU and GL
-materials. The underside of the coil has alternating gold plates.
-Five flight feathers follow each leading spar into the downward
-stroke as the jaws separate. The fin on the returning tail stays
-below the neck. The wing motion and reach are inferred.
+[13-couatl.pipe](13-couatl.pipe) follows the four PC34 poses on
+map 4. ReDMCSB DUNVIEW.C G0219:1640 and F0115:5321–5331 select the
+profile and rear before an attack. STARTUP2.C F0460:907–926 allocates
+each D3/D2 pair in order. The projected graphic selects the matching
+wing and coil pose even when the group has no ACTIVE entry.
 
-G626 uses 343 cyan pixels and 47 blue pixels in its original bitmap.
-When the wings sweep down, the last ring of each 24-point feather
-retains its cobalt shade. The fin starts at vertex 2,623 and keeps the
-resting material. Three 42-point parts beginning at vertex 2,057 form
-the throat, palate and mouth floor. Index 3 guides the brown interior.
-The exact color transition and surface roughness are inferred.
+| PC34 | Bob setting | Gesture |
+| --- | --- | --- |
+| G623 | `s=0;hit=0` | Bank left above the nine rows of shadow |
+| G624, G840–841 | `s=-1;hit=0` | Sweep the wings back over the neck |
+| G625, G842–843 | `s=1;hit=0` | Raise both tips and drop the tail vane |
+| G626, G844–845 | `s=0;hit=1` | Open the jaw, lift the belly and bend both wings down |
 
-G623 has nine rows of shadow below the green scales. The progressive
-renderer fits the floating coil above those rows. The unmirrored G624
-profile looks right. Its two derived images are G841 and G840.
-The 2,674-vertex, 5,196-triangle mesh has 38 closed components in
-Bob at rest, strike and both gait extremes. The wing angles and face
-proportions differ from the original, particularly in the front view.
+The banked front also covers G838–839. The two samples usually used
+for gait store the profile and rear. The native phase adds a small
+wingbeat around the corresponding shoulder. The D1 bite allows six
+rows above the muzzle for perspective. G624 looks right before
+reflection. Its mirrored pose reflects the full coil.
+
+Each wing carries five flight feathers and seven shorter overlapping
+coverts. The keel is lighter and smoother than the surrounding vane.
+The serpent has 65 sections of 16 points. The scales wrap once around
+each section with 12 cells per turn after unwrapping the seam.
+G626 uses 343 cyan and 47 blue source pixels. The wing tips and
+feather fringes stay cobalt. Index 3 guides the recessed brown mouth.
+The depth of the gape and individual feather shapes are inferred.
+
+The mesh has 3,258 vertices and 6,292 triangles. Bob checked all 34
+parts for closed volume in four poses. The baker guards the boundaries
+used for the belly, ivory teeth, throat, wings and tail. The studio
+export approximates the native materials without the runtime scale
+relief, feather shading or wingbeat.
 
 ## Vexirk G627–G630
 
@@ -250,7 +260,7 @@ ambient light reaches each surface from nearby triangles.
 
 Bob verified 26 closed parts with positive volume at rest, strike and
 both gait extremes. The mesh contains 4,055 vertices and 7,998 triangles.
-Types 14, 24, 25 and 26 can use 24,000 indices. The Vexirk’s 23,994 corners fit
+Types 13, 14, 24, 25 and 26 can use 24,000 indices. The Vexirk’s 23,994 corners fit
 the 24,300-vertex CSB actor packet. The shared fixed array grew by 9,088
 bytes per mesh from the previous 19,456-index allocation. Other
 creature and item limits remain 16,384.

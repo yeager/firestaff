@@ -271,7 +271,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==6)out->roughness=m==0?0.86f:m==3?0.67f:0.64f;
  if(t==12&&m==3)out->roughness=0.75f;
- if(t==13)out->roughness=m==0?0.34f:m==1?0.27f:m==2?0.24f:0.47f;
+ if(t==13)out->roughness=m==0?0.52f:m==1?0.62f:m==2?0.36f:0.51f;
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
  if(t==16)out->roughness=m==0?0.48f:m==1?0.81f:0.23f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
@@ -542,13 +542,21 @@ static int build_pose(int t,float phase,float attack,int form,
   }
   return 1;
  }
+ /* G623–626 each have a separate bank and coil on a common skeleton.
+  * The Bob low/high samples carry the profile/rear joints, leaving
+  * the regular phase free for a small continuous wingbeat. */
+ float wingBeat=0.041f*s;
+ if(t==13){
+  s=form==DM1_COUATL_PROFILE?-1.0f:form==DM1_COUATL_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
  unsigned sourceBase=0;
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
   unsigned first=sourceBase;
   sourceBase+=part->vertices;
-  if(form==DM1_MATERIALIZER_CORE&&part->material!=3)continue;
-  if(form==DM1_MATERIALIZER_SPARKS&&part->material!=3&&part->material!=1)continue;
+  if(t==19&&form==DM1_MATERIALIZER_CORE&&part->material!=3)continue;
+  if(t==19&&form==DM1_MATERIALIZER_SPARKS&&part->material!=3&&part->material!=1)continue;
   DM1ModernCreatureMaterial material;
   if(!dm1_modern_creature_material(t,part->material,&material))goto fail;
   unsigned base=m->vertexCount;
@@ -562,7 +570,11 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
-   if(form==DM1_MATERIALIZER_SPARKS&&part->material==1){
+   if(t==13&&((first>=2183&&first<2623)||first==2782)){
+    float hinge=form==DM1_COUATL_FRONT ? -0.042f+0.05f*attack : 0.0f;
+    p->y+=wingBeat*fabsf(p->x-hinge);
+   }
+   if(t==19&&form==DM1_MATERIALIZER_SPARKS&&part->material==1){
     /* Both G648 profiles show the front coil paths as sparks.
      * Turn only the sparks into the side plane. The orb loses its
      * front glint, and F0115 mirrors the opposite view by heading. */
@@ -624,6 +636,11 @@ static int build_pose(int t,float phase,float attack,int form,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(rest->x+0.73f*rest->z)/BOB_SCALE;
    p->v=(rest->y-0.37f*rest->z)/BOB_SCALE;
+  }else if(t==13&&i<DM1_MODERN_COUATL_COIL){
+   /* The 65 sections of the coil each have 16 corners. Keep scales
+    * tied to that topology as the neck rises or turns sideways. */
+   p->u=(i%16u)/16.0f;
+   p->v=0.058f*(i/16u);
   }else if(t==14&&((i>=84&&i<1176)||(i>=2779&&i<3465))){
    /* The face retains the rest UVs. Both hands sample the open palm
     * pose even during flexion. Strike shear affects only model Z. */
@@ -733,6 +750,11 @@ static int build_pose(int t,float phase,float attack,int form,
 fail:
  m->vertexCount=m->indexCount=0;
  return 0;
+}
+
+int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_COUATL_PROFILE&&form!=DM1_COUATL_REAR)return 0;
+ return build_pose(13,phase,0.0f,form,out);
 }
 
 int dm1_modern_materializer_mesh(int form,float phase,DM1ModernCreatureMesh *out){

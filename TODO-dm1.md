@@ -19,6 +19,12 @@ forms at those distances. Compare a natural charge and disappearance
 against the controlled D1 cases. The Modern core stays solid while
 the original scatters some samples inside it.
 
+## PC34 Couatl
+
+Verify distant G840–841 profiles and G844–845 bites on a native route.
+Review the lower loop in profile and the moving wing tips against the
+PC34 shadows. Check overlapping members and retail bite timing.
+
 ## PC34 Lord Order and Grey Lord
 
 Verify G669 and G670 during a full native FUSE sequence. The controlled

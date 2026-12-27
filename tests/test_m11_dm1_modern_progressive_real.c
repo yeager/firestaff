@@ -434,6 +434,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             unsigned minimum=80;
             if(p->sourceCreatureType==2)
                 minimum=(p->sourceCreatureFacing&1)?34:p->sourceCreatureFacing==2?43:41;
+            else if(p->sourceCreatureType==13)
+                minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?51:
+                        p->sourceCouatlForm==DM1_COUATL_REAR?59:
+                        p->creatureAttack>0.5f?68:58;
             else if(p->sourceCreatureType==19)
                 minimum=p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS?25:
                         p->sourceMaterializerForm==DM1_MATERIALIZER_CORE?30:
@@ -4298,6 +4302,24 @@ static int wizard_eye_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
+/* Compare the four D1 wing poses with the original writer, including
+ * both mirrored profiles. G623–626 contain their own floor shadows. */
+static int couatl_d1_frame(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                           uint64_t *mask)
+{
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    uint8_t writers[224*136];
+    if(!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)))return 0;
+    silhouetteWriters=writers;
+#endif
+    int ok=M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,
+        M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4,mask);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    silhouetteWriters=NULL;
+#endif
+    return ok;
+}
+
 /* The live map 4 Couatl turns and attacks without a host damage cue.
  * F0115:5330-5331 selects its attack bitmap from ACTIVE's aspect. */
 static int couatl_bite_check(M11_GameViewState *s,const char *archive,
@@ -4329,8 +4351,7 @@ static int couatl_bite_check(M11_GameViewState *s,const char *archive,
                 int before=presentSuccess;
 #endif
                 if(active<0 || !(active&0x80) || s->attackCueTimer ||
-                   !M11_Dm1ModernProgressiveComposeWithCreatures(s,indexed,rgba,
-                       M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4,&mask) ||
+                   !couatl_d1_frame(s,indexed,rgba,&mask) ||
                    mask!=1u)goto finished;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 if(gpu&&presentSuccess!=before+1)goto finished;
@@ -8037,7 +8058,8 @@ int main(void)
         if(!draw.valid || draw.creatureType!=13 || draw.groupThing!=0x102d ||
            draw.graphicsId!=ids[rear][depth] || draw.depthIndex!=depth ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
-           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           !(depth?M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask):
+                   couatl_d1_frame(&view,indexed,rgba,&mask)) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
@@ -8104,7 +8126,7 @@ int main(void)
               view.world.creatureAICount,view.world.partyMapIndex,4,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
            dm1_modern_creature_draw_facing(13,0,dir,0,draw.graphicsId,draw.mirrored)!=2 ||
-           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           !couatl_d1_frame(&view,indexed,rgba,&mask) ||
            mask!=1u)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;

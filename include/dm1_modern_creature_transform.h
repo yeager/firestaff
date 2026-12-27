@@ -28,8 +28,8 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     strike=attack>=0.5f;
     /* The Bob gait translates the orb. That motion cancels when
      * independently fitting it to the fixed rear rectangle. */
-    if (form==DM1_MATERIALIZER_CORE) q=strike=0;
-    if (form==DM1_MATERIALIZER_SPARKS) strike=0;
+    if (type==19 && form==DM1_MATERIALIZER_CORE) q=strike=0;
+    if (type==19 && form==DM1_MATERIALIZER_SPARKS) strike=0;
     ++clock;
     for(int i=0;i<SLOTS;i++){
         if(entries[i].mesh&&entries[i].type==type&&entries[i].phase==q&&
@@ -41,9 +41,10 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     }
     if(!entries[slot].mesh)entries[slot].mesh=malloc(sizeof(*entries[slot].mesh));
     if(!entries[slot].mesh)return NULL;
-    int built=form ? dm1_modern_materializer_mesh(form,q*(6.28318530718f/PHASES),entries[slot].mesh) :
-        dm1_modern_creature_mesh_build_pose(type,q*(6.28318530718f/PHASES),
-                                            (float)strike,entries[slot].mesh);
+    float angle=q*(6.28318530718f/PHASES);
+    int built=type==13 && form ? dm1_modern_couatl_mesh(form,angle,entries[slot].mesh) :
+        form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
+        dm1_modern_creature_mesh_build_pose(type,angle,(float)strike,entries[slot].mesh);
     if(!built){
         free(entries[slot].mesh);entries[slot].mesh=NULL;
         return NULL;
@@ -63,7 +64,8 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
     const Dm1ModernPrimitive *p, float phase, float attack)
 {
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
-        p->sourceCreatureType == 19 ? p->sourceMaterializerForm : 0);
+        p->sourceCreatureType == 19 ? p->sourceMaterializerForm :
+        p->sourceCreatureType == 13 ? p->sourceCouatlForm : 0);
 }
 
 /* Fit a directional mesh to the source draw's projected bounds. */
@@ -181,8 +183,9 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-            p->sourceCreatureType == 15 || p->sourceCreatureType == 23 ||
-            p->sourceCreatureType == 21 || p->sourceCreatureType == 24 ||
+            p->sourceCreatureType == 13 || p->sourceCreatureType == 15 ||
+            p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
+            p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 
@@ -420,7 +423,10 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         enum { COIL = 65*16, FORK = COIL+42+45, TEETH = FORK+84+48+48+32 };
         if (index < COIL) {
             unsigned ring = index/16u;
-            if (point->ny < -0.28f) {
+            /* G626 turns the gold ventral plates toward the party.
+             * The return loop still shows its green back. */
+            int raised = p->creatureAttack > 0.5f && ring>=25 && ring<56;
+            if (raised ? point->nz > 0.57f : point->ny < -0.28f) {
                 mat = materials[3];
                 if (ring&1u) mat.baseColor[1] *= 0.39f;
                 mat.emissive[0] = 0.059f;
@@ -432,7 +438,7 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             }
         } else if (index < FORK) {
             mat.baseColor[0] = 0.95f;
-        } else if (index < TEETH) {
+        } else if (index < TEETH || (index>=2674 && index<2722)) {
             mat.baseColor[1] = 0.95f;
             mat.baseColor[2] = 0.86f;
             mat.roughness = 0.23f;
@@ -454,7 +460,27 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             if (index < FIN) {
                 int fringe = index >= VANES && (index-VANES)%24 >= 16;
                 float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
-                if (!fringe) underside *= 1.0f-0.90f*strike;
+                /* Five 12-point rings run out to each tip. G626
+                 * retains a cobalt rim even when facing the party. */
+                int tip=index>=2183 && index<2303 && (index-2183)%60>=48;
+                if (strike>0.0f) {
+                    float swept=(fringe||tip)?1.0f:0.1f*underside;
+                    underside+=strike*(swept-underside);
+                } else if (p->sourceCouatlForm==DM1_COUATL_REAR) underside*=0.35f;
+                else if (p->sourceCouatlForm==DM1_COUATL_FRONT && !fringe)
+                    underside=point->x>0.0f?0.86f:0.06f;
+            }
+            if (index>=2782) {
+                /* Seven overlapping 34-point coverts per wing. The
+                 * keel catches the light above each shaded vane. */
+                unsigned local=(index-2782)%34;
+                float keel=(local>0 && local<33 && (local-1)%8==0)?1.0f:0.0f;
+                float shade=local<9 ? 0.57f : 0.87f;
+                underside=point->x>0 && p->sourceCouatlForm==DM1_COUATL_FRONT &&
+                          p->creatureAttack<0.5f ? 0.90f-0.64f*keel : 0.29f-0.23f*keel;
+                mat.baseColor[1]*=shade+0.33f*keel;
+                mat.baseColor[2]*=shade+0.22f*keel;
+                mat.roughness=0.74f-0.22f*keel;
             }
             mat.baseColor[1] *= 1.0f - 0.95f*underside;
             mat.baseColor[2] += 0.14f*underside;

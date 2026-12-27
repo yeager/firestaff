@@ -65,7 +65,7 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==14||t==24||t==25||t==26?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==13||t==14||t==24||t==25||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
@@ -488,21 +488,38 @@ int main(void){
    }
    CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
   }else if(t==13){
-   /* Check the material boundaries for the coil and face. G626
-    * raises the upper fangs and sweeps both wings down. */
-   CHECK(!asset&&a.vertexCount==2674&&a.indexCount==15588);
-   unsigned wings[2]={0},raised=0;
+   /* G623 banks left. G624 carries both wings astern and G625
+    * raises both wing tips above the spine. G626 drops both tips. */
+   CHECK(!asset&&a.vertexCount==3258&&a.indexCount==18876);
+   static DM1ModernCreatureMesh profile,rear;
+   CHECK(dm1_modern_couatl_mesh(DM1_COUATL_PROFILE,0.4f,&profile));
+   CHECK(dm1_modern_couatl_mesh(DM1_COUATL_REAR,0.4f,&rear));
+   CHECK(profile.vertexCount==a.vertexCount&&rear.vertexCount==a.vertexCount);
+   CHECK(profile.indexCount==a.indexCount&&rear.indexCount==a.indexCount);
+   CHECK(!memcmp(a.indices,profile.indices,a.indexCount*sizeof(a.indices[0])));
+   CHECK(!memcmp(a.indices,rear.indices,a.indexCount*sizeof(a.indices[0])));
+   unsigned raised=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    if(i<1040)CHECK(p->material==0);
+    CHECK(p->material==profile.vertices[i].material&&p->material==rear.vertices[i].material);
+    if(i<DM1_MODERN_COUATL_COIL){
+     CHECK(p->material==0&&p->roughness>0.45f);
+     CHECK(p->u==(i%16u)/16.0f&&p->u==q->u&&p->v==q->v);
+     CHECK(p->u==rear.vertices[i].u&&p->v==profile.vertices[i].v);
+    }
     else if(i<1127)CHECK(p->material==2);
     else if(i<1339){
      CHECK(p->material==3);
      if(i>=1211&&q->y>p->y+0.22f)raised++;
     }
-    if(p->material==1&&fabsf(p->x)>0.32f&&p->y>q->y+0.28f)wings[p->x>0]++;
+    if(i>=2674&&i<2722)CHECK(p->material==3);
+    if(i>=2782)CHECK(p->material==1&&p->roughness>0.55f&&q->material==1);
+    if((i>=2231&&i<2243)||(i>=2291&&i<2303)){
+     CHECK(p->material==1&&(i<2243?p->y<0.8f:p->y>1.65f));
+     CHECK(q->y<0.75f&&rear.vertices[i].y>1.7f&&profile.vertices[i].z<0);
+    }
    }
-   CHECK(wings[0]>=45&&wings[1]>=45&&raised>=40);
+   CHECK(raised>=40);
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */
@@ -975,9 +992,9 @@ int main(void){
    }
    CHECK(seams>600&&scales>1600);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  /* Check the Golem club, rising Water Elemental and Dragon fangs
+  /* Check the Golem club, Couatl fangs, rising Water Elemental and Dragon
    * above. Their middle vertices can recede during the strike. */
-  if(t!=9&&t!=20&&t!=24){
+  if(t!=9&&t!=13&&t!=20&&t!=24){
    /* Keep testing the same Vexirk waist fold. The anatomical face
     * changes the position of the fold within the vertex array. */
    unsigned landmark=t==14?1694+7*50+9:a.vertexCount/2;
