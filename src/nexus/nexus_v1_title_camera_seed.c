@@ -287,7 +287,8 @@ int nexus_v1_title_scene_bootstrap(const uint8_t *dm, size_t dm_size,
             staged, ram_size, level_address) &&
         nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
             entry_state, staged, ram_size, 1, position_address) &&
-        nexus_v1_scene_depth_begin(staged, ram_size, 1);
+        nexus_v1_scene_depth_begin(staged, ram_size, 1) &&
+        nexus_v1_scene_bounds_context_initialize(staged, ram_size, 1);
     if (ok) memcpy(ram, staged, ram_size);
     free(staged);
     return ok;
@@ -315,7 +316,8 @@ int nexus_v1_title_scene_bootstrap_from_platform(Nexus_V1_PlatformPhase phase,
             staged, ram_size, level_address) &&
         nexus_v1_title_scene_initialize_from_start(dm, dm_size, dgn, dgn_size,
             entry_state, staged, ram_size, 1, position_address) &&
-        nexus_v1_scene_depth_begin(staged, ram_size, 1);
+        nexus_v1_scene_depth_begin(staged, ram_size, 1) &&
+        nexus_v1_scene_bounds_context_initialize(staged, ram_size, 1);
     if (ok) memcpy(ram, staged, ram_size);
     free(staged);
     return ok;

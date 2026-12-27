@@ -26,6 +26,22 @@ static void context_store(uint8_t *p, uint32_t value)
     p[3] = (uint8_t)value;
 }
 
+int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int verified)
+{
+    static const unsigned sources[] = {0x970ac, 0x970a4, 0x970a8, 0x970a0, 0x970b0};
+    static const uint32_t work[] = {0x06096880u, 0x060968ccu, 0x060968f8u,
+                                    0x06096924u, 0x06096954u};
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* 06089190..060891C8 publishes the scene pointers, then the five
+     * bounds work records. The values at 060970A0..060970B0 are live. */
+    context_store(ram + 0x97058, 1);
+    for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); ++i)
+        context_store(ram + 0x969ac + 4*i, context_long(ram + sources[i]));
+    for (size_t i = 0; i < sizeof(work) / sizeof(work[0]); ++i)
+        context_store(ram + 0x969c0 + 4*i, work[i]);
+    return 1;
+}
+
 int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
 {
     uint16_t count, shifted;

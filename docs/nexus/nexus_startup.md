@@ -6047,3 +6047,14 @@ context at the correct point in the frame.
 ```sh
 python3 -B scripts/verify_nexus_processing_pair.py <capture-directory> <native-library>
 ```
+
+The title bootstrap also publishes the bounds work context at 060969AC.
+The SH-2 block at 06089190 copies five live scene pointers and writes five
+fixed work-record addresses. The bounds batch verifier compares every RAM
+byte after this block against SH-2 execution, including altered pointer values.
+The initialization alone does not establish a valid projected title frame.
+
+```sh
+python3 -B scripts/verify_nexus_bounds_batch_sh2.py \
+  <DM.BIN> <cell-bounds-capture>/wram-hi.bin <native-library> --context-only
+```

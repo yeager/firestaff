@@ -17,6 +17,7 @@ TRACE_HASHES = {
 }
 
 RAM_HASH = "68a7162dc7befd35f67d9f9d7e8e929dadcd961a7e9c52fa4a9e618bbdeca702"
+CONTEXT_RAM_HASH = "3ee642a910e59cee979fa3c039ae5f8352fd9db9a45e165f15cf4ec321859100"
 
 
 class RegisterMachine(Machine):
@@ -102,14 +103,45 @@ class Traversal(ctypes.Structure):
                 ("phase", ctypes.c_uint), ("executed", ctypes.c_uint)]
 
 
+def verify_context_initialization(library, dm, ram):
+    start, stop = 0x06089190, 0x060891ca
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Bounds context instructions differ")
+    initialize = library.nexus_v1_scene_bounds_context_initialize
+    initialize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+    for values in ((0, 0, 0, 0, 0), (0x06012340, 0xffffffff, 7, 0x80000000, 19),
+                   tuple(int.from_bytes(ram[o:o+4], "big") for o in range(0x970a0, 0x970b4, 4))):
+        source = bytearray(ram)
+        for i, value in enumerate(values):
+            source[0x970a0+4*i:0x970a4+4*i] = value.to_bytes(4, "big")
+        machine = Machine(source)
+        machine.r[14] = 0
+        machine.run(start, {stop})
+        expected = bytearray(source)
+        for address, value in machine.mem.items():
+            expected[address-BASE] = value
+        native = ctypes.create_string_buffer(bytes(source), len(source))
+        if initialize(native, len(source), 0) or native.raw != source:
+            raise ValueError("Unverified bounds context changed memory")
+        if not initialize(native, len(source), 1) or native.raw != expected:
+            raise ValueError("Bounds context stores differ from SH-2")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
     parser.add_argument("ram", type=Path)
     parser.add_argument("native_library", type=Path)
     parser.add_argument("--trace", type=Path, help="Pinned Ymir bounds preparation trace")
+    parser.add_argument("--context-only", action="store_true", help="Verify only the bounds context stores using the cell-bounds capture")
     args = parser.parse_args()
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
+    if args.context_only:
+        if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != CONTEXT_RAM_HASH:
+            raise ValueError("Context input identity mismatch")
+        verify_context_initialization(ctypes.CDLL(str(args.native_library.resolve())), dm, ram)
+        print("Bounds context stores match SH-2")
+        return
     if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
         raise ValueError("Input identity mismatch")
     for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328),
@@ -145,6 +177,7 @@ def main():
         raise ValueError(f"Unexpected call sequence {calls}")
 
     library = ctypes.CDLL(str(args.native_library.resolve()))
+    verify_context_initialization(library, dm, ram)
     wait = library.nexus_v1_scene_bounds_wait
     wait.argtypes = [ctypes.c_uint8, ctypes.c_uint16, ctypes.POINTER(Wait)]
     for priority in (0, 0x1234, 0xffff):

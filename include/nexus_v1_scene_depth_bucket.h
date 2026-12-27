@@ -1,9 +1,13 @@
 #ifndef NEXUS_V1_SCENE_DEPTH_BUCKET_H
 #define NEXUS_V1_SCENE_DEPTH_BUCKET_H
+
 #include <stdint.h>
 #include <stddef.h>
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_scene_projected_candidates.h"
+/* Apply the bounds context stores at SH-2 06089190..060891C8.
+ * The scene pointers at 060970A0..060970B0 must already be published. */
+int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int verified);
 /* Select the signed camera depth before conversion to a bucket. */
 int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
     uint32_t mode, int32_t *selected);
