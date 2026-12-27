@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Keep the Mummy in 3D when you return through the second teleporter
+  during the HOLD encounter in Modern DM1.
+
 - Keep the map 7 Ghost in 3D as it walks into a teleporter in
   Modern DM1. The original blue shimmer stays in front.
 

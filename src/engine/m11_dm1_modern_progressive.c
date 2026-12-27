@@ -299,7 +299,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 }
 
 typedef struct ProgressiveFloorSensor {
-    int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide;
+    int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
 } ProgressiveFloorSensor;
 
 static int progressive_single_item(void)
@@ -347,7 +347,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
     unsigned short fieldActor=THING_ENDOFLIST;
-    int wallOrnamentsVerified=0;
+    int wallOrnamentsVerified=0,outerFieldSide=0;
     int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     if(floorSensor && drawCount>=1 && drawCount<=3){
@@ -441,11 +441,14 @@ static int progressive_source_scope(const M11_GameViewState *view,
         /* Bare closed fake walls in the outer lanes draw as walls. */
         if(centerField && abs(side)==2 && element==DUNGEON_ELEMENT_FAKEWALL &&
            !(square&(4u|DUNGEON_SQUARE_MASK_THING_LIST)))continue;
-        /* Admit one field provisionally. D1L/R must be disjoint.
-         * D1C/D2C must cover the actor with verified F0113 writes. */
+        /* F0113's bare D3L2/R2 zone lies entirely inside the
+         * matching D1 side zone. Require that near field below and
+         * keep both disjoint from the actor. A central D1C/D2C
+         * field must cover the actor with verified F0113 writes. */
+        int outerPortal=!centerField && forward==3 && abs(side)==2 && !outerFieldSide;
+        int nearPortal=centerField?(forward==centerField && !side):(forward==1 && abs(side)==1);
         if(singleCreature && element==DUNGEON_ELEMENT_TELEPORTER &&
-           !floorSensor->fieldForward &&
-           (centerField?(forward==centerField && !side):(forward==1 && abs(side)==1)) &&
+           (outerPortal || (nearPortal && !floorSensor->fieldForward)) &&
            dm1_v1_field_square_is_visible_open_pc34(square)){
             unsigned short portal=F0511_DUNGEON_GetSquareFirstThing_Compat(
                 dungeon,things,view->world.party.mapIndex,x,y);
@@ -453,6 +456,10 @@ static int progressive_source_scope(const M11_GameViewState *view,
             if(THING_GET_TYPE(portal)!=THING_TYPE_TELEPORTER || !things->teleporters ||
                things->teleporterCount<=0 || index>=(unsigned)things->teleporterCount ||
                things->teleporters[index].next!=fieldActor)return 0;
+            if(outerPortal){
+                outerFieldSide=side/2;
+                continue;
+            }
             if(fieldActor!=THING_ENDOFLIST){
                 unsigned group=THING_GET_INDEX(fieldActor);
                 if(THING_GET_TYPE(fieldActor)!=THING_TYPE_GROUP || !things->groups ||
@@ -487,6 +494,26 @@ static int progressive_source_scope(const M11_GameViewState *view,
                    (type==THING_TYPE_WEAPON && (!things->weapons || things->weaponCount<=0 ||
                        index>=(unsigned)things->weaponCount)))return 0;
                 thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                continue;
+            }
+            /* F0107 draws the unreadable inscription on the D2 side
+             * wall. Match the actual draw and its TextString before
+             * verifying the final F0791 raster below. */
+            if(singleCreature && !centerField && forward==2 && abs(side)==1 &&
+               type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
+               !floorSensor->fieldTextSide){
+                M11_Dm1ViewportInscriptionDrawFrameReceipt frame={0};
+                M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&frame);
+                if(!frame.valid || frame.overflow || frame.count!=1 ||
+                   frame.mapIndex!=view->world.party.mapIndex || frame.direction!=direction ||
+                   frame.partyX!=view->world.party.mapX || frame.partyY!=view->world.party.mapY ||
+                   frame.entries[0].mapX!=x || frame.entries[0].mapY!=y ||
+                   frame.entries[0].textStringIndex!=(int)index || !frame.entries[0].materialAvailable ||
+                   !things->textStrings || things->textStringCount<=0 ||
+                   index>=(unsigned)things->textStringCount || !things->textStrings[index].visible ||
+                   things->textStrings[index].next!=THING_ENDOFLIST)return 0;
+                floorSensor->fieldTextSide=side;
+                thing=THING_ENDOFLIST;
                 continue;
             }
             if(remote && type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
@@ -615,7 +642,47 @@ static int progressive_source_scope(const M11_GameViewState *view,
         if(guard==64)return 0;
     }
     if(centerField && !floorSensor->fieldForward)return 0;
+    if(outerFieldSide){
+        if(floorSensor->fieldSide!=outerFieldSide)return 0;
+        /* The remote D3 sensor passed the schedule check above.
+         * It has no F0108 or F0115 slot in this field view. */
+        floorSensor->outside=0;
+    }
+    if(floorSensor && floorSensor->fieldTextSide &&
+       floorSensor->fieldTextSide!=floorSensor->fieldSide)return 0;
     return !floorSensor || !floorSensor->outside || floorSensor->forward==2;
+}
+
+/* Authenticate the single F0107 inscription against all final wall
+ * writers. Reuse the pending primitive's mask until the field and
+ * creature pages have also passed the full partition check. */
+static int progressive_field_inscription(const M11_GameViewState *view,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,const uint8_t *indexed,
+    const uint8_t palette[256][3],uint8_t *mask)
+{
+    M11_Dm1ViewportInscriptionIndexedMaterial text;
+    unsigned count=0,matched=0;
+    if(!M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(0,&text) ||
+       !text.valid || text.width<1 || text.height<1 ||
+       text.width>M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+       text.height>M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+       text.destinationX<0 || text.destinationX>SOURCE_W-text.width ||
+       text.destinationY<VIEW_Y || text.destinationY>VIEW_Y+SOURCE_H-text.height ||
+       (draw->destinationX<text.destinationX+text.width &&
+        draw->destinationX+draw->destinationW>text.destinationX) ||
+       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+           view,mask,SOURCE_W*SOURCE_H*4u,&count) || !count)return 0;
+    for(int y=0;y<text.height;y++)for(int x=0;x<text.width;x++){
+        int at=y*M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE+x;
+        if(!text.alpha[at])continue;
+        int px=text.destinationX+x,py=text.destinationY+y;
+        const uint8_t *sample=mask+4*((py-VIEW_Y)*SOURCE_W+px);
+        unsigned color=indexed[py*320+px];
+        if(!sample[3] || color!=(16u|text.indexed[at]) ||
+           memcmp(sample,palette[color],3))return 0;
+        matched++;
+    }
+    return count==matched;
 }
 
 /* Source receipts identify the group/member. The writer page restricts
@@ -689,13 +756,17 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             if(!dm1_v1_field_render_plan_for_relative_pc34(floorSensor->fieldForward,side,&field) ||
                (side && draw.destinationX<field.dstX+field.dstW &&
                 draw.destinationX+(int)width>field.dstX))goto fail;
+            int inscription=floorSensor->fieldTextSide!=0;
+            if(inscription && !progressive_field_inscription(
+                view,&draw,indexed,palette,masks[ordinal]))goto fail;
             /* Each final pixel belongs to exactly one writer. Every
              * opaque F0115 texel must either survive or have a captured
              * F0113 replacement above its own verified room surface. */
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
-                if((ornaments[i]!=0)+(writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)
-                    goto fail;
                 int x=(int)(i%SOURCE_W),y=(int)(i/SOURCE_W);
+                int wall=inscription && masks[ordinal][4u*i+3u];
+                if(wall+(ornaments[i]!=0)+(writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)!=1)
+                    goto fail;
                 if(ornaments[i] && (x<field.dstX || x>=field.dstX+field.dstW ||
                    y<field.dstY || y>=field.dstY+field.dstH))goto fail;
                 int covered=(ornaments[i]&M11_DM1_FIELD_CREATURE_UNDERLAY)!=0;

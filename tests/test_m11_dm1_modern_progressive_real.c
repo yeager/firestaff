@@ -844,7 +844,54 @@ static int mixed_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba
             if(reach[1-pose]<100 || reach[pose]>20)return 0;
         }
     }
-    return 1;
+    /* Controlled return through portal 4. Group 3 faces away in D1C,
+     * portal 3 is in D1R, portal 4 is in D3R2 and TextString 28 is
+     * on the D2R wall. Preserve every final F0113 and F0107 pixel. */
+    if(!F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,things,
+           0x1003,THING_ENDOFLIST,1,oldX,oldY) ||
+       !F0514_DUNGEON_LinkThingToList_Compat(s->world.dungeon,things,
+           0x1003,THING_ENDOFLIST,1,29,3) ||
+       !dm1_v1_dungeon_set_group_directions_f0148_pc34(things,s->world.creatureAI,
+           s->world.creatureAICount,s->world.partyMapIndex,1,3,0))return 0;
+    s->world.party.mapY=4;s->world.party.direction=0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1CreatureHostPresentationReceipt rear={0};
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&rear);
+    static uint8_t marks[224*136*4],shimmer[224*136];
+    unsigned count=0;
+    uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(!rear.valid || rear.groupThing!=0x1003 || rear.graphicsId!=615 ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,marks,sizeof(marks),&count) ||
+       count!=29 || !M11_GameView_CopyDm1ModernFieldBackground(s,shimmer,sizeof(shimmer)) ||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,
+           &creatures,&items) || creatures!=1 || items)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    int inscription=-1,field=0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        int k=y*224+x;
+        if(!marks[k*4+3] && !shimmer[k])continue;
+        if(owner[k] || (marks[k*4+3] && shimmer[k]))return 0;
+        if(shimmer[k])field++;
+        else inscription=(y+33)*320+x;
+        for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+            int at=(((y+33)*4+j)*1280+x*4+i)*4;
+            if(memcmp(rgba+at,palette[expected_source(indexed,owner,x,y,i/2,j/2)],3))return 0;
+        }
+    }
+    printf("PC34 G615 return field=%d inscription=%u\n",field,count);
+    if(inscription<0 || field<150)return 0;
+    /* A stale index in the inscription invalidates the combined mesh. */
+    indexed[inscription]^=1;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,
+        &creatures,&items);
+    indexed[inscription]^=1;
+    return ok && !creatures && !items;
 }
 
 /* Controlled camera only. Map 7's original Ghost 66 moves onto portal

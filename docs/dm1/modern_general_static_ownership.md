@@ -306,7 +306,8 @@ active D1L or D1R field. F0128 must own the draw schedule. The portal
 must be the only Thing on its square. The complete F0113 field zone
 and the creature's F0115 rectangle must be horizontally separate.
 Every viewport texel must have exactly one final writer among the
-static room, field and creature. All surviving field writes must lie
+static room, field, creature and any separately verified D2 inscription.
+All surviving field writes must lie
 inside the matching PC34 zone. This permits restoring the two
 backgrounds independently. The final field still uses its indexed
 colours. Intersecting rectangles, missing underlays, extra overlays
@@ -343,7 +344,8 @@ tests both G821 mirrors and G613. A control hides the field to
 measure native creature coverage before F0113. Two intentionally
 overlapping placements put the group inside the portal. The field
 covered 2 side-view pixels and 178 central pixels. Both retained
-the original art. The live route covers the left field only.
+the original art. This approach covers the left field. The
+[return route](#returning-through-portal-4) below covers the right field.
 
 A separate local control moved portal 3 to the opposite side of the
 corridor in memory. An additional wall sensor then contributed 94
@@ -395,9 +397,45 @@ output sample of the field, including the covered creature pixels.
 | 17 | G807 | 716 | 26 | Reused |
 
 This fixture exercises the native input and simulation after camera
-placement. It does not establish a campaign route to map 7. A separate
-normal-resource campaign probe took portal 3 during the Mummy fight,
-then strafed through portal 4 and turned north at (29,4). The Mummy
-remained in source art beside the right field and teleported from
-(29,3) to (30,1) at tick 3290. Neither a visible Mummy on the portal
-nor 3D support for that multi-portal view was established.
+placement. It does not establish a campaign route to map 7.
+
+### Returning through portal 4
+
+The normal-resource I34E campaign probe follows the HOLD route through
+the food weight. At tick 3252 the party is on map 1 at (29,3,E), with
+Mummy 3 at (29,4). One forward command takes portal 3. After the five
+ordinary idle ticks in the input helper and ten additional idle ticks,
+a right strafe takes portal 4 to (29,4,E) at tick 3269. Five idle ticks
+and a left turn reveal the Mummy facing north at (29,3). No party,
+creature or portal data was changed for this run.
+
+ReDMCSB `DUNVIEW.C` F0113 places the D3R2 field zone entirely inside
+D1R. The mirrored D3L2 zone likewise fits inside D1L. Both teleporters
+must be the only Thing on their own square. The D3 sensor four squares
+to the side is outside the F0128 schedule. The D2 wall between the
+actor and the near field carries TextString 28. F0107 and F0791 select
+G259 and leave 29 opaque samples in its 6 by 17 box. The presenter
+checks the current inscription draw, its indexed material and the
+final wall writers. Every viewport pixel must belong to exactly one
+of the room, creature, field or inscription. The original EPX pass
+preserves the inscription and field. The mesh remains disjoint from
+both rectangles.
+
+| Tick | G615 writers | Field pixels | OpenGL history |
+| --- | ---: | ---: | --- |
+| 3275 | 1,747 | 231 | Party turn |
+| 3276 | 1,747 | 230 | Reused |
+| 3279 | 1,747 | 230 | Reused |
+| 3286 | 1,747 | 223 | Reused |
+| 3289 | 1,747 | 227 | Reused |
+| 3290 | 0 | 204 | Mummy teleported |
+| 3293 | 0 | 208 | Reused |
+
+The Mummy moved directly to (30,1) at tick 3290. No intervening
+sprite on the field was observed. In four paired captures through
+tick 3286 the native indexed viewport, owner page and every output
+pixel of the inscription and field matched the earlier version on
+both renderers. A separate automated fixture positions the original
+group for the return view. It checks every field and inscription
+sample and rejects the mesh if one inscription index is changed.
+The mirrored multi-portal layout has no equivalent campaign capture.

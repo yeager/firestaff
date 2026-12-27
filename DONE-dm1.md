@@ -1,3 +1,9 @@
+## Mummy after portal 4
+
+[Original-media CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
+kept the rear-facing Mummy in 3D until it teleported at tick 3290.
+The wall inscription and right-side field retained their source pixels.
+
 ## Ghost and teleporter
 
 [CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-behind-or-inside-a-field)
