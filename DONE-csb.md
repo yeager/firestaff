@@ -12432,8 +12432,11 @@ the CPU readback, verify host context/bindings and force an original D0C
 teleporter to check fallback. The M11 compositor test checks letterboxing,
 lazy capture, CPU fallback, and software/brightness/filter guards. Additional
 synthetic pixel comparisons cover 1080p, 4K, 32:9 and overlay ordering.
-The retry test covers mode changes and capture before close. These checks do not
-establish sustained performance or live gameplay parity on other drivers.
+The retry test covers mode changes and capture before close. A target
+restore failure is retried once. The CPU fallback also checks for a stranded
+shared target before presenting. Fault-injection tests cover transient and
+persistent restore failures. These checks do not establish sustained
+performance or live gameplay parity on other drivers.
 
 A focused benchmark of the persistent target used an accelerated
 Ryzen 9 9950X3D radeonsi Mesa 26.2.4 context, a hidden SDL OpenGL window,

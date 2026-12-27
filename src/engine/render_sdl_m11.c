@@ -2994,6 +2994,16 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (!rgba || logicalWidth <= 0 || logicalHeight <= 0) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    /* A failed shared-page restore may leave our target selected.
+     * Recover it before the CPU fallback tries to present the window. */
+    if (g_state.shared_page &&
+        SDL_GetRenderTarget(g_state.renderer) == g_state.shared_page &&
+        (!SDL_SetRenderTarget(g_state.renderer, NULL) ||
+         SDL_GetRenderTarget(g_state.renderer))) {
+        return M11_RENDER_ERR_RENDERER;
+    }
+#endif
 
     const int acquired = rgba == g_state.pendingRGBA;
     const int repeat = rgba == g_state.presentBuffer;
@@ -3917,8 +3927,11 @@ int M11_Render_PresentSharedGL(unsigned int texture, int viewport_width,
         composed = SDL_RenderClear(g_state.renderer) &&
             SDL_RenderTexture(g_state.renderer, g_state.shared_hud, NULL, &page_rect) &&
             SDL_RenderTexture(g_state.renderer, g_state.shared_view, NULL, &destination);
-        /* Always leave the renderer on the window, including on draw failure. */
-        if (!SDL_SetRenderTarget(g_state.renderer, NULL) || !composed) return 0;
+        /* Retry a transient restore failure. The CPU fallback also checks
+         * for a stranded shared target before presenting. */
+        if ((!SDL_SetRenderTarget(g_state.renderer, NULL) &&
+             !SDL_SetRenderTarget(g_state.renderer, NULL)) ||
+            SDL_GetRenderTarget(g_state.renderer) || !composed) return 0;
     }
     if (!SDL_RenderClear(g_state.renderer) ||
         !m11_draw_dm1_lateral(dx, dy, dw, dh) ||

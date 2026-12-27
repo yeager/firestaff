@@ -7,13 +7,26 @@
 #include <GL/glext.h>
 #include <SDL3/SDL.h>
 static bool test_present(SDL_Renderer *renderer);
+static bool test_set_target(SDL_Renderer *renderer, SDL_Texture *texture);
 #define SDL_RenderPresent test_present
+#define SDL_SetRenderTarget test_set_target
 #include "../src/engine/render_sdl_m11.c"
 #undef SDL_RenderPresent
+#undef SDL_SetRenderTarget
 
 static SDL_Surface *observed;
 static int captures;
+static int fail_window_target;
 static unsigned char expected[640 * 400 * 4];
+
+static bool test_set_target(SDL_Renderer *renderer, SDL_Texture *texture)
+{
+    if (!texture && fail_window_target > 0) {
+        --fail_window_target;
+        return false;
+    }
+    return SDL_SetRenderTarget(renderer, texture);
+}
 
 static bool test_present(SDL_Renderer *renderer)
 {
@@ -124,6 +137,22 @@ int main(void)
     pixels = M11_Render_GetPresentedRGBA(&width, &height);
     CHECK(pixels && !memcmp(pixels, expected, sizeof(expected)) && captures == 2 &&
           !M11_Render_HasSharedGLPresentation());
+    /* A transient restore failure is retried. A persistent failure must
+     * not present the CPU fallback into the offscreen target. */
+    CHECK(M11_Render_BeginSharedGL());
+    fail_window_target = 1;
+    CHECK(M11_Render_PresentSharedGL(texture, 448, 272, 2, 0, 33,
+                                     indices, palette, capture, NULL));
+    CHECK(!SDL_GetRenderTarget(renderer) && !fail_window_target);
+    CHECK(M11_Render_BeginSharedGL());
+    fail_window_target = 3;
+    CHECK(!M11_Render_PresentSharedGL(texture, 448, 272, 2, 0, 33,
+                                      indices, palette, capture, NULL));
+    CHECK(SDL_GetRenderTarget(renderer) == g_state.shared_page);
+    CHECK(M11_Render_PresentRGBA(expected, 640, 400) == M11_RENDER_ERR_RENDERER);
+    CHECK(!fail_window_target);
+    CHECK(M11_Render_PresentRGBA(expected, 640, 400) == M11_RENDER_OK &&
+          !SDL_GetRenderTarget(renderer));
     M11_Render_ReleaseSharedGL();
     glDeleteTextures(1, &texture);
     if (g_state.texture) SDL_DestroyTexture(g_state.texture);
