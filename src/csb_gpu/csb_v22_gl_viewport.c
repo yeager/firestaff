@@ -4656,10 +4656,10 @@ static int prepare_wide_wall_decals(
 /* F31 F0124 paints the wall-set frame at C733/C726/C727. F0095
  * loads the left jamb and top from slots 1 and 5 of the 40-item set;
  * F1000 mirrors the left jamb for the right side. */
-static int append_wide_d1c_frame_part(
+static int append_wide_front_frame_part(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const uint8_t palette[16][3], const uint8_t *graphics, size_t graphics_size,
-    int graphic, int zone, int mirror, CSB_V22_GLWallDecal *draws, int count)
+    int graphic, int zone, int mirror, int depth, CSB_V22_GLWallDecal *draws, int count)
 {
     uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -4698,7 +4698,7 @@ static int append_wide_d1c_frame_part(
     world->source_slot=14; world->zone_index=zone;
     world->width=width; world->height=height; world->normal[2]=1;
     clip->count=4; clip->normal[2]=1;
-    const float z=-0.5f+0.0005f;
+    const float z=0.5f-(float)depth+0.0005f;
     const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
     for (int v=0;v<4;++v) {
         int right=v==1 || v==2, bottom=v>=2;
@@ -4723,7 +4723,7 @@ static int append_wide_d1c_frame_part(
 /* F31 F0124/F0110 draws the D1C button on the front frame when
  * DOOR.Button is set. Its C696 anchor is independent of door state.
  * Project the native rectangle onto the Modern door plane. */
-static int append_wide_d1c_door_button(
+static int append_wide_front_door_frames(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
     const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
@@ -4737,7 +4737,7 @@ static int append_wide_d1c_door_button(
     if (!d || !graphics) return -1;
     for (int i=0;i<scene->cells.count;++i) {
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
-        if (cell->depth!=1 || cell->lateral!=0) continue;
+        if ((cell->depth!=1 && cell->depth!=2) || cell->lateral!=0) continue;
         raw=cell->raw_square;
         /* F0172 chooses C17_DOOR_FRONT when orientation differs
          * from the direction parity. Side doors have no F0110 call. */
@@ -4753,16 +4753,20 @@ static int append_wide_d1c_door_button(
         int wall_set=d->map_wall_set[runtime->current_level];
         if (wall_set<0 || wall_set>15) return -1;
         int first=86+40*wall_set;
-        count=append_wide_d1c_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+5,733,0,draws,count);
+        count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                         first+(cell->depth==1 ? 5 : 6),
+                                         cell->depth==1 ? 733 : 730,0,cell->depth,draws,count);
         if (count<0) return -1;
-        count=append_wide_d1c_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+1,726,0,draws,count);
+        count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                         first+cell->depth,cell->depth==1 ? 726 : 724,
+                                         0,cell->depth,draws,count);
         if (count<0) return -1;
-        count=append_wide_d1c_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+1,727,1,draws,count);
+        count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                         first+cell->depth,cell->depth==1 ? 727 : 725,
+                                         1,cell->depth,draws,count);
         if (count<0) return -1;
-        if (!(record[2]&0x40)) continue;
+        /* D2 button scaling has a separate source path. */
+        if (cell->depth!=1 || !(record[2]&0x40)) continue;
         if (!profile->fmtowns_layout696_bytes || count>=CSB_V22_GL_MAX_WALL_DECALS ||
             !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
                 profile->fmtowns_layout696_size,1953,8,9,0,0,&sx,&sy)) return -1;
@@ -4893,7 +4897,7 @@ static int draw_wide_contents_internal(
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
         if (wall_count < 0) return 0;
-        wall_count = append_wide_d1c_door_button(state, profile, runtime,
+        wall_count = append_wide_front_door_frames(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
         if (wall_count < 0) return 0;
         /* Wall Things are handled by F0107/F0115 above. Ordinary walls

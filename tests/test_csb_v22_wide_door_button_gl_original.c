@@ -146,6 +146,40 @@ int main(int argc, char **argv)
            argv[4],jamb,top);
     if (jamb<400 || top<200) FAIL();
     dungeon.map_wall_set[0]=saved_set;
+    /* The same original door is two squares ahead from (16,6). F0121
+     * selects the D2 frame graphics and C724/C725/C730 layout zones. */
+    runtime->party_x=16;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    dungeon.map_wall_set[0]=1;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    static uint8_t decoded[65536];
+    CSB_V1_FmtownsItemDecodeReceipt part;
+    int sx,sy;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,88,
+            decoded,sizeof(decoded),&part) ||
+        !csb_v1_media720_f0635_object_origin(layout,layout_size,724,
+            part.width,part.height,0,0,&sx,&sy)) FAIL();
+    int d2left=(int)(W*0.5+(sx-112)*(double)H/136.0);
+    int d2top=(int)(sy*(double)H/136.0);
+    int right=(int)(W*0.5+(sx+part.width-112)*(double)H/136.0);
+    int bottom=(int)((sy+part.height)*(double)H/136.0);
+    int d2_changed=0;
+    for (int y=d2top;y<bottom && y<H;++y)
+        for (int x=d2left;x<right && x<W;++x) {
+            if (x<0 || y<0) continue;
+            size_t i=((size_t)y*W+x)*4;
+            int delta=0;
+            for (int c=0;c<3;++c) {
+                int v=abs((int)plain[i+c]-(int)decorated[i+c]);
+                if (v>delta) delta=v;
+            }
+            d2_changed+=delta>=20;
+        }
+    printf("F31%s D2C source jamb region: %d changed pixels\n",argv[4],d2_changed);
+    if (d2_changed<80) FAIL();
+    dungeon.map_wall_set[0]=saved_set;
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

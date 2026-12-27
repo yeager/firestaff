@@ -1,7 +1,7 @@
 ## CSB Modern door frame
 
-Review front frames at other distances and side-facing doors. D1C
-source jambs and lintel now render on the front plane.
+Review D2 button scaling, D3 and lateral front frames, and side-facing
+doors. D1C and D2C source jambs and lintels now render.
 
 ## CSB Modern carried projectile coverage
 

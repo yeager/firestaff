@@ -13975,3 +13975,12 @@ fixed while changing roughness on a fully metallic surface. The two
 renders now differ, where the previous shader erased that difference.
 This validates the material response, not the physical calibration of
 every source-derived material or performance on dedicated GPUs.
+
+## CSB Modern second-square door frames
+
+The centered D2 front-door view now uses the F0121 frame top and
+mirrored jambs, selected from the current wall set by F0095. Their
+C730/C724/C725 native anchors are projected at the second-square
+front plane. F31E/J GPU tests render the same original door from one
+and two squares away and check wall-set changes in the D2 jamb region.
+D2 button scaling and D3 or lateral door frames remain open.
