@@ -12,6 +12,39 @@ or up to two unmarked floor sensors. Supported groups are a lone walking
 Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
 projectiles, doors and unsupported terrain retain the fitted central canvas.
 
+## Terrain outside a cropped view
+
+The intermediate layout uses the same source rectangles for visibility
+and drawing. The renderer rounds each outer edge outwards and retains
+one extra texture column for SDL linear filtering. A bare open pit
+(`0x48`) or stairs (`0x60`, `0x64`, `0x68`, `0x6c`) can lie beyond
+that margin without forcing the fitted central view. The ray walk still
+checks every Thing across both complete bands. A mesh can extend beyond
+its square. No object or creature is removed based on the crop.
+
+The PC34 tests compare each original view with a scene copy in which
+a wall blocks the hidden square. The counts below are changed samples
+at matching ray centres on 712 × 200 CPU and 2136 × 600 OpenGL images.
+Neither side changed inside its padded crop. The central 1280 × 800
+image was byte-identical with and without the side pass.
+
+| Drawable | Map and pose | Hidden square | CPU changes | GL changes | Both |
+| --- | --- | --- | ---: | ---: | ---: |
+| 800 × 450 | 1 (6,27,E) | Stairs (6,26) | 24,979 | 24,984 | 24,979 |
+| 1066 × 450 | 2 (11,1,S) | Pit (15,3) | 3,209 | 3,304 | 3,173 |
+
+These controlled poses both place the square beyond the left edge.
+At 1600 × 450 both retain the fitted central canvas. At 1036 × 450 the
+left crop starts at column 376.85 of the 3× texture. Column 375 still
+intersects the stair and is inside the conservative filtering margin.
+The test rejects this view and a stale source grid.
+
+A queued crop belongs to the validated drawable and central rectangle.
+If either changes before presentation, SDL skips the bands for that
+frame. The resize test queues a 2560 × 1080 layout, widens it to
+2880 × 1080 and verifies the central image and empty bands. Queuing
+the same texture revision for the new layout restores the sides.
+
 ## Closed pits
 
 ReDMCSB `DUNGEON.C` F0172 lines 2628–2650 treats a closed pit as

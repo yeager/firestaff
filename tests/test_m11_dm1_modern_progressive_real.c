@@ -38,6 +38,7 @@ static int lateralExpected,lateralVerified;
 static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
 typedef struct LateralTerrain { int kind,x,z,left; } LateralTerrain;
 static LateralTerrain sideTerrain[2];
+static int sideCropWidth;
 static int coinSubtype,coinCell;
 static int sidePair,sideHidden,sideClipped;
 
@@ -141,11 +142,19 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             control=*scene;
             int wall=tile->kind==DUNGEON_ELEMENT_FAKEWALL;
             if(!base || !without || control.solid[tile->z][tile->x]!=wall ||
-               control.sourceClass[tile->z][tile->x]!=!wall)exit(1);
+               control.sourceClass[tile->z][tile->x]!=(sideCropWidth?tile->kind:!wall))exit(1);
             control.solid[tile->z][tile->x]=!wall;control.sourceClass[tile->z][tile->x]=wall;
             if(!dm1_modern_gl_adapter_lateral(user,&control,camera,revision,width,height,base,exposure) ||
                !dm1_modern_scene_render(&control,&reference,&frame) ||
                !dm1_modern_tonemap_rgba8(&frame,without,w*4,exposure))exit(1);
+            if(sideCropWidth){
+                int first=(int)floorf(196*scale*(1600-sideCropWidth)/880.0f)-1;
+                for(int y=0;y<height;y++)for(int x=first;x<width-first;x++){
+                    if(x>=196*scale && x<516*scale)continue;
+                    int at=4*(y*width+x);
+                    if(memcmp(rgba+at,base+at,3))exit(1);
+                }
+            }
             unsigned hits=0,changes=0,both=0;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){
                 if(x>=196 && x<516)continue;
@@ -154,13 +163,17 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int delta=memcmp(rgba+at,base+at,3)!=0;
                 int hit=memcmp(cpu+pos,without+pos,3)!=0;
                 if((hit || delta) && (x<196)!=tile->left)exit(1);
+                if(sideCropWidth && hit && x>=(int)floorf(196*(1600-sideCropWidth)/880.0f)-1)
+                    exit(1);
                 hits+=hit;changes+=delta;both+=hit&&delta;
             }
             free(base);free(without);
             fprintf(stderr,"%s (%d,%d) CPU %u GL %u overlap %u\n",
+                    sideCropWidth?"Cropped terrain":
                     wall?"Fake wall":tile->kind==DUNGEON_ELEMENT_PIT?"Closed pit":"Teleporter",
                     tile->x,tile->z,hits,changes,both);
-            if(hits<5000 || both*10<9*hits || both*10<9*changes)exit(1);
+            /* The distant map 2 pit occupies a smaller off-screen strip. */
+            if(hits<(sideCropWidth?3000u:5000u) || both*10<9*hits || both*10<9*changes)exit(1);
         }
         if(lateralExpected){
             static Dm1ModernScene empty;
@@ -2569,6 +2582,79 @@ static int lateral_pit_check(M11_GameViewState *s,const char *archive,
         }
     }
     printf("PC34 32:9 closed pits, map 11 strafe and four-cover row\n");
+    return 1;
+}
+
+/* Native PC34 bare terrain. At 450 high the central 720 pixels and
+ * the two full 440-pixel bands make the crop independently measurable. */
+static int lateral_crop_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct { int map,x,z,dir,tx,tz,square,w; } poses[]={
+        {1, 6,27,1, 6,26,0x68,800},
+        {2,11, 1,2,15, 3,0x48,1066}
+    };
+    for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        int m=poses[i].map,x=poses[i].x,z=poses[i].z,dir=poses[i].dir;
+        int tx=poses[i].tx,tz=poses[i].tz;
+        s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=m;
+        s->world.party.mapX=x;s->world.party.mapY=z;s->world.party.direction=dir;
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        const struct DungeonMapDesc_Compat *map=&d->maps[m];
+        unsigned char *tiles=d->tiles[m].squareData;
+        unsigned char *tile=tiles+tx*map->height+tz;
+        if(*tile!=poses[i].square)return 0;
+        static Dm1ModernScene grid;
+        dm1_modern_scene_init(&grid);
+        for(int j=0;j<map->height;j++)for(int k=0;k<map->width;k++){
+            int kind=tiles[k*map->height+j]>>5;
+            if(!dm1_modern_scene_set_cell(&grid,k,j,kind==0,0))return 0;
+            grid.sourceClass[j][k]=kind;
+        }
+        /* The first stair ray at 3x is column 375 from the outside.
+         * At width 1036 the crop starts at 376.85 but its linear
+         * filtering neighbour still requires rejection. */
+        const int widths[]={poses[i].w,i?1600:1036,1600};
+        for(int n=0;n<(i?2:3);n++){
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            dm1_modern_gl_adapter_destroy(&lateralAdapter);
+#endif
+            M11_Render_Shutdown();
+            if(M11_Render_Init(widths[n],450,M11_SCALE_FIT)!=M11_RENDER_OK ||
+               M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK)return 0;
+            M11_Render_SetDm1ModernCanvasFit(1);
+            M11_GameView_Draw(s,indexed,320,200);
+            if(M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+            if(n){
+                if(M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+                continue;
+            }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            sideTerrain[0]=(LateralTerrain){*tile>>5,tx,tz,1};
+            sideCropWidth=widths[n];
+#endif
+            if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            sideTerrain[0].kind=0;sideCropWidth=0;
+#endif
+            if(!M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            *tile|=DUNGEON_SQUARE_MASK_THING_LIST;
+            int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            *tile=poses[i].square;
+            grid.sourceClass[tz][tx]=1;
+            reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            grid.sourceClass[tz][tx]=*tile>>5;
+            if(reused)return 0;
+        }
+    }
+    printf("PC34 cropped stair and pit with padded and full-width rejection\n");
     return 1;
 }
 
@@ -6091,6 +6177,7 @@ int main(void)
            !lateral_teleporter_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_portal_pair_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_pit_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_crop_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

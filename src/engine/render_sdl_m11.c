@@ -97,6 +97,7 @@ typedef struct {
     size_t dm1LateralCapacity;
     int dm1LateralW,dm1LateralH,dm1LateralCenterX,dm1LateralCenterW;
     int dm1LateralPending;
+    M11_Dm1LateralTarget dm1LateralTarget;
     int dm1LateralUploadValid,dm1LateralBrightness;
     uint64_t dm1LateralRevision;
     SDL_Rect      nextViewportRect;
@@ -1955,6 +1956,12 @@ void M11_Render_ClearDm1Lateral(void)
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
                                    int centerX,int centerWidth,uint64_t revision)
 {
+    return M11_Render_QueueDm1LateralForTarget(rgba,width,height,centerX,centerWidth,revision,NULL);
+}
+
+int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height,
+    int centerX,int centerWidth,uint64_t revision,const M11_Dm1LateralTarget *target)
+{
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     if (!rgba || width <= 0 || width > 8192 || height <= 0 ||
         height > 4096 || centerX <= 0 ||
@@ -2002,9 +2009,11 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
     }
     g_state.dm1LateralCenterX=centerX;
     g_state.dm1LateralCenterW=centerWidth;
+    g_state.dm1LateralTarget=target?*target:(M11_Dm1LateralTarget){0};
     g_state.dm1LateralPending=1;
     return 1;
 #else
+    (void)target;
     (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;(void)revision;
     return 0;
 #endif
@@ -2021,7 +2030,12 @@ static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
     if (!g_state.dm1LateralPending) return 1;
     g_state.dm1LateralPending=0;
     if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
+    /* A resize between source validation and presentation can expose
+     * unverified columns. Consume this queue entry without drawing it. */
+    const M11_Dm1LateralTarget *t=&g_state.dm1LateralTarget;
     if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
+        (t->dw && (dw!=t->dw || dh!=t->dh || centerX!=t->x || centerY!=t->y ||
+                   centerW!=t->w || centerH!=t->h)) ||
         !dm1_modern_lateral_layout(dw,dh,centerX,centerY,centerW,centerH,
             g_state.dm1LateralW,g_state.dm1LateralH,left,right,&layout)) return 1;
     for (int i=0;i<2;i++) {

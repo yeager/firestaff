@@ -20,6 +20,7 @@
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_modern_dynamic_scale.h"
+#include "dm1_modern_lateral_layout.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
 
@@ -323,7 +324,7 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
  * or bare terrain (two teleporters or four closed pits). Never mix them. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
-    const Dm1ModernScene *scene)
+    const Dm1ModernScene *scene,const M11_Dm1LateralTarget *target)
 {
     unsigned short found=THING_NONE;
     int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
@@ -350,6 +351,16 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
        camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
     float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
     float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    int first=0,end=LATERAL_W*scale;
+    if(target && lateral_pc34_pose(view,camera,fx,fz)){
+        Dm1LateralLayout layout;
+        if(!dm1_modern_lateral_layout(target->dw,target->dh,target->x,target->y,
+              target->w,target->h,LATERAL_W*scale,LATERAL_H*scale,LATERAL_CENTER_X*scale,
+              (LATERAL_CENTER_X+320)*scale,&layout))return 0;
+        /* Round outwards and keep the neighbour for SDL linear filtering. */
+        first=(int)floorf(layout.source[0].x)-1;
+        end=(int)ceilf(layout.source[1].x+layout.source[1].w)+1;
+    }
     for(int px=0;px<LATERAL_W*scale;px++){
         if(px>=LATERAL_CENTER_X*scale && px<(LATERAL_CENTER_X+320)*scale)continue;
         float slope=(((float)px+0.5f)/(float)scale-LATERAL_VIEW_CENTER)/focal;
@@ -378,6 +389,15 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                 element=DUNGEON_ELEMENT_WALL;
             }
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+            /* DEFS.H:1025-1029, open pit or either stairs orientation.
+             * The side renderer selects pits and stairs per floor ray.
+             * Only a bare tile wholly outside the padded crop may skip
+             * the terrain gate. Continue the full walk for every Thing,
+             * including meshes projecting across a crop boundary. */
+            if((px<first || px>=end) && (square==0x48 || (square&0xf3u)==0x60) &&
+               (thing==THING_NONE || thing==THING_ENDOFLIST) && scene &&
+               scene->sourceClass[z][x]==element && !scene->solid[z][x])
+                element=DUNGEON_ELEMENT_CORRIDOR;
             if(element==DUNGEON_ELEMENT_PIT){
                 /* PC34 DUNGEON.C F0172:2628-2650 treats closed pits as
                  * corridors without random marks. DUNVIEW.C F0112:4341-4370
@@ -454,7 +474,7 @@ int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
                                      const Dm1ModernCamera *camera)
 {
     Dm1ModernPrimitive mesh[2]={0};
-    return lateral_source_visible_at(view,camera,1,mesh,NULL);
+    return lateral_source_visible_at(view,camera,1,mesh,NULL,NULL);
 }
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
@@ -494,7 +514,7 @@ static uint64_t lateral_mesh_hash(uint64_t hash,const Dm1ModernPrimitive *mesh,
  * hide a rejected side ray by sampling it again at lower resolution. */
 static int lateral_queue_at(const M11_GameViewState *view,
     const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure,
-    int *limit,int gpuRequested)
+    int *limit,int gpuRequested,const M11_Dm1LateralTarget *drawable)
 {
     static Dm1ModernLateralScale timing;
     int scale=*limit;
@@ -507,7 +527,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
     static int valid;
     Dm1ModernCamera side;
     Dm1ModernPrimitive mesh[2]={0};
-    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return -1;
+    if(!lateral_source_visible_at(view,camera,scale,mesh,scene,drawable))return -1;
     uint64_t hash=UINT64_C(1469598103934665603);
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
@@ -539,7 +559,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
              * Thing or an unsupported tile through a narrow opening. */
             Dm1ModernPrimitive reduced[2]={0};
             int count;
-            if(!lateral_source_visible_at(view,camera,target,reduced,scene) ||
+            if(!lateral_source_visible_at(view,camera,target,reduced,scene,drawable) ||
                lateral_mesh_hash(base,reduced,&count)!=hash || count!=meshCount)return -1;
             scale=target;
         }
@@ -598,8 +618,8 @@ static int lateral_queue_at(const M11_GameViewState *view,
         }
         cached=hash;valid=1;
     }
-    if(M11_Render_QueueDm1LateralRGBA(rgba,width,height,
-                                    LATERAL_CENTER_X*scale,320*scale,hash))return 1;
+    if(M11_Render_QueueDm1LateralForTarget(rgba,width,height,
+                                    LATERAL_CENTER_X*scale,320*scale,hash,drawable))return 1;
 smaller:
     *limit=scale;
     if(scale>DM1_LATERAL_CPU_MAX_SCALE){
@@ -613,10 +633,16 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
 {
     static int requestedScale,workingScale;
     int ww,wh,dw,dh;
+    M11_Render_ClearDm1Lateral();
     if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
        view->presentationMode!=M12_PRESENTATION_V22_MODERN||
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
+    M11_Dm1LateralTarget bounds={dw,dh,0,0,0,0};
+    const M11_Dm1LateralTarget *drawable=NULL;
+    if((int64_t)dw*9<(int64_t)dh*32 &&
+       M11_Render_GetPresentRect(&bounds.x,&bounds.y,&bounds.w,&bounds.h)==M11_RENDER_OK)
+        drawable=&bounds;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
@@ -627,7 +653,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
      * only when resizing or switching between CPU and GPU targets. */
     if(requestedScale!=scale)requestedScale=workingScale=scale;
     for(;;){
-        int result=lateral_queue_at(view,scene,camera,exposure,&workingScale,gpuRequested);
+        int result=lateral_queue_at(view,scene,camera,exposure,&workingScale,gpuRequested,drawable);
         if(result || workingScale<=DM1_LATERAL_CPU_MAX_SCALE)return result>0;
         workingScale=dm1_modern_lateral_lower(workingScale);
     }

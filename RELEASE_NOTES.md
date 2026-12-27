@@ -109,7 +109,9 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
-- Modern DM1 can fill intermediate widescreen and ultrawide displays when the 32:9 aspect is selected.
+- Modern DM1 can fill intermediate widescreen and ultrawide displays
+  when the 32:9 aspect is selected. Stairs and open pits beyond the
+  visible edges can now stay outside the crop without hiding the sides.
 
 - PC34 creature colors now use the original map palette ordinals, including
   the Materializer’s amber tones in the native D1 view.

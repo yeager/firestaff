@@ -2,9 +2,10 @@
 
 With 32:9 selected, the side presenter crops its 32:9 world view to fit
 intermediate drawable widths without stretching the image. Focused layout
-and SDL dummy readback tests cover 16:9, 21:9 and 32:9 dimensions. Scene
-eligibility still uses the full 32:9 visibility check, so some narrower
-views can fall back to the central canvas unnecessarily.
+and SDL readback tests cover 16:9, 21:9 and 32:9 dimensions. Original PC34
+CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODERN_ULTRAWIDE.md#terrain-outside-a-cropped-view).
+Objects and creatures still require full-width validation. A drawable
+resize drops the old crop before it can expose unverified columns.
 
 ## Modern Mummy anatomy and linen
 

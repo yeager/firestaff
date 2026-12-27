@@ -349,6 +349,13 @@ int M11_Render_Dm1LateralRequested(void);
 void M11_Render_ClearDm1Lateral(void);
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
                                    int centerX,int centerWidth,uint64_t revision);
+/* A cropped side pass is valid only for the drawable and central
+ * rectangle used when checking visible source rays. */
+typedef struct M11_Dm1LateralTarget {
+    int dw,dh,x,y,w,h;
+} M11_Dm1LateralTarget;
+int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height,
+    int centerX,int centerWidth,uint64_t revision,const M11_Dm1LateralTarget *target);
 void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
                                         int selectedScale, int integerScaling,
                                         int *aspect, int *scale, int *integer);

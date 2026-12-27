@@ -291,7 +291,7 @@ static void check_intermediate_modern_lateral(void)
     SDL_Surface *surface=NULL;
     if(M11_Render_Init(2560,1080,M11_SCALE_FIT)!=M11_RENDER_OK)return;
     const char *driver=SDL_GetCurrentVideoDriver();
-    if(!driver || strcmp(driver,"dummy"))goto done;
+    if(!driver || (strcmp(driver,"dummy") && strcmp(driver,"offscreen")))goto done;
     for(int y=0;y<200;y++)for(int x=0;x<712;x++){
         uint8_t *p=sides+(y*712+x)*4;
         p[0]=(uint8_t)(x/3);p[1]=40;p[2]=80;p[3]=255;
@@ -315,6 +315,42 @@ static void check_intermediate_modern_lateral(void)
             if(samples[i][1]==12)CHECK(g==13 && b==14);
             else CHECK(g==40 && b==80);
         }
+        SDL_DestroySurface(surface);
+    }
+    /* The GPU may complete after a native window resize. A stale
+     * source crop must never expose unverified columns, even when
+     * the queued texture revision matches the preceding upload. */
+    M11_Dm1LateralTarget checked={2560,1080,416,0,1728,1080};
+    CHECK(M11_Render_QueueDm1LateralForTarget(sides,712,200,196,320,1,&checked));
+    if(!strcmp(driver,"dummy")){
+        CHECK(M11_Render_HandleResize(2880,1080)==M11_RENDER_OK);
+    }else{
+        CHECK(SDL_SetWindowSize(M11_Render_GetWindow(),2880,1080));
+        CHECK(SDL_SyncWindow(M11_Render_GetWindow()));
+        SDL_PumpEvents();
+    }
+    int ww,wh,dw,dh;
+    CHECK(M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) && dw==2880 && dh==1080);
+    CHECK(M11_Render_PresentRGBA(center,1280,800)==M11_RENDER_OK);
+    surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    CHECK(surface!=NULL);
+    if(surface){
+        uint8_t r=0,g=0,b=0,a=0;
+        CHECK(SDL_ReadSurfacePixel(surface,20,540,&r,&g,&b,&a));
+        CHECK(r==0 && g==0 && b==0);
+        CHECK(SDL_ReadSurfacePixel(surface,1440,540,&r,&g,&b,&a));
+        CHECK(r==12 && g==13 && b==14);
+        SDL_DestroySurface(surface);
+    }
+    checked.dw=2880;checked.x=576;
+    CHECK(M11_Render_QueueDm1LateralForTarget(sides,712,200,196,320,1,&checked));
+    CHECK(M11_Render_PresentRGBA(center,1280,800)==M11_RENDER_OK);
+    surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    CHECK(surface!=NULL);
+    if(surface){
+        uint8_t r=0,g=0,b=0,a=0;
+        CHECK(SDL_ReadSurfacePixel(surface,20,540,&r,&g,&b,&a));
+        CHECK(g==40 && b==80 && a==255);
         SDL_DestroySurface(surface);
     }
 done:
