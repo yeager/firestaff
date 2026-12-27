@@ -87352,7 +87352,7 @@ static struct {
     const M11_GameViewState *owner;
     unsigned long tick;
     unsigned short thing;
-    int x,y,left,top,right,bottom;
+    int x,y,left,top,right,bottom,icon,subtype;
     uint8_t before[18*18],after[18*18],written[18*18];
 } s_dm1ModernCursor;
 
@@ -87431,6 +87431,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                 state->world.party.direction)==iconIndex) {
             s_dm1ModernCursor.owner=state;s_dm1ModernCursor.tick=state->world.gameTick;
             s_dm1ModernCursor.thing=thing;
+            s_dm1ModernCursor.icon=iconIndex;s_dm1ModernCursor.subtype=sub;
             s_dm1ModernCursor.x=state->pointerX-8;s_dm1ModernCursor.y=state->pointerY-8;
             s_dm1ModernCursor.left=s_dm1ModernCursor.top=16;
             s_dm1ModernCursor.right=s_dm1ModernCursor.bottom=-1;
@@ -87491,7 +87492,11 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
        !state->world.things||s_dm1ModernCursor.right<=s_dm1ModernCursor.left||
        s_dm1ModernCursor.bottom<=s_dm1ModernCursor.top)return 0;
     int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,s_dm1ModernCursor.thing);
-    if(sub<0)return 0;
+    if(sub<0||sub!=s_dm1ModernCursor.subtype||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       !m11_dm1_english_input_identity(state)||
+       dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
+           s_dm1ModernCursor.thing,state->world.party.direction)!=s_dm1ModernCursor.icon)return 0;
     for(int y=0;y<18;y++)for(int x=0;x<18;x++){
         int at=y*18+x,dx=s_dm1ModernCursor.x+x,dy=s_dm1ModernCursor.y+y;
         if(s_dm1ModernCursor.written[at] && indexed[dy*320+dx]!=s_dm1ModernCursor.after[at])return 0;

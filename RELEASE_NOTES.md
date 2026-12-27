@@ -13,6 +13,8 @@
 - Add source-bound Jewel Symal and Illumulet models using the shared chain.
 - Filter smooth Modern material maps anisotropically on supported GPUs and
   add layered linen shading to the moving Mummy.
+- Relight authenticated open PC34 doorway frames while preserving the
+  original button and source ownership.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.

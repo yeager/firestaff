@@ -11942,3 +11942,10 @@ inventory, mirror and CPU/OpenGL projection checks passed.
 Supported GPUs use up to 8x anisotropic filtering on smooth material maps.
 The OpenGL smoke test checks enablement and reset on all three maps.
 The moving PC34 Mummy uses layered linen shading in CPU and OpenGL.
+
+## Modern open doorway frame
+
+The authenticated PC34 open doorway uses source-owned C733/C726/C727
+frame material while preserving the G315 button pixels. CPU/OpenGL tests
+check the keyed frame against the source projection and reject tampering.
+The 164-frame original-media regression passed with anisotropic filtering.
