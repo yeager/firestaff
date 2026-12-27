@@ -12594,3 +12594,15 @@ on the previous repeated-tile mapping. Both original F31 atlas checks
 confirmed the floor source region. Wide-mesh and viewport tests pass.
 Original F31 stairs use projected artwork, so a matched live 3D stair
 review remains open.
+
+## CSB Modern conservative wide visibility
+
+A standalone visibility proof identifies cell-bounded opaque geometry
+strictly behind one full-height wall. Closed fake walls follow F0172.
+Grazing intervals, doors, stairs, pits, fields and unknown types are
+retained. The flags do not apply to Things or shadow casters.
+
+Unit tests cover the retained cases and invalid input. Each original
+F31E/J test checks 336 poses and independently verifies four corner rays
+for each of 17,629 wall proofs. This does not establish full visibility
+or integrate culling into the renderer.

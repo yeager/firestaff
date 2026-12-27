@@ -8162,6 +8162,30 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_DUNGEON_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/DUNGEON.DAT")
     endforeach()
+    add_executable(test_csb_v22_wide_visibility
+        tests/test_csb_v22_wide_visibility.c src/csb/csb_v22_wide_visibility.c)
+    target_include_directories(test_csb_v22_wide_visibility PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_wide_visibility PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME csb_v22_wide_visibility COMMAND test_csb_v22_wide_visibility)
+    add_executable(test_csb_v22_wide_visibility_original
+        tests/test_csb_v22_wide_visibility_original.c src/csb/csb_v22_wide_visibility.c
+        src/csb/csb_v22_wide_cells.c)
+    target_include_directories(test_csb_v22_wide_visibility_original PRIVATE include)
+    target_link_libraries(test_csb_v22_wide_visibility_original PRIVATE firestaff_m10 m)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_wide_data_dir CDATA)
+        else()
+            set(_wide_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_visibility_original_${_edition}
+            COMMAND test_csb_v22_wide_visibility_original)
+        set_tests_properties(csb_v22_wide_visibility_original_${_edition} PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_CSB_DUNGEON_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/DUNGEON.DAT")
+    endforeach()
     add_executable(test_csb_v22_wide_mesh
         tests/test_csb_v22_wide_mesh.c src/csb/csb_v22_wide_mesh.c
         src/csb/csb_v22_wide_cells.c src/csb/csb_v22_scene_mesh.c
