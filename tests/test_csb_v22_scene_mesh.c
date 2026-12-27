@@ -167,9 +167,15 @@ int main(void)
     /* All rim vertices retain the intact tile's floor UVs. */
     for (int side = 0; side < 4; ++side) {
         const CSB_V22_MeshQuad *rim = &mesh.quads[29 + side * 2];
+        const CSB_V22_MeshQuad *wall = &mesh.quads[30 + side * 2];
         float left = (float)snapshot.cells[14].local.lateral - 0.5f;
         float near_z = -(float)snapshot.cells[14].local.depth + 0.5f;
         assert(rim->surface == CSB_V22_MESH_PIT_RIM);
+        assert(wall->surface == CSB_V22_MESH_PIT_SHAFT);
+        assert(wall->vertices[0].u == 0.2f && wall->vertices[3].u == 0.2f);
+        assert(wall->vertices[1].u == 0.8f && wall->vertices[2].u == 0.8f);
+        assert(wall->vertices[0].v == 0.0f && wall->vertices[1].v == 0.0f);
+        assert(wall->vertices[2].v == 1.0f && wall->vertices[3].v == 1.0f);
         for (int vertex = 0; vertex < 4; ++vertex) {
             assert(fabsf(rim->vertices[vertex].u -
                          (rim->vertices[vertex].x - left)) < 0.0001f);

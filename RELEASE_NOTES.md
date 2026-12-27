@@ -29,6 +29,8 @@
   Native PC34 rooms retain their existing lighting.
 - CSB creatures can move onto closed teleporter squares in the supported
   isolated case. Open teleporters and mixed destination lists remain guarded.
+- CSB Modern preserves wall texture scale inside inset pit shafts.
+
 - CSB Modern maps split-door rear faces to the corresponding half of
   the door texture.
 

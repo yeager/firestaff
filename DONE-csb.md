@@ -12648,3 +12648,10 @@ The mesh regression covers both orientations and three open states.
 F31E/J atlas checks covered 96 face intervals per edition against the
 source door image. This is a Modern two-sided interpretation of the
 source zones and still needs a matched live door review.
+
+## CSB Modern pit shaft scale
+
+The geometric shaft now samples the central 60 percent of the wall
+texture across its inset width. The mesh regression and original F31E/J
+atlas checks pass. The original pit image is projected artwork and does
+not specify shaft UVs. This crop is a Modern scale interpretation.

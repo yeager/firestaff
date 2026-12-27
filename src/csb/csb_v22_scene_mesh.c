@@ -282,6 +282,14 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 map_last_floor_piece(next, left, near_z);
                 add_quad(next, square, CSB_V22_MESH_PIT_SHAFT,
                          n_shaft[side], shaft[side]);
+                /* The shaft is inset by 0.2 on both sides. Sample the
+                 * corresponding span of the wall tile without squeezing
+                 * its entire width into the 0.6-wide opening. */
+                {
+                    CSB_V22_MeshQuad *wall = &next->quads[next->quad_count - 1];
+                    wall->vertices[0].u = wall->vertices[3].u = 0.2f;
+                    wall->vertices[1].u = wall->vertices[2].u = 0.8f;
+                }
             }
         } else if (geometry_type == 1 || geometry_type == 5 ||
                    (geometry_type == 4 &&
