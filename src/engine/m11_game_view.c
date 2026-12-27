@@ -16,6 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
@@ -2282,6 +2283,8 @@ static uint8_t s_m11_dm1_progressive_creature_pixels[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_owner[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
+/* An opaque D0C flask can cover a D1 creature after its floor capture. */
+static uint8_t s_m11_dm1_creature_under_flask[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
 /* 1 excludes a button. 16..47 encode the open frame and its button.
  * F0113 uses the remaining 192 tags for four writer states (room or
@@ -75829,6 +75832,21 @@ static void m11_dm1_record_progressive_item(const M11_GameViewState *state,
             int dx=item->destinationX+(int)x,dy=item->destinationY+(int)y-33;
             if(dx<0 || dx>=224 || dy<0 || dy>=136)continue;
             size_t at=(size_t)dy*224u+(unsigned)dx;
+            /* F0127:8294 dispatches D0C after D1C. Preserve the first
+             * G78 capture only if this flask directly covers the Oitu.
+             * The final item ordinal and both admissions are checked
+             * again before exposing the original floor. */
+            unsigned actor=s_m11_dm1_progressive_creature_pixels[at];
+            s_m11_dm1_creature_under_flask[at]=0;
+            if(actor && actor<=s_m11_dm1_creature_draws.count &&
+               s_m11_dm1_creature_draws.draws[actor-1].receipt.graphicsId==654 &&
+               item->floorItemLane && item->sourceZone==2500 && item->sourceZoneRow==11 &&
+               (item->graphicsId==566 || item->graphicsId==567) &&
+               s_m11_dm1_creature_background_owner[at]==2 &&
+               !s_m11_dm1_creature_background_item[at] && !s_m11_dm1_progressive_item_pixels[at]){
+                s_m11_dm1_creature_under_flask[at]=(uint8_t)actor;
+                s_m11_dm1_creature_background_item[at]=(uint8_t)(ordinal+1u);
+            }
             s_m11_dm1_progressive_creature_pixels[at]=0u;
             s_m11_dm1_progressive_item_pixels[at]=(uint8_t)(ordinal+1u);
         }
@@ -76689,13 +76707,24 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_anchor_y >= M11_VIEWPORT_H) {
         return 0;
     }
-    if (state->attackCueTimer > 0 &&
-        state->attackCueCreatureType == creatureType) {
-        useAttackPose = 1;
-    }
     if (placement->source_depth_index < 0 ||
         placement->source_depth_index > 2) {
         return 0;
+    }
+    const struct CreatureAIState_Compat *active = NULL;
+    if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
+        m11_dm1_pc34_floor_layout_active(state)) {
+        active = m11_dm1_pc34_single_active(
+            state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
+        if (active) {
+            creatureDir = active->groupDirection & 3;
+            useAttackPose = (active->aspect[0] & 0x80u) != 0;
+        }
+        else if (creatureType == 14 && state->attackCueTimer > 0 &&
+                 state->attackCueCreatureType == creatureType) useAttackPose = 1;
+    } else if (state->attackCueTimer > 0 &&
+               state->attackCueCreatureType == creatureType) {
+        useAttackPose = 1;
     }
     {
         int depthIndex = placement->source_depth_index;
@@ -76703,6 +76732,9 @@ static int m11_draw_creature_sprite_source_anchored(
                                                  creatureDir,
                                                  state->world.party.direction,
                                                  useAttackPose, &useMirror);
+        if (active) {
+            useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
+        }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
             return 0;
         }
@@ -108596,9 +108628,16 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
         if(!writer && item && item==s_m11_dm1_progressive_item_pixels[i] &&
            !s_m11_dm1_progressive_item_invalid &&
            !s_m11_dm1_progressive_overlay_pixels[i] &&
-           !s_m11_dm1_progressive_door_pixels[i] &&
-           s_m11_dm1_modern_static_ownership.pixels[i]){
-            owners[i]=s_m11_dm1_modern_static_ownership.pixels[i];
+           !s_m11_dm1_progressive_door_pixels[i]){
+            unsigned actor=s_m11_dm1_creature_under_flask[i];
+            unsigned surface=s_m11_dm1_modern_static_ownership.pixels[i];
+            if(actor){
+                if(actor>64 || !(admitted & (UINT64_C(1)<<(actor-1u))) ||
+                   surface || s_m11_dm1_creature_background_owner[i]!=2)continue;
+                surface=2;
+            }
+            if(!surface)continue;
+            owners[i]=(uint8_t)surface;
             indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
         }
         if(writer && writer<=64u && (admitted & (UINT64_C(1)<<(writer-1u))) &&

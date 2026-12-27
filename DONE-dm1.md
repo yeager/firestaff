@@ -1,3 +1,51 @@
+## Atmospheric perspective in PC34 rooms
+
+[CPU and OpenGL checks](docs/dm1/modern_scene_foundation.md#atmospheric-perspective-and-local-light)
+verified height-dependent extinction, local light scattering and wall
+shadows. Native torch transitions preserved all 4,454 indexed grate samples.
+
+## PC34 Vexirk casting
+
+[Map 8 checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-vexirk-profiles-and-casts)
+verified both G628 profiles, the G627 turn and both G630 cast reflections
+with original media on CPU and OpenGL.
+
+## The Vexirk’s robe and casting hands
+
+The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+has a continuous folded robe, a shaped face and articulated fingers.
+The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
+G630 under torchlight. The projected casts kept their ochre robes
+and blue arcs. In the G629 pair view both renderers preserved source
+ownership and measured robe widths of 31 and 33 native columns.
+
+## Picking up flasks beside the Oitus
+
+[PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
+verified the red and green flasks beside the map 11 floor ornament.
+Native pickups restored 173 floor samples each and moved the correct
+flask to the leader’s hand. The wall hid 16 helmet samples.
+The [two Oitus](docs/dm1/tripo-item-import.md#oitus-after-pickup)
+stay in 3D on the pickup tick and during the subsequent west turn.
+The centre Oitu and the wall fully hide the third creature.
+The [G656 strike](docs/dm1/tripo-item-import.md#the-g656-strike)
+appears for the attacking Oitu alone. Original and Modern produced
+identical indexed viewports on ticks 7 and 9.
+[Distant Oitu checks](docs/dm1/tripo-item-import.md#distant-oitu-turns)
+verified the active direction during D2 and D3 turns, including
+the hidden rear G902 on the west approach.
+[Reflection checks](docs/dm1/tripo-item-import.md#oitu-reflection)
+matched both approaches, including the six toe pixels hidden
+behind each flask neck.
+
+## Fighting in the first doorway
+
+[PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)
+verified the rear G823 pose, both sole contacts, the G613 turn and
+the first hit. Four overlapping floor items and the visible parts of
+G358 kept their original indexed colours. The Mummy covers the wall
+decoration wherever the mesh wins the depth test.
+
 ## Closing the first grate
 
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
@@ -239,6 +287,15 @@ G619 and G622. CPU and OpenGL changed 176 and 160 pixels respectively
 around the eye and nose openings. Both retained the 1,490 and 1,558
 source pixels. Three rear views stayed byte-identical in fixed light.
 
+## Modern Screamer root sweep
+
+The leading root hooks left in G603 and crosses the centre in G604.
+Bob's regenerated tables changed 365 vertices of the second root fan
+and its forks. All other creature positions and motion records stayed
+unchanged. CPU and OpenGL retained the source ownership masks in ten
+map 1 views and in a controlled front and attack comparison at
+(31,10) north. The previous renderer left both tip test areas empty.
+
 ## Modern Screamer crown spots
 
 Verified the G603 and G604 crown against PC34 and the 2,987-point Bob
@@ -310,6 +367,15 @@ The smile stays grey as the Vexirk casts. Red streaks appear inside
 the two blue arcs. CPU and OpenGL retained the original ownership masks
 in two map 8 profile and rear views and a controlled front and cast
 comparison at (23,26) facing north.
+
+## Modern Giant Wasp wingspan
+
+The G639 front view now spreads the wings to the outer legs.
+The prior mesh fell short on both sides in the render fixture.
+Bob regenerated only the 624 wing vertices and their motion.
+CPU and OpenGL map 10 checks retained native ownership in eight
+ordinary views and in a controlled front and attack comparison
+at (25,13) south. The G640 profile passed the existing width check.
 
 ## Modern Giant Wasp leg markings
 
@@ -12796,3 +12862,67 @@ bounded volumetric scattering, haze, optional metallic maps, opt-in planar
 water and depth of field. An optional canopy transmission grid controls directional sunlight and
 volumetric scattering. Six focused scene, asset, bridge and GL tests
 passed locally. Water ownership and general eye classification remain open.
+## PC34 G521 leg plates on Modern floors
+
+The Leg Plate and the Poleyns of Lyte and Darc now use crossed steel
+sleeves in the nearest center floor view. The C2500 row 8 check requires
+G521 at 55 × 26. The decoded and raw armour subtypes 40, 45 and 50 must
+agree with inventory icons 93, 94 and 95 respectively. Other views keep
+the source presentation. Inventory, cursor and gameplay stay unchanged.
+
+Bob produced 1,780 vertices and 3,552 triangles. The item identity check
+and CPU and OpenGL item and greaves tests passed. In an original PC34
+media probe on map 11 facing west at (24,28), both renderers admitted
+Thing 0x1868 at (124,114) in a 36 × 17 rectangle. The farther view and
+the sampled map 9 views retained the original presentation. Only the
+map 11 close view was visually checked in a live dungeon.
+
+## PC34 G506 elven clothing on Modern floors
+
+The Elven Doublet and Elven Huke use one folded Bob model on C2500
+floors. PC34 armour rows 13 and 14 require matching raw data and
+icons 71 and 87 respectively. Both retain their original inventory
+and cursor icons. The 64 × 16 graphic uses two greens, a dark seam,
+yellow dashes and three red marks.
+
+Bob validated the four material groups and reproduced the 2,195
+vertices and 3,130 triangles. The item identity check and the CPU and
+OpenGL item and robe tests passed. In a controlled original-media probe
+on map 2, the Huke at (19,4) kept its source presentation. A pointer
+pickup and drop at (20,4) moved Thing 0x184b to cell 1 as 0x584b.
+Both renderers accepted four of eight sampled views after the drop.
+The other four retained the original presentation. Only the Huke was
+visually reviewed in the dungeon.
+
+## PC34 G518 mail in the nearest center floor view
+
+Leg Mail and Mithral Mail use folded leggings. Hosen uses a pair of
+mail stockings. Flamebain reuses the Aketon. The armour rows 33, 35,
+37 and 54 require matching raw records, equipment masks, icons 91, 92,
+115 and 141 respectively and the 59 × 21 G518 floor image. The new
+rows keep the original sprite outside C2500 row 8. Inventory and
+cursor registrations are unchanged.
+
+Bob reproduced the shared CSB Aketon and the two new meshes. The
+identity check and CPU and OpenGL item and mail tests passed. Original
+PC34 probes admitted Leg Mail on map 3, Leg Mail and Hosen in the
+four-item pile on map 4 and Mithral Mail on map 5. The map 4 pieces
+overlap. A controlled pickup of Hosen there and drop on map 2 also
+showed the stockings separately in two views. The two renderers
+agreed on all 20 sampled item receipts and eight after the drop.
+The map 6 probe did not expose a Flamebain receipt. Its shirt fit
+was checked in the focused render test.
+
+## Modern Screamer Tripo transfer
+
+Recovered the private G603 study and sampled 90,116 positions and UVs.
+The Tripo crown profile guides 77 rosette offsets. Color, roughness
+and metallic samples follow all 2,987 Bob vertices. Bob verified 140
+closed components and 5,414 triangles at rest, both gait extremes and
+strike. All rosettes intersect the central crown in all four poses.
+
+The fixed-light PC34 probe on map 1, looking west from (6,24), retained
+the original 2,014-pixel ownership mask in both renderers. The CPU
+showed 678 green and 533 root samples. OpenGL showed 678 and 535.
+G604 was checked against the indexed image and in the strike fixture.
+The study has no motion and its side depth was inferred from Bob.

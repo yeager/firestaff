@@ -65,6 +65,12 @@ for (const compressed of [false, true]) {
         assert.ok(primitive.getAttribute('NORMAL').getArray() instanceof Float32Array);
         assert.equal(primitive.getAttribute('NORMAL').getArray()[2], 1);
         assert.equal(primitive.getAttribute('TEXCOORD_0').getCount(), report.welded);
+        const positions = primitive.getAttribute('POSITION').getArray();
+        const uvs = primitive.getAttribute('TEXCOORD_0').getArray();
+        for (let i = 0; i < positions.length / 3; i++) {
+            assert.ok(Math.abs(uvs[2 * i] - positions[3 * i] / 15) < 1e-5);
+            assert.ok(Math.abs(uvs[2 * i + 1] - positions[3 * i + 1] / 15) < 1e-5);
+        }
         const material = primitive.getMaterial();
         assert.equal(material.getRoughnessFactor(), 0.7);
         assert.equal(material.getMetallicFactor(), 0.2);
@@ -110,6 +116,26 @@ test('optional GPU ordering preserves oriented triangles and all vertex streams'
     assert.deepEqual(await triangles(optimized.output), await triangles(baseline.output));
     const reduced = await prepare(input, 100, {gpuOrder: true});
     assert.deepEqual(await triangles(reduced.output), await triangles((await prepare(input, 100)).output));
+});
+
+test('vertex ordering preserves every oriented triangle without reduction', async () => {
+    const input = await grid(false);
+    const source = await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(input);
+    const {output} = await prepare(input, 500);
+    const result = await new NodeIO().readBinary(output);
+    function triangles(document) {
+        const primitive = document.getRoot().listMeshes()[0].listPrimitives()[0];
+        const positions = primitive.getAttribute('POSITION').getArray();
+        const indices = primitive.getIndices().getArray(), keys = [];
+        for (let i = 0; i < indices.length; i += 3) {
+            const corners = Array.from(indices.subarray(i, i + 3),
+                index => Array.from(positions.subarray(index * 3, index * 3 + 3)).join(','));
+            // Cyclic rotations preserve winding.
+            keys.push([0, 1, 2].map(n => [...corners.slice(n), ...corners.slice(0, n)].join('|')).sort()[0]);
+        }
+        return keys.sort();
+    }
+    assert.deepEqual(triangles(result), triangles(source));
 });
 
 test('discard only empty malformed Tripo tangent placeholders', async () => {

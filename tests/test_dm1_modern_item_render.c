@@ -325,6 +325,8 @@ static int render(int clipped,unsigned *coverage)
 #endif
 #ifdef DM1_ITEM_MAIL_TEST
  p.height=p.width*(21.0f/59.0f);
+ if(dm1_modern_floor_mail_icon(mailSubtype)>=0&&mailSubtype!=54u)
+  p.height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
 #endif
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
@@ -335,16 +337,19 @@ static int render(int clipped,unsigned *coverage)
  p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
 #ifdef DM1_ITEM_GREAVES_TEST
  if(greavesFloor){
-  /* Map 11, south-facing at (29,29), plus its horizontal reflection. */
-  int origin=greavesFloor==2?119:63;
-  Dm1ModernTexture sprite={mask,42,16,42*4};
-  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,origin,115,42,16,0,&sprite,&p))return 0;
+  /* Map 11, G521 west at (24,28) and G555 south at (29,29), plus reflections. */
+  int plate=dm1_modern_leg_plate_icon(greavesSubtype)>=0;
+  int w=plate?36:42,h=plate?17:16,origin=plate?124:63,top=plate?114:115;
+  if(greavesFloor==2)origin=224-origin-w;
+  Dm1ModernTexture sprite={mask,w,h,w*4};
+  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,origin,top,w,h,0,&sprite,&p))return 0;
   p.kind=DM1_MODERN_ITEM;p.materialId=13;
   p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=greavesSubtype;
   p.sourceItemMesh=1;p.sourceItemFacing=3;p.sourceItemMirror=greavesFloor==2;
-  p.sourceMaskX=origin;p.sourceMaskY=115;
+  p.sourceMaskX=origin;p.sourceMaskY=top;
   p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
-  if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
+  if(plate)dm1_modern_fit_floor_leg_plate(&p);
+  else if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
  }
 #endif
  static uint8_t transparent[224*136*4];
@@ -624,6 +629,20 @@ int main(void)
   if(!render(0,&baseline))return 1;
   robeSubtype=7;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *elven=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,13);
+  if(!elven||elven->rest==plain->rest||elven->materialCount!=4||
+     dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,14)!=elven)return 1;
+  used=0;
+  for(unsigned i=0;i<elven->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=elven->rest->vertices+i;
+   if(v->material>=4||v->y<0||v->y>1.8001f||
+      dm1_modern_woven_surface(13,v->material)!=(v->material==0))return 1;
+   used|=1u<<v->material;
+  }
+  robeSubtype=13;
+  if(used!=15||!render(0,&baseline)||baseline<100)return 1;
+  robeSubtype=14;
+  if(!render(0,&variant)||variant!=baseline)return 1;
   robeSubtype=5;
  }
 #endif
@@ -643,6 +662,33 @@ int main(void)
   if(!render(0,&baseline))return 1;
   mailSubtype=34;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  mailSubtype=54;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *legs=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,33);
+  const DM1ModernItemImport *bright=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,35);
+  const DM1ModernItemImport *feet=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,37);
+  if(!legs||!bright||!feet||legs->rest==iron->rest||feet->rest==legs->rest||
+     legs->rest!=bright->rest||legs->surfaces==bright->surfaces||
+     legs->materials[0].baseColor[0]>=bright->materials[0].baseColor[0])return 1;
+  for(unsigned n=0;n<2;n++){
+   const DM1ModernCreatureMesh *m=(n?feet:legs)->rest;
+   unsigned used=0;
+   for(unsigned j=0;j<m->indexCount;j+=3){
+    const DM1ModernCreatureVertex *a=m->vertices+m->indices[j];
+    const DM1ModernCreatureVertex *b=m->vertices+m->indices[j+1];
+    const DM1ModernCreatureVertex *c=m->vertices+m->indices[j+2];
+    float area=(b->u-a->u)*(c->v-a->v)-(c->u-a->u)*(b->v-a->v);
+    if(!isfinite(area)||fabsf(area)<1e-10f)return 1;
+    used|=1u<<a->material;
+   }
+   if(used!=3u)return 1;
+  }
+  mailSubtype=33;
+  if(!render(0,&baseline)||baseline<100)return 1;
+  mailSubtype=35;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  mailSubtype=37;
+  if(!render(0,&variant)||variant<100)return 1;
   mailSubtype=32;
  }
 #endif
@@ -669,6 +715,12 @@ int main(void)
      steel->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
      steel->materials[0].baseColor[0]<=dark->materials[0].baseColor[0])return 1;
   for(greavesFloor=1;greavesFloor<=2;greavesFloor++){
+   greavesSubtype=40;
+   if(!render(0,&baseline)||baseline<500)return 1;
+   greavesSubtype=45;
+   if(!render(0,&variant)||variant!=baseline)return 1;
+   greavesSubtype=50;
+   if(!render(0,&variant)||variant!=baseline)return 1;
    greavesSubtype=46;
    if(!render(0,&baseline)||baseline<500)return 1;
    greavesSubtype=51;

@@ -187,15 +187,33 @@ int main(void){
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
   if(t==6){
-   /* G604 rakes the roots in opposing arcs. The green cap and
+   /* G604 sweeps the root fan forward. The green cap and
     * its yellow stalks move much less and retain their surface UVs. */
    CHECK(!asset&&a.vertexCount==2987&&a.indexCount==16242);
    DM1ModernCreatureMaterial gold;
    CHECK(dm1_modern_creature_material(t,3,&gold));
    CHECK(gold.baseColor[1]>0.6f&&gold.baseColor[2]<0.04f&&!gold.emissive[0]);
+   /* The Tripo transfer stays on the Bob rig and preserves the gold
+    * collar. Only foliage may carry a saturated cyan sample. */
+   CHECK(!dm1_modern_screamer_material(a.vertexCount,&gold));
+   CHECK(!dm1_modern_screamer_material(0,NULL));
+   unsigned cyan=0,roughBark=0,lightLeaves=0;
    unsigned crown=0,stalks=0,rake[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    DM1ModernCreatureMaterial sample;
+    CHECK(dm1_modern_screamer_material(i,&sample));
+    CHECK(sample.roughness>0.45f&&sample.roughness<0.97f&&sample.metallic<0.31f);
+    CHECK(!sample.emissive[0]&&!sample.emissive[1]&&!sample.emissive[2]);
+    if(p->material==0){
+     roughBark+=sample.roughness>0.77f;
+     CHECK(sample.baseColor[0]>sample.baseColor[1]);
+    }else if(p->material==3){
+     CHECK(sample.baseColor[0]>0.60f&&sample.baseColor[1]>0.38f&&sample.baseColor[2]<0.07f);
+    }else{
+     cyan+=sample.baseColor[2]>0.12f&&sample.baseColor[1]>0.23f;
+     lightLeaves+=sample.baseColor[1]>0.39f;
+    }
     CHECK(p->u==q->u&&p->v==q->v);
     if(p->material==0){
      if(p->y<0.15f&&fabsf(q->x-p->x)>0.09f)rake[q->x>p->x]++;
@@ -205,7 +223,21 @@ int main(void){
      if(p->material!=3&&p->y>1.12f)crown++;
     }
    }
+   CHECK(cyan>=25&&roughBark>450&&lightLeaves>50);
    CHECK(crown>1100&&stalks>450&&rake[0]>25&&rake[1]>25);
+   /* Fourth root of the second fan, seven vertices per ring.
+    * The G603 hook ends left of its bend. In G604 the tip
+    * crosses the centre while remaining near the floor. */
+   unsigned tip=352+3*49+6*7;
+   float hook=0;
+   for(unsigned k=tip;k<tip+7;k++){
+    const DM1ModernCreatureVertex *p=a.vertices+k,*q=b.vertices+k;
+    hook+=a.vertices[k-7].x-p->x;
+    CHECK(p->x < -0.10f);
+    CHECK(q->x>0.02f&&q->x<0.11f&&p->z>0.75f&&q->z>0.75f);
+    CHECK(p->y<0.025f&&q->y<0.045f);
+   }
+   CHECK(hook/7>0.02f);
   }
   if(t==4){
    /* G599 turns and lifts the upper incisors further than the lower
@@ -411,7 +443,30 @@ int main(void){
   }else if(t==14){
    /* G627 has two blue eyes and concealed sparks. In G630 both
     * hands rise from the waist and the arcs clear the hood. */
-   CHECK(!asset&&a.vertexCount==2805&&a.indexCount==16194);
+   CHECK(!asset&&a.vertexCount==2811&&a.indexCount==16362);
+   /* G628 exposes the nose in profile. The tip must project beyond
+    * both eye slits and the shoulders must overlap a deep hood. */
+   float nose=0,hood=0,eye=0;
+   for(unsigned i=0;i<760;i++){
+    float z=a.vertices[i].z;
+    if(i<84)eye=fmaxf(eye,z);
+    if(i>=346&&i<396)nose=fmaxf(nose,z);
+    if(i>=524)hood=fminf(hood,z);
+   }
+   CHECK(nose>eye+0.07f&&hood< -0.37f);
+   /* Each draped ring wraps all the way around the torso, with
+    * deep troughs at the flared hem and an unbroken closing edge. */
+   for(unsigned ring=0;ring<12;ring++){
+    const DM1ModernCreatureVertex *v=a.vertices+1042+ring*50;
+    float low=1,high=0;
+    for(unsigned j=0;j<50;j++){
+     unsigned k=(j+1)%50;
+     float r=hypotf(v[j].x,v[j].z/0.92f);
+     CHECK(v[j].material==0&&hypotf(v[j].x-v[k].x,v[j].z-v[k].z)<0.19f);
+     low=fminf(low,r);high=fmaxf(high,r);
+    }
+    CHECK(high-low>(ring<4?0.10f:0.034f));
+   }
    unsigned hands[2]={0},arcs[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
@@ -498,6 +553,7 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,3,&veins));
    for(int c=0;c<3;c++)CHECK(veins.emissive[c]==0&&veins.baseColor[c]>0.75f);
    unsigned sting=0,raised=0,rim=0,forward=0;
+   float wings=0,legs=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<464){
@@ -517,9 +573,13 @@ int main(void){
     }
     if(p->material==0&&fabsf(q->x)>0.54f&&q->y>p->y+0.2f)raised++;
     if(p->material==3&&p->y>1.3f)rim++;
+    if(i>=2248)wings=fmaxf(wings,fabsf(p->x));
+    else if(i>=1464)legs=fmaxf(legs,fabsf(p->x));
    }
    CHECK(a.vertices[718].material==1&&sting==40&&forward>280);
    CHECK(raised>190&&rim>320);
+   /* G639's swept-back wingtips need room for foreshortening. */
+   CHECK(wings>1.10f*legs&&wings<1.25f*legs);
   }else if(t==18){
    /* The pale G643 plate surrounds a dark visor. In G646 the armet
     * tilts right as the gauntlet follows its forward grip. */

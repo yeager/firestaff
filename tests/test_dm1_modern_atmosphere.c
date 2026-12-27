@@ -45,6 +45,39 @@ int main(void){
  CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
  opacity=(frame.hdrRgb[center*3]-base)/(1.0f-base);
  CHECK(opacity>0.15f&&opacity<=0.3501f);
+ /* Compare the exact line integral with independent quadrature on
+  * two oblique rays to the same wall, above and below eye level. */
+ float plain[2],air[2],focal=W/(2.0f*tanf(0.55f));
+ scene.atmosphere.density=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ for(int j=0;j<2;j++){
+  int pixel=(H/2+(j?6:-7))*W+W/2+7;
+  CHECK(fabsf(frame.depth[pixel]-2.5f)<0.001f);
+  plain[j]=frame.hdrRgb[3*pixel];
+ }
+ scene.atmosphere.density=0.09f;
+ scene.atmosphere.heightFalloff=2.1f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ for(int j=0;j<2;j++){
+  int pixel=(H/2+(j?6:-7))*W+W/2+7;
+  float dy=(j?-6.5f:6.5f)/focal,dx=7.5f/focal;
+  float path=2.5f*sqrtf(1.0f+dx*dx+dy*dy),tau=0.0f;
+  for(int n=0;n<128;n++)
+   tau+=0.09f*path/128.0f*expf(-2.1f*(0.5f+2.5f*dy*(n+0.5f)/128.0f));
+  air[j]=(frame.hdrRgb[3*pixel]-plain[j])/(1.0f-plain[j]);
+  CHECK(fabsf(air[j]-(1.0f-expf(-tau)))<0.00001f);
+ }
+ CHECK(air[1]>air[0]);
+ /* Light behind the first surface cannot illuminate the air ahead of it. */
+ base=frame.hdrRgb[3*center];
+ scene.pointLightPosition[0]=9.5f;
+ scene.pointLightPosition[2]=5.5f;
+ scene.pointLightIntensity=4.0f;
+ scene.pointLightRadius=1.0f;
+ scene.pointLightPhysical=1;
+ scene.pointLightColor[0]=1.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ CHECK(base==frame.hdrRgb[3*center]);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
  free(frame.velocityXy);free(frame.materialId);
  return 0;

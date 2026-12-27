@@ -1,3 +1,14 @@
+## Light shafts in Modern DM1
+
+Find a source-supported lit opening for directional shafts. Verify the
+occluded volume against the actual aperture, including gaps in grates.
+The current local-light model tests solid grid blockers.
+
+## PC34 Vexirk groups
+
+Verify per-member direction, casting and overlap for the map 8 pair
+0x1049. The single-member 0x103b and 0x104a controls are covered.
+
 ## Normal-resource campaign continuation
 
 The direct native stair route reaches map9 without collecting the Green Gem.
@@ -34,9 +45,9 @@ lacks a model or overlaps other items in a creature view.
 Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
-Check the Oitu’s G656 strike during live combat. Review the floor items
-beside F0108 ornaments at (21,12) east and (27,12) west on map 11.
-These views retain their original PC34 item artwork.
+Check other creature types against the member-specific F0115
+direction, attack and flip rules. The [Oitu checks](docs/dm1/tripo-item-import.md#oitu-reflection)
+cover authenticated single Oitus on the party map.
 
 Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover
@@ -82,14 +93,19 @@ directions and near stair edges. G542 still uses the original weapon pixels.
 covers one centred Mummy in D1C. Check multi-member groups, side doors,
 other door states and more C15 effects. The separate D0C pattern pass
 still needs its own ownership check.
+[Stepping into the doorway](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)
+covers four C2500 items and the G358 ornament behind the Mummy.
+Check the same view after picking up an item. The guard currently
+requires all four item draws. Verify other wall fixtures separately.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and
 the blue and violet skin pattern are artistic interpretations.
 
-Verify the Vexirk’s G630 cast during live combat and compare its hood,
-hand motion and sparks at distance. Several map 8 views still use the
-original sprite fallback.
+Compare the Vexirk’s hood, hand motion and sparks at distance and
+check the G630 robe under other light levels. Map 8 LIGHT0 single
+casts are covered. Several map 8 views still use the original sprite
+fallback.
 
 Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
 animated rim at distance and compare the opaque spray with the original

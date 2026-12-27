@@ -1,4 +1,5 @@
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_dof.h"
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_source_occlusion.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -22,6 +23,7 @@
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
 #include "m11_dm1_modern_progressive.h"
+#include "m11_dm1_single_pose.h"
 #include "dm1_modern_dynamic_scale.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
@@ -2441,7 +2443,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, materialIds };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1 };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1, NULL, 0.0f, 0.0f };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
     };
@@ -2478,6 +2480,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     unsigned sourceCreatureCount = 0;
     uint64_t sourceCreatureBound = 0;
     int sourceCreatureReceipts = 0;
+    int singleVexirk = 0;
     unsigned sourceProjectileCount = 0;
     int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
@@ -3817,8 +3820,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 view->world.partyMapIndex, mapIndex, index,
                                 &directions)) return 0;
                         primitive.sourceCreatureMesh = 1u;
-                        int meshFacing = dm1_modern_creature_draw_facing(
-                            draw->creatureType, trio.floorMarks ? trio.facing :
+                        const struct CreatureAIState_Compat *single =
+                            (draw->creatureType == 21 || draw->creatureType == 14) ?
+                            m11_dm1_pc34_single_active(view, thing, mapIndex, x, z) : NULL;
+                        if (single && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
+                            primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
+                        int meshFacing = single ? m11_dm1_pc34_single_facing(single, draw, facing) :
+                            dm1_modern_creature_draw_facing(draw->creatureType, trio.floorMarks ? trio.facing :
                                 (int)((directions >> (slot * 2)) & 3u), facing,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
@@ -3843,6 +3851,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 break;
                             }
                         }
+                        if (single && draw->creatureType == 14) {
+                            singleVexirk = sourceCreatureCount == 1;
+                            primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);
+                        }
                         primitive.creatureDrawSequence = draw->drawSequence;
                         primitive.creaturePhase = (float)(view->world.gameTick % 4096u) *
                             0.22f + (float)(thing & 15u) * 0.37f + (float)slot;
@@ -3853,6 +3865,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 const CreaturePoseHistory *old = &previousCreaturePoses[h];
                                 if (old->groupIndex != index || old->member != (unsigned)slot ||
                                     old->type != primitive.sourceCreatureType ||
+                                    old->pose.sourceOituProfileMirror != primitive.sourceOituProfileMirror ||
                                     old->pose.sourceMaterializerCoreOnly != primitive.sourceMaterializerCoreOnly) continue;
                                 primitive.hasPreviousCreaturePose = 1u;
                                 primitive.previousX = old->pose.x;
@@ -4234,6 +4247,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* GPU object billboards are supported. Closed source doors use the CPU
      * scene unless an exact source pose has matching CPU/GPU depth and
      * ownership. Other side-wall jambs can expose a different wall on GL. */
+    {
+        static Dm1ModernFocusHistory focusHistory;
+        dm1_modern_dof_configure(&fx,&scene,&camera,getenv("FIRESTAFF_DM1_MODERN_DOF"));
+        dm1_modern_dof_smooth_focus(&fx,&focusHistory,(uint64_t)SDL_GetTicks(),cameraCut);
+    }
     gpuEligible = dm1_modern_gpu_requested(view->presentationMode, enabled,
         getenv("FIRESTAFF_DM1_MODERN_GPU"));
     if (mummyMeshRequested && !mummyMeshBound) gpuEligible = 0;
@@ -4346,10 +4364,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             static uint8_t slopes[224u*136u*3u],indices[224u*136u],marks[224u*136u];
             uint8_t pigment[256][3],palette[256][3];
             /* Fill the old cutouts with the captured room before lighting.
-             * The trio check has authenticated all three F0115 draws. */
+             * F0115:5627 leaves isolated G630 sparks well beyond the
+             * robe. Restore the verified actor's original surface, as
+             * for the authenticated trio, before filtering wall light. */
             if (M11_GameView_CopyDm1ModernPlanes(view,indices,marks,sizeof(indices)) &&
-                (!trio.floorMarks || M11_GameView_RestoreDm1ModernCreatureBackground(
-                    view,7u,0,sourceStaticOwnership,indices,sizeof(indices))) &&
+                (!(trio.floorMarks || singleVexirk) ||
+                 M11_GameView_RestoreDm1ModernCreatureBackground(
+                    view,sourceCreatureBound,0,sourceStaticOwnership,indices,sizeof(indices))) &&
                 dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment) &&
                 M11_Render_CopyIndexedPaletteRgb8(palette) &&
                 dm1_modern_source_luminance_build(sourceStaticLuminance,224u,
@@ -4376,6 +4397,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (dm1_modern_source_feature_requested(view->presentationMode,
                         getenv("FIRESTAFF_DM1_MODERN_SOURCE_ROOM_LIGHT"), enabled))
                     dm1_modern_source_room_light(&scene,palette);
+                if (dm1_modern_source_feature_requested(view->presentationMode,
+                        getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE"), enabled))
+                    dm1_modern_source_atmosphere(&scene);
             }
         }
         {

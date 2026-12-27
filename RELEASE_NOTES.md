@@ -37,6 +37,49 @@
 - Continue DM2 resurrection after consuming bones and support revival clouds
   on actuator tiles. Correct cloud timer catch-up and bones identification.
   DOS save and startup fixtures cover these paths.
+- Modern DM1 gently blurs the distant background when a creature is
+  visible, keeping the focus plane sharp during camera movement.
+
+- Modern DM1 adds atmospheric depth to lit stone rooms. Nearby torch
+  and magic light scatter through the air where walls allow it.
+
+- Lone PC34 Vexirks now turn and cast with their active animation.
+  Modern restores the wall and floor behind their spell trails.
+
+- Modern DM1 Vexirks curl their fingers and lift their hands from
+  folded sleeves. Their casting robes follow the ochre colors seen
+  under torchlight on map 8.
+
+- Modern DM1 Screamers now use the recovered Tripo study for the
+  crown shape, cyan markings and bark finish. Their roots still sweep
+  forward during the attack.
+
+- In the nearest center floor view, Modern DM1 shows folded Leg Mail
+  and Mithral Mail, paired Hosen and a mail shirt for Flamebain.
+
+- Modern DM1 shows the Elven Doublet and Elven Huke as folded green
+  cloth with yellow stitching and red studs on the dungeon floor.
+
+- Modern DM1 shows crossed steel leg plates with leather lining in the
+  nearest center floor view for Leg Plate, Poleyn of Lyte and Poleyn of
+  Darc. Each keeps its original inventory icon.
+
+- In Modern DM1, the red and green flasks at your feet beside the
+  Oitus on map 11 now appear in 3D before and after pickup. The
+  nearby helmet stays partly hidden behind the wall. Both Oitus
+  stay in 3D when they turn to face you as you pick up a flask.
+
+- In Original and Modern DM1, nearby Oitus now show their attack
+  poses independently when they stand side by side. Distant Oitus
+  also show their new direction as soon as they turn. Both modes
+  show the same side of each Oitu and keep the flask in front
+  of its foot.
+
+- In Modern DM1, the first Mummy stays in 3D when you step into the
+  open doorway. It faces away before turning to attack, and the light
+  now casts small shadows beneath its feet in the rear view. The
+  Mummy’s shoulders also hide the wall decoration behind them.
+
 - The first Mummy remains visible when you close the grate on it in
   PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate
   and shows the original cloud when the Mummy dies.
@@ -133,6 +176,9 @@
 - Remove the brown highlights inside the Skeleton’s empty eye sockets
   and nose in Modern DM1.
 
+- Make the Screamer’s front root curl left and sweep across the
+  centre as it attacks in Modern DM1.
+
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
@@ -161,6 +207,9 @@
 
 - Keep the Vexirk’s smile grey and show red streaks inside its blue
   spell arcs in Modern DM1.
+
+- Spread the Giant Wasp’s wings to match the reach of its legs
+  in the Modern DM1 front view.
 
 - Restore the yellow bands on all six Giant Wasp legs in Modern DM1.
 

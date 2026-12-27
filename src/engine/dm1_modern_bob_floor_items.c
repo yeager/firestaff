@@ -7,11 +7,16 @@
 typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
+#include "dm1_modern_leg_plate_mesh.inc"
+#include "dm1_modern_elven_garment_mesh.inc"
+#include "dm1_modern_leg_mail_mesh.inc"
+#include "dm1_modern_hosen_mesh.inc"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 static const DM1ModernItemImport *build_item(
     const BobItemPoint *vertices,unsigned points,const uint16_t *indices,unsigned count,
-    const DM1ModernCreatureMaterial *finishes,float dx,float dz,float height,
+    const DM1ModernCreatureMaterial *finishes,unsigned materials,
+    float dx,float dz,float height,
     DM1ModernCreatureMesh *mesh,DM1ModernCreatureSurface *surfaces,DM1ModernItemImport *asset)
 {
     if(asset->rest)return asset;
@@ -22,7 +27,7 @@ static const DM1ModernItemImport *build_item(
         const BobItemPoint *v=vertices+i;
         float nx=v->n[0],ny=v->n[1]/sy,nz=v->n[2];
         float len=sqrtf(nx*nx+ny*ny+nz*nz);
-        if(v->mat>=2||!(len>0.0f)||!isfinite(len))return NULL;
+        if(v->mat>=materials||!(len>0.0f)||!isfinite(len))return NULL;
         nx/=len;ny/=len;nz/=len;
         const DM1ModernCreatureMaterial *m=finishes+v->mat;
         mesh->vertices[i]=(DM1ModernCreatureVertex){
@@ -33,7 +38,7 @@ static const DM1ModernItemImport *build_item(
     }
     memcpy(mesh->indices,indices,count*sizeof(*indices));
     mesh->vertexCount=points;mesh->indexCount=count;
-    DM1ModernItemImport candidate={mesh,finishes,surfaces,mesh->indices,2,points};
+    DM1ModernItemImport candidate={mesh,finishes,surfaces,mesh->indices,materials,points};
     if(!dm1_modern_item_import_valid(&candidate))return NULL;
     *asset=candidate;
     return asset;
@@ -49,7 +54,7 @@ const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void)
     static DM1ModernCreatureSurface surfaces[COUNT(rabbit_foot_vertices)];
     static DM1ModernItemImport asset;
     return build_item(rabbit_foot_vertices,COUNT(rabbit_foot_vertices),
-        rabbit_foot_indices,COUNT(rabbit_foot_indices),finishes,
+        rabbit_foot_indices,COUNT(rabbit_foot_indices),finishes,COUNT(finishes),
         0.242513f,-0.317295f,3.193044f,&mesh,surfaces,&asset);
 }
 
@@ -65,7 +70,7 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
     static DM1ModernItemImport asset;
     if(asset.rest)return &asset;
     if(!build_item(magnifier_vertices,COUNT(magnifier_vertices),
-        magnifier_indices,COUNT(magnifier_indices),finishes,
+        magnifier_indices,COUNT(magnifier_indices),finishes,COUNT(finishes),
         -0.082597f,-0.247207f,3.15f,&mesh,surfaces,&asset))return NULL;
     /* The three cyan pixels on the native lens slope up to the right.
      * Tint the surface itself so the streak mirrors with the handle. */
@@ -78,4 +83,99 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
         surfaces[i].baseColor[2]+=0.44f*weight;
     }
     return &asset;
+}
+
+const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[2]={
+        {{0.43f,0.44f,0.47f},0.33f,0.82f,{0}},
+        {{0.051f,0.014f,0.003f},0.78f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(leg_plate_vertices)];
+    static DM1ModernItemImport asset;
+    return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
+        leg_plate_indices,COUNT(leg_plate_indices),finishes,COUNT(finishes),
+        -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
+}
+
+const DM1ModernItemImport *dm1_modern_elven_garment_import(void)
+{
+    /* G506 uses green indices 6/7, dark binding, yellow thread and red studs. */
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.006f,0.31f,0.005f},0.88f,0.0f,{0}},
+        {{0.046f,0.035f,0.019f},0.89f,0.0f,{0}},
+        {{0.95f,0.73f,0.009f},0.68f,0.0f,{0}},
+        {{0.58f,0.009f,0.003f},0.40f,0.15f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(elven_garment_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(elven_garment_vertices,COUNT(elven_garment_vertices),
+        elven_garment_indices,COUNT(elven_garment_indices),finishes,COUNT(finishes),
+        -0.083043f,-1.5f,6.784453f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        surfaces[i].u=v->u=0.5f+v->x/64.0f;
+        surfaces[i].v=v->v=0.5f+v->z/25.0f;
+        if(!v->material)surfaces[i].baseColor[1]+=0.12f*(v->y-0.8f);
+    }
+    return &asset;
+}
+
+const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
+{
+    /* Flamebain uses the G518 torso silhouette and keeps its own icon. */
+    if(subtype==54u)return dm1_modern_item_import_checked(THING_TYPE_ARMOUR,32);
+    if(subtype!=33u&&subtype!=35u&&subtype!=37u)return NULL;
+    static const DM1ModernCreatureMaterial finishes[2][2]={
+        {{{0.34f,0.38f,0.43f},0.55f,0.82f,{0}},
+         {{0.13f,0.15f,0.18f},0.57f,0.78f,{0}}},
+        {{{0.63f,0.68f,0.74f},0.34f,0.90f,{0}},
+         {{0.26f,0.29f,0.32f},0.47f,0.84f,{0}}}
+    };
+    static DM1ModernCreatureMesh leggings,hosen;
+    static DM1ModernCreatureSurface legSurfaces[2][COUNT(leg_mail_vertices)];
+    static DM1ModernCreatureSurface footSurfaces[COUNT(hosen_vertices)];
+    static DM1ModernItemImport assets[3];
+    int foot=subtype==37u;
+    unsigned variant=foot?2u:subtype==35u;
+    if(assets[variant].rest)return &assets[variant];
+    DM1ModernCreatureMesh *mesh=foot?&hosen:&leggings;
+    DM1ModernCreatureSurface *surfaces=foot?footSurfaces:legSurfaces[0];
+    DM1ModernItemImport *base=&assets[foot?2:0];
+    if(!base->rest){
+        if(foot){
+            if(!build_item(hosen_vertices,COUNT(hosen_vertices),hosen_indices,
+                COUNT(hosen_indices),finishes[0],2,0.210753f,-1.067795f,6.4f,
+                mesh,surfaces,base))return NULL;
+        }else if(!build_item(leg_mail_vertices,COUNT(leg_mail_vertices),leg_mail_indices,
+            COUNT(leg_mail_indices),finishes[0],2,-0.238130f,-1.586230f,7.8f,
+            mesh,surfaces,base))return NULL;
+        for(unsigned i=0;i<mesh->vertexCount;i++){
+            DM1ModernCreatureVertex *v=mesh->vertices+i;
+            /* Like the Aketon, choose the broadest projection per face
+             * so the rings stay round on the sides of each fold. */
+            unsigned axis=foot?hosen_axis[i]:leg_mail_axis[i];
+            float height=(v->y/1.8f-0.5f)*21.0f*DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+            surfaces[i].u=v->u=0.5f+(axis==0?v->z:v->x)/60.0f;
+            surfaces[i].v=v->v=0.5f+(axis==1?v->z:height)/24.0f;
+        }
+    }
+    if(variant!=1u)return base;
+    /* Share the Leg Mail geometry. Match the Mithral Aketon finish. */
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        const DM1ModernCreatureMaterial *m=&finishes[1][mesh->vertices[i].material];
+        DM1ModernCreatureSurface *s=&legSurfaces[1][i];
+        *s=surfaces[i];
+        s->roughness=m->roughness;s->metallic=m->metallic;
+        memcpy(s->baseColor,m->baseColor,sizeof(s->baseColor));
+    }
+    DM1ModernItemImport mithral=*base;
+    mithral.surfaces=legSurfaces[1];
+    mithral.materials=finishes[1];
+    if(!dm1_modern_item_import_valid(&mithral))return NULL;
+    assets[1]=mithral;
+    return &assets[1];
 }

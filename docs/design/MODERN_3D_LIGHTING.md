@@ -5,7 +5,8 @@
 DM1 Modern uses bounded four-sample point-light and directional sunlight
 scattering with blue distance/height haze. An optional scene-owned 32×32
 canopy transmission grid projects gaps onto direct light and the medium.
-The grid is disabled by default and is opaque outside its bounds. The OpenGL path samples light visibility;
+The grid is disabled by default and is opaque outside its bounds.
+The OpenGL path samples light visibility;
 the CPU path uses its available shadow approximation. Existing PBR
 materials accept albedo, normal, roughness and optional metallic maps.
 A missing metallic map uses the material scalar. The reviewed asset loader
@@ -20,7 +21,8 @@ renderer capability. Gameplay does not yet assign water ownership.
 The OpenGL world pass supports depth-aware depth of field before the HUD.
 The nearest visible creature supplies the focus distance. The Wasp mesh
 has classified eye geometry, while other creatures use their source center.
-The adapter accepts the `FIRESTAFF_DM1_MODERN_DOF` SDL hint.
+Set `FIRESTAFF_DM1_MODERN_DOF=0` to disable the effect. Focus changes are
+smoothed over time and reset at camera cuts.
 
 CSB Modern applies distance attenuation and four-sample, shadow-aware
 scattering to its torch lighting. This does not establish outdoor sunlight

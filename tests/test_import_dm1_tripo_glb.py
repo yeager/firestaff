@@ -233,6 +233,10 @@ class TripoGLB(unittest.TestCase):
             tripo.generate(pack(self.doc, self.blob), 4, weld_seams=True,
                            bake_normals=True, pain_rat=True)
 
+    def test_screamer_rejects_unreviewed_input_before_decoding(self):
+        with self.assertRaisesRegex(ValueError, "reviewed PC34 Screamer"):
+            tripo.generate(pack(self.doc, self.blob), 6, screamer=True)
+
     def test_golem_finish_rejects_unreviewed_input(self):
         with self.assertRaisesRegex(ValueError, "reviewed PC34 Stone Golem"):
             tripo.generate(pack(self.doc, self.blob), 9, weld_seams=True,

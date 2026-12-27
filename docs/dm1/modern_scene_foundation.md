@@ -57,7 +57,10 @@ neighboring samples with the same surface owner. It retains the original
 ownership mask and leaves Original mode unchanged.
 
 The material contract includes base color, roughness, metallic, and optional
-albedo, normal, and roughness textures. An optional equirectangular linear HDR
+albedo, normal, roughness, and metallic textures. Roughness and metallic maps
+use the linear red channel. The metallic map multiplies the material's
+metallic factor. OpenGL packs the map into the green channel of the
+roughness texture array when supplied. An optional equirectangular linear HDR
 environment provides a directional lookup. The reference shader computes a
 GGX direct-light term, approximate environment diffuse and specular terms,
 distance haze, and an ACES-inspired output transform. Missing textures use
@@ -81,19 +84,41 @@ The CPU path retains grid and floor contact shadows.
 `dm1_modern_mesh_shadows` exercises the moving light and caster, the
 imported chest, supersampling, disabled lights and billboard exclusion.
 
-An optional `Dm1ModernAtmosphere` layer adds height-aware Beer-Lambert
-extinction and linear HDR in-scattering color after the existing mild distance
-haze. Density zero disables the new layer. Opacity is capped at 0.35 on walls
-and floors, and 0.15 on door/object/magic material IDs, preserving at least
-65% or 85% of the shaded clue respectively. CPU and GL use the same formula;
-this is single-scattering-inspired depth fog, not volumetric ray marching.
-In a bounded 448 × 272 corridor with density 0.12 and height falloff 1.3,
-CPU/GPU HDR MAE was 0.0021 across matching geometry. A close procedural door
-remained visible in a visual check. On the local machine, 30 CPU frames took
-0.31 seconds before and 0.35 seconds with atmosphere; 50 GPU 320 × 200
-frames with synchronous readback rounded to 0.09 seconds both ways. These
-measurements do not include live host presentation and do not establish a
-GPU cost ceiling. The live host leaves this layer disabled by default.
+### Atmospheric perspective and local light
+
+Both PC34 Modern presenters enable `Dm1ModernAtmosphere` in rooms with
+validated stone and ceiling light. They use a density of 0.045 per cell,
+a height falloff of 1.2 and a maximum opacity of 0.115. The live room
+palette controls ambient scattering. The local emitter follows torch and
+magic power from ReDMCSB PANEL.C F0337 lines 400–422. Set
+`FIRESTAFF_DM1_MODERN_ATMOSPHERE=0` before launch to disable the layer.
+Direct callers still start with zero density.
+
+CPU and OpenGL integrate exponential height density from the eye to the
+actual surface hit. An oblique path covers more air than its projected
+depth suggests. A ray toward the floor also crosses denser air than a
+ray toward the ceiling. The renderer applies Beer–Lambert extinction to
+linear HDR color. It estimates isotropic single scattering at four
+midpoints inside the intersection of the ray segment and the local
+light sphere. Each midpoint checks the grid shadow map before applying
+the lamp's inverse-square attenuation and smooth radius cutoff.
+
+A dedicated test places the receiving wall outside the source radius.
+The lit air adds 0.007322 linear red on CPU and 0.007324 on OpenGL.
+A side wall between the light and the sampled air reduces both differences
+to zero. A second check compares the height integral on two oblique rays
+with 128-step numerical quadrature. The native Chani torch route covers
+the full and progressive presenters at ticks 372 and 378, torch removal
+and replacement, all six light banks, burnout and combat. With the new
+layer disabled, the two 1280 × 800 host frames and indexed inputs matched
+the previous implementation byte for byte on each backend.
+
+Grid walls shadow the air. Fine mesh silhouettes and openings within a
+grate do not cast individual volume shadows. A ceiling pit connects
+dungeon levels. Sunlight through it would need evidence of a lit opening
+above. The current effect only uses the room and local emitter.
+
+### Postprocessing
 
 An optional CPU postprocess consumes the produced buffers with explicit
 strengths for a local bright-pass bloom, velocity-sampled blur, and a

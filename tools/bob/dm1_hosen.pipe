@@ -1,0 +1,16 @@
+# G518 foot slot. Two paired mail stockings with curved heel pockets
+# and rounded toes. The right stocking turns out along the far edge.
+def sock() = join(
+    extrude2d([(-22,-6),(-16,-7),(-2,-5),(7,-5),(11,-9),
+        (16,-10),(21,-9),(23,-5),(18,-1),(10,6),(5,6),(-12,5),(-22,7)],0,3.8)
+        | bevel(all,1.25,segs=3),
+    icosphere(1,2) | scale(14,5.5,2.5) | move(-8,0,3.5),
+    icosphere(1,2) | scale(8,4,2.6) | rotate(0,0,-34) | move(15,-4,3.4),
+    icosphere(1,2) | scale(6,5.3,3.2) | move(6,0.5,3.2))
+def cuff() = tube([(-20,5.8,3),(-20,4,4.25),(-20,0,5),(-20,-4,4.35),(-20,-6,3)],0.75,segs=8)
+def near(piece) = piece | rotate(0,0,-7) | move(-5,-8,0)
+def far(piece) = piece | rotate(0,0,5) | move(4,11,0)
+mail = join(near(sock()),far(sock()))
+    | mat("mail",color="#bec5cb",roughness=0.46,metallic=0.84)
+binding = join(near(cuff()),far(cuff()))
+    | mat("binding",color="#626673",roughness=0.55,metallic=0.78)

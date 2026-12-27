@@ -70,6 +70,20 @@ against the gap with and without torchlight at G819 and with torchlight
 at G822. The synthetic contact test checks receiver rejection and
 jittered positioning at every supported even scale from 2 to 12.
 
+After [stepping into the doorway](modern_general_static_ownership.md#stepping-into-the-first-doorway),
+the party stands on the open grate at (6,1,S). D1 no longer draws
+a door frame. At tick 417 G823 shows the rear of the Mummy at (6,3).
+For this pose the open threshold square `0x98`, the corridor square
+and the verified item and wall writers replace the frame check.
+The same floor and visibility checks still apply to both sole patches.
+The synthetic test also exercises this pose across scales 2 to 12.
+
+With the same mesh and camera, adding the two sole contacts changed
+494 CPU and 488 OpenGL pixels in the 1280 × 800 frame. On the right
+foot the CPU red average fell from 144 to 113 and OpenGL from 144 to
+113. The gap stayed at 136 in both. G613 at ticks 427 and 447 retained
+its world-space contact and identical output in each renderer.
+
 ## Oitu profiles
 
 ReDMCSB `DUNVIEW.C` F0115, lines 5321–5327 and 5529–5533 in the I34E

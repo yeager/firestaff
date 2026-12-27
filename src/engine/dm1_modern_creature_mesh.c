@@ -42,6 +42,27 @@ const DM1ModernCreatureImport *dm1_modern_creature_import(int type){
  return type>=0&&type<DM1_MODERN_CREATURE_TYPES?imports[type]:NULL;
 }
 
+/* The G603 study supplies per-vertex linear colour, PBR response and
+ * small XZ offsets for the crown. The Bob root rig still drives G604. */
+typedef struct ScreamerSample {
+ uint16_t red,green,blue;
+ uint8_t roughness,metallic;
+ int8_t dx,dz;
+} ScreamerSample;
+#include "dm1_modern_tripo_screamer.inc"
+#define SCREAMER_POINTS (sizeof(dm1_screamer_samples)/sizeof(dm1_screamer_samples[0]))
+int dm1_modern_screamer_material(unsigned index,DM1ModernCreatureMaterial *out){
+ if(!out||index>=SCREAMER_POINTS)return 0;
+ const ScreamerSample *s=dm1_screamer_samples+index;
+ memset(out->emissive,0,sizeof(out->emissive));
+ out->baseColor[0]=s->red/65535.0f;
+ out->baseColor[1]=s->green/65535.0f;
+ out->baseColor[2]=s->blue/65535.0f;
+ out->roughness=s->roughness/255.0f;
+ out->metallic=s->metallic/255.0f;
+ return 1;
+}
+
 #include "dm1_modern_tripo_stone_golem.inc"
 const DM1ModernCreatureFinish *dm1_modern_creature_finish(int t,unsigned count){
  if(t!=9||count!=sizeof(dm1_stone_golem_finish)/sizeof(*dm1_stone_golem_finish))return NULL;
@@ -505,6 +526,12 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
+   if(t==6){
+    if(first+j>=SCREAMER_POINTS)goto fail;
+    const ScreamerSample *sample=dm1_screamer_samples+first+j;
+    p->x+=sample->dx/4096.0f;
+    p->z+=sample->dz/4096.0f;
+   }
    p->material=(uint8_t)part->material;
    p->roughness=material.roughness;
    lo=fminf(lo,p->y);hi=fmaxf(hi,p->y);

@@ -35,11 +35,24 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* The Elven Doublet and Huke have distinct F0033 icons. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(sub)>=0){
+        int icon=dm1_modern_elven_garment_icon(sub);
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
     /* F0033 selects the two G523 robe-body inventory icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==5u||sub==7u)){
         int icon=sub==5u?67:68;
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
+    /* PC34 G0237 separates leg, foot and torso mail despite the same G518. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_floor_mail_icon(sub)>=0){
+        unsigned slots=sub==37u?0x0420u:sub==54u?0x0408u:0x0410u;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=slots||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_floor_mail_icon(sub))return 0;
     }
     /* F0033 selects the Mail Aketon and Mithral Aketon icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==32u||sub==34u)){
@@ -47,6 +60,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* PC34 Leg Plate and the two named poleyns share G521. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_leg_plate_icon(sub)))return 0;
     /* DUNGEON.C G0237:191,196,201 and F0033 select the three G555 icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==41u||sub==46u||sub==51u)){
         int icon=sub==41u?116:sub==46u?117:118;
@@ -243,9 +260,45 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
+    /* The 55x26 leg plates are fitted to the C2500 D1C floor view. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(subtype)>=0){
+        if(item->sourceZone!=2500||item->sourceZoneRow!=8||item->graphicsId!=521||
+           item->assetWidth!=55||item->assetHeight!=26){
+            p->sourceItemMesh=0;
+            return;
+        }
+        dm1_modern_fit_floor_leg_plate(p);
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(subtype)>=0){
+        if(item->sourceZone!=2500||item->graphicsId!=506||
+           item->assetWidth!=64||item->assetHeight!=16){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* G523 is a flattened 64x16 robe. */
     if(type==THING_TYPE_ARMOUR&&(subtype==5u||subtype==7u)&&
        item->graphicsId==523&&item->assetWidth==64&&item->assetHeight==16){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_floor_mail_icon(subtype)>=0){
+        if(item->sourceZone!=2500||item->sourceZoneRow!=8||item->graphicsId!=518||
+           item->assetWidth!=59||item->assetHeight!=21){
+            p->sourceItemMesh=0;
+            return;
+        }
+        if(subtype!=54u){
+            /* The D1C projection supplies the depth of the folded legs.
+             * Keep the lower edge fixed while reducing the vertical span. */
+            p->y-=0.5f*(1.0f-DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO)*p->height;
+            p->previousY=p->y;
+            p->height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
+        }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }

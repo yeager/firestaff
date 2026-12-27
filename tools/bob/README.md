@@ -20,3 +20,56 @@ The script requires Pillow. Check Bob's solid diagnostics and compare the
 result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
+
+## PC34 G521 leg plates
+
+The 55 × 26 floor image for armour subtypes 40, 45 and 50 shows crossed
+plates with a brown loop at lower left and overlapping bands at upper right.
+The shared CSB G521 study has finger and thumb geometry. The PC34 names and
+icons identify these objects as leg armour, so the Bob model uses tapered
+sleeves and knee guards. The hollow interiors and lining are inferred.
+
+```sh
+python3 -B tools/bob/export_dm1_leg_plate.py \
+    --work-dir .codex-scratch/leg-plate \
+    --output src/engine/dm1_modern_leg_plate_mesh.inc
+```
+
+The two steel pieces each reach the local floor to within 0.00002 Bob
+units. The upper piece crosses the lower one with under 0.0001 units of
+clearance. If the profile or rotations change, recompute the XZ center,
+diameter, steel span and height in the floor import and fit functions.
+
+## PC34 G506 elven clothing
+
+The Elven Doublet and Elven Huke share a 64 × 16 green floor graphic.
+Its lower flap, red spots and yellow dashes along the right edge differ
+from the shared CSB G523 robe. The Bob model interprets the spots as
+studs and the dashes as stitches. Only the green fabric uses the woven
+surface shader. The fold heights and seams are inferred from one view.
+
+```sh
+python3 -B tools/bob/export_dm1_elven_garment.py \
+    --work-dir .codex-scratch/elven-garment \
+    --output src/engine/dm1_modern_elven_garment_mesh.inc
+```
+
+## PC34 G518 mail
+
+The shared CSB mail Aketon is a torso garment with sleeves. It also
+fits Flamebain, which has the same 0x0408 equipment mask. The 0x0410
+leg slot and 0x0420 foot slot use separate folded leggings and paired
+stockings. Their shapes and the dark edge binding interpret the common
+59 × 21 floor image. The two leg variants share geometry and use the
+iron and mithral finishes of the Aketons.
+
+```sh
+python3 -B tools/bob/export_dm1_mail.py \
+    --work-dir .codex-scratch/mail \
+    --output-dir src/engine
+```
+
+The optional box projection in the shared exporter chooses each face's
+widest plane for the ring pattern. It splits UV seams after calculating
+the smooth normals and omits collinear triangles from the OBJ fan.
+The mesh test checks that each remaining UV triangle has nonzero area.

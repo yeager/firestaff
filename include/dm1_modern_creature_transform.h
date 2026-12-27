@@ -161,12 +161,12 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
 }
 
 /* ReDMCSB DUNVIEW.C F0115:5321-5327,5529-5533 (I34E/I34M) flips
- * the complete side image for direction delta 1. G654 and its scaled
- * derivatives need the same lateral reflection on the mesh and floor. */
-static inline int dm1_creature_mirrors_oitu_profile(const Dm1ModernPrimitive *p)
+ * the complete side image for direction delta 1. The reflected front
+ * and attack poses also need matching mesh, normal and floor transforms. */
+static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
-    return p->sourceCreatureMesh && p->sourceCreatureType == 21 &&
-           p->sourceOituProfileMirror;
+    return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
+           (p->sourceCreatureType == 21 || (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
 }
 
 static inline void dm1_creature_transform(
@@ -179,7 +179,7 @@ static inline void dm1_creature_transform(
     float forwardX = fx[facing], forwardZ = fz[facing];
     float rightX = forwardZ, rightZ = -forwardX;
     float lateral = p->sourceItemMesh && p->sourceItemMirror ? -1.0f : 1.0f;
-    if (dm1_creature_mirrors_oitu_profile(p)) {
+    if (dm1_creature_mirrors_stance(p)) {
         rightX = -rightX;
         rightZ = -rightZ;
     }
@@ -227,6 +227,27 @@ static inline void dm1_creature_transform(
             for (int i = 0; i < 3; ++i) normal[i] /= length;
     }
 }
+/* G630's raw red (8) can become ochre (5) after PC34 projection.
+ * At LIGHT0 both mirrored views have five light and three dark brown
+ * pixels across the centre of row 39. Check the actual projected
+ * cutout, so a different palette or an untextured preview keeps red. */
+static inline int dm1_vexirk_ochre_cast(const Dm1ModernPrimitive *p)
+{
+    const Dm1ModernTexture *sprite = &p->sprite;
+    if (!p->sourceCreatureMesh || p->sourceCreatureType != 14 ||
+        p->creatureAttack < 0.5f || !sprite->rgba8 ||
+        sprite->width != 64 || sprite->height != 56 || sprite->strideBytes != 256)
+        return 0;
+    unsigned dark = 0;
+    for (unsigned x=28;x<36;x++) {
+        const uint8_t *rgb = sprite->rgba8+39*256+x*4;
+        if (rgb[3]!=255 || rgb[2]) return 0;
+        if (rgb[0]>=108 && rgb[0]<=110 && rgb[1]==36) dark++;
+        else if (rgb[0]<145 || rgb[0]>146 || rgb[1]<72 || rgb[1]>73) return 0;
+    }
+    return dark == 3;
+}
+
 /* Shared CPU and GL palette changes for the active pose. */
 static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
                                              int slot, DM1ModernCreatureMaterial *out)
@@ -234,7 +255,7 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
     if (!dm1_modern_creature_material(p->sourceCreatureType, slot, out)) return 0;
     if (p->sourceCreatureType == 14 && p->creatureAttack >= 0.5f) {
         /* PC34 G630 switches robe indices 3/5 to 5/8 and hands to 11. */
-        if (slot == 0) {
+        if (slot == 0 && !dm1_vexirk_ochre_cast(p)) {
             out->baseColor[0] = 0.84f;
             out->baseColor[1] = 0.032f;
             out->baseColor[2] = 0.012f;
@@ -409,26 +430,57 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 14 &&
         !p->sourceItemMesh) {
         int cast = p->creatureAttack >= 0.5f;
-        if (index >= 270 && index < 310) {
-            /* The seven grey smile pixels (12) in G627 and G630
-             * keep their color when the nose and hands turn yellow. */
-            for (int c = 0; c < 3; c++) mat.baseColor[c] = 0.18f;
-        } else if (point->material == 0 && index >= 1272 && index < 1655) {
-            /* The central fold changes from dark brown (3) in G627
-             * to ochre (5) against the red cloth in G630. Follow
-             * Bob's seven trailing pleats and the 40-point sash. */
-            float shade = index < 1615 ? 0.62f : 1.0f;
-            const float fold[] = {cast ? 0.287f : 0.153f, cast ? 0.067f : 0.018f, 0.0f};
-            for (int c = 0; c < 3; c++)
-                mat.baseColor[c] += shade*(fold[c]-mat.baseColor[c]);
+        if (index >= 84 && index < 346) {
+            /* The hood hides most skin color. Let the brow and malar
+             * ridges catch warm light above the dark sockets. */
+            float light = fmaxf(0.0f, point->nz);
+            mat.baseColor[0] = 0.012f+0.044f*light;
+            mat.baseColor[1] = 0.006f+0.018f*light;
+            mat.baseColor[2] = 0.006f+0.012f*light;
+            mat.roughness = 0.61f;
+        } else if (index >= 346 && index < 396) {
+            float tip = index < 371 ? 0.85f : 0.37f;
+            for (int c=0;c<3;c++) mat.baseColor[c] *= tip;
+        } else if (index >= 396 && index < 452) {
+            /* G627 and G630 keep the seven grey smile pixels (12). */
+            for (int c=0;c<3;c++) mat.baseColor[c] = 0.18f;
+        } else if (index >= 452 && index < 476) {
+            mat.baseColor[0] = 0.097f;
+            mat.baseColor[1] = 0.029f;
+            mat.baseColor[2] = 0.024f;
+            mat.roughness = 0.45f;
+        } else if (index >= 1643 && index < 1683) {
+            /* The central sash turns from dark brown in G627 to ochre in G630. */
+            int ochre = cast && !dm1_vexirk_ochre_cast(p);
+            mat.baseColor[0] = ochre ? 0.287f : 0.153f;
+            mat.baseColor[1] = ochre ? 0.067f : 0.018f;
+            mat.baseColor[2] = 0.0f;
+        } else if (index >= 1042 && index < 1642) {
+            /* Shade recessed folds and the turned hem. The native mesh
+             * normalizes the entire cast including the raised sparks. */
+            static const float radius[] = {0.477f,0.488f,0.467f,0.437f,0.38f,0.34f,
+                                           0.311f,0.291f,0.337f,0.378f,0.379f,0.325f};
+            unsigned ring = (index-1042)/50;
+            float z = point->z/0.92f;
+            float relief = sqrtf(point->x*point->x+z*z)*(0.98f+0.15f*p->creatureAttack)-radius[ring];
+            float shade = fmaxf(0.36f, fminf(1.13f,0.82f+8.0f*relief));
+            if (!ring) shade *= 0.55f;
+            for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
+        } else if (index >= 2283 && index < 2571) {
+            /* Six six-point sections per finger. Tint the flexion creases. */
+            unsigned joint = ((index-2283)/6)%6;
+            if (joint == 1 || joint == 3) {
+                mat.baseColor[0] *= 0.76f;
+                mat.baseColor[1] *= 0.56f;
+            }
         } else if (cast && index < 84) {
             /* Only the two 42-point eyes flash white. */
             for (int c = 0; c < 3; c++) {
                 mat.baseColor[c] = 1.0f;
                 mat.emissive[c] = 0.74f;
             }
-        } else if (cast && index >= 2697 && index < 2757 &&
-                   (index-2697)%30 < 18) {
+        } else if (cast && index >= 2703 && index < 2763 &&
+                   (index-2703)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
             /* Red (8) inside the two blue G630 arcs. Follow the
              * first three six-point rings of each inner trail. */
             mat.baseColor[0] = mat.emissive[0] = 1.0f;
@@ -702,6 +754,8 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         if (grey && index >= 1374 && point->material == 1 && point->ny < 0.0f)
             mat.baseColor[2] = 0.0f;
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 6 && !p->sourceItemMesh)
+        dm1_modern_screamer_material(index, &mat);
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
         mat.roughness = finish[index].roughness / 255.0f;

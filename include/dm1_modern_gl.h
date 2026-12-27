@@ -33,6 +33,8 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  * The HDR target remains available to the GPU presenter. */
 int dm1_modern_gl_render(Dm1ModernGl *backend, const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera, Dm1ModernFrame *readback);
+/* Read a rectangle of the most recent render's depth-winning material IDs. */
+int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialRegion *region);
 /* Upload a caller-owned HDR reference frame for presenter verification.
  * This replaces only the optional backend's current HDR target. */
 int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
@@ -68,6 +70,13 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  float bloomStrength,float bloomThreshold,
                                  float motionBlurStrength,float contactAoStrength,
                                  int gaussianBloom);
+/* Optional depth-aware far-field lens blur. Zero aperture preserves the
+ * existing presenter. Distances use the scene's camera-forward units. */
+int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom,float focusDistance,float aperture);
 /* Optional GPU temporal resolve for the latest rendered HDR frame. The caller
  * supplies camera jitter and calls reset (or cameraCut=1) on cuts/scene changes.
  * Present then uses the resolved color; HDR readback remains the raw frame. */

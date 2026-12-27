@@ -107,3 +107,25 @@ and fixed-grid door overlays remain outside the temporal resolve.
 The original-media GL test checks the default, disabled and invalid blur
 settings alongside temporal cuts and creature pose history. These checks do
 not establish perceptual quality or hardware performance for every scene.
+
+## Map 8 Vexirk profiles and casts
+
+ReDMCSB DUNGEON.C F0147 lines 1303–1310 and DUNVIEW.C F0115 lines
+5222, 5242–5244, 5299, 5321–5344 and 5529–5533 select a member's
+direction, pose and reflection from ACTIVE_GROUP. A centred single
+Vexirk has one candidate. The same ownership checks used for the Oitu
+require a living GROUP, matching coordinates, one valid active slot
+and the matching packed direction. The profile uses world facing.
+A reflected frontal cast also reverses the local lateral axis.
+
+The PC34 original-media test uses a mirror recruitment and controlled
+party placements. At map 8 (22,25,E) group 0x103b turns and casts on
+tick 4 with aspect 0x80. At (1,1,W) group 0x104a casts on tick 6 with
+aspect 0xc0. Each route owns 907 G628 samples, then 1088 G627 samples,
+then 1471 G630 samples. The indexed Original and Modern viewports agree.
+Both full and progressive presentation restore the static background
+beneath the original spell trails. Missing wall or floor light there
+previously left dark square flecks after the mesh replaced the sprite.
+
+These tests use untouched creature records and native idle updates.
+They do not traverse a campaign to map 8 or verify the paired 0x1049.

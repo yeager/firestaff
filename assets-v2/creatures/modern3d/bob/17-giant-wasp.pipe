@@ -71,7 +71,10 @@ light_rear_r = rear(toe(1,0.821,0.593,0.48),1)
 def offset(u,v) = (v-0.54)*(0.028+abs(sin(pi*u))**0.52)*(0.49+0.77*u)-0.117*sin(pi*u)
 def wing(u,v,t) = (0.271+1.126*u+0.074*sin(pi*u)+0.357*t,-0.074+1.536*u-0.126*sin(pi*u)+0.312*t,1.748+1.329*u+0.06*sin(pi*u)-0.353*t)
 def panel(u,v) = wing(u,v,offset(u,v))
-def flap(k) = k | rot(4*s+3*hit,10*s+4*hit,0,origin=(0.271,-0.074,1.748)) | mirror(x)
+# G639 spans columns 2-46 across the wings and 4-47 across
+# the white feet. Open the resting wings at their thorax pivots,
+# keeping a four-degree beat as the forelegs rise in G642.
+def flap(k) = k | rot(s+3*hit,10+4*s-6*hit,0,origin=(0.271,-0.074,1.748)) | mirror(x)
 def rib(path,r) = flap(tube([panel(a[0],a[1]) for a in path],r=r,segs=5))
 light_edge = rib([(i/15,0) for i in range(16)]+[(1-i/15,1) for i in range(16)],0.03)
 light_vein = rib([(0,0.52),(0.19,0.31),(0.4,0.26),(0.61,0.26),(0.75,0.18),(0.86,0)],0.019)

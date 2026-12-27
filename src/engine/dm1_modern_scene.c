@@ -7,6 +7,8 @@
 #include "dm1_modern_contact_footprint.h"
 #include "dm1_modern_mail_detail.h"
 #include "dm1_modern_cloth_detail.h"
+#include "dm1_modern_dof.h"
+#include "dm1_modern_atmosphere.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1059,59 +1061,22 @@ static float sunlight_scatter(const Dm1ModernScene *s,const Dm1ModernCamera *cam
  return scatter*fminf(1.0f,cap/fmaxf(1.0f-transmission,0.0001f));
 }
 
-/* Match the GL medium integration over the part of the view ray inside
- * the light sphere. The CPU has radial wall shadows, but no mesh shadow cube. */
-static float volume_scatter(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
-                            const float position[3],const float *shadow,float cap){
- float eye[3]={camera->x,0.0f,camera->z},ray[3],toLight[3];
- float length,along,closest2,halfChord2,start,stop,step,density,falloff;
- float transmission,opacity,scatter=0.0f;
- if(s->atmosphere.density<=0.0f||cap<=0.0f||
-    s->pointLightIntensity<=0.0f||s->pointLightRadius<=0.0f)return 0.0f;
- for(int c=0;c<3;c++){
-  ray[c]=position[c]-eye[c];toLight[c]=s->pointLightPosition[c]-eye[c];
+/* Keep the upstream air integration as the sole owner of extinction and
+ * point scattering. The optional canopy contributes directional sunlight. */
+static void modern_scene_air_shade(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+    const float position[3],unsigned material,const float *shadow,float color[3]){
+ dm1_modern_air_shade(s,camera,position,material,shadow,color);
+ if(s->canopy.enabled&&s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
+  float cap=limit(s->atmosphere.maxOpacity,0.0f,material>=2u?0.15f:0.35f);
+  float sunlight=sunlight_scatter(s,camera,position,cap);
+  float room=(material==0u||material==1u||(material==12u&&s->sourceFramePaint)||
+              (material==7u&&!s->sourceCeilingLight))?
+              s->srgbToLinear[s->sourceRoomWhite]:1.0f;
+  for(int c=0;c<3;c++)color[c]+=sunlight*s->lightColor[c]*room;
  }
- length=sqrtf(dot(ray,ray));if(length<0.0001f)return 0.0f;
- for(int c=0;c<3;c++)ray[c]/=length;
- along=dot(toLight,ray);closest2=fmaxf(dot(toLight,toLight)-along*along,0.0f);
- halfChord2=s->pointLightRadius*s->pointLightRadius-closest2;
- if(halfChord2<=0.0f)return 0.0f;
- start=fmaxf(0.0f,along-sqrtf(halfChord2));
- stop=fminf(length,along+sqrtf(halfChord2));if(stop<=start)return 0.0f;
- density=limit(s->atmosphere.density,0.0f,0.25f);
- falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
- step=(stop-start)*0.25f;
- transmission=expf(-density*expf(-falloff*0.5f)*start);
- opacity=1.0f-transmission;
- for(int i=0;i<4;i++){
-  float p[3],fromLight[3],d2,d,ratio,attenuation,visibility=1.0f;
-  float localDensity,segmentT,cosine,phase;
-  for(int c=0;c<3;c++){
-   p[c]=eye[c]+ray[c]*(start+(i+0.5f)*step);
-   fromLight[c]=p[c]-s->pointLightPosition[c];
-  }
-  d2=fmaxf(dot(fromLight,fromLight),0.0001f);d=sqrtf(d2);
-  ratio=limit(d/s->pointLightRadius,0.0f,1.0f);
-  attenuation=(1.0f-ratio)*(1.0f-ratio);
-  if(s->pointLightPhysical){
-   float window=1.0f-ratio*ratio*ratio*ratio;
-   attenuation=window*window/fmaxf(d2,0.0625f);
-  }
-  if(shadow)visibility=point_shadow_visibility(s,shadow,p);
-  localDensity=density*expf(-falloff*limit(p[1]+0.5f,0.0f,1.5f));
-  segmentT=expf(-localDensity*step);
-  cosine=limit(-dot(fromLight,ray)/d,-1.0f,1.0f);
-  phase=(1.0f-0.25f*0.25f)/
-      (12.5663706f*powf(fmaxf(1.0f+0.25f*0.25f-0.5f*cosine,0.001f),1.5f));
-  scatter+=transmission*(1.0f-segmentT)*0.72f*phase*
-      s->pointLightIntensity*attenuation*visibility;
-  opacity+=transmission*(1.0f-segmentT);transmission*=segmentT;
- }
- return scatter*fminf(1.0f,cap/fmaxf(opacity,0.0001f));
 }
 
-static void shade(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
-                  unsigned id,const float geometryN[3],
+static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
@@ -1262,18 +1227,7 @@ static void shade(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
           (emissive?emissive[c]:0.0f))*(1.0f-fog)+
       s->environmentColor[c]*room*fog;
  }
- if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
-  float density=limit(s->atmosphere.density,0.0f,0.25f);
-  float falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
-  float height=limit(position[1]+0.5f,0.0f,1.5f);
-  float cap=limit(s->atmosphere.maxOpacity,0.0f,id>=2?0.15f:0.35f);
-  float opacity=fminf(1.0f-expf(-depth*density*expf(-falloff*height)),cap);
-  float scatter=volume_scatter(s,camera,position,pointShadow,cap);
-  float sunlight=sunlight_scatter(s,camera,position,cap);
-  for(c=0;c<3;c++)
-   out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*room*opacity+
-          (scatter*s->pointLightColor[c]+sunlight*s->lightColor[c])*room;
- }
+
 }
 
 /* Reconstruct color within the source owner's footprint. The nearest
@@ -1762,12 +1716,12 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
                dm1_creature_uv_continuous(13,au,a->v,bu,b->v,cu,c->v)))&&
              mesh->vertices[mesh->indices[i]].material==0;
   int mail=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
-           (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u);
+           dm1_modern_mail_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material);
   int robe=!p->sourceItemMesh&&p->sourceCreatureType==14&&
            mesh->vertices[mesh->indices[i]].material==0;
   int cloth=p->sourceItemMesh?
             (p->sourceItemType==THING_TYPE_ARMOUR&&
-             (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u)):robe;
+             dm1_modern_woven_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material)):robe;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int tail=p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==4 &&
            (a->turn>0.0f || b->turn>0.0f || c->turn>0.0f);
@@ -1875,7 +1829,14 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     if(cloth&&distance<3.8f){
-     float dx,dy,thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
+     float dx,dy,thread;
+     if(robe){
+      /* Match the fine irregular nap in the GL Vexirk shader. */
+      float a=68.32964f*u+1.6f*sinf(4.712389f*u+2.7f*v);
+      float b=21.5f*v+1.2f*cosf(5.497787f*u-1.6f*v);
+      thread=sinf(a)*sinf(b);
+      dx=0.089f*cosf(a)*sinf(b);dy=0.089f*sinf(a)*cosf(b);
+     }else thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*(-0.046f+0.046f*thread);
@@ -1973,8 +1934,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
    }
-   shade(s,camera,p->materialId,normal,view,position,u,v,distance,
+   shade(s,p->materialId,normal,view,position,u,v,distance,
          pointShadow,NULL,color,normal,cache,&mat,emissive,NULL);
+   modern_scene_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
    }
@@ -2055,8 +2017,14 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
       (sprite&&sprite[3]<128))continue;
    {
     float position[3]={p->x,p->y,p->z};
-    shade(scene,camera,p->materialId,facing,view,position,u,v,distance,
+    shade(scene,p->materialId,facing,view,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL);
+    /* Preserve centre lighting for source sprites. Their air path
+     * terminates at the actual billboard sample, as on the GPU. */
+    position[0]-=forwardZ*localX;
+    position[1]+=(0.5f-v)*p->height;
+    position[2]+=forwardX*localX;
+    modern_scene_air_shade(scene,camera,position,p->materialId,pointShadow,color);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
        p->sourceSpriteLuminance==1u)&&sprite){
@@ -2252,6 +2220,23 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     float position[3]={x,y,z};
     Dm1ModernMaterial wallMaterial;
     const Dm1ModernMaterial *override=NULL;
+    float waterNormal[3]={0,1,0};
+    int wet=0;
+    if(!s->sourceSurfaceOwner&&s->floorMaterialId==1&&material==1&&
+       fabsf(y+0.5f)<0.001f&&n[1]>0.9f){
+     int wx=(int)floorf(x),wz=(int)floorf(z);
+     if(wx>=0&&wz>=0&&wx<DM1_MODERN_GRID_SIZE&&wz<DM1_MODERN_GRID_SIZE&&
+        s->planarWater[wz][wx]&&!s->solid[wz][wx]&&
+        s->sourceClass[wz][wx]!=2&&s->sourceClass[wz][wx]!=3){
+      float t=isfinite(s->waterTimeSeconds)?s->waterTimeSeconds:0.0f;
+      waterNormal[0]=0.055f*(sinf(17*x+11*z+1.3f*t)+0.4f*sinf(31*z-2*t));
+      waterNormal[2]=0.055f*(cosf(13*z-7*x+1.1f*t)+0.4f*cosf(27*x+1.7f*t));
+      unit(waterNormal);
+      wallMaterial=(Dm1ModernMaterial){.baseColor={0.018f,0.055f,0.052f},.roughness=0.12f};
+      override=&wallMaterial;
+      wet=1;
+     }
+    }
     if(s->sourceSmoothSurfaces&&ornament&&material==12u){
      /* The source supplies pigment and ownership. Wall-space PBR maps
       * supply relief and roughness under the current lighting. */
@@ -2279,8 +2264,38 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      }
      override=&wallMaterial;
     }
-    shade(s,camera,material,n,view,position,u,v,distance,pointShadowValues,
+    shade(s,material,wet?waterNormal:n,view,position,u,v,distance,pointShadowValues,
           ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope);
+    if(wet){
+     /* Trace the reflected direction against the static dungeon. The GPU
+      * mirror pass additionally includes posed geometry. */
+     float nd=-dot(view,waterNormal);
+     float ray[3],hitX,hitZ,wallN[3],hitY,refView[3],refNormal[3],refColor[3];
+     unsigned hitMaterial=0;
+     int door=0;
+     float local=0,wallDistance,hitDistance,fresnel;
+     for(int c=0;c<3;c++)ray[c]=-view[c]-2.0f*nd*waterNormal[c];
+     if(ray[1]>0.0001f){
+      wallDistance=wall_hit(s,x,z,ray[0],ray[2],fabsf(ray[0])>=fabsf(ray[2]),
+                            &hitX,&hitZ,wallN,&hitMaterial,&door,&local);
+      hitDistance=(0.5f-y)/ray[1];
+      if(wallDistance<hitDistance){
+       hitDistance=wallDistance;hitY=y+ray[1]*hitDistance;
+      }else{
+       hitX=x+ray[0]*hitDistance;hitZ=z+ray[2]*hitDistance;hitY=0.5f;
+       wallN[0]=wallN[2]=0;wallN[1]=-1;hitMaterial=s->ceilingMaterialId;
+      }
+      if(hitMaterial>=DM1_MODERN_MATERIAL_CAPACITY)hitMaterial=0;
+      float hit[3]={hitX,hitY,hitZ};
+      for(int c=0;c<3;c++)refView[c]=-ray[c];
+      shade(s,hitMaterial,wallN,refView,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
+            fabsf(wallN[1])>0.5f?hitZ:hitY+0.5f,distance+hitDistance,
+            pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL);
+      fresnel=0.02f+0.98f*powf(1.0f-limit(dot(view,waterNormal),0,1),5.0f);
+      for(int c=0;c<3;c++)color[c]=color[c]*(1-fresnel)+refColor[c]*fresnel;
+     }
+    }
+    modern_scene_air_shade(s,camera,position,material,pointShadowValues,color);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
@@ -2604,9 +2619,10 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    position[2]=axis==1?plane:camera->z+fx*right;
    view[0]=camera->x-position[0];view[1]=-up;
    view[2]=camera->z-position[2];unit(view);
-   shade(s,camera,15,normal,view,position,
+   shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
          depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL);
+   modern_scene_air_shade(s,camera,position,15,pointShadowValues,color);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
     calibrate_source_luminance(color,doorTarget[luma]);
@@ -2846,7 +2862,8 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
  blurStrength=limit(settings->motionBlurStrength,0.0f,1.0f);
  aoStrength=limit(settings->contactAoStrength,0.0f,1.0f);
  threshold=fmaxf(0.0f,settings->bloomThreshold);
- if(bloomStrength==0.0f&&blurStrength==0.0f&&aoStrength==0.0f)return 1;
+ if(bloomStrength==0.0f&&blurStrength==0.0f&&aoStrength==0.0f&&
+    !(settings->dofAperture>0.0f&&settings->dofFocusDistance>0.0f))return 1;
  for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
   size_t i=(size_t)y*frame->width+x;
   float occlusion=0.0f,bloom[3]={0.0f,0.0f,0.0f};
@@ -2926,9 +2943,35 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
     }
    }
   }
-  for(c=0;c<3;c++)
-   scratch[i*3+c]=fmaxf(0.0f,(blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c])*
+  float radius=dm1_modern_dof_radius(frame->depth[i],settings->dofFocusDistance,
+                                     settings->dofAperture,frame->width);
+  float dof[3]={0.0f,0.0f,0.0f},dofWeight=4.0f;
+  if(radius>0.0f){
+   static const float disk[8][2]={{1,0},{-1,0},{0,1},{0,-1},
+       {0.70710678f,0.70710678f},{-0.70710678f,0.70710678f},
+       {0.70710678f,-0.70710678f},{-0.70710678f,-0.70710678f}};
+   float r=fmaxf(radius,1.0f);
+   for(c=0;c<3;c++)dof[c]=4.0f*frame->hdrRgb[i*3+c];
+   for(k=0;k<8;k++){
+    int nx=(int)floorf(x+disk[k][0]*r+0.5f);
+    int ny=(int)floorf(y+disk[k][1]*r+0.5f);
+    if(nx<0)nx=0;
+    if(ny<0)ny=0;
+    if(nx>=frame->width)nx=frame->width-1;
+    if(ny>=frame->height)ny=frame->height-1;
+    size_t ni=(size_t)ny*frame->width+nx;
+    /* A nearer silhouette must not bleed into the defocused background. */
+    if(frame->depth[ni]+0.1f+frame->depth[i]*0.05f<frame->depth[i])continue;
+    for(c=0;c<3;c++)dof[c]+=frame->hdrRgb[ni*3+c];
+    dofWeight+=1.0f;
+   }
+  }
+  for(c=0;c<3;c++){
+   float color=blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c];
+   if(radius>0.0f)color+=(dof[c]/dofWeight-color)*fminf(radius,1.0f);
+   scratch[i*3+c]=fmaxf(0.0f,color*
        (1.0f-aoStrength*occlusion)+bloomStrength*bloom[c]);
+  }
  }
  memcpy(frame->hdrRgb,scratch,(size_t)frame->width*frame->height*3*sizeof(float));
  return 1;

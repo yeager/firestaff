@@ -1,12 +1,15 @@
 #strike deform(shear,axis=z,dir=-y,factor=0.018)
 #closed
 # G603-G604. Alternating thick roots wind up the column to feed a
-# yellow branching collar. In G604 the roots rake in opposing arcs.
+# yellow branching collar. In G603 the leading root hooks left
+# to column 26. G604 sweeps its tip across to columns 32-34.
+# Keep the alternating gait. Turn the second fan through 22 degrees
+# and let its smaller forks trail by four degrees during the strike.
 body_trunk = revolve([(0,0.091),(0.271,0.105),(0.344,0.274),(0.302,0.39),(0.366,0.609),(0.352,0.801),(0.267,1.04),(0.428,1.19),(0,1.22)],segs=15) | deform(noise,amount=0.042,scale=6,seed=5)
-def root(d) = tube([(0.243,0,0.957),(0.353,-0.032*d,0.746),(0.346,0.03*d,0.526),(0.387,0.064*d,0.309),(0.564,0.028*d,0.153),(0.748,-d*0.079,0.073),(0.872+d*0.036,-d*0.114,0.028)],r=[0.091,0.103,0.078,0.117,0.081,0.036,0.005],segs=7) | rot(0,-1.7*hit,d*(18*hit-4*s),origin=(0.318,0,0.31))
+def root(d) = tube([(0.243,0,0.957),(0.353,-0.032*d,0.746),(0.346,0.03*d,0.526),(0.387,0.064*d,0.309),(0.564,0.028*d,0.153),(0.748,0.023-d*0.102,0.073),(0.872+d*0.036,-d*0.114,0.028)],r=[0.091,0.103,0.078,0.117,0.081,0.036,0.005],segs=7) | rot(0,-1.7*hit,(20-2*d)*hit-4*d*s,origin=(0.318,0,0.31))
 body_root_a = root(1) | radial(5)
 body_root_b = root(-1) | rot(0,0,36) | radial(5)
-def fork(d) = tube([(0.364,0.04*d,0.322),(0.484,0.151*d,0.183),(0.638,d*0.206,0.085),(0.847,d*0.144,0.024)],r=[0.053,0.046,0.022,0.004],segs=5) | rot(0,0,d*(14*hit-2*s),origin=(0.371,0,0.3))
+def fork(d) = tube([(0.364,0.04*d,0.322),(0.484,0.151*d,0.183),(0.638,d*0.206,0.085),(0.847,d*0.144,0.024)],r=[0.053,0.046,0.022,0.004],segs=5) | rot(0,0,(16-2*d)*hit-2*d*s,origin=(0.371,0,0.3))
 body_rootlet_a = fork(1) | radial(5)
 body_rootlet_b = fork(-1) | rot(0,0,42) | radial(5)
 body_fibres = tube([(0.384,0.067,0.24),(0.326,-0.023,0.435),(0.382,-0.019,0.657),(0.343,0.126,0.888),(0.281,0.044,1.052)],r=[0.046,0.037,0.061,0.042,0.027],segs=5) | rot(0,0,13) | radial(11)

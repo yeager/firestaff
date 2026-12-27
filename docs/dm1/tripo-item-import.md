@@ -55,12 +55,12 @@ pixel if the admitted item made both the first and final opaque writes.
 This leaves the original writer and pickup maps intact. The cheese in
 the four-mummy view exposes five wall and fourteen floor samples.
 
-Where the usual floor checks fail on remote sensors, the G654 Oitu
-checks can admit G580 and G551 from C2500. This requires every creature
-draw and excludes the F0108 ornament strip. G0209 lists G580 without
-a flip at line 1505. Its toes point right in the native graphic, so
-the shared Boots of Speed mesh needs one reflection before applying the
-source flip on the floor. The inventory and cursor keep their own pose.
+On row 13 the G654 Oitu checks can admit G580 and G551 from C2500
+when remote sensors rule out the usual floor checks. This route requires
+every creature draw and excludes the F0108 ornament strip. G0209 lists
+G580 without a flip at line 1505. Its toes point right in the native
+graphic, so the shared Boots of Speed mesh needs one reflection before
+applying the source flip on the floor. The inventory and cursor keep their own pose.
 
 The controlled PC34 checks temporarily remove Thing 0x183a from (24,14)
 on map 11, compare the revealed indices and restore the original list
@@ -91,6 +91,127 @@ to 99, 75, 50, 25, 1 and 0 to exercise all six F0337 levels. Mean red
 on the upper of the left boot fell from 99 through 91, 79, 62 and 40
 to 21 on CPU and OpenGL, measured at x=182–192, y=409–419 on the
 1280×800 canvas. At LIGHT5 the same sample previously averaged 141.
+
+## Flasks beside the map 11 floor ornament
+
+ReDMCSB DUNVIEW.C F0127 at line 8294 draws D0C after the other squares.
+F0115 at lines 4923–4929 and 5004–5109 uses G2028 row 11 and an unscaled
+C2500 image for the two cells in front of the party. Modern projects the
+mesh at the front edge of the party square, half a square from the camera.
+This is a presentation choice that keeps the original screen rectangle
+in front of D1 and avoids projecting from the camera centre.
+
+The renderer checks the remote F0108 ornament and preserves its visible
+pixels. The nearer G654 Oitu and static surfaces must cover all 1,092
+opaque samples of G901. Every visible item pixel must expose a captured
+G78 floor sample. A stale flask colour rejects the item meshes while
+keeping G654. In the east view the D0 wall covers 16 of the 150 opaque
+G551 helmet pixels. The helmet mesh respects that cut.
+
+The original PC34 CPU and OpenGL checks use controlled party positions.
+Facing east at (21,12) shows the red G567 flask and G551 helmet.
+Facing west at (27,12) shows the green G566 flask. Fixed lighting tests
+check the flask colours, floor contacts and wall edge. With the native
+map palette, the test recruits Tiggy through the mirror and enters map
+11 via F0003. Left clicks at (160,155) and (68,155) pick up Things
+0xa034 and 0xe035 respectively. Each pickup reveals all 173 captured
+floor indices and hands the flask to the F0702 cursor.
+
+### Oitus after pickup
+
+At tick 2 both Oitus face the party. ReDMCSB DUNVIEW.C G0219 at
+line 1648 selects coordinate set 1. F0115 at lines 5616–5627 uses
+C3200 rows 7 and 8 for the side lanes and row 6 for the centre.
+F0128 at lines 8525–8542 draws the side before the centre and the
+D0 walls last. The renderer verifies every opaque source sample
+against these draws and the F0104 wall order. The D3L2 Oitu uses
+G2033 row 3. It remains hidden and casts no shadow.
+
+| PC34 side draw | Visible | Behind centre | Behind wall |
+| --- | ---: | ---: | ---: |
+| East tick 2 G653 | 1,717 | 823 | 69 |
+| West tick 2 mirrored G653 | 1,728 | 793 | 88 |
+| West tick 7 mirrored G653 | 1,503 | 1,018 | 88 |
+| West tick 9 G654 | 1,439 | 1,080 | 33 |
+
+All 2,609 centre samples survive at pickup. The G656 strike then
+covers 3,501 samples. Modern projects the side mesh at
+the distance to the diagonal square, √2, while retaining its C3200
+rectangle. At equal depths the side leg crossed the centre feeler.
+In the fixed-light CPU and OpenGL checks, an 8×8 sample over the
+feeler has mean red 27–30, compared with 144–157 at equal depth.
+Stale centre colour or a dead group rejects the formation.
+
+### The G656 strike
+
+ReDMCSB DUNVIEW.C F0115 reads the active group, its direction and
+the selected member's aspect at lines 5222, 5242 and 5299. Lines
+5321–5344 choose side and back images first. When neither applies,
+aspect bit 0x80 selects the attack image if GraphicInfo includes 0x20.
+The Oitu has both side and back images, so the attack follows G653,
+G654 and G655 in the archive.
+
+In the west approach, two Oitus face the party at tick 7. Group
+0x10ae has aspect 0x8f and attacks. Group 0x10af has aspect 0x47
+and keeps G653. At tick 9 the first has aspect 0xb8 and the second
+turns to G654. The host attack cue timer stays at zero. Using that
+timer missed both strikes in the indexed view.
+
+The corrected D1 selector checks the unique live group, its square,
+direction and centred single-member placement. The PC34 test compares
+the entire 224×136 indexed viewport in Original and Modern at both
+ticks. Clearing the attack bit after capture rejects the stale Modern
+mesh. Drawing again with only the type-wide cue set leaves both Oitus
+out of the attack pose. These controls temporarily change presentation
+inputs and restore them before continuing the native route.
+
+### Distant Oitu turns
+
+ReDMCSB DUNGEON.C F0147 at lines 1303–1310 reads active directions
+on the party map. DUNVIEW.C F0115 at lines 5222 and 5242–5244 reads
+the selected member. For a single centred Oitu the host checks the
+source slot and packed direction against the active owner at that
+square. The stored GROUP direction can lag behind a turn.
+
+At tick 2 of the controlled map 11 approaches the stored direction
+is south for all three distant Oitus below. The live directions
+select different images. Original and Modern produce matching
+indexed viewports. These views retain the indexed creatures.
+
+| Party | Lane | Active direction | Image | Visible | Behind actors | Behind wall |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| (23,13) east | D2R | West | G899 front | 602 | 546 | 0 |
+| (26,13) west | D3L | East | G898 front | 0 | 216 | 289 |
+| (26,13) west | D2L | West | G903 rear | 587 | 533 | 0 |
+
+Invalidating a source slot in the test restores the stored profile.
+Controlled attack-bit changes then select G905 and G904. The west
+pickup route also selects the correct hidden D3L2 rear G902 through
+tick 7 and side G900 on ticks 8 and 9. Its final displayed pixels
+remain unchanged.
+
+### Oitu reflection
+
+DUNVIEW.C F0115 line 5242 takes party direction minus member
+direction. Lines 5384–5385 and 5524–5533 reflect side images at
+delta 1. The front and attack images use the member’s 0x40 bit,
+and G899 has the special D2 front flip. The rear stays unreflected.
+These rules apply to the authenticated single Oitu on the party map.
+Without an active owner, the existing stored-group fallback remains.
+
+Before pickup, the frontmost G654 fork is on the right in the east
+approach and on the left in the west approach. In each view the D0C
+flask neck covers six of its 2,552 samples. F0127 draws the flask
+after the D1 creature. The item receipt records that previous writer
+and restores the six G78 indices only if both draws are admitted.
+A stack, a door or an intervening overlay cannot claim that capture.
+
+The tests compare Original and Modern indexed viewports on both
+approaches. They check the fork location, the mixed west front poses,
+the turn and the attack on CPU and OpenGL. Changing only the 0x40
+bit in a control rejects the old attack receipt and reverses the
+entire G656 projection. Clearing that bit on G899 retains its D2
+flip. A changed reflection also starts a fresh mesh pose history.
 
 ## Long-neck flasks
 

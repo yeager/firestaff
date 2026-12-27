@@ -73,6 +73,24 @@ int main(void){
        !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
                                       &post,0.0f,0))return 7;
     {
+        uint16_t ids[7*5];
+        Dm1ModernMaterialRegion patch={W/2-3,H/2-1,7,5,ids,7*5,0};
+        if(post.materialRegion)return 110;
+        post.materialRegion=&patch;
+        if(!dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
+                                         &post,0.0f,0)||!patch.valid)return 111;
+        for(int y=0;y<patch.height;y++)
+            if(memcmp(ids+y*7,frame.materialId+(y+patch.y)*W+patch.x,7*sizeof(*ids)))return 112;
+        /* A rejected input cannot reauthorize the previous material page.
+         * Missing optional coverage leaves the normal presentation intact. */
+        if(dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4-1,1.3f,
+                                        &post,0.0f,0)||patch.valid)return 113;
+        patch.capacity--;
+        if(!dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
+                                         &post,0.0f,0)||patch.valid)return 114;
+        post.materialRegion=NULL;
+    }
+    {
         double error=0;
         int pixel,channel;
         for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)

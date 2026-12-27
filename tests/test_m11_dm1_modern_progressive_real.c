@@ -98,10 +98,15 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedArmourSubtype,observedArmourMirror;
-static int observedOituMirror;
+static int observedOituMirror,observedRoomAir;
+static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
+static const uint8_t *vexirkWriters;
+static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
 static int observedMummyFacing,observedMummyAttack;
+static uint16_t observedMummyWall[44*48];
+static int observedMummyWallValid;
 static int observedTrioFacing[3],observedTrioGaps;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
@@ -226,6 +231,8 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernPostFx *post,float weight,int cut)
 {
     ++presentCalls;
+    observedRoomAir=scene->atmosphere.density>0.0f && scene->atmosphere.heightFalloff>0.0f &&
+        scene->atmosphere.maxOpacity>0.0f && scene->atmosphere.maxOpacity<=0.15f;
     observedCut=cut;observedWeight=weight;
     observedJitterX=camera->jitterX;observedJitterY=camera->jitterY;
     observedBlur=post->motionBlurStrength;
@@ -236,6 +243,17 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
        scene->primitives[0].sourceCreatureType==10){
         observedMummyFacing=scene->primitives[0].sourceCreatureFacing;
         observedMummyAttack=scene->primitives[0].creatureAttack>0.5f;
+    }
+    observedVexirkMirror=observedVexirkCast=observedVexirkFacing=-1;
+    if(vexirkWriters && scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
+       scene->primitives[0].sourceCreatureType==14){
+        observedVexirkMirror=scene->primitives[0].sourceOituProfileMirror;
+        observedVexirkCast=scene->primitives[0].creatureAttack>=0.5f;
+        observedVexirkFacing=scene->primitives[0].sourceCreatureFacing;
+        missingVexirkBackground=0;
+        if(!scene->sourceSurfaceOwner || scene->sourceSurfaceOwnerStride!=224)missingVexirkBackground=1;
+        else for(int k=0;k<224*136;k++)
+            if(vexirkWriters[k] && !scene->sourceSurfaceOwner[k])missingVexirkBackground++;
     }
     observedTrioGaps=0;
     if(scene->primitiveCount==3 && scene->primitives[0].sourceCreatureType==10){
@@ -262,6 +280,10 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     if(failPresent)return 0;
     int ok=dm1_modern_gl_adapter_present(user,scene,camera,rgba,stride,
                                           exposure,post,weight,cut);
+    const Dm1ModernMaterialRegion *region=post->materialRegion;
+    observedMummyWallValid=ok && region && region->valid &&
+        region->x==424 && region->y==152 && region->width==44 && region->height==48;
+    if(observedMummyWallValid)memcpy(observedMummyWall,region->ids,sizeof(observedMummyWall));
     presentSuccess+=ok!=0;
     return ok;
 }
@@ -1589,6 +1611,117 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
            s->world.party.champions[0].hp.current<hp;
 }
 
+/* Step into the first open door before the Mummy turns. D3C has a
+ * Falchion stored behind G358. D2C has four visible floor objects. */
+static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t owner[224*136],actor[224*136],items[224*136],wall[224*136*4];
+    uint8_t palette6[256][3],palette[256][3];
+    if(!torch_approach(s,indexed))return 0;
+    torch_walk(s,"6");
+    for(int i=0;i<64 && s->world.gameTick<411;i++)M11_GameView_AdvanceIdleTick(s);
+    if(s->world.gameTick!=411 || !pointer_click(s,indexed,167,81,M11_DM1_MOUSE_MASK_LEFT))return 0;
+    int hp=s->world.party.champions[0].hp.current;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(unsigned tick=412;tick<=447;tick++){
+        if(tick==417){
+            if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
+        }else if(tick>412)M11_GameView_AdvanceIdleTick(s);
+        if(s->world.gameTick!=tick ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=417 && tick!=427 && tick!=447)continue;
+        int rear=tick==417;
+        unsigned ornaments=0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(s->world.party.mapX!=6 || s->world.party.mapY!=1 || s->world.party.direction!=2 ||
+           !r.valid || r.graphicsId!=(rear?823:613) || r.groupThing!=0x10a9 ||
+           M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,items,sizeof(items)) ||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&ornaments) ||
+           ornaments!=(rear?13u:5u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+        int w,h;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || !observedMummyWallValid || observedMummyFacing!=(rear?2:0) ||
+            observedMummyAttack!=(tick==447)))return 0;
+#endif
+        unsigned visible=0,cloth=0,covered=0,counts[5]={0};
+        int itemPixel=-1,wallPixel=-1;
+        for(int k=0;k<224*136;k++){
+            int u=k%224,v=k/224;
+            if(items[k]>4 || (owner[k]!=0)+(actor[k]!=0)+(items[k]!=0)+(wall[k*4+3]!=0)!=1)return 0;
+            if(actor[k]){
+                const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
+                visible++;
+                if(p[0]>p[1]+4 && p[1]>p[2]+4)cloth++;
+            }
+            if(!items[k] && !wall[k*4+3])continue;
+            counts[items[k]]++;
+            if(items[k])itemPixel=(v+33)*320+u;
+            else wallPixel=(v+33)*320+u;
+            for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+                const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
+                int changed=memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3)!=0;
+                if(items[k]){
+                    if(changed)return 0;
+                    continue;
+                }
+                if(u<106 || u>=117 || v<38 || v>=50)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+                    unsigned sample=((v-38)*4+y)*44+(u-106)*4+x;
+                    if(changed!=(observedMummyWall[sample]==6))return 0;
+                }
+#endif
+                covered+=changed;
+            }
+        }
+        printf("PC34 threshold tick=%u G%d cloth=%u ornament=%u covered=%u floor=%u/%u/%u/%u HP=%d\n",
+               tick,r.graphicsId,cloth,counts[0],covered,counts[1],counts[2],counts[3],counts[4],
+               s->world.party.champions[0].hp.current);
+        if(visible!=(rear?747u:1880u) || cloth<(rear?400u:1000u) ||
+           (rear ? (covered<155 || covered>175) : tick==427 ? (covered<7 || covered>17) :
+                                                             (covered<20 || covered>30)) ||
+           counts[0]!=ornaments || counts[1]!=10 || counts[2]!=10 || counts[3]!=26 ||
+           counts[4]!=(rear?42u:38u))return 0;
+        if(!rear)continue;
+        for(int foot=0;foot<2;foot++){
+            int sole=0,gap=0;
+            for(int y=0;y<4;y++)for(int x=-5;x<5;x++){
+                int pos=(132+340+foot*2+y)*w+x;
+                sole+=canvas[(pos+424+foot*48)*4];
+                gap+=canvas[(pos+448)*4];
+            }
+            if(gap-sole<40*12)return 0;
+        }
+        /* Corrupt one surviving pixel from each protected layer. */
+        for(int j=0;j<2;j++){
+            uint64_t meshes=0,objects=0;
+            int pixel=j?wallPixel:itemPixel;
+            indexed[pixel]^=1;
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&objects);
+            indexed[pixel]^=1;
+            if(!ok || meshes || objects)return 0;
+        }
+    }
+    return s->world.lifecycle.lastCreatureAttackTime==446 &&
+           s->world.party.champions[0].hp.current<hp;
+}
+
 /* Close the first grate on the approaching Mummy with the actual
  * button. Compare every occupied pass with the unobstructed G613
  * draw and the same G248 stage before the Mummy entered the cell. */
@@ -1965,6 +2098,7 @@ static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t 
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
                (presentSuccess!=before+1 || (step!=3&&!observedCut) ||
+                (!getenv("FIRESTAFF_DM1_MODERN_ATMOSPHERE") && !observedRoomAir) ||
                 !M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100) ||
                 presentSuccess!=before+2 || observedCut))return 0;
 #endif
@@ -2087,6 +2221,462 @@ static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     printf("PC34 F0702 G%d pack=%d at (%d,%d) changed=%u shadow=%u\n",
            graphic,s->inventoryPanelActive,x,y,changed,shadow);
     return 1;
+}
+
+/* Tick 7 has two front-facing Oitus of the same type. The centre
+ * attacks, the side does not. Repeat when the side turns on tick 9.
+ * Compare V1 before toggling the aspect and the type-wide cue. */
+static int oitu_strike_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t original[320*200],pixels[112*81*4];
+    struct CreatureAIState_Compat *center=NULL,*side=NULL;
+    for(int i=0;i<s->world.creatureAICount;i++){
+        struct CreatureAIState_Compat *a=&s->world.creatureAI[i];
+        if(a->reserved0==0xae)center=a;
+        if(a->reserved0==0xaf)side=a;
+    }
+    unsigned tick=s->world.gameTick;
+    int turn=tick==9;
+    if((tick!=7 && !turn) || !center || !side || s->attackCueTimer ||
+       center->aspect[0]!=(turn?0xb8:0x8f) || side->aspect[0]!=0x47)return 0;
+    s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(s,original,320,200);
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+    M11_Dm1CreatureHostPresentationReceipt r={0};
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+    if(!r.valid || r.groupThing!=0x10ae || r.graphicsId!=656)return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    /* Changing only the attack flip invalidates the previous draw
+     * and horizontally reverses its complete F0115 projection. */
+    static uint8_t unflipped[112*77*4];
+    uint64_t creatures=0,items=0;
+    unsigned w,h;
+    if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+           s,2,&r,unflipped,sizeof(unflipped),&w,&h) || w!=112 || h!=77 || r.mirrored)return 0;
+    center->aspect[0]^=0x40;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    M11_GameView_Draw(s,frame,320,200);
+    ok=ok && !creatures && !items && M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+        s,2,&r,pixels,sizeof(pixels),&w,&h) && w==112 && h==77 && r.graphicsId==656 && r.mirrored;
+    if(ok)for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)
+        if(memcmp(unflipped+(y*w+x)*4,pixels+(y*w+w-1-x)*4,4))ok=0;
+    center->aspect[0]^=0x40;
+    M11_GameView_Draw(s,frame,320,200);
+    if(!ok)return 0;
+    /* A stale G656 receipt cannot authorize a Modern attack. */
+    center->aspect[0]^=0x80;
+    ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    int prior=s->attackCueCreatureType;
+    s->attackCueTimer=1;s->attackCueCreatureType=21;
+    M11_GameView_Draw(s,frame,320,200);
+    for(unsigned j=1;j<=2;j++){
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+              s,j,&r,pixels,sizeof(pixels),&w,&h) || r.graphicsId!=(turn && j==1?654:653))ok=0;
+    }
+    center->aspect[0]^=0x80;
+    s->attackCueTimer=0;s->attackCueCreatureType=prior;
+    M11_GameView_Draw(s,frame,320,200);
+    return ok && !creatures && !items && center->aspect[0]==(turn?0xb8:0x8f) &&
+           s->world.gameTick==tick;
+}
+
+/* The pickup tick turns two Oitus towards the party. Verify every
+ * original sample, including the side face behind D1C and D0.
+ * A third Oitu in D3L2 is completely hidden in the west view. */
+static int oitu_pair_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int west,int turn)
+{
+    static uint8_t owner[224*136],writers[224*136],wall[224*136],marks[224*136];
+    static uint8_t pixels[112*81*4],back[224*136],bg[224*136];
+    if(!turn && s->world.gameTick==2){
+        /* Mixed front aspects after pickup, including the reflected
+         * west side Oitu beside its unreflected neighbour. */
+        static uint8_t original[320*200];
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,frame,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+    }
+    const int strike=west && s->world.gameTick>=7;
+    if(turn && !strike)return 0;
+    const unsigned count=2+west;
+    /* East and west at pickup, west strike, west strike after turn. */
+    static const unsigned samples[][5]={
+        /* side, behind centre, behind D0, D3L2 behind actors, D3L2 behind wall */
+        {1717,823,69,0,0},{1728,793,88,398,96},{1503,1018,88,466,28},{1439,1080,33,462,23}
+    };
+    const unsigned *expected=samples[west+strike+turn];
+    uint64_t creatures=0,items=0;
+    unsigned tint[2]={0},covered=0,side=0,stale=0,plate=0,foreground=0;
+    if(M11_GameView_GetDm1CreatureDrawCount()!=count ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writers,sizeof(writers)) ||
+       !M11_GameView_CopyDm1ModernWallCreatureOrder(s,wall,sizeof(wall)) ||
+       !M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(s,3,west?1:-1,marks,sizeof(marks)))
+        return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items) ||
+       creatures!=(west?6u:3u) || items!=(west?0u:2u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    memset(back,0,sizeof(back));
+    if(!M11_GameView_RestoreDm1ModernCreatureBackground(s,creatures,items,back,bg,sizeof(back)))return 0;
+    for(unsigned i=0;i<224*136;i++){
+        unsigned x=i%224,y=i/224+33;
+        if(marks[i]){
+            if(writers[i] || owner[i]!=2 || marks[i]!=frame[y*320+x])return 0;
+            plate++;
+        }
+        if(wall[i]==count){
+            if(writers[i] || owner[i]!=1 || (west?x>32:x<191))return 0;
+            foreground++;
+        }
+        if(!writers[i])continue;
+        if(writers[i]<count-1 || writers[i]>count || owner[i] || !back[i])return 0;
+        const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
+        tint[count-writers[i]]+=p[0]>12 && p[0]>p[1]+8;
+        if(writers[i]==count && frame[y*320+x]==16)stale=y*320+x;
+    }
+    if(!stale || tint[0]<900 || tint[1]<(turn?300u:strike?330u:450u) || plate!=(west?26u:25u) ||
+       foreground!=(west?4235u:4234u))return 0;
+    for(unsigned j=0;j<count;j++){
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h,visible=0,nearer=0,hidden=0;
+        int far=j+2<count,center=j+1==count;
+        int profile=turn && !far && !center;
+        int mirrored=far?turn:west && !center && !turn;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+           r.graphicsId!=(far?(turn?900:902):profile?654:center && strike?656:653) ||
+           r.creatureType!=21 || r.mirrored!=mirrored ||
+           r.groupThing!=(far?0x1087:center?(west?0x10ae:0x10ad):(west?0x10af:0x10ac)) ||
+           r.destinationX!=(far?88:center?56:west?21:90) || r.destinationY!=(far?(turn?87:88):profile?71:75) ||
+           w!=(far?49u:112u) || h!=(far?(turn?35u:34u):profile?81u:77u))return 0;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+            if(!pixels[(y*w+x)*4+3])continue;
+            unsigned i=(r.destinationY-33+y)*224+r.destinationX+x;
+            if(writers[i]==j+1)visible++;
+            else if(writers[i]>j+1)nearer++;
+            else if(wall[i]>j && owner[i]==1)hidden++;
+            else return 0;
+        }
+        if(far){
+            if(visible || nearer!=expected[3] || hidden!=expected[4])return 0;
+        }else if(center){
+            if(visible!=(strike?3501u:2609u) || nearer || hidden)return 0;
+        }else{
+            if(visible!=expected[0] || nearer!=expected[1] || hidden!=expected[2])return 0;
+            side=visible;
+            covered=nearer;
+        }
+    }
+    /* At equal depths the lateral leg replaces the centre's dark
+     * feeler. Under fixed light its mean red rises from 27–30 to 144–157.
+     * The same appendage moves lower during the west attack. */
+    if(!fixed_room_light(1))return 0;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    if(!fixed_room_light(0) || !ok || creatures!=(west?6u:3u))return 0;
+    unsigned red=0;
+    int fx=strike?272:west?360:528,fy=strike?328:296;
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++)
+        red+=rgba[((fy+132+y)*1280+fx+x)*4];
+    if(red<12*64 || red>50*64)return 0;
+    if(west && !strike){
+        /* The reflected lateral fork is behind the wall. The centre
+         * fork remains visible. Without reflection both showed here. */
+        unsigned green[2]={0};
+        for(int y=351;y<480;y++)for(int x=120;x<320;x++)if(x<200 || x>=240){
+            const uint8_t *p=rgba+(((y+132)*1280+x)*4);
+            green[x>=240]+=p[1]>p[0]+30 && p[1]>p[2]+25;
+        }
+        if(green[0] || green[1]<300)return 0;
+    }
+    /* A stale centre pixel or dead group must reject the
+     * formation. This includes the hidden D3L2 Oitu in the west view. */
+    frame[stale]=31;
+    ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    frame[stale]=16;
+    if(!ok || creatures || items)return 0;
+    unsigned index=west?0x87:0xac;
+    if(index>=(unsigned)s->world.things->groupCount)return 0;
+    int health=s->world.things->groups[index].health[0];
+    s->world.things->groups[index].health[0]=0;
+    ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items);
+    s->world.things->groups[index].health[0]=health;
+    if(!health || !ok || creatures || items)return 0;
+    printf("PC34 Oitu pair west=%d side=%u behind centre=%u feeler=%u\n",west,side,covered,red/64);
+    return 1;
+}
+
+/* Recruit Tiggy through the mirror and use a controlled F0003 entry. */
+static int creature_approach(M11_GameViewState *s,const char *archive,uint8_t *frame,
+                        int map,int x,int y,int direction)
+{
+    uint8_t palette6[256][3];
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    if(!M11_GameView_StartDm1(s,archive))return 0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+    if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
+       memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=map;
+    s->world.party.mapX=x;s->world.party.mapY=y;s->world.party.direction=direction;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
+       s->world.partyMapIndex!=map || s->world.newPartyMapIndex!=-1 ||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+            &s->world.dungeon->maps[map],palette6) ||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    return 1;
+}
+
+/* G0219:1641 and F0115:5321-5344,5529-5533. Two genuine map 8
+ * single Vexirks turn toward Tiggy and cast on opposite aspect phases.
+ * Only the party entry is controlled. No pose or AI state is injected. */
+static int vexirk_cast_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t original[320*200],pixels[64*56*4],writer[224*136];
+    for(int west=0;west<2;west++){
+        if(!creature_approach(s,archive,frame,8,west?1:22,west?1:25,west?3:1))return 0;
+        int castTick=west?6:4,thing=west?0x104a:0x103b;
+        for(int tick=1;tick<=castTick;tick++){
+            if(tick>1 && M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            if(tick>2 && tick!=castTick)continue;
+            int side=tick==1,cast=tick==castTick,ai=0;
+            while(ai<s->world.creatureAICount &&
+                  s->world.creatureAI[ai].reserved0!=(thing&1023))ai++;
+            if(ai==s->world.creatureAICount || s->world.pc34ActiveGroupSourceSlotValid[ai]!=1 ||
+               s->world.creatureAI[ai].groupCells!=0xff ||
+               (s->world.creatureAI[ai].aspect[0]&0xc0)!=(cast?(west?0xc0:0x80):0))return 0;
+            s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+            M11_GameView_Draw(s,original,320,200);
+            s->presentationMode=M12_PRESENTATION_V22_MODERN;
+            M11_GameView_Draw(s,frame,320,200);
+            for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w,h,visible=0;
+            if(M11_GameView_GetDm1CreatureDrawCount()!=1 ||
+               !M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writer,sizeof(writer)) ||
+               r.groupThing!=thing || r.graphicsId!=(side?628:cast?630:627) ||
+               r.mirrored!=(side?!west:cast&&west) || w!=(side?32u:64u) || h!=(cast?56u:49u) ||
+               r.destinationX!=(side?96:80) || r.destinationY!=(cast?88:95))return 0;
+            for(unsigned k=0;k<sizeof(writer);k++)visible+=writer[k]==1;
+            if(visible!=(side?907u:cast?1471u:1088u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=writer;
+            int before=presentSuccess;
+#endif
+            uint64_t cm=0,im=0;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im) ||
+               cm!=1 || im)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+            memcpy(M11_Render_GetFramebuffer(),frame,320*200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=NULL;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+2 || missingVexirkBackground || observedVexirkCast!=cast ||
+                observedVexirkMirror!=(cast&&west) || observedVexirkFacing!=(side?0:west?1:3)))return 0;
+#endif
+            printf("PC34 Vexirk %x tick=%d G%d mirror=%d visible=%u\n",
+                   thing,tick,r.graphicsId,r.mirrored,visible);
+        }
+    }
+    return 1;
+}
+
+/* On tick 2 the ACTIVE directions differ from the stored GROUP
+ * direction at D2R, D2L and D3L. Check the actual projected writes. */
+static int oitu_distance_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t original[320*200],pixels[74*53*4],writer[224*136],wall[224*136];
+    static const struct {
+        unsigned thing,graphic,x,y,w,h,visible,nearer,hidden;
+    } draws[]={
+        {0x10af,899,61,72,74,51,602,546,0},
+        {0x10ac,898,126,74,49,34,0,216,289},
+        {0x1087,903,88,72,74,51,587,533,0}
+    };
+    for(int west=0;west<2;west++){
+        if(!creature_approach(s,archive,frame,11,west?26:23,13,west?3:1) ||
+           M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED || s->world.gameTick!=2)
+            return 0;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,frame,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+        if(M11_GameView_GetDm1CreatureDrawCount()!=2u+west ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writer,sizeof(writer)) ||
+           !M11_GameView_CopyDm1ModernWallCreatureOrder(s,wall,sizeof(wall)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_Dm1ModernProgressiveCompose(s,frame,rgba,1280*800*4))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        for(unsigned j=0;j<=(unsigned)west;j++){
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned k=j+west,w,h,visible=0,nearer=0,hidden=0;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+               r.groupThing!=draws[k].thing || (unsigned)r.graphicsId!=draws[k].graphic ||
+               (unsigned)r.destinationX!=draws[k].x || (unsigned)r.destinationY!=draws[k].y ||
+               r.mirrored!=(!west) || w!=draws[k].w || h!=draws[k].h)return 0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                if(!pixels[(y*w+x)*4+3])continue;
+                unsigned i=(r.destinationY-33+y)*224+r.destinationX+x;
+                if(writer[i]==j+1)visible++;
+                else if(writer[i]>j+1)nearer++;
+                else if(wall[i]>j)hidden++;
+                else return 0;
+            }
+            if(visible!=draws[k].visible || nearer!=draws[k].nearer || hidden!=draws[k].hidden)return 0;
+            printf("PC34 G%d distant Oitu visible=%u nearer=%u wall=%u\n",r.graphicsId,visible,nearer,hidden);
+        }
+        /* Controlled changes to the first distant actor only. An
+         * invalid owner must use the GROUP profile. With the verified
+         * owner restored, the attack bit selects the D2/D3 derivative. */
+        int ai=0,group=west?0xac:0xaf;
+        while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=group)ai++;
+        if(ai==s->world.creatureAICount || s->world.pc34ActiveGroupSourceSlotValid[ai]!=1 ||
+           s->world.things->groups[group].direction!=2 ||
+           (s->world.pc34ActiveGroupDirections[ai]&3)!=(west?1:3))return 0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=0;
+        M11_GameView_Draw(s,frame,320,200);
+        int ok=M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) &&
+               r.graphicsId==(west?900:901);
+        s->world.pc34ActiveGroupSourceSlotValid[ai]=1;
+        if(!west){
+            /* G899 retains the special D2 flip without aspect bit 0x40. */
+            s->world.creatureAI[ai].aspect[0]^=0x40;
+            M11_GameView_Draw(s,frame,320,200);
+            ok=ok && M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                s,0,&r,pixels,sizeof(pixels),&w,&h) && r.graphicsId==899 && r.mirrored;
+            s->world.creatureAI[ai].aspect[0]^=0x40;
+        }
+        s->world.creatureAI[ai].aspect[0]^=0x80;
+        M11_GameView_Draw(s,frame,320,200);
+        ok=ok && M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,0,&r,pixels,sizeof(pixels),&w,&h) &&
+           r.graphicsId==(west?904:905) && r.mirrored==(!west);
+        s->world.creatureAI[ai].aspect[0]^=0x80;
+        M11_GameView_Draw(s,frame,320,200);
+        if(!ok || s->world.gameTick!=2)return 0;
+    }
+    return 1;
+}
+
+/* G654's reflected toe crosses the neck of the D0C flask. F0127
+ * draws that flask last, so neither draw alone may restore G78. */
+static int oitu_flask_overlap_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int west)
+{
+    static uint8_t original[320*200],under[224*136],indices[224*136],items[224*136];
+    static uint8_t pixels[112*81*4];
+    s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(s,original,320,200);
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(s,frame,320,200);
+    for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+    if(!M11_GameView_CopyDm1ModernProgressiveItemOwners(s,items,sizeof(items)))return 0;
+    unsigned slot=west?0:2,overlap=0;
+    for(unsigned j=0;j<2;j++){
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+           r.graphicsId!=(j?654:901) || r.mirrored!=1-west || r.destinationX<0 ||
+           r.destinationY<33 || r.destinationX+w>224 || r.destinationY+h>169)return 0;
+        if(!j)continue;
+        memset(under,0,sizeof(under));
+        if(!M11_GameView_RestoreDm1ModernCreatureBackground(
+                s,0,UINT64_C(1)<<slot,under,indices,sizeof(under)))return 0;
+        for(int i=0;i<224*136;i++)if(items[i]==slot+1){
+            unsigned x=i%224-r.destinationX,y=i/224+33-r.destinationY;
+            int toe=x<w && y<h && pixels[(y*w+x)*4+3];
+            if(under[i]!=(toe?0:2))return 0;
+            overlap+=toe;
+        }
+    }
+    memset(under,0,sizeof(under));
+    if(overlap!=6 || !M11_GameView_RestoreDm1ModernCreatureBackground(
+           s,2,0,under,indices,sizeof(under)))return 0;
+    for(int i=0;i<224*136;i++)if(items[i]==slot+1 && under[i])return 0;
+    if(!fixed_room_light(1))return 0;
+    uint64_t cm=0,im=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im);
+    if(!fixed_room_light(0) || !ok || cm!=2 || im!=(west?1u:6u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+       (presentSuccess!=before+1 || observedOituMirror!=1-west))return 0;
+#endif
+    unsigned green[2]={0};
+    for(int y=411;y<455;y++)for(int x=0;x<896;x++)if(x<385 || x>510){
+        const uint8_t *p=rgba+(((y+132)*1280+x)*4);
+        green[x>510]+=p[1]>p[0]+32 && p[1]>p[2]+25;
+    }
+    printf("PC34 G654 west=%d toe=%u left=%u right=%u\n",west,overlap,green[0],green[1]);
+    return green[!west]>900 && !green[west];
+}
+
+/* Controlled F0003 entry into map 11. Recruit Tiggy through the mirror
+ * and use a native pickup from the party square in each direction. */
+static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t before[224*136],under[224*136],indices[224*136],projected[16*18*4];
+    for(int west=0;west<2;west++){
+        int left=M11_DM1_MOUSE_MASK_LEFT;
+        unsigned short thing=west?0xe035:0xa034;
+        int graphic=west?566:567;
+        if(!creature_approach(s,archive,frame,11,west?27:21,12,west?3:1) ||
+           !oitu_flask_overlap_check(s,frame,rgba,west))return 0;
+        uint64_t creatures=0,items=0;
+        unsigned slot=west?0:2,w,h;
+        M11_Dm1FloorItemHostPresentationReceipt r={0};
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items) ||
+           creatures!=2 || items!=(west?1u:6u) ||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,slot,&r,projected,sizeof(projected),&w,&h) ||
+           r.sourceThing!=thing || r.graphicsId!=graphic || r.sourceZoneRow!=11 ||
+           r.sourceScaleUnits!=32 || w!=16 || h!=(west?18u:17u) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,before,sizeof(before)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,under,sizeof(under)) ||
+           !M11_GameView_RestoreDm1ModernCreatureBackground(s,creatures,items,under,indices,sizeof(under)) ||
+           !pointer_click(s,frame,west?68:160,155,left) ||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        unsigned recovered=0;
+        for(int k=0;k<224*136;k++)if(before[k]==slot+1){
+            if(under[k]!=2 || indices[k]!=frame[(k/224+33)*320+k%224])return 0;
+            recovered++;
+        }
+        if(recovered!=173 || !oitu_pair_check(s,frame,rgba,west,0) ||
+           !held_flask_check(s,frame,rgba,graphic,153,135))return 0;
+        printf("PC34 G%d D0C pickup restored %u floor samples\n",graphic,recovered);
+        if(west){
+            /* D1C strikes on tick 7. D1L turns to a profile on tick 9. */
+            for(int i=0;i<5;i++)
+                if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            M11_GameView_Draw(s,frame,320,200);
+            if(!oitu_strike_check(s,frame,rgba) || !oitu_pair_check(s,frame,rgba,1,0))return 0;
+            for(int i=0;i<2;i++)
+                if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+            M11_GameView_Draw(s,frame,320,200);
+            if(!oitu_strike_check(s,frame,rgba) || !oitu_pair_check(s,frame,rgba,1,1) ||
+               DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
+        }
+    }
+    return oitu_distance_check(s,archive,frame,rgba);
 }
 
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.
@@ -3330,7 +3920,7 @@ int main(void)
      * with the projection, including the fully hidden G901. */
     for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
         static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
-        static const unsigned itemMasks[3][2]={{0,0},{1,6},{3,2}};
+        static const unsigned itemMasks[3][2]={{6,1},{1,6},{3,2}};
         static const unsigned itemPixels[3][2]={{307,173},{330,369},{416,166}};
         static const unsigned group[3][2][3]={
             {{0x10ad,0x10ac},{0x10ae,0x10af}},
@@ -3424,6 +4014,60 @@ int main(void)
                view.world.party.mapX,mask[row],itemCount,marked,changed,shell);
         if(itemCount!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
            changed!=(row?0u:mirror?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
+        if(!row){
+            /* G551 is partly behind the D0 wall. G566/G567 are on
+             * the party square. Check the lit meshes and the contact
+             * just below each flask against adjacent bare G78. */
+            int tint=0,silver=0,flask=0,helmet=0,stale=-1,foot=0,gap=0;
+            uint8_t wall[56][36*4];
+            for(int k=0;k<224*136;k++)if(itemWriters[k]){
+                int x=k%224,y=k/224+33;
+                const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
+                if(!mirror && itemWriters[k]==2){
+                    helmet++;
+                    silver+=p[0]>60 && abs((int)p[0]-p[1])<32 && abs((int)p[0]-p[2])<32;
+                }else{
+                    if(itemWriters[k]!=(mirror?1:3))goto done;
+                    flask++;
+                    tint+=mirror?p[1]>p[0]+20:p[0]>p[1]+20;
+                    stale=y*320+x;
+                }
+            }
+            for(int y=164*4;y<165*4;y++)for(int x=0;x<28;x++){
+                int at=(y*1280+x+(mirror?248:616))*4;
+                foot+=rgba[at];
+                gap+=rgba[at-48*4];
+            }
+            if(flask!=173 || tint<90 || !foot || gap-foot<12*28*4)goto done;
+            if(!mirror){
+                M11_Dm1FloorItemHostPresentationReceipt helm;
+                unsigned w,h,hidden=0;
+                if(helmet!=134 || silver<70 ||
+                   !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                        &view,1,&helm,pixels,sizeof(pixels),&w,&h) ||
+                   helm.sourceThing!=0x1870 || helm.graphicsId!=551 ||
+                   helm.destinationX!=175 || helm.destinationY!=109 || w!=19 || h!=11)goto done;
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                    int k=(76+y)*224+175+x;
+                    if(!pixels[(y*w+x)*4+3] || itemWriters[k]==2)continue;
+                    if(owner[k]!=1 || k%224<191)goto done;
+                    hidden++;
+                }
+                if(hidden!=16)goto done;
+                for(int y=0;y<56;y++)
+                    memcpy(wall[y],rgba+(((107*4+y)*1280+191*4)*4),sizeof(wall[y]));
+            }
+            /* A stale flask pixel vetoes the item pass alone. The wall
+             * beyond the G551 cut must be identical without the mesh. */
+            uint8_t saved=indexed[stale];
+            indexed[stale]=saved==31?16:31;
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                                                             &creatures,&items);
+            indexed[stale]=saved;
+            if(!ok || creatures!=2 || items)goto done;
+            if(!mirror)for(int y=0;y<56;y++)
+                if(memcmp(wall[y],rgba+(((107*4+y)*1280+191*4)*4),sizeof(wall[y])))goto done;
+        }
         if(row && !oitu_boot_check(&view,indexed,rgba,itemWriters,creatures,items,row,mirror))
             goto done;
         if(row==2){
@@ -4639,6 +5283,15 @@ int main(void)
     }
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(gpuTest)dm1_modern_backend_register_present_only(render_present_only,&adapter);
+#endif
+    if(!M11_GameView_StartDm1(&view,archive)||!torch_threshold_check(&view,indexed,rgba))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(gpuTest)dm1_modern_backend_register_present_only(NULL,NULL);
+#endif
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!torch_grate_hit_check(&view,indexed,archive))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register(NULL,NULL);
@@ -4771,6 +5424,8 @@ int main(void)
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!synthetic_alcove_check(&view,indexed,rgba))goto done;
     if(!footwear_check(&view,archive,indexed,rgba))goto done;
+    if(!vexirk_cast_check(&view,archive,indexed,rgba))goto done;
+    if(!oitu_pickup_check(&view,archive,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);

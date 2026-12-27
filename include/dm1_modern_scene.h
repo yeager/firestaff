@@ -119,7 +119,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceItemCompassDirection; /* Party direction for the inventory compass. */
     uint8_t sourceCreatureMesh; /* Source-bounded procedural geometry. */
     uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
-    uint8_t sourceOituProfileMirror; /* Reflect the asymmetric G654 leg stance. */
+    uint8_t sourceOituProfileMirror; /* Reflect the active Oitu stance or Vexirk cast and contacts. */
     uint8_t sourceItemGreavesFloor; /* G555 supported pose, never an inventory icon. */
     float creaturePhase;
     float creatureAttack;
@@ -149,17 +149,23 @@ typedef struct Dm1ModernSourceDoor {
     uint8_t panelPreviewDoorState;   /* Fixture C696 study 0..5; 4 is closed. */
 } Dm1ModernSourceDoor;
 
+enum { DM1_MUMMY_BEHIND_GRATE=1, DM1_MUMMY_BEYOND_THRESHOLD=2 };
+
 typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    /* Optional horizontal water surfaces at the ordinary floor height.
+     * Zero-initialized scenes retain their original dungeon geometry. */
+    uint8_t planarWater[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    float waterTimeSeconds;
     /* Optional final 224x136 PC34 wall/floor/ceiling owner page. */
     const uint8_t *sourceSurfaceOwner;
     unsigned int sourceSurfaceOwnerStride;
     uint8_t sourceStoneLight; /* Current F0104/F0105 wall material luminance. */
     uint8_t sourceRoomWhite; /* Active PC34 white for built-in room light. */
     uint8_t sourceFramePaint; /* Undimmed door jambs occupy the ornament page. */
-    uint8_t sourceMummyFloor; /* Verified G822/G819 corridor in the open doorway. */
+    uint8_t sourceMummyFloor; /* Verified G822/G819/G823 corridor floor. */
     /* Optional native 224x136 RGBA wall-ornament page. Alpha marks source
      * ornament pixels; later dynamic geometry still depth-tests normally. */
     const uint8_t *sourceWallOrnamentsRgba;
@@ -245,6 +251,17 @@ static inline void dm1_modern_source_room_light(Dm1ModernScene *s,const uint8_t 
     const uint8_t *white=palette[16+15];
     if(s->sourceStoneLight && s->sourceCeilingLight && white[0] &&
        white[0]==white[1] && white[0]==white[2])s->sourceRoomWhite=white[0];
+}
+
+/* Use the calibrated F0337 room bank for the air as well as the
+ * stone. The atmospheric volume adds no independent light source. */
+static inline void dm1_modern_source_atmosphere(Dm1ModernScene *s)
+{
+    if(s->sourceStoneLight && s->sourceCeilingLight){
+        s->atmosphere.density=0.045f;
+        s->atmosphere.heightFalloff=1.2f;
+        s->atmosphere.maxOpacity=0.115f;
+    }
 }
 
 static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
@@ -396,6 +413,15 @@ typedef struct Dm1ModernFrame {
     uint16_t *materialId; /* width * height */
 } Dm1ModernFrame;
 
+/* Optional small, top-down material ID readback for overlays that lie
+ * behind projected geometry. Coordinates are in scene pixels. */
+typedef struct Dm1ModernMaterialRegion {
+    int x,y,width,height;
+    uint16_t *ids;
+    size_t capacity; /* Number of uint16_t samples. */
+    int valid;
+} Dm1ModernMaterialRegion;
+
 typedef struct Dm1ModernPostFx {
     float bloomStrength;      /* 0..1, local bright-pass diffusion */
     float bloomThreshold;     /* linear HDR threshold */
@@ -404,6 +430,9 @@ typedef struct Dm1ModernPostFx {
     int gaussianBloom;        /* Optional 3x3 bright-pass kernel. */
     float motionJitterX, motionJitterY; /* Current minus previous camera jitter. */
     int motionBlurQuality; /* 1 enables depth-aware subpixel five-tap blur. */
+    Dm1ModernMaterialRegion *materialRegion; /* Optional caller-owned output. */
+    float dofFocusDistance; /* Forward camera distance in world units. */
+    float dofAperture; /* Maximum background blur radius at 448 pixels wide. */
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

@@ -1,5 +1,4 @@
 #include "dm1_modern_gl.h"
-#include "dm1_modern_focus.h"
 #include "dm1_modern_hdri.h"
 
 #include <SDL3/SDL.h>
@@ -48,6 +47,45 @@ static void check_material_anisotropy(Dm1ModernGl *backend,Dm1ModernScene *scene
         fminf(maximum,8.0f),maximum);
 }
 
+/* The centre ray reaches a wall outside the lamp's radius. Only the
+ * illuminated air before that hit can contribute to the difference.
+ * A side wall between the light and ray must remove that contribution. */
+static void check_air_shadow(Dm1ModernGl *backend,Dm1ModernFrame *frame)
+{
+ Dm1ModernScene *room=malloc(sizeof(*room));
+ Dm1ModernCamera camera={0};
+ int i=(frame->height/2)*frame->width+frame->width/2;
+ float cpu[3],gpu[3];
+ assert(room);
+ dm1_modern_scene_init(room);
+ camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+ assert(dm1_modern_scene_set_cell(room,10,5,1,0));
+ room->pointLightPosition[0]=6.5f;
+ room->pointLightPosition[2]=7.5f;
+ room->pointLightRadius=3.0f;
+ room->pointLightColor[0]=1.0f;
+ room->pointLightPhysical=1;
+ room->atmosphere.density=0.15f;
+ room->atmosphere.heightFalloff=1.2f;
+ assert(dm1_modern_gl_upload_materials(backend,room));
+ for(int pass=0;pass<3;pass++){
+  if(pass==1)room->pointLightIntensity=4.0f;
+  if(pass==2)for(int x=4;x<=10;x++)assert(dm1_modern_scene_set_cell(room,x,6,1,0));
+  assert(dm1_modern_scene_render(room,&camera,frame));
+  cpu[pass]=frame->hdrRgb[3*i];
+  assert(frame->materialId[i]==0 && fabsf(frame->depth[i]-4.5f)<0.001f);
+  assert(dm1_modern_gl_render(backend,room,&camera,frame));
+  gpu[pass]=frame->hdrRgb[3*i];
+  assert(frame->materialId[i]==0 && fabsf(frame->depth[i]-4.5f)<0.001f);
+ }
+ printf("Modern air, visible lamp CPU %.6f GL %.6f, occluded CPU %.6f GL %.6f\n",
+        cpu[1]-cpu[0],gpu[1]-gpu[0],cpu[2]-cpu[0],gpu[2]-gpu[0]);
+ assert(cpu[1]-cpu[0]>0.001f && gpu[1]-gpu[0]>0.001f);
+ assert(fabsf((cpu[1]-cpu[0])-(gpu[1]-gpu[0]))<0.0005f);
+ assert(fabsf(cpu[2]-cpu[0])<0.00001f && fabsf(gpu[2]-gpu[0])<0.00001f);
+ free(room);
+}
+
 int main(void){
  enum { W=96,H=64,N=W*H };
  SDL_Window *window;
@@ -90,29 +128,84 @@ int main(void){
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
- check_material_anisotropy(&backend,&scene,&camera,&frame);
  {
-  static const uint8_t dielectric[4]={0,0,0,255},metal[4]={255,0,0,255};
-  uint8_t baseline[N*4],mapped[N*4];
-  Dm1ModernMaterial wall=scene.materials[0];
-  scene.materials[0].metallic=0.0f;
-  assert(dm1_modern_gl_upload_materials(&backend,&scene));
-  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,baseline,W*4,1,0,1));
+  Dm1ModernMaterial original=scene.materials[0];
+  uint8_t metalPixel[4]={0,0,0,255};
+  float gpuBefore[N*3],cpuBefore[N*3],cpuRgb[N*3],cpuDepth[N],cpuNormal[N*3],cpuVelocity[N*2];
+  uint16_t cpuIds[N];
+  Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};
+  int gpuChanged=0,cpuChanged=0;
   scene.materials[0].metallic=1.0f;
-  scene.materials[0].metallicMap=(Dm1ModernTexture){dielectric,1,1,4};
+  scene.materials[0].metallicMap=(Dm1ModernTexture){metalPixel,1,1,4};
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,mapped,W*4,1,0,1));
-  assert(memcmp(baseline,mapped,sizeof(baseline))==0);
-  scene.materials[0].metallicMap=(Dm1ModernTexture){metal,1,1,4};
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  memcpy(gpuBefore,frame.hdrRgb,sizeof(gpuBefore));memcpy(cpuBefore,cpuRgb,sizeof(cpuBefore));
+  metalPixel[0]=255;
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,mapped,W*4,1,0,1));
-  assert(memcmp(baseline,mapped,sizeof(baseline))!=0);
-  scene.materials[0]=wall;
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  for(int p=0;p<N;p++)if(frame.materialId[p]==0){
+   float gd=0,cd=0;
+   for(int c=0;c<3;c++){
+    gd+=fabsf(frame.hdrRgb[p*3+c]-gpuBefore[p*3+c]);
+    cd+=fabsf(cpuRgb[p*3+c]-cpuBefore[p*3+c]);
+   }
+   gpuChanged+=gd>0.0001f;cpuChanged+=cd>0.0001f;
+  }
+  assert(gpuChanged>10&&cpuChanged>10);
+  scene.materials[0]=original;
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  }
+ {
+  float baseline[N*3],first[N*3],cpuRgb[N*3],cpuDepth[N],cpuNormal[N*3],cpuVelocity[N*2];
+  uint16_t cpuIds[N];
+  Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};
+  int changed=0,other=0,animated=0,cpuChanged=0;
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  float cpuBaseline[N*3];memcpy(cpuBaseline,cpuRgb,sizeof(cpuBaseline));
+  memcpy(baseline,frame.hdrRgb,sizeof(baseline));
+  for(int z=3;z<8;z++)for(int x=5;x<8;x++)scene.planarWater[z][x]=1;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  for(int p=0;p<N;p++){
+   float delta=0;
+   for(int c=0;c<3;c++)delta+=fabsf(cpuRgb[3*p+c]-cpuBaseline[3*p+c]);
+   if(delta>0.0001f){assert(cpuIds[p]==scene.floorMaterialId);cpuChanged++;}
+  }
+  memcpy(first,frame.hdrRgb,sizeof(first));
+  for(int p=0;p<N;p++){
+   float delta=0;
+   for(int c=0;c<3;c++)delta+=fabsf(first[3*p+c]-baseline[3*p+c]);
+   if(delta>0.0001f){if(frame.materialId[p]==scene.floorMaterialId)changed++;else other++;}
+  }
+  scene.waterTimeSeconds=1.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int p=0;p<N*3;p++)animated+=fabsf(frame.hdrRgb[p]-first[p])>0.0001f;
+  {
+   Dm1ModernMaterial wall=scene.materials[0];
+   float waterBefore[N*3];int reflectedWall=0;
+   memcpy(waterBefore,frame.hdrRgb,sizeof(waterBefore));
+   scene.materials[0].baseColor[0]*=4.0f;
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   for(int p=0;p<N;p++)if(frame.materialId[p]==scene.floorMaterialId){
+    float delta=0;
+    for(int c=0;c<3;c++)delta+=fabsf(frame.hdrRgb[3*p+c]-waterBefore[3*p+c]);
+    reflectedWall+=delta>0.0001f;
+   }
+   assert(reflectedWall>10);
+   scene.materials[0]=wall;
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  }
+  printf("Planar water changed %d floor, %d other, %d animated channels\n",changed,other,animated);
+  assert(changed>10&&other==0&&animated>10&&cpuChanged>10);
+  memset(scene.planarWater,0,sizeof(scene.planarWater));
+  scene.waterTimeSeconds=0.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ check_material_anisotropy(&backend,&scene,&camera,&frame);
  {
   /* A smooth floor can reflect the visible wall. Pixels belonging to the
    * wall remain untouched, and a reference upload cannot reuse stale depth. */
@@ -148,58 +241,6 @@ int main(void){
   scene.materials[1]=floor;scene.materials[0]=wall;
   assert(dm1_modern_gl_upload_materials(&backend,&scene));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
- }
- {
-  Dm1ModernPrimitive *p=scene.primitives;
-  float distance=0.0f;
-  int eye=0;
-  assert(!dm1_modern_creature_focus(&scene,&camera,&distance,&eye));
-  memset(p,0,sizeof(*p));
-  p->kind=DM1_MODERN_CREATURE;p->x=camera.x-2.0f;p->z=camera.z;
-  p->width=1.0f;p->height=1.0f;scene.primitiveCount=1;
-  assert(!dm1_modern_creature_focus(&scene,&camera,&distance,&eye));
-  p->x=camera.x+2.0f;p->sourceCreatureType=17;p->sourceCreatureMesh=1;
-  assert(dm1_modern_creature_focus(&scene,&camera,&distance,&eye));
-  assert(eye&&distance>1.0f&&distance<3.0f);
-  scene.primitiveCount=0;memset(p,0,sizeof(*p));
- }
- {
-  /* The fixture explicitly assigns the floor to a water plane. Ordinary
-   * scenes remain unchanged until that ownership is supplied. */
-  uint8_t original[N*4],planar[N*4],disabled[N*4],focused[N*4],ripple[N*4];
-  int floorChanged=0,otherChanged=0,focusChanged=0;
-  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,original,W*4,1,0,1));
-  scene.planarWaterEnabled=1;
-  scene.planarWaterMaterialId=scene.floorMaterialId;
-  scene.planarWaterHeight=-0.5f;
-  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,planar,W*4,1,0,1));
-  for(int pixel=0;pixel<N;pixel++){
-   int changed=0;
-   for(int c=0;c<3;c++)
-    changed|=abs((int)original[pixel*4+c]-planar[pixel*4+c])>1;
-   if(frame.materialId[pixel]==scene.floorMaterialId)floorChanged+=changed;
-   else otherChanged+=changed;
-  }
-  printf("Modern planar water changed floor %d, other %d pixels\n",
-         floorChanged,otherChanged);
-  assert(floorChanged>10&&otherChanged==0);
-  scene.planarWaterRippleStrength=1.0f;
-  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,ripple,W*4,1,0,1));
-  assert(memcmp(planar,ripple,sizeof(planar))!=0);
-  scene.planarWaterRippleStrength=0.0f;
-  scene.planarWaterEnabled=0;
-  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
-  assert(dm1_modern_gl_present_rgba8(&backend,disabled,W*4,1,0,1));
-  assert(memcmp(original,disabled,sizeof(original))==0);
-  dm1_modern_gl_set_depth_of_field(&backend,1.0f,6.0f);
-  assert(dm1_modern_gl_present_rgba8(&backend,focused,W*4,1,0,1));
-  for(int pixel=0;pixel<N*4;pixel++)
-   focusChanged+=abs((int)focused[pixel]-disabled[pixel])>1;
-  assert(focusChanged>10);
-  dm1_modern_gl_set_depth_of_field(&backend,0,0);
  }
  {
   /* No shutter segment exists for geometry behind the previous camera.
@@ -238,6 +279,29 @@ int main(void){
                                              0.12f,1.0f,0.0f,0.0f,1));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&mask));
   assert(memcmp(ids,frame.materialId,sizeof(ids))==0);
+  /* Odd row length, origin at the top, both far edges included. */
+  uint16_t patch[11*13];
+  Dm1ModernMaterialRegion region={0,0,11,13,patch,11*13,0};
+  for(int j=0;j<3;j++){
+   region.x=j==2?W-11:j==1?W/2-5:0;
+   region.y=j==2?H-13:j==1?H/2-3:0;
+   assert(dm1_modern_gl_read_material_region(&backend,&region)&&region.valid);
+   for(int y=0;y<13;y++)
+    assert(!memcmp(patch+y*11,ids+(y+region.y)*W+region.x,11*sizeof(*ids)));
+  }
+  for(int test=0;test<7;test++){
+   Dm1ModernMaterialRegion bad=region;
+   if(test==0)bad.x++;
+   if(test==1)bad.y++;
+   if(test==2)bad.capacity--;
+   if(test==3)bad.x=-1;
+   if(test==4)bad.width=0;
+   if(test==5)bad.height=-1;
+   if(test==6)bad.ids=NULL;
+   assert(!dm1_modern_gl_read_material_region(&backend,&bad)&&!bad.valid);
+  }
+  assert(!dm1_modern_gl_read_material_region(NULL,&region)&&!region.valid);
+  assert(!dm1_modern_gl_read_material_region(&backend,NULL));
   assert(dm1_modern_gl_present_bloom_rgba8(&backend,partial,W*4,1.0f,
                                              0.12f,1.0f,0.0f,0.0f,1));
   assert(memcmp(full,partial,sizeof(full))==0);
@@ -654,6 +718,18 @@ int main(void){
    assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
    for(int k=0;k<N*4;k++)assert(abs((int)gpu[k]-cpu[k])<=1);
   }
+  /* Keep the live depth attachment and replace only HDR color. */
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  Dm1ModernPostFx dof={0};
+  dof.dofFocusDistance=0.25f;dof.dofAperture=12.0f;
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++)for(int c=0;c<3;c++)
+   frame.hdrRgb[(y*W+x)*3+c]=((x/3+y/3)&1)?1.0f:0.125f;
+  assert(dm1_modern_gl_upload_reference_hdr(&backend,&frame));
+  assert(dm1_modern_gl_present_dof_rgba8(&backend,gpu,W*4,1.0f,
+      0.0f,1.0f,0.0f,0.0f,0,dof.dofFocusDistance,dof.dofAperture));
+  assert(dm1_modern_postprocess(&frame,scratch,&dof));
+  assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
+  for(int k=0;k<N*4;k++)assert(abs((int)gpu[k]-cpu[k])<=2);
  }
  {
   Dm1ModernFrame reference={0};
@@ -935,6 +1011,7 @@ int main(void){
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);
  }
+ check_air_shadow(&backend,&frame);
  {
   /* Exercise the packed canopy grid even when the point light is off. */
   Dm1ModernCanopy saved=scene.canopy;

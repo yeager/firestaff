@@ -488,6 +488,35 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* LIGHT0 G630 on map 8. The projected palette is brown even when
+ * the base art has a red robe. A partial cutout must not opt in. */
+static int vexirk_projected_palette(void)
+{
+    uint8_t rgba[64*56*4]={0};
+    Dm1ModernPrimitive p={0};
+    DM1ModernCreatureMaterial slots[4];
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=14;
+    p.sourceCreatureMesh=1;
+    p.creatureAttack=1;
+    p.sprite=(Dm1ModernTexture){rgba,64,56,256};
+    for (int x=28;x<36;x++) {
+        int dark=x==28 || x==32 || x==33;
+        uint8_t *c=rgba+(39*64+x)*4;
+        c[0]=dark?109:146;
+        c[1]=dark?36:73;
+        c[3]=255;
+    }
+    for (int slot=0;slot<4;slot++)
+        if (!dm1_creature_pose_material(&p,slot,slots+slot)) return 0;
+    DM1ModernCreatureVertex arc={0};
+    arc.material=3;
+    DM1ModernCreatureMaterial inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,2703);
+    if (slots[0].baseColor[0]>0.4f || inner.emissive[2]<0.8f) return 0;
+    rgba[(39*64+32)*4+3]=0;
+    return dm1_creature_pose_material(&p,0,slots) && slots[0].baseColor[0]>0.8f;
+}
+
 /* G627 has blue eyes in the center of the face. The two blue
  * arcs with red streaks and the white eyes appear only on G630.
  * The smile stays grey below the nose in both views. */
@@ -522,6 +551,25 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     fprintf(stderr, "Vexirk strike=%d eyes=%u arcs=%u,%u red=%u\n",
             strike, eyes, arcs[0], arcs[1], red);
     return 0;
+}
+
+/* G639 has a 45-column wingspan and 44 columns between the
+ * outermost white toes. Check both sides in the frontal view. */
+static int wasp_wings(const uint16_t *ids)
+{
+    int wings[2]={0}, legs[2]={0};
+    for (int i=0; i<N; ++i) {
+        if (ids[i]!=6) continue;
+        int x=i%W-W/2, d=abs(x), side=x>=0;
+        if (i/W<95 && d>wings[side]) wings[side]=d;
+        if (i/W>=123 && d>legs[side]) legs[side]=d;
+    }
+    for (int side=0; side<2; ++side)
+        if (!legs[side] || wings[side]<legs[side] || wings[side]>1.2f*legs[side]) {
+            fprintf(stderr,"Wasp side=%d wing=%d leg=%d\n",side,wings[side],legs[side]);
+            return 0;
+        }
+    return 1;
 }
 
 /* Sample outside the gold abdomen and face in G639 and G642. */
@@ -790,6 +838,19 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* G603 curves left of centre. G604 reaches across the former gap. */
+static int screamer_root(const uint16_t *ids, int strike)
+{
+    unsigned hook=0,sweep=0;
+    for (int y=227; y<240; ++y) {
+        for (int x=212; x<218; ++x) hook+=ids[y*W+x]==6;
+        for (int x=221; x<234; ++x) sweep+=ids[y*W+x]==6;
+    }
+    if (strike ? sweep>=85 : hook>=20 && sweep<8) return 1;
+    fprintf(stderr,"Screamer strike=%d hook=%u sweep=%u\n",strike,hook,sweep);
+    return 0;
+}
+
 /* G603 and G604 both have short grey streaks in the brown bark.
  * Sample below the yellow collar and above the thin root tips. */
 static int screamer_bark(const float *pixels, const uint16_t *ids)
@@ -966,6 +1027,7 @@ int main(void)
         dm1_modern_longitude(-0.0f, -0.0f) != 0.5f ||
         fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
         fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
+    if (!vexirk_projected_palette()) return 1;
     memset(mask, 255, sizeof(mask));
     dm1_modern_scene_init(&scene);
     for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
@@ -1133,9 +1195,9 @@ int main(void)
             if (span < 230 || span > 340) return 1;
         }
         if (type == 6 && (view == 0 || view == 3)) {
-            if (!screamer_bark(hdr,material)) return 1;
+            if (!screamer_root(material,view == 3) || !screamer_bark(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-            if (!screamer_bark(gpuHdr,gpuMaterial)) return 1;
+            if (!screamer_root(gpuMaterial,view == 3) || !screamer_bark(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 6 && view == 0) {
@@ -1219,8 +1281,10 @@ int main(void)
         if (type == 17) {
             if (view == 0 || view == 3) {
                 if (!wasp_legs(hdr,material)) return 1;
+                if (!view && !wasp_wings(material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
                 if (!wasp_legs(gpuHdr,gpuMaterial)) return 1;
+                if (!view && !wasp_wings(gpuMaterial)) return 1;
 #endif
             }
             /* The red sting is visible from behind. Facing the player,
