@@ -378,9 +378,17 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
  if(inleaf && !sw(b,c->sp,1,dec+2u)) return false;
  uint16_t dest=project?(jp?0x5434:0x5436):dec;
  unsigned site=project?19u:12u;
- return sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
-  pose_frame(b,sp,4,jp) && eq(b,sub+site,0x20) &&
-  eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8)) &&
+ bool low_us=!jp && b->mpr[5]==0x70 && sw(b,sp,5,0x5b80) &&
+  frame(b,sp,7,false) && eq(b,0x5b7e,0x20) &&
+  eq(b,0x5b7f,0xe6) && eq(b,0x5b80,0x5b);
+ uint16_t direct_site=project?0x5b85:0x5b82;
+ bool direct_us=!jp && b->mpr[5]==0x70 && sw(b,sp,1,direct_site+2u) &&
+  frame(b,sp,4,false) && eq(b,direct_site,0x20) &&
+  eq(b,direct_site+1u,(uint8_t)dest) && eq(b,direct_site+2u,(uint8_t)(dest>>8));
+ bool wrapped=sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
+  (low_us || pose_frame(b,sp,4,jp)) && eq(b,sub+site,0x20) &&
+  eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8));
+ return (direct_us || wrapped) &&
   eq(b,dec,0x20) && eq(b,dec+1u,(uint8_t)leaf) && eq(b,dec+2u,0x51) &&
   eq(b,dec+3u,0xaa) && eq(b,dec+4u,0xe0) && eq(b,dec+5u,7) &&
   eq(b,dec+6u,0xd0) && eq(b,dec+7u,3) && eq(b,dec+8u,0xa9) &&
