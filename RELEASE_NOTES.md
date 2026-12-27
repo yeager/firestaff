@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Reuse identical output rows during adaptive Modern scaling when no door
+  overlay requires per-pixel composition.
+
 - Share motion-blur setting validation between the Modern DM1 presenters,
   retaining the existing 0.20 default and the zero-strength override.
 

@@ -12030,6 +12030,12 @@ and the shutter excludes TAA jitter. Focused policy and velocity tests pass.
 PC34 junk subtype 25 and its inventory icon select the shared Bob-authored
 G575 boulder. Focused source and CPU/OpenGL tests cover its projection.
 
+## Adaptive Modern row composition
+
+The adaptive presenter copies identical output rows when scene samples,
+source ownership and EPX rows agree. Door overlays retain per-pixel
+composition. The focused row-policy test covers all supported scale pairs.
+
 ## Modern Calista and Crown of Nerra
 
 PC34 G552 shares the CSB Bob circlet across armour rows 23 and 24. DM1

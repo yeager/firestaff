@@ -7,6 +7,15 @@ typedef struct Dm1ModernDynamicScale {
     int requested,scene,warmup,samples,slow,fast,headroom,trial,hold;
 } Dm1ModernDynamicScale;
 
+/* A reduced scene can map adjacent canvas rows to the same scene sample,
+ * source ownership row and EPX row. The caller must also exclude door overlays. */
+static inline int dm1_modern_dynamic_scale_reuses_row(int y,int canvas,int scene)
+{
+    if(y<=0 || canvas<4 || canvas%2 || scene<=0 || scene>=canvas)return 0;
+    return y/canvas==(y-1)/canvas && y/(canvas/2)==(y-1)/(canvas/2) &&
+        ((2*y+1)*scene)/(2*canvas)==((2*y-1)*scene)/(2*canvas);
+}
+
 static inline int dm1_modern_dynamic_scale_begin(Dm1ModernDynamicScale *state,int requested)
 {
     if(state->requested!=requested){

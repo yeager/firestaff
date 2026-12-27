@@ -11,6 +11,7 @@
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_scene_default.h"
+#include "dm1_modern_dynamic_scale.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
 
@@ -1730,6 +1731,14 @@ static int progressive_compose(const M11_GameViewState *view,
     if(sceneScale!=scale)for(int x=0;x<W;x++)
         sourceX[x]=(uint16_t)(((2*x+1)*sceneScale)/(2*SCALE));
     for(int y=0;y<H;y++){
+        uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
+        /* Adaptive scaling often repeats the complete output row. Ownership
+         * and EPX are constant within these rows. Door overlays can vary at
+         * canvas resolution, so keep their per-pixel composition unchanged. */
+        if(!doorPresented && dm1_modern_dynamic_scale_reuses_row(y,SCALE,sceneScale)){
+            memcpy(dst,dst-(size_t)OUT_W*4u,(size_t)W*4u);
+            continue;
+        }
         const uint8_t *sceneRow=viewport+(size_t)y*W*4u;
         if(sceneScale!=scale){
             int sy=((2*y+1)*sceneScale)/(2*SCALE);
@@ -1742,7 +1751,6 @@ static int progressive_compose(const M11_GameViewState *view,
         }
         size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;
         const uint8_t *epx=sourceEpx+(size_t)(y/repeat)*SOURCE_W*2u;
-        uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
         size_t row=(size_t)y*W;
         for(int sx=0;sx<SOURCE_W;){
             size_t src=sourceRow+(unsigned)sx;
