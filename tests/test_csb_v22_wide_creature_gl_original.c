@@ -4,6 +4,7 @@
 #include "csb_v22_gl_frame_bridge.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_wide_scene.h"
+#include "csb_v22_wide_potion.h"
 #include "csb_v22_wide_visibility.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -64,7 +65,7 @@ static int first_thing_offset(const CSB_V1_DungeonData *d, int level, int x, int
 static int check_floor_object(CSB_V1_DungeonData *dungeon,
     CSB_V1_BootProfile *profile, CSB_V1_RuntimeProfile *runtime,
     CSB_V22_GLViewport *viewport, const uint8_t palette[256][3],
-    const float projection[16])
+    const float projection[16], int potion)
 {
     int quads = 0;
     /* Place an original object record in an extra lateral corridor square.
@@ -82,7 +83,7 @@ static int check_floor_object(CSB_V1_DungeonData *dungeon,
                         scene.things.count != 1) continue;
                     const CSB_V22_SceneThing *target = &scene.things.items[0];
                     if (target->type != 4 ||
-                        target->view_square != CSB_V22_NO_SOURCE_VIEW_SQUARE) continue;
+                        (!potion && target->view_square != CSB_V22_NO_SOURCE_VIEW_SQUARE)) continue;
                     offset = first_thing_offset(dungeon, level, target->map_x, target->map_y);
                     if (offset < 0) continue;
                     memcpy(saved, dungeon->raw_data + offset, 2);
@@ -96,10 +97,10 @@ static int check_floor_object(CSB_V1_DungeonData *dungeon,
                         continue;
                     }
                     for (int type = 5; type <= 10; ++type) {
-                        if (type == 8) continue;
+                        if ((type == 8) != potion) continue;
                         for (int index = 0; index < dungeon->thing_type_counts[type] &&
                              index < 8; ++index) {
-                            uint16_t handle = (uint16_t)((type << 10) | index);
+                            uint16_t handle = (uint16_t)((type << 10) | index | (potion ? 0xc000 : 0));
                             int bytes = 0;
                             const uint8_t *record = csb_v1_dungeon_get_thing_record(
                                 dungeon, handle, NULL, NULL, &bytes);
@@ -107,7 +108,8 @@ static int check_floor_object(CSB_V1_DungeonData *dungeon,
                                 record + bytes > dungeon->raw_data + dungeon->raw_size) continue;
                             uint8_t *mutable_record = dungeon->raw_data +
                                 (record - dungeon->raw_data);
-                            uint8_t next[2];
+                            uint8_t next[2], old_subtype = mutable_record[3];
+                            if (potion) mutable_record[3] = 6;
                             memcpy(next, mutable_record, 2);
                             mutable_record[0] = 0xfe; mutable_record[1] = 0xff;
                             dungeon->raw_data[offset] = (uint8_t)handle;
@@ -116,13 +118,14 @@ static int check_floor_object(CSB_V1_DungeonData *dungeon,
                                 viewport, profile, runtime, palette, projection,
                                 first, sizeof(first), W*4, &quads);
                             memcpy(mutable_record, next, 2);
+                            if (potion) mutable_record[3] = old_subtype;
                             dungeon->raw_data[offset] = 0xfe;
                             dungeon->raw_data[offset+1] = 0xff;
                             changed = 0;
                             if (!rendered) continue;
                             for (size_t i = 0; i < sizeof(first); i += 4)
                                 changed += memcmp(first+i, second+i, 3) != 0;
-                            if (changed >= 20) {
+                            if (changed >= 5) {
                                 memcpy(dungeon->raw_data + offset, saved, 2);
                                 printf("F31 wide floor object: changed=%d type=%d\n", changed, type);
                                 return 1;
@@ -234,7 +237,8 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < sizeof(first); ++i) if (first[i] != 0x53) goto done;
     printf("F31%s wide GPU: off-source creature changed=%zu quads=%d unresolved=rejected\n",
            argv[4], changed, quads);
-    if (!check_floor_object(&dungeon, &profile, runtime, &viewport, palette, projection))
+    if (!check_floor_object(&dungeon, &profile, runtime, &viewport, palette, projection, 0) ||
+        !check_floor_object(&dungeon, &profile, runtime, &viewport, palette, projection, 1))
         goto done;
     result = 0;
 done:

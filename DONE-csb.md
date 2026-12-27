@@ -13200,3 +13200,11 @@ resolutions, with 64 source parity poses. A private Tsugaru F31E new-game
 capture also favored the flipped source images at pose (9,0,2). Walls
 occlude parts of the raster, so this comparison does not establish full-frame
 parity.
+
+## CSB wide potion submission
+
+The experimental GPU path now uses wide potion placement and the shared
+per-cell pile cycle. Controlled F31E/J GPU tests show a potion on a source
+cell and a non-potion object in an extra lateral cell. Standalone potion
+placement tests cover extra lanes. An extra-lane potion was occluded in
+the attempted GPU fixture, so visible extra-lane potion parity remains open.

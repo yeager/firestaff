@@ -6,6 +6,7 @@
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_creature.h"
 #include "csb_v22_wide_floor_object.h"
+#include "csb_v22_wide_potion.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -2135,18 +2136,41 @@ static int prepare_scene_actors(
             float actor_x, actor_z;
             int visible, mirror = 0, width, height;
             if (wide) {
-                CSB_V22_WideFloorObjectPlacement placement;
                 int cell = wide->cell_indices[item];
-                if (cell < 0 || cell >= cells->count || group->cell > 3 ||
-                    !csb_v22_wide_floor_object_placement(wide, item, cells,
-                        runtime->party_dir, wide_pile_ordinals[cell][group->cell],
-                        &placement)) return -1;
-                if (!placement.visible) continue;
+                if (cell < 0 || cell >= cells->count || group->cell > 3) return -1;
+                if (group->type == 8) {
+                    static const int depth_view[5] = {0, 3, 6, 11, 11};
+                    CSB_V22_WidePotionPlacement placement;
+                    int shift_x, shift_y, source_view;
+                    if (!csb_v22_wide_potion_placement(wide, item, cells,
+                            runtime->party_dir, &placement)) return -1;
+                    if (!placement.visible) continue;
+                    native_graphic =
+                        csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            group->type, group->object_subtype);
+                    mirror = 0;
+                    actor_x = placement.x;
+                    actor_z = placement.z;
+                    source_view = group->view_square == CSB_V22_NO_SOURCE_VIEW_SQUARE
+                        ? depth_view[cells->cells[cell].depth] : group->view_square;
+                    if (!csb_v22_scene_floor_pile_shift_pc34(source_view, group->cell,
+                            runtime->party_dir, wide_pile_ordinals[cell][group->cell],
+                            &shift_x, &shift_y)) return -1;
+                    float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
+                    actor_x += (float)shift_x * depth_scale * 0.010f;
+                    actor_z += (float)shift_y * 0.025f;
+                } else {
+                    CSB_V22_WideFloorObjectPlacement placement;
+                    if (!csb_v22_wide_floor_object_placement(wide, item, cells,
+                            runtime->party_dir, wide_pile_ordinals[cell][group->cell],
+                            &placement)) return -1;
+                    if (!placement.visible) continue;
+                    native_graphic = placement.native_graphic;
+                    mirror = placement.mirror;
+                    actor_x = placement.x;
+                    actor_z = placement.z;
+                }
                 ++wide_pile_ordinals[cell][group->cell];
-                native_graphic = placement.native_graphic;
-                mirror = placement.mirror;
-                actor_x = placement.x;
-                actor_z = placement.z;
             } else {
                 native_graphic =
                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -4237,8 +4261,7 @@ int csb_v22_gl_viewport_draw_wide_contents(
                  !scene->things.items[i].active_group_resolved) ||
                 (scene->things.items[i].type != 4 &&
                  (scene->things.items[i].type < 5 ||
-                  scene->things.items[i].type > 10 ||
-                  scene->things.items[i].type == 8))) return 0;
+                  scene->things.items[i].type > 10))) return 0;
         count = scene->things.count ? prepare_scene_actors(state, profile, runtime,
             active_palette_rgb6, NULL, &scene->things, &scene->cells, draws) : 0;
         if (count < 0 ||

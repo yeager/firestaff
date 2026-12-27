@@ -32,7 +32,7 @@ int csb_v22_gl_viewport_draw(
     int *out_quads);
 
 /* Experimental read-only panoramic submission for plain wall/corridor
- * scenes with resolved groups and non-potion floor objects. Uses the same actor assets and
+ * scenes with resolved groups and floor objects. Uses the same actor assets and
  * shared scene depth as the source-framed path. Rejects unsupported scene
  * content, palette changes and shared-output mode without writing pixels.
  * This does not enable the gameplay presenter or HUD. */
