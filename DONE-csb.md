@@ -12092,3 +12092,7 @@ single wall with one outer teleporter or fluxcage. F31E/J native GL and
 F31E Mesa probes pass, including rejection of a second wall and random
 ornaments. The previous renderer rejected the fixture. Other geometries
 and mixed fields remain guarded.
+
+The same bounded path also accepts D1C and D2C walls together. The
+D1C mask remains active while D2C is disjoint. Both outer sides and both
+field types passed original-media F31E/J and Mesa GL probes.
