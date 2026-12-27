@@ -218,12 +218,16 @@ static inline void dm1_creature_transform(
     float normalY = v->ny * (1.8f / p->height);
     float normalZ = nz / horizontalScale;
     if (p->sourceItemMesh && p->sourceItemDisplayTilt) {
-        /* 55 degrees toward the viewer exposes the dial in inventory. */
+        /* G554 shows the footbeds at an inferred 18 degree pitch.
+         * The other display poses use the 55 degree inventory tilt. */
+        int sandals = p->sourceItemDisplayTilt == DM1_MODERN_SANDAL_FLOOR_TILT;
+        float c = sandals ? 0.9510565f : 0.5735764f;
+        float s = sandals ? 0.3090170f : 0.8191520f;
         float y = localY, ny = normalY;
-        localY = 0.5735764f*y - 0.8191520f*localZ;
-        localZ = 0.8191520f*y + 0.5735764f*localZ;
-        normalY = 0.5735764f*ny - 0.8191520f*normalZ;
-        normalZ = 0.8191520f*ny + 0.5735764f*normalZ;
+        localY = c*y - s*localZ;
+        localZ = s*y + c*localZ;
+        normalY = c*ny - s*normalZ;
+        normalZ = s*ny + c*normalZ;
     }
     horizontalScale = dm1_creature_lateral_scale(p, horizontalScale);
     position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;

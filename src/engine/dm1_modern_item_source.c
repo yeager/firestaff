@@ -426,12 +426,15 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         /* G0209 G580 faces right before the F0115 flip. The shared
          * upright pair faces left in the DM1 floor camera. */
         p->sourceItemMirror=(uint8_t)(!!item->sourceMirrored ^ (subtype==56u));
-        /* G554 shows the sandals from above. Expose the straps and soles
-         * using the same display tilt used for other flat floor objects. */
-        if(subtype==3u && item->graphicsId==554 &&
+        /* DUNVIEW.C F0115:4854. G554 shows the straps from above.
+         * Fit the 5.94-unit arch and move the centre up one sole
+         * thickness to compensate for the pitched toes. */
+        if(subtype==3u && item->graphicsId==554 && item->sourceZone==2500 &&
            item->assetWidth==44 && item->assetHeight==16){
-            p->height=p->width*(3.6f/44.0f);
-            p->sourceItemDisplayTilt=1;
+            p->height=p->width*(5.94f/44.0f);
+            p->y+=p->width*(1.15f/44.0f);
+            p->previousY=p->y;
+            p->sourceItemDisplayTilt=DM1_MODERN_SANDAL_FLOOR_TILT;
         }
         return;
     }

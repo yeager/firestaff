@@ -11,6 +11,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
 #include "dm1_modern_leather_pants_mesh.inc"
+#include "dm1_modern_floor_sandals_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
 #include "dm1_modern_hosen_mesh.inc"
 #include "dm1_modern_wall_ring_mesh.inc"
@@ -172,6 +173,23 @@ const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
     return build_item(leather_pants_vertices,COUNT(leather_pants_vertices),
         leather_pants_indices,COUNT(leather_pants_indices),finishes,COUNT(finishes),
         0.125f,-1.6061f,7.460641f,&mesh,surfaces,&asset);
+}
+
+/* DUNGEON.C G0237:153. PC34 G554 shows the pair splayed,
+ * with one heel set back and loose ties between them. */
+const DM1ModernItemImport *dm1_modern_floor_sandals_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.107f,0.025f,0.007f},0.82f,0.0f,{0}},
+        {{0.356f,0.074f,0.008f},0.76f,0.0f,{0}},
+        {{0.479f,0.15f,0.028f},0.68f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(floor_sandals_vertices)];
+    static DM1ModernItemImport asset;
+    return build_item(floor_sandals_vertices,COUNT(floor_sandals_vertices),
+        floor_sandals_indices,COUNT(floor_sandals_indices),finishes,COUNT(finishes),
+        -0.346614f,0.495464f,5.94f,&mesh,surfaces,&asset);
 }
 
 const DM1ModernItemImport *dm1_modern_elven_garment_import(void)

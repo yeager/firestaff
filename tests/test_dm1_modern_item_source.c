@@ -115,6 +115,31 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
+ /* G554 uses a dedicated floor pose. The upright icon retains the
+  * shared pair and the 55 degree inventory tilt. */
+ {
+  const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);
+  const DM1ModernItemImport *pair=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,3);
+  if(!icon||!pair||pair==icon)return 1;
+  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+   Dm1ModernPrimitive p={0};
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   r.graphicsId=554;r.sourceZone=2500;r.assetWidth=44;r.assetHeight=16;
+   r.sourceMirrored=mirror;p.width=44;p.height=16;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,3,d);
+   if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+      p.sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT||dm1_modern_item_pose(&p)!=pair||
+      p.previousY!=p.y||fabsf(p.height-5.94f)>0.001f)return 1;
+   p.sourceItemDisplayTilt=1;
+   if(dm1_modern_item_pose(&p)!=icon)return 1;
+   r.sourceZone=2900;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,3,d);
+   if(dm1_modern_item_pose(&p)==pair)return 1;
+   r.sourceZone=2500;r.assetWidth=43;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,3,d);
+   if(dm1_modern_item_pose(&p)==pair)return 1;
+  }
+ }
  /* F0115 G580 D3 uses 15 -> 13 at each of the six VGA light levels.
   * The gold material keeps index 11. Never change the shared asset. */
  {

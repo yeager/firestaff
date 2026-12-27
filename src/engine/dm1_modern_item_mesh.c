@@ -57,6 +57,7 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_elven_garment_import(void);
 const DM1ModernItemImport *dm1_modern_silk_shirt_import(void);
 const DM1ModernItemImport *dm1_modern_leather_pants_import(void);
+const DM1ModernItemImport *dm1_modern_floor_sandals_import(void);
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 int dm1_modern_leg_plate_icon(unsigned subtype)
@@ -82,6 +83,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
         return dm1_modern_floor_mail_import(subtype);
     if(type==THING_TYPE_ARMOUR&&subtype==10u)return dm1_modern_silk_shirt_import();
     if(type==THING_TYPE_ARMOUR&&subtype==17u)return dm1_modern_leather_pants_import();
+    if(type==THING_TYPE_ARMOUR&&subtype==3u)return dm1_modern_floor_sandals_import();
     if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(subtype)>=0)
         return dm1_modern_elven_garment_import();
     if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(subtype)>=0)
@@ -105,6 +107,10 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
+    /* Only the verified G554 floor pose uses the splayed pair. */
+    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
+       p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)
+        return dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);
     /* Foot Plate has no parallel inventory model to fall back to. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)return NULL;
     return dm1_modern_floor_item_import_checked(p->sourceItemType,p->sourceItemSubtype);

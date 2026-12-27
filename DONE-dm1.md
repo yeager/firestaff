@@ -12781,6 +12781,17 @@ PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
 and icon checks exclude other garments sharing the graphic. Focused CPU and
 OpenGL tests cover cloth relief and source binding.
 
+## Modern PC34 G554 sandal pose
+
+A DM1 floor model gives the sandals the splayed pose and brown
+footbeds visible in G554. The shared CSB model and inventory pose
+are unchanged. With the Hall floor ownership changes, all six
+[original-media views](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
+had identical CPU and GL material masks. Comparing each 896 × 544
+mask with the original opaque pixels at 4× scale, the mean
+intersection over union improved from 0.376 to 0.535. The clipped
+D1L view has the lowest overlap at 0.446.
+
 ## Modern PC34 Leather Pants floor model
 
 CPU and GL verified STAMM’s Leather Pants in both near cells at a

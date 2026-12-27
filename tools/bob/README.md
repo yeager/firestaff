@@ -58,6 +58,22 @@ All four pieces meet the steel and stay above its support plane. If
 either steel matrix changes, check the attachments and both centroids
 again. Only the DM1 floor import adds this leather to the shared plate.
 
+## PC34 G554 floor sandals
+
+DUNGEON.C G0237 line 153 assigns armour subtype 3 and icon 112 to
+the sandals. The 44 × 16 bitmap shows the toes pointing apart with
+ties between the heels. The DM1 floor model uses the three straps
+and heel loop of the shared CSB design. It adds rounded footbeds,
+raised toes, separate soles and loose ties. The arch heights, lacing
+and 18 degree display angle are inferred. Inventory keeps the shared
+pair at its original 55 degree angle.
+
+```sh
+python3 -B tools/bob/export_dm1_floor_sandals.py \
+    --work-dir .codex-scratch/floor-sandals \
+    --output src/engine/dm1_modern_floor_sandals_mesh.inc
+```
+
 ## PC34 G522 Leather Pants
 
 DUNGEON.C G0237 line 167 assigns icon 88 to subtype 17. The shared
