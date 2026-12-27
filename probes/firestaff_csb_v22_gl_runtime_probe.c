@@ -6853,6 +6853,25 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 5 && subtype == 2) {
+                    size_t lit_changed = 0;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 534) goto cleanup;
+                    memcpy(first, second, pixels);
+                    expanded[old_size + 3] |= 0x80u;
+                    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, second, pixels,
+                            WIDTH*4, &viewport_quads)) goto cleanup;
+                    for (i = 0; i < pixels; i += 4u)
+                        lit_changed += memcmp(first+i, second+i, 3u) != 0;
+                    expanded[old_size + 3] &= 0x7fu;
+                    if (lit_changed < 20u ||
+                        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, second, pixels,
+                            WIDTH*4, &viewport_quads) ||
+                        memcmp(first, second, pixels) != 0) goto cleanup;
+                    printf("CSB F31 torch lit flag: changed=%zu restored=yes\n", lit_changed);
+                }
                 if (type == 5 && subtype == 7) {
                     size_t firestaff_changed = 0;
                     for (i = 0; i < pixels; i += 4u)

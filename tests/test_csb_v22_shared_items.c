@@ -16,6 +16,7 @@
 #include "csb_v22_boulder.h"
 #include "csb_v22_compass.h"
 #include "csb_v22_firestaff.h"
+#include "csb_v22_torch.h"
 #include "csb_v22_leather_sandals.h"
 #include "csb_v22_upright_boots.h"
 #include "csb_v22_boots.h"
@@ -645,6 +646,16 @@ int main(void)
     assert(jeweled_crown_bands == 7u);
     assert(!csb_v22_jeweled_crown_textures(palette, color, detail, 1));
     assert(csb_v22_jeweled_crown_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_torch_build(front, 1, &n));
+    assert(csb_v22_torch_build(front, capacity, &n) && n > 0);
+    int unlit_count = n;
+    for (int i = 0; i < n; ++i) assert(front[i*8+3] < 0.5f);
+    assert(csb_v22_torch_lit_build(front, capacity, &n) && n > unlit_count);
+    unsigned torch_bands = 0;
+    for (int i = 0; i < n; ++i) torch_bands |= 1u << (unsigned)(front[i*8+3]*4);
+    assert(torch_bands == 7u);
+    assert(!csb_v22_torch_textures(palette, color, detail, 1));
+    assert(csb_v22_torch_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_firestaff_build(front, 1, &n));
     assert(csb_v22_firestaff_build(front, capacity, &n) && n == 3000);
     unsigned firestaff_bands = 0;

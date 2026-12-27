@@ -33,6 +33,7 @@
 #include "csb_v22_boulder.h"
 #include "csb_v22_compass.h"
 #include "csb_v22_firestaff.h"
+#include "csb_v22_torch.h"
 #include "csb_v22_leather_sandals.h"
 #include "csb_v22_upright_boots.h"
 #include "csb_v22_plate_cuirass.h"
@@ -163,6 +164,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t leather_sandals_texture_id;
     uint8_t leather_sandals_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t leather_sandals_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *torch_template[2];
+    int torch_vertex_count[2], torch_texture_valid;
+    uint64_t torch_texture_id;
+    uint8_t torch_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t torch_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *firestaff_template;
     int firestaff_vertex_count, firestaff_texture_valid;
     uint64_t firestaff_texture_id;
@@ -326,6 +332,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->white_boots_template);
     free(state->upright_boots_template);
     free(state->leather_sandals_template);
+    free(state->torch_template[0]);
+    free(state->torch_template[1]);
     free(state->firestaff_template);
     free(state->compass_template);
     free(state->boulder_template);
@@ -639,6 +647,60 @@ static int prepare_leather_sandals(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 4u;
+    return 1;
+}
+
+/* F31 WEAPON.Lit is bit 15 of the little-endian word at record +2.
+ * ReDMCSB DEFS.H:1382-1389 reserves it for torches. */
+static int torch_source_lit(const CSB_V1_RuntimeProfile *runtime, uint16_t handle)
+{
+    int type = -1, size = 0;
+    const uint8_t *record;
+    if (!runtime || !runtime->dungeon_handle) return 0;
+    record = csb_v1_dungeon_get_thing_record(
+        runtime->dungeon_handle, handle, &type, NULL, &size);
+    return record && type == 5 && size >= 4 && (record[3] & 0x80u);
+}
+
+static int prepare_torch(CSB_V22_GLViewportState *state, int lit, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    lit = !!lit;
+    if (!state->torch_template[lit]) {
+        state->torch_template[lit] = malloc(capacity * sizeof(float));
+        if (!state->torch_template[lit] ||
+            !(lit ? csb_v22_torch_lit_build(state->torch_template[lit], capacity,
+                                            &state->torch_vertex_count[lit])
+                  : csb_v22_torch_build(state->torch_template[lit], capacity,
+                                        &state->torch_vertex_count[lit]))) {
+            free(state->torch_template[lit]);
+            state->torch_template[lit] = NULL;
+            return 0;
+        }
+    }
+    if (!state->torch_texture_valid) {
+        if (!csb_v22_torch_textures(palette, state->torch_color,
+                state->torch_detail, sizeof(state->torch_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->torch_texture_id = state->next_texture_id;
+        state->torch_texture_valid = 1;
+    }
+    place_small_object(packet, state->torch_template[lit],
+        state->torch_vertex_count[lit], flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x544f5243) + (unsigned)lit * 2u + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->torch_color;
+    draw->detail_rgba = state->torch_detail;
+    draw->rgba_size = sizeof(state->torch_color);
+    draw->detail_size = sizeof(state->torch_detail);
+    draw->texture_id = state->torch_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 0;
+    draw->emissive_bands = lit ? 4u : 0u;
+    draw->emissive_strength = lit ? 2.5f : 0.0f;
     return 1;
 }
 
@@ -1820,6 +1882,7 @@ static int prepare_scene_actors(
         state->wooden_shield_texture_valid = 0;
         memset(state->upright_boots_texture_valid, 0, sizeof(state->upright_boots_texture_valid));
         state->leather_sandals_texture_valid = 0;
+        state->torch_texture_valid = 0;
         state->firestaff_texture_valid = 0;
         state->compass_texture_valid = 0;
         state->boulder_texture_valid = 0;
@@ -2021,6 +2084,16 @@ static int prepare_scene_actors(
                 if (!prepare_wooden_shield(state, native_graphic == 553, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 5 && group->object_subtype == 2 &&
+                native_graphic == 534) {
+                if (!prepare_torch(state, torch_source_lit(runtime, group->handle),
+                        0, actor_x, actor_z, active_palette_rgb6,
+                        &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -2624,6 +2697,16 @@ static int prepare_scene_actors(
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))
                         return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 5 && object.subtype_index == 2 &&
+                    native_graphic == 534) {
+                    if (!prepare_torch(state, torch_source_lit(runtime, group->projectile_slot),
+                            1, actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

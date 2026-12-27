@@ -11465,3 +11465,18 @@ p50 measured 53.555 ms at scale 1.0, 28.392 ms at 0.67 and 21.028 ms at 0.5.
 At 3840x1080 the corresponding medians were 23.548, 17.443 and 11.507 ms.
 These samples include synchronous readback. Sustained gameplay and image
 quality on physical 4K and 32:9 displays remain open.
+
+## CSB Modern torch state
+
+F31 G534 is the 61 by 7 pixel C05 subtype 2 torch aspect. ReDMCSB
+DEFS.H assigns WEAPON.Lit to bit 15 of the F31 record word. Modern
+reads that bit for both floor and projectile objects. The unlit mesh
+contains a shaft and wrapping. The lit mesh adds an emissive flame.
+
+The geometry and repeatable Bob export passed. Original English and
+Japanese hardware and Mesa sweeps passed all 180 floor objects. Setting
+the source bit changed 491 and 495 controlled viewport pixels respectively,
+and clearing it restored the frame exactly. Both injected construction
+failures were rejected cleanly under AddressSanitizer. Flame shape and
+intensity are interpretations. Natural flight and close-up lighting remain
+open for visual review.
