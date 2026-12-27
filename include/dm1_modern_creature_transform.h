@@ -497,6 +497,16 @@ static inline int dm1_creature_uv_continuous(int type,float u0,float v0,float u1
     return du<limit && dv<limit;
 }
 
+/* G597–598 show dark rings around the pale tail. Follow the curl in
+ * the rest frame, starting at its root below the rump. The arc length
+ * is approximated by the angle around the center of the fitted loop. */
+static inline float dm1_rat_tail_turn(const DM1ModernCreatureVertex *v)
+{
+    if (v->z>=-1.09f || (v->y>0.4f && v->z>=-1.42f)) return 0.0f;
+    float angle=atan2f(v->y-0.47f,v->x-0.39f);
+    return fmaxf(0.0f, (angle+2.72f)*2.65f);
+}
+
 /* G613-G616 show narrow overlapping linen at the face and broader
  * diagonal turns around the torso. Parameterize on the imported rest
  * mesh so the wrap follows Bob's arm motion across UV islands. */

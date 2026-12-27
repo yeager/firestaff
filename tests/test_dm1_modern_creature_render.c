@@ -379,6 +379,26 @@ static int giggler_arms(const float *pixels, const uint16_t *ids)
     return 0;
 }
 
+/* G598. The outer arc of the tail lies clear of the hind leg.
+ * Look for full-width dark bands between brighter sections. */
+static int rat_tail_rings(const float *pixels, const uint16_t *ids)
+{
+    float crest[60]={0};
+    for (int y=0;y<60;y++) for (int x=W/2-90;x<W/2-62;x++) {
+        int i=(H/2+12+y)*W+x;
+        if (ids[i]==6) crest[y]=fmaxf(crest[y],pixels[3*i+1]);
+    }
+    int rings=0,previous=0;
+    for (int y=5;y<55;y++) {
+        int dark=crest[y]>0 && crest[y]<0.58f*fminf(crest[y-5],crest[y+5]);
+        if (dark && !previous) rings++;
+        previous=dark;
+    }
+    if (rings>=3) return 1;
+    fprintf(stderr,"G598 visible tail rings %d\n",rings);
+    return 0;
+}
+
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 {
     unsigned count = 0;
@@ -584,6 +604,12 @@ int main(void)
             if (!giggler_arms(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!giggler_arms(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 4 && view == 2) {
+            if (!rat_tail_rings(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!rat_tail_rings(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 5 && view == 1) {

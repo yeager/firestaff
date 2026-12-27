@@ -499,3 +499,8 @@ same turn into the Tripo skull and blend it through the neck. Bob verified
 24 closed components and 5,454 triangles in the 2,776-vertex native mesh
 at rest, on attack and at both gait extremes. The coat remains a modeled
 surface with baked detail. The legs retain the ground-anchored body sway.
+
+G597 and G598 show dark bands around the pale tail. Both renderers
+estimate their spacing from the curl of the tail in the rest pose.
+The bands cross fur atlas seams and fade at a distance. Their exact
+number and spacing follow the modeled curve.

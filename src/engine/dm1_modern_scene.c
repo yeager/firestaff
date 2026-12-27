@@ -1473,6 +1473,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   mat=dm1_creature_vertex_material(p,materials,v,finish,i);
   if(asset && p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==10)
    out->turn=dm1_mummy_linen_turn(&asset->rest->vertices[i]);
+  if(asset && p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==4 && !v->material)
+   out->turn=dm1_rat_tail_turn(&asset->rest->vertices[i]);
   dm1_creature_transform(p,v,scale,out->world,out->normal);
   if(articulated){
    float ignored[3];
@@ -1583,6 +1585,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
             (p->sourceItemType==THING_TYPE_ARMOUR&&
              (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u)):robe;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
+  int tail=p->kind==DM1_MODERN_CREATURE && p->sourceCreatureType==4 &&
+           (a->turn>0.0f || b->turn>0.0f || c->turn>0.0f);
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
@@ -1649,6 +1653,12 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
          (0.08f-0.99f*occlusion+0.23f*lip);
     }
     for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*factor);
+   }
+   if(tail){
+    float turn=wa*a->turn+wb*b->turn+wc*c->turn;
+    float ring=fmaxf(0.0f,1.0f-fabsf(turn-floorf(turn)-0.50f)*4.0f);
+    float gain=1.0f-0.88f*ring*limit((3.5f-distance)/1.5f,0.0f,1.0f);
+    for(int k=0;k<3;k++)mat.baseColor[k]*=gain;
    }
    if(s->creatureMeshDetailStrength>0.0f){
     const Dm1ModernMaterial *detail=&s->materials[4];

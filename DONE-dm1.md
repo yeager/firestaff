@@ -30,6 +30,15 @@ in four controlled directions on CPU and OpenGL. The render fixture
 checks both blue and cyan in the front, profile, rear and strike poses.
 The previous front view failed that check with zero deep blue samples.
 
+## Modern Pain Rat tail bands
+
+The CPU and OpenGL map 8 replays preserved the PC34 ownership masks
+across seven views of groups 0x1047, 0x1046 and 0x104d, with source
+lighting and with fixed lighting. The G598 render check looks for
+three separate bands on the visible outer curl. The previous renderer
+showed none. Bob reproduced the 306 articulated additions to the
+imported body.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
