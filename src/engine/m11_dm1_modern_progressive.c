@@ -1213,16 +1213,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         M11_Dm1VexirkMember member;
         int vexirkPair=draw.creatureType==14?
             m11_dm1_pc34_vexirk_draw(view,&draw,(int)ordinal,&member):0;
-        if(vexirkPair<0 || (vexirkPair && (count!=2 || !visible)))goto fail;
+        if(vexirkPair<0)goto fail;
         if(vexirkPair){
+            if(count!=(unsigned)member.visible ||
+               !m11_dm1_pc34_vexirk_visible(&draw,arena+used,writers,ordinal,count))goto fail;
             vexirkMembers++;
-            /* The first robe can disappear behind the second one. Every
-             * opaque sample must belong to this draw or the later member. */
-            for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++){
-                if(!arena[used+(y*width+x)*4u+3u])continue;
-                unsigned i=(draw.destinationY-VIEW_Y+y)*SOURCE_W+draw.destinationX+x;
-                if(writers[i]<=ordinal || writers[i]>count)goto fail;
-            }
         }
         if(single && singleFacing<0)goto fail;
         if(pairFirst){
@@ -1315,6 +1310,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
+        if(vexirkPair)m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
         if((single || vexirkPair) && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
@@ -1441,7 +1437,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;
     }
-    if(vexirkMembers && vexirkMembers!=2)goto fail;
+    if(vexirkMembers && vexirkMembers!=count)goto fail;
     return (int)meshes;
 fail:
     scene->primitiveCount=0;

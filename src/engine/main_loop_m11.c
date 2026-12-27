@@ -3834,8 +3834,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     M11_Dm1VexirkMember member;
                     int vexirkPair = draw->creatureType == 14 ?
                         m11_dm1_pc34_vexirk_draw(view, draw, match, &member) : 0;
-                    if (vexirkPair < 0 || (vexirkPair && sourceCreatureCount != 2)) return 0;
-                    if (vexirkPair) sourceDepth += member.cell < 2 ? 0.25f : -0.25f;
+                    if (vexirkPair < 0) return 0;
+                    if (vexirkPair) {
+                        if (sourceCreatureCount != (unsigned)member.visible) return 0;
+                        if (member.side) {
+                            static uint8_t writers[224 * 136];
+                            if (!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
+                                    view, writers, sizeof(writers)) ||
+                                !m11_dm1_pc34_vexirk_visible(draw, sourceCreatureArena +
+                                    sourceCreatureOffsets[match], writers, match, sourceCreatureCount)) return 0;
+                        }
+                        sourceDepth += member.cell < 2 ? 0.25f : -0.25f;
+                    }
                     Dm1ModernCamera sourceCamera = {0};
                     Dm1ModernTexture sourceTexture = {
                         sourceCreatureArena + sourceCreatureOffsets[match],
@@ -3916,6 +3926,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 break;
                             }
                         }
+                        if (vexirkPair) m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
                         if ((single || vexirkPair) && draw->creatureType == 14) {
                             if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);

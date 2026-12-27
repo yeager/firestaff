@@ -7,10 +7,10 @@ surface and volume shadows.
 
 ## PC34 Vexirk groups
 
-Verify clipped lateral C696 rectangles for the map 8 pair 0x1049,
-including D1R from (4,8,N) before the group moves. The centred tests
-cover zero positional offsets. Check offset poses, mixed actors and
-D3 presentation before extending those guards.
+Investigate 3D admission for the clipped left profile from (3,8,E)
+on map 8. The 261 visible G849 samples use the indexed fallback.
+Verify lateral D3 views, positional offsets and other creatures sharing
+the frame before extending the 0x1049 guards.
 
 ## Normal-resource campaign continuation
 

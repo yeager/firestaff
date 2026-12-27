@@ -101,7 +101,7 @@ static int observedArmourSubtype,observedArmourMirror;
 static int observedOituMirror,observedRoomAir;
 static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
 static int observedPair,pairOccluded,pairFacing[2],pairCast[2],pairFlip[2];
-static float pairDepth[2];
+static float pairDepth[2],pairX[2];
 static const uint8_t *vexirkWriters;
 static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
@@ -261,6 +261,7 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
                 pairOccluded=1;
             else for(int i=0;i<224*136;i++)
                 if(vexirkWriters[i] && !mask->rgba8[4*i+3])pairOccluded++;
+            pairX[j]=p->x-camera->x;
             pairFacing[j]=p->sourceCreatureFacing;
             pairCast[j]=p->creatureAttack>=0.5f;
             pairFlip[j]=p->sourceOituProfileMirror;
@@ -272,6 +273,7 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     }
     if(vexirkWriters && scene->primitiveCount==1 && scene->primitives[0].sourceCreatureMesh &&
        scene->primitives[0].sourceCreatureType==14){
+        pairX[0]=scene->primitives[0].x-camera->x;
         observedVexirkMirror=scene->primitives[0].sourceOituProfileMirror;
         observedVexirkCast=scene->primitives[0].creatureAttack>=0.5f;
         observedVexirkFacing=scene->primitives[0].sourceCreatureFacing;
@@ -2558,13 +2560,15 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
     static const struct {
         int x,y,dir,tick,packed,aspect[2],graphic[2],mirror[2],left[2],top[2],visible[2],overlap;
     } cases[]={
-        {5,6,2,3, 0,{0xc0,0x80},{630,630},{1,0},{44,116},{96,96},{1471,1471},0},
-        {5,6,2,7, 0,{0,0x80},{627,630},{0,0},{44,116},{103,96},{1088,1471},0},
-        {4,7,1,1, 0,{0,0},{628,628},{1,1},{67,60},{90,103},{503,907},404},
-        {4,7,1,2, 3,{0,0},{627,628},{0,1},{51,60},{90,103},{606,907},482},
-        {4,7,1,5,15,{0,0x80},{627,630},{0,0},{51,44},{90,96},{360,1471},728},
-        {4,8,0,2, 3,{0,0},{629,628},{0,1},{51,125},{90,90},{1090,907},0},
-        {5,5,2,1, 0,{0,0},{847,847},{0,0},{70,111},{91,91},{463,463},0}
+        {5,6,2,3, 0,{0xc0,0x80},{630,630},{1,0},{44,116},{97,97},{1471,1471},0},
+        {5,6,2,7, 0,{0,0x80},{627,630},{0,0},{44,116},{104,97},{1088,1471},0},
+        {4,7,1,1, 0,{0,0},{628,628},{1,1},{67,60},{91,104},{503,907},404},
+        {4,7,1,2, 3,{0,0},{627,628},{0,1},{51,60},{91,104},{606,907},482},
+        {4,7,1,5,15,{0,0x80},{627,630},{0,0},{51,44},{91,97},{360,1471},728},
+        {4,8,0,2, 3,{0,0},{629,628},{0,1},{51,125},{91,91},{1090,907},0},
+        {5,5,2,1, 0,{0,0},{847,847},{0,0},{70,111},{92,92},{463,463},0},
+        {4,9,0,2, 3,{0,0},{851,849},{0,1},{71,120},{85,85},{463,393},0},
+        {4,10,0,2,3,{0,0},{850,848},{0,1},{83,118},{80,80},{203,169},0}
     };
     static uint8_t original[320*200],pixels[64*56*4],writer[224*136],expected[224*136];
     uint8_t palette[256][3];
@@ -2630,6 +2634,8 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
             if(presentSuccess!=before+1 || observedPair!=2 || pairOccluded || missingVexirkBackground)return 0;
             for(int j=0;j<2;j++){
                 float depth=distant?1.75f:(!dir || (dir==1 && !j))?1.25f:0.75f;
+                if(cases[k].graphic[0]==851)depth=2.25f;
+                if(cases[k].graphic[0]==850)depth=3.25f;
                 int cast=cases[k].graphic[j]==630;
                 if(pairFacing[j]!=((cases[k].packed>>(2*j))&3) || pairCast[j]!=cast ||
                    pairFlip[j]!=(cast && cases[k].mirror[j]) ||
@@ -2656,6 +2662,93 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
         }
         printf("PC34 Vexirk pair dir=%d tick=%d G%d/G%d overlap=%d\n",
                dir,cases[k].tick,cases[k].graphic[0],cases[k].graphic[1],overlap);
+    }
+    return 1;
+}
+
+/* D1R/D1L are behind walls at entry. After F0176 moves the group a
+ * native strafe from the open corridor exposes D1R and D2R. D2L from
+ * the west retains a clipped indexed profile in the unsupported scene. */
+static int vexirk_lateral_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static const struct {
+        int x,y,dir,strafe,hidden,count,meshes;
+        struct { int member,graphic,mirror,x,y,width,asset,opaque; } draw[2];
+    } cases[]={
+        {4,8,0,0,1,1,0,{{1,629,0,175,94,49,64,1090}}},
+        {6,6,3,0,1,2,0,{{1,628,0,2,93,32,32,907},{0,628,0,0,104,17,32,574}}},
+        {4,8,0,1,0,1,1,{{1,629,0,175,94,49,64,1090}}},
+        {4,9,0,1,0,2,2,{{0,849,1,213,85,11,21,259},{1,851,0,156,85,42,42,463}}},
+        {3,8,1,0,0,1,0,{{0,849,1,0,85,14,21,261}}}
+    };
+    static uint8_t original[320*200],pixels[64*56*4],writer[224*136],wall[224*136],owner[224*136];
+    uint8_t palette[256][3];
+    for(unsigned k=0;k<sizeof(cases)/sizeof(cases[0]);k++){
+        if(!creature_approach(s,archive,frame,8,cases[k].x,cases[k].y,cases[k].dir))return 0;
+        if(cases[k].strafe &&
+           (M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
+            M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_LEFT)==M11_GAME_INPUT_IGNORED ||
+            s->world.party.mapX!=3 || s->world.party.mapY!=cases[k].y))return 0;
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,original,320,200);
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(s,frame,320,200);
+        for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+        if(M11_GameView_GetDm1CreatureDrawCount()!=(unsigned)cases[k].count ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writer,sizeof(writer)) ||
+           !M11_GameView_CopyDm1ModernWallCreatureOrder(s,wall,sizeof(wall)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        int surviving=0;
+        for(int j=0;j<cases[k].count;j++){
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w,h;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
+               r.groupThing!=0x1049 || r.creatureOrdinal!=cases[k].draw[j].member ||
+               r.graphicsId!=cases[k].draw[j].graphic || r.mirrored!=cases[k].draw[j].mirror ||
+               r.destinationX!=cases[k].draw[j].x || r.destinationY!=cases[k].draw[j].y ||
+               r.assetWidth!=cases[k].draw[j].asset || w!=(unsigned)cases[k].draw[j].width ||
+               h!=(r.graphicsId<800?49u:32u))return 0;
+            int opaque=0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                const uint8_t *p=pixels+4*(y*w+x);
+                if(!p[3])continue;
+                unsigned sx=r.destinationX+x,sy=r.destinationY+y,i=(sy-33)*224+sx;
+                opaque++;
+                if(cases[k].hidden){
+                    if(writer[i] || wall[i]<=j || owner[i]!=1)return 0;
+                }else{
+                    if(writer[i]!=j+1 || memcmp(p,palette[frame[sy*320+sx]],3))return 0;
+                    surviving++;
+                }
+            }
+            if(opaque!=cases[k].draw[j].opaque)return 0;
+        }
+        for(unsigned i=0;i<sizeof(writer);i++)surviving-=writer[i]!=0;
+        if(surviving)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+        vexirkWriters=writer;
+#endif
+        uint64_t cm=0,im=0;
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im) ||
+           cm!=((UINT64_C(1)<<cases[k].meshes)-1) || im)return 0;
+        memcpy(M11_Render_GetFramebuffer(),frame,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        vexirkWriters=NULL;
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            if(presentSuccess!=before+2 || observedPair+(observedVexirkFacing!=-1)!=cases[k].meshes)return 0;
+            if(cases[k].meshes && missingVexirkBackground)return 0;
+            /* The clipped crop must not move either original mesh centre. */
+            if(cases[k].meshes==1 && (observedVexirkFacing!=0 ||
+               pairX[0]<0.649f || pairX[0]>0.651f))return 0;
+            if(cases[k].meshes==2 && (pairOccluded || pairFacing[0]!=3 || pairFacing[1]!=0 ||
+               pairX[0]<1.372f || pairX[0]>1.374f || pairX[1]<0.800f || pairX[1]>0.802f))return 0;
+        }
+#endif
+        printf("PC34 Vexirk lateral (%d,%d) dir=%d draws=%d meshes=%d\n",
+               s->world.party.mapX,s->world.party.mapY,cases[k].dir,cases[k].count,cases[k].meshes);
     }
     return 1;
 }
@@ -4494,7 +4587,8 @@ int main(void)
         printf("PC34 G%d Trolin profile verified at D%d mirror=%d\n",draw.graphicsId,1+depth,mirror);
     }
     /* G627-G630 have different frame widths. Verify the painted extents
-     * and check both G629 robes against the live pair in the east lane. */
+     * with an off-map G629 asset control. No map-entry tick has made
+     * the pair active here. vexirk_lateral_check covers live D1R. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=8;
     view.world.party.mapX=4;view.world.party.mapY=8;view.world.party.direction=0;
     M11_GameView_Draw(&view,indexed,320,200);
@@ -5656,6 +5750,7 @@ int main(void)
     if(!footwear_check(&view,archive,indexed,rgba))goto done;
     if(!vexirk_cast_check(&view,archive,indexed,rgba))goto done;
     if(!vexirk_pair_check(&view,archive,indexed,rgba))goto done;
+    if(!vexirk_lateral_check(&view,archive,indexed,rgba))goto done;
     if(!oitu_pickup_check(&view,archive,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",

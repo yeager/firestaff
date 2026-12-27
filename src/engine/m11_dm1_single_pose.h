@@ -2,6 +2,7 @@
 #define M11_DM1_SINGLE_POSE_H
 
 #include "m11_game_view.h"
+#include "dm1_modern_scene.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
@@ -68,24 +69,30 @@ static inline int m11_dm1_pc34_single_mirror(
  * The packed direction byte survives turns that narrow groupDirection
  * to its low two bits. No change to the AI or group data is required. */
 typedef struct M11_Dm1VexirkMember {
-    int member,cell,facing,mirror,attacking,x,y;
+    int member,visible,side,cell,facing,mirror,attacking,x,y;
 } M11_Dm1VexirkMember;
 
-/* Zero leaves other groups, off-map fixtures and clipped side lanes on
- * their previous path. Negative rejects an inconsistent live owner. */
+/* Zero leaves unrelated poses on their previous path. Negative rejects
+ * an inconsistent live owner. A valid but omitted slot has member -1. */
 static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
     unsigned short thing,int map,int x,int y,int depth,int order,
     M11_Dm1VexirkMember *out)
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
-    static const int rank[4]={0,1,3,2};
+    /* DUNVIEW.C:7523,7691. D1L visits only back-right and front-right.
+     * D1R visits back-left and front-left. D2R reverses the order on
+     * each row (DUNVIEW.C:7018,7211). */
+    static const unsigned cellsByLane[2][3]={{0x0032,0x3421,0x0041},{0x3421,0x3421,0x4312}};
+    static const short d2x[2][4]={{4,46,35,-20},{177,224,243,189}};
     const struct DungeonThings_Compat *things=s->world.things;
     int direction=s->world.party.direction&3;
     int index=THING_GET_INDEX(thing),owner=-1;
+    int side=(x-s->world.party.mapX)*dx[(direction+1)&3]+
+             (y-s->world.party.mapY)*dy[(direction+1)&3];
     if(thing!=0x1049 || map!=8 || s->world.partyMapIndex!=map ||
        s->world.party.mapIndex!=map || depth<0 || depth>2 ||
-       x!=s->world.party.mapX+(depth+1)*dx[direction] ||
-       y!=s->world.party.mapY+(depth+1)*dy[direction] ||
+       side < -1 || side > 1 || (side && depth>1) ||
+       (x-s->world.party.mapX)*dx[direction]+(y-s->world.party.mapY)*dy[direction]!=depth+1 ||
        !things || !things->groups || index>=things->groupCount ||
        things->groups[index].creatureType!=14 || things->groups[index].count!=1)
         return 0;
@@ -107,15 +114,44 @@ static inline int m11_dm1_pc34_vexirk_member(const M11_GameViewState *s,
        (active->groupDirection!=packed && active->groupDirection!=(packed&3)))return -1;
     int cells[2]={(active->groupCells-direction)&3,((active->groupCells>>2)-direction)&3};
     if(cells[0]==cells[1] || ((active->aspect[0]|active->aspect[1])&0x3f))return -1;
-    int member=order^(rank[cells[1]]<rank[cells[0]]);
-    int aspect=active->aspect[member];
+    int member=-1;
+    out->visible=0;
+    out->side=side;
+    for(unsigned scan=cellsByLane[depth==1][side+1];scan;scan>>=4){
+        int cell=(int)(scan&15u)-1;
+        if(cells[0]!=cell && cells[1]!=cell)continue;
+        int candidate=cells[1]==cell;
+        if(side && depth==1){
+            /* G849 is 21 pixels wide. All other C14 D2 poses use 42.
+             * F0635 discards a rectangle completely outside the page. */
+            int facing=(packed>>(candidate*2))&3;
+            int width=((facing^direction)&1)?21:42;
+            int left=d2x[side>0][cell]-(width+1)/2;
+            if(left+width<=0 || left>=224)continue;
+        }
+        if(out->visible++==order)member=candidate;
+    }
     out->member=member;
+    if(member<0)return 1;
+    int aspect=active->aspect[member];
     out->cell=cells[member];
     out->facing=(packed>>(member*2))&3;
     out->attacking=!!(aspect&DM1_CREATURE_ASPECT_IS_ATTACKING);
     out->mirror=m11_dm1_pc34_pose_mirror(14,out->facing,aspect,direction,depth);
     /* G0219:1641 selects set 0. PC34 C696 zones 3200, 3225 and
      * 3240 start the D3C, D2C and D1C rows. Both offsets are zero. */
+    if(side && depth==1){
+        /* PC34 C696 zones 3230-3233 and 3235-3238. */
+        out->x=d2x[side>0][out->cell];
+        out->y=out->cell>=2?90:83;
+        return 1;
+    }
+    if(side){
+        /* PC34 C696 zones 3246/3247 (D1L), 3250/3253 (D1R). */
+        out->x=side<0?(out->cell==1?18:1):(out->cell==0?207:223);
+        out->y=out->cell>=2?119:(side<0?108:109);
+        return 1;
+    }
     return dm1_viewport_3d_c3200_creature_zone_point(0,depth,4,out->cell,&out->x,&out->y)?1:-1;
 }
 
@@ -125,12 +161,50 @@ static inline int m11_dm1_pc34_vexirk_draw(const M11_GameViewState *s,
     int status=m11_dm1_pc34_vexirk_member(s,draw->groupThing,draw->sourceMapIndex,
         draw->sourceMapX,draw->sourceMapY,draw->depthIndex,order,out);
     if(status<=0)return status;
+    if(out->member<0 || draw->assetWidth<1 || draw->assetWidth>64 ||
+       draw->assetHeight!=draw->destinationH)return -1;
+    int left=out->x-(draw->assetWidth+1)/2,right=left+draw->assetWidth;
+    if(left<0)left=0;
+    if(right>224)right=224;
     if(draw->creatureOrdinal!=out->member || draw->creatureType!=14 ||
-       draw->mirrored!=out->mirror || draw->destinationX+draw->destinationW/2!=out->x ||
-       draw->destinationY+draw->destinationH!=33+out->y ||
+       draw->mirrored!=out->mirror || draw->destinationX!=left ||
+       draw->destinationW!=right-left || draw->destinationY+draw->destinationH!=34+out->y ||
        dm1_creature_sprite_for_view(14,draw->depthIndex,out->facing,s->world.party.direction,
             out->attacking,NULL)!=(unsigned)draw->graphicsId)return -1;
     return 1;
+}
+
+/* A foreground wall can cover a whole lateral robe. Require at least
+ * one final sample and permit only a later member to cover the rest. */
+static inline int m11_dm1_pc34_vexirk_visible(
+    const M11_Dm1CreatureHostPresentationReceipt *draw,const uint8_t *rgba,
+    const uint8_t *writers,unsigned ordinal,unsigned count)
+{
+    int visible=0;
+    for(int y=0;y<draw->destinationH;y++)for(int x=0;x<draw->destinationW;x++){
+        if(!rgba[(y*draw->destinationW+x)*4+3])continue;
+        unsigned writer=writers[(draw->destinationY-33+y)*224+draw->destinationX+x];
+        if(writer<=ordinal || writer>count)return 0;
+        visible|=writer==ordinal+1;
+    }
+    return visible;
+}
+
+/* F0635 clips the original bitmap but leaves its centre fixed. Undo
+ * the clipped rectangle's lateral bias when projecting the 3D robe. */
+static inline void m11_dm1_pc34_vexirk_unclip(Dm1ModernPrimitive *p,
+    const M11_Dm1CreatureHostPresentationReceipt *draw,int direction)
+{
+    static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+    int clipped=draw->assetWidth-draw->destinationW;
+    if(!clipped)return;
+    float extra=p->width*clipped/draw->destinationW;
+    float shift=draw->destinationX?0.5f*extra:-0.5f*extra;
+    p->width+=extra;
+    p->x+=shift*rightX[direction&3];
+    p->z+=shift*rightZ[direction&3];
+    p->previousX=p->x;
+    p->previousZ=p->z;
 }
 
 /* For a checked single creature the source-selected facing is already

@@ -160,10 +160,42 @@ page from the projected opaque samples and check each visible colour.
 | (4,7,E) | 5 | G627, G630 | 728 |
 | (4,8,N) | 2 | G629, G628 mirrored (member 1 first) | 0 |
 | (5,5,S) | 1 | G847, G847 | 0 |
+| (4,9,N) | 2 | G851, G849 mirrored | 0 |
+| (4,10,N) | 2 | G850, G848 mirrored | 0 |
 
 The D1 views use the full host presenter. D2 south uses progressive
 composition and rejects changed direction, aspect, invalid cells or
 a missing active slot after the source draw. The GL callback verifies
 both poses, quarter-cell depths, restored backgrounds and masks.
-This scope excludes clipped lateral squares, nonzero positional aspect
-offsets and groups sharing the view with other creatures.
+The D3C rear and profile own 203 and 169 samples at depth 3.25.
+
+### Clipping and foreground walls for 0x1049
+
+The English PC34 C696 records in `data/zones_h_reconstruction.json`
+use type 7 with parent 4 (the 224×136 viewport). ReDMCSB COORD.C
+F0635 lines 2355–2357 centres with half the bitmap width rounded up
+and includes the bottom row. Lines 2390–2409 intersect the rectangle
+with the viewport. DUNVIEW.C F0791 lines 3424–3433 take the opposite
+end of the bitmap before mirroring. The draw receipt keeps the original
+asset width as well as the actual crop. The mesh remains centred on the
+original projection.
+
+F0115 receives 0x0032 at D1L and 0x0041 at D1R (DUNVIEW.C lines
+7523 and 7691). Only the two inner cells can draw. D2L and D2R use
+0x3421 and 0x4312 (lines 7018 and 7211). At D1R on the first tick
+only member 1 draws. A later wall then covers its entire robe. Modern
+checks the final writer for every opaque sample before using the mesh.
+The off-map two-robe asset control has no active group and exercises a
+different code path.
+
+| Camera | Native setup after controlled entry | PC34 result | Modern result |
+| --- | --- | --- | --- |
+| (4,8,N) | First tick | Wall covers all 1,090 G629 samples | No mesh |
+| (6,6,W) | First tick | Wall covers 907 and 574 G628 samples | No meshes |
+| (3,8,N) | Two ticks at (4,8,N), strafe left | G629 at x=175, 49 of 64 columns, 1,090 samples | One mesh |
+| (3,9,N) | Two ticks at (4,9,N), strafe left | Mirrored G849 at x=213, 11 of 21 columns, 259 samples, plus 463 G851 samples | Two meshes |
+| (3,8,E) | First tick | Mirrored G849 at x=0, 14 of 21 columns, 261 samples | Indexed fallback |
+
+The controls exercise both progressive composition and the game host on
+CPU and GL. They leave lateral D3, nonzero positional aspect offsets and
+additional groups in the same frame unverified.

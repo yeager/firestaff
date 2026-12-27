@@ -2,7 +2,9 @@
 
 - The Vexirk pair on DM1 map 8 now turns and casts independently in
   centred views. Modern shows one robe passing in front of the other
-  when the pair lines up with the party.
+  when the pair lines up with the party. Foreground walls hide the
+  pair at the corridor edges, and stepping sideways reveals the visible
+  portion of each robe.
 
 - Modern DM1 spends less GPU time on temporal anti-aliasing in local
   RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier
