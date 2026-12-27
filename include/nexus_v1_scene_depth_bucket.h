@@ -149,4 +149,10 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *queue,
     const Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneFaceCandidate *candidates, int backfaces_enabled,
     uint32_t mode, int32_t near_depth, int32_t shift);
+/* Apply the bounded VDP1 pool switch at 06083572. The selected pool
+ * record and its VDP1 bus address must belong to this verified scene.
+ * Invalid input leaves both memory images unchanged. */
+int nexus_v1_scene_select_render_pool(uint8_t *ram, size_t ram_size,
+    uint8_t *vram, size_t vram_size, uint16_t argument, int verified);
+
 #endif

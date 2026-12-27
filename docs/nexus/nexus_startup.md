@@ -6295,3 +6295,15 @@ with execution of the retail prefix for the idle case and both selected
 pools. The harness supplies controlled pending flags and cursor values to
 exercise the branches. This verifies the setup routine, and leaves the
 producer of the pending flag and display timing to be verified separately.
+
+The bounded pool switch at `06083572..060835D8` toggles the selector,
+publishes the selected record, marks shade setup pending and writes the
+command-buffer terminator. `nexus_v1_scene_select_render_pool` applies
+these stores to caller-owned work RAM and VDP1 VRAM after checking the
+selected bus address. It rejects invalid selectors and overlapping images.
+
+`verify_nexus_scene_select_pool_sh2.py` compares the complete work RAM
+(excluding the harness stack) and VDP1 VRAM against the retail routine for
+both selector values and three arguments. The harness supplies controlled
+pool records. The helper is independent of the title bootstrap until its
+call timing and ownership are established.

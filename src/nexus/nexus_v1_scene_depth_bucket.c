@@ -42,6 +42,42 @@ int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int veri
     return 1;
 }
 
+int nexus_v1_scene_select_render_pool(uint8_t *ram, size_t ram_size,
+    uint8_t *vram, size_t vram_size, uint16_t argument, int verified)
+{
+    uint32_t selector, table, address, offset;
+    uintptr_t r = (uintptr_t)ram, v = (uintptr_t)vram;
+    if (!verified || !ram || ram_size != 0x100000u || !vram || vram_size != 0x80000u ||
+        (r <= v && v - r < ram_size) || (v < r && r - v < vram_size)) return 0;
+    selector = context_long(ram + 0x95204);
+    if (selector > 1u) return 0;
+    selector ^= 1u;
+    table = 0x95228u + selector * 16u;
+    address = context_long(ram + table);
+    if (address < UINT32_C(0x25c00000) ||
+        address - UINT32_C(0x25c00000) > vram_size - 130u || (address & 1u)) return 0;
+    offset = address - UINT32_C(0x25c00000);
+    /* 06083572..060835D8 selects the alternate record and initializes
+     * the command buffer. Word stores preserve the low halves of 060951D0 and 06095250. */
+    context_store(ram + 0x951b0, 1);
+    context_store(ram + 0x95204, selector);
+    context_store(ram + 0x951c0, 5);
+    context_store(ram + 0x951c4, argument);
+    ram[0x951d0] = ram[table + 4];
+    ram[0x951d1] = ram[table + 5];
+    context_store(ram + 0x951cc, address);
+    ram[0x95250] = ram[table + 12];
+    ram[0x95251] = ram[table + 13];
+    context_store(ram + 0x95254, context_long(ram + table + 8));
+    context_store(ram + 0x951f8, context_long(ram + 0x951d8));
+    context_store(ram + 0x951fc, context_long(ram + 0x951e4));
+    context_store(ram + 0x951dc, 0);
+    context_store(ram + 0x951e8, 0);
+    vram[offset + 128u] = 0x40;
+    vram[offset + 129u] = 0;
+    return 1;
+}
+
 int nexus_v1_scene_render_prepare_shade(uint8_t *ram, size_t size, int verified)
 {
     uint32_t selector, base;
