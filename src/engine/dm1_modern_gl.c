@@ -497,7 +497,7 @@ static const char fragment_shader[]=
  " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
  "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
  "  float fade=1.0-smoothstep(2.0,6.0,vDepth);\n"
- "  mapNormal.xy+=grain.xy*0.9*fade;albedo*=1.0+grain.z*0.65*fade;\n"
+ "  mapNormal.xy+=grain.xy*1.3*fade;albedo*=1.0+grain.z*1.5*fade;\n"
  "  if((stoneFinishMask&(1<<int(sourceMaterial)))!=0)\n"
  "   stoneFinish=(texture(normalMaps,vec3(uv*2.0,layer)).a-131.0/255.0)*0.45*fade;}\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"

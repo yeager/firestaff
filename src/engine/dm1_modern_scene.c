@@ -1034,10 +1034,10 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    const uint8_t *grain=texel_linear(&m->roughnessMap,u*2.0f,v*2.0f,sample);
    if(grain){
     float fade=stone_smooth(limit((6.0f-depth)*0.25f,0.0f,1.0f));
-    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.65f*fade;
+    float brightness=1.0f+(grain[3]/255.0f-0.5f)*1.5f*fade;
     for(c=0;c<3;c++)base[c]*=brightness;
-    mapped[0]+=(grain[1]/255.0f-0.5f)*0.9f*fade;
-    mapped[1]+=(grain[2]/255.0f-0.5f)*0.9f*fade;
+    mapped[0]+=(grain[1]/255.0f-0.5f)*1.3f*fade;
+    mapped[1]+=(grain[2]/255.0f-0.5f)*1.3f*fade;
     const uint8_t *nfinish=m->normal.rgba8==s->proceduralNormal[id==1u]?
        texel_linear(&m->normal,u*2.0f,v*2.0f,finish):NULL;
     if(nfinish)rough=limit(rough+(nfinish[3]/255.0f-131.0f/255.0f)*0.45f*fade,0.04f,1.0f);
