@@ -1,3 +1,11 @@
+## CSB F0266 projectile grace events
+
+F0266 skips destination C48 events before resolving F0217 impacts.
+The bounded kinetic case retains the projectile link and its exact event,
+including when a source C49 is processed first. The tick suite passed
+4,486 checks. Six controlled CDATA/CJDATA probes passed. Multiple active
+impacts and natural timing remain unverified.
+
 ## CSB F31E controlled viewport edge verification
 
 The production native viewport exporter at (19,2,E) matches all 30,464

@@ -1,3 +1,8 @@
+## CSB F0266 grace follow-up
+
+Verify natural timing and lethal outcomes. Multiple active impacts and
+other destination projectile categories remain guarded.
+
 ## CSB Modern wooden club review
 
 Compare G542 floor and flight views in a natural encounter with Tsugaru.

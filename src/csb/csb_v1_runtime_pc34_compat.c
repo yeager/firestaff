@@ -45257,12 +45257,14 @@ static int csb_v1_runtime_f0225_square_has_projectile(
     return 1;
 }
 
-/* Bound each F0266 square to one C14 with a live C49 owner.
- * The caller separately admits the supported destination subset. */
+/* Bound each F0266 square to one C14 with a live move event.
+ * A non-null ignore_impacts admits C48 for destination scans only. */
 static int csb_v1_runtime_f0225_source_projectile(
-    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cell)
+    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cell,
+    int *ignore_impacts)
 {
     int total = 0;
+    if (ignore_impacts) *ignore_impacts = 0;
     for (int c = 0; c < 4; ++c) {
         int slots[PROJECTILE_LIST_CAPACITY];
         int n = csb_v1_runtime_collect_c14_slots_at_square(
@@ -45277,8 +45279,13 @@ static int csb_v1_runtime_f0225_source_projectile(
             projectile->mapIndex != level || projectile->mapX != x ||
             projectile->mapY != y || (projectile->cell & 3) != c ||
             (event = csb_v1_runtime_find_c14_move_event(p, slots[0], projectile)) < 0 ||
-            p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
             !p->csbwin_random_seed_valid) return -1;
+        if (p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE) {
+            if (!ignore_impacts ||
+                p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+                !projectile->firstMoveGraceFlag) return -1;
+            *ignore_impacts = 1;
+        }
         *cell = c;
     }
     return total;
@@ -45369,6 +45376,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int nx = 0, ny = 0, chosen = -1, slot, moved, i;
     int source_projectile_cell = -1, source_projectile;
     int destination_projectile_cell = -1, destination_projectile = 0;
+    int destination_ignore_impacts = 0;
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
     int intermediary_creature_count = 0;
     uint16_t group;
@@ -45461,7 +45469,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
          * including ordinary corridors and pits. Projectile impacts can
          * change the group and the timeline before the move completes. */
         source_projectile = csb_v1_runtime_f0225_source_projectile(
-            profile, profile->current_level, x, y, &source_projectile_cell);
+            profile, profile->current_level, x, y, &source_projectile_cell, NULL);
         if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny)) {
             int head = csb_v1_dungeon_get_first_thing(d, profile->current_level, nx, ny);
             int type, size;
@@ -45471,10 +45479,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
              * C14 on an otherwise empty corridor. F0266 maps the two
              * destination-facing cells to the source group's occupied cells. */
             if (square_type == 1 && r && type == THING_TYPE_PROJECTILE &&
-                size >= 2 && csb_v1_runtime_read_u16(r) == THING_ENDOFLIST &&
-                !source_projectile) {
+                size >= 2 && csb_v1_runtime_read_u16(r) == THING_ENDOFLIST) {
                 destination_projectile = csb_v1_runtime_f0225_source_projectile(
-                    profile, profile->current_level, nx, ny, &destination_projectile_cell);
+                    profile, profile->current_level, nx, ny, &destination_projectile_cell,
+                    &destination_ignore_impacts);
                 if (destination_projectile == 1) {
                     int slots[PROJECTILE_LIST_CAPACITY];
                     int n = csb_v1_runtime_collect_c14_slots_at_square(d, profile->current_level,
@@ -45507,7 +45515,10 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        if (source_projectile < 0 || (source_projectile && destination_projectile) ||
+        /* F0266 skips C48 before calling F0217. A source C49 can
+         * therefore coexist with one destination C48 without a second hit. */
+        if (source_projectile < 0 ||
+            (source_projectile && destination_projectile && !destination_ignore_impacts) ||
             (!ordinary && !plain_door && !inert_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor && !destination_only_projectile) ||
             csb_v1_runtime_group_destination_has_party_or_group(
@@ -45557,7 +45568,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             return 1; /* F0267 reports the killed group to F0225. */
         }
     }
-    if (destination_projectile && intermediary_source_cell >= 0) {
+    if (destination_projectile && !destination_ignore_impacts && intermediary_source_cell >= 0) {
         struct DM1_DispatchRecord_V1 impact_record;
         uint8_t *group_record = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
         int impact;

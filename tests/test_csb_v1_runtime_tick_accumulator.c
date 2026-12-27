@@ -21607,7 +21607,8 @@ static void test_csb_f0225_source_impact(void)
  * group's current ordinal. An unrelated destination cell must survive. */
 static void test_csb_f0225_destination_impact(void)
 {
-    for (int position = -1; position < 4; ++position)
+    for (int mode = 0; mode < 3; ++mode)
+    for (int position = -1; position < (mode == 2 ? 0 : 4); ++position)
     for (int count = 1; count <= (position < 0 ? 1 : 2); ++count)
     for (int cell = 0; cell < 4; ++cell) {
         CSB_V1_RuntimeProfile p;
@@ -21615,7 +21616,9 @@ static void test_csb_f0225_destination_impact(void)
         uint8_t *raw = malloc(160);
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
-        int slot = -1;
+        int slot = -1, ignore_event = -1;
+        struct DM1_Event_V1 ignore_before;
+        memset(&ignore_before, 0, sizeof(ignore_before));
         int source_cell = cell == 0 ? 1 : cell == 3 ? 2 : -1;
         int second = (position + 1) & 3;
         int hit = source_cell >= 0 &&
@@ -21624,7 +21627,7 @@ static void test_csb_f0225_destination_impact(void)
         make_real_format_square_event_dungeon(d, raw, 160);
         d->square_first_thing_base = 66; d->square_first_thing_count = 2;
         d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
-        d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 1;
+        d->thing_data_bases[14] = 112; d->thing_type_counts[14] = mode == 2 ? 2 : 1;
         raw[real_format_square_offset(1, 1)] = 0x30;
         raw[real_format_square_offset(2, 1)] = 0x30;
         raw[real_format_square_offset(0, 1)] = 0;
@@ -21633,10 +21636,11 @@ static void test_csb_f0225_destination_impact(void)
         test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
         test_put_le16(raw, 66, 0x1000);
         test_put_le16(raw, 68, (uint16_t)((cell << 14) | 0x3800));
-        test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
+        test_put_le16(raw, 70, mode == 2 ? 0x7801 : 0xfffe); raw[74] = 23; raw[75] = 0xff;
         test_put_le16(raw, 76, 10000); test_put_le16(raw, 78, 9000);
         test_put_le16(raw, 84, (uint16_t)(0x0207 | ((count - 1) << 5)));
         make_test_c14_record(raw, 112, 0, 0xfffe);
+        if (mode == 2) make_test_c14_record(raw, 112, 1, 0xfffe);
         csb_v1_dungeon_set_current(d);
         csb_v1_runtime_init(&p, NULL);
         p.dungeon_handle = d; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
@@ -21659,11 +21663,29 @@ static void test_csb_f0225_destination_impact(void)
             csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload(); continue;
         }
         queue_projectile_move_event(&p, &first);
+        if (mode != 0) {
+            ignore_event = find_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE);
+            if (ignore_event >= 0) {
+                p.timeline_queue.events[ignore_event].type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+                ignore_before = p.timeline_queue.events[ignore_event];
+            }
+        }
+        if (mode == 2) {
+            int source_slot = -1;
+            input.mapX = 1; input.cell = 1; input.firstMoveGraceFlag = 0;
+            CHECK(F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &source_slot, &first) &&
+                  source_slot == 1, "create source C49 alongside destination C48");
+            queue_projectile_move_event(&p, &first);
+        }
         CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0266 admits owned destination kinetic C14");
-        CHECK(p.projectiles.count == (hit ? 0 : 1) &&
+        CHECK(p.projectiles.count == (mode ? 1 : hit ? 0 : 1) &&
               count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) ==
-                  (hit ? 1 : 0),
-              "F0266 checks occupied source ordinals at the two intermediary destination cells");
+                  (mode == 2 ? 1 : mode == 1 ? 0 : hit ? 1 : 0),
+              "F0266 checks occupied destination cells and skips C48 after source C49");
+        if (mode) CHECK(ignore_event >= 0 &&
+              memcmp(&ignore_before, &p.timeline_queue.events[ignore_event], sizeof(ignore_before)) == 0 &&
+              p.projectiles.entries[slot].firstMoveGraceFlag,
+              "F0266 leaves the destination C48 and projectile owner unchanged");
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }
@@ -23783,7 +23805,7 @@ static int test_original_f0221_square_types(const char *path)
  * Move an original C04 beside an original C01 in a private dungeon copy. */
 /* F0223 admits a closed teleporter. Use an original group and
  * corridor, changing only the destination square type in memory. */
-static int test_original_f0225_closed_teleporter(const char *path, int noncentered)
+static int test_original_f0225_closed_teleporter(const char *path, int probe_mode)
 {
     CSB_V1_DungeonData d;
     CSB_V1_F0175GroupThingReceiptPc34 group;
@@ -23855,13 +23877,15 @@ static int test_original_f0225_closed_teleporter(const char *path, int noncenter
         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
         csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) < 0 &&
         p.csbwin_random_seed == 0x63856519u;
-    for (int destination = noncentered ? 1 : 0; ok && destination < 2; ++destination) {
+    for (int destination = probe_mode ? 1 : 0; ok && destination < 2; ++destination) {
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first_move;
         uint16_t projectile, next;
         const uint8_t *pr;
         uint8_t *gr = d.raw_data + group.group_record_offset;
-        int slot = -1, kind, size;
+        int slot = -1, kind, size, ignore_event = -1;
+        struct DM1_Event_V1 ignore_before;
+        memset(&ignore_before, 0, sizeof(ignore_before));
         p.dungeon_handle = NULL;
         csb_v1_runtime_cleanup(&p);
         if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
@@ -23898,15 +23922,30 @@ static int test_original_f0225_closed_teleporter(const char *path, int noncenter
                  * runtime owner and C49 name the destination coordinates. */
                 ok = csb_dungeon_move_thing_between_levels_default(projectile,
                     level, tx - 1, ty, level, tx, ty) == 0;
-                p.active_group_state[0].cells = noncentered ? 1 : 0xff;
+                p.active_group_state[0].cells = probe_mode == 1 ? 1 : 0xff;
                 test_put_le16(gr, 14, (uint16_t)(test_get_le16(gr, 14) & ~0x60u));
                 test_put_le16(gr, 6, 10000);
             }
             queue_projectile_move_event(&p, &first_move);
-            ok = ok && csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
-                p.projectiles.count == 0 &&
-                csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
-                count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 1;
+            if (probe_mode == 2) {
+                ignore_event = find_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE);
+                if (ignore_event >= 0) {
+                    p.timeline_queue.events[ignore_event].type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+                    ignore_before = p.timeline_queue.events[ignore_event];
+                }
+            }
+            ok = ok && csb_v1_runtime_fuse_pc34(&p, 0) == 1;
+            if (probe_mode == 2) {
+                ok = ok && ignore_event >= 0 && p.projectiles.count == 1 &&
+                    csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == projectile &&
+                    test_get_le16(d.raw_data, (int)(pr - d.raw_data)) == group.group_thing &&
+                    memcmp(&ignore_before, &p.timeline_queue.events[ignore_event], sizeof(ignore_before)) == 0 &&
+                    count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0;
+            } else {
+                ok = ok && p.projectiles.count == 0 &&
+                    csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
+                    count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 1;
+            }
         }
     }
     p.dungeon_handle = NULL;

@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB preserves destination projectile grace events during Chaos movement.
 - CSB Modern gives the wooden club a sculpted bark surface and recessed knot.
 - CSB Modern uses a balanced aperture disk for depth of field.
 - CSB Modern gameplay resolves bounded destination impacts against occupied creature cells.
