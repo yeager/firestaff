@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- DM2 water springs now refill living champions and held water containers.
+
 - Fix DM2 resurrection when altar bones have a directional record handle
   with its high bit set.
 

@@ -188,6 +188,10 @@ static int dm2_runtime_attack_creature_at(
     int16_t creature_record, int allow_wield_action);
 static uint16_t dm2_runtime_record_rd16(const DM2_V1_RuntimeState *rt,
                                         const uint8_t *p);
+static void dm2_runtime_request_mouth_sound(
+    DM2_V1_RuntimeState *rt, const DM2_V1_Hero *hero);
+static int dm2_runtime_wall_item_type(DM2_V1_RuntimeState *rt,
+    uint16_t item, uint16_t *out_type);
 static int dm2_runtime_floor_moneybox(DM2_V1_RuntimeState *rt,
                                       uint16_t object);
 static int dm2_runtime_item_hand_activable(
@@ -24278,10 +24282,10 @@ int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
 
 /* SKWINSPX v4 skdungn.cpp:274,1238: wall ornate type 1 is an
  * alcove. Shop glass and sleep devices have separate interactions. */
-static int dm2_runtime_wall_is_alcove(DM2_V1_RuntimeState *rt,
-                                      const uint8_t *record, uint16_t handle)
+static int dm2_runtime_wall_ornament_index(DM2_V1_RuntimeState *rt,
+    const uint8_t *record, uint16_t handle, uint16_t *out_index)
 {
-    uint16_t kind, wall_index, word;
+    uint16_t wall_index, word;
     int ordinal, db;
     if (!rt || !record || !rt->boot) return 0;
     db = dm2_v1_record_handle_pool((int16_t)handle);
@@ -24298,10 +24302,91 @@ static int dm2_runtime_wall_is_alcove(DM2_V1_RuntimeState *rt,
         if (ordinal <= 0 || ordinal > rt->map_wall_gfx_count) return 0;
         wall_index = rt->map_wall_gfx_list[ordinal - 1];
     } else return 0;
-    return wall_index != 0xffu &&
+    if (wall_index == 0xffu || !out_index) return 0;
+    *out_index = wall_index;
+    return 1;
+}
+
+static int dm2_runtime_wall_is_alcove(DM2_V1_RuntimeState *rt,
+                                      const uint8_t *record, uint16_t handle)
+{
+    uint16_t kind, wall_index;
+    return dm2_runtime_wall_ornament_index(rt, record, handle, &wall_index) &&
         dm2_v1_query_gdat_entry_data_index(dm2_v1_boot_asset_loader(rt->boot),
             DM2_GDAT_CATEGORY_WALL_GFX, wall_index,
             DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0a, &kind) && kind == 1u;
+}
+
+static int dm2_runtime_wall_is_water_spring(DM2_V1_RuntimeState *rt,
+    const uint8_t *record, uint16_t handle)
+{
+    uint16_t water, wall_index;
+    /* SKWINDOS/dm2byb.cpp:193-199 and dm2byf.cpp:1650-1674.
+     * The click tests GDAT wall field 0x0b, distinct from the movement
+     * callback's field 0x0c in SKW_IS_WALL_ORNATE_SPRING. */
+    return dm2_runtime_wall_ornament_index(rt, record, handle, &wall_index) &&
+        dm2_v1_query_gdat_entry_data_index(dm2_v1_boot_asset_loader(rt->boot),
+            DM2_GDAT_CATEGORY_WALL_GFX, wall_index,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0b, &water) && water != 0u;
+}
+
+static int dm2_runtime_use_water_spring(DM2_V1_RuntimeState *rt,
+    DM2_V1_DungeonData *dungeon)
+{
+    const DM2_V1_AssetLoader *loader;
+    uint16_t item, flags = 0, distinctive;
+    int leader;
+    if (!rt || !dungeon || !rt->session_snapshot_valid ||
+        !rt->source_party_valid || !rt->record_pools_valid ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot))) return 0;
+    leader = rt->source_event_hero_index;
+    if (leader < 0 || leader >= rt->source_party.heros_in_party ||
+        rt->source_party.hero[leader].curHP <= 0) return 0;
+    item = (uint16_t)rt->leader_hand_object;
+    if (item != 0u && item != 0xffffu) {
+        uint8_t cls1, cls2;
+        uint8_t *record, *raw;
+        int db = dm2_v1_record_handle_pool((int16_t)item);
+        DM2_V1_SkprojectQueryCls1Receipt r1;
+        DM2_V1_SkprojectQueryCls2Receipt r2;
+        if (db < 5 || db > 10 ||
+            !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)item)) ||
+            !(raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+                dungeon, item, NULL, NULL, NULL)) ||
+            !dm2_v1_skproject_query_cls1_from_record_ex(item, &rt->record_pools, &cls1, &r1) ||
+            !r1.valid || !dm2_v1_skproject_query_cls2_from_record(
+                item, &rt->record_pools, &cls2, &r2) || !r2.valid) return 0;
+        (void)dm2_v1_query_gdat_entry_data_index(loader, cls1, cls2,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0, &flags);
+        if (flags & 1u) {
+            uint16_t word = dm2_runtime_record_rd16(rt, record + 2);
+            DM2_V1_SkprojectItemChargeReceipt charge;
+            (void)dm2_v1_skproject_add_item_charge(item, &word, 15, &charge);
+            if (!charge.valid) return 0;
+            dm2_runtime_record_wr16(rt, record + 2, word);
+            dm2_runtime_record_wr16(rt, raw + 2, word);
+        } else {
+            DM2_V1_SkprojectSetItemtypeReceipt receipt;
+            int size = rt->record_pools.pools[db].record_size;
+            if (!dm2_runtime_wall_item_type(rt, item, &distinctive) ||
+                distinctive != 0x194u || rt->record_pools.source_words_big_endian ||
+                size < 4 || memcmp(record, raw, (size_t)size) != 0) return 0;
+            (void)dm2_v1_skproject_set_itemtype(item, 15, &rt->record_pools, &receipt);
+            if (!receipt.valid) return 0;
+            memcpy(raw, record, (size_t)size);
+        }
+        return 1;
+    }
+    /* dm2byf.cpp:1658-1674 fills every living champion with an empty hand. */
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        if (hero->curHP == 0) continue;
+        hero->water = 0x800;
+        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3800u);
+        dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, i, hero);
+    }
+    dm2_runtime_request_mouth_sound(rt, &rt->source_party.hero[leader]);
+    return 1;
 }
 
 static int dm2_v1_runtime_mac_wall_target_exists(int view_slot)
@@ -24371,7 +24456,8 @@ static void dm2_v1_runtime_append_mac_wall_targets(
                     (type == DM2_ACTU_2_STATE_SWITCH ||
                      type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE ||
                      type == DM2_ACTU_PUSH_BUTTON_SWITCH)) ||
-                    dm2_runtime_wall_is_alcove(&g_dm2_runtime, record, (uint16_t)walk)) {
+                    dm2_runtime_wall_is_alcove(&g_dm2_runtime, record, (uint16_t)walk) ||
+                    dm2_runtime_wall_is_water_spring(&g_dm2_runtime, record, (uint16_t)walk)) {
                     source = walk;
                     break;
                 }
@@ -24745,9 +24831,11 @@ int dm2_v1_runtime_activate_mac_wall_button(
             is_wall_actuator &&
             (dm2_runtime_missile_rd16(&g_dm2_runtime.record_pools,
                 target_record + 2) & 0x7fu) == DM2_ACTUATOR_TYPE_SHOP_PANEL;
+        const int is_water_spring = dm2_runtime_wall_is_water_spring(
+            &g_dm2_runtime, target_record, (uint16_t)target->object_id);
         if (target->target_kind == 4u &&
             (g_dm2_mac_wall_requested_target >= 0 ||
-             (is_wall_actuator && !is_shop_panel)) &&
+             (is_wall_actuator && !is_shop_panel) || is_water_spring) &&
             ((g_dm2_mac_wall_requested_target >= 0 &&
               i == g_dm2_mac_wall_requested_target) ||
              (g_dm2_mac_wall_requested_target < 0 &&
@@ -24829,6 +24917,26 @@ int dm2_v1_runtime_activate_mac_wall_button(
         }
         receipt.source_actuator_type = source_type;
         receipt.source_local_action = source_local;
+
+        if (source_handle == source_object) {
+            const uint8_t *wall = dm2_v1_record_pool_address(
+                &g_dm2_runtime.record_pools, (int16_t)source_handle);
+            if (!dm2_runtime_wall_is_alcove(&g_dm2_runtime, wall, source_handle) &&
+                dm2_runtime_wall_is_water_spring(&g_dm2_runtime, wall, source_handle)) {
+                DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+                if (!dm2_runtime_use_water_spring(rt,
+                        (DM2_V1_DungeonData *)(uintptr_t)dungeon)) return 0;
+                receipt.valid = receipt.accepted = 1;
+                receipt.source_target_index = target_index;
+                receipt.view_slot = target_slot;
+                receipt.map = rt->dungeon_level;
+                receipt.x = target_x;
+                receipt.y = target_y;
+                receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
+                if (out_receipt) *out_receipt = receipt;
+                return 1;
+            }
+        }
 
         if (source_handle == source_object &&
             source_type != DM2_ACTUATOR_TYPE_SHOP_PANEL &&

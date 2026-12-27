@@ -4990,3 +4990,18 @@ altar bone handle. The complete gate passes with this change and fails
 the bone-cut and revival assertions with the preceding runtime. A focused
 word-access check covers both byte orders. A full big-endian resurrection
 transaction and natural altar interaction remain unverified.
+
+## DOS water springs
+
+The wall click path now resolves the source ornament's GDAT water flag
+(field 0x0b) and fills living champions to 0x800 when the hand is empty.
+Held items follow the source charge or water-flask branch, with both
+record owners updated. SKWINDOS/dm2byf.cpp:1650-1674 establishes the
+interaction. The separate movement test in dm2bye.cpp uses field 0x0c.
+
+The DOS retail test clicks the map-2 spring through the viewport, checks
+all living champions, and checks a held container's charge and raw mirror.
+Its hand is cleared and then populated in memory for the fixture. The old
+runtime fails the test. The complete DOS startup gate also passes, with
+its existing optional item-root skip. Other platform spring behavior and
+natural rebirth-altar use remain unverified.
