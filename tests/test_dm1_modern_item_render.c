@@ -185,7 +185,7 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_HALTER_TEST
  p.height=p.width*DM1_MODERN_HALTER_HEIGHT_RATIO;
 #elif defined(DM1_ITEM_SHIELD_TEST)
- p.height=p.width*DM1_MODERN_SHIELD_HEIGHT_RATIO;
+ dm1_modern_shield_size(dm1_modern_shield_icon(shieldSubtype),&p.width,&p.height);
 #elif defined(DM1_ITEM_CROWN_TEST)
  p.height=p.width*(6.32f/21.0f);
 #elif defined(DM1_ITEM_BOULDER_TEST)
@@ -368,25 +368,35 @@ int main(void)
 #if defined(DM1_ITEM_SHIELD_TEST)
  {
   const DM1ModernItemImport *shield=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,30);
-  const unsigned variants[]={30,42,47,52};
+  const DM1ModernItemImport *small=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,28);
+  const unsigned variants[]={30,42,47,52,28,29,31};
   unsigned roles=0,coverage;
-  if(!shield||shield->materialCount!=3||shield->rest->indexCount!=3132||
+  if(!shield||!small||small==shield||small->rest->vertexCount!=shield->rest->vertexCount||
+     shield->materialCount!=3||shield->rest->indexCount!=3132||
      shield->materials[0].metallic!=0||shield->materials[0].roughness<0.7f||
      shield->materials[1].metallic<0.7f||shield->materials[2].metallic<0.7f)return 1;
   for(unsigned i=0;i<shield->rest->vertexCount;i++){
    const DM1ModernCreatureVertex *v=shield->rest->vertices+i;
+   const DM1ModernCreatureVertex *r=small->rest->vertices+i;
+   float len=r->nx*r->nx+r->ny*r->ny+r->nz*r->nz;
+   if(!isfinite(len)||fabsf(len-1)>0.001f||
+      fabsf(r->x-v->x*57.0f/70.0f)>0.00001f||
+      fabsf(r->z-v->z*23.0f/20.0f)>0.00001f||
+      r->y!=v->y||r->material!=v->material)return 1;
    float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
    if(!isfinite(n)||fabsf(n-1)>0.001f||v->y<0||v->y>1.8001f)return 1;
    roles|=1u<<v->material;
   }
   if(roles!=7)return 1;
-  for(unsigned i=0;i<4;i++){
+  for(unsigned i=0;i<7;i++){
    shieldSubtype=variants[i];
-   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,shieldSubtype)!=shield)return 1;
+   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,shieldSubtype)!=(i<4?shield:small))return 1;
    for(shieldTilt=0;shieldTilt<=1;shieldTilt++)
     if(!render(0,&coverage)||coverage<100)return 1;
   }
-  shieldSubtype=30;shieldTilt=0;
+  shieldSubtype=28;shieldTilt=0;
+  if(!render(0,&coverage)||!render(1,&clipped)||clipped>=coverage)return 1;
+  shieldSubtype=30;
  }
 #endif
 #if defined(DM1_ITEM_CROWN_TEST)
@@ -546,7 +556,7 @@ int main(void)
   if(used!=7u||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,26)!=helmet||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,27)!=helmet||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,36)!=helmet||
-     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,28))return 1;
+     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,28)==helmet)return 1;
   const DM1ModernItemImport *closed=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,38);
   if(!closed||closed==helmet||closed->materialCount!=3||closed->rest->indexCount!=2940||
      closed->materials[2].metallic!=0||closed->materials[0].metallic<0.7f)return 1;

@@ -20,11 +20,14 @@ static inline int dm1_modern_closed_helmet_icon(unsigned subtype)
     default: return -1;
     }
 }
-/* ReDMCSB DUNGEON.C G0237:180,192,197,202. Only these armour
- * rows use the planked G509 shield. The smaller G553 shields differ. */
-static inline int dm1_modern_wooden_shield_icon(unsigned subtype)
+/* ReDMCSB DUNGEON.C G0237:178-181,192,197,202. Icons 105-107 use
+ * the round G553 shield. Icons 108-111 use the wider G509 shield. */
+static inline int dm1_modern_shield_icon(unsigned subtype)
 {
     switch(subtype){
+    case 28: return 105;
+    case 29: return 106;
+    case 31: return 107;
     case 30: return 108;
     case 42: return 109;
     case 47: return 110;
@@ -32,8 +35,18 @@ static inline int dm1_modern_wooden_shield_icon(unsigned subtype)
     default: return -1;
     }
 }
-/* Bob shield bounds, including the raised handgrip. */
-#define DM1_MODERN_SHIELD_HEIGHT_RATIO (5.87f/70.02f)
+/* dm1_creature_horizontal_scale fits the horizontal bounding circle.
+ * The G553 model is deeper than wide, so preserve the source width by
+ * compensating for its longer depth axis. Both grips rise 5.87 units. */
+static inline void dm1_modern_shield_size(int icon,float *width,float *height)
+{
+    if(icon>=105&&icon<=107){
+        *height=*width*(5.87f/57.02f);
+        *width*=63.70f/57.02f;
+    }else{
+        *height=*width*(5.87f/70.02f);
+    }
+}
 /* Bob G583 chain width and raised setting depth. */
 #define DM1_MODERN_HALTER_HEIGHT_RATIO (3.58f/41.64f)
 /* Caller must also match the F0115 receipt's map, square and cell to this Thing. */

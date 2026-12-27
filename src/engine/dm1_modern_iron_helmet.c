@@ -27,7 +27,7 @@ static const DM1ModernCreatureMaterial shieldFinishes[3]={
     {{0.14f,0.14f,0.15f},0.48f,0.80f,{0}}
 };
 
-enum ArmourModel { IRON_HELMET, CLOSED_HELMET, WOODEN_SHIELD, MODEL_COUNT };
+enum ArmourModel { IRON_HELMET, CLOSED_HELMET, WOODEN_SHIELD, ROUND_SHIELD, MODEL_COUNT };
 
 /* All three Bob exports store the material in the U atlas quarter. */
 static const DM1ModernItemImport *armour_import(enum ArmourModel variant)
@@ -37,10 +37,11 @@ static const DM1ModernItemImport *armour_import(enum ArmourModel variant)
     static DM1ModernItemImport assets[MODEL_COUNT];
     static float raw[DM1_MODERN_CREATURE_MAX_VERTICES*8u];
     static const DM1ModernCreatureMaterial *const finishesByModel[]={
-        finishes,closedFinishes,shieldFinishes
+        finishes,closedFinishes,shieldFinishes,shieldFinishes
     };
     static int (*const builders[])(float *,size_t,int *)={
-        csb_v22_iron_helmet_build,csb_v22_closed_helmet_build,csb_v22_wooden_shield_build
+        csb_v22_iron_helmet_build,csb_v22_closed_helmet_build,
+        csb_v22_wooden_shield_build,csb_v22_wooden_shield_build
     };
     DM1ModernCreatureMesh *mesh=&meshes[variant];
     const DM1ModernCreatureMaterial *materials=finishesByModel[variant];
@@ -54,17 +55,22 @@ static const DM1ModernItemImport *armour_import(enum ArmourModel variant)
         low=fminf(low,raw[8*i+1]);high=fmaxf(high,raw[8*i+1]);
     }
     if(!isfinite(low)||!isfinite(high)||high<=low)return NULL;
+    /* Match prepare_wooden_shield in csb_v22_gl_viewport.c:505-520
+     * using the PC34 G553 and G509 dimensions. Transform normals
+     * by the inverse scale before smoothing coincident corners. */
+    float sx=variant==ROUND_SHIELD?57.0f/70.0f:1.0f;
+    float sz=variant==ROUND_SHIELD?23.0f/20.0f:1.0f;
     float sy=1.8f/(high-low);
     for(int i=0;i<count;i++){
         const float *p=raw+8*i;
         unsigned mat=(unsigned)(p[3]*4.0f);
-        float nx=p[5],ny=p[6]/sy,nz=p[7];
+        float nx=p[5]/sx,ny=p[6]/sy,nz=p[7]/sz;
         float inv=1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
         if(mat>=3 || !isfinite(inv))goto fail;
         nx*=inv;ny*=inv;nz*=inv;
         const DM1ModernCreatureMaterial *m=&materials[mat];
         mesh->vertices[i]=(DM1ModernCreatureVertex){
-            p[0],(p[1]-low)*sy,p[2],nx,ny,nz,p[3],p[4],m->roughness,(uint8_t)mat};
+            p[0]*sx,(p[1]-low)*sy,p[2]*sz,nx,ny,nz,p[3],p[4],m->roughness,(uint8_t)mat};
         mesh->indices[i]=(uint16_t)i;
     }
     mesh->vertexCount=mesh->indexCount=(unsigned)count;
@@ -88,7 +94,7 @@ const DM1ModernItemImport *dm1_modern_helmet_import(int closed)
     return armour_import(closed?CLOSED_HELMET:IRON_HELMET);
 }
 
-const DM1ModernItemImport *dm1_modern_wooden_shield_import(void)
+const DM1ModernItemImport *dm1_modern_shield_import(int roundShield)
 {
-    return armour_import(WOODEN_SHIELD);
+    return armour_import(roundShield?ROUND_SHIELD:WOODEN_SHIELD);
 }

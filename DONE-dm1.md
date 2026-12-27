@@ -12058,8 +12058,15 @@ PC34 G509 uses a shared Bob model for the Wooden Shield, Large Shield,
 Shield of Lyte and Shield of Darc. Source checks cover the 70x20 graphic,
 icons 108–111 and mirror handling. Bob reproduced all 1,044 triangles
 byte for byte. CPU and OpenGL checks passed for the floor and inventory
-angles. G553 retains its existing presentation. Live shield captures
-remain unverified.
+angles. Live shield captures remain unverified.
+
+## Modern round shields
+
+PC34 G553 uses the CSB round shield proportions for the Buckler, Hide
+Shield and Small Shield. Bob verified the adjusted shape is watertight.
+Focused source checks passed for all seven shield icons and both floor
+graphics. CPU and OpenGL checks covered projection, inventory tilt and
+occlusion. Live round shield captures remain unverified.
 
 ## Modern golden halter
 

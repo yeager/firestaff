@@ -20,7 +20,7 @@ const DM1ModernItemImport *dm1_modern_box_import(void);
 const DM1ModernItemImport *dm1_modern_amulet_import(void);
 const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_helmet_import(int closed);
-const DM1ModernItemImport *dm1_modern_wooden_shield_import(void);
+const DM1ModernItemImport *dm1_modern_shield_import(int roundShield);
 const DM1ModernItemImport *dm1_modern_leather_jerkin_import(void);
 const DM1ModernItemImport *dm1_modern_plate_cuirass_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_plate_greaves_import(unsigned subtype);
@@ -149,9 +149,11 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
        subtype==27u||subtype==36u))return dm1_modern_helmet_import(0);
     if(type==THING_TYPE_ARMOUR&&dm1_modern_closed_helmet_icon(subtype)>=0)
         return dm1_modern_helmet_import(1);
-    if(type==THING_TYPE_ARMOUR&&dm1_modern_wooden_shield_icon(subtype)>=0)
-        return dm1_modern_wooden_shield_import();
-    if(type==THING_TYPE_ARMOUR)return dm1_modern_boots_import(subtype);
+    if(type==THING_TYPE_ARMOUR){
+        int icon=dm1_modern_shield_icon(subtype);
+        if(icon>=0)return dm1_modern_shield_import(icon<=107);
+        return dm1_modern_boots_import(subtype);
+    }
     /* PC34 gems C26..C28 and food C29..C36 have distinct source graphics. */
     if(type==THING_TYPE_JUNK){
         if(subtype==25u)return dm1_modern_boulder_import();

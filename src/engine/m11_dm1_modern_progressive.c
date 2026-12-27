@@ -1052,8 +1052,9 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(6.32f/21.0f);
         p.sourceItemDisplayTilt=1;
     }
-    if(type==THING_TYPE_ARMOUR&&dm1_modern_wooden_shield_icon(subtype)>=0){
-        p.height=p.width*DM1_MODERN_SHIELD_HEIGHT_RATIO;
+    int shieldIcon=type==THING_TYPE_ARMOUR?dm1_modern_shield_icon(subtype):-1;
+    if(shieldIcon>=0){
+        dm1_modern_shield_size(shieldIcon,&p.width,&p.height);
         p.sourceItemDisplayTilt=1;
     }
     if(type==THING_TYPE_ARMOUR&&dm1_modern_closed_helmet_icon(subtype)>=0)

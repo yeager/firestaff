@@ -17,6 +17,7 @@
   and faceted jewels.
 - Render the four closed helmets in Modern DM1 with a hinged visor and dark vents.
 - Show the four large DM1 shields with modeled planks, metal rims and raised grips in Modern mode.
+- Render the Buckler, Hide Shield and Small Shield with their round proportions in Modern DM1.
 - Render the DM1 halter with a gold chain and two faceted jewels in Modern mode.
 
 - Add a provisional world-space DM2 door-leaf adapter and depth-tested GPU

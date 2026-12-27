@@ -74,10 +74,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+80))return 0;
     /* OBJECT.C F0033:147-213. Require the exact icon even though the
-     * four closed helmets share G551 and four large shields share G509. */
+     * helmets share G551 and shields share G509 or G553. */
     if(type==THING_TYPE_ARMOUR){
         int icon=dm1_modern_closed_helmet_icon(sub);
-        if(icon<0)icon=dm1_modern_wooden_shield_icon(sub);
+        if(icon<0)icon=dm1_modern_shield_icon(sub);
         if(icon>=0&&(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon))return 0;
     }
@@ -223,14 +223,16 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
-    /* G509 shows the horizontal shield from above. Its source rectangle
-     * includes the receding face and shadow, not just its thickness. */
-    if(type==THING_TYPE_ARMOUR&&dm1_modern_wooden_shield_icon(subtype)>=0){
-        if(item->graphicsId!=509||item->assetWidth!=70||item->assetHeight!=20){
+    /* G509 and G553 include the receding shield face and shadow. */
+    int shieldIcon=type==THING_TYPE_ARMOUR?dm1_modern_shield_icon(subtype):-1;
+    if(shieldIcon>=0){
+        int roundShield=shieldIcon<=107;
+        if(item->graphicsId!=(roundShield?553:509)||
+           item->assetWidth!=(roundShield?57:70)||item->assetHeight!=(roundShield?23:20)){
             p->sourceItemMesh=0;
             return;
         }
-        p->height=p->width*DM1_MODERN_SHIELD_HEIGHT_RATIO;
+        dm1_modern_shield_size(shieldIcon,&p->width,&p->height);
         p->y+=0.5f*p->height;
         p->previousY=p->y;
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
