@@ -1010,6 +1010,55 @@ static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
  }
 }
 
+/* Project a ray towards the directional light onto the authored canopy.
+ * Bilinear cell-center sampling softens the transition at a gap boundary. */
+static float canopy_visibility(const Dm1ModernScene *s,const float p[3]){
+ const Dm1ModernCanopy *c=&s->canopy;
+ float x,z,fx,fz;
+ int x0,z0,x1,z1;
+ if(!c->enabled)return 1.0f;
+ if(c->cellSize<=0.0f||s->lightDirection[1]<=0.0001f)return 0.0f;
+ if(p[1]>=c->height)return 1.0f;
+ x=(p[0]+s->lightDirection[0]*(c->height-p[1])/s->lightDirection[1]-c->originX)/c->cellSize;
+ z=(p[2]+s->lightDirection[2]*(c->height-p[1])/s->lightDirection[1]-c->originZ)/c->cellSize;
+ if(x<0.0f||z<0.0f||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)return 0.0f;
+ x=limit(x-0.5f,0.0f,DM1_MODERN_GRID_SIZE-1.0f);
+ z=limit(z-0.5f,0.0f,DM1_MODERN_GRID_SIZE-1.0f);
+ x0=(int)x;z0=(int)z;x1=x0+1<DM1_MODERN_GRID_SIZE?x0+1:x0;
+ z1=z0+1<DM1_MODERN_GRID_SIZE?z0+1:z0;fx=x-x0;fz=z-z0;
+ return ((c->transmission[z0][x0]*(1.0f-fx)+c->transmission[z0][x1]*fx)*(1.0f-fz)+
+         (c->transmission[z1][x0]*(1.0f-fx)+c->transmission[z1][x1]*fx)*fz)/255.0f;
+}
+
+/* Integrate sunlight through the medium over a bounded view ray. The same
+ * four midpoint samples and phase function are used by the GL renderer. */
+static float sunlight_scatter(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+                              const float p[3],float cap){
+ float ray[3]={p[0]-camera->x,p[1],p[2]-camera->z};
+ float light[3]={s->lightDirection[0],s->lightDirection[1],s->lightDirection[2]};
+ float length,step,density,falloff,transmission=1.0f,scatter=0.0f,cosine,phase;
+ if(!s->canopy.enabled||s->lightIntensity<=0.0f||s->atmosphere.density<=0.0f||cap<=0.0f)
+  return 0.0f;
+ length=sqrtf(dot(ray,ray));if(length<0.0001f)return 0.0f;
+ for(int i=0;i<3;i++)ray[i]/=length;
+ unit(light);cosine=limit(dot(ray,light),-1.0f,1.0f);
+ phase=(1.0f-0.65f*0.65f)/
+       (12.5663706f*powf(fmaxf(1.0f+0.65f*0.65f-1.3f*cosine,0.001f),1.5f));
+ step=fminf(length,16.0f)*0.25f;
+ density=limit(s->atmosphere.density,0.0f,0.25f);
+ falloff=limit(s->atmosphere.heightFalloff,0.0f,4.0f);
+ for(int i=0;i<4;i++){
+  float sample[3]={camera->x+ray[0]*(i+0.5f)*step,ray[1]*(i+0.5f)*step,
+                   camera->z+ray[2]*(i+0.5f)*step};
+  float local=density*expf(-falloff*limit(sample[1]+0.5f,0.0f,1.5f));
+  float segmentT=expf(-local*step);
+  scatter+=transmission*(1.0f-segmentT)*0.72f*phase*
+           s->lightIntensity*canopy_visibility(s,sample);
+  transmission*=segmentT;
+ }
+ return scatter*fminf(1.0f,cap/fmaxf(1.0f-transmission,0.0001f));
+}
+
 /* Match the GL medium integration over the part of the view ray inside
  * the light sphere. The CPU has radial wall shadows, but no mesh shadow cube. */
 static float volume_scatter(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
@@ -1188,7 +1237,7 @@ static void shade(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
   float f0=0.04f*(1.0f-metal)+base[c]*metal;
   float fresnel=f0+(1.0f-f0)*powf(1.0f-vdoth,5.0f);
   float spec=d*g*fresnel/(4.0f*ndotv*ndotl+0.0001f);
-  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl;
+  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*canopy_visibility(s,position);
   float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
       envSpecular[c]*(filteredSpecular?
           f0*environmentBrdf[0]+environmentBrdf[1]:
@@ -1220,9 +1269,10 @@ static void shade(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
   float cap=limit(s->atmosphere.maxOpacity,0.0f,id>=2?0.15f:0.35f);
   float opacity=fminf(1.0f-expf(-depth*density*expf(-falloff*height)),cap);
   float scatter=volume_scatter(s,camera,position,pointShadow,cap);
+  float sunlight=sunlight_scatter(s,camera,position,cap);
   for(c=0;c<3;c++)
    out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*room*opacity+
-          scatter*s->pointLightColor[c]*room;
+          (scatter*s->pointLightColor[c]+sunlight*s->lightColor[c])*room;
  }
 }
 

@@ -935,6 +935,22 @@ int main(void){
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);
  }
+ {
+  /* Exercise the packed canopy grid even when the point light is off. */
+  Dm1ModernCanopy saved=scene.canopy;
+  float closed=0.0f,opened=0.0f;
+  scene.pointLightIntensity=0.0f;
+  scene.canopy.enabled=1;scene.canopy.originX=-32.0f;scene.canopy.originZ=-32.0f;
+  scene.canopy.cellSize=4.0f;scene.canopy.height=2.0f;
+  memset(scene.canopy.transmission,0,sizeof(scene.canopy.transmission));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int pixel=0;pixel<N*3;pixel++)closed+=frame.hdrRgb[pixel];
+  memset(scene.canopy.transmission,255,sizeof(scene.canopy.transmission));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int pixel=0;pixel<N*3;pixel++)opened+=frame.hdrRgb[pixel];
+  assert(opened>closed+1.0f);
+  scene.canopy=saved;
+ }
  dm1_modern_gl_destroy(&backend);
  free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);

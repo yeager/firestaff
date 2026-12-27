@@ -318,6 +318,7 @@ static const char fragment_shader[]=
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
  "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius; uniform int pointPhysical;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
+ "uniform int canopyEnabled; uniform vec2 canopyOrigin; uniform float canopySize,canopyHeight;\n"
  "uniform vec3 atmosphereColor; uniform float atmosphereDensity;\n"
  "uniform float atmosphereHeightFalloff; uniform float atmosphereMaxOpacity;\n"
  "uniform vec2 previousCameraXZ; uniform vec2 previousCameraForward; uniform vec2 viewportSize;\n"
@@ -384,6 +385,30 @@ static const char fragment_shader[]=
  " return atan(d.y,d.x)/6.2831853+0.5;}\n"
  /* Integrate local light only over the part of the view ray inside its
   * influence. The radial wall map also shadows the participating medium. */
+ "float canopyCell(ivec2 cell){int index=cell.y*32+cell.x;\n"
+ " return texelFetch(pointShadowMap,ivec2(index%512,1+index/512),0).r;}\n"
+ "float canopyVisibility(vec3 p){\n"
+ " if(canopyEnabled==0)return 1.0;\n"
+ " if(canopySize<=0.0||lightDirection.y<=0.0001)return 0.0;\n"
+ " if(p.y>=canopyHeight)return 1.0;\n"
+ " vec2 q=(p.xz+lightDirection.xz*(canopyHeight-p.y)/lightDirection.y-canopyOrigin)/canopySize;\n"
+ " if(any(lessThan(q,vec2(0)))||any(greaterThanEqual(q,vec2(32))))return 0.0;\n"
+ " q=clamp(q-vec2(0.5),vec2(0),vec2(31));ivec2 a=ivec2(q),b=min(a+ivec2(1),ivec2(31));\n"
+ " vec2 f=q-vec2(a);return mix(mix(canopyCell(a),canopyCell(ivec2(b.x,a.y)),f.x),\n"
+ " mix(canopyCell(ivec2(a.x,b.y)),canopyCell(b),f.x),f.y); }\n"
+ "float sunlightScatter(float cap){\n"
+ " if(canopyEnabled==0||lightIntensity<=0.0||atmosphereDensity<=0.0||cap<=0.0)return 0.0;\n"
+ " vec3 eye=vec3(cameraXZ.x,0,cameraXZ.y),ray=vWorldPosition-eye;float len=length(ray);\n"
+ " if(len<0.0001)return 0.0;ray/=len;vec3 light=normalize(lightDirection);\n"
+ " float cosine=clamp(dot(ray,light),-1.0,1.0),g=0.65;\n"
+ " float phase=(1.0-g*g)/(12.5663706*pow(max(1.0+g*g-2.0*g*cosine,0.001),1.5));\n"
+ " float stepLength=min(len,16.0)*0.25,transmission=1.0,scatter=0.0;\n"
+ " float density=clamp(atmosphereDensity,0.0,0.25),falloff=clamp(atmosphereHeightFalloff,0.0,4.0);\n"
+ " for(int i=0;i<4;i++){vec3 p=eye+ray*(float(i)+0.5)*stepLength;\n"
+ " float segmentT=exp(-density*exp(-falloff*clamp(p.y+0.5,0.0,1.5))*stepLength);\n"
+ " scatter+=transmission*(1.0-segmentT)*0.72*phase*lightIntensity*canopyVisibility(p);\n"
+ " transmission*=segmentT;}\n"
+ " return scatter*min(1.0,cap/max(1.0-transmission,0.0001));}\n"
  "vec3 volumeScatter(float opacityCap){\n"
  " if(atmosphereDensity<=0.0||opacityCap<=0.0||pointIntensity<=0.0||pointRadius<=0.0)return vec3(0);\n"
  " vec3 eye=vec3(cameraXZ.x,0.0,cameraXZ.y),segment=vWorldPosition-eye;\n"
@@ -402,7 +427,7 @@ static const char fragment_shader[]=
  "  float attenuation=pow(1.0-ratio,2.0);\n"
  "  if(pointPhysical!=0){float window=1.0-pow(ratio,4.0);attenuation=window*window/max(d2,0.0625);}\n"
  "  vec2 radial=p.xz-pointPosition.xz;float radialDistance=length(radial);\n"
- "  float blocker=texture(pointShadowMap,vec2(longitude(radial),0.5)).r;\n"
+ "  float blocker=texture(pointShadowMap,vec2(longitude(radial),1.0/6.0)).r;\n"
  "  float visibility=1.0-smoothstep(blocker+0.015,blocker+0.055,radialDistance);\n"
  "  if(meshShadows!=0&&visibility>0.0&&d<64.0)\n"
  "   visibility*=texture(meshDepth,vec4(fromLight/d,(d-0.003-0.002*d)/64.0));\n"
@@ -677,7 +702,7 @@ static const char fragment_shader[]=
  "   float luma=sourceSmoothSurfaces==1?smoothSource(sourceSurfaceMap,at,2,false).b:floorSample.b;\n"
  "   float y=pow(luma,2.2),a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
- "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*roomScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
+ "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*roomScale*(max(l.y,0.0)*lightIntensity*lightColor*canopyVisibility(vWorldPosition)/3.14159265+environmentColor*0.55);\n"
  "   incoming=mix(vec3(min(target,1.0)),floorDiffuse,0.4);}\n"
  "   float pass=0.96*(1.0-pow(1.0-clamp(dot(normalize(vNormal),v),0.0,1.0),5.0));\n"
  "   float transmission=0.69*pass*pass*pass*pass;\n"
@@ -687,7 +712,7 @@ static const char fragment_shader[]=
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
  " vec3 f0=mix(vec3(0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
- " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
+ " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl*canopyVisibility(vWorldPosition);\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
  " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
@@ -710,9 +735,9 @@ static const char fragment_shader[]=
  " float softness=clamp(pointShadowSoftness,0.0,0.12)/6.2831853;\n"
  " float visibility=0.0; float radialDistance=length(radial);\n"
  " if(softness>0.0){for(int tap=-1;tap<=1;tap++){\n"
- " float blocker=texture(pointShadowMap,vec2(angle+float(tap)*softness,0.5)).r;\n"
+ " float blocker=texture(pointShadowMap,vec2(angle+float(tap)*softness,1.0/6.0)).r;\n"
  " visibility+=radialDistance<=blocker+0.035?1.0:0.0;}visibility/=3.0;}\n"
- " else{float blocker=texture(pointShadowMap,vec2(angle,0.5)).r;\n"
+ " else{float blocker=texture(pointShadowMap,vec2(angle,1.0/6.0)).r;\n"
  " visibility=radialDistance<=blocker+0.035?1.0:0.0;}\n"
  " vec3 pointDir=pointVector/pointDistance;vec3 pointHalf=normalize(v+pointDir);\n"
  " float pNl=max(dot(n,pointDir),0.0),pNh=max(dot(n,pointHalf),0.0);\n"
@@ -773,7 +798,7 @@ static const char fragment_shader[]=
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
  " float scatterCap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
- " shaded+=volumeScatter(scatterCap)*room;\n"
+ " shaded+=(volumeScatter(scatterCap)+sunlightScatter(scatterCap)*lightColor)*room;\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
@@ -2279,7 +2304,8 @@ static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
 
 static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
  enum { BINS=DM1_MODERN_POINT_SHADOW_BINS };
- float depth[BINS],radius=fmaxf(0.1f,scene->pointLightRadius);
+ float depth[BINS*3]={0},radius=fmaxf(0.1f,scene->pointLightRadius);
+ _Static_assert(BINS==512&&DM1_MODERN_GRID_SIZE==32,"Canopy texture layout");
  int i;
  GlApi *g=&state->gl;
  for(i=0;i<BINS;i++){
@@ -2287,8 +2313,11 @@ static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
   depth[i]=radial_occluder(scene,scene->pointLightPosition[0],
                            scene->pointLightPosition[2],cosf(angle),sinf(angle),radius);
  }
+ if(scene->canopy.enabled)
+  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+   depth[BINS+z*DM1_MODERN_GRID_SIZE+x]=scene->canopy.transmission[z][x]/255.0f;
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
- g->TexImage2D(GL_TEXTURE_2D,0,GL_R32F,BINS,1,0,GL_RED,GL_FLOAT,depth);
+ g->TexImage2D(GL_TEXTURE_2D,0,GL_R32F,BINS,3,0,GL_RED,GL_FLOAT,depth);
  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
@@ -2745,7 +2774,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
- if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
+ if(scene->canopy.enabled||(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f))
   upload_point_shadow(state,scene);
  float roomScale=scene->srgbToLinear[scene->sourceRoomWhite];
  for(int c=0;c<3;c++)
@@ -2784,6 +2813,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"pointShadowSoftness",scene->pointShadowSoftnessRadians);
  uniform3(g,state->program,"environmentColor",scene->environmentColor);
  uniform3(g,state->program,"atmosphereColor",scene->atmosphere.color);
+ uniform_integer(g,state->program,"canopyEnabled",scene->canopy.enabled!=0);
+ uniform2(g,state->program,"canopyOrigin",scene->canopy.originX,scene->canopy.originZ);
+ uniform1(g,state->program,"canopySize",scene->canopy.cellSize);
+ uniform1(g,state->program,"canopyHeight",scene->canopy.height);
  uniform1(g,state->program,"atmosphereDensity",scene->atmosphere.density);
  uniform1(g,state->program,"atmosphereHeightFalloff",scene->atmosphere.heightFalloff);
  uniform1(g,state->program,"atmosphereMaxOpacity",scene->atmosphere.maxOpacity);

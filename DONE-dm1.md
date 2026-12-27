@@ -12793,5 +12793,6 @@ rendered in the test scene. G649 still has extra strands in Modern.
 
 The [Modern lighting notes](docs/design/MODERN_3D_LIGHTING.md) describe
 bounded volumetric scattering, haze, optional metallic maps, opt-in planar
-water and depth of field. Six focused scene, asset, bridge and GL tests
+water and depth of field. An optional canopy transmission grid controls directional sunlight and
+volumetric scattering. Six focused scene, asset, bridge and GL tests
 passed locally. Water ownership and general eye classification remain open.

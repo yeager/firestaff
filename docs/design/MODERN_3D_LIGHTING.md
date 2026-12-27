@@ -2,8 +2,10 @@
 
 ## Implemented paths
 
-DM1 Modern uses a bounded four-sample point-light scattering approximation
-and blue distance/height haze. The OpenGL path samples light visibility;
+DM1 Modern uses bounded four-sample point-light and directional sunlight
+scattering with blue distance/height haze. An optional scene-owned 32×32
+canopy transmission grid projects gaps onto direct light and the medium.
+The grid is disabled by default and is opaque outside its bounds. The OpenGL path samples light visibility;
 the CPU path uses its available shadow approximation. Existing PBR
 materials accept albedo, normal, roughness and optional metallic maps.
 A missing metallic map uses the material scalar. The reviewed asset loader
@@ -33,8 +35,8 @@ behavior, not a complete visual match in a playable dungeon.
 
 Connect water ownership to verified source geometry before enabling planar
 reflections during play. Extend eye classification to other models and
-verify focus in live scenes. Add matched outdoor scenes for canopy sunlight
-and atmospheric city views where applicable. Measure GPU and CPU cost at
+verify focus in live scenes. Author canopy grids in matched outdoor scenes and verify sunlight and
+atmospheric city views where applicable. Measure GPU and CPU cost at
 4K and 32:9 on target hardware. CSB planar water and camera focus remain
 open. DM2 Modern still falls back to the existing presentation, and its
 experimental GPU preview does not provide these Modern features.

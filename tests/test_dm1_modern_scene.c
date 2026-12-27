@@ -292,6 +292,26 @@ int main(void) {
    assert(dm1_modern_scene_render(&scene,&camera,&frame));
   }
  }
+ {
+  /* Canopy ownership is explicit. Closed cells block the sun, open cells
+   * transmit it, and disabling the canopy restores the original scene. */
+  float closed=0.0f,opened=0.0f,disabled=0.0f;
+  Dm1ModernCanopy saved=scene.canopy;
+  assert(!scene.canopy.enabled);
+  scene.canopy.enabled=1;scene.canopy.originX=-32.0f;scene.canopy.originZ=-32.0f;
+  scene.canopy.cellSize=4.0f;scene.canopy.height=2.0f;
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  for(i=0;i<N*3;i++)closed+=frame.hdrRgb[i];
+  memset(scene.canopy.transmission,255,sizeof(scene.canopy.transmission));
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  for(i=0;i<N*3;i++)opened+=frame.hdrRgb[i];
+  scene.canopy.enabled=0;
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+  for(i=0;i<N*3;i++)disabled+=frame.hdrRgb[i];
+  assert(opened>closed+1.0f&&opened>disabled);
+  scene.canopy=saved;
+  assert(dm1_modern_scene_render(&scene,&camera,&frame));
+ }
  scratch=calloc(N*3,sizeof(float));baseline=calloc(N*3,sizeof(float));
  assert(scratch&&baseline);
  memcpy(baseline,frame.hdrRgb,N*3*sizeof(float));
