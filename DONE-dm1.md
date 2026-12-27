@@ -12045,3 +12045,12 @@ Helm of Darc and Dexhelm. The four inventory icons remain source-checked.
 Bob reproduced the 512-point, 980-triangle export byte for byte. Focused
 source, CPU and OpenGL tests cover identity, mirroring and occlusion.
 Live floor and inventory captures remain unverified.
+
+## Modern planked shields
+
+PC34 G509 uses a shared Bob model for the Wooden Shield, Large Shield,
+Shield of Lyte and Shield of Darc. Source checks cover the 70x20 graphic,
+icons 108–111 and mirror handling. Bob reproduced all 1,044 triangles
+byte for byte. CPU and OpenGL checks passed for the floor and inventory
+angles. G553 retains its existing presentation. Live shield captures
+remain unverified.

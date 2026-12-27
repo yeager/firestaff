@@ -1047,6 +1047,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(6.32f/21.0f);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_wooden_shield_icon(subtype)>=0){
+        p.height=p.width*DM1_MODERN_SHIELD_HEIGHT_RATIO;
+        p.sourceItemDisplayTilt=1;
+    }
     if(type==THING_TYPE_ARMOUR&&dm1_modern_closed_helmet_icon(subtype)>=0)
         p.height=p.width*(20.0f/34.0f);
     if(type==THING_TYPE_ARMOUR&&(subtype==25u||subtype==26u||

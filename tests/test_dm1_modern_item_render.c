@@ -32,7 +32,10 @@ static unsigned crownSubtype=23,crownTilt;
 #ifdef DM1_ITEM_HELMET_TEST
 static unsigned helmetSubtype=25,helmetMirror;
 #endif
-#if !defined(DM1_ITEM_CROWN_TEST) && !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
+#ifdef DM1_ITEM_SHIELD_TEST
+static unsigned shieldSubtype=30,shieldTilt;
+#endif
+#if !defined(DM1_ITEM_SHIELD_TEST) && !defined(DM1_ITEM_CROWN_TEST) && !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -134,7 +137,10 @@ static int render(int clipped,unsigned *coverage)
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
-#ifdef DM1_ITEM_CROWN_TEST
+#ifdef DM1_ITEM_SHIELD_TEST
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=shieldSubtype;p.sourceItemFacing=3;
+ p.sourceItemDisplayTilt=shieldTilt;
+#elif defined(DM1_ITEM_CROWN_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=crownSubtype;p.sourceItemFacing=3;
  p.sourceItemDisplayTilt=crownTilt;
 #elif defined(DM1_ITEM_BOULDER_TEST)
@@ -170,7 +176,9 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_GREAVES_TEST
  p.height=p.width*(25.0f/64.0f);
 #endif
-#ifdef DM1_ITEM_CROWN_TEST
+#ifdef DM1_ITEM_SHIELD_TEST
+ p.height=p.width*DM1_MODERN_SHIELD_HEIGHT_RATIO;
+#elif defined(DM1_ITEM_CROWN_TEST)
  p.height=p.width*(6.32f/21.0f);
 #elif defined(DM1_ITEM_BOULDER_TEST)
  p.height=p.width*(14.0f/23.0f);
@@ -215,7 +223,7 @@ static int render(int clipped,unsigned *coverage)
   int i=y*W+x;
   if(material[i]!=13)continue;
   if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
-#if defined(DM1_ITEM_CROWN_TEST) || defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST) || defined(DM1_ITEM_BOULDER_TEST)
+#if defined(DM1_ITEM_SHIELD_TEST) || defined(DM1_ITEM_CROWN_TEST) || defined(DM1_ITEM_CHEST_TEST) || defined(DM1_ITEM_HELMET_TEST) || defined(DM1_ITEM_JERKIN_TEST) || defined(DM1_ITEM_CUIRASS_TEST) || defined(DM1_ITEM_GREAVES_TEST) || defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST) || defined(DM1_ITEM_BOULDER_TEST)
   float n2=0;
   for(int c=0;c<3;c++)n2+=normal[3*i+c]*normal[3*i+c];
   if(!isfinite(n2)||n2<0.9f||n2>1.1f)return 0;
@@ -322,6 +330,30 @@ int main(void)
   potionSubtype=20;
   if(!render(0,&smooth)||smooth!=full)return 1;
   potionSubtype=16;
+ }
+#endif
+#if defined(DM1_ITEM_SHIELD_TEST)
+ {
+  const DM1ModernItemImport *shield=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,30);
+  const unsigned variants[]={30,42,47,52};
+  unsigned roles=0,coverage;
+  if(!shield||shield->materialCount!=3||shield->rest->indexCount!=3132||
+     shield->materials[0].metallic!=0||shield->materials[0].roughness<0.7f||
+     shield->materials[1].metallic<0.7f||shield->materials[2].metallic<0.7f)return 1;
+  for(unsigned i=0;i<shield->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=shield->rest->vertices+i;
+   float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
+   if(!isfinite(n)||fabsf(n-1)>0.001f||v->y<0||v->y>1.8001f)return 1;
+   roles|=1u<<v->material;
+  }
+  if(roles!=7)return 1;
+  for(unsigned i=0;i<4;i++){
+   shieldSubtype=variants[i];
+   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,shieldSubtype)!=shield)return 1;
+   for(shieldTilt=0;shieldTilt<=1;shieldTilt++)
+    if(!render(0,&coverage)||coverage<100)return 1;
+  }
+  shieldSubtype=30;shieldTilt=0;
  }
 #endif
 #if defined(DM1_ITEM_CROWN_TEST)
@@ -507,6 +539,8 @@ int main(void)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
     dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
     dm1_modern_item_import(THING_TYPE_POTION,21)||
+#elif defined(DM1_ITEM_SHIELD_TEST)
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,30))||
 #elif defined(DM1_ITEM_CROWN_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_ARMOUR,23))||
 #elif defined(DM1_ITEM_BOULDER_TEST)

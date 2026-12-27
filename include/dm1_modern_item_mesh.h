@@ -20,6 +20,20 @@ static inline int dm1_modern_closed_helmet_icon(unsigned subtype)
     default: return -1;
     }
 }
+/* ReDMCSB DUNGEON.C G0237:180,192,197,202. Only these armour
+ * rows use the planked G509 shield. The smaller G553 shields differ. */
+static inline int dm1_modern_wooden_shield_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 30: return 108;
+    case 42: return 109;
+    case 47: return 110;
+    case 52: return 111;
+    default: return -1;
+    }
+}
+/* Bob shield bounds, including the raised handgrip. */
+#define DM1_MODERN_SHIELD_HEIGHT_RATIO (5.87f/70.02f)
 /* Caller must also match the F0115 receipt's map, square and cell to this Thing. */
 int dm1_modern_item_identity(const struct DungeonThings_Compat *things,
     unsigned short thing,int graphic,unsigned *type,unsigned *subtype);

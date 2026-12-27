@@ -1,9 +1,11 @@
 /* G508 is shared by PC34 C06 armour subtypes 25, 26, 27 and 36.
  * G551 uses the hinged visor and neck guard from the CSB model.
+ * G509 has a wooden body, a metal rim and a raised grip.
  * DUNVIEW.C G0209 and DUNGEON.C G0237 own the source selection. */
 #include "dm1_modern_item_mesh.h"
 #include "csb_v22_iron_helmet.h"
 #include "csb_v22_closed_helmet.h"
+#include "csb_v22_wooden_shield.h"
 #include "dm1_modern_item_normals.h"
 #include <math.h>
 #include <string.h>
@@ -19,21 +21,33 @@ static const DM1ModernCreatureMaterial closedFinishes[3]={
     {{0.019f,0.018f,0.018f},0.71f,0.0f,{0}}
 };
 
-const DM1ModernItemImport *dm1_modern_helmet_import(int closed)
+static const DM1ModernCreatureMaterial shieldFinishes[3]={
+    {{0.23f,0.076f,0.018f},0.78f,0.0f,{0}},
+    {{0.39f,0.40f,0.42f},0.36f,0.85f,{0}},
+    {{0.14f,0.14f,0.15f},0.48f,0.80f,{0}}
+};
+
+enum ArmourModel { IRON_HELMET, CLOSED_HELMET, WOODEN_SHIELD, MODEL_COUNT };
+
+/* All three Bob exports store the material in the U atlas quarter. */
+static const DM1ModernItemImport *armour_import(enum ArmourModel variant)
 {
-    static DM1ModernCreatureMesh meshes[2];
-    static DM1ModernCreatureSurface surfaces[2][DM1_MODERN_CREATURE_MAX_VERTICES];
-    static DM1ModernItemImport assets[2];
+    static DM1ModernCreatureMesh meshes[MODEL_COUNT];
+    static DM1ModernCreatureSurface surfaces[MODEL_COUNT][DM1_MODERN_CREATURE_MAX_VERTICES];
+    static DM1ModernItemImport assets[MODEL_COUNT];
     static float raw[DM1_MODERN_CREATURE_MAX_VERTICES*8u];
-    unsigned variant=!!closed;
+    static const DM1ModernCreatureMaterial *const finishesByModel[]={
+        finishes,closedFinishes,shieldFinishes
+    };
+    static int (*const builders[])(float *,size_t,int *)={
+        csb_v22_iron_helmet_build,csb_v22_closed_helmet_build,csb_v22_wooden_shield_build
+    };
     DM1ModernCreatureMesh *mesh=&meshes[variant];
-    const DM1ModernCreatureMaterial *materials=closed?closedFinishes:finishes;
-    int (*build)(float *,size_t,int *)=closed?csb_v22_closed_helmet_build:
-                                              csb_v22_iron_helmet_build;
+    const DM1ModernCreatureMaterial *materials=finishesByModel[variant];
     int count=0;
     float low=INFINITY,high=-INFINITY;
     if(mesh->indexCount)return &assets[variant];
-    if(!build(raw,sizeof(raw)/sizeof(raw[0]),&count) ||
+    if(!builders[variant](raw,sizeof(raw)/sizeof(raw[0]),&count) ||
        count<=0 || count>(int)DM1_MODERN_CREATURE_MAX_VERTICES ||
        count>(int)DM1_MODERN_CREATURE_MAX_INDICES || count%3)return NULL;
     for(int i=0;i<count;i++){
@@ -54,7 +68,7 @@ const DM1ModernItemImport *dm1_modern_helmet_import(int closed)
         mesh->indices[i]=(uint16_t)i;
     }
     mesh->vertexCount=mesh->indexCount=(unsigned)count;
-    if(closed)dm1_modern_item_smooth_normals(mesh,0.80f);
+    if(variant!=IRON_HELMET)dm1_modern_item_smooth_normals(mesh,0.80f);
     for(int i=0;i<count;i++){
         const DM1ModernCreatureVertex *v=mesh->vertices+i;
         const DM1ModernCreatureMaterial *m=&materials[v->material];
@@ -67,4 +81,14 @@ const DM1ModernItemImport *dm1_modern_helmet_import(int closed)
 fail:
     memset(mesh,0,sizeof(*mesh));
     return NULL;
+}
+
+const DM1ModernItemImport *dm1_modern_helmet_import(int closed)
+{
+    return armour_import(closed?CLOSED_HELMET:IRON_HELMET);
+}
+
+const DM1ModernItemImport *dm1_modern_wooden_shield_import(void)
+{
+    return armour_import(WOODEN_SHIELD);
 }

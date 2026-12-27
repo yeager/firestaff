@@ -561,7 +561,7 @@ jobs:
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          --timeout 180 -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|helmet|jerkin|jeweled_crown|mail|robe|rope|scroll|waterskin)_render(_gl)?)$'
+          --timeout 180 -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|helmet|jerkin|jeweled_crown|mail|robe|rope|scroll|shield|waterskin)_render(_gl)?)$'
 
       - name: Run focused DM1 native gameplay regressions
         if: matrix.full_ctest

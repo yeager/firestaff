@@ -264,6 +264,48 @@ int main(void)
   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
   things.armours=NULL;things.armourCount=0;
  }
+ /* F0033 selects four distinct icons for the G509 shield. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short shield=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const unsigned variants[]={30,42,47,52},icons[]={108,109,110,111};
+  const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,30);
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  if(!asset)return 1;
+  const unsigned smaller[]={28,29,31};
+  for(unsigned n=0;n<3;n++)
+   if(dm1_item_sprite_index(THING_TYPE_ARMOUR,smaller[n])!=553||
+      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,smaller[n])==asset)return 1;
+  for(unsigned n=0;n<4;n++){
+   unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
+   if(dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=509||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,shield,0)!=(int)icons[n]||
+      !dm1_modern_item_identity(&things,shield,509,&type,&sub)||
+      type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_import_checked(type,sub)!=asset||
+      dm1_modern_item_identity(&things,shield,553,&type,&sub))return 1;
+   raw[2]=(unsigned char)variants[(n+1)%4];
+   if(dm1_modern_item_identity(&things,shield,509,&type,&sub))return 1;
+   for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=509;r.assetWidth=70;r.assetHeight=20;r.sourceMirrored=mirror;
+    p.width=70;p.height=20;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(!p.sourceItemMesh||p.width!=70||fabsf(p.height-5.87f)>0.01f||
+       p.y!=0.5f*p.height||p.previousY!=p.y||p.sourceItemDisplayTilt||
+       p.sourceItemMirror!=mirror||
+       p.sourceItemFacing!=((d+2)&3))return 1;
+    r.assetWidth=57;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
+  things.armours=NULL;things.armourCount=0;
+ }
  /* F0033 selects four distinct icons for the G551 closed visor. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
