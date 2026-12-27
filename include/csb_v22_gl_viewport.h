@@ -31,6 +31,11 @@ int csb_v22_gl_viewport_draw(
     uint8_t *output_rgba, size_t output_size, int output_stride,
     int *out_quads);
 
+/* Resize the scene targets without changing viewport output dimensions.
+ * Requires the same current context as open and draw. */
+int csb_v22_gl_viewport_set_scene_scale(
+    CSB_V22_GLViewport *viewport, float scene_scale);
+
 /* Optional temporal resolve for the complete source scene and supported
  * actors. Mode switches and rejected frames reset the history. */
 int csb_v22_gl_viewport_set_temporal_aa(

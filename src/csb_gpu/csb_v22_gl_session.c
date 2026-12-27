@@ -1,4 +1,5 @@
 #include "csb_v22_gl_session.h"
+#include "csb_v22_dynamic_scale.h"
 
 #include <SDL3/SDL.h>
 
@@ -11,6 +12,7 @@ typedef struct CSB_V22_GLSessionState {
     CSB_V22_GLViewport viewport;
     uint8_t *rgba;
     int width, height;
+    CSB_V22_DynamicScale dynamic_scale;
 } CSB_V22_GLSessionState;
 
 static int restore_context(SDL_Window *window, SDL_GLContext context,
@@ -67,6 +69,13 @@ int csb_v22_gl_session_open(
     if (!state) return 0;
     state->width = width;
     state->height = height;
+    /* Explicit render scale settings always take precedence. Small scenes
+     * retain native resolution without timing or allocation overhead. */
+    const char *dynamic = getenv("FIRESTAFF_CSB_DYNAMIC_SCALE");
+    csb_v22_dynamic_scale_init(&state->dynamic_scale,
+        (double)width * height >= 1280.0 * 720.0 &&
+        !getenv("FIRESTAFF_CSB_RENDER_SCALE") &&
+        (!dynamic || strcmp(dynamic, "0") != 0));
     previous_window = SDL_GL_GetCurrentWindow();
     previous_context = SDL_GL_GetCurrentContext();
     if (previous_context && !previous_window) {
@@ -119,6 +128,7 @@ static int session_draw(
     SDL_Window *previous_window;
     SDL_GLContext previous_context;
     int quads, drawn, row;
+    Uint64 start = 0;
     size_t row_bytes;
     if (!state || !profile || !runtime || !active_palette_rgb6 ||
         !view_projection || !output_rgba || !out_quads ||
@@ -134,11 +144,21 @@ static int session_draw(
     previous_context = SDL_GL_GetCurrentContext();
     if ((previous_context && !previous_window) ||
         !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
+    if (state->dynamic_scale.enabled) start = SDL_GetTicksNS();
     drawn = csb_v22_gl_viewport_draw(
         &state->viewport, profile, runtime, active_palette_rgb6,
         view_projection, transient ? output_rgba : state->rgba,
         transient ? output_size : row_bytes * (size_t)state->height,
         transient ? output_stride : state->width * 4, &quads);
+    if (drawn && state->dynamic_scale.enabled) {
+        double ms = (double)(SDL_GetTicksNS() - start) / 1000000.0;
+        int level = csb_v22_dynamic_scale_observe(&state->dynamic_scale, ms);
+        if (level >= 0) {
+            int resized = csb_v22_gl_viewport_set_scene_scale(
+                &state->viewport, csb_v22_dynamic_scale_value(level));
+            csb_v22_dynamic_scale_commit(&state->dynamic_scale, level, resized);
+        }
+    }
     if (!restore_context(previous_window, previous_context, state->window) ||
         !drawn) return 0;
     if (!transient)

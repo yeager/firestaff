@@ -864,6 +864,89 @@ failed:
     return 0;
 }
 
+int csb_v22_gl_renderer_set_scene_scale(
+    CSB_V22_GLRenderer *renderer, float scene_scale)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    CSB_V22_GLHostBindings bindings;
+    GLuint textures[7] = {0}, fbos[3] = {0};
+    GLuint old_textures[7], old_fbos[3];
+    GLint draw_fbo, read_fbo, unpack_buffer;
+    const GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    int width, height, ok = 0;
+    if (!state || !isfinite(scene_scale) ||
+        scene_scale < 0.5f || scene_scale > 1.0f) return 0;
+    width = (int)ceilf(state->width * scene_scale);
+    height = (int)ceilf(state->height * scene_scale);
+    if (width == state->scene_width && height == state->scene_height) return 1;
+    capture_host_bindings(&bindings);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack_buffer);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glGenTextures(7, textures);
+    glGenFramebuffers(3, fbos);
+    /* HDR color, motion, scene depth, history depth, two history colors,
+     * and the quarter-resolution bloom pyramid. */
+    upload_texture(textures[0], GL_RGBA16F, width, height,
+                   GL_RGBA, GL_FLOAT, NULL, scene_scale < 1.0f ? GL_LINEAR : GL_NEAREST,
+                   GL_CLAMP_TO_EDGE);
+    upload_texture(textures[1], GL_RGBA16F, width, height,
+                   GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
+    for (int j = 2; j < 4; ++j)
+        upload_texture(textures[j], GL_DEPTH_COMPONENT24, width, height,
+                       GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL,
+                       GL_NEAREST, GL_CLAMP_TO_EDGE);
+    for (int j = 4; j < 6; ++j)
+        upload_texture(textures[j], GL_RGBA16F, width, height,
+                       GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    upload_texture(textures[6], GL_RGBA16F, (width+3)/4, (height+3)/4,
+                   GL_RGBA, GL_FLOAT, NULL, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbos[0]);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, textures[1], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, textures[2], 0);
+    glDrawBuffers(2, attachments);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbos[1]);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[4], 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbos[2]);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[6], 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE ||
+        glGetError() != GL_NO_ERROR) goto done;
+    old_textures[0] = state->hdr_color; old_textures[1] = state->motion_color;
+    old_textures[2] = state->hdr_depth; old_textures[3] = state->history_depth;
+    old_textures[4] = state->temporal_color[0]; old_textures[5] = state->temporal_color[1];
+    old_textures[6] = state->bloom_color;
+    old_fbos[0] = state->hdr_fbo; old_fbos[1] = state->temporal_fbo; old_fbos[2] = state->bloom_fbo;
+    state->hdr_color = textures[0]; state->motion_color = textures[1];
+    state->hdr_depth = textures[2]; state->history_depth = textures[3];
+    state->temporal_color[0] = textures[4]; state->temporal_color[1] = textures[5];
+    state->bloom_color = textures[6];
+    state->hdr_fbo = fbos[0]; state->temporal_fbo = fbos[1]; state->bloom_fbo = fbos[2];
+    state->scene_width = width; state->scene_height = height;
+    state->history_valid = 0; state->history_index = 0; state->jitter_index = 0;
+    ok = 1;
+done:
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    restore_host_bindings(&bindings);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack_buffer);
+    if (ok) {
+        glDeleteTextures(7, old_textures);
+        glDeleteFramebuffers(3, old_fbos);
+    } else {
+        glDeleteTextures(7, textures);
+        glDeleteFramebuffers(3, fbos);
+        /* Allocation errors must not poison the next draw on the old targets. */
+        for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {}
+    }
+    return ok;
+}
+
 int csb_v22_gl_renderer_create(
     CSB_V22_GLRenderer *renderer, int width, int height,
     const uint8_t *albedo_rgba, size_t albedo_size,

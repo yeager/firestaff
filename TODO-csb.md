@@ -4300,3 +4300,10 @@ Evaluate soft penumbrae and shadows from actors and other cutout geometry.
 Inspect sliding, vertical and destroyed doors at oblique angles in
 live scenes. The shallow section uses boundary UVs on its edges.
 Interior holes retain the source alpha mask and have no extruded rims.
+
+## CSB adaptive resolution measurements
+
+Measure sustained frame pacing and quality transitions in live Modern
+gameplay on physical 4K and 32:9 displays. The controller measures
+scene work and readback only. Page composition and desktop presentation
+remain outside its timing budget.

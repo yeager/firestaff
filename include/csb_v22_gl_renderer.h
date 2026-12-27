@@ -61,6 +61,12 @@ int csb_v22_gl_renderer_create_scaled(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Resize only the HDR scene targets. The output size stays fixed.
+ * Requires the renderer's current context. Failure retains the old targets.
+ * Successful changes discard temporal history. */
+int csb_v22_gl_renderer_set_scene_scale(
+    CSB_V22_GLRenderer *renderer, float scene_scale);
+
 /* Optional Modern art study. Loads the shared dungeon PBR pack from its
  * maps directory. Failure leaves the existing source materials active. */
 int csb_v22_gl_renderer_load_shared_dungeon(

@@ -11709,3 +11709,21 @@ door, entrance, palette and viewport restoration checks. An isolated
 source panel rotated 60 degrees showed 507–508 changed pixels when its
 Modern edges were enabled on the two drivers. These tests
 do not establish the appearance of damaged edges at close range.
+
+## CSB Modern adaptive scene resolution
+
+Large Modern viewports measure completed scene draws, including GPU
+readback, in 30-frame windows. The scene targets move among 100%, 85%,
+70% and 55% resolution with a 120-frame cooldown. The output page,
+HUD and input coordinates retain their dimensions. An explicit
+FIRESTAFF_CSB_RENDER_SCALE overrides adaptation. Set
+FIRESTAFF_CSB_DYNAMIC_SCALE=0 to disable it.
+
+The controller test covers hysteresis, cooldown, transient stalls and
+allocation failure. F31E/J hardware and Mesa GL probes verified
+reduced-resolution output, exact native restoration and temporal
+history reset after resizing. A three-frame 2464x1496 aperture sample
+on this host measured 18.05/13.23 ms at 100%/70% on radeonsi and
+18.62/13.77 ms on llvmpipe. These include synchronous readback and
+exclude HUD composition and desktop presentation. They are short
+samples, not sustained physical-display measurements.

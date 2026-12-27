@@ -1839,6 +1839,14 @@ static float csb_modern_scene_scale(void)
     return scale;
 }
 
+int csb_v22_gl_viewport_set_scene_scale(
+    CSB_V22_GLViewport *viewport, float scene_scale)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && csb_v22_gl_renderer_set_scene_scale(&state->renderer, scene_scale);
+}
+
 int csb_v22_gl_viewport_open(
     CSB_V22_GLViewport *viewport, int width, int height,
     const CSB_V1_BootProfile *profile,

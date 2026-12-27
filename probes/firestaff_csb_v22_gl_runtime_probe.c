@@ -150,6 +150,51 @@ done:
     return ok;
 }
 
+/* Measure the 11x source aperture used on a 2160-line display.
+ * Includes synchronous readback. The HUD and desktop compositor are outside
+ * this measurement. */
+static int bench_scene_scale(
+    const CSB_V22_DrawPacket *packet, const CSB_V22_LiveMaterialF31 *material,
+    const float *environment)
+{
+    const int width = 224 * 11, height = 136 * 11;
+    const size_t bytes = (size_t)width * height * 4u;
+    CSB_V22_GLRenderer renderer = {0};
+    uint8_t *pixels = malloc(bytes);
+    float projection[16];
+    int ok = 0;
+    if (!pixels ||
+        !csb_v22_gl_frame_bridge_projection(width, height, projection) ||
+        !csb_v22_gl_renderer_create(&renderer, width, height,
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS)) goto done;
+    printf("CSB aperture benchmark renderer=%s\n", glGetString(GL_RENDERER));
+    for (int level = 0; level < 2; ++level) {
+        size_t varied = 0;
+        float scale = level ? 0.70f : 1.0f;
+        Uint64 start;
+        if (!csb_v22_gl_renderer_set_scene_scale(&renderer, scale) ||
+            !csb_v22_gl_renderer_draw(&renderer, packet, projection,
+                                       pixels, bytes, width * 4)) goto done;
+        start = SDL_GetTicksNS();
+        for (int frame = 0; frame < 3; ++frame)
+            if (!csb_v22_gl_renderer_draw(&renderer, packet, projection,
+                                         pixels, bytes, width * 4)) goto done;
+        double mean_ms = (double)(SDL_GetTicksNS() - start) / 3000000.0;
+        for (size_t p = 4; p < bytes; p += 4)
+            varied += memcmp(pixels, pixels + p, 3) != 0;
+        if (varied < 1000) goto done;
+        printf("CSB aperture benchmark: %dx%d scale=%.2f mean_ms=%.2f frames=3 varied=%zu\n",
+               width, height, scale, mean_ms, varied);
+    }
+    ok = 1;
+done:
+    csb_v22_gl_renderer_destroy(&renderer);
+    free(pixels);
+    return ok;
+}
+
 static int write_capture(const char *path, const uint8_t *rgba)
 {
     FILE *file;
@@ -538,6 +583,10 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--bench-scene-scale") == 0) {
+        ok = bench_scene_scale(&packet, material, environment);
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--bench-readback") == 0) {
         ok = bench_readback(&packet, material, environment);
         goto cleanup;
@@ -566,6 +615,44 @@ int main(int argc, char **argv)
         puts("CSB live scene scale: scaled=changed invalid=native");
         ok = 1;
         goto cleanup;
+    }
+    {
+        /* Reallocate scene targets at reduced resolution, then restore
+         * native output. Invalid scales must leave the renderer usable. */
+        size_t scaled_pixels = 0;
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       first, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_set_scene_scale(&renderer, 0.49f) ||
+            !csb_v22_gl_renderer_set_scene_scale(&renderer, 0.70f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       second, pixels, WIDTH * 4)) goto cleanup;
+        for (size_t p = 0; p < pixels; p += 4)
+            scaled_pixels += memcmp(first + p, second + p, 3) != 0;
+        if (scaled_pixels < 100 ||
+            !csb_v22_gl_renderer_set_scene_scale(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB scene target resize: changed=%zu native_restored=yes\n",
+               scaled_pixels);
+    }
+    {
+        /* A resize must start a fresh temporal sequence, even when returning
+         * to the original dimensions. */
+        if (!csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       second, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_set_scene_scale(&renderer, 0.70f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       second, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_set_scene_scale(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0 ||
+            !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0)) goto cleanup;
+        puts("CSB scene target resize: temporal_history_reset=yes");
     }
     if (!check_door_section(&renderer, runtime, material, view_projection,
                             first, second, pixels)) goto cleanup;

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Adapt CSB Modern scene resolution under sustained load on large
+  viewports while preserving the output page and HUD.
+
 - Add optional beveled PBR volumes for partially open and closed DM2 door panels in the experimental GPU preview.
 - CSB Modern gives moving door panels shallow 3D sections while
   retaining the original panel masks for torch shadows.
