@@ -12809,6 +12809,20 @@ mask with the original opaque pixels at 4× scale, the mean
 intersection over union improved from 0.376 to 0.535. The clipped
 D1L view has the lowest overlap at 0.446.
 
+## Modern PC34 blue clothing
+
+TIGGY’s Kirtle, CHANI’s Gunna, GANDO’s Blue Pants and STAMM’s Tunic
+produced identical G568 images in controlled Hall views. The
+[Bob model](tools/bob/README.md#pc34-g568-blue-garments) preserves
+the separate torso and leg identities. Native inventory clicks and
+drops in both near cells verified icons 69, 86, 89 and 73. A stale
+decoded record for another garment in the same slot blocked the model.
+
+The 61 × 18 images at (37,146) and (124,146) each retained all 667
+indexed samples. CPU and GL material masks matched at 896 × 544 in
+all eight views. The 10,903 left and 10,782 right mask pixels gave
+85.7% and 86.1% intersection over union with the 4× source silhouettes.
+
 ## Modern PC34 Robe and Fine Robe leg slots
 
 The [Bob skirt](tools/bob/README.md#pc34-g523-robe-skirts) replaces

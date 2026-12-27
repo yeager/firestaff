@@ -1792,18 +1792,25 @@ static int progressive_garment_drop(const M11_GameViewState *view)
         return 0;
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
     int cell=(r.sourceCell+4-view->world.party.direction)&3;
+    int blue=r.graphicsId==568;
+    int width=blue?61:64,height=blue?18:16;
     if(!r.valid || !r.floorItemLane || r.sourceZone!=2500 ||
        r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(0,0) ||
        r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=view->world.party.mapX ||
        r.sourceMapY!=view->world.party.mapY || cell>=2 ||
        r.sourceScaleIndex!=-1 || r.sourceScaleUnits!=32 || r.sourcePaletteIndex ||
-       (r.graphicsId!=523 && r.graphicsId!=522) || r.assetWidth!=64 || r.assetHeight!=16 ||
-       r.destinationW!=64 || r.destinationH!=16 || r.destinationY!=148 ||
-       /* F0115:4837 initializes G0217 by absolute cell. */
-       r.destinationX!=(cell?126:34)+((r.sourceCell&1)?-3:2) ||
+       r.assetWidth!=width || r.assetHeight!=height ||
+       r.destinationW!=width || r.destinationH!=height || r.destinationY!=164-height ||
+       /* F0115:4837,5077-5090. The left edge is the shifted anchor
+        * minus half the width rounded up (COORD.C F0635:2355-2357). */
+       r.destinationX!=(cell?158:66)+((r.sourceCell&1)?-3:2)-(width+1)/2 ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
-       type!=THING_TYPE_ARMOUR || (r.graphicsId==522 ? subtype!=17u :
-           subtype!=10u && dm1_modern_robe_skirt_icon(subtype)<0))return 0;
+       type!=THING_TYPE_ARMOUR)return 0;
+    if(blue){
+        if(dm1_modern_blue_garment_icon(subtype)<0)return 0;
+    }else if(r.graphicsId==522){
+        if(subtype!=17u)return 0;
+    }else if(r.graphicsId!=523 || (subtype!=10u && dm1_modern_robe_skirt_icon(subtype)<0))return 0;
     return progressive_bare_item_floor(view,&r,3);
 }
 
@@ -1879,7 +1886,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             item.sourceScaleIndex==-1 && item.sourceScaleUnits==32 && !item.sourcePaletteIndex &&
             width==16 && width==(unsigned)item.assetWidth && height==(unsigned)item.assetHeight &&
             ((item.graphicsId==566 && height==18) || (item.graphicsId==567 && height==17));
-        if(garmentDrop && (item.graphicsId==523 || item.graphicsId==522))d0=1;
+        if(garmentDrop && (item.graphicsId==523 || item.graphicsId==522 || item.graphicsId==568))d0=1;
         if(sandals && item.sourceScaleIndex==-1)d0=1;
         if(stripSide && !d0 && !(item.graphicsId==551 &&
            item.assetWidth==34 && item.assetHeight==20 && width==19 && height==11 &&
@@ -1973,6 +1980,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_robe_skirt_icon(subtype)>=0||
+                                       dm1_modern_blue_garment_icon(subtype)>=0||
                                        subtype==10u||subtype==17u||subtype==41u||
                                        dm1_modern_leg_plate_icon(subtype)>=0))))continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){

@@ -88,6 +88,26 @@ python3 -B tools/bob/export_dm1_leather_pants.py \
     --output src/engine/dm1_modern_leather_pants_mesh.inc
 ```
 
+## PC34 G568 blue garments
+
+DUNGEON.C G0237 lines 159, 162 and 169–170 map four separate icons
+to aspect 69. The 61 × 18 floor image has a raised fold at the
+right and a roll with a dark opening near the front. The CSB woven
+robe uses a different outline and the pale G523 aspect. The DM1
+model adapts the G523 skirt loft to this wider roll and the cyan
+bands on both sides. The three grey fastenings, fold heights and
+underside are interpretations of the PC34 image.
+
+```sh
+python3 -B tools/bob/export_dm1_blue_garment.py \
+    --work-dir .codex-scratch/blue-garment \
+    --output src/engine/dm1_modern_blue_garment_mesh.inc
+```
+
+All ten components are watertight. Each fastening touches the folded
+cloth or its binding. The blue cloth and cyan binding share a diagonal
+weave. The fastenings use a separate finish without weave relief.
+
 ## PC34 G523 robe skirts
 
 DUNGEON.C G0237 lines 156 and 158 identify the leg slots for the

@@ -700,6 +700,22 @@ int main(void)
   if(!render(0,&baseline)||baseline<100)return 1;
   robeSubtype=8;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *blue=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,9);
+  if(!dm1_modern_item_import_valid(blue)||blue->rest==skirt->rest||blue->materialCount!=3||
+     blue->materials[0].baseColor[2]<0.9f||blue->materials[0].baseColor[1]>0.1f||
+     blue->materials[1].baseColor[1]<0.6f||blue->materials[1].baseColor[2]<0.6f||
+     blue->materials[2].metallic<0.2f)return 1;
+  used=0;
+  for(unsigned i=0;i<blue->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=blue->rest->vertices+i;
+   if(v->material>=3||v->y<0||v->y>1.8001f||
+      dm1_modern_woven_surface(9,v->material)!=(v->material<2))return 1;
+   used|=1u<<v->material;
+  }
+  robeSubtype=9;
+  if(used!=7||!render(0,&baseline)||baseline<100)return 1;
+  robeSubtype=19;
+  if(!render(0,&variant)||variant!=baseline)return 1;
   robeSubtype=5;
  }
 #endif

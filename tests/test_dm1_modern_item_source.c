@@ -252,6 +252,46 @@ int main(void)
   }
   things.armours=NULL;things.armourCount=0;
  }
+ /* G568 retains four inventory identities. A stale record must fail
+  * even when its equipment mask still points to the correct slot. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short garment=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const unsigned variants[]={9,12,19,20},icons[]={69,86,89,73};
+  const DM1ModernItemImport *base=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,9);
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  if(!base||base->materialCount!=3)return 1;
+  for(unsigned n=0;n<4;n++){
+   unsigned v=variants[n];armour[0].type=raw[2]=v;
+   if(dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)!=base||
+      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,garment,0)!=(int)icons[n]||
+      !dm1_modern_item_identity(&things,garment,568,&type,&sub)||
+      type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_identity(&things,garment,523,&type,&sub))return 1;
+   raw[2]=variants[3-n];
+   if(dm1_modern_item_identity(&things,garment,568,&type,&sub))return 1;
+   for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=568;r.assetWidth=61;r.assetHeight=18;r.sourceMirrored=mirror;
+    r.sourceZone=2500;p.height=18;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,2);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||fabsf(p.height-11.5f)>0.001f||
+       fabsf(p.y-1.75f)>0.001f||p.previousY!=p.y||dm1_modern_item_pose(&p)!=base)return 1;
+    r.sourceZone=2900;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,2);
+    if(p.sourceItemMesh)return 1;
+    r.sourceZone=2500;r.assetWidth=64;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,2);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
+  things.armours=NULL;things.armourCount=0;
+ }
  /* G523 also serves trousers, the tabard and other shirts. Only the two
   * robe-body rows share this geometry. */
  {

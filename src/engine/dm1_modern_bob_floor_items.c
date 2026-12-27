@@ -11,6 +11,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
 #include "dm1_modern_robe_skirt_mesh.inc"
+#include "dm1_modern_blue_garment_mesh.inc"
 #include "dm1_modern_leather_pants_mesh.inc"
 #include "dm1_modern_floor_sandals_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
@@ -158,6 +159,17 @@ const DM1ModernItemImport *dm1_modern_silk_shirt_import(void)
     return &asset;
 }
 
+static void bias_weave(DM1ModernCreatureMesh *mesh,DM1ModernCreatureSurface *surfaces)
+{
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh->vertices+i;
+        /* Bias the weave by 30 degrees. The 40 by 16 thread pattern
+         * repeats at the same spacing along both fabric axes. */
+        surfaces[i].u=v->u=0.5f+(0.8660254f*v->x+0.5f*v->z)/48.0f;
+        surfaces[i].v=v->v=0.5f+(0.8660254f*v->z-0.5f*v->x)/19.2f;
+    }
+}
+
 /* ReDMCSB DUNGEON.C G0237:156,158. Both G523 leg slots have
  * the same folded silhouette and trim. Keep icons 83 and 84 indexed. */
 const DM1ModernItemImport *dm1_modern_robe_skirt_import(void)
@@ -173,13 +185,27 @@ const DM1ModernItemImport *dm1_modern_robe_skirt_import(void)
     if(!build_item(robe_skirt_vertices,COUNT(robe_skirt_vertices),
         robe_skirt_indices,COUNT(robe_skirt_indices),finishes,COUNT(finishes),
         -0.045060f,-1.793165f,7.128981f,&mesh,surfaces,&asset))return NULL;
-    for(unsigned i=0;i<mesh.vertexCount;i++){
-        DM1ModernCreatureVertex *v=mesh.vertices+i;
-        /* Bias the weave by 30 degrees. The 40 by 16 thread pattern
-         * repeats at the same spacing along both fabric axes. */
-        surfaces[i].u=v->u=0.5f+(0.8660254f*v->x+0.5f*v->z)/48.0f;
-        surfaces[i].v=v->v=0.5f+(0.8660254f*v->z-0.5f*v->x)/19.2f;
-    }
+    bias_weave(&mesh,surfaces);
+    return &asset;
+}
+
+/* DUNVIEW.C G0209:1493 and F0115:4922-4933 select G568 for
+ * the Kirtle, Gunna, Blue Pants and Tunic on the PC34 floor. */
+const DM1ModernItemImport *dm1_modern_blue_garment_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.004f,0.046f,1.0f},0.76f,0.0f,{0}},
+        {{0.0f,0.708f,0.708f},0.61f,0.0f,{0}},
+        {{0.159f,0.154f,0.138f},0.47f,0.26f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(blue_garment_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(blue_garment_vertices,COUNT(blue_garment_vertices),
+        blue_garment_indices,COUNT(blue_garment_indices),finishes,COUNT(finishes),
+        -0.076999f,-1.594250f,7.958515f,&mesh,surfaces,&asset))return NULL;
+    bias_weave(&mesh,surfaces);
     return &asset;
 }
 
