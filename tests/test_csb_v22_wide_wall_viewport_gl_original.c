@@ -256,6 +256,29 @@ int main(int argc, char **argv)
             &viewport,&profile,runtime,palette,projection,&shared_quads)) FAIL();
     dungeon.raw_data[target]=2;
     dungeon.raw_data[ornament_offset]=4;
+    /* A player can stand inside an imaginary fake wall. It must not
+     * enclose the virtual camera. Use the same source map and materials
+     * for the corridor and occupied-wall frames. */
+    {
+        int center=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y;
+        uint8_t saved_center=dungeon.raw_data[center];
+        uint8_t saved_target=dungeon.raw_data[target];
+        dungeon.map_random_wall_ornament_count[level]=0;
+        dungeon.raw_data[target]=0;
+        dungeon.raw_data[center]=0x20;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+        dungeon.raw_data[center]=0xc1;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads) ||
+            memcmp(plain,decorated,sizeof(plain))) FAIL();
+        dungeon.raw_data[center]=0xc0;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads) ||
+            !memcmp(plain,decorated,sizeof(plain))) FAIL();
+        dungeon.raw_data[center]=saved_center;
+        dungeon.raw_data[target]=saved_target;
+    }
     printf("F31%s controlled wall decal: %zu changed pixels, CPU/shared equal\n",
            argv[4],changed);
     result=0;

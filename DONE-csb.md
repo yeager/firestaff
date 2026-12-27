@@ -13570,3 +13570,7 @@ original square is C1. The native viewport matched its capture at all
 30,464 pixels. Local and F31E/J original mesh tests checked the occupied
 square in all directions. Wide wall GPU regressions passed. The test
 establishes geometry admission, not full wide visual parity at this pose.
+
+The additional F31E/J GPU check compares a controlled occupied imaginary
+wall with the same corridor and obtains identical pixels. A nonimaginary
+closed wall still changes the image.
