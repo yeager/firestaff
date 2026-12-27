@@ -28519,7 +28519,14 @@ static void dm2_runtime_request_mouth_sound(
     /* SKWINDOS/dm2byf.cpp:7239: both food and water request this
      * immediate hero-type sound after the item transaction succeeds. */
     if (dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
-            0x16, (int8_t)0x83, (int8_t)0xfe, hero->herotype,
+            0x16,
+            rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                         rt->boot->platform == DM2_PLATFORM_PC_FR)
+                ? (int8_t)hero->herotype : (int8_t)0x83,
+            (int8_t)0xfe,
+            rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+                         rt->boot->platform == DM2_PLATFORM_PC_FR)
+                ? (int8_t)0x83 : (int8_t)hero->herotype,
             x, y, 0, 0x96, 0x80, &env, &queued) &&
         queued.play_sound_requested &&
         queued.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
@@ -35614,6 +35621,192 @@ static int dm2_runtime_engage_step(void *context, int16_t sx, int16_t sy,
     return 1;
 }
 
+/* c_party::calc_player_weight sums the live inventory after consumption. */
+static int dm2_runtime_consume_weight(DM2_V1_RuntimeState *rt,
+                                      DM2_V1_Hero *hero,
+                                      const DM2_V1_AssetLoader *loader)
+{
+    uint16_t chest_slots[8];
+    int total = 0, count = 0;
+    int hero_index = (int)(hero - rt->source_party.hero);
+    int hand = rt->source_party.curactmode;
+
+    /* The item-weight query already walks a closed chest's linked contents.
+     * Only the open owner has detached hand_container slots to add here. */
+    if (hero_index == rt->source_party.curacthero - 1 && hand >= 0 && hand < 2 &&
+        rt->open_chest_valid &&
+        rt->open_chest_object == (uint16_t)hero->item[hand]) {
+        memcpy(chest_slots, rt->open_chest_slots, sizeof(chest_slots));
+        count = 8;
+    }
+    for (int slot = 0; slot < DM2_NUM_ITEMS + count; ++slot) {
+        uint16_t item = slot < DM2_NUM_ITEMS
+            ? (uint16_t)hero->item[slot] : chest_slots[slot - DM2_NUM_ITEMS];
+        DM2_V1_SourceItemWeightReceipt weight;
+        int type;
+        if (item == 0xffffu) continue;
+        if (item == 0xfffeu ||
+            !dm2_v1_record_pool_address(&rt->record_pools, item)) return 0;
+        type = dm2_v1_record_handle_pool((int16_t)item);
+        if (type < 5 || type > 10) continue;
+        if (!dm2_v1_query_source_item_weight(item, &rt->record_pools,
+                                              loader, &weight) ||
+            !weight.valid || weight.blocked || weight.final_weight < 0 ||
+            total > INT16_MAX - weight.final_weight) return 0;
+        total += weight.final_weight;
+    }
+    hero->weight = (int16_t)total;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x1000u);
+    return 1;
+}
+
+/* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT, bounded to food and
+ * charged water. Potion effects require separate timer and status owners. */
+static int dm2_runtime_engage_consume(void *ctx, int hero_index,
+                                     uint16_t item, int hand)
+{
+    DM2_V1_RuntimeState *rt = ctx;
+    DM2_V1_Hero *hero, before;
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_SkprojectQueryCls1Receipt c1;
+    DM2_V1_SkprojectQueryCls2Receipt c2;
+    DM2_V1_ProcessItemBonusReceipt bonus;
+    DM2_V1_SkprojectItemChargeReceipt charge;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu, *record, *raw;
+    uint16_t food = 0, field = 0, w2;
+    int type, value, size;
+
+    if (!rt || !rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        !rt->boot->source_game_load_session_ready ||
+        !rt->source_party_valid || !rt->session_snapshot_valid ||
+        !rt->record_pools_valid || !rt->record_pools.valid ||
+        hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
+        hand < 0 || hand > 1 || item == 0xffffu ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data))
+        return -1;
+    hero = &rt->source_party.hero[hero_index];
+    type = dm2_v1_record_handle_pool((int16_t)item);
+    if (hero->curHP <= 0 || (uint16_t)hero->item[hand] != item ||
+        type < 5 || type > 10 ||
+        !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, item)) ||
+        !(raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, item, NULL, NULL, NULL)) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, &rt->record_pools, &cls1, &c1) || !c1.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &cls2, &c2) || !c2.valid)
+        return -1;
+    (void)dm2_v1_query_gdat_entry_data_index(
+        loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 3, &food);
+    if (food) {
+        size = dm2_v1_record_pool_record_size(type);
+        if (size <= 0) return -1;
+        before = *hero;
+        value = hero->food + (int16_t)food;
+        if (value > 0x800) value = 0x800;
+        hero->food = (int16_t)value;
+        hero->item[hand] = -1;
+        if (!dm2_v1_process_source_item_bonus_for_timer(
+                hero, (int16_t)hero_index, item, (int16_t)hand, 2,
+                &rt->record_pools, loader, &bonus) ||
+            !dm2_runtime_consume_weight(rt, hero, loader) ||
+            !dm2_v1_record_pool_dealloc_record(&rt->record_pools, item)) {
+            *hero = before;
+            return -1;
+        }
+        memcpy(raw, record, (size_t)size);
+        rt->champion_inventory_objects[hero_index][hand] = 0xffffu;
+    } else {
+        /* Potions are intentionally left to the potion owner. */
+        if ((type != 5 && type != 6 && type != 10) ||
+            !dm2_v1_query_gdat_entry_data_index(
+                loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
+                0, &field) || !(field & 1u))
+            return type == 8 ? -1 : 0;
+        w2 = dm2_runtime_record_rd16(rt, record + 2u);
+        if (!dm2_v1_skproject_add_item_charge(item, &w2, 0, &charge) ||
+            !charge.valid) return 0;
+        (void)dm2_v1_skproject_add_item_charge(item, &w2, -1, &charge);
+        if (!charge.valid || charge.new_charge + 1u != charge.previous_charge)
+            return -1;
+        before = *hero;
+        {
+            uint16_t old_w2 = dm2_runtime_record_rd16(rt, record + 2u);
+            dm2_runtime_record_wr16(rt, record + 2u, w2);
+            if (!dm2_runtime_consume_weight(rt, hero, loader)) {
+                dm2_runtime_record_wr16(rt, record + 2u, old_w2);
+                *hero = before;
+                return -1;
+            }
+        }
+        dm2_runtime_record_wr16(rt, raw + 2u, w2);
+        value = hero->water + 0x320;
+        if (value > 0x800) value = 0x800;
+        hero->water = (int16_t)value;
+    }
+    if (hero->curStamina > hero->maxStamina) hero->curStamina = hero->maxStamina;
+    if (hero->curHP > hero->maxHP) hero->curHP = hero->maxHP;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x7800u);
+    dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
+                                             hero_index, hero);
+    dm2_runtime_request_mouth_sound(rt, hero);
+    return 1;
+}
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_open_consume_chest(int index, int hand)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t old_hero, old_hand, old_panel;
+    int result;
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party || hand < 0 || hand > 1)
+        return 0;
+    old_hero = rt->source_party.curacthero;
+    old_hand = rt->source_party.curactmode;
+    old_panel = rt->source_v1e0b6c;
+    rt->source_party.curacthero = (int16_t)(index + 1);
+    rt->source_party.curactmode = (int16_t)hand;
+    rt->source_v1e0b6c = 1;
+    result = dm2_v1_runtime_open_active_hand_chest();
+    rt->source_party.curacthero = old_hero;
+    rt->source_party.curactmode = old_hand;
+    rt->source_v1e0b6c = old_panel;
+    return result;
+}
+
+int dm2_v1_runtime_test_consume_weight(int index, int selected_hand)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t old_hero, old_hand;
+    int result;
+    if (!rt->boot || !rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party || selected_hand < 0 ||
+        selected_hand > 1) return 0;
+    old_hero = rt->source_party.curacthero;
+    old_hand = rt->source_party.curactmode;
+    rt->source_party.curacthero = (int16_t)(index + 1);
+    rt->source_party.curactmode = (int16_t)selected_hand;
+    result = dm2_runtime_consume_weight(rt, &rt->source_party.hero[index],
+                                        dm2_v1_boot_asset_loader(rt->boot));
+    rt->source_party.curacthero = old_hero;
+    rt->source_party.curactmode = old_hand;
+    return result;
+}
+
+int dm2_v1_runtime_test_copy_consume_hero(int index, DM2_V1_Hero *out)
+{
+    if (!out || !g_dm2_runtime.source_party_valid || index < 0 ||
+        index >= g_dm2_runtime.source_party.heros_in_party) return 0;
+    *out = g_dm2_runtime.source_party.hero[index];
+    return 1;
+}
+#endif
+
 int dm2_v1_runtime_engage_command(
     const DM2_V1_EngageCommandRequest *request,
     DM2_V1_EngageCommandReceipt *receipt)
@@ -35787,6 +35980,11 @@ int dm2_v1_runtime_engage_command(
         patched.light_ctx = &light_ctx;
         timer_queue_before = rt->timer_queue;
         light_before = rt->source_light_level;
+    }
+
+    if (patched.cmd.action_id == 16) {
+        patched.consume_cb = dm2_runtime_engage_consume;
+        patched.consume_ctx = rt;
     }
 
     result = dm2_v1_engage_command(&patched, receipt);
@@ -35975,7 +36173,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     if ((!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 9 &&
-           request.cmd.action_id != 10 && request.cmd.action_id != 11 &&
+           request.cmd.action_id != 10 && request.cmd.action_id != 11 && request.cmd.action_id != 16 &&
            request.cmd.action_id != 36) ||
           (where != 0 && where != 1 && where - 1 != rt->source_party.curactmode))) ||
         (!is_attack_action &&
@@ -35987,6 +36185,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
          request.cmd.action_id != 9 &&
          request.cmd.action_id != 10 && /* STEP_FORWARD, source case 9 */
          request.cmd.action_id != 11 && /* MANA_GAIN, source case 10 */
+         request.cmd.action_id != 16 && /* CONSUME, source case 15 */
          request.cmd.action_id != 36 &&
          /* SPX v4 skengage.cpp routes these original command IDs through
           * PROCEED_LIGHT. The runtime adapter binds the light transaction
@@ -36006,7 +36205,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 5,
                                        &request.cmd.delay)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
-         request.cmd.action_id != 10 && request.cmd.action_id != 36) ||
+         request.cmd.action_id != 10 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 36) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 7,
                                      &request.cmd.defense_class) ||
         !dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 9,
@@ -36015,7 +36215,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
                                        &request.cmd.damage_type)) &&
          request.cmd.action_id != 5 && request.cmd.action_id != 8 &&
          request.cmd.action_id != 9 && request.cmd.action_id != 10 &&
-         request.cmd.action_id != 11 && request.cmd.action_id != 36)) {
+         request.cmd.action_id != 11 && request.cmd.action_id != 16 &&
+         request.cmd.action_id != 36)) {
         if (receipt) receipt->fail_closed = 1;
         return 0;
     }
@@ -36199,7 +36400,11 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         }
         /* Preserve the original item and charge when a successful source
          * dispatch cannot be accepted by the runtime route. */
-        if (consume_charge) {
+        /* Food has already been deallocated and removed from the hand.
+         * Do not pass its freed record to the live-item charge owner. */
+        if (consume_charge && !(request.cmd.action_id == 16 &&
+                                receipt->consumed &&
+                                (uint16_t)hero->item[hand] == 0xffffu)) {
             if (!dm2_runtime_consume_hand_command_charge(
                     rt, active_hero, hand, item, cls1, cls2,
                     charge_type, &depleted)) {

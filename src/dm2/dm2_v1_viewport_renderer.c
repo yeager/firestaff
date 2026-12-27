@@ -8283,10 +8283,10 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
     dm2_v1_render_walls_with_replay(s, NULL);
 }
 
-static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
-                                       const DM2_V1_WallReplayPlan *replay,
-                                       const uint8_t *pre_objects,
-                                       int object_pass, int include_same_pass)
+static void dm2_v1_replay_nearer_walls_with_doors(
+    DM2_V1_ViewportState *s, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects, int object_pass, int include_same_pass,
+    const DM2_V1_StairDoorReplay *doors)
 {
     if (!s || !replay || !pre_objects || !s->framebuffer || object_pass < 0)
         return;
@@ -8315,6 +8315,15 @@ static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
                 if ((unsigned)fx >= (unsigned)dm2_v1_viewport_draw_width(s) ||
                     sx < 0 || sx >= material->width ||
                     sx >= material->stride) continue;
+                /* A nearer door already restored over the object must
+                 * survive a wall that is behind that door. */
+                if (doors && doors->passes && doors->stride == s->fb_stride &&
+                    fy < doors->height &&
+                    doors->passes[fy * doors->stride + fx] >
+                        (uint8_t)(panel->render_step + 1) &&
+                    doors->passes[fy * doors->stride + fx] >
+                        (uint8_t)(object_pass + 1))
+                    continue;
                 if (material->pixels[sy * material->stride + sx] !=
                     (uint8_t)s->gdat_scene_colorkey)
                     s->framebuffer[fy * s->fb_stride + fx] =
@@ -8322,6 +8331,15 @@ static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
             }
         }
     }
+}
+
+static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
+                                       const DM2_V1_WallReplayPlan *replay,
+                                       const uint8_t *pre_objects,
+                                       int object_pass, int include_same_pass)
+{
+    dm2_v1_replay_nearer_walls_with_doors(s, replay, pre_objects,
+                                          object_pass, include_same_pass, NULL);
 }
 
 static int dm2_v1_draw_source_image(
@@ -10738,8 +10756,13 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         if (replay && event->source_key_proven &&
             (i + 1 == receipt.event_count ||
              receipt.events[i + 1].source_pass != event->source_pass))
-            dm2_v1_replay_nearer_walls(s, replay, pre_objects,
-                                       event->source_pass, 1);
+        {
+            /* Only strictly nearer doors are proven by pass order here.
+             * Same-pass objects need the source's pre/post-door slot masks. */
+            dm2_v1_replay_stair_doors(s, door_replay, event->source_pass);
+            dm2_v1_replay_nearer_walls_with_doors(
+                s, replay, pre_objects, event->source_pass, 1, door_replay);
+        }
         if (event->source_key_proven && next_teleporter_pass == event->source_pass &&
             (i + 1 == receipt.event_count ||
              !receipt.events[i + 1].source_key_proven ||
@@ -15171,19 +15194,17 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
                 s->last_wall_ornament_material_consumed_mask;
         }
 
+        /* Wall replay needs the wall/ornament surface before doors are
+         * painted. Door pixels have their own source-pass capture below. */
+        if (pre_layers) memcpy(pre_layers, s->framebuffer, frame_bytes);
+
         /* 4. Doors */
         if (s->source_materials_required && s->fb_stride > 0) {
-            int has_stair = s->g1_pit_roof_mask != 0u, has_door = 0;
+            int has_door = 0;
             int height = dm2_v1_viewport_draw_height(s);
-            for (int i = 0; i < DM2_SQ_COUNT; ++i) {
-                has_stair |= s->squares[i].towns_stair_source_bound != 0 ||
-                    s->squares[i].square_type == DM2_SQUARE_PIT;
+            for (int i = 0; i < DM2_SQ_COUNT; ++i)
                 has_door |= (s->squares[i].flags & DM2_SQF_HAS_DOOR) != 0;
-            }
-            for (int i = 0; i < DM2_V1_OUTER_WALL_ORNAMENT_COUNT; ++i)
-                has_stair |= s->outer_wall_ornament_squares[i].towns_stair_source_bound != 0 ||
-                    s->outer_wall_ornament_squares[i].square_type == DM2_SQUARE_PIT;
-            if (has_stair && has_door && height > 0 &&
+            if (has_door && height > 0 &&
                 (size_t)s->fb_stride <= SIZE_MAX / (size_t)height / 2u) {
                 size_t bytes = (size_t)s->fb_stride * (size_t)height;
                 stair_door_storage = calloc(bytes, 2u);
@@ -15225,7 +15246,6 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
 
         /* 5–6. Floor items and creatures share the source-owned indoor
          * table1d7029 painter walk. */
-        if (pre_layers) memcpy(pre_layers, s->framebuffer, frame_bytes);
         dm2_v1_render_indoor_items_and_creatures_with_replay(
             s, &wall_replay, pre_layers, &stair_doors);
         free(stair_door_storage);

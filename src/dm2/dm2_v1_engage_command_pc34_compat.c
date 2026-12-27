@@ -283,15 +283,23 @@ int dm2_v1_engage_command(
         break;
     }
 
-    case 15: /* CONSUME — skengage.cpp:422-424 */
-        receipt->consumed = 1;
+    case 15: /* CONSUME — SKULLWIN/c_engage.cpp:421-425 */
         if (request->consume_cb) {
-            request->consume_cb(request->consume_ctx,
-                                request->hero_index,
-                                (uint16_t)request->item_handle,
-                                request->hand);
+            int effect = request->consume_cb(request->consume_ctx,
+                                             request->hero_index,
+                                             (uint16_t)request->item_handle,
+                                             request->hand);
+            if (effect < 0) {
+                receipt->fail_closed = 1;
+                receipt->hand_cooldown_delay = 0;
+            } else {
+                /* PLAYER_CONSUME_OBJECT is void. An unsupported object
+                 * can return without effect and the command still finishes. */
+                receipt->consumed = effect > 0;
+            }
         } else {
             receipt->fail_closed = 1;
+            receipt->hand_cooldown_delay = 0;
         }
         break;
 

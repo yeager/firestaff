@@ -156,7 +156,9 @@ typedef struct {
     int16_t step_creature_flags; /* creature AI spec flags at target */
     int16_t step_tile_type;   /* tile type at step target (bits 7:5) */
 
-    /* case 15 CONSUME */
+    /* Case 15 CONSUME. Return 1 when an effect was applied, 0 for a
+     * source-defined no-op, or -1 when the runtime owner cannot execute.
+     * The source command succeeds and runs its epilogue on a no-op. */
     int (*consume_cb)(void *ctx, int hero_idx, uint16_t item, int hand);
     void *consume_ctx;
 

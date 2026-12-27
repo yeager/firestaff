@@ -10439,3 +10439,7 @@ through $D1F6. Interactive native movement remains under verification.
   27-creature PC34 roster. Runtime visual verification remains in progress.
 - Modern DM1 creature geometry now has connected joints, more varied
   silhouettes and an optional strike pose.
+
+- DM2: bind PC food and charged-water consumption and replay strictly
+  nearer door pixels over source-ordered objects. Potion effects and
+  same-pass door ordering remain under verification.

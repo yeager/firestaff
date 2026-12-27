@@ -5138,3 +5138,24 @@ checks floor movement, blocked walls, seeded sensor arrival and departure
 timers, and unchanged state on an unsupported sensor. Natural hand
 selection, sound effects, other sensor types, and matched DOS behavior
 remain unverified.
+
+## CONSUME food and charged water
+
+The PC command now binds the active hero's selected hand to the
+SKULLWIN/c_hero.cpp consumption path. Food applies the item bonus and
+removes the record from the hand. Charged water decrements its charge
+and retains the item. The owner clamps HP and stamina and refreshes
+inventory weight and presentation flags. The command distinguishes a
+source no-op from an unavailable owner.
+
+Focused command tests and a seeded retail DOS hand test pass for food
+and water. Natural hand-menu selection, potion effects, and matched
+original-executable timing remain unverified.
+
+## Nearer door pixel replay
+
+The source-material viewport captures opaque door pixels even when no
+stairs are visible. After a proven object pass, strictly nearer doors
+are replayed with wall occlusion respected. The focused pixel test
+checks transparent walls, nearer and farther doors, and foreground
+objects. Same-pass ordering and matched DOS overlap captures remain open.

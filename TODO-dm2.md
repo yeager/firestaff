@@ -6096,3 +6096,14 @@ Verify natural encounters with equipped heroes and matched DOS frames,
 including wake presentation and poison timing.
 
 Verify natural DOS poison acquisition and timing, including recruitment and simultaneous wound timers. Audit remaining timer producers that still assign slot zero.
+
+## Remaining CONSUME and door ordering coverage
+
+Bind potion effects and their timer/status owners before enabling
+potion consumption. Verify natural hand selection, open-chest weight
+accounting and command timing against the DOS executable.
+
+Extend door/object ordering to proven same-pass source masks and
+standalone missile, stair and teleporter passes. Compare matched DOS
+poses with overlapping doors and objects. The strictly nearer object
+replay test does not establish full viewport parity.

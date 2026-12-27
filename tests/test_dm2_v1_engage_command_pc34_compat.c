@@ -136,7 +136,7 @@ static void test_consume(void)
     int r = dm2_v1_engage_command(&req, &receipt);
     assert(r == 0);
     assert(receipt.fail_closed == 1);
-    assert(receipt.consumed == 1);
+    assert(receipt.consumed == 0);
 
     printf("  PASS: consume\n");
 }
