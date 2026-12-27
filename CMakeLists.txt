@@ -81559,9 +81559,9 @@ if(BUILD_TESTING)
         add_test(NAME dm1_modern_creature_render_gl COMMAND test_dm1_modern_creature_render_gl)
         set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77)
         if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-            # The CPU/GL pose and flame sweeps exceeded 120 s on a
-            # contended macOS runner. Preserve the full coverage.
-            set_tests_properties(dm1_modern_creature_render_gl PROPERTIES TIMEOUT 300)
+            # Software OpenGL on contended macOS runners exceeded 300 s
+            # in the full pose sweep. Preserve coverage with a bounded limit.
+            set_tests_properties(dm1_modern_creature_render_gl PROPERTIES TIMEOUT 1200)
         endif()
     endif()
 endif()

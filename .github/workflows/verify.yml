@@ -175,7 +175,7 @@ jobs:
     # shipping executable and portable probes, then runs them, so a stalled
     # MSYS2 test-target fan-out cannot mask the Windows product result.
     # macOS full-source builds and software-rendered Modern tests can exceed an hour.
-    timeout-minutes: 120
+    timeout-minutes: 180
     defaults:
       run:
         shell: ${{ matrix.shell }}
