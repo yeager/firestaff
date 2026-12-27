@@ -52,9 +52,9 @@ and palette in five controlled map 8 views on both renderers.
 The [skin maps](assets-v2/creatures/modern3d/bob/README.md#vexirk-face-and-palm-detail)
 use the matching CC0 diffuse texture. Both renderers showed the brow
 and cheek variation on map 8. The open-hand UVs remain fixed as
-the fingers curl. The Vexirk
-render test checks each iris and the grey smile separately, and
-requires shallow and pronounced wool relief on the lower robe.
+the fingers curl. The Vexirk render test checks the upper and lower
+iris, the white flash and its shaded edges, and the grey smile.
+It requires shallow and pronounced wool relief on the lower robe.
 The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
 G630 under torchlight. The projected casts kept their ochre robes
 and blue arcs. In the G629 pair view both renderers preserved source

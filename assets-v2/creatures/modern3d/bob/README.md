@@ -166,7 +166,11 @@ projected 64×56 cutout and keep the streaks blue in those casts.
 Other palettes retain the raw red finish until verified separately.
 
 The head has a continuous bridge, cheek, jaw and lip surface inside
-the hood. Each 26-point iris retreats behind the eye during the cast.
+the hood. The outer corners follow the curve of the orbit. G627
+shades the upper iris and places a small fixed catchlight over each
+pupil. Each 26-point iris retreats behind the eye during the cast.
+G630 uses the five elliptical rings of each eye to fade the white
+flash towards the lids.
 The curled and extended hands use the same 343 vertices per hand.
 The wrists pass into gathered inner sleeves. Each hand uses the vertex
 order in the open and curled OBJ files. Comparing the fitted mesh

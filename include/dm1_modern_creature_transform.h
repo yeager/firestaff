@@ -517,33 +517,45 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* The undersleeve stays in shadow inside the outer cuff. */
             for (int c=0;c<3;c++) mat.baseColor[c] *= 0.48f;
         } else if (index >= 3545 && index < 3597) {
-            /* The pupil is surrounded by two concentric blue rings. */
+            /* The upper lid shades the iris. The light catches the
+             * lower fibres and reflects on the upper left of each lens. */
             unsigned local = (index-3545)%26;
-            float rim = local >= 9 && local <= 16 ? 1.0f : 0.0f;
-            mat.baseColor[0] = 0.006f+0.013f*rim;
-            mat.baseColor[1] = 0.009f+0.089f*rim;
-            mat.baseColor[2] = 0.014f+0.38f*rim;
-            mat.emissive[2] = 0.37f*rim;
-            if (local == (index<3571 ? 4u : 2u)) {
-                for (int c=0;c<3;c++) mat.emissive[c]=0.47f;
+            float rim = 0.0f;
+            if (local >= 9 && local <= 16) {
+                static const float fibre[8] = {0.72f,0.5f,0.38f,0.48f,0.78f,1.0f,1.14f,0.94f};
+                rim = fibre[local-9];
             }
-            mat.roughness = 0.16f;
-        } else if (!cast && index < 84) {
-            mat.baseColor[0] = 0.28f;
-            mat.baseColor[1] = 0.32f;
-            mat.baseColor[2] = 0.49f;
-            mat.emissive[1] = 0.012f;
-            mat.emissive[2] = 0.067f;
+            mat.baseColor[0] = 0.006f+0.026f*rim;
+            mat.baseColor[1] = 0.009f+0.14f*rim;
+            mat.baseColor[2] = 0.014f+0.46f*rim;
+            mat.emissive[1] = 0.045f*rim;
+            mat.emissive[2] = 0.39f*rim;
+            if (local == (index<3571 ? 4u : 2u)) {
+                for (int c=0;c<3;c++) mat.emissive[c]=0.79f;
+            }
+            mat.roughness = 0.14f;
+        } else if (index < 84) {
+            /* The 42-point almond starts and ends at the canthi.
+             * Five eight-point rings curve over each eyeball. Retain
+             * a cool shaded rim around the G630 white flash. */
+            unsigned local = index%42;
+            float core = 0.0f;
+            if (local>0 && local<41) {
+                static const float width[5] = {0.09f,0.53f,1.0f,0.57f,0.12f};
+                static const float dome[8] = {0.0f,0.0f,0.04f,0.43f,1.0f,0.69f,0.11f,0.0f};
+                core = width[(local-1)/8]*dome[(local-1)%8];
+            }
+            mat.baseColor[0] = 0.16f+0.24f*core;
+            mat.baseColor[1] = 0.21f+0.24f*core;
+            mat.baseColor[2] = 0.32f+0.26f*core;
+            mat.roughness = 0.17f;
+            mat.emissive[0] = cast ? 0.045f+1.58f*core : 0.005f;
+            mat.emissive[1] = cast ? 0.058f+1.61f*core : 0.012f;
+            mat.emissive[2] = cast ? 0.108f+1.67f*core : 0.035f+0.054f*core;
         } else if (index >= 3597 && index < 3863) {
             /* Slightly worn rolled edges, in the same wool as the hood. */
             for (int c=0;c<3;c++) mat.baseColor[c] *= 1.26f;
             mat.roughness = 0.76f;
-        } else if (cast && index < 84) {
-            /* Only the two 42-point eyes flash white. */
-            for (int c = 0; c < 3; c++) {
-                mat.baseColor[c] = 1.0f;
-                mat.emissive[c] = 0.74f;
-            }
         } else if (cast && index >= 3863 && index < 4007) {
             /* The fourth point in each diamond section faces the camera.
              * Concentrate radiance there. The renderer's bloom can then

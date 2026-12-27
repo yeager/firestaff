@@ -488,6 +488,33 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* Each G627 iris sits in the shade of its upper lid. G630 retains a
+ * bright white centre and a cooler, darker rim on the curved eye. */
+static int vexirk_eye_materials(void)
+{
+    Dm1ModernPrimitive p={0};
+    DM1ModernCreatureMaterial slots[4];
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=14;
+    p.sourceCreatureMesh=1;
+    for (int cast=0;cast<2;cast++) {
+        p.creatureAttack=(float)cast;
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(14,0,p.creatureAttack);
+        if (!m || m->vertexCount!=4055) return 0;
+        for (int i=0;i<4;i++) if (!dm1_creature_pose_material(&p,i,slots+i)) return 0;
+        for (unsigned side=0;side<2;side++) {
+            unsigned base=cast ? 42*side : 3545+26*side;
+            unsigned hi=base+(cast ? 21 : 15),lo=base+(cast ? 5 : 11);
+            DM1ModernCreatureMaterial a=dm1_creature_vertex_material(&p,slots,m->vertices+hi,NULL,hi);
+            DM1ModernCreatureMaterial b=dm1_creature_vertex_material(&p,slots,m->vertices+lo,NULL,lo);
+            if (a.emissive[2]<2*b.emissive[2]) return 0;
+            if (cast && (a.emissive[0]<1 || b.emissive[0]>=b.emissive[2])) return 0;
+            if (!cast && (a.emissive[0]>0.05f || a.emissive[2]<0.2f)) return 0;
+        }
+    }
+    return 1;
+}
+
 /* Material landmarks must follow both mirrored hands as the fingers open.
  * Keep smoother nail beds on the back of each fingertip and shade the
  * flexion creases without losing the golden G630 light. */
@@ -1075,6 +1102,10 @@ int main(void)
         fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
         fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
     if (!vexirk_projected_palette()) return 1;
+    if (!vexirk_eye_materials()) {
+        fprintf(stderr,"Vexirk eye materials failed\n");
+        return 1;
+    }
     if (!vexirk_hand_materials()) {
         fprintf(stderr,"Vexirk hand material landmarks failed\n");
         return 1;

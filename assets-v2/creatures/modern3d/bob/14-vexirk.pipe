@@ -6,7 +6,7 @@ def head(k) = k | move(s*0.022,-0.032*h,-0.009*h)
 # Keep the paired eyes first. Their G630 white flash is separate from the arcs.
 # An almond profile tilts up at the outside corner. Bob's local Y
 # follows the curvature of the orbit rather than a flat face plane.
-def eyelid(x,z,w) = [(x,-0.385+0.085*(x-0.09)+0.012*cos(a),
+def eyelid(x,z,w) = [(x,-0.385+0.085*(x-0.09)+9*max(0,x-0.10)**2+0.012*cos(a),
     z+w*sin(a)) for a in linspace(0,2*pi*7/8,8)]
 light_eyes = head(loft([[(0.042,-0.382,1.437)],eyelid(0.055,1.436,0.008),
     eyelid(0.072,1.438,0.016),eyelid(0.092,1.439,0.021),

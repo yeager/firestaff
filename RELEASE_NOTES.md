@@ -29,8 +29,9 @@
   Modern restores the wall and floor behind their spell trails.
 
 - Modern DM1 Vexirks have finer creases across their brows, cheeks
-  and palms. Their fingers uncurl from gathered sleeves as their eyes
-  flash white. Golden light picks out the nails and knuckles while
+  and palms. Tiny highlights catch in their blue eyes. As their fingers
+  uncurl from gathered sleeves, a white flash fades towards the edges
+  of each eye. Golden light picks out the nails and knuckles while
   the finger creases stay shaded. The robes retain the ochre colors seen
   under torchlight on map 8.
 
