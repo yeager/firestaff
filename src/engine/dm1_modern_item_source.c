@@ -137,10 +137,11 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&sub==45u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=45||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=136))return 0;
-    /* F0033 icon 133 is the first magical box, G562 on the floor. */
-    if(type==THING_TYPE_JUNK&&sub==43u&&
-       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=43||
-        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=133))return 0;
+    /* DUNGEON.C G0237:250-251 and OBJECT.C F0033:147-213 select
+     * icons 132 and 133 for the blue and green magical boxes. */
+    if(type==THING_TYPE_JUNK&&(sub==42u||sub==43u)&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(int)sub+90))return 0;
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected || (expected!=(unsigned)graphic &&
        !(type==THING_TYPE_CONTAINER&&sub==0u&&expected==498u&&graphic==499)))return 0;
@@ -312,10 +313,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
 
-    /* G562 is 15x13. The box spans 13 columns and the last two
+    if(type==THING_TYPE_JUNK&&subtype==42u&&
+       (item->sourceZone!=2500||item->graphicsId!=578||
+        item->assetWidth!=15||item->assetHeight!=13)){
+        p->sourceItemMesh=0;
+        return;
+    }
+    /* G562 and G578 are 15x13. The box spans 13 columns and the last two
      * contain the cast shadow. Preserve the source bottom and mirror
      * the offset along with the clasp. */
-    if(type==THING_TYPE_JUNK&&subtype==43u&&item->graphicsId==562&&
+    if(type==THING_TYPE_JUNK&&((subtype==43u&&item->graphicsId==562)||
+       (subtype==42u&&item->graphicsId==578))&&
        item->assetWidth==15&&item->assetHeight==13){
         static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
         float side=p->width*(item->sourceMirrored?1.5f:-1.5f)/15.0f;

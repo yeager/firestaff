@@ -8,8 +8,8 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
 int dm1_modern_item_import_valid(const DM1ModernItemImport *asset);
 /* Catalog entries and backing arrays must have static immutable lifetime. */
 const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned subtype);
-/* The shared key meshes apply only to floor draws. Preserve the 16
- * different key icons in the inventory and on the leader cursor. */
+/* Floor-only meshes preserve the individual inventory and leader-cursor
+ * icons for all 16 keys and the blue magical box. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
 #define DM1_MODERN_KEY_HEIGHT_RATIO ((1.0f+3.8f*(0.2f/10.6f))/14.6f)
 /* ReDMCSB DUNGEON.C G0237:188,193,198,203. These armour rows use

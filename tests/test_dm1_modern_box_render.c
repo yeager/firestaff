@@ -1,4 +1,4 @@
-/* G562 magical box, including source mirroring and clipping. */
+/* G562 and G578 magical boxes, including source mirroring and clipping. */
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_transform.h"
@@ -16,6 +16,7 @@ static uint16_t gpuMaterial[448*272];
 #endif
 enum { W=448,H=272,N=W*H };
 static Dm1ModernScene scene;
+static unsigned subtype=43;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
 static uint16_t unmirrored[N];
@@ -29,14 +30,14 @@ static int projected_footprint(void)
  M11_Dm1FloorItemHostPresentationReceipt r={0};
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
- r.graphicsId=562;r.assetWidth=15;r.assetHeight=13;
+ r.sourceZone=2500;r.graphicsId=subtype==42?578:562;r.assetWidth=15;r.assetHeight=13;
  r.destinationX=104;r.destinationY=132;
  float focal=W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f));
  float floorDepth=0.5f*focal/75.0f;
  if(!dm1_modern_source_creature_from_pc34_rect(&camera,floorDepth,
        104,132,15,13,0,&texture,&p))return 0;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
- dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,43,0);
+ dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,0);
  dm1_modern_scene_init(&scene);
  if(!dm1_modern_scene_add_primitive(&scene,&p)||
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
@@ -64,9 +65,9 @@ static unsigned render(int mirror,int clipped,int tilt)
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.y=p.previousY=-0.35f;
  p.width=0.8f;p.height=0.35f;
  p.sprite=(Dm1ModernTexture){source,15,13,60};
- r.graphicsId=562;r.assetWidth=15;r.assetHeight=13;r.sourceMirrored=mirror;
+ r.sourceZone=2500;r.graphicsId=subtype==42?578:562;r.assetWidth=15;r.assetHeight=13;r.sourceMirrored=mirror;
  r.destinationX=0;r.destinationY=33;
- dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,43,1);
+ dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,subtype,1);
  p.sourceItemDisplayTilt=(uint8_t)tilt;
  memset(visibility,255,sizeof(visibility));memset(other,255,sizeof(other));
  if(clipped)dm1_modern_source_occlude(visibility,10,11,112,33,112,136,other);
@@ -103,6 +104,19 @@ int main(void)
   slots|=1u<<v->material;
  }
  if(slots!=15)return 3;
+ const DM1ModernItemImport *blue=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,42);
+ if(!blue||blue==a||blue->materialCount!=3||dm1_modern_item_import_checked(THING_TYPE_JUNK,42)||
+    blue->materials[0].baseColor[2]<=blue->materials[0].baseColor[1]||
+    blue->materials[2].baseColor[0]<0.8f)return 11;
+ slots=0;
+ for(unsigned i=0;i<blue->rest->vertexCount;i++){
+  const DM1ModernCreatureVertex *v=blue->rest->vertices+i;
+  if(fabsf(v->nx*v->nx+v->ny*v->ny+v->nz*v->nz-1)>0.001f||
+     v->y<0||v->y>1.8001f)return 12;
+  if(v->material==2&&v->z<0.7f)return 13;
+  slots|=1u<<v->material;
+ }
+ if(slots!=7)return 14;
 #ifdef DM1_BOX_RENDER_GL
  SDL_Window *window;SDL_GLContext context;
  if(!SDL_Init(SDL_INIT_VIDEO)){
@@ -117,25 +131,28 @@ int main(void)
  if(!window||!(context=SDL_GL_CreateContext(window))||
     !dm1_modern_gl_create(&gl,W,H))return 77;
 #endif
- for(int mirror=0;mirror<2;mirror++){
-  unsigned full=render(mirror,0,0),clip=render(mirror,1,0);
-  if(full<20||!clip||clip>=full)return 4;
-  if(!mirror){
-   if(!render(0,0,0))return 5;
-   memcpy(unmirrored,material,sizeof(material));
-  }else{
-   if(!render(1,0,0))return 5;
-   unsigned changed=0;
-   for(int i=0;i<N;i++)changed+=(unmirrored[i]==13)!=(material[i]==13);
-   if(!changed)return 6;
+ for(subtype=42;subtype<=43;subtype++){
+  for(int mirror=0;mirror<2;mirror++){
+   unsigned full=render(mirror,0,0),clip=render(mirror,1,0);
+   if(full<20||!clip||clip>=full)return 4;
+   if(!mirror){
+    if(!render(0,0,0))return 5;
+    memcpy(unmirrored,material,sizeof(material));
+   }else{
+    if(!render(1,0,0))return 5;
+    unsigned changed=0;
+    for(int i=0;i<N;i++)changed+=(unmirrored[i]==13)!=(material[i]==13);
+    if(!changed)return 6;
+   }
   }
+  if(!projected_footprint())return 9;
  }
- if(!projected_footprint())return 9;
+ subtype=43;
  if(render(0,0,1)<20)return 10;
 #ifdef DM1_BOX_RENDER_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();
 #endif
- puts("PASS DM1 G562 box, mirrored and clipped");
+ puts("PASS DM1 G562 and G578 boxes, mirrored and clipped");
  return 0;
 }

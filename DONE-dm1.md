@@ -12108,3 +12108,19 @@ Original-media CPU and OpenGL probes admitted the Solid Key at map 1
 probed views retained source presentation. The bow and two teeth are
 interpretations of the small source graphics. These probes do not
 establish every key placement or inventory pixel parity.
+
+## Modern PC34 blue magical box
+
+Junk row 42 requires icon 132 and the 15×13 G578 floor graphic in
+zone 2500. Its source mask matches G562, including the two shadow
+columns. The blue variant shares the green box body and replaces its
+gem and setting with a beveled cross clasp modeled in Bob. The clasp
+depth is an interpretation of the original white cross. Inventory and
+leader cursor retain icon 132.
+
+Both Bob exports reproduced byte for byte. Bob reported a watertight
+clasp with no non-manifold edges. Focused source and CPU/OpenGL tests
+covered both finishes, mirroring, clipping and placement. Original-media
+probes on both renderers showed the blue box at map 1 (15,31) from
+(14,30,S), (14,31,E) and (15,30,S), and the green box from map 6
+(4,14,S). Other sampled views retained source presentation.
