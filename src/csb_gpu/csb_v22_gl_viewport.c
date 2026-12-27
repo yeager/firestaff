@@ -5,6 +5,7 @@
 #include "csb_v22_source_horizontal.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_creature.h"
+#include "csb_v22_wide_effects.h"
 #include "csb_v22_wide_floor_object.h"
 #include "csb_v22_wide_alcove.h"
 #include "csb_v22_wide_potion.h"
@@ -3356,11 +3357,23 @@ static int prepare_scene_actors(
             int visible, aspect, width, height;
             /* ReDMCSB DUNVIEW.C F0115:6025-6054 uses M636's source
              * explosion-pattern bitmap at D0C, not M614's image. */
-            if (group->view_square == 0) return -1;
-            if (!csb_v22_scene_explosion_position_pc34(
-                    group, runtime->party_dir, &visible,
-                    &actor_x, &actor_z)) return -1;
-            if (!visible) continue;
+            int wide_scale=0, wide_depth=-1;
+            if (wide) {
+                CSB_V22_WideEffectPlacement placement;
+                if (!csb_v22_wide_effect_placement(wide,item,cells,
+                        runtime->party_dir,&placement)) return -1;
+                if (!placement.visible) continue;
+                visible=placement.visible;
+                actor_x=placement.x; actor_z=placement.z;
+                wide_scale=placement.explosion_scale;
+                wide_depth=cells->cells[wide->cell_indices[item]].depth;
+            } else {
+                if (group->view_square == 0) return -1;
+                if (!csb_v22_scene_explosion_position_pc34(
+                        group, runtime->party_dir, &visible,
+                        &actor_x, &actor_z)) return -1;
+                if (!visible) continue;
+            }
             /* ReDMCSB DUNVIEW.C F0115:5955-5964,6020 selects the
              * fire/spell/poison/smoke image. Other families need their
              * own source palette and timing rules before admission. */
@@ -3401,8 +3414,9 @@ static int prepare_scene_actors(
                  * The scene projection supplies distance. Apply the source
                  * size ratio around the effect's center in world space. */
                 int vertex;
-                int source_scale = csb_v22_scene_explosion_scale_pc34(group);
-                int depth = group->view_square <= 5 ? 1 :
+                int source_scale = wide ? wide_scale : csb_v22_scene_explosion_scale_pc34(group);
+                int depth = wide ? (wide_depth < 2 ? 1 : wide_depth) :
+                            group->view_square <= 5 ? 1 :
                             group->view_square <= 10 ? 2 : 3;
                 float base = depth == 1 ? 32.0f : depth == 2 ? 21.0f : 14.0f;
                 float factor = (float)source_scale / base;
@@ -4696,7 +4710,18 @@ static int draw_wide_contents_internal(
             if (ci < 0 || ci >= scene->cells.count) return 0;
             int raw = scene->cells.cells[ci].raw_square;
             if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
-            if ((thing->type == 4 && !thing->active_group_resolved) ||
+            if (thing->type == 15) {
+                /* F0115 ordinary fire, spell, poison and smoke use the
+                 * source-scaled C15 aspect. D0C has a separate pattern.
+                 * Keep special terrain and other C15 families unadmitted. */
+                int type=raw>>5;
+                CSB_V22_WideEffectPlacement placement;
+                if (scene->cells.cells[ci].depth>3 ||
+                    !(type==1 || type==5 || (type==6 && (raw&4))) ||
+                    f31_explosion_aspect(thing->explosion_type)<0 ||
+                    !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
+                        runtime->party_dir,&placement)) return 0;
+            } else if ((thing->type == 4 && !thing->active_group_resolved) ||
                 (thing->type != 4 && (thing->type < 5 || thing->type > 10))) return 0;
             floor_things.items[floor_things.count] = *thing;
             floor_things.cell_indices[floor_things.count++] = ci;

@@ -1,3 +1,14 @@
+## CSB Modern wide explosion effects
+
+The wide scene now admits F0115 C15 fire, spell, poison and smoke
+effects on supported corridor, open fake-wall and teleporter squares
+through depth three. Source aspect selection and placement feed the
+existing Modern effect renderer. Other effect types retain fallback.
+
+F31E/J original-media GPU tests passed for representative types,
+off-center placement, attack scaling, occlusion and shared/readback
+equality. Projectile composition and natural encounter review remain open.
+
 ## CSB Modern visual review at Tsugaru checkpoints
 
 The original F31E captures at (16,3) east and (15,6) north were
