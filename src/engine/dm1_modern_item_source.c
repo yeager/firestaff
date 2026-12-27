@@ -100,6 +100,13 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* F0115 may mirror the footwear pair as a whole on side cells. */
+    if(type==THING_TYPE_ARMOUR &&
+       (subtype==3u||subtype==4u||subtype==15u||subtype==18u||subtype==56u)){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+
     /* G514 is 32x9. The rightmost column is cast shadow. Retain the
      * chain and pendant and mirror their placement together. */
     if(type==THING_TYPE_JUNK&&(subtype==2u||subtype==3u)&&

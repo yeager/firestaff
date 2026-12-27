@@ -17,6 +17,8 @@
   original button and source ownership.
 - Render supported leader-hand cursor objects and source-owned alcove
   chests with their shared 3D models.
+- Reuse Bob-authored footwear geometry for five source-bound DM1 armour
+  variants with distinct leather and metal finishes.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.

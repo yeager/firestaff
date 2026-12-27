@@ -11961,3 +11961,10 @@ The authenticated PC34 open doorway uses source-owned C733/C726/C727
 frame material while preserving the G315 button pixels. CPU/OpenGL tests
 check the keyed frame against the source projection and reject tampering.
 The 164-frame original-media regression passed with anisotropic filtering.
+
+## Modern footwear geometry
+
+PC34 leather boots, suede boots, elven boots, Boots of Speed and sandals
+reuse matching Bob-authored CSB geometry. DM1 materials preserve the source
+colors. Raw Thing subtypes and inventory icons gate the model selection.
+The focused mesh test verifies geometry bounds, normals and material variants.
