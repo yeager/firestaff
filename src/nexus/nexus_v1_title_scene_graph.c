@@ -509,6 +509,63 @@ done:
     return ok;
 }
 
+int nexus_v1_title_scene_grid_face_bind(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, int verified, const uint8_t *ram, size_t ram_size,
+    uint32_t scene_node, uint32_t face_address, Nexus_V1_TitleGridFaceOwner *output)
+{
+    const uint32_t base = UINT32_C(0x06000000);
+    Nexus_V1_TitleGridMeshLayout layout;
+    Nexus_V1_TitleGridFaceOwner result;
+    Nexus_V1_SceneWindow window;
+    uint8_t *reference = NULL;
+    uint32_t mesh, faces, x, z, cell;
+    int32_t xz[2];
+    int16_t center[2];
+    size_t vertices_size, face_offset;
+    int ok = 0;
+    if (!verified || !ram || ram_size != 0x100000u || !output ||
+        !graph_range(scene_node, 36) || (scene_node & 3u) ||
+        !nexus_v1_title_grid_mesh_layout(dm, dm_size, &layout)) return 0;
+    mesh = graph_long(ram + (scene_node - base) + 24u);
+    if (mesh != layout.floor_header && mesh != layout.ceiling_header) return 0;
+    result.ceiling = mesh == layout.ceiling_header;
+    faces = result.ceiling ? layout.ceiling_faces : layout.faces;
+    if (face_address < faces || (face_address - faces) % 12u ||
+        !graph_range(face_address, 12)) return 0;
+    x = graph_long(ram + 0x97088); z = graph_long(ram + 0x97090);
+    if (x > INT32_MAX || z > INT32_MAX) return 0;
+    xz[0] = (int32_t)x; xz[1] = (int32_t)z;
+    if (!nexus_v1_live_grid_center(xz, 64, 64, center) ||
+        !nexus_v1_scene_window(center[0], center[1], 5, 64, 64, &window)) return 0;
+    vertices_size = (size_t)window.width * window.height * 48u;
+    if (!graph_range(layout.vertices, vertices_size) || !graph_range(mesh, 24)) return 0;
+    reference = malloc(ram_size);
+    if (!reference) return 0;
+    memcpy(reference, ram, ram_size);
+    if (!nexus_v1_title_scene_publish_grid_meshes(dgn, dgn_size, 1, center[0], center[1],
+            &layout, reference, ram_size) ||
+        memcmp(reference + (mesh - base), ram + (mesh - base), 24) ||
+        memcmp(reference + (layout.vertices - base), ram + (layout.vertices - base), vertices_size))
+        goto done;
+    result.face_index = (face_address - faces) / 12u;
+    if (result.face_index >= graph_word(reference + (mesh - base) + 6u)) goto done;
+    face_offset = face_address - base;
+    if (memcmp(reference + face_offset, ram + face_offset, 12)) goto done;
+    /* Each generated cell owns four consecutive vertices, including the
+     * compacted ceiling faces. The first index identifies its source cell. */
+    cell = graph_word(reference + face_offset) / 4u;
+    if (cell >= (uint32_t)window.width * window.height) goto done;
+    result.cell_x = window.x + cell % window.width;
+    result.cell_z = window.z + cell / window.width;
+    result.flags = graph_word(reference + face_offset + 8u);
+    result.selector = graph_word(reference + face_offset + 10u);
+    *output = result;
+    ok = 1;
+done:
+    free(reference);
+    return ok;
+}
+
 int nexus_v1_title_scene_publish_live_graph(const uint8_t *dgn, size_t dgn_size,
     const uint8_t *dm, size_t dm_size, int verified, uint32_t pool_base,
     uint32_t directory_base, const Nexus_V1_TitleGridMeshLayout *layout,

@@ -6217,3 +6217,17 @@ The bootstrapped title test with provisional depth reports 119 bound packets
 and 24 external packets, with zero changed or invalid rows. The external
 meshes require their own source binding. The test also rejects duplicate
 origins. The frame remains subject to texture-bank and raster-state checks.
+
+### Procedural grid face ownership
+
+`nexus_v1_title_scene_grid_face_bind` resolves a live floor or ceiling face
+through the authenticated title grid layout. It regenerates the grid into
+private RAM from the current level and camera cell, compares the mesh header,
+vertices and selected face, and returns the generating cell and material words.
+Ceiling faces use the original cell's vertex group after compaction. A changed
+face, misaligned address or non-grid mesh is rejected.
+
+All 24 external packets in the provisional title walk bind to this grid in
+the platform test. Together with the 119 Structure3 rows this accounts for all
+143 packet origins in that test. Texture-bank binding and raster state remain
+separate requirements for drawing.

@@ -13,6 +13,7 @@
 #include "nexus_v1_scene_flush_plan.h"
 #include "nexus_v1_relocated_scene_directory.h"
 #include "nexus_v1_scene_packet_plan.h"
+#include "nexus_v1_title_scene_graph.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,7 +124,7 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
             uint16_t material_base = (uint16_t)(((unsigned)high[0x49b0a] << 8) | high[0x49b0b]);
             size_t bound = 0, relocated = 0;
             Nexus_V1_SceneBoundPacket *plan = malloc(origin_count * sizeof(*plan));
-            size_t planned = 0, planned_bound = 0, external = 0, changed = 0;
+            size_t planned = 0, planned_bound = 0, external = 0, changed = 0, grid_bound = 0;
             if (payload_size < 12u || payload_offset > dgn_size || payload_size > dgn_size - payload_offset) {
                 free(plan);
                 free(origins);
@@ -147,9 +148,42 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                 planned_bound += plan[i].ownership == NEXUS_SCENE_DIRECTORY_BOUND;
                 external += plan[i].ownership == NEXUS_SCENE_DIRECTORY_EXTERNAL;
                 changed += plan[i].ownership == NEXUS_SCENE_DIRECTORY_INVALID;
+                if (plan[i].ownership == NEXUS_SCENE_DIRECTORY_EXTERNAL) {
+                    Nexus_V1_TitleGridFaceOwner grid;
+                    if (nexus_v1_title_scene_grid_face_bind(dgn, dgn_size, dm, dm_size, 1,
+                            ordered, 0x100000u, plan[i].origin.scene_node,
+                            plan[i].origin.face_address, &grid)) {
+                        if (!grid_bound) {
+                            size_t offset = plan[i].origin.face_address - 0x06000000u;
+                            ordered[offset + 11u] ^= 1u;
+                            int accepted = nexus_v1_title_scene_grid_face_bind(dgn, dgn_size,
+                                dm, dm_size, 1, ordered, 0x100000u, plan[i].origin.scene_node,
+                                plan[i].origin.face_address, &grid);
+                            ordered[offset + 11u] ^= 1u;
+                            if (accepted) {
+                                free(plan);
+                                free(origins);
+                                goto done;
+                            }
+                        }
+                        if (nexus_v1_title_scene_grid_face_bind(dgn, dgn_size, dm, dm_size, 1,
+                                ordered, 0x100000u, plan[i].origin.scene_node,
+                                plan[i].origin.face_address + 1u, &grid)) {
+                            free(plan);
+                            free(origins);
+                            goto done;
+                        }
+                        ++grid_bound;
+                    }
+                }
             }
-            printf("Title packet owners: %zu bound, %zu external, %zu changed or invalid\n",
-                planned_bound, external, changed);
+            printf("Title packet owners: %zu bound, %zu external (%zu grid), %zu changed or invalid\n",
+                planned_bound, external, grid_bound, changed);
+            if (grid_bound != external) {
+                free(plan);
+                free(origins);
+                goto done;
+            }
             if (origin_count > 1u) {
                 uint32_t saved_address = origins[1].command_address;
                 size_t unchanged = 99;
