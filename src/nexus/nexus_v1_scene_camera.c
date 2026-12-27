@@ -2,6 +2,7 @@
 #include "nexus_v1_scene_node.h"
 #include "nexus_v1_fixed_projection.h"
 #include <limits.h>
+#include <string.h>
 
 static uint16_t read16(const uint8_t *p)
 {
@@ -84,5 +85,26 @@ int nexus_v1_scene_camera_transform(const Nexus_V1_SceneCamera *camera,
     if (!nexus_v1_scene_node_transform(&node, dm_bin, dm_size, basis, matrix) ||
         !nexus_v1_fixed_compose(matrix, translation, result)) return 0;
     for (i = 0; i < 12; ++i) output[i] = result[i];
+    return 1;
+}
+
+int nexus_v1_scene_camera_publish_bounds(uint8_t *ram, size_t ram_size, int verified,
+    const uint8_t *dm, size_t dm_size, const int32_t parent[12])
+{
+    Nexus_V1_SceneCamera camera;
+    int32_t matrix[12];
+    if (!verified || !ram || ram_size != 0x100000u || !dm || dm_size != 555144u ||
+        !parent || memcmp(ram + 0x8a0ac, dm + 0x7a0ac, 0x0cu) ||
+        read32(ram + 0x8a158) != UINT32_C(0x060969d4) ||
+        read32(ram + 0x8a174) != UINT32_C(0x0609707c) ||
+        !nexus_v1_scene_camera_decode(ram + 0x9707c, 36, &camera) ||
+        !nexus_v1_scene_camera_transform(&camera, dm, dm_size, parent, matrix)) return 0;
+    /* 0608A0AC..0608A0B6 selects 060969D4 as the camera matrix output. */
+    for (size_t i = 0; i < 12; ++i) {
+        uint32_t v = (uint32_t)matrix[i];
+        uint8_t *p = ram + 0x969d4 + 4*i;
+        p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+        p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+    }
     return 1;
 }

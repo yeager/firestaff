@@ -43,11 +43,14 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
         !nexus_v1_scene_node_transforms(high, 0x100000u, 0x06000000u, 0x06049b10u,
             dm, dm_size, parent, nodes, 256, &count)) goto done;
     memcpy(scene, high, 0x100000u);
+    if (nexus_v1_scene_camera_publish_bounds(scene, 0x100000u, 0, dm, dm_size, parent) ||
+        memcmp(scene, high, 0x100000u) ||
+        !nexus_v1_scene_camera_publish_bounds(scene, 0x100000u, 1, dm, dm_size, parent)) goto done;
     for (size_t i = 0; i < 12; ++i) {
         uint32_t v = (uint32_t)view[i];
-        uint8_t *p = scene + 0x969d4 + 4*i;
-        p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
-        p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+        const uint8_t *p = scene + 0x969d4 + 4*i;
+        if (p[0] != (uint8_t)(v >> 24) || p[1] != (uint8_t)(v >> 16) ||
+            p[2] != (uint8_t)(v >> 8) || p[3] != (uint8_t)v) goto done;
     }
     /* A provisional context exercises the graph and packet work. It does
      * not establish the original frame's depth bounds or pixel parity. */

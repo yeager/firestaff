@@ -5793,6 +5793,9 @@ rollback on a stale mesh binding.
 The scene walk also publishes both work counts to `060951DC` and
 `060951E8` after traversal, following `06089558..06089562`. The replay
 compares these stores with the retail instructions.
+`nexus_v1_scene_camera_publish_bounds` publishes the computed camera matrix
+at `060969D4` for the node walk. The platform test checks its output against
+the camera transform and rejects an unverified call without changing RAM.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal
