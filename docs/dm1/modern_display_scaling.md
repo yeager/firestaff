@@ -1,5 +1,20 @@
 # Modern DM1 display scaling
 
+## Display setup
+
+Select Modern for DM1 in the launcher. For a 32:9 display, also select
+`32:9` as the display aspect. Windowed sizes can be requested with
+`firestaff --width 3840 --height 2160` or, for a 4K-height ultrawide,
+`firestaff --width 7680 --height 2160`. The latter requires a display and
+GPU that support that drawable size. Window and drawable sizes can differ
+on HiDPI systems.
+
+The central HUD and controls retain their original proportions. Modern
+renders additional world views in the side bands where the scene is
+supported, and retains the fitted central view otherwise. GPU scene scale
+can adapt to frame time. Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to
+disable adaptive scaling for the central scene.
+
 ## Fixed-scale temporal resolve on RadeonSI
 
 The Modern GL temporal resolve now fetches four history samples at safe
