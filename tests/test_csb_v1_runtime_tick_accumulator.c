@@ -10622,6 +10622,63 @@ static void test_csb_f0349_vi_potion_without_random(void)
           "F0349 unwounded Vi heals and returns an empty flask without a random draw");
 }
 
+/* F0323 removes only the target champion's C75 events. Restored
+ * CSBWin TIMER handles must be released along with their materialized events. */
+static void test_csb_f0323_restored_poison_timers(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[160];
+    int i, remaining;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    test_put_le16(raw, 84, (10u << 8) | 80u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 2;
+    profile.leader_index = 0;
+    profile.party_state.LeaderHandThing = THING_TYPE_POTION << 10;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].Load = 100;
+    profile.party_state.Champions[0].PoisonEventCount = 2;
+    profile.party_state.Champions[1].PoisonEventCount = 1;
+    profile.csbwin_body_runtime_summary_valid = 1;
+    profile.csbwin_num_timer = profile.csbwin_max_timers = 3;
+    profile.csbwin_timer_summary_count = profile.csbwin_timer_summary_total = 3;
+    profile.csbwin_timer_queue_summary_count =
+        profile.csbwin_timer_queue_summary_total = 3;
+    for (i = 0; i < 3; ++i) {
+        CSB_V1_CSBWin512TimerSummary *t = &profile.csbwin_timers[i];
+        profile.csbwin_timer_queue[i] = (uint16_t)i;
+        t->valid = 1;
+        t->source_index = (uint16_t)i;
+        t->function = DM1_EVENT_POISON_CHAMPION;
+        t->time = (uint32_t)(10 + i);
+        t->ubyte5 = (uint8_t)(i == 1 ? 1 : 0);
+        t->ubyte7 = 5;
+    }
+    CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 3,
+          "F0323 saved poison timers materialize");
+    CHECK(csb_v1_runtime_consume_potion_from_leader_hand_pc34(&profile, 0),
+          "F0349 antivenin invokes F0323");
+    CHECK(profile.party_state.Champions[0].PoisonEventCount == 0 &&
+          profile.party_state.Champions[1].PoisonEventCount == 1 &&
+          profile.csbwin_num_timer == 1 && profile.timeline_queue.eventCount == 1,
+          "F0323 removes only the target's events and native TIMER handles");
+    remaining = find_queued_event_type(&profile, DM1_EVENT_POISON_CHAMPION);
+    CHECK(remaining >= 0 && profile.timeline_queue.events[remaining].priority == 1 &&
+          profile.csbwin_timer_queue[0] == 1 &&
+          profile.csbwin_timers[0].function == DM1_EVENT_NONE &&
+          profile.csbwin_timers[2].function == DM1_EVENT_NONE,
+          "F0323 preserves the other champion's timer and frees both removed slots");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_csb_f0349_candidate_hand_guard(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -23609,6 +23666,7 @@ int main(int argc, char **argv)
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
     test_csb_potion_shield_native_event();
+    test_csb_f0323_restored_poison_timers();
     test_csb_f0349_candidate_hand_guard();
     test_csb_f0349_vi_potion_without_random();
     test_csb_f0297_f0298_floor_hand_load();

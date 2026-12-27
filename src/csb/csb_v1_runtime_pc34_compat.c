@@ -3774,6 +3774,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_falsewall_clear(
     uint16_t queue_slot);
 static void csb_v1_runtime_mark_champion_dead(
     CSB_V1_RuntimeProfile *profile, int champion_index);
+static void csb_v1_runtime_unpoison_f0323(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
 
 /* CSBWin DisplayCharacterDamage (CSBCode.cpp:7533-7559) stores a
  * TIMER pool index in the champion. A restored TIMER index is distinct
@@ -11621,24 +11623,8 @@ static void csb_v1_runtime_mark_champion_dead(
         (uint8_t)(profile->party_dir & 3);
     profile->party_state.Champions[champion_index].MaximumDamageReceived = 0u;
     profile->champion_display_damage[champion_index] = 0u;
-    if (profile->party_state.Champions[champion_index].PoisonEventCount) {
-        int event_index;
-        /* F0319 calls F0323 on death, including C75 events just queued
-         * before F0320 applied a lethal pending hit. */
-        for (event_index = 0;
-             event_index < profile->timeline_queue.maxEvents &&
-             event_index < DM1_EVENT_MAX_COUNT; ++event_index) {
-            struct DM1_Event_V1 *event =
-                &profile->timeline_queue.events[event_index];
-            if (event->type == DM1_EVENT_POISON_CHAMPION &&
-                event->priority == (uint8_t)champion_index) {
-                (void)dm1v1_event_delete(&profile->timeline_queue, event_index);
-                profile->csbwin_poison_event_attack_valid[event_index] = 0u;
-                profile->csbwin_poison_event_attack[event_index] = 0u;
-            }
-        }
-        profile->party_state.Champions[champion_index].PoisonEventCount = 0u;
-    }
+    if (profile->party_state.Champions[champion_index].PoisonEventCount)
+        csb_v1_runtime_unpoison_f0323(profile, champion_index);
     /* F0319 selects the first living champion when the caster dies,
      * independently of the leader selector. No selector is redrawn
      * after the final knockout. */
@@ -11673,6 +11659,51 @@ static void csb_v1_runtime_mark_champion_dead(
         }
         if (!alive) profile->game_over = 1;
     }
+}
+
+/* CHAMPION.C F0323:1970-1986 removes every C75 for this champion.
+ * A restored CSBWin TIMER and its materialized event are the same owner.
+ * Release both before the freed event slot can be reused by another action. */
+static void csb_v1_runtime_unpoison_f0323(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    int i, removed_saved = 0;
+    if (!profile || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return;
+    for (i = 0; i < profile->timeline_queue.maxEvents &&
+                i < DM1_EVENT_MAX_COUNT; ++i) {
+        struct DM1_Event_V1 *event = &profile->timeline_queue.events[i];
+        uint16_t slot, index;
+        CSB_V1_CSBWin512TimerSummary *timer;
+        if (event->type != DM1_EVENT_POISON_CHAMPION ||
+            event->priority != (uint8_t)champion_index) continue;
+        slot = profile->csbwin_timeline_event_queue_slot[i];
+        if (slot < profile->csbwin_timer_queue_summary_count &&
+            slot < profile->csbwin_num_timer) {
+            index = profile->csbwin_timer_queue[slot];
+            if (index >= profile->csbwin_timer_summary_count) continue;
+            timer = &profile->csbwin_timers[index];
+            if (!timer->valid || timer->truncated ||
+                timer->source_index != index ||
+                timer->function != DM1_EVENT_POISON_CHAMPION ||
+                timer->ubyte5 != (uint8_t)champion_index) continue;
+        } else {
+            index = CSB_V1_CSBWIN_TIMER_QUEUE_NONE;
+        }
+        if (!dm1v1_event_delete(&profile->timeline_queue, i)) continue;
+        profile->csbwin_poison_event_attack_valid[i] = 0u;
+        profile->csbwin_poison_event_attack[i] = 0u;
+        profile->csbwin_timeline_event_queue_slot[i] =
+            CSB_V1_CSBWIN_TIMER_QUEUE_NONE;
+        if (index != CSB_V1_CSBWIN_TIMER_QUEUE_NONE) {
+            csb_v1_runtime_retire_csbwin_dispatched_timer(profile, slot, index);
+            removed_saved = 1;
+        }
+    }
+    if (removed_saved)
+        (void)csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile);
+    profile->party_state.Champions[champion_index].PoisonEventCount = 0u;
 }
 
 static int csb_v1_runtime_schedule_poison_champion_event(
@@ -19364,16 +19395,7 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
         csb_v1_runtime_f0348_adjust_stat(champion, CSB_V1_STAT_VIT, adjusted);
         break;
     case 10:
-        for (i = 0; i < profile->timeline_queue.maxEvents; ++i) {
-            struct DM1_Event_V1 *event = &profile->timeline_queue.events[i];
-            if (event->type == DM1_EVENT_POISON_CHAMPION &&
-                event->priority == (uint8_t)champion_index) {
-                (void)dm1v1_event_delete(&profile->timeline_queue, i);
-                profile->csbwin_poison_event_attack_valid[i] = 0u;
-                profile->csbwin_poison_event_attack[i] = 0u;
-            }
-        }
-        champion->PoisonEventCount = 0;
+        csb_v1_runtime_unpoison_f0323(profile, champion_index);
         break;
     case 11: {
         int gain = champion->MaximumStamina / counter;

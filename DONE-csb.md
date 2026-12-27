@@ -12710,3 +12710,13 @@ byte for byte in the focused comparison. Original armour shadow tests
 cover opaque and transparent door masks, including reversed UVs.
 Shared output, planar reflection and indexed-golem viewport probes pass.
 Wide draw submission remains unimplemented.
+
+## CSB poison timer ownership
+
+CHAMPION.C F0323:1970–1986 and F0319:1651–1653 remove poison timers
+on antivenin or death. The runtime now also releases restored CSBWin C75
+timer handles for the affected champion and restores heap order.
+
+The focused tick test covers restored handles and other champions.
+The previous code failed two timer-ownership assertions. F31E/J
+closed-square smoke checks pass. The poison fixture is controlled.
