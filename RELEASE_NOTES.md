@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Keep two moving Ghosts in 3D behind the teleporter shimmer on
+  map 7 in Modern DM1.
+
 - Keep the Mummy in 3D when you return through the second teleporter
   during the HOLD encounter in Modern DM1.
 

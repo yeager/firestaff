@@ -3876,9 +3876,9 @@ int M11_GameView_GetDm1ModernFrontGrate(
     const M11_GameViewState *state,int *x,int *y);
 /* F0113 opaque writes over verified room surfaces. Each of the 224x136
  * entries packs (owner << 4) | original colour, or zero with no underlay.
- * Bit 7 records a field over the first creature. Only a verified single
- * creature pass may use this deeper surface. */
-enum { M11_DM1_FIELD_CREATURE_UNDERLAY = 128 };
+ * The high two bits record the covered F0115 writer, 1 or 2.
+ * A zero writer denotes a field directly over the room. */
+enum { M11_DM1_FIELD_CREATURE_UNDERLAY = 0xc0 };
 int M11_GameView_CopyDm1ModernFieldBackground(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* Open D1C final writers. High nibble 1 denotes F0104/F0105 G091/G087,

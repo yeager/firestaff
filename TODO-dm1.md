@@ -47,9 +47,10 @@ to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
 at moving ornament edges and in encounters beyond the first Mummy.
-Check lateral creature steps, separate field zones and multi-creature groups.
-[The map 7 Ghost](docs/dm1/modern_general_static_ownership.md#a-creature-behind-or-inside-a-field)
-covers a single moving creature behind and inside a central portal.
+Check separate field zones and groups with multiple members.
+[Two map 7 Ghosts](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+cover lateral approaches and two single-member groups at one field.
+The third Ghost at tick 149 needs verified wall clipping.
 The [portal 4 return](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)
 covers two nested right-side fields. Verify a mirrored encounter with
 the same wall inscription checks.

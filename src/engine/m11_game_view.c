@@ -2284,7 +2284,8 @@ static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
 /* 1 excludes a button. 16..47 encode the open frame and its button.
- * F0113 saves the covered room owner and index in the low six bits. */
+ * F0113 stores the room owner and index in the low six bits. The
+ * upper bits denote background only (1) or F0115 writer 1 or 2 (2,3). */
 enum { M11_DM1_FIELD_UNDERLAY = 64 };
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
@@ -69437,12 +69438,13 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                 /* A nearer F0113 can replace an opaque F0115 write.
                  * Keep that exact intersection and its pre-creature
                  * surface. Never infer it from equal palette colours. */
-                if (!tag && !owner && s_m11_dm1_progressive_creature_pixels[at]==1u &&
+                unsigned writer=s_m11_dm1_progressive_creature_pixels[at];
+                if (!tag && !owner && writer && writer<=2u &&
                     !s_m11_dm1_progressive_door_pixels[at] &&
                     !s_m11_dm1_progressive_item_pixels[at] &&
                     !s_m11_dm1_creature_background_item[at] &&
                     s_m11_dm1_creature_background_owner[at])
-                    tag=(uint8_t)(M11_DM1_FIELD_UNDERLAY | M11_DM1_FIELD_CREATURE_UNDERLAY |
+                    tag=(uint8_t)(((writer+1u)<<6) |
                                   (s_m11_dm1_creature_background_owner[at]<<4) |
                                   (s_m11_dm1_creature_background_index[at]&15u));
                 m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
@@ -108549,7 +108551,7 @@ int M11_GameView_CopyDm1ModernFieldBackground(
     int any=0;
     for(size_t i=0;i<224u*136u;i++){
         uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
-        pixels[i]=tag>=M11_DM1_FIELD_UNDERLAY?tag&~M11_DM1_FIELD_UNDERLAY:0;
+        pixels[i]=tag>=M11_DM1_FIELD_UNDERLAY?(uint8_t)(tag-M11_DM1_FIELD_UNDERLAY):0;
         any|=pixels[i];
     }
     return any!=0;

@@ -973,6 +973,79 @@ static int moving_field_check(M11_GameViewState *s,uint8_t *indexed)
     return 1;
 }
 
+/* Controlled map 7 cameras beside portal 93. The original groups and
+ * the D3C plate stay in place. From the north, step south to see G607
+ * on the left. From the south, idle while groups 64 and 63 approach. */
+static int lateral_field_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int right)
+{
+    static uint8_t owner[224*136],actor[224*136],field[224*136],prior[224*136];
+    static uint8_t planes[224*136],marks[224*136],projected[224*136*4];
+    uint8_t palette6[256][3],palette[256][3];
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=7;
+    s->world.party.mapX=14;s->world.party.mapY=right?23:20;s->world.party.direction=right?0:2;
+    for(int tick=1;tick<=(right?149:1);tick++){
+        if(right)M11_GameView_AdvanceIdleTick(s);
+        else if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
+        /* Preserve the native draw cadence and its F0113 random calls. */
+        if(tick>11 && (tick-1)%4)continue;
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[7],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=1 && tick!=3 && tick!=81 && tick!=85 && tick!=93 && tick!=149)continue;
+        unsigned n=tick<81?1u:tick<149?2u:3u;
+        uint64_t meshes=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(M11_GameView_GetDm1CreatureDrawCount()!=n ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&items) ||
+           items || meshes!=(n==3?0u:(1u<<n)-1u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+        /* The third actor is clipped by a nearer wall. */
+        if(n==3)continue;
+        if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernFieldBackground(s,field,sizeof(field)) ||
+           !M11_GameView_CopyDm1ModernPlanes(s,planes,marks,sizeof(marks)))return 0;
+        memset(prior,0,sizeof(prior));
+        for(unsigned j=0;j<n;j++){
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            unsigned w=0,h=0;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,projected,sizeof(projected),&w,&h) ||
+               !r.valid || r.groupThing!=(j==n-1?0x1042:0x1040) ||
+               r.graphicsId!=(j==0 && tick==93?807:607) ||
+               (tick==1 && r.destinationX!=(right?112:47)) ||
+               r.destinationX<0 || r.destinationY<33 ||
+               w>224u || h>136u || r.destinationX>224-(int)w || r.destinationY>169-(int)h)return 0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)
+                if(projected[4*(y*w+x)+3])prior[(r.destinationY-33+y)*224+r.destinationX+x]=(uint8_t)(j+1);
+        }
+        unsigned hidden[3]={0},plate=0;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+            int k=y*224+x;
+            unsigned covered=field[k]>>6;
+            if(covered>n || (field[k]!=0)+(actor[k]!=0)+(owner[k]!=0)!=1 ||
+               prior[k]!=(covered?covered:actor[k]))return 0;
+            if(covered)hidden[covered]++;
+            if(marks[k])plate++;
+            if(!field[k] && !marks[k])continue;
+            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                unsigned color=marks[k]?marks[k]:expected_source(indexed,owner,x,y,i/2,j/2);
+                if(memcmp(rgba+(((y+33)*4+j)*1280+x*4+i)*4,palette[color],3))return 0;
+            }
+        }
+        printf("PC34 lateral right=%d tick=%d hidden=%u/%u plate=%u\n",
+               right,tick,hidden[1],hidden[2],plate);
+        if(!hidden[1] || (n==2 && !hidden[2]) || (!!plate!=right))return 0;
+    }
+    return 1;
+}
+
 /* Native route to Chani, C013 torch and the first G248 grate. Public
  * movement and clicks only. No injected position, object, light or tick. */
 static void torch_walk(M11_GameViewState *s,const char *keys)
@@ -3875,6 +3948,11 @@ int main(void)
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
     if(!moving_field_check(&view,indexed))goto done;
+    for(int right=0;right<2;right++){
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive)||!lateral_field_check(&view,indexed,rgba,right))goto done;
+    }
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;

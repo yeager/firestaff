@@ -1,3 +1,9 @@
+## Two Ghosts at portal 93
+
+[Controlled original-media checks](docs/dm1/modern_general_static_ownership.md#two-ghosts-at-portal-93)
+verified the left and right approaches and two moving Ghosts under
+one field. CPU and OpenGL preserved every visible plate sample.
+
 ## Mummy after portal 4
 
 [Original-media CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#returning-through-portal-4)

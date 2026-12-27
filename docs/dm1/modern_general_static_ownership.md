@@ -366,12 +366,13 @@ The progressive presenter accepts a single scheduled creature in
 the centre lane, with one active D1C or D2C field. When the creature
 occupies the portal, the teleporter must link directly to the single
 group and the chain must end there. Otherwise the teleporter must be
-alone. A field over a verified first creature write now saves the
-room surface from before F0115. Bit 7 in the field receipt identifies
-those intersections. Every opaque projected creature texel must match
-a surviving writer or one of these intersections. All 30,464 viewport
-pixels must have exactly one final owner among the room, creature
-and field, with every field pixel inside its source zone.
+alone. A field over a verified creature write saves the room surface
+from before F0115. The top two bits of the field receipt identify the
+covered writer. Every opaque projected creature texel must match a
+surviving writer, a later creature or one of these intersections.
+All 30,464 viewport pixels must have exactly one final owner among
+the room, creature and field. Every field pixel must lie inside its
+source zone.
 
 Both renderers draw the complete 3D surface behind the field. OpenGL
 checks the pre-field creature silhouette for history changes, so each
@@ -439,3 +440,52 @@ both renderers. A separate automated fixture positions the original
 group for the return view. It checks every field and inscription
 sample and rejects the mesh if one inscription index is changed.
 The mirrored multi-portal layout has no equivalent campaign capture.
+
+### Two Ghosts at portal 93
+
+ReDMCSB `DUNVIEW.C` F0128 visits D1L and D1R before D1C. A
+central field can cover a creature approaching from either side.
+F0115 can also place a second creature above the first before F0113
+draws the field. The presenter now records which of the two writers
+was immediately below each field pixel. It checks every opaque texel
+in draw order and requires visible source pixels for each creature.
+The two-creature case requires separate single-member groups, with
+the last draw on the D1C portal. The other group must be within the
+first two rows and one lane of the centre.
+
+The original D3C plate has three C003 sensors selecting ornament 4.
+The renderer retains its final opaque F0108 samples and keeps them
+out of the stone relief calculation. The side pit is closed and
+F0172 treats it as a corridor. Any unclassified foreground pixels,
+including those from the outer stair, still block the mesh pass.
+
+The original-media fixture uses two controlled starting cameras.
+A forward input from (14,20,S) shows Ghost 66 to the left of the
+field. From (14,23,N), ordinary idle ticks show the same Ghost on
+the right before it enters the portal. The latter run draws each
+of the first eleven ticks, then ticks 13, 17 and every fourth tick
+through 149. This keeps the original field random calls reproducible.
+No group, plate or portal is repositioned.
+
+| View | Tick | First draw under field | Second draw under field | Plate samples |
+| --- | ---: | ---: | ---: | ---: |
+| Left | 1 | 27 | 0 | 0 |
+| Right | 1 | 38 | 0 | 35 |
+| Centre | 3 | 41 | 0 | 43 |
+| G607 and G607 | 81 | 34 | 37 | 37 |
+| G607 and G607 | 85 | 35 | 28 | 37 |
+| G807 and G607 | 93 | 13 | 21 | 37 |
+
+CPU and OpenGL matched the reconstructed F0115 order, every final
+field sample and every visible plate sample. A separate live
+presentation replay cut OpenGL history when Ghost 64 arrived at tick
+81. Ticks 85 and 89 reused both previous poses. Tick 93 cut history
+as Ghost 64 stepped back. By tick 149 Ghost 63 supplied a third draw.
+A nearer wall covered part of G806, including viewport pixel (75,38).
+The three-creature frame retains the original art.
+
+These are mirrored approaches to one central field. A scan of the
+initial PC34 corridor squares found no simple left-hand mirror of
+the paired D1R and D3R2 portals on map 1. The four D1L and D3L2
+matches on map 4 contained six to nine active field zones each.
+The scan excludes later puzzle changes.
