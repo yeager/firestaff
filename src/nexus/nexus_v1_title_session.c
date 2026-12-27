@@ -281,6 +281,70 @@ done:
     return ok;
 }
 
+int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity)
+{
+    struct Nexus_V1_TitleSession *session;
+    Nexus_V1_SceneVdp1WordSurface *surface = NULL;
+    Nexus_V1_Vdp2SceneFrame *frame = NULL;
+    Nexus_V1_Vdp2SceneInput display;
+    Nexus_V1_SceneVdp1BatchReceipt packets;
+    Nexus_V1_Vdp2SceneReceipt composition;
+    uint8_t registers[0x120] = {0}, *memory = NULL;
+    int ok = 0;
+    if (!title || !(session = title->owned_scene_session) ||
+        title->scene_binding != &session->host || !rgba ||
+        capacity < (size_t)NEXUS_FB_W * NEXUS_FB_H * 4U ||
+        !session->menu.source_nbg0_bitmap ||
+        session->menu.source_nbg0_bitmap_size != sizeof(session->title_bitmap)) return 0;
+    surface = calloc(1, sizeof(*surface));
+    frame = malloc(sizeof(*frame));
+    memory = calloc(1, 0x81000U);
+    if (!surface || !frame || !memory) goto done;
+    memset(surface->command_owner, 0xff, sizeof(surface->command_owner));
+    if (!nexus_v1_title_session_render_recorded_packets(title, surface, &packets) ||
+        !nexus_v1_title_maps_initialize(session->host.dm, session->host.dm_size,
+            session->host.scene->work_ram_high, session->host.scene->work_ram_size,
+            session->host.scene->work_ram_scene_verified, memory, 0x80000U)) goto done;
+    memcpy(memory, session->menu.source_nbg0_bitmap, sizeof(session->title_bitmap));
+    if (!nexus_v1_title_cg_upload(session->menu.title_cg, session->menu.title_cg_size,
+            memory, 0x80000U) ||
+        !nexus_v1_title_nbg0_build_palette(session->menu.title_bin, session->menu.title_size,
+            memory + 0x80000U, 0x1000U) ||
+        !nexus_v1_title_build_back_table(session->host.dm, session->host.dm_size,
+            memory, 0x80000U)) goto done;
+    if (session->menu.source_nbg1_map)
+        memcpy(memory + 0x5c000U, session->menu.source_nbg1_map, sizeof(session->title_nbg1_map));
+    if (session->menu.source_nbg2_map)
+        memcpy(memory + 0x60000U, session->menu.source_nbg2_map, sizeof(session->title_nbg2_map));
+    display = session->display;
+    if (display.registers) {
+        if (display.registers_size < sizeof(registers)) goto done;
+        memcpy(registers, display.registers, sizeof(registers));
+    }
+    if (!nexus_v1_vdp2_scene_registers_from_shadow(session->ram, 0x100000U, 1,
+            registers, sizeof(registers))) goto done;
+    display.display = surface;
+    display.vram = memory;
+    display.vram_size = 0x80000U;
+    display.cram = memory + 0x80000U;
+    display.cram_size = 0x1000U;
+    display.registers = registers;
+    display.registers_size = sizeof(registers);
+    if (registers[0x20] == 0 && registers[0x21] <= 7 && registers[0x21] != 1) {
+        if (!nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display, &composition)) goto done;
+    } else if (!nexus_v1_vdp2_scene_compose_title(frame, &display, &composition)) {
+        if (registers[0x20] || registers[0x21] != 1 ||
+            !nexus_v1_vdp2_scene_compose_title_nbg1(frame, &display, &composition)) goto done;
+    }
+    ok = nexus_v1_vdp2_scene_rgba_bytes(frame, rgba, capacity);
+done:
+    free(memory);
+    free(frame);
+    free(surface);
+    return ok;
+}
+
 void nexus_v1_title_session_clear(Nexus_TitleScreen *title)
 {
     struct Nexus_V1_TitleSession *session;

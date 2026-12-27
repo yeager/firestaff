@@ -194,6 +194,12 @@ int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
 int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *title,
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt);
 
+/* Compose a diagnostic preview from recorded VDP1 packets and the owned
+ * title display inputs. This does not advance the session or establish
+ * hardware frame parity. RGBA remains unchanged on failure. */
+int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity);
+
 /* Execute state zero and publish after render validation. The session handles
  * the admitted NBG0 clear and TITL transfer, fade, normal layers and zoom.
  * The session resets the queue and skips its disabled sound service. The

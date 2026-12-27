@@ -6265,3 +6265,14 @@ The platform integration test compares the preview with the independently
 assembled packet draws. The preview uses provisional depth bounds and the
 session's supplied raster state. The existing presentation path remains in
 place while frame timing, display composition and pixel parity are verified.
+
+### Recorded title preview
+
+The owned title session exposes an opt-in RGBA preview using the recorded
+packet walk and the title display inputs. It does not advance the session
+or replace the current presentation path. The preview has not established
+hardware frame parity. In particular, the startup seed precedes the normal
+layer enable operations, and the renderer's lighting context and the
+relationship between submitted and displayed command buffers still require
+verification. The platform handoff test checks deterministic output and
+atomic rejection of an undersized destination.

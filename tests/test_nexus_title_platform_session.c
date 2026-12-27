@@ -770,7 +770,28 @@ int main(int argc, char **argv)
             goto done;
         }
         {
+            static uint8_t preview[NEXUS_FB_W * NEXUS_FB_H * 4U], repeat[sizeof(preview)];
             Nexus_V1_SceneVdp1BatchReceipt receipt = {0};
+            memset(preview, 0x5a, sizeof(preview));
+            if (nexus_v1_title_session_render_recorded_preview(&title, preview, sizeof(preview) - 1) ||
+                preview[0] != 0x5a || preview[sizeof(preview) - 1] != 0x5a ||
+                !nexus_v1_title_session_render_recorded_preview(&title, preview, sizeof(preview)) ||
+                !nexus_v1_title_session_render_recorded_preview(&title, repeat, sizeof(repeat)) ||
+                memcmp(preview, repeat, sizeof(preview))) {
+                fprintf(stderr, "Owned title composed preview failed\n");
+                goto done;
+            }
+            {
+                size_t visible = 0;
+                for (size_t i = 0; i < sizeof(preview); i += 4) {
+                    if (preview[i + 3] != 255) {
+                        fprintf(stderr, "Owned title preview alpha differs\n"); goto done;
+                    }
+                    visible += (preview[i] | preview[i + 1] | preview[i + 2]) != 0;
+                }
+                if (!visible) { fprintf(stderr, "Owned title preview is empty\n"); goto done; }
+                printf("Recorded title preview: %zu visible pixels\n", visible);
+            }
             memset(&title_plan_surface, 0, sizeof(title_plan_surface));
             memset(title_plan_surface.command_owner, 0xff, sizeof(title_plan_surface.command_owner));
             if (!nexus_v1_title_session_render_recorded_packets(&title, &title_plan_surface, &receipt) ||
