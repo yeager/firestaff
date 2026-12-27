@@ -343,6 +343,8 @@ def color_scene(script, creature):
         palette["light"] = "e6e2d3"
     if creature == 6:
         palette.update(dark="0d741f", light="ffd634")
+    if creature == 14:
+        palette.update(dark="100a0d", light="193bff")
     if creature == 15:
         palette["dark"] = "350713"
     if creature == 17:
@@ -360,6 +362,8 @@ def color_scene(script, creature):
             metal = 0.0
             if creature == 0:
                 rough = {"body": 0.41, "accent": 0.41, "dark": 0.28, "light": 0.35}[slot]
+            elif creature == 14:
+                rough = {"body": 0.89, "accent": 0.57, "dark": 0.96, "light": 0.21}[slot]
             elif creature == 15:
                 rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
             elif creature == 17:

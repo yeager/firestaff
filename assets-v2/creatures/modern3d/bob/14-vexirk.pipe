@@ -1,14 +1,58 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.23)
-# G627-G630. A squat hooded robe and deeply recessed face.
-width = 1.31
-hem = 0.473
-#include lords
-def sleeve(d) = stem([(d*0.209,0,1.322),(d*0.386,-0.039,1.19),(d*0.434,-0.102,0.901),(d*0.293,-0.278,0.744)],[0.217,0.196,0.159,0.135]) | rot(0,s*7,0,origin=(d*0.21,0,1.322))
-body_sleeve_l = sleeve(1) | move(0,-0.127*hit,0)
-body_sleeve_r = sleeve(-1) | move(0,-0.127*hit,0)
-body_cowl = face_ring(-0.191,1.56,0.194,0.235,0.298) | move(s*0.046,0,0)
-body_hood_back = egg(0,0.04,1.545,0.287,0.26,0.302) | move(s*0.046,0,0)
-def fist(d) = egg(d*0.278,-0.313,0.731,0.071,0.073,0.081) | rot(0,s*7,0,origin=(d*0.21,0,1.322))
-accent_fist_l = fist(1)
-accent_fist_r = fist(-1)
-dark_hem = hoop(0,0,0.067,0.61,0.38,0.053)
+#strike deform(shear,axis=z,dir=-y,factor=0.028)
+#closed
+# G627-G630. The hood stays at the same height under the raised sparks.
+h = hit
+def head(k) = k | move(s*0.022,-0.032*h,-0.009*h)
+# Keep the paired eyes first. Their G630 white flash is separate from the arcs.
+light_eyes = head(egg(0.096,-0.392,1.444,0.043,0.026,0.023) | mirror("x"))
+dark_face = head(icosphere(1,2) | scale(0.235,0.121,0.285) | move(0,-0.296,1.351))
+accent_nose = head(stem([(0,-0.391,1.422),(0,-0.441,1.384),(0.019,-0.436,1.366)],[0.012,0.024,0.013]))
+accent_grin = head(stem([(-0.109,-0.362,1.278),(-0.068,-0.394,1.234),(0,-0.395,1.207),(0.068,-0.394,1.234),(0.109,-0.362,1.278)],[0.004,0.012,0.014,0.012,0.004]))
+body_hood = head(revolve([(0,1.145),(0.243,1.164),(0.312,1.281),(0.302,1.497),(0.27,1.641),(0.17,1.754),(0.088,1.787),(0,1.794)],segs=22) | scale(1,1.245,1) | deform(shear,axis=z,dir=-y,factor=0.293) | move(0,0.088,0))
+body_hang = head(tube([(-0.253,0.154,1.399),(-0.191,0.316,1.304),(0,0.403,1.258),(0.169,0.338,1.312),(0.253,0.187,1.381)],r=[0.009,0.035,0.054,0.033,0.009],segs=7))
+body_cowl = head(tube([(-0.025,-0.292,1.022),(-0.131,-0.297,1.128),(-0.228,-0.296,1.239),(-0.257,-0.317,1.397),(-0.229,-0.324,1.529),(-0.137,-0.328,1.628),(0,-0.321,1.674),(0.137,-0.328,1.628),(0.229,-0.324,1.529),(0.257,-0.317,1.397),(0.228,-0.296,1.239),(0.131,-0.297,1.128),(0.025,-0.292,1.022)],r=[0.025,0.064,0.077,0.066,0.071,0.081,0.076,0.081,0.071,0.066,0.077,0.064,0.025],segs=11))
+body_mantle = head(tube([(0.274,-0.201,1.388),(0.276,0.007,1.23),(0.208,0.189,1.149),(0,0.279,1.11)],r=[0.032,0.072,0.062,0.047],segs=8) | mirror("x"))
+
+# The robe flares at the hem. A staggered second set of folds trails behind.
+def sway(k) = k | deform(shear,axis=z,dir=x,factor=s*0.014)
+body_robe = sway(revolve([(0,0.041),(0.388,0.033),(0.494,0.115),(0.426,0.244),(0.352,0.437),(0.303,0.687),(0.329,0.879),(0.381,1.094),(0.321,1.219),(0.136,1.326),(0,1.348)],segs=26) | scale(1,0.916,1) | deform(noise,amount=0.018,scale=7,seed=8))
+def pleat(d) = tube([(0.456,0.034*d,0.044),(0.48,0.019*d,0.108),(0.419,0.053*d,0.245),(0.325,0.062*d,0.466),(0.289,-0.026*d,0.692),(0.305,-0.035*d,0.816),(0.374,0.039*d,1.107)],r=[0.033,0.057,0.042,0.032,0.027,0.033,0.007],segs=7) | rot(0,0,s*d*3)
+body_fold_a = sway(pleat(1) | radial(7) | scale(1,0.93,1))
+body_fold_b = sway(pleat(-1) | rot(0,0,25) | radial(7) | scale(0.971,0.897,1.03))
+body_sash = sway(stem([(-0.046,-0.437,0.062),(-0.015,-0.335,0.398),(0.024,-0.297,0.693),(-0.014,-0.321,0.977),(0.212,-0.317,1.267)],[0.021,0.034,0.053,0.045,0.021]))
+
+# The elbows swing out and the cuffs follow the wrists. Fingers uncurl
+# from the front of the robe to spread above the head in G630.
+def arm(k,d) = k | rot(d*s*5,0,0,origin=(0,0,1.212))
+def sleeve(d) = arm(tube([(d*0.208,0,1.166),(d*0.336,0.024,1.122),(d*(0.388+0.125*h),-0.034,0.973+0.163*h),(d*(0.369+0.214*h),-0.146,0.826+0.392*h),(d*(0.291+0.276*h),-0.285,0.751+0.584*h)],r=[0.107,0.167,0.164,0.184,0.155],segs=13),d)
+body_shoulder = egg(0.309,0.023,1.139,0.193,0.209,0.181) | mirror("x")
+body_sleeve_l = sleeve(1)
+body_sleeve_r = sleeve(-1)
+def cuff(k,d) = arm(k | rot(23-58*h,0,0) | move(d*(0.291+0.276*h),-0.285,0.751+0.584*h),d)
+def band(d) = cuff(face_ring(0,0,0.156,0.173,0.154),d)
+body_cuff_l = band(1)
+body_cuff_r = band(-1)
+def lining(d) = cuff(egg(0,-0.012,0,0.154,0.027,0.17),d)
+dark_cuff_l = lining(1)
+dark_cuff_r = lining(-1)
+def hand(k,d) = arm(k | rot(-15+18*h,d*19*h,0) | move(d*(0.276+0.344*h),-0.388-0.024*h,0.717+0.792*h),d)
+def palm(d) = hand(egg(0,0,0,0.085,0.052,0.111),d)
+accent_hand_l = palm(1)
+accent_hand_r = palm(-1)
+def wrist(d) = arm(stem([(d*(0.294+0.27*h),-0.277,0.74+0.578*h),(d*(0.276+0.315*h),-0.347,0.709+0.726*h),(d*(0.276+0.344*h),-0.391,0.717+0.789*h)],[0.068,0.057,0.059]),d)
+accent_wrist_l = wrist(1)
+accent_wrist_r = wrist(-1)
+def finger(d,j) = hand(tube([(j*0.036,0,0.043),(j*(0.041+0.017*h),-0.012,0.097),(j*(0.044+0.036*h),-0.052+0.057*h,0.121+0.065*h-0.024*abs(j)),(j*(0.042+0.051*h),-0.081+0.096*h,0.093+0.138*h-0.035*abs(j))],r=[0.023,0.022,0.016,0.009],segs=6),d)
+accent_index = finger(1,-1.5) | mirror("x")
+accent_middle = finger(1,-0.5) | mirror("x")
+accent_ring = finger(1,0.5) | mirror("x")
+accent_little = finger(1,1.5) | mirror("x")
+accent_thumb = hand(stem([(-0.036,0,0),(-0.073,-0.028,0.017),(-0.087-0.044*h,-0.042,0.053+0.039*h)],[0.029,0.023,0.013]),1) | mirror("x")
+
+# At rest these small closed arcs sit inside the robe.
+def spark(k) = k | scale(0.098+0.902*h,0.098+0.902*h,0.098+0.902*h) | move(0,0,0.691*(1-h))
+light_cast = spark(tube([(0.821,-0.311,1.502),(0.933,-0.357,1.728),(1.003,-0.284,1.854),(0.931,-0.31,1.996),(0.772,-0.336,2.043),(0.564,-0.371,1.989),(0.324,-0.334,1.916)],r=[0.005,0.019,0.044,0.031,0.017,0.012,0.003],segs=6) | mirror("x"))
+light_trail = spark(tube([(0.892,-0.327,1.672),(0.871,-0.269,1.809),(0.812,-0.31,1.924),(0.663,-0.324,1.941),(0.426,-0.311,1.831)],r=[0.003,0.019,0.024,0.014,0.004],segs=5) | mirror("x"))
+
+light_sparks = spark(icosphere(1,0) | scale(0.018,0.019,0.029) | move(0.982,-0.311,1.742) | mirror("x"))
+light_embers = spark(icosphere(1,0) | scale(0.016,0.017,0.021) | move(0.516,-0.343,1.911) | mirror("x"))

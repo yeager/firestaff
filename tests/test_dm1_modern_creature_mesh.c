@@ -372,6 +372,22 @@ int main(void){
     }
    }
    CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
+  }else if(t==14){
+   /* G627 has two blue eyes and concealed sparks. In G630 both
+    * hands rise from the waist and the arcs clear the hood. */
+   CHECK(!asset&&a.vertexCount==2805&&a.indexCount==16194);
+   unsigned hands[2]={0},arcs[2]={0};
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<84)CHECK(p->material==3&&p->y>1.4f&&p->z>0.36f);
+    if(p->material==1&&p->y<0.9f&&q->y>1.2f&&fabsf(q->x)>0.42f)
+     hands[q->x>0]++;
+    if(p->material==3&&i>=84){
+     CHECK(fabsf(p->x)<0.12f&&fabsf(p->z)<0.05f&&p->y<0.9f);
+     if(q->y>1.55f&&fabsf(q->x)>0.55f)arcs[q->x>0]++;
+    }
+   }
+   CHECK(hands[0]>130&&hands[1]>130&&arcs[0]>30&&arcs[1]>30);
   }else if(t==15){
    /* G631 coils low, G634 lifts the throat and curls the tip inward.
     * The annulated hide must stay first for the per-ring shading. */

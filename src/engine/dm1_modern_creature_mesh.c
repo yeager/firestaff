@@ -81,7 +81,7 @@ static const unsigned char colors[27][6]={
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
  {111,65,21,32,158,51},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
- {221,219,207,149,140,115},{46,111,58,68,147,178},{136,67,30,106,51,26},
+ {221,219,207,149,140,115},{46,111,58,68,147,178},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{107,109,55,157,122,60},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{137,36,152,42,76,237},
  {70,118,48,124,91,36},{146,69,32,48,62,151},{54,54,57,121,118,114},
@@ -117,6 +117,14 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   /* The Skeleton has empty orbits. Reserve this slot for G619 oak. */
   out->baseColor[0]=linear(137);out->baseColor[1]=linear(58);out->baseColor[2]=linear(20);
   memset(out->emissive,0,sizeof(out->emissive));
+ }
+ if(m==2&&t==14){
+  out->baseColor[0]=0.005f;out->baseColor[1]=0.003f;out->baseColor[2]=0.004f;
+ }
+ if(m==3&&t==14){
+  /* G627 has two blue slits in the black hood. */
+  out->baseColor[0]=0.01f;out->baseColor[1]=0.044f;out->baseColor[2]=1.0f;
+  out->emissive[0]=0.008f;out->emissive[1]=0.09f;out->emissive[2]=0.93f;
  }
  if(m==2&&t==15){
   out->baseColor[0]=linear(53);out->baseColor[1]=linear(7);out->baseColor[2]=linear(19);
@@ -168,6 +176,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==6)out->roughness=m==0?0.86f:m==3?0.67f:0.64f;
  if(t==12&&m==3)out->roughness=0.75f;
+ if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
  if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;

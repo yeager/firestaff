@@ -4,6 +4,9 @@
 
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.
 
+- Narrow the Modern DM1 Vexirk’s robe and raise its hands under blue
+  sparks when it casts, following the original PC34 frames.
+
 - Give the Modern DM1 Water Elemental a low blue and violet pool that
   rises into a fan of spray on attack.
 

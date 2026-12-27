@@ -84,6 +84,10 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);
+    /* ReDMCSB DUNVIEW.C G0219:1641. The Vexirk occupies 30 columns
+     * in G627/G629, 29 in the 32-wide G628, and 60 including the sparks
+     * in G630. Preserve the robe scale across all four frames. */
+    if (type == 14) return height / 1.8f;
     /* G632 shows the full length of the worm in a 112x43 profile.
      * G631, G633 and G634 keep a narrower 64-pixel frontal width. */
     if (type == 15) {
@@ -138,12 +142,25 @@ static inline void dm1_creature_transform(
             for (int i = 0; i < 3; ++i) normal[i] /= length;
     }
 }
-/* The red coals persist in G617 and G618. Only the upper amber
- * forks flare red on attack. Use the same light in both rasterizers. */
+/* Shared CPU and GL palette changes for the active pose. */
 static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
                                              int slot, DM1ModernCreatureMaterial *out)
 {
     if (!dm1_modern_creature_material(p->sourceCreatureType, slot, out)) return 0;
+    if (p->sourceCreatureType == 14 && p->creatureAttack >= 0.5f) {
+        /* PC34 G630 switches robe indices 3/5 to 5/8 and hands to 11. */
+        if (slot == 0) {
+            out->baseColor[0] = 0.84f;
+            out->baseColor[1] = 0.032f;
+            out->baseColor[2] = 0.012f;
+        } else if (slot == 1) {
+            out->baseColor[0] = 1.0f;
+            out->baseColor[1] = 0.76f;
+            out->baseColor[2] = 0.03f;
+        }
+    }
+    /* Red coals persist in G617 and G618. Only the upper amber
+     * forks flare red on attack. */
     if (p->sourceCreatureType == 11 && slot == 2) {
         float attack = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
         float flicker = 1.0f + 0.26f*sinf(p->creaturePhase)*cosf(p->creaturePhase);
@@ -174,6 +191,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* The amber edge survives between the red peaks of G618. */
             float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
             mat.emissive[1] += 0.31f*strike*heat*(1.0f-heat);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 14 &&
+        !p->sourceItemMesh && point->material == 3 && index < 84 &&
+        p->creatureAttack >= 0.5f) {
+        /* Only the two 42-point eyes flash white. The arcs stay blue. */
+        for (int c = 0; c < 3; c++) {
+            mat.baseColor[c] = 1.0f;
+            mat.emissive[c] = 0.74f;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&

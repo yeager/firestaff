@@ -98,6 +98,11 @@ static unsigned render(int type, unsigned facing, float attack)
         p.width = 0.66f;
         p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
     }
+    if (type == 14) {
+        p.width = (facing & 1u) ? 0.8f : 0.4f;
+        p.height = 0.8f * (attack ? 56.0f : 49.0f) / 64.0f;
+        p.y = -0.018f;
+    }
     if (type == 15) {
         p.width = 0.525f * ((facing & 1u) ? 64.0f : 112.0f) / 64.0f;
         p.height = 0.525f * ((facing & 1u) ? (attack ? 67.0f : 59.0f) : 43.0f) / 64.0f;
@@ -195,6 +200,28 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
             ++count;
     }
     return count;
+}
+
+/* G627 has blue eyes in the center of the face. The two blue
+ * arcs outside the hood and the white eyes appear only on G630. */
+static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned eyes=0,arcs[2]={0},red=0;
+    for (int i=0;i<N;i++) {
+        if (ids[i]!=6) continue;
+        int x=i%W-W/2;
+        const float *c=pixels+3*i;
+        if (c[0]>0.04f && c[0]>c[1]*9 && c[0]>c[2]*9) red++;
+        if (i>=N/2 || c[2]<0.7f) continue;
+        if (x>=-20 && x<=20 && ((c[0]>0.6f)==strike)) eyes++;
+        if ((x< -32 || x>32) && c[0]<0.2f) arcs[x>0]++;
+    }
+    int ok = strike ? arcs[0]>50 && arcs[1]>50 && red>1000 :
+                      arcs[0]==0 && arcs[1]==0 && red<50;
+    if (eyes>=6 && ok) return 1;
+    fprintf(stderr, "Vexirk strike=%d eyes=%u arcs=%u,%u red=%u\n",
+            strike, eyes, arcs[0], arcs[1], red);
+    return 0;
 }
 
 /* Only the Demon eyes emit gold light above the shoulders. */
@@ -307,12 +334,12 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare G584-G587 pincers, G588-G599 atlas channels, G600-G602 shell, G603-G604 foliage,
-     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G631-G634 hide,
+     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G627-G630 robes, G631-G634 hide,
      * G639-G642 wing veins, G643-G646 steel, G651-G652 spray, G657-G660 coils and G665-G668 scales at front,
      * profile, back and attack. */
     motionMode = 1;
     Dm1ModernSpecularEnvironment specular = {0};
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 17, 18, 20, 22, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 15, 17, 18, 20, 22, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -354,6 +381,12 @@ int main(void)
                 fprintf(stderr, "Skeleton profile missed the vertical normal probe\n");
                 return 1;
             }
+        }
+        if (type == 14 && (view == 0 || view == 3)) {
+            if (!vexirk_cast(hdr, material, view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!vexirk_cast(gpuHdr, gpuMaterial, view == 3)) return 1;
+#endif
         }
         if (type == 17) {
             /* The red sting is visible from behind. Facing the player,

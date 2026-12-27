@@ -13,6 +13,10 @@ source artwork. Verify full live visual parity and frame time on the target
 GPU, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
+Verify the Vexirk’s G630 cast during live combat and compare its hood,
+hand motion and sparks at distance. Several map 8 views still use the
+original sprite fallback.
+
 Verify the Water Elemental’s G652 surge during live PC34 combat. Check the
 animated rim at distance and compare the opaque spray with the original
 under several light levels.

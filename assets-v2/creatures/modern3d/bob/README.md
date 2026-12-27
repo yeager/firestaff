@@ -65,6 +65,22 @@ non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
 can disappear at distance. The four graphics guide the pose and colors.
 The joint angles and intermediate gait are inferred.
 
+## Vexirk G627–G630
+
+[14-vexirk.pipe](14-vexirk.pipe) revises the existing DM1 Bob study.
+G627 and G629 each occupy 30 columns in a 64×49 frame. G628 occupies
+29 columns in 32×49. G630 adds seven rows and reaches 60 columns with
+the blue arcs. All views use the frame height for horizontal scale.
+Both palms rise from the cuffs and the fingers spread as the arcs
+emerge from inside the robe. Keep the two 42-point eyes first so only
+they change from blue to white during the cast.
+
+The game changes the robe from brown to red and the hands to yellow.
+Bob’s studio view uses the resting palette. The arcs and folds simplify
+the source art, the smile shares the hand finish, and motion between
+poses is inferred. Bob verified 55 closed components in the 2,805-vertex,
+5,398-triangle mesh at rest, strike and both gait extremes.
+
 ## Magenta Worm G631–G634
 
 [15-magenta-worm.pipe](15-magenta-worm.pipe) adapts the [DM1 study](../magenta-worm-blender/README.md).

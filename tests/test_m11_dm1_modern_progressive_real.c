@@ -686,6 +686,56 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
+    /* G627-G630 have different frame widths. Verify the painted extents
+     * and check both G629 robes against the live pair in the east lane. */
+    view.world.party.mapIndex=view.world.newPartyMapIndex=8;
+    view.world.party.mapX=4;view.world.party.mapY=8;view.world.party.direction=0;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        uint64_t mask=0;
+        unsigned covered=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.groupThing!=0x1049 || draw.creatureType!=14 ||
+           draw.graphicsId!=629 || draw.destinationX!=145 || draw.destinationY!=87 ||
+           draw.destinationW!=64 || draw.destinationH!=49 ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+           mask!=3u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int pose=0;pose<4;pose++){
+            static const int span[4]={30,29,30,60};
+            const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,627+pose);
+            if(!asset||!asset->pixels||asset->width!=(pose==1?32:64)||
+               asset->height!=(pose==3?56:49))goto done;
+            int left=64,right=-1;
+            for(int y=0;y<asset->height;y++)for(int x=0;x<asset->width;x++){
+                if(asset->pixels[y*asset->width+x]==4)continue;
+                if(x<left)left=x;
+                if(x>right)right=x;
+            }
+            if(right-left+1!=span[pose])goto done;
+        }
+        for(unsigned i=0;i<sizeof(writers);i++)covered+=writers[i]!=0;
+        if(covered!=2141)goto done;
+        for(int side=0;side<2;side++){
+            int left=224,right=-1;
+            for(int y=85;y<140;y++)for(int x=80+65*side;x<145+65*side;x++){
+                const uint8_t *rgb=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+                if(rgb[0]<=rgb[1]+32 || rgb[1]<=rgb[2]+4)continue;
+                if(x<left)left=x;
+                if(x>right)right=x;
+            }
+            int width=right-left+1;
+            if(width<27 || width>36)goto done;
+            printf("PC34 G629 robe %d spans %d columns\n",side,width);
+        }
+    }
     /* The original map 10 Water Elemental at D1. Verify both source
      * envelopes, then check the pool and rim in the live rest pose. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=10;

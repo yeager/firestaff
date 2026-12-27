@@ -17,6 +17,15 @@ scene at 896×544, forcing the previous camera to face the opposite way
 changed 1,020,177 color channels by more than one level with blur enabled
 before the fix and zero afterward. Normal game camera cuts reset history.
 
+## Modern Vexirk hood and casting pose
+
+Measured all four original PC34 frames. The G629 pair on map 8 at
+(4,8) north retained 2,141 source pixels across the two creature draws.
+Both CPU and GL rendered the robes 30 and 33 columns wide, compared
+with 30 in G629. Controlled renders verified blue eyes at rest, then
+a red robe, white eyes and two blue arcs during the G630 cast.
+The other 26 creatures retained identical mesh data in nine poses.
+
 ## Modern Water Elemental pool and spray
 
 The revised Bob mesh follows the G651 pool and G652 surge. On map 10
