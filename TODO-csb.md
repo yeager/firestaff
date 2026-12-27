@@ -4684,3 +4684,7 @@ Review the dagger in natural floor and flight poses against Tsugaru.
 Measure the contact cache threshold on discrete GPUs and inspect moving
 depth boundaries on physical 32:9 displays. The current threshold and
 depth fallback are based on controlled offscreen comparisons.
+
+## CSB G512 axe review
+
+Review both crescent silhouettes in natural Axe and Hardcleave encounters.

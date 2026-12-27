@@ -308,10 +308,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t weapon_texture_id[13];
     uint8_t weapon_color[13][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t weapon_detail[13][CSB_V22_CHEST_TEXTURE_BYTES];
-    int sword_vertex_count, dagger_vertex_count, axe_vertex_count, sword_texture_valid;
-    uint64_t sword_texture_id;
-    uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t sword_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    int sword_vertex_count, dagger_vertex_count, axe_vertex_count;
+    int blade_texture_valid[2];
+    uint64_t blade_texture_id[2];
+    uint8_t blade_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t blade_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
     int key_vertex_count, key_texture_valid[2];
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -1618,6 +1619,30 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     return 1;
 }
 
+static int prepare_blade_texture(CSB_V22_GLViewportState *state, int graphic,
+    const uint8_t palette[16][3], CSB_V22_GLActorDraw *draw)
+{
+    const int axe = graphic == 512;
+    if (!state->blade_texture_valid[axe]) {
+        if (!(axe ? csb_v22_axe_textures : csb_v22_sword_textures)(
+                palette, state->blade_color[axe], state->blade_detail[axe],
+                sizeof(state->blade_color[axe])) || ++state->next_texture_id == 0)
+            return 0;
+        state->blade_texture_id[axe] = state->next_texture_id;
+        state->blade_texture_valid[axe] = 1;
+    }
+    draw->rgba = state->blade_color[axe];
+    draw->rgba_size = sizeof(state->blade_color[axe]);
+    draw->detail_rgba = state->blade_detail[axe];
+    draw->detail_size = sizeof(state->blade_detail[axe]);
+    draw->texture_id = state->blade_texture_id[axe];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0;
+    draw->metallic_bands = 7u;
+    return 1;
+}
+
 static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     int graphic, int direction, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -1639,13 +1664,7 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
             return 0;
         }
     }
-    if (!state->sword_texture_valid) {
-        if (!csb_v22_sword_textures(palette, state->sword_color,
-                state->sword_detail, sizeof(state->sword_color)) ||
-            ++state->next_texture_id == 0) return 0;
-        state->sword_texture_id = state->next_texture_id;
-        state->sword_texture_valid = 1;
-    }
+    if (!prepare_blade_texture(state, graphic, palette, draw)) return 0;
     packet->vertex_count = *count;
     packet->extended_vertices = NULL;
     packet->extended_shape_id = graphic == 512 ? UINT32_C(0x41584520) :
@@ -1655,15 +1674,6 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     if (!csb_v22_blade_flight_transform(packet->vertices, *count, graphic,
                                          direction, x, z)) return 0;
     draw->packet = packet;
-    draw->rgba = state->sword_color;
-    draw->rgba_size = sizeof(state->sword_color);
-    draw->detail_rgba = state->sword_detail;
-    draw->detail_size = sizeof(state->sword_detail);
-    draw->texture_id = state->sword_texture_id;
-    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
-    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic = 0;
-    draw->metallic_bands = 7u;
     return 1;
 }
 
@@ -2118,7 +2128,7 @@ static int prepare_scene_actors(
         memset(state->potion_texture_valid, 0, sizeof(state->potion_texture_valid));
         state->scroll_texture_valid = 0;
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
-        state->sword_texture_valid = 0;
+        memset(state->blade_texture_valid, 0, sizeof(state->blade_texture_valid));
         memset(state->weapon_texture_valid, 0, sizeof(state->weapon_texture_valid));
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
@@ -2528,14 +2538,8 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (!state->sword_texture_valid) {
-                    if (!csb_v22_sword_textures(active_palette_rgb6,
-                            state->sword_color, state->sword_detail,
-                            sizeof(state->sword_color)) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->sword_texture_id = state->next_texture_id;
-                    state->sword_texture_valid = 1;
-                }
+                if (!prepare_blade_texture(state, native_graphic, active_palette_rgb6,
+                                           &draws[count])) return -1;
                 packet->vertex_count = *vertex_count;
                 packet->extended_vertices = NULL;
                 packet->extended_shape_id = native_graphic == 512 ? UINT32_C(0x41584520) :
@@ -2548,15 +2552,6 @@ static int prepare_scene_actors(
                     packet->vertices[vertex*8+2] += actor_z;
                 }
                 draws[count].packet = packet;
-                draws[count].rgba = state->sword_color;
-                draws[count].rgba_size = sizeof(state->sword_color);
-                draws[count].detail_rgba = state->sword_detail;
-                draws[count].detail_size = sizeof(state->sword_detail);
-                draws[count].texture_id = state->sword_texture_id;
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.0f;
-                draws[count].metallic_bands = 7u;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;

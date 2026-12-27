@@ -241,16 +241,32 @@ int main(void)
     assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
     assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
     assert(!csb_v22_axe_build(front, 1, &n));
-    assert(csb_v22_axe_build(front, capacity, &n) && n == 780);
+    assert(csb_v22_axe_build(front, capacity, &n) && n == 5964);
+    assert(!csb_v22_axe_build(front, (size_t)n*8u-1, &n));
+    unsigned axe_bands = 0;
+    float axe_far = 0, axe_near = 0;
     float axe_left = 0, axe_right = 0, axe_width = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        unsigned band = (unsigned)(8*v[3]);
+        axe_bands |= 1u << band;
+        if (band == 2 && v[2] < -0.085f) axe_far = fminf(axe_far, v[0]);
+        if (band == 2 && v[2] > 0.085f) axe_near = fminf(axe_near, v[0]);
+        if (v[0] > 0) assert(band >= 6);
         axe_left = fminf(axe_left, v[0]);
         axe_right = fmaxf(axe_right, v[0]);
         axe_width = fmaxf(axe_width, fabsf(v[2]));
     }
+    assert(axe_bands == 255 && axe_far < -0.17f && axe_near < axe_far-0.07f);
+    assert(!csb_v22_axe_textures(palette, color, detail, 1));
+    assert(csb_v22_axe_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int axe_indices[] = {0,1,15,13,1,12,5,3};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[axe_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[2*64+3] < detail[6*64+3]);
     assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);

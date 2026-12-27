@@ -14738,3 +14738,11 @@ F31E map-0 poses (19,1,N) and (15,8,E) matched all 30,464 Tsugaru
 indices for the D1C and D2C framed wall portraits respectively.
 Both controlled pose digests passed the original-media route test.
 Natural interaction and other wall ornament states remain open.
+
+## CSB G512 Axe and Hardcleave
+
+GPT-6.3 Astra authored a shared Bob model with separate crescent blades
+and a dark steel and wood palette. Geometry and reproducible export
+checks passed. F31E/J Modern GL passed on default and software GL,
+including the controlled floor and flight item paths. Natural encounters
+remain open.

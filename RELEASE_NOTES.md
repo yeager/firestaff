@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds a sculpted twin-crescent Axe and Hardcleave.
 - CSB Modern caches contact occlusion for large scaled outputs.
 - CSB Modern adds a sculpted Dagger with source-aligned flight.
 - CSB resolves up to two kinetic projectiles per relocation square.

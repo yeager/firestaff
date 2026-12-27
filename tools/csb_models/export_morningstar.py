@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "stone_club", "rock", "wood_club",
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
-                                 "bow", "dagger"))
+                                 "bow", "dagger", "axe"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -40,6 +40,8 @@ def main():
         materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
     elif model == "dagger":
         materials = {"blade": 0, "wraps": 1, "guard": 2, "grip": 3}
+    elif model == "axe":
+        materials = {"bits": 0, "socket": 4, "ash": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -77,6 +79,24 @@ def main():
                             band = 0
                     elif model == "dart" and material == 6:
                         band = 7 if cross[1] > 0.65*math.sqrt(sum(t*t for t in cross)) else 6
+                    elif model == "axe":
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if material == 0:
+                            # Both 16-section crescent lofts use the same
+                            # ordered edge profile. The outer two facets
+                            # form the silver lip and its darker bevel.
+                            section = {index % 16 for index in (a, b, c)}
+                            if len(section) == 2:
+                                if 8 in section:
+                                    band = 2
+                                elif section & {7, 9}:
+                                    band = 3
+                                elif section & {6, 10}:
+                                    band = 1
+                        elif material == 4:
+                            band = 3 if ny > 0.96 else 4 if cross[2] < 0 else 5
+                        else:
+                            band = 6 if ny > 0.55 and cross[2] < 0 else 7
                     elif model == "dagger" and material == 0:
                         # G459 has a continuous darker longitudinal ridge.
                         if abs(p[2]+q[2]+r[2]) < 1.15:
