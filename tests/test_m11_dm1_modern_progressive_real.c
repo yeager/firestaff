@@ -595,6 +595,97 @@ static int source_hud_matches(M11_GameViewState *view,uint8_t *frame)
     return painted>(view->world.party.championCount?3000u:1000u);
 }
 
+/* ReDMCSB IO.C F0702 (PC34), lines 2184-2185. The 16x16 icon has a
+ * two-pixel shadow and an (8,8) hotspot.
+ * Exercise the real writer after F0373 pickup, including the first pack
+ * before it contains any imported mesh. */
+static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
+                            int graphic,int x,int y)
+{
+    static uint8_t before[320*200],restored[320*200],native[320*200];
+    static uint8_t base[1280*800*4],epx[640*400*4];
+    int l,t,w,h,at=0;
+    unsigned type,sub,changed=0,shadow=0;
+    M11_GameView_HandlePointerMove(s,x,y);
+    M11_GameView_Draw(s,before,320,200);
+    if(!M11_Dm1ModernProgressiveCompose(s,before,base,sizeof(base))){
+        if(!s->inventoryPanelActive||graphic!=501||
+           !M11_Render_ExpandEpxIndexedRGBA(before,320,200,epx,640*4))return 0;
+        for(int j=0;j<800;j++)for(int i=0;i<1280;i++)
+            memcpy(base+(j*1280+i)*4,epx+(j/2*640+i/2)*4,4);
+    }
+    memcpy(frame,before,sizeof(before));
+    M11_GameView_DrawLeaderHandCursor(s,frame,320,200);
+    memcpy(native,frame,sizeof(native));
+    if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
+       memcmp(before,restored,sizeof(before))||l!=x-6||t!=y-8||w!=12||h!=16||
+       type!=THING_TYPE_POTION||dm1_item_sprite_index(type,sub)!=graphic)return 0;
+    while(at<320*200 && native[at]==before[at])at++;
+    if(at==320*200)return 0;
+    /* A later overlay writing even one F0702 pixel must keep its byte.
+     * Moving the pointer, advancing a tick or losing PC34 identity also
+     * invalidates the old underlay without consuming the receipt. */
+    frame[at]^=1;
+    if(M11_Dm1ModernProgressiveCursorRequested(s,frame))return 0;
+    frame[at]^=1;
+    s->world.gameTick++;
+    int stale=M11_Dm1ModernProgressiveCursorRequested(s,frame);
+    s->world.gameTick--;
+    s->bootAssetMd5[0]^=1;
+    stale|=M11_Dm1ModernProgressiveCursorRequested(s,frame);
+    s->bootAssetMd5[0]^=1;
+    int icon=s->leaderHandIconIndex;
+    s->leaderHandIconIndex=DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)^1;
+    stale|=M11_Dm1ModernProgressiveCursorRequested(s,frame);
+    s->leaderHandIconIndex=icon;
+    s->dm1SourcePointerHidden=1;
+    stale|=M11_Dm1ModernProgressiveCursorRequested(s,frame);
+    s->dm1SourcePointerHidden=0;
+    s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    stale|=M11_Dm1ModernProgressiveCursorRequested(s,frame);
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int previous=presentSuccess;
+#endif
+    if(stale||!M11_Dm1ModernProgressiveCursorRequested(s,frame)||
+       !M11_Dm1ModernProgressiveCompose(s,frame,rgba,sizeof(base))||
+       memcmp(frame,native,sizeof(native)))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(!s->inventoryPanelActive&&getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&
+       presentSuccess!=previous+1)return 0;
+#endif
+    for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+        const uint8_t *p=rgba+(j*1280+i)*4,*q=base+(j*1280+i)*4;
+        if(!memcmp(p,q,4))continue;
+        if(i/4<l||i/4>=l+w+2||j/4<t||j/4>=t+h+2||p[3]!=255)return 0;
+        if(i/4>=l+w||j/4>=t+h){
+            if(p[0]>q[0]||p[1]>q[1]||p[2]>q[2])return 0;
+            shadow++;
+        }
+        changed++;
+    }
+    if(changed<128||(!shadow&&x<300))return 0;
+    /* The normal 4x host path used to bypass progressive composition
+     * entirely when a floor mesh remained on map 7. Check the HUD
+     * outside the jittered viewport, including the pointer hit test. */
+    if(x==270||s->inventoryPanelActive){
+        int width,height;
+        memcpy(M11_Render_GetFramebuffer(),frame,sizeof(native));
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,x,y))return 0;
+        const uint8_t *shown=M11_Render_GetPresentedRGBA(&width,&height);
+        if(!shown||width!=1280||height!=800)return 0;
+        for(int j=t*4;j<(t+h+2)*4;j++){
+            int pos=(j*1280+l*4)*4;
+            if(memcmp(shown+pos,rgba+pos,(w+2)*4*4))return 0;
+        }
+    }
+    M11_GameView_HandlePointerMove(s,100,100);
+    if(M11_Dm1ModernProgressiveCursorRequested(s,frame))return 0;
+    printf("PC34 F0702 G%d pack=%d at (%d,%d) changed=%u shadow=%u\n",
+           graphic,s->inventoryPanelActive,x,y,changed,shadow);
+    return 1;
+}
+
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.
  * DUNVIEW.C F0115:5109-5113 supplies the hit rectangles. CLIKVIEW.C
  * F0373:78-130 and F0374:131-188 handle pickup and drop. No inventory
@@ -635,7 +726,12 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
            r[0].graphicsId!=graphics[n]||
            !pointer_click(s,frame,r[0].destinationX+6,r[0].destinationY+11,left)||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=ids[n]||
+           !held_flask_check(s,frame,rgba,graphics[n],153,135)||
+           (n==0&&(!held_flask_check(s,frame,rgba,graphics[n],0,0)||
+                   !held_flask_check(s,frame,rgba,graphics[n],319,199)))||
+           (n==2&&!held_flask_check(s,frame,rgba,graphics[n],270,163))||
            !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
+           !held_flask_check(s,frame,rgba,graphics[n],112,83)||
            champ->inventory[slot]!=THING_NONE||!backpack_click(s,frame,slot)||
            champ->inventory[slot]!=ids[n]||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)return 0;
@@ -2606,6 +2702,12 @@ int main(void)
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
+    /* Keep source-to-window round trips exact for the held-object HUD. */
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    dm1_modern_gl_adapter_destroy(&adapter);
+#endif
+    M11_Render_Shutdown();
+    if(M11_Render_Init(1280,800,M11_SCALE_FIT)!=M11_RENDER_OK)goto done;
     if(!flask_pickup_check(&view,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
