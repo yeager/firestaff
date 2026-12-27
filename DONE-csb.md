@@ -12250,3 +12250,15 @@ passed for all four directions and blade types after the fix. The
 original F31E/J GL probes also passed their directional weapon and turn
 checks. This verifies geometry orientation and visibility in the
 controlled scenes, with no emulator image comparison of flight.
+
+## CSB Modern host sampler isolation
+
+The scene and display passes temporarily unbind host sampler objects on
+texture units 0–9, preserving the texture-owned filter and wrap settings.
+The saved sampler bindings are restored with the other host bindings,
+including on actor-upload failure.
+
+The F31E/J original-media offscreen GL test binds hostile nearest-filter
+samplers on all ten units. The previous renderer failed the F31E image
+comparison. Both editions passed after the change, with all bindings
+restored. This test does not exercise every possible host GL state.

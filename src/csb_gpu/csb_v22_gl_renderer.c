@@ -24,6 +24,7 @@ typedef struct CSB_V22_GLHostBindings {
     GLint program, vao, array_buffer, uniform_buffer, active_texture;
     GLint texture_2d[CSB_V22_HOST_TEXTURE_UNITS];
     GLint texture_array[CSB_V22_HOST_TEXTURE_UNITS];
+    GLint sampler[CSB_V22_HOST_TEXTURE_UNITS];
 } CSB_V22_GLHostBindings;
 
 static void capture_host_bindings(CSB_V22_GLHostBindings *host)
@@ -38,6 +39,7 @@ static void capture_host_bindings(CSB_V22_GLHostBindings *host)
         glActiveTexture(GL_TEXTURE0 + unit);
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &host->texture_2d[unit]);
         glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &host->texture_array[unit]);
+        glGetIntegerv(GL_SAMPLER_BINDING, &host->sampler[unit]);
     }
     glActiveTexture(host->active_texture);
 }
@@ -60,6 +62,7 @@ static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, (GLuint)host->texture_2d[unit]);
         glBindTexture(GL_TEXTURE_2D_ARRAY, (GLuint)host->texture_array[unit]);
+        glBindSampler((GLuint)unit, (GLuint)host->sampler[unit]);
     }
     glActiveTexture(host->active_texture);
     glUseProgram((GLuint)host->program);
@@ -1969,6 +1972,11 @@ static int draw_internal(
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
     glGetFloatv(GL_COLOR_CLEAR_VALUE, host_clear_color);
     capture_host_bindings(&host_bindings);
+    /* Host sampler objects override the filtering and comparison state of
+     * our textures. Use the textures' own parameters for every scene and
+     * display pass, then restore the caller's samplers on every exit. */
+    for (int unit = 0; unit < CSB_V22_HOST_TEXTURE_UNITS; ++unit)
+        glBindSampler((GLuint)unit, 0);
     glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &host_wall_binding);
     glGetInteger64i_v(GL_UNIFORM_BUFFER_START, 0, &host_wall_start);
     glGetInteger64i_v(GL_UNIFORM_BUFFER_SIZE, 0, &host_wall_size);

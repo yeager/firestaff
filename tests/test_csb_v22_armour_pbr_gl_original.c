@@ -118,6 +118,34 @@ int main(int argc, char **argv)
             goto done;
         }
     }
+    /* Host samplers override texture filtering, including depth sampling.
+     * Our scene and display passes must use their own texture parameters. */
+    {
+        GLuint sampler;
+        GLint active, bound;
+        glGenSamplers(1, &sampler);
+        glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        for (int unit = 0; unit < 10; ++unit) glBindSampler((GLuint)unit, sampler);
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        if (memcmp(image, hostile, sizeof(image)) != 0) {
+            fputs("Host sampler changed the CSB draw\n", stderr);
+            goto done;
+        }
+        for (int unit = 0; unit < 10; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glGetIntegerv(GL_SAMPLER_BINDING, &bound);
+            if (bound != (GLint)sampler) {
+                fputs("Host sampler binding was not restored\n", stderr);
+                goto done;
+            }
+        }
+        glActiveTexture((GLenum)active);
+        glDeleteSamplers(1, &sampler);
+    }
     /* Indexed UBO binding 0 may be a range in a different buffer from
      * the generic binding. Both must survive a draw using wall shadows. */
     {
