@@ -1068,8 +1068,12 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)return NULL;
     InventoryModel *entry=&cache[cursor++%16];
     for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
-        int sx=l+(2*x+1)*(r-l+1)/(2*ICON_SIDE);
-        int sy=t+(2*y+1)*(b-t+1)/(2*ICON_SIDE);
+        /* G522's leather jerkin icon has its neck at the top. Turn only
+         * that inventory image, leaving its floor pose unchanged. */
+        int ix=type==THING_TYPE_ARMOUR&&subtype==16u?ICON_SIDE-1-y:x;
+        int iy=type==THING_TYPE_ARMOUR&&subtype==16u?x:y;
+        int sx=l+(2*ix+1)*(r-l+1)/(2*ICON_SIDE);
+        int sy=t+(2*iy+1)*(b-t+1)/(2*ICON_SIDE);
         int at=sy*W+sx;
         memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
     }
