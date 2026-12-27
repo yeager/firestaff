@@ -12617,3 +12617,12 @@ A controlled two-teleporter tick test checks the group link and requeued
 C37 at the door. The previous code failed both assertions. F31E/J
 closed-square regression tests pass. A natural closed-door teleport
 capture remains open.
+
+## CSB Modern stair riser UVs
+
+Each riser now samples its quarter-height portion of a wall tile,
+with vertical coordinates following the atlas row orientation.
+The mesh test covers four directions and four stair states and
+fails on the previous full-height mapping. Original F31E/J atlas
+checks covered 64 risers per edition. Wide-mesh and viewport
+regressions pass. A matched live stair capture remains open.

@@ -32,7 +32,7 @@
 - CSB groups can teleport onto isolated closed doors while retaining
   destination occupancy checks.
 
-- CSB Modern stair treads use continuous floor texture coordinates.
+- CSB Modern stair treads and risers use continuous texture coordinates.
 
 - CSB groups now rotate once on a self-targeting teleporter before
   the teleport chain stops.

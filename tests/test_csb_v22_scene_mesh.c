@@ -238,6 +238,12 @@ int main(void)
                     const CSB_V22_MeshVertex *v = &tread->vertices[vertex];
                     assert(fabsf(v->u - (v->x - left)) < 0.0001f);
                     assert(fabsf(v->v - (near_z - v->z)) < 0.0001f);
+                    /* Each riser samples its height within one wall tile. */
+                    const CSB_V22_MeshQuad *riser = &mesh.quads[29 + step * 2];
+                    float expected_v = (bits & 2) ? riser->vertices[vertex].y
+                        : 1.0f + riser->vertices[vertex].y;
+                    assert(riser->surface == CSB_V22_MESH_STAIR_RISER);
+                    assert(fabsf(riser->vertices[vertex].v - expected_v) < 0.0001f);
                 }
             }
         }

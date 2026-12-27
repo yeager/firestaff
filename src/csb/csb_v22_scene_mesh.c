@@ -37,6 +37,18 @@ static void map_last_floor_piece(CSB_V22_SceneMesh *mesh, float left,
     }
 }
 
+/* A riser occupies one quarter of a wall tile's height. Atlas rows are
+ * uploaded bottom first, so vertical UV increases with world height. */
+static void map_last_stair_riser(CSB_V22_SceneMesh *mesh, float sign)
+{
+    int vertex;
+    for (vertex = 0; vertex < 4; ++vertex) {
+        CSB_V22_MeshVertex *v =
+            &mesh->quads[mesh->quad_count - 1].vertices[vertex];
+        v->v = sign > 0.0f ? v->y : 1.0f + v->y;
+    }
+}
+
 static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
                             int side_facing, float center_plane,
                             float first, float second, float u0, float u1)
@@ -426,6 +438,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                         const float n_riser[3] = {-1, 0, 0};
                         add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                                  n_riser, riser);
+                        map_last_stair_riser(next, sign);
                     } else {
                         const float riser[4][3] = {
                             {x0, height, near_z}, {x0, height, far_z},
@@ -434,6 +447,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                         const float n_riser[3] = {1, 0, 0};
                         add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                                  n_riser, riser);
+                        map_last_stair_riser(next, sign);
                     }
                     previous = height;
                     continue;
@@ -454,6 +468,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                     const float n_riser[3] = {0, 0, 1};
                     add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                              n_riser, riser);
+                    map_last_stair_riser(next, sign);
                 } else {
                     const float riser[4][3] = {
                         {right, height, z0}, {left, height, z0},
@@ -462,6 +477,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                     const float n_riser[3] = {0, 0, -1};
                     add_quad(next, square, CSB_V22_MESH_STAIR_RISER,
                              n_riser, riser);
+                    map_last_stair_riser(next, sign);
                 }
                 previous = height;
             }
