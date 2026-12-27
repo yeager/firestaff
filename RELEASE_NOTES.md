@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Modern DM1 now uses image lighting sampled from a real castle cellar.
+  The original dungeon palette and the older presentation are preserved.
+
 - The Vexirk pair on DM1 map 8 now turns and casts independently in
   centred views. Modern shows one robe passing in front of the other
   when the pair lines up with the party. Foreground walls hide the
