@@ -15406,28 +15406,18 @@ static int csb_v1_runtime_apply_projectile_group_action(
             uint8_t *hp_ptr;
             int creature_count;
             int creature_index = -1;
-            int cells;
-            int i;
-
+            CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
             flags = csb_v1_runtime_read_u16(thing_record + 14);
             creature_count = (int)((flags >> 5) & 0x03u) + 1;
-            if (creature_count < 1) creature_count = 1;
-            if (creature_count > 4) creature_count = 4;
-            cells = thing_record[5];
-            if (cells == 0xFF) {
-                creature_index = 0;
-            } else {
-                for (i = 0; i < creature_count; ++i) {
-                    if (csb_v1_runtime_group_cell_value(cells, i) ==
-                        (action->targetCell & 3)) {
-                        creature_index = i;
-                        break;
-                    }
-                }
-            }
-            if (creature_index < 0 || creature_index >= creature_count) {
-                return 0;
-            }
+            /* F0217:522 uses F0176. The stored Cells byte is an
+             * active-group index on the party map, and half-square
+             * creatures occupy two cells according to their direction. */
+            if (!csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+                    profile, (uint16_t)thing, action->targetMapIndex,
+                    action->targetMapX, action->targetMapY,
+                    action->targetCell & 3, &ordinal)) return 0;
+            creature_index = ordinal.creature_ordinal - 1;
+            if (creature_index < 0 || creature_index >= creature_count) return 0;
             hp_ptr = thing_record + 6 + creature_index * 2;
             hp = csb_v1_runtime_read_u16(hp_ptr);
             if (hp == 0) return 0;
@@ -15775,13 +15765,11 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
         int event_index;
         int group_after;
         int count_after;
+        CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
+        uint16_t flags_before;
         int current_count;
-        int current_cells;
-        int cell_index;
         int action_applied = 0;
         uint8_t cell_mask = 0;
-        uint16_t flags_before;
-
         if (!csb_v1_runtime_projectile_instance_active(projectile) ||
             projectile->mapIndex != record->mapIndex ||
             projectile->mapX != record->mapX ||
@@ -15796,18 +15784,13 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
 
         flags_before = csb_v1_runtime_read_u16(group_record + 14);
         current_count = (int)((flags_before >> 5) & 3u) + 1;
-        if (current_count < 1) current_count = 1;
-        if (current_count > 4) current_count = 4;
-        current_cells = group_record[5];
-        if (current_cells == 0xFF) {
-            cell_mask = 0x0Fu;
-        } else {
-            for (cell_index = 0; cell_index < current_count; ++cell_index) {
-                if (csb_v1_runtime_group_cell_value(
-                        current_cells, cell_index) == creature_cell) {
-                    cell_mask |= (uint8_t)(1u << creature_cell);
-                }
-            }
+        /* F0218 checks the moving creature's occupied cells, which
+         * F0176 resolves through the active group and its facing. */
+        if (csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+                profile, group_thing, record->mapIndex, record->mapX,
+                record->mapY, creature_cell, &ordinal) &&
+            ordinal.creature_ordinal > 0) {
+            cell_mask = (uint8_t)(1u << creature_cell);
         }
         /* F0217 looks up the current occupant again after every F0190
          * compaction. A later C14 in the same cell cannot hit a slot that
@@ -28011,7 +27994,33 @@ static int csb_v1_runtime_build_projectile_digest(
             out->destHasCreatureGroup = 1;
             out->destCreatureType =
                 group_receipt.creature_attributes.creature_type;
-            out->destCreatureCellMask = 0x0F;
+            /* F0219 calls F0217 for the actual destination cell. F0217
+             * uses F0176 with F0145/F0147's effective group ownership,
+             * including both cells of half-square creatures. */
+            {
+                CSB_V1_F0176CreatureOrdinalReceiptPc34 ordinal;
+                if (csb_v1_runtime_f0176_effective_creature_ordinal_receipt_pc34(
+                        profile, group_receipt.group_thing, out->destMapIndex,
+                        dest_x, dest_y, 0, &ordinal)) {
+                    DM1_V1_GroupCellContextF0176Pc34 context;
+                    const uint8_t *group = dungeon->raw_data +
+                        group_receipt.group_record_offset;
+                    memset(&context, 0, sizeof(context));
+                    context.creatureCountMinusOne = ordinal.creature_count - 1;
+                    context.packedCells = ordinal.group_cells;
+                    context.groupDirection = ordinal.group_directions & 3;
+                    context.creatureSize = ordinal.creature_attributes.attributes & 3;
+                    for (int i = 0; i < 4; ++i)
+                        context.creatureHealth[i] =
+                            csb_v1_runtime_read_u16(group + 6 + i * 2);
+                    for (int cell = 0; cell < 4; ++cell) {
+                        DM1_V1_CreatureOrdinalResultF0176Pc34 result;
+                        if (F0176_GROUP_GetCreatureOrdinalInCell(
+                                &context, cell, &result))
+                            out->destCreatureCellMask |= 1 << cell;
+                    }
+                }
+            }
             out->destCreatureIsNonMaterial =
                 (group_receipt.creature_attributes.attributes &
                  CREATURE_ATTR_MASK_NON_MATERIAL) != 0;

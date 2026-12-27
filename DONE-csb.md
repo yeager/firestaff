@@ -13036,3 +13036,13 @@ position (9, 0). The four original exports matched the corresponding
 Tsugaru captures across 121,856 logical pixels with no nonuniform 2× blocks.
 The test locks the native raster digests and verifies no-overwrite behavior.
 It does not establish input timing or Modern rendering parity.
+
+## CSB projectile group-cell ownership
+
+F0217/F0219 now resolve destination cells and damage ordinals through the
+effective F0176 group owner. F0218 moving-group checks use the same owner.
+This covers active-group cells and the facing of half-square creatures.
+
+The focused runtime suite and controlled original F31E/J group-record
+tests passed. The original tests substitute creature state in memory.
+A live projectile encounter and its full timing remain unverified.

@@ -13625,6 +13625,37 @@ static void test_c38_quarter_square_repositions_before_melee(void)
           "F0217 consumes C14 and queues C30 for the immune survivor");
 }
 
+static void test_csb_f0217_effective_group_cells(void)
+{
+    for (int occupied = 0; occupied <= 1; ++occupied) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[160];
+        make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 500u, 0u);
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        test_put_le16(raw, 62, 0);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        raw[86] = CSB_CREATURE_TYPE_GIGGLER;
+        raw[87] = 0; /* active-group index, not packed cells */
+        profile.active_group_state[0].cells = occupied ? 3u : 1u;
+        profile.party_x = profile.party_y = 0;
+        profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+        queue_c14_fireball_for_black_flame(&profile, raw);
+        /* The helper also links C14 at the source. Keep this controlled
+         * fixture's sole square-list head on the target group. */
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        for (int tick = 0; tick < 5; ++tick)
+            CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "C49 movement dispatches");
+        CHECK((occupied ? profile.projectiles.count == 0 : profile.projectiles.count == 1),
+              "F0217 uses active group cells for destination collision");
+        CHECK((occupied ? test_get_le16(raw, 88) < 500u : test_get_le16(raw, 88) == 500u),
+              "F0217 damages only the creature occupying the impact cell");
+        profile.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&profile);
+    }
+}
+
 static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -17536,7 +17567,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     test_put_le16(raw, 82, 0xfffeu);
     test_put_le16(raw, 84, 0xfffeu);
     raw[86] = 3u;     /* C03: keeps thrown sharp weapons in G0243. */
-    raw[87] = 0xffu;  /* single centered creature. */
+    raw[87] = 0u;     /* active-group index on the party map. */
     test_put_le16(raw, 88, 500u);
     test_put_le16(raw, 96, 0u);
     test_put_le16(raw, 98, 0xfffeu);
@@ -17544,6 +17575,13 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
+    profile.active_group_state_count = 1;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 0;
+    profile.active_group_state[0].cells = 0xffu; /* centered creature */
     {
         struct ProjectileCreateInput_Compat projectile_input;
         struct TimelineEvent_Compat first_move;
@@ -23924,8 +23962,81 @@ static int test_original_f0220_zytaz(const char *path)
     return !ok;
 }
 
+/* Bind a controlled active-group cell on a real dungeon record. The
+ * original dungeon stays in memory and is never written back. */
+static int test_original_f0217_group_cells(const char *path)
+{
+    CSB_V1_DungeonData dungeon;
+    FILE *media = fopen(path, "rb");
+    int ok = 0;
+    if (!media) return 77;
+    fclose(media);
+    memset(&dungeon, 0, sizeof(dungeon));
+    if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) != 0) {
+        csb_v1_dungeon_free(&dungeon);
+        return 1;
+    }
+    for (int l = 0; l < dungeon.level_count && !ok; ++l)
+        for (int x = 0; x < dungeon.level_widths[l] && !ok; ++x)
+            for (int y = 0; y < dungeon.level_heights[l] && !ok; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                CSB_V1_RuntimeProfile p;
+                struct ProjectileCreateInput_Compat input;
+                struct TimelineEvent_Compat first;
+                uint8_t *record;
+                int slot = -1;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &dungeon, l, x, y, &group)) continue;
+                record = dungeon.raw_data + group.group_record_offset;
+                record[4] = CSB_CREATURE_TYPE_GIGGLER;
+                record[5] = 0; /* active-group index */
+                test_put_le16(record, 6, 500);
+                test_put_le16(record, 14,
+                    (uint16_t)(test_get_le16(record, 14) & ~0x60u));
+                csb_v1_runtime_init(&p, NULL);
+                p.dungeon_handle = &dungeon;
+                p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                p.current_level = l;
+                p.party_x = p.party_y = -1;
+                p.csbwin_random_seed_valid = 1;
+                p.csbwin_random_seed = 29;
+                p.active_group_state_count = 1;
+                p.active_group_state[0].valid = 1;
+                p.active_group_state[0].group_thing = group.group_thing;
+                p.active_group_state[0].map_index = l;
+                p.active_group_state[0].map_x = x;
+                p.active_group_state[0].map_y = y;
+                p.active_group_state[0].cells = 3;
+                memset(&input, 0, sizeof(input));
+                input.category = PROJECTILE_CATEGORY_MAGICAL;
+                input.subtype = PROJECTILE_SUBTYPE_POISON_BOLT;
+                input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+                input.ownerIndex = 0;
+                input.mapIndex = l; input.mapX = x; input.mapY = y;
+                input.cell = 3; input.direction = 2;
+                input.kineticEnergy = 80; input.attack = 40;
+                input.launcherStrength = 40; input.stepEnergy = 8;
+                input.associatedThing = (int16_t)0xff86u;
+                if (F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &slot, &first)) {
+                    queue_projectile_move_event(&p, &first);
+                    ok = csb_v1_runtime_tick_v1(&p) && csb_v1_runtime_tick_v1(&p) &&
+                        p.projectiles.count == 0 && test_get_le16(record, 6) < 500;
+                }
+                p.dungeon_handle = NULL;
+                csb_v1_runtime_cleanup(&p);
+                if (!ok) { csb_v1_dungeon_free(&dungeon); return 1; }
+            }
+    csb_v1_dungeon_free(&dungeon);
+    if (ok) puts("Original CSB group record passes controlled F0217 active-cell impact.");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
+        return test_original_f0217_group_cells(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0220-zytaz") == 0)
         return test_original_f0220_zytaz(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0220-door") == 0)
@@ -24160,6 +24271,7 @@ int main(int argc, char **argv)
     test_c38_poison_uses_vitality();
     test_c38_red_dragon_launches_source_projectile();
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
+    test_csb_f0217_effective_group_cells();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
     test_csb_potion_shield_native_event();
