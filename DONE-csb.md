@@ -12041,3 +12041,14 @@ and Cancel transitions. Both original-media raster checks passed.
 The missing-file capture matches 255,992/256,000 RGB pixels, with only
 the cursor differing. The integrated M11 handoff test sources compiled,
 but the complete handoff test was not run against a clean build.
+
+## CSB Modern outer teleporter behind a D1C wall
+
+For wall set zero with no random wall ornaments, one outer D3 teleporter
+can now be masked by the nearer undecorated D1C wall. The compositor
+uses original graphic 97 and C712 placement, preserving the GL wall
+under opaque source pixels. Controlled F31E/J native GL and F31E Mesa
+probes verified hidden and visible pixels on both outer sides. Another
+wall or random ornaments still force fallback. This tests the source mask
+against the GL wall baseline, not original wall RGB parity. Other wall
+sets and fluxcages remain open.

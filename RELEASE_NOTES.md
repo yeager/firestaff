@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Mask outer CSB Modern teleporters behind the supported nearer D1C wall.
+
 - Restore the F31J utility disk prompt on retry and center its Cancel label.
 
 - Show the F31J utility save-disk prompt before the missing-file notice.
