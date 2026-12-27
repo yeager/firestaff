@@ -12154,3 +12154,16 @@ DUNGEON.C F0601:1350). Water Elemental is a creature (DUNVIEW.C G0219:1647),
 not a planar terrain surface. The current CSB scene has no independent water
 plane to reflect. A planar reflection pass needs an actual supported surface
 and camera/clip-plane ownership before it can be verified.
+
+## CSB Modern ultrawide output bounds
+
+The Modern GL session and renderer now admit up to 8192 pixels in width
+within the previous 4096-square pixel budget. The renderer checks the
+current context's maximum texture dimension before allocation. Original
+mode and the source framing remain unchanged.
+
+The extent unit test covers 4K, 7680x2160 and invalid sizes. The optional
+`--check-wide-extent` original-media GL probe rendered the F31E source
+scene into a 7680x2160 output at 0.5 scene scale and checked bounded
+readback and nonuniform pixels. This does not establish sustained frame
+times, 1.0-scale performance, or physical 32:9 display behavior.
