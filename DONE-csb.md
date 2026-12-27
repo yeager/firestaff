@@ -1,3 +1,14 @@
+## CSB F0225 projectile movement guard
+
+F0225 leaves Chaos relocation unpublished when either adjacent square
+contains a projectile. ReDMCSB MOVESENS.C F0267 invokes F0266 before
+moving a group on the party map. F0266 can check both source and destination.
+
+The local tick suite passes with source and destination fixtures. F31E/J
+original-dungeon probes reject an injected source C14 on an ordinary
+corridor without changing the map, RNG or explosions, then pass the
+closed-teleporter case. Projectile impact resolution remains open.
+
 ## CSB Modern side-facing doorway
 
 G86 at C728 now has four pairs of beveled stone blocks flanking a

@@ -45220,9 +45220,9 @@ const char *csb_v1_runtime_source_evidence(void)
  * and the synchronous F0446 endgame require separate native ownership.
  * Return -1 before publishing anything for an unsupported route, -2 when
  * F0446 is required, 0 for invalid input, and 1 for a completed action. */
-/* F0266 checks the source square for projectile impacts before F0267
- * moves a group. Keep that unresolved path outside the bounded door route. */
-static int csb_v1_runtime_f0225_source_has_projectile(
+/* F0266 checks source and adjacent destination squares for projectile
+ * impacts before F0267 moves a group. Impact handling remains unresolved. */
+static int csb_v1_runtime_f0225_square_has_projectile(
     const CSB_V1_DungeonData *d, int level, int x, int y)
 {
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
@@ -45397,17 +45397,20 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             (square_type == 2 && chaos &&
              (chaos->attributes & CREATURE_ATTR_MASK_LEVITATION));
         int plain_door = square_type == 4 && (square & 0x10) &&
-            csb_v1_runtime_f0225_plain_door(d, profile->current_level, nx, ny) &&
-            !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
+            csb_v1_runtime_f0225_plain_door(d, profile->current_level, nx, ny);
         int inert_teleporter = square_type == 5 &&
             (!(square & 0x08) && !(square & 0x10) ? 1 :
              csb_v1_runtime_f0225_inert_teleporter(
-                 d, profile->current_level, nx, ny, (square & 0x08) != 0)) &&
-            !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
+                 d, profile->current_level, nx, ny, (square & 0x08) != 0));
         int floor_sensor = ordinary && (square & 0x10) &&
             csb_v1_runtime_f0225_floor_sensor(
                 d, profile->current_level, x, y, nx, ny, group);
-        if ((!ordinary && !plain_door && !inert_teleporter) ||
+        /* F0267 checks F0266 before every move on the party map,
+         * including ordinary corridors and pits. Projectile impacts can
+         * change the group and the timeline before the move completes. */
+        if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, x, y) ||
+            csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny) ||
+            (!ordinary && !plain_door && !inert_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {

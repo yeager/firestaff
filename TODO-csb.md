@@ -1,3 +1,9 @@
+## CSB F0225 projectile impacts
+
+Resolve F0266 projectile impacts during Chaos relocation, including source
+and adjacent destination checks. The native guard leaves these actions
+unpublished until the impact transaction can be applied.
+
 ## CSB Modern door frame
 
 Review natural lateral encounters and side-facing doors, including the

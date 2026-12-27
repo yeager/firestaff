@@ -21472,6 +21472,12 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
         target_square != 0xb0 && target_square != 0xb8) test_put_le16(raw, 68, 0xffff);
     test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 84, 0x0207);
+    if (sensor_type == -4 || sensor_type == -5) {
+        d->thing_data_bases[14] = 112; d->thing_type_counts[14] = 1;
+        test_put_le16(raw, 112, 0xfffe); /* C14 projectile */
+        if (sensor_type == -4) test_put_le16(raw, 70, 0x3800);
+        else test_put_le16(raw, 68, 0x3800);
+    }
     csb_v1_dungeon_set_current(d);
     csb_v1_runtime_init(&p, NULL);
     p.dungeon_handle = d; p.party_state_valid = 1;
@@ -21481,6 +21487,16 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     p.party_state.Champions[0].SkillExperienceValid = 1u;
     p.csbwin_last_monster_attack_time = 0;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    if (sensor_type == -4 || sensor_type == -5) {
+        uint8_t before[128];
+        memcpy(before, raw, sizeof(before));
+        CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
+              p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
+              memcmp(before, raw, sizeof(before)) == 0,
+              "F0266 projectile route remains unpublished during F0225");
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+        return;
+    }
     if (target_square == 0xb8 && (sensor_type & 1)) {
         CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
               p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
@@ -23713,6 +23729,30 @@ static int test_original_f0225_closed_teleporter(const char *path)
     p.game_time = 100; p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
     seed_test_active_group_target(&p, group.group_thing, tx - 1, ty, tx - 2, ty, 1);
     p.active_group_state[0].map_index = level;
+    /* Exercise the F0266 guard on a real F31 C04 and C14 allocation.
+     * The injected projectile is removed before the closed-C01 test. */
+    {
+        uint16_t projectile = csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 14, NULL, NULL);
+        const uint8_t *pr;
+        int kind, size;
+        uint8_t *gr = d.raw_data + group.group_record_offset;
+        uint16_t next = test_get_le16(gr, 0);
+        pr = csb_v1_dungeon_get_thing_record(&d, projectile, &kind, NULL, &size);
+        if (projectile == 0xffffu || !pr || kind != 14 || size < 2) {
+            p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
+        }
+        test_put_le16(gr, 0, projectile);
+        d.raw_data[d.level_offsets[level] + tx * d.level_heights[level] + ty] = 0x20;
+        ok = csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
+             p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
+             test_get_le16(gr, 0) == projectile;
+        test_put_le16(gr, 0, next);
+        test_put_le16(d.raw_data, (int)(pr - d.raw_data), 0xffffu);
+        d.raw_data[d.level_offsets[level] + tx * d.level_heights[level] + ty] = 0xa0;
+        if (!ok) {
+            p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); goto fail_current;
+        }
+    }
     ok = csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
         csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) < 0 &&
@@ -24279,6 +24319,8 @@ int main(int argc, char **argv)
     test_csb_f0225_chaos_square(0x30, -2);
     test_csb_f0225_chaos_square(0x30, -3);
     test_csb_f0225_chaos_square(0x20, 0); /* corridor */
+    test_csb_f0225_chaos_square(0x20, -4); /* projectile on source */
+    test_csb_f0225_chaos_square(0x30, -5); /* projectile on destination */
     test_csb_f0225_chaos_square(0xb0, 0); /* closed teleporter */
     for (int scope = 0; scope < 4; ++scope)
         test_csb_f0225_chaos_square(0xb8, scope); /* open C01 scope */

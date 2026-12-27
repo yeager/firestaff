@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB defers Chaos relocation when unresolved projectile impacts can affect it.
 - CSB Modern shows a recessed stone door track when looking sideways from inside a doorway.
 - CSB Modern aligns iron-grate torch shadows with the visible contour.
 - CSB Modern adds source-fitted timber boards and filtered grain to closed set-one doors.
