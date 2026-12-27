@@ -18,6 +18,7 @@ const DM1ModernItemImport *dm1_modern_amulet_import(void);
 const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_iron_helmet_import(void);
 const DM1ModernItemImport *dm1_modern_leather_jerkin_import(void);
+const DM1ModernItemImport *dm1_modern_plate_cuirass_import(unsigned subtype);
 
 /* ReDMCSB DUNGEON.C G0237:89-98,103 and DUNVIEW.C G0209:1426,1504.
  * Both editions use one long-neck silhouette for the liquid and empty
@@ -123,6 +124,8 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
     if(type==THING_TYPE_POTION&&((subtype>=6u&&subtype<=15u)||subtype==20u))
         return long_flask(subtype==20u);
     if(type==THING_TYPE_CONTAINER&&subtype==0u)return &dm1_tripo_item_9_00_import;
+    if(type==THING_TYPE_ARMOUR&&(subtype==39u||subtype==44u||subtype==49u))
+        return dm1_modern_plate_cuirass_import(subtype);
     if(type==THING_TYPE_ARMOUR&&subtype==16u)
         return dm1_modern_leather_jerkin_import();
     /* G508 is the common helmet aspect for these four C06 rows. */

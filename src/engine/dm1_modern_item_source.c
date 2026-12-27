@@ -33,6 +33,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
      * uses G498. The raw container subtype must agree in both lanes. */
     if(type==THING_TYPE_CONTAINER&&
        dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub)return 0;
+    /* F0033 selects distinct icons for the three G519 torso plates. */
+    if(type==THING_TYPE_ARMOUR&&(sub==39u||sub==44u||sub==49u)){
+        int icon=sub==39u?77:sub==44u?78:79;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
+    }
     /* F0141/F0033 select icon 72 for the G522 leather jerkin. */
     if(type==THING_TYPE_ARMOUR&&sub==16u){
         int icon=72;
@@ -112,6 +118,13 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* G519 is a flattened 59x25 plate. The shared mesh is oriented
+     * toward the camera with the long axis horizontal. */
+    if(type==THING_TYPE_ARMOUR&&(subtype==39u||subtype==44u||subtype==49u)&&
+       item->graphicsId==519&&item->assetWidth==59&&item->assetHeight==25){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* G522 is a flattened 64x16 garment. The shared mesh is oriented
      * toward the camera with the long axis horizontal. */
     if(type==THING_TYPE_ARMOUR&&subtype==16u&&
