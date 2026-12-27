@@ -1,3 +1,9 @@
+## Closing the first grate
+
+[Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
+verified the centred Mummy during all five impacts, the visible grate
+bars and the indexed death cloud.
+
 ## Sidestepping the first Mummy
 
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)

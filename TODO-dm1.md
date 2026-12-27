@@ -77,8 +77,13 @@ the foreground averages 18 after burnout against 13 in PC34. Review
 the remaining brightness difference across more maps and moving lights.
 [Sidestepping the first Mummy](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
 covers both turns and a melee hit beside G542. Check other approach
-directions, partial grates with moving creatures and near stair edges.
-G542 still uses the original weapon pixels.
+directions and near stair edges. G542 still uses the original weapon pixels.
+[Closing the grate](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
+covers one centred Mummy in D1C. Check multi-member groups, side doors,
+other door states and more C15 effects. The separate D0C pattern pass
+still needs its own ownership check. Trace the existing V1 and V2.2
+damage difference at tick 456 and the Mummy retreat at tick 460
+before assuming the same outcome across presentation modes.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

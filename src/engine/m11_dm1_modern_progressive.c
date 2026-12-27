@@ -2169,7 +2169,10 @@ static int progressive_compose(const M11_GameViewState *view,
      * Keep the door outside the admitted creature and item masks. */
     static uint8_t frameOwners[SOURCE_W*SOURCE_H],framePaint[SOURCE_W*SOURCE_H*4];
     static uint8_t frameBevel[SOURCE_W*SOURCE_H];
-    int openFrame=M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
+    int occupiedGrate=creatures==1 && scene.primitiveCount==1 &&
+        M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(
+            view,frameOwners,sizeof(frameOwners));
+    int openFrame=occupiedGrate || M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
         view,frameOwners,sizeof(frameOwners));
     if(openFrame){
         openFrame=havePigment;
@@ -2202,7 +2205,8 @@ static int progressive_compose(const M11_GameViewState *view,
      * the door record for the independent panel overlay below. */
     int grateX,grateY;
     int grate=M11_GameView_GetDm1ModernFrontGrate(view,&grateX,&grateY);
-    if(grate && !scene.primitiveCount && grateX>=0 && grateX<map->width &&
+    if(grate && (!scene.primitiveCount || occupiedGrate) &&
+       grateX>=0 && grateX<map->width &&
        grateY>=0 && grateY<map->height &&
        scene.sourceDoor[grateY][grateX].rawSquare==grate &&
        !dm1_modern_source_door_side(&scene,grateX,grateY,direction&1))

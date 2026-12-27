@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- The first Mummy remains visible when you close the grate on it in
+  PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate
+  and shows the original cloud when the Mummy dies.
+
 - The first Mummy now stays in 3D when you sidestep either way and
   turn to face it in Modern DM1. Distant doors and stairs no longer
   leave a dark block or a small gap in the floor behind it.

@@ -1571,6 +1571,109 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
            s->world.party.champions[0].hp.current<hp;
 }
 
+/* Close the first grate on the approaching Mummy with the actual
+ * button. Compare every occupied pass with the unobstructed G613
+ * draw and the same G248 stage before the Mummy entered the cell. */
+static int torch_grate_hit_check(M11_GameViewState *s,uint8_t *indexed)
+{
+    static uint8_t owner[224*136],actor[224*136],door[224*136],frame[224*136];
+    static uint8_t bare[224*136],silhouette[224*136],colors[224*136];
+    static const unsigned hp[5]={20,15,11,7,2};
+    uint8_t palette6[256][3],palette[256][3];
+    if(!torch_approach(s,indexed))return 0;
+    torch_walk(s,"6");
+    for(int i=0;i<64 && s->world.gameTick<411;i++)M11_GameView_AdvanceIdleTick(s);
+    if(s->world.gameTick!=411 || !pointer_click(s,indexed,167,81,M11_DM1_MOUSE_MASK_LEFT))return 0;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(unsigned tick=412;tick<=462;tick++){
+        if(tick==449){
+            if(!pointer_click(s,indexed,167,81,M11_DM1_MOUSE_MASK_LEFT))return 0;
+        }else if(tick>412)M11_GameView_AdvanceIdleTick(s);
+        if(s->world.gameTick!=tick ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        int hit=tick>=449 && tick<=461 && (tick-449)%3==0;
+        if(!hit && tick!=414 && tick!=446 && tick!=462)continue;
+        int gx,gy;
+        int grate=M11_GameView_GetDm1ModernFrontGrate(s,&gx,&gy);
+        if(!M11_GameView_CopyDm1ModernProgressiveDoorOwners(s,door,sizeof(door)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           (grate && (grate!=0x99 || gx!=6 || gy!=1)))return 0;
+        if(tick==414){
+            if(!grate || M11_GameView_GetDm1CreatureDrawCount() ||
+               M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(s,frame,sizeof(frame)))return 0;
+            memcpy(bare,door,sizeof(bare));
+            continue;
+        }
+        int death=tick==462;
+        if((grate!=0)!=hit || M11_GameView_GetDm1CreatureDrawCount()!=(unsigned)!death ||
+           (hit && s->world.things->groups[169].health[0]!=hp[(tick-449)/3]))return 0;
+        if(hit){
+            if(!M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(s,frame,sizeof(frame)))return 0;
+        }else if(!M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(s,frame,sizeof(frame)))return 0;
+        if(tick==446){
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+            if(!r.valid || r.graphicsId!=613 || r.groupThing!=0x10a9 ||
+               r.sourceMapX!=6 || r.sourceMapY!=1 || r.creatureOrdinal)return 0;
+            memcpy(silhouette,actor,sizeof(silhouette));
+            for(int k=0;k<224*136;k++)colors[k]=indexed[(k/224+33)*320+k%224];
+        }
+        if(death){
+            M11_Dm1F0115C15RuntimeCaptureReceipt cloud={0};
+            M11_GameView_GetDm1F0115C15RuntimeCaptureReceipt(&cloud);
+            if(!cloud.valid || cloud.runtimeTick!=tick || cloud.requestedMaterialCount!=2 ||
+               cloud.completedMaterialCount!=2 || s->world.things->groups[169].health[0])return 0;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+        int w,h;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedMummyFacing!=(death?-1:0)))return 0;
+#endif
+        unsigned visible=0,cloth=0,overlap=0,bars=0,smoke=0,floor=0;
+        for(int k=0;k<224*136;k++){
+            int u=k%224,v=k/224;
+            int writers=(owner[k]!=0)+(actor[k]!=0)+(door[k]!=0)+(frame[k]!=0);
+            if(writers>1 || (!writers && !death) || (!death && actor[k]!=silhouette[k]))return 0;
+            if(hit && door[k]!=(bare[k] && !actor[k]))return 0;
+            if(actor[k]){
+                const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
+                if(indexed[(v+33)*320+u]!=colors[k])return 0;
+                visible++;
+                overlap+=bare[k]!=0;
+                if(p[0]>p[1]+4 && p[1]>p[2]+4)cloth++;
+            }
+            int ground=u>=76 && u<148 && v>=112 && v<132;
+            if(!ground && writers && !door[k])continue;
+            bars+=door[k]!=0;
+            smoke+=!writers;
+            for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+                const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
+                if(ground)floor+=p[0]+p[1]+p[2];
+                if((door[k] || !writers) &&
+                   memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3))return 0;
+            }
+        }
+        if((!death && (visible!=1880 || cloth<1100 || overlap!=58)) ||
+           bars!=(hit?957u:0u) || smoke!=(death?5244u:0u) ||
+           floor<120u*72*20*16*3)return 0;
+        printf("PC34 grate tick=%u G613=%u cloth=%u bars=%u cloud=%u\n",
+               tick,visible,cloth,bars,smoke);
+    }
+    return 1;
+}
+
 /* Open the grate while the first Mummy is still facing away. Exercise
  * F0337 under actual attacks without altering the map, roster or AI. */
 static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
@@ -4478,6 +4581,9 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!torch_sidestep_check(&view,indexed,west))goto done;
     }
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!torch_grate_hit_check(&view,indexed))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register(NULL,NULL);
 #endif

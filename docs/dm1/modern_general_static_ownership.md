@@ -812,3 +812,59 @@ The largest mean absolute RGB difference between CPU and OpenGL was
 byte for byte. This verifies native host input and rendering with
 the installed PC34 media. G542 remains an indexed weapon and this
 route does not cover a party on a nearer stair.
+
+### Closing the grate on the first Mummy
+
+Use the [native Chani route](modern_source_local_light.md#native-route)
+to reach (6,0,E) on map 1. Keep the torch equipped, turn south, then
+click (167,81) at ticks 411 and 448. The first click opens the grate.
+The second closes it on the Mummy at (6,1). The test draws each tick,
+using the original PC34 data and native movement, pointer and idle
+commands. The party and monster start from the original entrance game.
+The table reports the Modern replay.
+
+| Tick | D1C state | Mummy HP | F0115 creature pixels | F0111 panel pixels |
+| --- | --- | ---: | ---: | ---: |
+| 414 | Quarter closed, unoccupied | 20 | 0 | 1015 |
+| 446 | Open, occupied | 20 | 1880 | 0 |
+| 449, 452, 455, 458, 461 | Quarter closed, occupied | 20, 15, 11, 7, 2 | 1880 | 957 |
+| 462 | Open, death cloud | 0 | 0 | 0 |
+
+ReDMCSB DUNVIEW.C F0124 lines 7875, 7907–7910 and 7937 put a second
+F0115 pass after F0111. F0115 lines 5244–5247 defer a single centred
+creature to that second pass. The host previously skipped the creature
+in a partly closed lane. It now draws the occupant at the
+C3200 anchor in the scheduled 0x0349 pass for a quarter-closed D1C
+vertical door, a single live Mummy and F0145 cells 0xff. The squares
+behind it remain blocked. The change applies to the PC34 indexed draw.
+It leaves the native door movement and damage sequence alone.
+
+The independent V1 and V2.2 replays compared all indexed frames
+from ticks 447 to 464 against f4878d0942d within each mode. The only
+differences were 1774 pixels inside G613 on each occupied quarter
+closure. Its other 106 opaque samples wrote the same colour. All
+five Modern hits kept the same 1880 G613 writes as tick 446.
+The silhouette covered 58 G248 pixels from the unoccupied panel.
+Modern uses the captured frame and button beside it, with the original
+EPX output at every surviving bar. The solid door used for gameplay
+does not obscure the floor or cut through the Mummy in this view.
+
+F0115 lines 5915–6137 also draw keyed C15 explosions. The Modern
+ownership capture uses an unused index in the temporary viewport to
+distinguish transparent holes from opaque writes, even when the colour
+matches the background. The native blitter still selects the graphic,
+colour replacement, scale and clipping. At tick 462 the scheduled
+passes complete two material requests. CPU and OpenGL preserve all
+16 output samples for each of the 5244 final cloud pixels. This check
+covers the native indexed effect. It does not establish a volumetric
+replacement, the separate D0C pattern pass or other door encounters.
+
+
+A separate gameplay discrepancy predates this change. With the final
+presenter disabled, V1 and V2.2 both reached tick 453 with 11 HP on
+the Mummy. At tick 456 V1 had 6 HP and V2.2 had 7 HP. Both had 2 HP
+at tick 459. The V1 Mummy moved away at tick 460. In V2.2 it stayed
+in the doorway and died at tick 462. Both the earlier and current
+builds reproduced this difference. The door states and Mummy HP
+matched the baseline at each tick within each mode. These runs
+establish no cross-mode gameplay equivalence or retail DOS replay.
