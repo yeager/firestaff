@@ -68,6 +68,14 @@ def main():
             ram = (ctypes.c_ubyte * len(before)).from_buffer_copy(before)
             if native(ram, len(before), 0) or bytes(ram) != before:
                 raise ValueError("Unverified call changed RAM")
+            if native(ram, len(before) - 1, 1) or bytes(ram) != before:
+                raise ValueError("Invalid RAM size changed RAM")
+            if pending:
+                ram[0x95204:0x95208] = (2).to_bytes(4, "big")
+                invalid = bytes(ram)
+                if native(ram, len(before), 1) or bytes(ram) != invalid:
+                    raise ValueError("Invalid selector changed RAM")
+                ram[0x95204:0x95208] = selector.to_bytes(4, "big")
             if not native(ram, len(before), 1) or bytes(ram)[:0xfe000] != after[:0xfe000]:
                 raise ValueError(f"Shade setup differs for {pending=}, {selector=}")
             print(f"PASS: shade setup {pending=}, {selector=}")
