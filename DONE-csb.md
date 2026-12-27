@@ -1,3 +1,14 @@
+## CSB Modern distant doors and pits
+
+D4 doors and pits now retain plain floor and ceiling in the wide mesh.
+The source F0128 schedule draws objects only at D4, so the floor decal
+pass also skips D4. Raw dungeon cells remain unchanged.
+
+F31E/J original mesh tests checked the source door at (7,15) at D3 and
+D4. Controlled pit and door GPU tests passed, including a D4 scent.
+The sampled original dungeon contains no pit squares, so natural pit
+verification remains open.
+
 ## CSB Modern darts and throwing stars
 
 Wide C14 darts and throwing stars now use the existing source direction

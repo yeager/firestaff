@@ -51,7 +51,8 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
         /* The narrow mesh is a geometry generator, whereas the F31
          * schedule draws D4 objects only. Wide D4 keeps plain floor
          * and ceiling for the extended projection. */
-        if (c->local.depth == 4 && c->square_type == 3) {
+        if (c->local.depth == 4 &&
+            (c->square_type == 2 || c->square_type == 3 || c->square_type == 4)) {
             int floor=0, ceiling=0;
             for (int q=0;q<wide.quad_count;++q) {
                 if (wide.quads[q].source_square!=index) continue;
@@ -151,6 +152,79 @@ static int check_stair_horizon(CSB_V1_DungeonData *d)
     return 0;
 }
 
+/* Original doors have no D4 panel. At D3 the same source door
+ * still produces its panel. Also exercise a synthetic visible pit
+ * against the original map's geometry, since this dungeon has no pits. */
+static int check_door_pit_horizon(CSB_V1_DungeonData *d)
+{
+    static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
+    for (int l=0;l<d->level_count;++l)
+        for (int x=0;x<d->level_widths[l];++x)
+            for (int y=0;y<d->level_heights[l];++y) {
+                int raw=csb_v1_dungeon_get_raw_square(d,l,x,y);
+                if (raw<0 || (raw>>5)!=4 || !(raw&7) || (raw&7)>5) continue;
+                for (int dir=0;dir<4;++dir) {
+                    int px=x-4*dx[dir], py=y-4*dy[dir];
+                    if (px<0 || py<0 || px>=d->level_widths[l] ||
+                        py>=d->level_heights[l]) continue;
+                    for (int depth=3;depth<=4;++depth) {
+                        CSB_V22_WideCells cells;
+                        CSB_V22_WideMesh mesh;
+                        int target=-1, floor=0, ceiling=0, panels=0;
+                        if (!csb_v22_wide_cells_build(read_square,d,l,
+                                x-depth*dx[dir],y-depth*dy[dir],dir,32,9,&cells) ||
+                            !csb_v22_wide_mesh_build(&cells,l,dir,
+                                csb_v22_door_vertical_from_dungeon,read_set,d,&mesh))
+                            return 0;
+                        for (int i=0;i<cells.count;++i)
+                            if (cells.cells[i].depth==depth && !cells.cells[i].lateral)
+                                target=i;
+                        if (target<0 || cells.cells[target].raw_square!=raw) return 0;
+                        for (int q=0;q<mesh.quad_count;++q) {
+                            if (mesh.quads[q].source_square!=target) continue;
+                            int surface=mesh.quads[q].surface;
+                            floor += surface==CSB_V22_MESH_FLOOR;
+                            ceiling += surface==CSB_V22_MESH_CEILING;
+                            panels += surface==CSB_V22_MESH_DOOR ||
+                                      surface==CSB_V22_MESH_DOOR_DESTROYED;
+                        }
+                        if (floor!=1 || ceiling!=1 || (depth==4 ? panels!=0 : panels==0))
+                            return 0;
+                    }
+                    printf("F31 original door at level %d (%d,%d) D3/D4 verified\n",l,x,y);
+                    return 1;
+                }
+            }
+    return 0;
+}
+
+static int check_controlled_pit_horizon(CSB_V1_DungeonData *d)
+{
+    for (int depth=3;depth<=4;++depth) {
+        CSB_V22_WideCells cells;
+        CSB_V22_WideMesh mesh;
+        int target=-1, floor=0, ceiling=0, pit=0;
+        if (!csb_v22_wide_cells_build(read_square,d,0,15,6,0,32,9,&cells)) return 0;
+        for (int i=0;i<cells.count;++i)
+            if (cells.cells[i].depth==depth && !cells.cells[i].lateral) {
+                target=i;
+                cells.cells[i].raw_square=0x48; /* visible open pit */
+            }
+        if (target<0 || !csb_v22_wide_mesh_build(&cells,0,0,
+                csb_v22_door_vertical_from_dungeon,read_set,d,&mesh)) return 0;
+        for (int q=0;q<mesh.quad_count;++q) {
+            if (mesh.quads[q].source_square!=target) continue;
+            int surface=mesh.quads[q].surface;
+            floor += surface==CSB_V22_MESH_FLOOR;
+            ceiling += surface==CSB_V22_MESH_CEILING;
+            pit += surface==CSB_V22_MESH_PIT_RIM || surface==CSB_V22_MESH_PIT_SHAFT;
+        }
+        if (ceiling!=1 || (depth==4 ? (floor!=1 || pit) : !pit)) return 0;
+    }
+    puts("Controlled F31 visible pit D3/D4 verified");
+    return 1;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_DUNGEON_DAT");
@@ -160,7 +234,8 @@ int main(void)
     if (csb_v1_dungeon_load_from_file(&dungeon, path)) return 1;
     if (!csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
         goto fail;
-    if (!check_stair_horizon(&dungeon)) goto fail;
+    if (!check_stair_horizon(&dungeon) || !check_door_pit_horizon(&dungeon) ||
+        !check_controlled_pit_horizon(&dungeon)) goto fail;
     /* F31's level-zero imaginary wall at (15,6) is walkable under
      * F0366. Its occupied cell must not surround the Modern camera. */
     if ((csb_v1_dungeon_get_raw_square(&dungeon, 0, 15, 6) & 0xe5) != 0xc1)

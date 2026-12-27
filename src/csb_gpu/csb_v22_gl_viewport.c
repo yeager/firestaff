@@ -4297,6 +4297,9 @@ static int prepare_wide_floor_decals(
     }
     for (int i = 0; i < scene->cells.count; ++i) {
         const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+        /* F31 F0128 calls F0115 for D4 objects only. No F0108
+         * floor ornament or footprint is drawn at this depth. */
+        if (cell->depth == 4) continue;
         int raw = cell->raw_square;
         CSB_V22_WideFloorOrnament ornament = {0};
         CSB_V22_WideFloorFootprints footprints;

@@ -35,10 +35,11 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
             cell.raw_square = 0x20;
         }
         /* F31 DUNVIEW.C:8468-8477 draws D4 objects only. Preserve
-         * the wide floor/ceiling extension without projecting D4
-         * stair geometry into the source horizon. The original
-         * square remains available to the object and interaction owners. */
-        if (wide->depth == 4 && (cell.raw_square >> 5) == 3)
+         * the wide floor/ceiling extension without projecting D4 pit,
+         * stair or door geometry into the source horizon. The original
+         * square remains available to object and interaction owners. */
+        if (wide->depth == 4 && ((cell.raw_square >> 5) == 2 ||
+            (cell.raw_square >> 5) == 3 || (cell.raw_square >> 5) == 4))
             cell.raw_square = 0x20;
         cell.square_type = cell.raw_square >> 5;
         cell.door_state = cell.square_type == 4 ? cell.raw_square & 7 : -1;

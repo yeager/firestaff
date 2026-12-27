@@ -157,6 +157,28 @@ int main(int argc, char **argv)
     dungeon.raw_data[target]=0xcc;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    /* D4 is an object-only pass in F31 F0128. A visible scent on a
+     * door there must not trigger the floor-decal fallback or draw a panel. */
+    {
+        int far=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y-4;
+        dungeon.raw_data[far]=0x20;
+        runtime->pc34_party_scents.entries[0].mapY=(uint16_t)(y-4);
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+                palette,projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+        dungeon.raw_data[far]=0x94;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+                palette,projection,decorated,sizeof(decorated),W*4,&quads) ||
+            memcmp(plain,decorated,sizeof(plain))) FAIL();
+        dungeon.raw_data[far]=0x48;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+                palette,projection,decorated,sizeof(decorated),W*4,&quads) ||
+            memcmp(plain,decorated,sizeof(plain))) FAIL();
+        dungeon.raw_data[far]=0x20;
+        runtime->pc34_party_scents.entries[0].mapY=(uint16_t)(y-1);
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+                palette,projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        puts("D4 door and pit equal the corridor extension, including scent");
+    }
     texture=csb_v22_gl_viewport_draw_wide_contents_shared(
         &viewport,&profile,runtime,palette,projection,&shared_quads);
     if (!texture || shared_quads!=quads) FAIL();
