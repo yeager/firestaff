@@ -124,6 +124,13 @@ int csb_v22_scene_weapon_projectile_image_pc34(
     const CSB_V1_RuntimeProfile *runtime, int party_direction,
     int *out_graphic, int *out_flip_flags);
 
+/* Same F0115 selection with an explicit view lane for wide views.
+ * The lane is the source-equivalent left/center/right lane, bounded to ±2. */
+int csb_v22_scene_weapon_projectile_image_lane_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int view_lane, int *out_graphic, int *out_flip_flags);
+
 /* F31 aspect-3 lightning native image delta and horizontal source flip. */
 int csb_v22_scene_lightning_image_pc34(
     const CSB_V22_SceneThing *projectile,

@@ -1,3 +1,14 @@
+## CSB Modern directional arrows
+
+Wide C14 arrows and slayer arrows now select their source direction
+and lateral lane before placing the existing 3D projectile model.
+Other directional weapons remain guarded.
+
+F31E/J controlled original-format GPU tests passed for both types,
+all four headings, stale event rejection and an off-center D3 arrow.
+The CPU and shared presentation paths agree in these tests. Natural
+encounter verification remains open.
+
 ## CSB Modern door footprints
 
 Wide floor scents now follow the source door floor pass. Front doors

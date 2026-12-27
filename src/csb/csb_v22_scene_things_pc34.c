@@ -49,17 +49,18 @@ static const int8_t projectile_view_lane[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
     0, -1, 1, -2, 2, 0, -1, 1
 };
 
-int csb_v22_scene_weapon_projectile_image_pc34(
+int csb_v22_scene_weapon_projectile_image_lane_pc34(
     const CSB_V22_SceneThing *projectile,
     const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int view_lane,
     int *out_graphic, int *out_flip_flags)
 {
     CSB_V1_RuntimeObjectOverlayInfo object;
     DM1_WeaponInfo weapon;
     int direction, ordinal, graphic, flags;
     if (!projectile || !runtime || !runtime->dungeon_handle ||
-        projectile->type != 14 || projectile->view_square >=
-            CSB_V22_SCENE_SNAPSHOT_CELLS || projectile->cell > 3 ||
+        projectile->type != 14 || view_lane < -2 || view_lane > 2 ||
+        projectile->cell > 3 ||
         party_direction < 0 || party_direction > 3 ||
         !out_graphic || !out_flip_flags ||
         !csb_v1_runtime_object_overlay_info(runtime,
@@ -75,12 +76,24 @@ int csb_v22_scene_weapon_projectile_image_pc34(
         !dm1_v1_projectile_orientation_pc34(ordinal - 1,
             (direction - party_direction + 4) & 3,
             (projectile->cell - party_direction + 4) & 3,
-            projectile_view_lane[projectile->view_square],
+            view_lane,
             projectile->map_x, projectile->map_y, &graphic, &flags))
         return 0;
     *out_graphic = graphic;
     *out_flip_flags = flags;
     return 1;
+}
+
+int csb_v22_scene_weapon_projectile_image_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int *out_graphic, int *out_flip_flags)
+{
+    if (!projectile || projectile->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS)
+        return 0;
+    return csb_v22_scene_weapon_projectile_image_lane_pc34(projectile,
+        runtime, party_direction, projectile_view_lane[projectile->view_square],
+        out_graphic, out_flip_flags);
 }
 
 int csb_v22_scene_things_filter_wall_groups_pc34(

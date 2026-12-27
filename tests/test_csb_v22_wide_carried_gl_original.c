@@ -172,6 +172,40 @@ int main(int argc, char **argv)
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     write16(dungeon.raw_data+record+14,9);
+    /* F0115 resolves a carried weapon's direction through the queued
+     * C48/C49 event. Check all headings and both arrow aspects. */
+    write16(dungeon.raw_data+record+2,5u<<10);
+    write16(dungeon.raw_data+record+6,0);
+    runtime->timeline_queue.eventCount=1;
+    runtime->timeline_queue.firstUnusedIndex=1;
+    runtime->timeline_queue.timeline[0]=0;
+    struct DM1_Event_V1 *event=&runtime->timeline_queue.events[0];
+    event->map_time=(uint32_t)level<<24;
+    event->type=DM1_EVENT_MOVE_PROJECTILE;
+    event->b_mapX=0; event->b_mapY=(uint8_t)(14u<<2);
+    event->c_cell=(uint8_t)((x&31)|(((y-2)&7)<<5));
+    for (int subtype=27;subtype<=28;++subtype) {
+        write16(dungeon.raw_data+record+18,(unsigned)subtype);
+        for (unsigned direction=0;direction<4;++direction) {
+            event->c_effect=(uint8_t)((((y-2)>>3)&3)|(direction<<2));
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+            size_t pixels=0;
+            for (size_t i=0;i<sizeof(plain);i+=4)
+                pixels+=memcmp(plain+i,decorated+i,3)!=0;
+            if (pixels<1) FAIL();
+            texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+                &viewport,&profile,runtime,palette,projection,&shared_quads);
+            if (!texture || shared_quads!=quads) FAIL();
+            glBindTexture(GL_TEXTURE_2D,texture);
+            glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+            if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+        }
+    }
+    event->type=0; /* stale direction must fail closed */
+    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    printf("F31%s C14 arrow headings: both aspects, CPU/shared equal\n",argv[4]);
     /* An extra panoramic lane is projected through the same depth buffer. */
     dungeon.raw_data[target]=0x20u;
     int side_x=x+3, side_y=y-3;
@@ -188,6 +222,19 @@ int main(int argc, char **argv)
     if (extra<2) FAIL();
     printf("F31%s off-center D3 carried C14: %zu changed pixels\n",
         argv[4],extra);
+    write16(dungeon.raw_data+record+2,5u<<10);
+    write16(dungeon.raw_data+record+18,27);
+    write16(dungeon.raw_data+record+6,0);
+    event->type=DM1_EVENT_MOVE_PROJECTILE;
+    event->c_cell=(uint8_t)((side_x&31)|((side_y&7)<<5));
+    event->c_effect=(uint8_t)(((side_y>>3)&3)|(1u<<2));
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    size_t arrow_extra=0;
+    for (size_t i=0;i<sizeof(plain);i+=4)
+        arrow_extra+=memcmp(plain+i,decorated+i,3)!=0;
+    if (!arrow_extra) FAIL();
+    printf("F31%s off-center D3 arrow: %zu changed pixels\n",argv[4],arrow_extra);
     dungeon.raw_data[dungeon.level_offsets[level]+side_x*dungeon.level_heights[level]+side_y]=0x20u;
     int obstruction=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y-1;
     dungeon.raw_data[obstruction]=0;

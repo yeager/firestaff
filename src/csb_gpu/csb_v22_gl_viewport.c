@@ -3116,7 +3116,13 @@ static int prepare_scene_actors(
                 CSB_V22_ActorPacket *packet;
                 float actor_x, actor_z;
                 int visible, graphic, flags, width, height;
-                if (!csb_v22_scene_projectile_position_pc34(
+                if (wide) {
+                    CSB_V22_WideEffectPlacement placement;
+                    if (!csb_v22_wide_effect_placement(wide,item,cells,
+                            runtime->party_dir,&placement)) return -1;
+                    visible=placement.visible;
+                    actor_x=placement.x; actor_z=placement.z;
+                } else if (!csb_v22_scene_projectile_position_pc34(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
@@ -3134,8 +3140,14 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (!csb_v22_scene_weapon_projectile_image_pc34(
-                        group, runtime, runtime->party_dir, &graphic, &flags) ||
+                int image_ok = wide ?
+                    csb_v22_scene_weapon_projectile_image_lane_pc34(
+                        group,runtime,runtime->party_dir,
+                        group->lateral < -2 ? -2 : group->lateral > 2 ? 2 : group->lateral,
+                        &graphic,&flags) :
+                    csb_v22_scene_weapon_projectile_image_pc34(
+                        group,runtime,runtime->party_dir,&graphic,&flags);
+                if (!image_ok ||
                     graphic < 454 || graphic >= 482 || flags < 0 || flags > 3 ||
                     count >= CSB_V22_GL_MAX_ACTORS) return -1;
                 {
@@ -4750,6 +4762,18 @@ static int draw_wide_contents_internal(
                          object.subtype_index<=23 &&
                          graphic==(object.subtype_index<=16 ? 517 : 561)) ||
                         (object.thing_type==5 && object.subtype_index==7 && graphic==538);
+                }
+                if (!fixed && !carried && ((slot >> 10) & 15)==5 &&
+                    csb_v1_runtime_object_overlay_info(runtime,slot,&object) &&
+                    object.thing_type==5) {
+                    int graphic, flags;
+                    int lane=thing->lateral < -2 ? -2 :
+                        thing->lateral > 2 ? 2 : thing->lateral;
+                    if (csb_v22_scene_weapon_projectile_image_lane_pc34(
+                            thing,runtime,runtime->party_dir,lane,&graphic,&flags)) {
+                        carried=(object.subtype_index==27 || object.subtype_index==28) &&
+                            graphic>=454 && graphic<482;
+                    }
                 }
                 if (scene->cells.cells[ci].depth>3 ||
                     !(type==1 || type==5 || (type==6 && (raw&4))) ||
