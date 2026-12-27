@@ -27,3 +27,8 @@ explicit scene ownership. Do not treat synthetic test geometry as game evidence.
 Check upstream shader licenses before using external LYGIA code. Use the
 local GLSL expander only with an authorized source tree. Run focused asset,
 renderer and relevant original-media tests before claiming integration.
+
+The [OpenAI Game Studio asset skill](https://github.com/openai/plugins/tree/main/plugins/game-studio/skills/web-3d-asset-pipeline)
+informs the GLB checks for pivots, transforms, material reuse and LODs.
+Apply those checks to the native SDL/OpenGL pipeline. Its browser-specific
+runtime recommendations do not change Firestaff's engine.

@@ -49,6 +49,8 @@ blender --background --factory-startup --threads 1 --python-exit-code 1 \
 
 See [LYGIA shader workflow](LYGIA_SHADER_WORKFLOW.md) for the optional GLSL
 expander and licensing constraints. The project-local
-`firestaff-modern-assets` skill records the review workflow. It follows the
-Codex skill format. The old [OpenAI skills catalog](https://github.com/openai/skills)
-is deprecated upstream.
+`firestaff-modern-assets` skill records the review workflow. It adapts the
+GLB checks from the [OpenAI Game Studio asset skill](https://github.com/openai/plugins/tree/main/plugins/game-studio/skills/web-3d-asset-pipeline)
+to the native renderer. The old [OpenAI skills catalog](https://github.com/openai/skills)
+points to the [OpenAI Plugins repository](https://github.com/openai/plugins).
+Game Studio's browser runtime and playtest tools are outside this pipeline.
