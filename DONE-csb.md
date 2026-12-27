@@ -13179,3 +13179,12 @@ nearest source slot at the same depth. Local and F31E/J tests passed for
 dungeon has no floor ornament table, so the tests substitute corridor
 selectors in memory. Native origin rejection is preserved. Wide projection
 and drawing remain unverified.
+
+## CSB wide floor object GPU submission
+
+The bounded panoramic submission now also accepts non-potion floor objects.
+It uses wide cell placement and per-cell pile ordinals with the existing
+source-backed object models. F31E/J GPU tests placed an original object record
+in an extra lateral corridor and compared against the same empty scene.
+The E test changed 56 pixels. This is a controlled placement, not a natural
+encounter. Potions, other effects and ornament composition remain excluded.

@@ -37,6 +37,103 @@ static uint8_t *read_file(const char *path, size_t *size)
     }
     fclose(f); *size = (size_t)length; return bytes;
 }
+/* Locate the original square's first-Thing word without changing column
+ * counts. Temporarily replacing that word isolates the object in a frame. */
+static int first_thing_offset(const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int column = x, index, offset;
+    int square = csb_v1_dungeon_get_raw_square(d, level, x, y);
+    if (square < 0 || !(square & 0x10)) return -1;
+    for (int i = 0; i < level; ++i) column += d->level_widths[i];
+    offset = 44 + d->level_count * 16 + column * 2;
+    if (offset < 0 || offset + 2 > d->raw_size) return -1;
+    index = d->raw_data[offset] | (d->raw_data[offset+1] << 8);
+    for (int i = 0; i < y; ++i) {
+        square = csb_v1_dungeon_get_raw_square(d, level, x, i);
+        if (square < 0) return -1;
+        if (square & 0x10) ++index;
+    }
+    offset = d->square_first_thing_base + index * 2;
+    if (index >= d->square_first_thing_count || offset < 0 ||
+        offset + 2 > d->raw_size ||
+        (d->raw_data[offset] | (d->raw_data[offset+1] << 8)) !=
+        csb_v1_dungeon_get_first_thing(d, level, x, y)) return -1;
+    return offset;
+}
+
+static int check_floor_object(CSB_V1_DungeonData *dungeon,
+    CSB_V1_BootProfile *profile, CSB_V1_RuntimeProfile *runtime,
+    CSB_V22_GLViewport *viewport, const uint8_t palette[256][3],
+    const float projection[16])
+{
+    int quads = 0;
+    /* Place an original object record in an extra lateral corridor square.
+     * Only the temporary first-Thing and next-Thing words are changed. */
+    for (int level = 0; level < dungeon->level_count; ++level)
+        for (int y = 0; y < dungeon->level_heights[level]; ++y)
+            for (int x = 0; x < dungeon->level_widths[level]; ++x)
+                for (int dir = 0; dir < 4; ++dir) {
+                    int offset, changed = 0;
+                    uint8_t saved[2];
+                    runtime->current_level = level;
+                    runtime->party_x = x; runtime->party_y = y;
+                    runtime->party_dir = dir; runtime->active_group_state_count = 0;
+                    if (!csb_v22_wide_scene_prepare(runtime, W, H, rects, &scene) ||
+                        scene.things.count != 1) continue;
+                    const CSB_V22_SceneThing *target = &scene.things.items[0];
+                    if (target->type != 4 ||
+                        target->view_square != CSB_V22_NO_SOURCE_VIEW_SQUARE) continue;
+                    offset = first_thing_offset(dungeon, level, target->map_x, target->map_y);
+                    if (offset < 0) continue;
+                    memcpy(saved, dungeon->raw_data + offset, 2);
+                    dungeon->raw_data[offset] = 0xfe;
+                    dungeon->raw_data[offset+1] = 0xff;
+                    int empty = csb_v22_gl_viewport_draw_wide_contents(
+                        viewport, profile, runtime, palette, projection,
+                        second, sizeof(second), W*4, &quads);
+                    if (!empty) {
+                        memcpy(dungeon->raw_data + offset, saved, 2);
+                        continue;
+                    }
+                    for (int type = 5; type <= 10; ++type) {
+                        if (type == 8) continue;
+                        for (int index = 0; index < dungeon->thing_type_counts[type] &&
+                             index < 8; ++index) {
+                            uint16_t handle = (uint16_t)((type << 10) | index);
+                            int bytes = 0;
+                            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                                dungeon, handle, NULL, NULL, &bytes);
+                            if (!record || bytes < 4 || record < dungeon->raw_data ||
+                                record + bytes > dungeon->raw_data + dungeon->raw_size) continue;
+                            uint8_t *mutable_record = dungeon->raw_data +
+                                (record - dungeon->raw_data);
+                            uint8_t next[2];
+                            memcpy(next, mutable_record, 2);
+                            mutable_record[0] = 0xfe; mutable_record[1] = 0xff;
+                            dungeon->raw_data[offset] = (uint8_t)handle;
+                            dungeon->raw_data[offset+1] = (uint8_t)(handle >> 8);
+                            int rendered = csb_v22_gl_viewport_draw_wide_contents(
+                                viewport, profile, runtime, palette, projection,
+                                first, sizeof(first), W*4, &quads);
+                            memcpy(mutable_record, next, 2);
+                            dungeon->raw_data[offset] = 0xfe;
+                            dungeon->raw_data[offset+1] = 0xff;
+                            changed = 0;
+                            if (!rendered) continue;
+                            for (size_t i = 0; i < sizeof(first); i += 4)
+                                changed += memcmp(first+i, second+i, 3) != 0;
+                            if (changed >= 20) {
+                                memcpy(dungeon->raw_data + offset, saved, 2);
+                                printf("F31 wide floor object: changed=%d type=%d\n", changed, type);
+                                return 1;
+                            }
+                        }
+                    }
+                    memcpy(dungeon->raw_data + offset, saved, 2);
+                }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     CSB_V1_DungeonData dungeon = {0};
@@ -116,12 +213,12 @@ int main(int argc, char **argv)
                     visibility.blocker[scene.things.cell_indices[i]] < 0)
                     extra = runtime->active_group_state_count - 1;
             }
-            if (extra < 0 || !csb_v22_gl_viewport_draw_wide_creatures(&viewport,
+            if (extra < 0 || !csb_v22_gl_viewport_draw_wide_contents(&viewport,
                     &profile, runtime, palette, projection, first, sizeof(first),
                     W*4, &quads)) continue;
             memset(runtime->active_group_state[extra].aspect, 0x80,
                    sizeof(runtime->active_group_state[extra].aspect));
-            if (!csb_v22_gl_viewport_draw_wide_creatures(&viewport, &profile,
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport, &profile,
                     runtime, palette, projection, second, sizeof(second),
                     W*4, &quads)) goto done;
             for (size_t i = 0; i < sizeof(first); i += 4)
@@ -132,11 +229,13 @@ int main(int argc, char **argv)
     /* Unresolved owners must reject without touching the output. */
     memset(first, 0x53, sizeof(first));
     runtime->active_group_state_count = 0;
-    if (csb_v22_gl_viewport_draw_wide_creatures(&viewport, &profile, runtime,
+    if (csb_v22_gl_viewport_draw_wide_contents(&viewport, &profile, runtime,
             palette, projection, first, sizeof(first), W*4, &quads)) goto done;
     for (size_t i = 0; i < sizeof(first); ++i) if (first[i] != 0x53) goto done;
     printf("F31%s wide GPU: off-source creature changed=%zu quads=%d unresolved=rejected\n",
            argv[4], changed, quads);
+    if (!check_floor_object(&dungeon, &profile, runtime, &viewport, palette, projection))
+        goto done;
     result = 0;
 done:
     csb_v22_gl_viewport_close(&viewport);

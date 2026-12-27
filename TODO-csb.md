@@ -4447,3 +4447,8 @@ supported. Verify live input, capture and presentation on physical displays.
 
 Compose the resolved ornaments in world space with occlusion. Door-front
 M552, footprints and ceiling pits remain separate paths.
+
+## CSB wide floor object composition
+
+Verify natural object piles and interactions in the active panoramic
+presenter after the remaining content adapters are connected.

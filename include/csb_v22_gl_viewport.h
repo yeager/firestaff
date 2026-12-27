@@ -32,11 +32,11 @@ int csb_v22_gl_viewport_draw(
     int *out_quads);
 
 /* Experimental read-only panoramic submission for plain wall/corridor
- * scenes with resolved creature groups only. Uses the same actor assets and
+ * scenes with resolved groups and non-potion floor objects. Uses the same actor assets and
  * shared scene depth as the source-framed path. Rejects unsupported scene
  * content, palette changes and shared-output mode without writing pixels.
  * This does not enable the gameplay presenter or HUD. */
-int csb_v22_gl_viewport_draw_wide_creatures(
+int csb_v22_gl_viewport_draw_wide_contents(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
     const float view_projection[16], uint8_t *output_rgba,

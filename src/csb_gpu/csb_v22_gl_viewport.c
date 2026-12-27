@@ -4,6 +4,7 @@
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_creature.h"
+#include "csb_v22_wide_floor_object.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -2061,6 +2062,7 @@ static int prepare_scene_actors(
     const uint8_t *graphics;
     size_t graphics_size;
     int pile_ordinals[CSB_V22_SCENE_SNAPSHOT_CELLS][4] = {{0}};
+    int wide_pile_ordinals[CSB_V22_WIDE_MAX_CELLS][4] = {{0}};
     int item, count = 0;
     if (!state || !profile || !runtime || !draws ||
         (wide ? (!cells || wide->count < 0 ||
@@ -2131,30 +2133,40 @@ static int prepare_scene_actors(
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
             int visible, mirror = 0, width, height;
-            native_graphic =
-                csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                    group->type, group->object_subtype);
-            if (native_graphic < 498 || native_graphic > 583 ||
-                !csb_v22_scene_floor_object_position_pc34(
-                    group, runtime->party_dir, native_graphic,
-                    &visible, &mirror, &actor_x, &actor_z)) return -1;
-            if (!visible) continue;
-            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-            {
-                int shift_x, shift_y;
-                int ordinal = pile_ordinals[group->view_square]
-                                           [group->cell]++;
-                float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
-                if (!csb_v22_scene_floor_pile_shift_pc34(
-                        group->view_square, group->cell,
-                        runtime->party_dir, ordinal,
-                        &shift_x, &shift_y)) return -1;
-                /* The F31 pixel shifts are exact source table values.
-                 * This bounded world-space projection keeps objects on
-                 * the floor while separating them in the 3D view. */
-                actor_x += (float)shift_x * depth_scale * 0.010f;
-                actor_z += (float)shift_y * 0.025f;
+            if (wide) {
+                CSB_V22_WideFloorObjectPlacement placement;
+                int cell = wide->cell_indices[item];
+                if (cell < 0 || cell >= cells->count || group->cell > 3 ||
+                    !csb_v22_wide_floor_object_placement(wide, item, cells,
+                        runtime->party_dir, wide_pile_ordinals[cell][group->cell],
+                        &placement)) return -1;
+                if (!placement.visible) continue;
+                ++wide_pile_ordinals[cell][group->cell];
+                native_graphic = placement.native_graphic;
+                mirror = placement.mirror;
+                actor_x = placement.x;
+                actor_z = placement.z;
+            } else {
+                native_graphic =
+                    csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        group->type, group->object_subtype);
+                if (native_graphic < 498 || native_graphic > 583 ||
+                    !csb_v22_scene_floor_object_position_pc34(
+                        group, runtime->party_dir, native_graphic,
+                        &visible, &mirror, &actor_x, &actor_z)) return -1;
+                if (!visible) continue;
+                {
+                    int shift_x, shift_y;
+                    int ordinal = pile_ordinals[group->view_square][group->cell]++;
+                    float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
+                    if (!csb_v22_scene_floor_pile_shift_pc34(
+                            group->view_square, group->cell, runtime->party_dir,
+                            ordinal, &shift_x, &shift_y)) return -1;
+                    actor_x += (float)shift_x * depth_scale * 0.010f;
+                    actor_z += (float)shift_y * 0.025f;
+                }
             }
+            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (group->type == 10 &&
                 (group->object_subtype == 2 || group->object_subtype == 3) &&
                 native_graphic == 514) {
@@ -4161,7 +4173,7 @@ static int prepare_scene_actors(
     return count;
 }
 
-int csb_v22_gl_viewport_draw_wide_creatures(
+int csb_v22_gl_viewport_draw_wide_contents(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
     const float view_projection[16], uint8_t *output_rgba,
@@ -4220,8 +4232,12 @@ int csb_v22_gl_viewport_draw_wide_creatures(
         /* Reject every unsupported Thing, including occluded candidates.
          * The geometry-only occlusion proof does not cover effects. */
         for (int i = 0; i < scene->things.count; ++i)
-            if (scene->things.items[i].type != 4 ||
-                !scene->things.items[i].active_group_resolved) return 0;
+            if ((scene->things.items[i].type == 4 &&
+                 !scene->things.items[i].active_group_resolved) ||
+                (scene->things.items[i].type != 4 &&
+                 (scene->things.items[i].type < 5 ||
+                  scene->things.items[i].type > 10 ||
+                  scene->things.items[i].type == 8))) return 0;
         count = scene->things.count ? prepare_scene_actors(state, profile, runtime,
             active_palette_rgb6, NULL, &scene->things, &scene->cells, draws) : 0;
         if (count < 0 ||
