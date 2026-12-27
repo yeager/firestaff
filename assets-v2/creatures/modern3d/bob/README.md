@@ -38,6 +38,12 @@ Keep the shield, plates and brow first, then the smooth eyes and mouth.
 The legs through the venom bulb form the second shell group. The sting
 stays smooth. The fine pits and ridges are inferred.
 
+G584 and G587 show blue (14) and cyan (4) at both pincer joints.
+Keep the two 75-vertex opposing fingers at offsets 2179 and 2254.
+Their mirrored texture coordinates start at different positions.
+The renderer aligns the bands on the resting fingers and widens
+them during the strike. The band width and transition are inferred.
+
 ## Screamer G603–G604
 
 [06-screamer.pipe](06-screamer.pipe) reworks the existing DM1 Bob study.

@@ -191,6 +191,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Giant Scorpion pincer joints
+
+The blue and cyan markings stay on both moving fingers in G584 and
+G587. Four map 9 views and a controlled guard and strike comparison
+at (18,30) facing south kept the original ownership masks on CPU and
+OpenGL. Only the two claws changed in the controlled pair.
+
 ## Modern Trolin leg markings
 
 Both Modern renderers follow the green streaks above the feet in

@@ -285,6 +285,19 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
 {
     DM1ModernCreatureMaterial mat = materials[point->material];
     mat.roughness = point->roughness;
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 0 &&
+        !p->sourceItemMesh && index >= 2179 && index < 2329) {
+        /* Cyan and blue mark the opposing finger joints in G584 and
+         * G587. The right thumb starts 1.6 units lower in the mirrored
+         * rest projection. Follow the hinges as both claws turn. */
+        float root = point->u + (index >= 2254 ? 1.6f : 0.0f);
+        /* G587 exposes a wider band when the thumb rotates forward. */
+        float blue = fminf(1.0f, fmaxf(0.0f, root-3.5f+2.1f*p->creatureAttack));
+        float cyan = fminf(1.0f, fmaxf(0.0f, 5.0f-root));
+        mat.baseColor[0] *= 1.0f-blue;
+        mat.baseColor[1] += blue*(0.78f*cyan-mat.baseColor[1]);
+        mat.baseColor[2] += blue*(1.0f-mat.baseColor[2]);
+    }
     /* Each red eye has one yellow pixel in both G607 and G608.
      * Slot 3 belongs to those glints on the original 1,946 vertices
      * and to the green mouth on the appended Bob shroud. */

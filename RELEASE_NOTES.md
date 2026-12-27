@@ -69,6 +69,9 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Show the blue joints of the Giant Scorpion’s pincers in Modern DM1.
+  More cyan shows as the pincers turn forward to strike.
+
 - Restore green streaks on the Trolin’s knees and shins in Modern DM1.
 
 - Show only the floating core when a nearby Materializer turns its back

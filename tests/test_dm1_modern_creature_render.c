@@ -489,6 +489,25 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* Blue at both hinges in G584, with more cyan exposed in G587. */
+static int scorpion_claws(const float *pixels, const uint16_t *ids, int strike)
+{
+    unsigned blue[2] = {0, 0}, cyan[2] = {0, 0};
+    for (int i = W*H/2; i < W*H; ++i) {
+        const float *c = pixels + 3*i;
+        int right = i%W >= W/2;
+        if (ids[i] == 6 && c[2] > 0.02f && c[2] > 2*c[0] && c[2] > c[1]) {
+            ++blue[right];
+            if (c[1] > 0.028f && c[1] > 0.6f*c[2]) ++cyan[right];
+        }
+    }
+    if (blue[0] >= 50 && blue[1] >= 50 &&
+        (!strike || (cyan[0] >= 18 && cyan[1] >= 18))) return 1;
+    fprintf(stderr, "Scorpion strike=%d blue %u/%u cyan %u/%u\n",
+            strike, blue[0], blue[1], cyan[0], cyan[1]);
+    return 0;
+}
+
 /* G635 and G638 carry green up both shins, above the toes. */
 static int trolin_shins(const float *pixels, const uint16_t *ids)
 {
@@ -878,6 +897,10 @@ int main(void)
             dm1_modern_specular_environment_destroy(&specular);
         }
         if (type == 0 && (view == 0 || view == 3)) {
+            if (!scorpion_claws(hdr,material,view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!scorpion_claws(gpuHdr,gpuMaterial,view == 3)) return 1;
+#endif
             unsigned span = creature_span(material);
             if (span < 230 || span > 340) return 1;
         }
