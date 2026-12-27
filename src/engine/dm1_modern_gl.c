@@ -3261,14 +3261,17 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  /* Carry final material IDs in the private RGBA readback. The public
   * output remains opaque and no second GPU transfer is required. */
  if(edges){
-  dm1_modern_resolve_source_edges(s->sourceSurfaceCache.pixels,NULL,raw,s->width,s->height);
+  /* Snapshot the bound so byte stores to the output cannot force
+   * a width reload per pixel and inhibit vectorization. */
+  const int width=s->width;
+  dm1_modern_resolve_source_edges(s->sourceSurfaceCache.pixels,NULL,raw,width,s->height);
   const uint8_t alpha[4]={0,0,0,255};
   uint32_t mask;
   memcpy(&mask,alpha,sizeof(mask));
   for(y=0;y<s->height;y++){
    uint8_t *dst=rgba8+(size_t)y*strideBytes;
-   const uint8_t *src=raw+(size_t)(s->height-1-y)*s->width*4;
-   for(int x=0;x<s->width;x++){
+   const uint8_t *src=raw+(size_t)(s->height-1-y)*width*4;
+   for(int x=0;x<width;x++){
     uint32_t pixel;
     memcpy(&pixel,src+4*x,sizeof(pixel));
     pixel|=mask;

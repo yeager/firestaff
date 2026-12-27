@@ -770,6 +770,17 @@ follow the original wall and floor or ceiling boundary at 4× and above.
 The first Mummy encounter checks the diagonal on both CPU and OpenGL.
 The interface and indexed ownership remain unchanged.
 
+OpenGL now holds the width constant while restoring opaque alpha and
+flipping the readback rows. A host test used the native T446 owner page
+and scaled color samples in place of a GPU transfer. Over 31 warm trials
+with GCC 15.3 at -O3, median time for the edge pass and row copy fell
+from 1.00 to 0.34 ms at 2688 × 1632 and from 0.27 to 0.12 ms at
+1344 × 816. These are the central scenes for 3840 × 2160 and 3840 × 1080
+at full scale. The timings exclude GPU work, the transfer and display.
+GCC and Clang produced identical RGBA bytes to the CPU reference at
+4× through 12×, including checks with an unaligned destination and
+untouched row padding.
+
 ## Modern floor cracks
 
 [Foreground G78 joints](docs/dm1/modern_general_static_ownership.md#foreground-g78-joints)
