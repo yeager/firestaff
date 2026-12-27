@@ -14731,3 +14731,10 @@ before and 89.46–92.19 ms after. Readback ranges were 109.60–111.56 ms
 and 107.20–108.00 ms. At 3840×2160 the direct path was faster in the
 comparison, so it remains selected. These offscreen measurements do not
 establish sustained frame rate or perceptual quality in motion.
+
+## CSB native wall portrait viewports
+
+F31E map-0 poses (19,1,N) and (15,8,E) matched all 30,464 Tsugaru
+indices for the D1C and D2C framed wall portraits respectively.
+Both controlled pose digests passed the original-media route test.
+Natural interaction and other wall ornament states remain open.

@@ -125,6 +125,29 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "f281625d35865d6721f457c2b551bfe9b2564a5ea309dee8a8dec431ce0e5d6c"):
             raise AssertionError("F31E closed fakewall viewport changed")
+        # A framed wall portrait is visible at D1C in this map-0 pose.
+        # All indexed pixels match the paused F31E Tsugaru viewport.
+        portrait = Path(directory) / "wall-portrait.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(portrait),
+                              "19", "1", "0"], capture_output=True,
+                             text=True, check=True)
+        raster = portrait.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=1 direction=0" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "a42cf8f082f41ec13a91e14cb347c80e12aef1feda267ca279d491a3f2b22bf3"):
+            raise AssertionError("F31E front wall portrait viewport changed")
+        # The same wall portrait is visible at D2C from this pose.
+        portrait_d2 = Path(directory) / "wall-portrait-d2.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(portrait_d2),
+                              "15", "8", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = portrait_d2.read_bytes()
+        if (run.stdout.strip() != "level=0 x=15 y=8 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "f73fff472af58eacc3e1a7972bf626c92afaa0e1ec3263527984edba5e5ab625"):
+            raise AssertionError("F31E D2 center wall portrait viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
