@@ -1,3 +1,14 @@
+## CSB Modern temporal fields
+
+Animated teleporter and fluxcage planes now reject temporal history and
+velocity blur across the whole depth-visible plane, including transparent
+texels. Field animation no longer resets the entire scene history each tick.
+
+F31E/J GPU tests compare two histories with different field ticks and
+check for strong ghost pixels. A negative control without the reactive
+motion mask produced thousands of differing pixels. Small jittered edge
+differences remain possible. This verifies the controlled field case.
+
 ## CSB Modern wide explosion effects
 
 The wide scene now admits F0115 C15 fire, spell, poison and smoke

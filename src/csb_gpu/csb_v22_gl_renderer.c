@@ -296,8 +296,10 @@ static const char scene_fragment_source[] =
     "void main(){\n"
     "if(field_mode!=0){vec2 fuv=fract(vertex_uv*vec2(4.0,4.0)+field_offset);"
     "vec4 field=texture(albedo_atlas,fuv);"
-    "if(field.a<0.015)discard;"
-    "result=vec4(field.rgb*1.35,field.a*0.42);motion=vec4(0.0);return;}"
+    "result=vec4(field.rgb*1.35,field.a*0.42);"
+    /* The whole field plane is reactive, including transparent texels
+     * that may have been opaque in the previous animation frame. */
+    "motion=vec4(0.0,0.0,0.0,1.0);return;}"
     "vec2 uv=decal_mode!=0?decal_uvq.xy/max(decal_uvq.z,1e-8):vertex_uv;"
     /* Source mortar gains shallow relief in Modern. Preserve the source
      * mask and avoid decals, actors, doors and reflected passes. */
@@ -506,7 +508,7 @@ static const char temporal_fragment_source[] =
     "void main(){vec3 current=texture(current_hdr,uv).rgb;"
     "vec4 motion=texture(motion_map,uv);"
     "vec2 old_uv=motion.xy;"
-    "bool valid=history_weight>0.0&&motion.w>0.5&&"
+    "bool valid=history_weight>0.0&&motion.w>0.999&&"
     "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
     "all(lessThanEqual(old_uv,vec2(1.0)));"
     "if(valid){float old_depth=texture(history_depth,old_uv).r;"
@@ -550,7 +552,7 @@ static const char display_fragment_source[] =
     "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
-    "if(motion.w>0.5){"
+    "if(motion.w>0.999){"
     "vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
     "vec2 velocity=clamp((sample_uv-motion.xy-jitter_delta_uv)*"
     "motion_blur_strength,-8.0*px,8.0*px);"
@@ -2208,7 +2210,6 @@ static int draw_internal(
                 (size_t)decals[d].width * decals[d].height * 4u);
         }
         if (fields && fields->count) {
-            signature = hash_bytes(signature, &field_tick, sizeof(field_tick));
             signature = hash_bytes(signature, &fields->count, sizeof(fields->count));
             signature = hash_bytes(signature, fields->fields,
                 (size_t)fields->count * sizeof(fields->fields[0]));
@@ -2733,8 +2734,11 @@ static int draw_internal(
             glGetIntegerv(GL_BLEND_SRC_ALPHA,&src_a);
             glGetIntegerv(GL_BLEND_DST_ALPHA,&dst_a);
             glEnable(GL_BLEND);
+            /* Reduce motion validity under the transparent layer. HDR alpha
+             * is unused by the display pass. Reject temporal history and
+             * velocity blur for independently animated field pixels. */
             glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,
-                                GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+                                GL_ZERO,GL_ONE_MINUS_SRC_ALPHA);
             glDepthMask(GL_FALSE);
             glDisable(GL_CULL_FACE);
             glUniform1i(glGetUniformLocation(state->scene_program,"field_mode"),1);

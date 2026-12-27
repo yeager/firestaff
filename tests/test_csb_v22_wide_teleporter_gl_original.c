@@ -153,6 +153,39 @@ int main(int argc, char **argv)
     for (size_t i=0;i<sizeof(shared);i+=4)
         animated+=memcmp(shared+i,decorated+i,3)!=0;
     if (animated<20) FAIL();
+    /* The current field frame must be independent of the previous field
+     * texture, even in texels that became transparent. Keep the same
+     * jitter sequence and compare two histories with different ticks. */
+    if (!csb_v22_gl_viewport_set_temporal_aa(&viewport,1) ||
+        !csb_v22_gl_viewport_reset_temporal_aa(&viewport)) FAIL();
+    runtime->tick_count=0;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    runtime->tick_count=7;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads) ||
+        !csb_v22_gl_viewport_reset_temporal_aa(&viewport) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,shared,sizeof(shared),W*4,&quads) ||
+        !csb_v22_gl_viewport_set_temporal_aa(&viewport,0)) FAIL();
+    /* Small differences at jittered geometry edges are expected.
+     * Strong differences indicate that old field color entered history. */
+    {
+        int ghosts=0;
+        for (size_t i=0;i<sizeof(shared);i+=4)
+            for (int c=0;c<3;++c)
+                if (abs((int)decorated[i+c]-(int)shared[i+c])>48) {
+                    ++ghosts;break;
+                }
+        if (ghosts>8) {
+            fprintf(stderr,"temporal field ghost pixels: %d\n",ghosts);FAIL();
+        }
+    }
+    dungeon.raw_data[target]=0xa4u;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
     dungeon.raw_data[target]=0xa8u; /* closed, visible bit set */
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,shared,sizeof(shared),W*4,&quads) ||
