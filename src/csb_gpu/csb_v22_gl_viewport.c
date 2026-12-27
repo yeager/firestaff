@@ -2,6 +2,7 @@
 #include "csb_v22_gl_viewport.h"
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_source_horizontal.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_creature.h"
 #include "csb_v22_wide_floor_object.h"
@@ -4243,6 +4244,9 @@ int csb_v22_gl_viewport_draw_wide_contents(
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
                 light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
+            !csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
+                csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
+                                               runtime->party_dir)) ||
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
         if (!csb_v22_gl_renderer_draw_wide_with_actors(&state->renderer,
@@ -5107,7 +5111,10 @@ int csb_v22_gl_viewport_draw(
     /* ReDMCSB DUNGEON.C F0150 defines north/east/south/west as the
      * cardinal directions. The HDR panorama is north-facing at turn zero.
      * Source-derived lighting remains in its original view-relative frame. */
-    if (!csb_v22_gl_renderer_set_environment_quarter_turn(
+    if (!csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
+            csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
+                                           runtime->party_dir)) ||
+        !csb_v22_gl_renderer_set_environment_quarter_turn(
             &state->renderer, state->hdr_active ? runtime->party_dir : 0))
         return reject_frame(state);
     /* Source post overlays are composited on the CPU below. Until they have

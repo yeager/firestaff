@@ -128,6 +128,11 @@ int csb_v22_gl_renderer_set_volumetric_scattering(
 
 /* Rotate the equirectangular lighting around the vertical axis. The CSB
  * viewport uses the party's cardinal direction for world-locked HDR light. */
+/* Select the F31 floor/ceiling raster orientation. A change resets
+ * temporal history. The caller derives this from the source party pose. */
+int csb_v22_gl_renderer_set_horizontal_source_flip(
+    CSB_V22_GLRenderer *renderer, int flipped);
+
 int csb_v22_gl_renderer_set_environment_quarter_turn(
     CSB_V22_GLRenderer *renderer, int direction);
 

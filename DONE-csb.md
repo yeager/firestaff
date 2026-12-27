@@ -13188,3 +13188,15 @@ source-backed object models. F31E/J GPU tests placed an original object record
 in an extra lateral corridor and compared against the same empty scene.
 The E test changed 56 pixels. This is a controlled placement, not a natural
 encounter. Potions, other effects and ornament composition remain excluded.
+
+## CSB floor and ceiling source orientation
+
+Modern now follows the F0128 pose parity that selects the flipped M650/M651
+floor and ceiling images. Both source tints flip together while the
+world-space PBR coordinates remain stable. A change resets temporal history.
+
+Original F31E/J GPU sampling tests passed both orientations at three
+resolutions, with 64 source parity poses. A private Tsugaru F31E new-game
+capture also favored the flipped source images at pose (9,0,2). Walls
+occlude parts of the raster, so this comparison does not establish full-frame
+parity.

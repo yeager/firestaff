@@ -92,6 +92,7 @@ typedef struct CSB_V22_GLState {
     float atmosphere_density;
     float volumetric_scattering;
     int environment_quarter_turn;
+    int horizontal_source_flip;
     int hdr_lighting;
     float exposure;
     float source_specular_light;
@@ -177,6 +178,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
+    "uniform int horizontal_source_flip;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
@@ -293,7 +295,7 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,r.xy-0.000001))&&"
     "all(lessThanEqual(uv,r.zw+0.000001)))"
     "source=texture(albedo_atlas,horizontal_tint_uv(gl_FragCoord.xy,"
-    "scene_extent,r,world_normal.y>0.0?0:1));}\n"
+    "scene_extent,r,world_normal.y>0.0?0:1,horizontal_source_flip));}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
     "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
@@ -1347,6 +1349,19 @@ int csb_v22_gl_renderer_update_materials(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_horizontal_source_flip(
+    CSB_V22_GLRenderer *renderer, int flipped)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || (flipped != 0 && flipped != 1)) return 0;
+    if (state->horizontal_source_flip != flipped) {
+        state->horizontal_source_flip = flipped;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_environment_quarter_turn(
     CSB_V22_GLRenderer *renderer, int direction)
 {
@@ -2222,6 +2237,8 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program, "planar_ripple_phase"),
                 state->planar_ripple_phase);
     glUniform3fv(glGetUniformLocation(state->scene_program, "scene_eye"), 1, scene_eye);
+    glUniform1i(glGetUniformLocation(state->scene_program, "horizontal_source_flip"),
+                state->horizontal_source_flip);
     glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds

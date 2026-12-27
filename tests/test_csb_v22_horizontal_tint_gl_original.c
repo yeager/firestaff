@@ -1,6 +1,7 @@
 /* Exercise the production horizontal tint projection on decoded F31 media.
  * This verifies source sampling, not final lit scene or emulator parity. */
 #include "csb_v22_fmtowns_atlas.h"
+#include "csb_v22_source_horizontal.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES
@@ -14,10 +15,10 @@
 static const char fragment[] =
     "#version 330 core\n"
     "uniform sampler2D atlas;uniform vec2 extent;"
-    "uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
+    "uniform int flipped;uniform vec4 floor_rect,ceiling_rect;out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
     "void main(){int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
-    "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c);"
+    "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
     "color=vec4(texture(atlas,p).rrr,1);}";
 static const char vertex[] =
     "#version 330 core\n"
@@ -96,7 +97,13 @@ int main(int argc,char **argv)
     glUniform4f(glGetUniformLocation(program,"ceiling_rect"),
         (CSB_V22_F31_CEILING_X+.5f)/aw,(CSB_V22_F31_HORIZONTAL_Y+.5f)/ah,
         (CSB_V22_F31_CEILING_X+223.5f)/aw,(CSB_V22_F31_HORIZONTAL_Y+38.5f)/ah);
+    for (int x=0;x<4;++x) for (int y=0;y<4;++y)
+        for (int dir=0;dir<4;++dir)
+            if (csb_v22_source_horizontal_flip(x,y,dir) != ((x+y+dir)&1))
+                goto done;
+    for (int flipped=0;flipped<2;++flipped)
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i) {
+        glUniform1i(glGetUniformLocation(program,"flipped"),flipped);
         int w=sizes[i][0],h=sizes[i][1];
         glBindTexture(GL_TEXTURE_2D,target);
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
@@ -112,6 +119,7 @@ int main(int argc,char **argv)
             int c=(y+.5f)*136.0f>=h*97.0f;
             float v=c?(((y+.5f)/h*136.0f-97.0f)/39.0f):((y+.5f)/h*136.0f/97.0f);
             v=fminf(1.0f,fmaxf(0.0f,v));
+            if (flipped) u=1.0f-u;
             int sx=(int)floorf(u*223.0f+.5f);
             int sy=(int)floorf(v*(c?38:96)+.5f);
             int ax=c?CSB_V22_F31_CEILING_X:CSB_V22_F31_FLOOR_X;
@@ -123,7 +131,7 @@ int main(int argc,char **argv)
             }
         }
     }
-    puts("F31 horizontal tint: original raster sampling and wide reflection passed");
+    puts("F31 horizontal tint: original raster sampling, both source orientations and wide reflection passed");
     result=0;
 done:
     if (context) {

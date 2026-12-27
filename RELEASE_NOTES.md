@@ -10658,3 +10658,6 @@ through $D1F6. Interactive native movement remains under verification.
 
 - CSB has an experimental panoramic GPU path for resolved creature groups
   in plain corridors. The gameplay presenter remains unchanged.
+
+- CSB Modern now mirrors floor and ceiling source tint together when
+  the original dungeon pose selects the flipped horizontal images.
