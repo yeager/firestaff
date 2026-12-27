@@ -30,5 +30,19 @@ int main(void)
     face.words.control=0x1002;
     assert(nexus_v1_scene_vdp1_packet(&face,&state,output,32));
     assert(!memcmp(output,expected,sizeof(output)));
+    {
+        Nexus_V1_SceneTextureFace decoded;
+        Nexus_V1_SceneVdp1PacketState fields;
+        assert(nexus_v1_scene_vdp1_packet_decode(output, sizeof(output), 42, &decoded, &fields));
+        assert(decoded.descriptor_index == 42 && !memcmp(decoded.corners, face.corners, sizeof(face.corners)));
+        assert(nexus_v1_scene_vdp1_packet(&decoded, &fields, saved, sizeof(saved)));
+        assert(!memcmp(saved, expected, sizeof(saved)));
+        assert(!nexus_v1_scene_vdp1_packet_decode(output, sizeof(output), 0x800, &decoded, &fields));
+        assert(!nexus_v1_scene_vdp1_packet_decode(output, 31, 42, &decoded, &fields));
+        output[0] |= 0x80;
+        assert(!nexus_v1_scene_vdp1_packet_decode(output, sizeof(output), 42, &decoded, &fields));
+        assert(nexus_v1_scene_vdp1_packet(&decoded, &fields, output, sizeof(output)));
+        assert(!memcmp(output, expected, sizeof(output)));
+    }
     return 0;
 }

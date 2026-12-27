@@ -6189,3 +6189,18 @@ misaligned face addresses and checks that an incorrect material base fails
 for relocated faces. This establishes source-face identity for accepted rows.
 Texture bank ownership, remapped faces and final raster admission still need
 separate checks.
+
+### Rasterizing source-bound packet bytes
+
+The VDP1 packet decoder preserves the bus-order command words, corners, link,
+Gouraud address and reserved word. Its descriptor index is supplied separately
+because the packet does not contain that index. The bank-packet raster entry
+point derives the index from the authenticated static face and bank base, then
+checks the descriptor, texture bytes and active palette through the existing
+source-bound raster path. It rejects unsupported packet types and mismatched
+bank data.
+
+The retail projection test compares the packet entry point with the typed
+command path and checks rejection after a source-word mutation. This provides
+a checked route for individual recorded packets. A complete live frame still
+requires source ownership for every admitted command and ordered composition.

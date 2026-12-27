@@ -1654,6 +1654,19 @@ int main(int argc, char **argv)
                                 &ba.faces[j], &x->texture, &bank, &ps, &rs, &ws, &rr) ||
                             memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 20;
                         {
+                            uint8_t packet[32];
+                            if (!nexus_v1_scene_vdp1_packet(&x->texture, &ps, packet, sizeof(packet)) ||
+                                !nexus_v1_scene_vdp1_rasterize_bank_packet_words(&raster_b, dgn,
+                                    dgn_size, 1, &ba.faces[j], packet, sizeof(packet), &bank,
+                                    &rs, &ws, &rr) || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
+                                return 226;
+                            packet[8] ^= 1u;
+                            if (nexus_v1_scene_vdp1_rasterize_bank_packet_words(&raster_b, dgn,
+                                    dgn_size, 1, &ba.faces[j], packet, sizeof(packet), &bank,
+                                    &rs, &ws, &rr) || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
+                                return 227;
+                        }
+                        {
                             size_t image = (size_t)x->texture.words.source * 8u;
                             vram[image] ^= 1u;
                             if (nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,

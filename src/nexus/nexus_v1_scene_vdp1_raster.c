@@ -231,6 +231,24 @@ int nexus_v1_scene_vdp1_rasterize_bank_words(Nexus_V1_SceneVdp1WordSurface *surf
                      packet, state, workspace, receipt, 0);
 }
 
+int nexus_v1_scene_vdp1_rasterize_bank_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int verified, const Nexus_V1_DgnStructure3Face *source_face,
+    const uint8_t *packet, size_t packet_size, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    Nexus_V1_SceneTextureFace command;
+    Nexus_V1_SceneVdp1PacketState fields;
+    uint32_t index;
+    if (!source_face || !bank || (source_face->fill_selector & 0xff00u)) return 0;
+    index = (uint32_t)bank->first + source_face->fill_selector;
+    if (index >= 0x800u || !nexus_v1_scene_vdp1_packet_decode(packet, packet_size,
+            (uint16_t)index, &command, &fields)) return 0;
+    return nexus_v1_scene_vdp1_rasterize_bank_words(surface, dgn, dgn_size, verified,
+        source_face, &command, bank, &fields, state, workspace, receipt);
+}
+
 int nexus_v1_scene_vdp1_rasterize_bank_batch(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *dgn, int dgn_size, int verified,
