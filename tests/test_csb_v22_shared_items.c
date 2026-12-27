@@ -355,17 +355,26 @@ int main(void)
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
     }
-    assert(!csb_v22_sling_build(front, 1, &n));
-    assert(csb_v22_sling_build(front, capacity, &n) && n == 456);
+    assert(!csb_v22_rock_build(front, 1, &n));
+    assert(csb_v22_rock_build(front, capacity, &n) && n == 4620);
+    assert(!csb_v22_rock_build(front, (size_t)n*8u-1, &n));
+    unsigned rock_bands = 0;
+    float rock_left = 0, rock_right = 0, crown = 0, tip = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[0] >= -6.31f*0.9f/82 && v[0] <= 6.31f*0.9f/82);
+        assert(v[1] > 0 && fabsf(v[2]) < 3.6f*0.9f/82);
+        assert(v[3] > 0 && v[3] < 1);
+        rock_bands |= 1u << (unsigned)(4*v[3]);
+        rock_left = fminf(rock_left, v[0]);
+        rock_right = fmaxf(rock_right, v[0]);
+        crown = fmaxf(crown, v[1]);
+        if (v[0] > 4.0f*0.9f/82) tip = fmaxf(tip, v[1]);
     }
-    assert(!csb_v22_sling_textures(palette, color, detail, 1));
-    assert(csb_v22_sling_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    assert(detail[3] > 180);
+    assert(rock_bands == 15 && tip > 0 && crown > 2*tip);
+    assert(fabsf(rock_left + 6.3f*0.9f/82) < 0.00001f);
+    assert(fabsf(rock_right - 4.4f*0.9f/82) < 0.00001f);
     assert(!csb_v22_throwing_star_build(front, 1, &n));
     assert(csb_v22_throwing_star_build(front, capacity, &n) && n == 144);
     for (int i = 0; i < n; ++i) {

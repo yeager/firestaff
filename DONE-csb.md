@@ -1,3 +1,11 @@
+## CSB Modern Rock identity
+
+ReDMCSB assigns G546 to weapon subtype 30, the Rock. The sling uses G510.
+Modern now renders G546 with an Astra-authored Bob rock rather than the
+previous sling-shaped mesh. The shared-item geometry test and F31E/J GPU
+tests passed on AMD and software GL. The agent's controlled tests covered
+floor and flight views. Natural encounter comparison remains open.
+
 ## CSB Modern post-processing scale
 
 The motion-blur cap now follows render height above 1080p and clips in

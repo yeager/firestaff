@@ -9109,7 +9109,7 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 30) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 546 || changed < 5u) goto cleanup;
-                    printf("CSB V2.2 F31 sling viewport: changed=%zu\n", changed);
+                    printf("CSB V2.2 F31 Rock viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 32) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(

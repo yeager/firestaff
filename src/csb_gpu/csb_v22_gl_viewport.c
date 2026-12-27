@@ -1672,13 +1672,13 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     static int (*const builds[])(float *, size_t, int *) = {
-        csb_v22_sling_build, csb_v22_stick_build, csb_v22_flamitt_build
+        csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
-        csb_v22_sling_textures, csb_v22_wood_club_textures, csb_v22_flamitt_textures
+        csb_v22_stone_club_textures, csb_v22_wood_club_textures, csb_v22_flamitt_textures
     };
     static const uint32_t shapes[] = {
-        UINT32_C(0x534c494e), UINT32_C(0x5354494b), UINT32_C(0x464c414d)
+        UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d)
     };
     if (kind < 0 || kind > 2) return 0;
     const int model = 10 + kind;
@@ -3109,8 +3109,8 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
-                /* G0238 gives the sling no G0210 projectile aspect.
-                 * F0115 draws such projectiles as their object aspect. */
+                /* ReDMCSB DUNGEON.C G0238:293, F0142:1219-1226 return the Rock
+                 * object aspect for 0x2000. DUNVIEW.C F0115:5896-5900 draws it. */
                 if (object.thing_type == 5 && (object.subtype_index == 3 || object.subtype_index == 30 || object.subtype_index == 33) &&
                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(5, object.subtype_index) ==
                         (object.subtype_index == 3 ? 536 : object.subtype_index == 33 ? 549 : 546) &&

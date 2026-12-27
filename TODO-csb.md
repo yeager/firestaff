@@ -1,3 +1,7 @@
+## CSB Modern Rock review
+
+Compare G546 in natural floor and flight encounters against Tsugaru.
+
 ## CSB Modern post-processing review
 
 Review large-aperture and fast-motion scenes on physical 4K and 32:9

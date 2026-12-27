@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern identifies G546 as the Rock and renders a sculpted stone mesh.
 - CSB Modern scales motion blur and depth-of-field limits with render height.
 - CSB resolves a bounded adjacent kinetic projectile impact during Chaos relocation.
 - CSB Modern uses a sculpted stone head and haft for the Stone Club.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the authored Bob Morningstar or Stone Club as native-pixel triangles for CSB."""
+"""Export authored Bob weapons as native-pixel triangles for CSB."""
 import argparse
 import math
 import pathlib
@@ -10,7 +10,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
-    parser.add_argument("--model", default="morningstar", choices=("morningstar", "stone_club"))
+    parser.add_argument("--model", default="morningstar", choices=("morningstar", "stone_club", "rock"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -22,7 +22,7 @@ def main():
     vertices, triangles = [], []
     material = None
     materials = {"wood": 0, "iron": 1, "head": 2}
-    if model == "stone_club":
+    if model in ("stone_club", "rock"):
         materials = {"stone": 2, "pale": 0}
     for line in obj.read_text().splitlines():
         fields = line.split()
@@ -50,8 +50,8 @@ def main():
                          u[0]*v[1]-u[1]*v[0])
                 if sum(t*t for t in cross) > 1e-12:
                     band = material
-                    if model == "stone_club" and material == 2:
-                        # Darker fractured rock below the shoulders (F31 G543).
+                    if model in ("stone_club", "rock") and material == 2:
+                        # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
                     triangles.append((a, b, c, band))
