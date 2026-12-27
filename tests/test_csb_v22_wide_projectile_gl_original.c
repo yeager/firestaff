@@ -132,9 +132,9 @@ int main(int argc, char **argv)
     /* The startup dungeon has no stored C14. Append a source-format
      * record without changing the original map or graphics files on disk. */
     int record=dungeon.raw_size;
-    uint8_t *extended=realloc(dungeon.raw_data,(size_t)record+8u);
+    uint8_t *extended=realloc(dungeon.raw_data,(size_t)record+12u);
     if (!extended) FAIL();
-    dungeon.raw_data=extended; dungeon.raw_size=record+8;
+    dungeon.raw_data=extended; dungeon.raw_size=record+12;
     dungeon.thing_data_bases[14]=record; dungeon.thing_type_counts[14]=1;
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads) ||
@@ -156,6 +156,41 @@ int main(int argc, char **argv)
         if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
         printf("F31%s C14 slot %04x: %zu changed pixels, CPU/shared equal\n",
             argv[4],slots[t],pixels);
+    }
+    /* F0115 reads a carried weapon from C14's Slot and the direction
+     * from the matching queued C49 event. Supply both in memory. */
+    dungeon.thing_data_bases[5]=record+8;
+    dungeon.thing_type_counts[5]=1;
+    write16(dungeon.raw_data+record+8,0xfffeu);
+    write16(dungeon.raw_data+record+2,5u<<10);
+    write16(dungeon.raw_data+record+6,3u);
+    runtime->timeline_queue.eventCount=1;
+    runtime->timeline_queue.firstUnusedIndex=4;
+    runtime->timeline_queue.timeline[0]=3;
+    struct DM1_Event_V1 *event=&runtime->timeline_queue.events[3];
+    event->map_time=(uint32_t)level<<24;
+    event->type=DM1_EVENT_MOVE_PROJECTILE;
+    event->b_mapX=0; event->b_mapY=(uint8_t)(14u<<2);
+    event->c_cell=(uint8_t)((x&31)|(((y-2)&7)<<5));
+    for (int subtype=18;subtype<=19;++subtype) {
+        write16(dungeon.raw_data+record+10,(unsigned)subtype);
+        for (int dir=0;dir<4;++dir) {
+            event->c_effect=(uint8_t)((((y-2)>>3)&3)|(dir<<2));
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+            size_t pixels=0;
+            for (size_t i=0;i<sizeof(plain);i+=4)
+                pixels+=memcmp(plain+i,decorated+i,3)!=0;
+            if (pixels<5) FAIL();
+            texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+                &viewport,&profile,runtime,palette,projection,&shared_quads);
+            if (!texture || shared_quads!=quads) FAIL();
+            glBindTexture(GL_TEXTURE_2D,texture);
+            glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+            if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+            printf("F31%s axe subtype %d direction %d: %zu pixels, CPU/shared equal\n",
+                argv[4],subtype,dir,pixels);
+        }
     }
     write16(dungeon.raw_data+record+2,0xff82u); /* directional lightning */
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
@@ -206,6 +241,17 @@ int main(int argc, char **argv)
     if (extra<2) FAIL();
     printf("F31%s off-center D3 C14: %zu changed pixels; energy %zu to %zu\n",
         argv[4],extra,small,large);
+    write16(dungeon.raw_data+record+2,5u<<10);
+    write16(dungeon.raw_data+record+6,3u);
+    write16(dungeon.raw_data+record+10,18u);
+    event->c_cell=(uint8_t)((side_x&31)|((side_y&7)<<5));
+    event->c_effect=(uint8_t)(((side_y>>3)&3)|(1u<<2));
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    extra=0;
+    for (size_t i=0;i<sizeof(plain);i+=4) extra+=memcmp(plain+i,decorated+i,3)!=0;
+    if (extra<2) FAIL();
+    printf("F31%s off-center D3 axe: %zu changed pixels\n",argv[4],extra);
     dungeon.raw_data[dungeon.level_offsets[level]+side_x*dungeon.level_heights[level]+side_y]=0x20u;
     int obstruction=dungeon.level_offsets[level]+x*dungeon.level_heights[level]+y-1;
     dungeon.raw_data[obstruction]=0;

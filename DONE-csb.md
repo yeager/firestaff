@@ -14155,3 +14155,11 @@ passed with the scene at native resolution, including full HUD pixel
 checks, world variation and pointer routing. A separate source-pose
 GPU capture succeeded at the same dimensions. These offscreen tests
 do not establish sustained frame rates on physical displays.
+
+## CSB Modern flying axes
+
+The wide admission check now accepts the source-selected axe projectile
+aspects already handled by the blade builder. F31E/J GPU tests checked
+both axe subtypes in four directions and an off-center D3 placement.
+The controlled source-media fixture also compared CPU and shared output.
+A naturally thrown axe in a live encounter remains unverified.

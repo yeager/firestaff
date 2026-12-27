@@ -5007,6 +5007,11 @@ static int draw_wide_contents_internal(
                          * direction and the existing dagger flight model. */
                         carried |= object.subtype_index==8 && floor_graphic==516 &&
                             graphic>=457 && graphic<=459;
+                        /* F0115 selects the shared axe aspect for both axe
+                         * variants. The flight builder below already handles
+                         * its source-selected 460..462 orientation. */
+                        carried |= (object.subtype_index==18 || object.subtype_index==19) &&
+                            floor_graphic==512 && graphic>=460 && graphic<=462;
                         /* F0115 sword variants share the 511 object aspect
                          * and 477–479 projectile images. */
                         carried |= (object.subtype_index==5 || object.subtype_index==6 ||
