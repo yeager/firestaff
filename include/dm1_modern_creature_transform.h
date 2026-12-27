@@ -352,8 +352,26 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] = 0.95f;
             mat.baseColor[2] = 0.86f;
             mat.roughness = 0.23f;
+        } else if (index >= 2057 && index < 2183) {
+            /* The three 42-point mouth parts follow the jaw. Shade
+             * the G626 palate and floor brown (3), keeping the throat
+             * dark between them and the socket material unchanged. */
+            float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+            float rim = index < 2099 ? 0.17f : 1.0f;
+            mat.baseColor[0] += 0.148f*rim*strike;
+            mat.baseColor[1] += 0.010f*rim*strike;
+            mat.roughness += 0.28f*strike;
         } else if (point->material == 1) {
             float underside = fminf(1.0f, fmaxf(0.0f, 0.5f-point->ny));
+            /* G626 shows both wings swept down in cyan, with a
+             * narrow cobalt fringe. Keep the profile and tail fin
+             * colors intact. Each Bob feather ends in an 8-point ring. */
+            enum { VANES=2383, FIN=VANES+2*5*24 };
+            if (index < FIN) {
+                int fringe = index >= VANES && (index-VANES)%24 >= 16;
+                float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+                if (!fringe) underside *= 1.0f-0.90f*strike;
+            }
             mat.baseColor[1] *= 1.0f - 0.95f*underside;
             mat.baseColor[2] += 0.14f*underside;
         }

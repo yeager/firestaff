@@ -50,6 +50,9 @@
   in Modern DM1. Both faces now have natural skin tones, and their
   eyes no longer glow amber.
 
+- Show the Couatl’s cyan wings, blue feather tips and brown palate
+  during its Modern DM1 attack.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

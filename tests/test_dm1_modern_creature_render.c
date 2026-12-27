@@ -588,6 +588,31 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* Both wings sweep down in cyan in G626. The blue edges
+ * remain visible above the tail fin. */
+static int couatl_strike(const float *pixels, const uint16_t *ids)
+{
+    unsigned cyan[2] = {0, 0}, blue[2] = {0, 0}, palate = 0;
+    for (int y=10; y<30; ++y)
+        for (int x=W/2-14; x<W/2+14; ++x) {
+            unsigned i=y*W+x;
+            const float *c=pixels+3*i;
+            if (ids[i]==6 && c[0]>0.012f && c[0]>1.3f*c[1] && c[0]>1.1f*c[2])
+                ++palate;
+        }
+    if (palate<200) return 0;
+    for (int i=0; i<W*160; ++i) {
+        const float *c = pixels+3*i;
+        if (ids[i]!=6 || c[2]<0.02f || c[2]<1.5f*c[0]) continue;
+        int wing = i%W >= W/2;
+        if (c[1]>0.02f && c[1]>1.5f*c[0] && c[1]>0.55f*c[2]) ++cyan[wing];
+        if (c[2]>2.0f*c[1]) ++blue[wing];
+    }
+    for (int k=0; k<2; ++k)
+        if (cyan[k]<400 || blue[k]<15 || cyan[k]<3*blue[k]) return 0;
+    return 1;
+}
+
 /* G669 puts blue at the shoulders. G670 has blue eyes above
  * a gold border on each sleeve and along the hem. */
 static int lord_colors(const float *pixels, const uint16_t *ids, int type)
@@ -789,12 +814,14 @@ int main(void)
         /* G626 opens the jaw and exposes the broad red tongue. */
         if (type == 13 && (view == 0 || view == 3)) {
             unsigned red = red_pixels(hdr, material);
+            if (view == 3 && !couatl_strike(hdr, material)) return 1;
             if (view == 0 ? red > 140 : red < 180) {
                 fprintf(stderr, "Couatl view %u red pixels %u\n", view, red);
                 return 1;
             }
 #ifdef DM1_CREATURE_RENDER_GL
             red = red_pixels(gpuHdr, gpuMaterial);
+            if (view == 3 && !couatl_strike(gpuHdr, gpuMaterial)) return 1;
             if (view == 0 ? red > 140 : red < 180) return 1;
 #endif
         }

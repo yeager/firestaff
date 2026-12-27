@@ -139,6 +139,15 @@ fixtures check both faces, Lord Order's blue shoulders and the Grey
 Lord's blue eyes, gold cuffs and gold hem. These are isolated front
 views. The fusion sequence was not exercised.
 
+## Modern Couatl attack colors
+
+In a controlled original-media probe on map 4 at (28,15) south,
+setting the attack cue and active aspect for group `0x102d` produced
+G626 with 2,557 source pixels. CPU and OpenGL showed cyan wings with
+blue tips and a brown palate in front of the darker throat. Seven
+non-attacking views of groups `0x102a` and `0x102d` retained identical
+frame bytes on each backend. The probe did not wait for an AI attack.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two

@@ -91,6 +91,13 @@ Five flight feathers follow each leading spar into the downward
 stroke as the jaws separate. The fin on the returning tail stays
 below the neck. The wing motion and reach are inferred.
 
+G626 uses 343 cyan pixels and 47 blue pixels in its original bitmap.
+When the wings sweep down, the last ring of each 24-point feather
+retains its cobalt shade. The fin starts at vertex 2,623 and keeps the
+resting material. Three 42-point parts beginning at vertex 2,057 form
+the throat, palate and mouth floor. Index 3 guides the brown interior.
+The exact color transition and surface roughness are inferred.
+
 G623 has nine rows of shadow below the green scales. The progressive
 renderer fits the floating coil above those rows. The unmirrored G624
 profile looks right. Its two derived images are G841 and G840.
