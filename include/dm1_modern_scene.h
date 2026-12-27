@@ -379,6 +379,15 @@ typedef struct Dm1ModernFrame {
     uint16_t *materialId; /* width * height */
 } Dm1ModernFrame;
 
+/* Optional small, top-down material ID readback for overlays that lie
+ * behind projected geometry. Coordinates are in scene pixels. */
+typedef struct Dm1ModernMaterialRegion {
+    int x,y,width,height;
+    uint16_t *ids;
+    size_t capacity; /* Number of uint16_t samples. */
+    int valid;
+} Dm1ModernMaterialRegion;
+
 typedef struct Dm1ModernPostFx {
     float bloomStrength;      /* 0..1, local bright-pass diffusion */
     float bloomThreshold;     /* linear HDR threshold */
@@ -387,6 +396,7 @@ typedef struct Dm1ModernPostFx {
     int gaussianBloom;        /* Optional 3x3 bright-pass kernel. */
     float motionJitterX, motionJitterY; /* Current minus previous camera jitter. */
     int motionBlurQuality; /* 1 enables depth-aware subpixel five-tap blur. */
+    Dm1ModernMaterialRegion *materialRegion; /* Optional caller-owned output. */
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

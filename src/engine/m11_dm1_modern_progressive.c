@@ -299,9 +299,12 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
     }
 }
 
+enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
     int fieldPlate,splitField,mummyWall;
+    int wallX,wallY;
+    uint8_t wallPixels[G358_WIDTH*G358_HEIGHT];
     unsigned short screamerGroup;
     M11_Dm1ModernMummyTrio trio;
     const uint8_t *plateWriters,*wallOrder;
@@ -765,6 +768,9 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
                 if(!wall.valid || wall.viewWallIndex!=3 || wall.graphicIndex!=358 ||
                    wall.globalOrnamentIndex!=frontOrnament ||
+                   wall.width!=G358_WIDTH || wall.height!=G358_HEIGHT ||
+                   wall.destinationX<0 || wall.destinationX>SOURCE_W-G358_WIDTH ||
+                   wall.destinationY<VIEW_Y || wall.destinationY>VIEW_Y+SOURCE_H-G358_HEIGHT ||
                    dm1_v1_wall_ornament_is_alcove_global_pc34(frontOrnament) ||
                    THING_GET_CELL(thing)!=((direction+2)&3) ||
                    !things->weapons || things->weaponCount<=0 || things->thingCounts[type]<=0 ||
@@ -772,6 +778,8 @@ static int progressive_source_scope(const M11_GameViewState *view,
                    index>=(unsigned)things->weaponCount || things->weapons[index].type!=9 ||
                    things->weapons[index].next!=THING_ENDOFLIST)return 0;
                 floorSensor->mummyWall=1;
+                floorSensor->wallX=wall.destinationX;
+                floorSensor->wallY=wall.destinationY-VIEW_Y;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
                   type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK) &&
@@ -1014,6 +1022,12 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                (writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)+(wall[3]!=0)+(item!=0)!=1 ||
                (wall[3] && memcmp(wall,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3)))
                 return 0;
+            if(floorSensor->mummyWall && wall[3]){
+                int x=(int)(i%SOURCE_W)-floorSensor->wallX;
+                int y=(int)(i/SOURCE_W)-floorSensor->wallY;
+                if((unsigned)x>=G358_WIDTH || (unsigned)y>=G358_HEIGHT)return 0;
+                floorSensor->wallPixels[y*G358_WIDTH+x]=1;
+            }
         }
     }
     if(trio->floorMarks)floorSensor->plateWriters=trio->floorMarks;
@@ -2031,7 +2045,7 @@ static int progressive_compose(const M11_GameViewState *view,
             cursorLeft,cursorTop,cursorWidth,cursorHeight);
         return ok;
     }
-    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
+    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL};
     if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
         getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
@@ -2235,6 +2249,20 @@ static int progressive_compose(const M11_GameViewState *view,
             mask[i*4u+3u]=admitted?255u:0u;
         }
     }
+    /* F0128 draws the D3C wall before the D2C and D1C occupants.
+     * Let the mesh pass through the surviving G358 holes in the old
+     * silhouette. The final depth test below preserves all visible EPX. */
+    Dm1ModernMaterialRegion patch={0};
+    if(floorSensor.mummyWall && creatures==1 && scene.primitiveCount==1 &&
+       scene.primitives[0].sourceCreatureMesh && scene.primitives[0].sourceVisibility.rgba8){
+        uint8_t *mask=(uint8_t *)scene.primitives[0].sourceVisibility.rgba8;
+        static uint16_t samples[G358_WIDTH*G358_HEIGHT*12*12];
+        patch=(Dm1ModernMaterialRegion){floorSensor.wallX*sceneScale,floorSensor.wallY*sceneScale,
+            G358_WIDTH*sceneScale,G358_HEIGHT*sceneScale,samples,sizeof(samples)/sizeof(*samples),0};
+        for(int y=0;y<G358_HEIGHT;y++)for(int x=0;x<G358_WIDTH;x++)
+            if(floorSensor.wallPixels[y*G358_WIDTH+x])
+                mask[((floorSensor.wallY+y)*SOURCE_W+floorSensor.wallX+x)*4+3]=255;
+    }
     /* F0124:7887-7892 draws G091 across the lintel and G087 twice,
      * mirrored on the right. Use the undimmed source palette as pigment
      * for the existing wall material. Lighting is applied by the scene.
@@ -2329,10 +2357,11 @@ static int progressive_compose(const M11_GameViewState *view,
             getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
        dm1_modern_backend_can_present()){
         int rendered=0;
-        if(dm1_modern_backend_can_render_present_only())
+        if(dm1_modern_backend_can_render_present_only()){
+            if(patch.ids)fx.materialRegion=&patch;
             rendered=dm1_modern_backend_render_present_only(&scene,&camera,1u,
                 SOURCE_W*sceneScale,SOURCE_H*sceneScale);
-        else if(dm1_modern_backend_can_render_materials()){
+        }else if(dm1_modern_backend_can_render_materials()){
             uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
             if(!nextIds)return 0;
             ids=nextIds;frame.materialId=ids;
@@ -2523,6 +2552,23 @@ static int progressive_compose(const M11_GameViewState *view,
                 }
             }
             sx=end;
+        }
+    }
+    /* Preserve native ornament samples unless the authenticated mesh
+     * actually won at the same scene sample used for canvas scaling. */
+    if(patch.ids && !doorSliceCount && (patch.valid || frame.materialId)){
+        for(int y=0;y<G358_HEIGHT;y++)for(int x=0;x<G358_WIDTH;x++){
+            if(!floorSensor.wallPixels[y*G358_WIDTH+x])continue;
+            for(int j=0;j<SCALE;j++)for(int k=0;k<SCALE;k++){
+                int sy=y*sceneScale+((2*j+1)*sceneScale)/(2*SCALE);
+                int sx=x*sceneScale+((2*k+1)*sceneScale)/(2*SCALE);
+                int src=(sy+patch.y)*SOURCE_W*sceneScale+sx+patch.x;
+                unsigned material=patch.valid?patch.ids[sy*patch.width+sx]:frame.materialId[src];
+                if(material!=scene.primitives[0].materialId)continue;
+                int dst=((floorSensor.wallY+y+VIEW_Y)*SCALE+j)*OUT_W+
+                         (floorSensor.wallX+x)*SCALE+k;
+                memcpy(rgba+dst*4,viewport+src*4,4);
+            }
         }
     }
     if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)

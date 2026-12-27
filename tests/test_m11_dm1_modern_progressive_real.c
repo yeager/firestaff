@@ -102,6 +102,8 @@ static int observedOituMirror;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
 static int observedMummyFacing,observedMummyAttack;
+static uint16_t observedMummyWall[44*48];
+static int observedMummyWallValid;
 static int observedTrioFacing[3],observedTrioGaps;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
@@ -262,6 +264,10 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     if(failPresent)return 0;
     int ok=dm1_modern_gl_adapter_present(user,scene,camera,rgba,stride,
                                           exposure,post,weight,cut);
+    const Dm1ModernMaterialRegion *region=post->materialRegion;
+    observedMummyWallValid=ok && region && region->valid &&
+        region->x==424 && region->y==152 && region->width==44 && region->height==48;
+    if(observedMummyWallValid)memcpy(observedMummyWall,region->ids,sizeof(observedMummyWall));
     presentSuccess+=ok!=0;
     return ok;
 }
@@ -1634,10 +1640,10 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
         if(!canvas || w!=1280 || h!=800)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1 || observedMummyFacing!=(rear?2:0) ||
+           (presentSuccess!=before+1 || !observedMummyWallValid || observedMummyFacing!=(rear?2:0) ||
             observedMummyAttack!=(tick==447)))return 0;
 #endif
-        unsigned visible=0,cloth=0,counts[5]={0};
+        unsigned visible=0,cloth=0,covered=0,counts[5]={0};
         int itemPixel=-1,wallPixel=-1;
         for(int k=0;k<224*136;k++){
             int u=k%224,v=k/224;
@@ -1653,13 +1659,27 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
             else wallPixel=(v+33)*320+u;
             for(int y=0;y<4;y++)for(int x=0;x<4;x++){
                 const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
-                if(memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3))return 0;
+                int changed=memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3)!=0;
+                if(items[k]){
+                    if(changed)return 0;
+                    continue;
+                }
+                if(u<106 || u>=117 || v<38 || v>=50)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+                    unsigned sample=((v-38)*4+y)*44+(u-106)*4+x;
+                    if(changed!=(observedMummyWall[sample]==6))return 0;
+                }
+#endif
+                covered+=changed;
             }
         }
-        printf("PC34 threshold tick=%u G%d cloth=%u ornament=%u floor=%u/%u/%u/%u HP=%d\n",
-               tick,r.graphicsId,cloth,counts[0],counts[1],counts[2],counts[3],counts[4],
+        printf("PC34 threshold tick=%u G%d cloth=%u ornament=%u covered=%u floor=%u/%u/%u/%u HP=%d\n",
+               tick,r.graphicsId,cloth,counts[0],covered,counts[1],counts[2],counts[3],counts[4],
                s->world.party.champions[0].hp.current);
         if(visible!=(rear?747u:1880u) || cloth<(rear?400u:1000u) ||
+           (rear ? (covered<155 || covered>175) : tick==427 ? (covered<7 || covered>17) :
+                                                             (covered<20 || covered>30)) ||
            counts[0]!=ornaments || counts[1]!=10 || counts[2]!=10 || counts[3]!=26 ||
            counts[4]!=(rear?42u:38u))return 0;
         if(!rear)continue;
@@ -4736,7 +4756,13 @@ int main(void)
     }
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(gpuTest)dm1_modern_backend_register_present_only(render_present_only,&adapter);
+#endif
     if(!M11_GameView_StartDm1(&view,archive)||!torch_threshold_check(&view,indexed,rgba))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(gpuTest)dm1_modern_backend_register_present_only(NULL,NULL);
+#endif
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!torch_grate_hit_check(&view,indexed,archive))goto done;

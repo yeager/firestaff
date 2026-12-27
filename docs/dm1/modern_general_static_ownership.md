@@ -911,10 +911,9 @@ F0115 line 4929 selects C2500 for the four floor objects at (6,3).
 The presenter verifies each surviving item writer against its own
 projected opacity and colour. Every source pixel must belong to
 exactly one room surface, creature, item or wall ornament. The test
-checks all 16 output samples for each surviving item and ornament
-pixel. Changing one visible item or ornament pixel in the test buffer
-prevents mesh admission. The retained G358 fragments can still show
-near the shoulders where the 3D silhouette extends past the original.
+checks all 16 output samples for each surviving item and wall pixel.
+Changing one visible item or ornament pixel in the test buffer prevents
+mesh admission.
 
 At tick 417 the active AI direction is west but the stored GROUP
 direction is south. F0115 and F0460 select G823. The mesh checks the
@@ -927,3 +926,34 @@ palettes at all three checkpoints. The largest mean absolute CPU
 versus OpenGL RGB difference across the three dungeon views was 0.88
 levels. This route covers the original four items and one centred
 Mummy. Other item counts and other wall fixtures remain unverified.
+
+#### The wall behind the Mummy
+
+F0128 in DUNVIEW.C draws D3C before D2C and D1C. At tick 417 the
+original G823 leaves 13 G358 pixels around the shoulders. Applying
+all of these after drawing the broader 3D shoulders cut holes through
+the wraps. The presenter now checks the actual material ID of each
+sample within those surviving G358 pixels. A sample with creature
+material 6 uses the rendered mesh. Every other sample keeps its
+original EPX colour, as do all four floor items.
+
+| Tick | G358 samples at 4× | Covered by CPU mesh | Covered by OpenGL mesh |
+| --- | ---: | ---: | ---: |
+| 417 | 208 | 164 | 165 |
+| 427 | 80 | 12 | 12 |
+| 447 | 80 | 25 | 25 |
+
+CPU and full material captures already have the depth result.
+For presentation without a full material capture, OpenGL reads the
+11 × 12 source rectangle at (106,38) after presentation, scaled to
+the scene resolution. At 4× this transfers 44 × 48 material IDs.
+An unavailable or invalid region leaves the original EPX output.
+The reference and small-region OpenGL captures matched byte for byte
+at all three ticks. The native indexed screens, ownership and palettes
+matched the earlier build as well. Up to two room samples per frame
+changed by one RGB level outside the ornament.
+
+An additional OpenGL check at tick 417 used 6× scene resolution.
+At 6×, 8× and 12× output the mesh covered 372, 661 and 1488 samples.
+The remaining 96, 171 and 384 retained exact EPX colours. The region
+uses the same pixel-centre conversion as the rest of the viewport.

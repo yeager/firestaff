@@ -2,7 +2,8 @@
 
 - In Modern DM1, the first Mummy stays in 3D when you step into the
   open doorway. It faces away before turning to attack, and the light
-  now casts small shadows beneath its feet in the rear view.
+  now casts small shadows beneath its feet in the rear view. The
+  Mummy’s shoulders also hide the wall decoration behind them.
 
 - The first Mummy remains visible when you close the grate on it in
   PC 3.4 DM1. Modern keeps the floor visible beneath the moving grate

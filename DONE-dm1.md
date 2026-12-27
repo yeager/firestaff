@@ -2,8 +2,9 @@
 
 [PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)
 verified the rear G823 pose, both sole contacts, the G613 turn and
-the first hit. Four overlapping floor items and the surviving G358
-wall ornament kept their original indexed colours.
+the first hit. Four overlapping floor items and the visible parts of
+G358 kept their original indexed colours. The Mummy covers the wall
+decoration wherever the mesh wins the depth test.
 
 ## Closing the first grate
 

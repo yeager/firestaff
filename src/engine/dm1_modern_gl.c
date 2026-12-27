@@ -29,6 +29,7 @@ typedef void (APIENTRY GlGetFloatvProc)(GLenum,GLfloat *);
 typedef void (APIENTRY GlDeleteTexturesProc)(GLsizei,const GLuint *);
 typedef void (APIENTRY GlReadPixelsProc)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void *);
 typedef void (APIENTRY GlReadBufferProc)(GLenum);
+typedef GLenum (APIENTRY GlGetErrorProc)(void);
 typedef void (APIENTRY GlPixelStoreiProc)(GLenum,GLint);
 typedef void (APIENTRY GlViewportProc)(GLint,GLint,GLsizei,GLsizei);
 typedef void (APIENTRY GlEnableProc)(GLenum);
@@ -83,6 +84,7 @@ typedef struct GlApi {
  PFNGLTEXSUBIMAGE3DPROC TexSubImage3D;
  PFNGLGENERATEMIPMAPPROC GenerateMipmap;
  GlReadBufferProc *ReadBuffer;
+ GlGetErrorProc *GetError;
  PFNGLCLEARBUFFERFVPROC ClearBufferfv;
  PFNGLCLEARBUFFERUIVPROC ClearBufferuiv;
  GlReadPixelsProc *ReadPixels;
@@ -176,6 +178,7 @@ static int load_api(GlApi *g){
  LOAD(TexSubImage3D,"glTexSubImage3D");LOAD(GenerateMipmap,"glGenerateMipmap");
  LOAD(ClearBufferfv,"glClearBufferfv");LOAD(ClearBufferuiv,"glClearBufferuiv");
  LOAD(ReadPixels,"glReadPixels");LOAD(Viewport,"glViewport");
+ LOAD(GetError,"glGetError");
  LOAD(PixelStorei,"glPixelStorei");
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
  LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");
@@ -2310,6 +2313,35 @@ static void uniform2(GlApi *g,GLuint program,const char *name,float a,float b){
 static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
  GLint location=g->GetUniformLocation(program,name);
  if(location>=0)g->Uniform3f(location,v[0],v[1],v[2]);
+}
+
+int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialRegion *region){
+ GlState *s=backend?(GlState *)backend->state:NULL;
+ if(!region)return 0;
+ region->valid=0;
+ int w=region->width,h=region->height;
+ if(!s||!s->geometryValid||SDL_GL_GetCurrentContext()!=s->ownerContext||
+    !region->ids||w<=0||h<=0||region->x<0||region->y<0||
+    region->x>s->width-w||region->y>s->height-h||
+    (size_t)h>region->capacity/(size_t)w)return 0;
+ GlApi *g=&s->gl;
+ g->BindFramebuffer(GL_READ_FRAMEBUFFER,s->fbo);
+ g->PixelStorei(GL_PACK_ALIGNMENT,1);
+ g->PixelStorei(GL_PACK_ROW_LENGTH,0);
+ g->PixelStorei(GL_PACK_SKIP_ROWS,0);
+ g->PixelStorei(GL_PACK_SKIP_PIXELS,0);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+ g->ReadPixels(region->x,s->height-region->y-h,w,h,GL_RED_INTEGER,GL_UNSIGNED_SHORT,region->ids);
+ g->BindFramebuffer(GL_READ_FRAMEBUFFER,0);
+ if(g->GetError()!=GL_NO_ERROR)return 0;
+ for(int y=0;y<h/2;y++){
+  uint16_t *a=region->ids+(size_t)y*w,*b=region->ids+(size_t)(h-1-y)*w;
+  for(int x=0;x<w;x++){
+   uint16_t tmp=a[x];a[x]=b[x];b[x]=tmp;
+  }
+ }
+ region->valid=1;
+ return 1;
 }
 
 static int readback_frame(GlState *state,Dm1ModernFrame *frame){

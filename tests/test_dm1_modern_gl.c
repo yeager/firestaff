@@ -163,6 +163,29 @@ int main(void){
                                              0.12f,1.0f,0.0f,0.0f,1));
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&mask));
   assert(memcmp(ids,frame.materialId,sizeof(ids))==0);
+  /* Odd row length, origin at the top, both far edges included. */
+  uint16_t patch[11*13];
+  Dm1ModernMaterialRegion region={0,0,11,13,patch,11*13,0};
+  for(int j=0;j<3;j++){
+   region.x=j==2?W-11:j==1?W/2-5:0;
+   region.y=j==2?H-13:j==1?H/2-3:0;
+   assert(dm1_modern_gl_read_material_region(&backend,&region)&&region.valid);
+   for(int y=0;y<13;y++)
+    assert(!memcmp(patch+y*11,ids+(y+region.y)*W+region.x,11*sizeof(*ids)));
+  }
+  for(int test=0;test<7;test++){
+   Dm1ModernMaterialRegion bad=region;
+   if(test==0)bad.x++;
+   if(test==1)bad.y++;
+   if(test==2)bad.capacity--;
+   if(test==3)bad.x=-1;
+   if(test==4)bad.width=0;
+   if(test==5)bad.height=-1;
+   if(test==6)bad.ids=NULL;
+   assert(!dm1_modern_gl_read_material_region(&backend,&bad)&&!bad.valid);
+  }
+  assert(!dm1_modern_gl_read_material_region(NULL,&region)&&!region.valid);
+  assert(!dm1_modern_gl_read_material_region(&backend,NULL));
   assert(dm1_modern_gl_present_bloom_rgba8(&backend,partial,W*4,1.0f,
                                              0.12f,1.0f,0.0f,0.0f,1));
   assert(memcmp(full,partial,sizeof(full))==0);
