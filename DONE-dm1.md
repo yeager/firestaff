@@ -19,6 +19,14 @@ camera no longer creates false vertical motion over projected floor and
 ceiling pixels. Tests cover jitter, protected marks and a bright G78
 patch beside the Boots of Speed on map 11.
 
+## Shadows across Modern floor joints
+
+The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)
+now shades mortar joints on the built-in floor. The bright map 11
+test found no isolated highlights through the Oitu shadow on CPU or
+OpenGL. Controls covered walls, height, normal direction, custom maps
+and casters without mesh bounds.
+
 ## Modern compass
 
 PC34 G533 reuses the CSB compass case and dial with DM1 source binding.

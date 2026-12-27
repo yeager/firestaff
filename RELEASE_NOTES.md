@@ -34,6 +34,9 @@
 - Smooth the distant floor near the horizon in Modern DM1 and remove
   vertical streaks that appeared on CPU with a stationary camera.
 
+- Keep grounded shadows continuous across stone joints on the
+  Modern DM1 floor.
+
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 

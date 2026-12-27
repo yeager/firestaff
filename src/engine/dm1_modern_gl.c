@@ -137,7 +137,7 @@ typedef struct GlState {
  int width,height;
  SDL_GLContext ownerContext;
  int materialsReady,brdfReady,rendered;
- int contactCount,contactFloorMaterial;
+ int contactCount,contactFloorMaterial,contactStoneFloor;
  float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
  float contactGround[DM1_MODERN_PRIMITIVE_CAPACITY*8];
  float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
@@ -782,7 +782,7 @@ static const char *present_fragment_shader=
  "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
  "uniform vec2 motionJitter;\n"
  "uniform int motionBlurQuality;\n"
- "uniform int contactCount; uniform int contactFloorMaterial;\n"
+ "uniform int contactCount; uniform int contactFloorMaterial; uniform int contactStoneFloor;\n"
  "uniform vec4 contactPrimitives[128]; uniform sampler2D contactGround; uniform vec2 contactCameraXZ,contactForward;\n"
  "uniform float contactTanHalf,contactJitterX,contactJitterY; uniform int linearOnly;\n"
  "out vec4 outColor;\n"
@@ -811,8 +811,8 @@ static const char *present_fragment_shader=
  "  }\n"
  " }\n"
  " if(contactCount>0&&p.y<size.y/2&&\n"
- "    texelFetch(materialMap,p,0).r==uint(contactFloorMaterial)&&\n"
- "    texelFetch(normalMap,p,0).g>=0.9){\n"
+ "    texelFetch(materialMap,p,0).r==uint(contactFloorMaterial)){\n"
+ "  float ny=texelFetch(normalMap,p,0).g;\n"
  "  float d=texelFetch(depthMap,p,0).r;d=3.2/(64.0-d*63.95);\n"
  "  if(d<=20.0){\n"
  "   float sx=(2.0*(float(p.x)+0.5-contactJitterX)/float(size.x)-1.0)*contactTanHalf;\n"
@@ -825,6 +825,7 @@ static const char *present_fragment_shader=
  "    vec4 ground=texelFetch(contactGround,ivec2(2*i,0),0);\n"
  "    float floorY=(float(p.y)+0.5-float(size.y)*0.5+contactJitterY)*\n"
  "                 (2.0*contactTanHalf/float(size.x))*d;\n"
+ "    if(!(ny>=0.9||(ground.z>0.0&&contactStoneFloor!=0&&ny>0.0)))continue;\n"
  "    if(ground.z>0.0&&abs(floorY+0.5)>=0.05)continue;\n"
  "    vec2 delta=(world-object.xy)/object.z;float dist2=dot(delta,delta);\n"
  "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
@@ -2772,6 +2773,7 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
  uniform_integer(g,s->presentProgram,"linearOnly",0);
  uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
+ uniform_integer(g,s->presentProgram,"contactStoneFloor",s->contactStoneFloor);
  uniform2(g,s->presentProgram,"contactCameraXZ",s->contactCameraX,s->contactCameraZ);
  uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);
  uniform1(g,s->presentProgram,"contactTanHalf",s->contactTanHalf);
@@ -2951,6 +2953,7 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
  int i;
  s->contactCount=strength>0.0f?scene->primitiveCount:0;
  s->contactFloorMaterial=scene->floorMaterialId;
+ s->contactStoneFloor=dm1_contact_stone_floor(scene);
  s->contactCameraX=camera->x;s->contactCameraZ=camera->z;
  s->contactForwardX=cosf(camera->yawRadians);
  s->contactForwardZ=sinf(camera->yawRadians);
@@ -3133,6 +3136,7 @@ int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
  uniform_integer(g,s->presentProgram,"contactGround",5);
  uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
  uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
+ uniform_integer(g,s->presentProgram,"contactStoneFloor",s->contactStoneFloor);
  uniform_integer(g,s->presentProgram,"linearOnly",1);
  uniform2(g,s->presentProgram,"contactCameraXZ",s->contactCameraX,s->contactCameraZ);
  uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);

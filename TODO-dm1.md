@@ -42,6 +42,10 @@ Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover
 the original G78 pattern beside the Boots of Speed.
 
+Compare the foreground G78 cracks with the procedural stone joints
+at high light levels. Both patterns remain visible on map 11.
+Keep the existing F0108 and item masks when reviewing the overlap.
+
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and
 the blue and violet skin pattern are artistic interpretations.

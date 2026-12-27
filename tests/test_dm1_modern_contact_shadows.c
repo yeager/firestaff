@@ -442,6 +442,47 @@ int main(void){
    p->sourceOituProfileMirror=0;p->x+=shift;
    if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,plain,W*4,1.0f,0.0f))return 80;
    for(int i=0;i<N*4;i++)if(abs((int)plain[i]-actual[i])>1)return 81;
+   /* The same G654 stance over a procedural mortar joint. Compare
+    * CPU contact shading against both GL paths using the same depth
+    * and normals. Unsupported normal maps keep the 0.9 guard. */
+   p->sourceOituProfileMirror=1;p->x=saved.x;
+   scene.sourceSmoothSurfaces=1;
+   Dm1ModernTexture normal=scene.materials[1].normal;
+   scene.materials[1].normal=(Dm1ModernTexture){0};
+   if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,plain,W*4,1.0f,0.0f) ||
+      memcmp(plain,actual,N*4u))return 84;
+   scene.materials[1].normal=normal;
+   memcpy(gpu.hdrRgb,gpuBase,N*3*sizeof(float));
+   if(!dm1_modern_contact_shadows(&scene,&camera,&gpu) ||
+      !dm1_modern_tonemap_rgba8(&gpu,expected,W*4,1.0f) ||
+      !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,actual,W*4,1.0f,0.0f))return 85;
+   int joint=-1,filled=0;
+   for(int at=0;at<N;at++){
+    if(plain[at*4]<=actual[at*4]+2)continue;
+    if(gpu.materialId[at]!=1 || gpu.normalXyz[at*3+1]>=0.9f ||
+       gpu.normalXyz[at*3+1]<=0.0f)return 86;
+    for(int c=0;c<3;c++)
+     if(abs((int)expected[at*4+c]-actual[at*4+c])>2)return 87;
+    joint=at;filled++;
+   }
+   printf("G654 procedural joint receivers=%d\n",filled);
+   if(filled<5 || !dm1_modern_gl_apply_contacts_hdr(&gl,&scene,&camera) ||
+      !dm1_modern_gl_present_rgba8(&gl,plain,W*4,1.0f,0.0f,1.0f))return 88;
+   for(int i=0;i<N*4;i++)if(abs((int)plain[i]-actual[i])>1)return 89;
+   /* The joint still cannot receive through a wall, above the floor,
+    * or on a downward-facing surface. */
+   float depth=gpu.depth[joint],ny=gpu.normalXyz[3*joint+1];
+   for(int reject=0;reject<5;reject++){
+    gpu.depth[joint]=reject==0?0.7f*depth:depth;
+    gpu.materialId[joint]=reject==1?0:1;
+    gpu.normalXyz[3*joint+1]=reject==2?-ny:ny;
+    scene.materials[1].normal=reject==3?(Dm1ModernTexture){0}:normal;
+    if(reject==4)p->sourceCreatureMesh=0;
+    gpu.hdrRgb[3*joint]=1.0f;
+    if(!dm1_modern_contact_shadows(&scene,&camera,&gpu) ||
+       gpu.hdrRgb[3*joint]!=1.0f)return 90;
+   }
+   scene.materials[1].normal=normal;scene.sourceSmoothSurfaces=0;
    *p=saved;
    free(plain);
    free(actual);free(expected);

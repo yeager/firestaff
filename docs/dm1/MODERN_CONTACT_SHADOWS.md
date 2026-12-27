@@ -58,6 +58,30 @@ Both centers land in a solid cell, so that shadow remains suppressed.
 The east-facing control and the front and rear views also stayed
 byte-identical. These checks cover selected poses and floor receivers.
 
+## Shadows across procedural floor joints
+
+The built-in Modern floor normal map tilts the lighting normal along
+each joint. Where the Y component dipped below 0.9, the previous
+receiver test left a bright line across the shadow. For a grounded
+mesh over this stone, the renderer now accepts an upward-facing sample
+only on the floor material and within 0.05 world units of the physical
+floor. The original 0.9 cutoff still applies to custom normal maps and
+casters without a ground footprint. Geometry, normal maps and shadow
+strength are unchanged.
+
+The isolated G654 stance above gained 492 shaded joint samples on the
+local 448×272 run. The test compares CPU shading of GL attachments with
+direct GL presentation and with the separate linear HDR contact pass.
+It also rejects a wall sample, a displaced surface, a downward normal,
+an unsupported normal map and a caster without mesh bounds.
+
+A controlled English PC34 view at map 11 (26,13,W) uses magical light
+99 for LIGHT0. In 7,332 source-owned floor samples through the Oitu
+shadow, the CPU previously showed 26 isolated highlights and OpenGL
+showed 19. Both now show zero. This check counts a red channel more
+than 14 levels above both horizontal neighbours on the 1280×800
+canvas. It measures the observed gaps in this view.
+
 ## Earlier single-item fixture
 
 The 448×272 hidden OpenGL fixture finds 3,554 affected floor pixels in each renderer with complete coverage overlap for one item. It also checks the CPU path for all three primitive kinds. A local software GL run measured the shared overlay itself at about 0.11 ms for one primitive; cost scales with primitive count. Full frame timing varies with driver warmup and readback.

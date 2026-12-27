@@ -2082,6 +2082,17 @@ int main(void)
          * and the old CPU vertical blur on a stationary camera. */
         printf("PC34 LIGHT0 horizon sum=%u dx=%u dy=%u\n",total,dx,dy);
         if(total<100000 || total>120000 || dx>2000 || dy<2500 || dy>5500)goto done;
+        /* A bevel through the center of the Oitu shadow used to leak
+         * a line of fully lit floor between two shaded neighbours. */
+        unsigned leaks=0,receivers=0;
+        for(int y=504;y<610;y++)for(int x=401;x<479;x++){
+            if(owner[(y/4-33)*224+x/4]!=2)continue;
+            const uint8_t *c=rgba+(y*1280+x)*4;
+            if(c[0]>c[-4]+14 && c[0]>c[4]+14)leaks++;
+            receivers++;
+        }
+        printf("PC34 LIGHT0 Oitu floor samples=%u isolated highlights=%u\n",receivers,leaks);
+        if(receivers<7000 || leaks>3)goto done;
         view.world.magic.magicalLightAmount=light;
         if(M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
     }

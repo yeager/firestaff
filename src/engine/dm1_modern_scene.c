@@ -2258,6 +2258,7 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
   const Dm1ModernPrimitive *object=&s->primitives[p];
   float cx=object->x,cz=object->z,ground[4],contacts[8];
   int hasGround=dm1_contact_ground_footprints(object,camera,ground,contacts);
+  int stoneFloor=hasGround && dm1_contact_stone_floor(s);
   if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround)continue;
   float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
   float height=fmaxf(0.0f,fminf(1.5f,object->height));
@@ -2303,8 +2304,9 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
    for(x=firstX;x<lastX;x++){
     size_t i=(size_t)y*frame->width+x;
     float sx,dx,dz,wx,wz,dist2,weight;
-    if(frame->materialId[i]!=s->floorMaterialId||
-       frame->normalXyz[i*3+1]<0.9f||frame->depth[i]>20.0f)continue;
+    if(frame->materialId[i]!=s->floorMaterialId||frame->depth[i]>20.0f)continue;
+    float ny=frame->normalXyz[i*3+1];
+    if(!(ny>=0.9f || (stoneFloor && ny>0.0f)))continue;
     if(hasGround&&fabsf(sy*frame->depth[i]+0.5f)>=0.05f)continue;
     sx=(2.0f*(x+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
     dx=fx-fz*sx;dz=fz+fx*sx;

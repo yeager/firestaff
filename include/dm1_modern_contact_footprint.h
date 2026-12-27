@@ -4,6 +4,15 @@
 #include "dm1_modern_creature_transform.h"
 #include "dm1_modern_item_mesh.h"
 
+/* The built-in stone normal is a shading perturbation on a flat
+ * floor. It cannot turn a joint into a wall. Only grounded casters
+ * can independently verify the floor plane at the receiving pixel. */
+static inline int dm1_contact_stone_floor(const Dm1ModernScene *s)
+{
+    return s->sourceSmoothSurfaces && s->floorMaterialId==1 &&
+        s->proceduralNormal[1] && s->materials[1].normal.rgba8==s->proceduralNormal[1];
+}
+
 /* Keep the broad shadow centered on the whole stance. The narrower
  * contacts can follow two distinct soles on the same posed mesh. */
 typedef struct Dm1ContactBounds {
