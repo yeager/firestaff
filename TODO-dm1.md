@@ -1,3 +1,10 @@
+## Normal-resource map8 continuation
+
+The bounded Door97 and scroll checkpoint passes. The later route still
+stops before Door98 when the live group blocks the approach and the party
+cannot pay the planned Vi spell. Resolve the route and finite mana allocation
+with native inputs before claiming map9 or full campaign completion.
+
 ## Modern 3D presentation
 
 The live dungeon uses native 896 × 544 rendering on GPU and CPU. Source

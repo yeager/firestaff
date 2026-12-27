@@ -1,3 +1,12 @@
+## Normal-resource PC34 map8 Door97 checkpoint
+
+The bounded `dm1_pc34_normal_map8_door97` profile passed an original-media
+replay at map8 (10,23,E), T32819, with Door97 open, the original scroll
+uniquely carried, and HP 21/67/4. Three paid Lo doses restored stamina
+through the native flask and mouth input. Rest stops at a health or mana
+boundary. This receipt used retained local objects. The later Door98 route
+and the full campaign remain unverified.
+
 ## OpenGL invalid motion rejection
 
 The GPU now rejects invalid previous projections before motion blur in
