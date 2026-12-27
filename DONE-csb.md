@@ -12420,3 +12420,13 @@ teleporter to check fallback. The M11 compositor test checks letterboxing,
 lazy capture, CPU fallback, and software/brightness/filter guards. The retry
 test covers mode changes and capture before close. These checks do not
 establish sustained performance or live gameplay parity on other drivers.
+
+A separate focused benchmark used an accelerated Ryzen 9 9950X3D
+radeonsi Mesa 26.2.4 context, a hidden SDL OpenGL window, vsync off and
+glFinish after presentation. Three alternating runs used two warmup and
+five timed frames each. F31E at a 1920×1200 page measured 15.1–15.8 ms
+for CPU presentation and 7.1–7.9 ms shared. At 3840×2400 the ranges were
+58.1–62.8 ms and 29.6–30.9 ms. F31J showed similar ranges. The scene
+and temporal settings were fixed. These short offscreen measurements
+include synchronization and do not establish live frame pacing or
+performance on discrete GPUs.
