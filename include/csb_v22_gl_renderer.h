@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V22_GL_RENDERER_H
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_wide_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_source_environment.h"
 
@@ -208,6 +209,19 @@ int csb_v22_gl_renderer_draw_with_actor(
  * owns the original aspect images and source-positioned packets. */
 int csb_v22_gl_renderer_draw_with_actors(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+
+/* Standalone bounded wide submission. The caller owns the packet and its
+ * projection. This does not enable a gameplay viewport or change HUD layout.
+ * The same source atlas, lighting, shadow and output conventions apply. */
+int csb_v22_gl_renderer_draw_wide(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+int csb_v22_gl_renderer_draw_wide_with_actors(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);

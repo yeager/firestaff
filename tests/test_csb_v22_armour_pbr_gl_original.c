@@ -43,6 +43,7 @@ int main(int argc, char **argv)
     CSB_V22_GLRenderer renderer = {0};
     CSB_V22_GLActorDraw draw = {0};
     CSB_V22_DrawPacket *scene = calloc(1, sizeof(*scene));
+    CSB_V22_WideDrawPacket *wide = calloc(1, sizeof(*wide));
     CSB_V22_ActorPacket *packet = calloc(1, sizeof(*packet));
     CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
     SDL_Window *window = NULL;
@@ -58,7 +59,7 @@ int main(int argc, char **argv)
         }
         fclose(g); fclose(e);
     }
-    if (argc != 3 || !scene || !packet || !mesh ||
+    if (argc != 3 || !scene || !wide || !packet || !mesh ||
         !(graphics = read_file(argv[1], &gs)) ||
         !(exe = read_file(argv[2], &es)) ||
         !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette)) goto done;
@@ -216,6 +217,65 @@ int main(int argc, char **argv)
             fputs("Transparent wall mask casts a shadow\n", stderr);
             goto done;
         }
+        /* A source-equivalent wide packet must produce identical pixels.
+         * The 77th nearby wall must affect shadows beyond source capacity. */
+        scene->wall_count = 1;
+        scene->walls[0].masked = 0;
+        wide->vertex_count = scene->vertex_count;
+        memcpy(wide->vertices, scene->vertices,
+               (size_t)scene->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+        wide->walls[0] = scene->walls[0];
+        wide->wall_count = 1;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4) ||
+            !csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4) ||
+            memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Source-equivalent wide draw differs\n", stderr);
+            goto done;
+        }
+        for (int j = 0; j < CSB_V22_DRAW_MAX_WALLS; ++j) {
+            float x = 0.8f + j * 0.001f;
+            wide->walls[j] = (CSB_V22_DrawWall){x, -0.5f, x + 0.0004f, -0.5f,
+                                                0.95f, 1.0f, 0, 0, 0, 0, 0};
+        }
+        wide->walls[CSB_V22_DRAW_MAX_WALLS] = scene->walls[0];
+        wide->wall_count = CSB_V22_DRAW_MAX_WALLS + 1;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        --wide->wall_count;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4) ||
+            !memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Wide wall beyond source capacity did not cast a shadow\n", stderr);
+            goto done;
+        }
+        ++wide->wall_count;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].masked = 1;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u0 = 0.8f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v0 = 0.8f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u1 = 0.7f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v1 = 0.7f;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, image, sizeof(image), W*4) ||
+            memcmp(image, prior, sizeof(image))) {
+            fputs("Wide opaque mask differs from solid shadow\n", stderr);
+            goto done;
+        }
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u0 = 0.1f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v0 = 0.1f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].u1 = 0.05f;
+        wide->walls[CSB_V22_DRAW_MAX_WALLS].v1 = 0.05f;
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, image, sizeof(image), W*4) ||
+            memcmp(image, hostile, sizeof(image))) {
+            fputs("Wide transparent mask casts a shadow\n", stderr);
+            goto done;
+        }
+        wide->wall_count = CSB_V22_WIDE_MAX_WALLS + 1;
+        if (csb_v22_gl_renderer_draw_wide_with_actors(&renderer, wide, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        scene->wall_count = 0;
         if (!csb_v22_gl_renderer_set_torch_shadow_radius(&renderer, 0.04f))
             goto done;
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
@@ -241,6 +301,6 @@ done:
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
-    free(mesh); free(packet); free(scene); free(graphics); free(exe);
+    free(mesh); free(packet); free(wide); free(scene); free(graphics); free(exe);
     return result;
 }

@@ -12744,3 +12744,22 @@ The focused test checks both origins at source size and 2:1, padded
 strides, untouched world pixels, invalid inputs and 4K/32:9 layout bounds.
 This is a standalone foundation. The active presenter and world picking
 still use their existing source-framed coordinates.
+
+## CSB Modern wide Things and GPU submission
+
+The standalone wide Thing collector reuses F0161/F0162/F0159 decoding
+and retains original view-square IDs for central candidates. Additional
+cells use the explicit no-source-view-square marker. Invalid chains,
+duplicate cells and capacity overflow reject the result.
+
+The GL renderer accepts wide packets through a separate bounded API,
+including the actor submission variant. Existing source-framed calls
+retain their original limits. The packed block permits 372 wall segments
+and 186 distinct masks, with explicit rejection on overflow.
+
+F31E/J tests sampled 1,330 party positions per edition, matched 32
+central candidates byte for byte and found 74 extra candidates. GPU
+tests matched the source submission on 498 vertices and rendered a
+2,022-vertex panoramic packet with 277 walls. The armour probe also
+checks solid, opaque-masked and transparent 77th-wall shadow cases.
+The wide path is not yet enabled in the game presenter.

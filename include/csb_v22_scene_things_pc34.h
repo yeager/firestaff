@@ -4,10 +4,13 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v22_scene_snapshot.h"
+#include "csb_v22_wide_cells.h"
 
 #include <stdint.h>
 
 #define CSB_V22_SCENE_MAX_THINGS 128
+#define CSB_V22_WIDE_MAX_THINGS 512
+#define CSB_V22_NO_SOURCE_VIEW_SQUARE 0xff
 
 typedef struct CSB_V22_SceneThing {
     uint16_t handle;
@@ -46,6 +49,22 @@ int csb_v22_scene_things_collect_pc34(
     const CSB_V1_DungeonData *dungeon,
     const CSB_V22_SceneSnapshot *snapshot,
     CSB_V22_SceneThings *output);
+
+/* Standalone Modern candidates. Each cell_indices entry identifies the
+ * corresponding WideCells entry. Source view IDs remain 0..18 where they
+ * exist, and are NO_SOURCE_VIEW_SQUARE for additional cells. Central
+ * candidates retain source order. This does not resolve visibility or draw. */
+typedef struct CSB_V22_WideThings {
+    int count;
+    CSB_V22_SceneThing items[CSB_V22_WIDE_MAX_THINGS];
+    int cell_indices[CSB_V22_WIDE_MAX_THINGS];
+} CSB_V22_WideThings;
+
+/* Uses the snapshot's level and party origin. Reject malformed, duplicate
+ * or excessive chains without modifying output. */
+int csb_v22_wide_things_collect_pc34(
+    const CSB_V1_DungeonData *dungeon, const CSB_V22_WideCells *cells,
+    const CSB_V22_SceneSnapshot *snapshot, CSB_V22_WideThings *output);
 
 /* F0115 never draws C04 groups during its wall alcove object pass. Filter
  * those candidates before checking the remaining frame's admission. */

@@ -4415,3 +4415,11 @@ Connect the wide HUD layout to the wide world renderer and route HUD
 and world input through their respective coordinate transforms. Verify
 actual F31E/J frames and interaction at source size, 4K and 32:9 before
 enabling the wide presenter.
+
+## CSB Modern wide world integration
+
+Connect wide Thing candidates to the existing per-aspect actor and
+object builders, including off-center doors and effects. Complete
+input and HUD routing before enabling the wide GL submission in play.
+Check real frames and performance on 4K and 32:9 hardware. The current
+GPU tests use the available local GL implementation.

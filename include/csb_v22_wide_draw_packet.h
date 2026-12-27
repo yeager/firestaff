@@ -16,7 +16,7 @@ typedef struct CSB_V22_WideDrawPacket {
 
 /* Translate standalone wide geometry using the same atlas and shadow
  * rules as the source-framed draw packet. Output is unchanged on failure.
- * The existing GL renderer does not yet accept this larger packet. */
+ * The standalone GL wide submission accepts this larger packet. */
 int csb_v22_wide_draw_packet_build(
     const CSB_V22_WideMesh *mesh,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],

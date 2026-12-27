@@ -1753,8 +1753,17 @@ static int draw_indexed_actor(CSB_V22_GLState *state,
     return 1;
 }
 
+/* A borrowed view keeps source-framed and wide packet storage distinct.
+ * The renderer never copies a wide packet into the smaller source struct. */
+typedef struct CSB_V22_Submission {
+    const float *vertices;
+    int vertex_count;
+    const CSB_V22_DrawWall *walls;
+    int wall_count, max_vertices, max_walls;
+} CSB_V22_Submission;
+
 static int draw_internal(
-    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    CSB_V22_GLRenderer *renderer, const CSB_V22_Submission *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
@@ -1767,10 +1776,10 @@ static int draw_internal(
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
-    float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
-    float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
-    float wall_masks[CSB_V22_DRAW_MAX_WALLS * 4];
-    CSB_V22_DrawWall selected_walls[CSB_V22_DRAW_MAX_WALLS];
+    float wall_segments[CSB_V22_WIDE_MAX_WALLS * 4];
+    float wall_heights[CSB_V22_WIDE_MAX_WALLS * 2];
+    float wall_masks[CSB_V22_WIDE_MAX_WALLS * 4];
+    CSB_V22_DrawWall selected_walls[CSB_V22_WIDE_MAX_WALLS];
     CSB_V22_WallUBO wall_block;
     int contact_count = 0;
     int shadow_count = 0;
@@ -1797,8 +1806,9 @@ static int draw_internal(
     GLint host_unpack_row_length, host_unpack_skip_rows, host_unpack_skip_pixels;
     GLint host_pack_buffer, host_unpack_buffer;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
-        !packet || packet->vertex_count < 1 ||
-        packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
+        !packet || !packet->vertices || packet->vertex_count < 1 ||
+        packet->vertex_count > packet->max_vertices || packet->wall_count < 0 ||
+        packet->wall_count > packet->max_walls || (packet->wall_count && !packet->walls) ||
         !view_projection || !output_rgba ||
         output_stride < state->width * 4 ||
         output_size < (size_t)output_stride * state->height ||
@@ -1876,8 +1886,8 @@ static int draw_internal(
                 }
             }
         }
-        if (packet->wall_count < 0 || packet->wall_count > CSB_V22_DRAW_MAX_WALLS)
-            return 0;
+        if (packet->wall_count < 0 || packet->wall_count > packet->max_walls ||
+            (packet->wall_count && !packet->walls)) return 0;
         for (i = 0; i < packet->wall_count; ++i) {
             const CSB_V22_DrawWall *wall = &packet->walls[i];
             int nearby = 0, duplicate = 0;
@@ -2521,12 +2531,48 @@ static int draw_internal(
     return 1;
 }
 
+static int draw_source(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride)
+{
+    if (!packet) return 0;
+    CSB_V22_Submission submission = {
+        packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
+        CSB_V22_DRAW_MAX_VERTICES, CSB_V22_DRAW_MAX_WALLS
+    };
+    return draw_internal(renderer, &submission, actors, actor_count,
+                         projection, rgba, size, stride);
+}
+
+int csb_v22_gl_renderer_draw_wide_with_actors(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride)
+{
+    if (!packet) return 0;
+    CSB_V22_Submission submission = {
+        packet->vertices, packet->vertex_count, packet->walls, packet->wall_count,
+        CSB_V22_WIDE_MAX_VERTICES, CSB_V22_WIDE_MAX_WALLS
+    };
+    return draw_internal(renderer, &submission, actors, actor_count,
+                         projection, rgba, size, stride);
+}
+
+int csb_v22_gl_renderer_draw_wide(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const float projection[16], uint8_t *rgba, size_t size, int stride)
+{
+    return csb_v22_gl_renderer_draw_wide_with_actors(
+        renderer, packet, NULL, 0, projection, rgba, size, stride);
+}
+
 int csb_v22_gl_renderer_draw(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
-    return draw_internal(renderer, packet, NULL, 0,
+    return draw_source(renderer, packet, NULL, 0,
                          view_projection, output_rgba, output_size,
                          output_stride);
 }
@@ -2550,7 +2596,7 @@ int csb_v22_gl_renderer_draw_with_actor(
     draw.metallic = 0;
     draw.detail_rgba = NULL;
     draw.detail_size = 0;
-    return draw_internal(renderer, packet, &draw, 1,
+    return draw_source(renderer, packet, &draw, 1,
                          view_projection, output_rgba, output_size,
                          output_stride);
 }
@@ -2561,7 +2607,7 @@ int csb_v22_gl_renderer_draw_with_actors(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
-    return draw_internal(renderer, packet, actors, actor_count,
+    return draw_source(renderer, packet, actors, actor_count,
                          view_projection, output_rgba, output_size,
                          output_stride);
 }
