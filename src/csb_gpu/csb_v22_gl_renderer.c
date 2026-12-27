@@ -18,7 +18,7 @@ _Static_assert(CSB_V22_DRAW_MAX_WALLS == 76, "Update the wall shader bound");
 #include <string.h>
 
 #define CSB_V22_ENV_CACHE_SLOTS 4
-#define CSB_V22_HOST_TEXTURE_UNITS 9
+#define CSB_V22_HOST_TEXTURE_UNITS 10
 
 typedef struct CSB_V22_GLHostBindings {
     GLint program, vao, array_buffer, uniform_buffer, active_texture;
@@ -94,6 +94,8 @@ typedef struct CSB_V22_GLState {
     float motion_blur_strength;
     float contact_occlusion_strength;
     float depth_of_field_strength;
+    float planar_height, planar_strength;
+    GLuint planar_fbo, planar_color, planar_depth;
     float torch_shadow_radius;
     int torch_actor_shadows;
     int temporal_aa, history_valid, history_index;
@@ -161,6 +163,8 @@ static const char scene_fragment_source[] =
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering;\n"
+    "uniform sampler2D planar_map; uniform int planar_pass;\n"
+    "uniform float planar_height,planar_strength; uniform vec2 scene_extent;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
@@ -312,9 +316,11 @@ static const char scene_fragment_source[] =
     "vec3 map_n=normalize(detail.rgb*2.0-1.0);"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
     "float rough=clamp(mix(detail.a,0.32,metal),0.08,1.0);\n"
-    "vec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;\n"
-    "vec3 v=normalize(light_delta);\n"
-    "vec3 l=v;\n"
+    "if(planar_pass!=0 && world_pos.y<=planar_height+0.001) discard;"
+    "vec3 eye=vec3(0.0,planar_pass!=0?2.0*planar_height-0.5:0.5,0.0);"
+    "vec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;"
+    "vec3 v=normalize(eye-world_pos);"
+    "vec3 l=normalize(light_delta);"
     "vec3 h=normalize(l+v);\n"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);\n"
     "float nh=max(dot(n,h),0.0),vh=clamp(dot(v,h),0.0,1.0);\n"
@@ -359,7 +365,6 @@ static const char scene_fragment_source[] =
     "vec2 q=(world_pos.xz-c.xy)/c.zw;"
     "shade=max(shade,1.0-smoothstep(0.35,1.0,dot(q,q)));}}"
     "radiance*=1.0-0.24*shade;}\n"
-    "vec3 eye=vec3(0.0,0.5,0.0);"
     "float distance_to_eye=length(eye-world_pos);"
     "float transmission=exp(-atmosphere_density*distance_to_eye);"
     /* Extinction removes chroma with distance. A cool, low-energy
@@ -370,7 +375,13 @@ static const char scene_fragment_source[] =
     "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
     "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7);"
     "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye);"
-    "result=vec4(mix(fog_light,radiance,transmission)+scattered,1.0);"
+    "radiance=mix(fog_light,radiance,transmission)+scattered;"
+    "if(planar_pass==0 && planar_strength>0.0 &&"
+    "abs(world_pos.y-planar_height)<0.002 && n0.y>0.95){"
+    "vec3 reflected=texture(planar_map,gl_FragCoord.xy/scene_extent).rgb;"
+    "float fresnel=0.02+0.98*pow(1.0-clamp(dot(n0,v),0.0,1.0),5.0);"
+    "radiance=mix(radiance,reflected,planar_strength*fresnel);}"
+    "result=vec4(radiance,1.0);"
     "vec4 old=previous_view_projection*"
     "vec4(world_pos+previous_world_offset,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
@@ -695,6 +706,9 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
         if (state->actor_textures[i].detail_id)
             glDeleteTextures(1, &state->actor_textures[i].detail_id);
     }
+    if (state->planar_fbo) glDeleteFramebuffers(1, &state->planar_fbo);
+    if (state->planar_color) glDeleteTextures(1, &state->planar_color);
+    if (state->planar_depth) glDeleteTextures(1, &state->planar_depth);
     if (state->hdr_color) glDeleteTextures(1, &state->hdr_color);
     if (state->motion_color) glDeleteTextures(1, &state->motion_color);
     if (state->hdr_depth) glDeleteTextures(1, &state->hdr_depth);
@@ -991,6 +1005,64 @@ failed:
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)host_unpack_buffer);
     return 0;
+}
+
+/* Allocate only when explicitly requested. The target follows the output
+ * extent at half resolution, independently of dynamic scene scale. */
+int csb_v22_gl_renderer_set_planar_reflection(
+    CSB_V22_GLRenderer *renderer, float height, float strength)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    CSB_V22_GLHostBindings bindings;
+    GLint draw_fbo, read_fbo, unpack;
+    GLuint fbo = 0, textures[2] = {0, 0};
+    int ok;
+    if (!state || !isfinite(height) || !isfinite(strength) ||
+        height < -100.0f || height > 100.0f || strength < 0.0f || strength > 1.0f)
+        return 0;
+    if (strength > 0.0f && !state->planar_fbo) {
+        capture_host_bindings(&bindings);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glActiveTexture(GL_TEXTURE0);
+        glGenTextures(2, textures);
+        glGenFramebuffers(1, &fbo);
+        upload_texture(textures[0], GL_RGBA16F, (state->width+1)/2,
+                       (state->height+1)/2, GL_RGBA, GL_FLOAT, NULL,
+                       GL_LINEAR, GL_CLAMP_TO_EDGE);
+        upload_texture(textures[1], GL_DEPTH_COMPONENT24, (state->width+1)/2,
+                       (state->height+1)/2, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT,
+                       NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, textures[0], 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                               GL_TEXTURE_2D, textures[1], 0);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        ok = fbo && textures[0] && textures[1] &&
+             glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+        restore_host_bindings(&bindings);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+        if (!ok) {
+            glDeleteFramebuffers(1, &fbo);
+            glDeleteTextures(2, textures);
+            return 0;
+        }
+        state->planar_fbo = fbo;
+        state->planar_color = textures[0];
+        state->planar_depth = textures[1];
+    }
+    if (state->planar_height != height || state->planar_strength != strength) {
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    state->planar_height = height;
+    state->planar_strength = strength;
+    return 1;
 }
 
 int csb_v22_gl_renderer_set_scene_scale(
@@ -1906,24 +1978,51 @@ static int draw_internal(
     glDepthRange(0.0, 1.0);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    /* The optional mirrored scene is drawn first. The normal pass then
+     * samples its HDR color only on the chosen horizontal plane. */
+    for (int planar_pass = state->planar_strength > 0.0f ? 1 : 0;
+         planar_pass >= 0; --planar_pass) {
+    float mirrored_projection[16];
+    const float *pass_projection = view_projection;
+    if (planar_pass) {
+        memcpy(mirrored_projection, view_projection, sizeof(mirrored_projection));
+        for (int row = 0; row < 4; ++row) {
+            mirrored_projection[4+row] = -view_projection[4+row];
+            mirrored_projection[12+row] = view_projection[12+row] +
+                2.0f*state->planar_height*view_projection[4+row];
+        }
+        pass_projection = mirrored_projection;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glBufferData(GL_ARRAY_BUFFER,
                  (GLsizeiptr)packet->vertex_count *
                      CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                  packet->vertices, GL_DYNAMIC_DRAW);
-    glViewport(0, 0, state->scene_width, state->scene_height);
-    glBindFramebuffer(GL_FRAMEBUFFER, state->hdr_fbo);
+    glViewport(0, 0, planar_pass ? (state->width+1)/2 : state->scene_width,
+                     planar_pass ? (state->height+1)/2 : state->scene_height);
+    glBindFramebuffer(GL_FRAMEBUFFER, planar_pass ? state->planar_fbo : state->hdr_fbo);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
+    glFrontFace(planar_pass ? GL_CW : GL_CCW);
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
     /* The host may use reversed depth or a non-default clear value.
      * This pass uses GL_LESS and must start at the far depth. */
     glClearDepth(1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    {
+    if (!planar_pass) {
         const GLfloat invalid_motion[4] = {0.0f, 0.0f, 1.0f, 0.0f};
         glClearBufferfv(GL_COLOR, 1, invalid_motion);
     }
     glUseProgram(state->scene_program);
+    glActiveTexture(GL_TEXTURE9);
+    glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
+    glUniform1i(glGetUniformLocation(state->scene_program, "planar_map"), 9);
+    glUniform1i(glGetUniformLocation(state->scene_program, "planar_pass"), planar_pass);
+    glUniform1f(glGetUniformLocation(state->scene_program, "planar_height"), state->planar_height);
+    glUniform1f(glGetUniformLocation(state->scene_program, "planar_strength"), state->planar_strength);
+    glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
+                (float)state->scene_width, (float)state->scene_height);
+
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->albedo);
     glActiveTexture(GL_TEXTURE1);
@@ -2025,7 +2124,7 @@ static int draw_internal(
                      actor_contacts);
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
-                       1, GL_FALSE, view_projection);
+                       1, GL_FALSE, pass_projection);
     glUniform2fv(glGetUniformLocation(state->scene_program, "jitter_ndc"),
                  1, jitter);
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
@@ -2116,6 +2215,7 @@ static int draw_internal(
                      csb_v22_actor_packet_vertices(actor->packet), GL_DYNAMIC_DRAW);
         glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
     }
+    } /* mirrored and normal scene passes */
     if (state->temporal_aa) {
         temporal_index = state->history_index ^ 1;
         glBindFramebuffer(GL_FRAMEBUFFER, state->temporal_fbo);

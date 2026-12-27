@@ -322,6 +322,73 @@ static int check_wide_extent(const CSB_V22_DrawPacket *packet,
     return ok;
 }
 
+/* Use the original-media scene as a controlled reflector. Removing its
+ * vertical quads isolates reflected scene geometry on otherwise identical
+ * visible floor pixels. No water is added to the live scene. */
+static int check_planar_reflection(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *packet, const float projection[16],
+    uint8_t *full_off, uint8_t *full_on, uint8_t *floor_off, size_t size)
+{
+    CSB_V22_DrawPacket *floor = calloc(1, sizeof(*floor));
+    uint8_t *floor_on = malloc(size);
+    GLint active, binding, after_active, after_binding;
+    GLuint sentinel = 0;
+    size_t floor_pixels = 0, reflected_pixels = 0;
+    int ok = 0;
+    if (!floor || !floor_on) goto done;
+    for (int v = 0; v + 5 < packet->vertex_count; v += 6) {
+        const float *p = packet->vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (fabsf(p[1]) < 0.002f && p[6] > 0.95f) {
+            memcpy(floor->vertices + floor->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+                   p, 6 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+            floor->vertex_count += 6;
+        }
+    }
+    if (!floor->vertex_count) goto done;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glActiveTexture(GL_TEXTURE9);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &binding);
+    glGenTextures(1, &sentinel);
+    glBindTexture(GL_TEXTURE_2D, sentinel);
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f) ||
+        csb_v22_gl_renderer_set_planar_reflection(renderer, NAN, 1.0f) ||
+        csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 1.01f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, full_off, size, WIDTH*4) ||
+        !csb_v22_gl_renderer_draw(renderer, floor, projection, floor_off, size, WIDTH*4) ||
+        !csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 1.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, full_on, size, WIDTH*4) ||
+        !csb_v22_gl_renderer_draw(renderer, floor, projection, floor_on, size, WIDTH*4))
+        goto restore;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &after_active);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &after_binding);
+    if (after_active != GL_TEXTURE9 || (GLuint)after_binding != sentinel ||
+        glGetError() != GL_NO_ERROR) goto restore;
+    for (size_t p = 0; p < size; p += 4) {
+        if (memcmp(full_off+p, floor_off+p, 3) == 0 &&
+            memcmp(floor_off+p, "\x00\x00\x00", 3) != 0) {
+            ++floor_pixels;
+            if (memcmp(full_on+p, floor_on+p, 3) != 0 &&
+                memcmp(full_on+p, full_off+p, 3) != 0) ++reflected_pixels;
+        }
+    }
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f) ||
+        !csb_v22_gl_renderer_draw(renderer, packet, projection, floor_on, size, WIDTH*4) ||
+        memcmp(full_off, floor_on, size) != 0) goto restore;
+    printf("CSB planar reflection: floor_quads=%d comparable=%zu reflected=%zu restored=exact\n",
+           floor->vertex_count/6, floor_pixels, reflected_pixels);
+    ok = reflected_pixels > 100;
+restore:
+    csb_v22_gl_renderer_set_planar_reflection(renderer, 0.0f, 0.0f);
+    glActiveTexture(GL_TEXTURE9);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)binding);
+    glDeleteTextures(1, &sentinel);
+    glActiveTexture((GLenum)active);
+done:
+    free(floor_on);
+    free(floor);
+    return ok;
+}
+
 static int check_scene_scale(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment,
     const float projection[16], const uint8_t *native, uint8_t *scaled,
@@ -616,6 +683,11 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-planar-reflection") == 0) {
+        ok = check_planar_reflection(&renderer, &packet, view_projection,
+                                     first, second, saved, pixels);
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-wide-extent") == 0) {
         ok = check_wide_extent(&packet, material, environment);
         goto cleanup;

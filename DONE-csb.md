@@ -12210,3 +12210,26 @@ F31E/J offscreen GL tests verify a hostile indexed range and distinct
 generic buffer remain bound, and that a wall changes torch illumination.
 The controlled F31E wall image matched the previous uniform-array
 implementation byte for byte. Minimum-spec hardware has not been tested.
+
+### Optional Modern planar reflections
+
+The GL renderer now exposes `csb_v22_gl_renderer_set_planar_reflection`.
+A positive strength enables a mirrored scene pass for one horizontal plane.
+Existing upward-facing surfaces at that height receive a Fresnel-weighted
+reflection. Zero strength disables the pass. The reflected pass clips geometry
+at or below the plane, including the reflecting surface itself. No water
+geometry or gameplay changes are introduced.
+
+The pass uses a half-output-resolution HDR color and depth target allocated
+on first enable. It redraws scene geometry and actors while enabled and
+retains the target until renderer destruction. Reflections are flat and
+screen-aligned. Ripple distortion, multiple planes, roughness filtering and
+off-screen geometry are not supported. Dynamic scene scaling does not resize
+the half-output target.
+
+The original FM Towns English and Japanese GL probes passed on AMD and Mesa
+software rendering. The probe uses source-scene floor and wall quads to
+compare reflection off and on, checks restoration of the original output and
+host texture binding, and rejects invalid settings. The test establishes
+visible reflected geometry on a controlled floor, without establishing water
+presentation in live CSB.
