@@ -1,3 +1,12 @@
+## CSB Modern live capture and resize
+
+The M11 original-media test independently checks every source HUD pixel
+against the DAC, samples world variation, and verifies capture invalidation
+after source changes. F31E/J passed at 1280x360, 1280x720 and 1920x540.
+The optional FIRESTAFF_CSB_WIDE_TEST_4K=1 run also passed at 3840x2160
+with the scene scale set to 50 percent. These offscreen SDL tests do not
+measure physical display performance or verify natural gameplay.
+
 ## CSB Modern wide teleporter fields
 
 F0172 selects visible open teleporters and F0113 uses graphic 76 with

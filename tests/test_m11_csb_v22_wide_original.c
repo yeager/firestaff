@@ -11,6 +11,49 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"wide M11 failed at %d: %s (%s)\n", \
     __LINE__,#x,SDL_GetError()); goto done; } } while (0)
 
+/* Independently recover the source HUD coordinates. Check every HUD pixel
+ * against the indexed page and DAC, and sample the world for variation. */
+static int check_capture(int width, int height, int viewport_y,
+                         const uint8_t page[320*200], const uint8_t palette[256][3])
+{
+    int w=0,h=0, varied=0, samples=0;
+    int left=(224*height+100)/200, right=(96*height+100)/200;
+    int top=(viewport_y*height+100)/200;
+    int bottom=((viewport_y+136)*height+100)/200;
+    const uint8_t *pixels=M11_Render_GetPresentedRGBA(&w,&h);
+    uint8_t first[3]={0};
+    if (!pixels || w!=width || h!=height) return 0;
+    for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+        int sx,sy;
+        const uint8_t *p=pixels+((size_t)y*width+x)*4u;
+        if (x>=width-right) {
+            sx=224+(int)((int64_t)(x-(width-right))*96/right);
+            sy=(int)((int64_t)y*200/height);
+        } else if (x<left && y<top) {
+            sx=(int)((int64_t)x*224/left);
+            sy=(int)((int64_t)y*viewport_y/top);
+        } else if (x<left && y>=bottom) {
+            sx=(int)((int64_t)x*224/left);
+            sy=viewport_y+136+(int)((int64_t)(y-bottom)*(200-viewport_y-136)/(height-bottom));
+        } else {
+            if (x>=left && x<width-right && y>=top && y<bottom &&
+                x%(width/64)==0 && y%(height/64)==0) {
+                if (!samples) memcpy(first,p,3);
+                else if (memcmp(first,p,3)) ++varied;
+                ++samples;
+            }
+            continue;
+        }
+        unsigned index=page[sy*320+sx];
+        for (int c=0;c<3;++c) {
+            uint8_t v=palette[index][c];
+            if (p[c]!=(uint8_t)((v<<2)|(v>>4))) return 0;
+        }
+        if (p[3]!=255) return 0;
+    }
+    return samples>10 && varied>5 && M11_Render_GetPresentedRGBA(NULL,NULL)==pixels;
+}
+
 int main(int argc, char **argv)
 {
     CSB_V1_BootStartupLaunch_PC34 launch={0};
@@ -37,7 +80,8 @@ int main(int argc, char **argv)
     CHECK(launch.profile && csb_v22_fmtowns_base_palette_rgb6(
         launch.profile->fmtowns_executable_bytes,launch.profile->fmtowns_executable_size,0,palette));
     CHECK(M11_Render_SetIndexedPaletteRgb6((const uint8_t (*)[3])palette)==M11_RENDER_OK);
-    memset(page,17,sizeof(page));
+    for (int y=0;y<200;++y) for (int x=0;x<320;++x)
+        page[y*320+x]=(uint8_t)((x/5+y/3+(x*y)%7)&15);
     view->active=1;
     view->sourceKind=M11_GAME_SOURCE_CSB_BOOT;
     view->presentationMode=M12_PRESENTATION_V22_MODERN;
@@ -75,6 +119,13 @@ int main(int argc, char **argv)
     CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
     CHECK(M11_CsbV22Wide_MapPointer(300,180,&x,&y)==0);
     CHECK(M11_Render_GetPresentedRGBA(&w,&h) && w==1280 && h==360);
+    CHECK(check_capture(1280,360,variant==CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33,
+                        page,(const uint8_t (*)[3])palette));
+    /* A changed source HUD must invalidate the cached texture and capture. */
+    for (size_t i=0;i<sizeof(page);++i) page[i]^=7;
+    CHECK(M11_CsbV22Present_Draw(view,page));
+    CHECK(check_capture(1280,360,variant==CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33,
+                        page,(const uint8_t (*)[3])palette));
     {
         CSB_V1_DungeonData *d=launch.profile->runtime.dungeon_handle;
         int pos=d->level_offsets[0]+launch.profile->runtime.party_x*d->level_heights[0]+
@@ -93,7 +144,19 @@ int main(int argc, char **argv)
     view->graphicsPopupActive=0;
     CHECK(M11_CsbV22Present_Draw(view,page));
     CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
-    printf("F31%s live wide SDL: 1280x360, capture, input and fallback OK\n",argv[2]);
+    {
+        static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160}};
+        int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 4 : 3;
+        for (int i=0;i<count;++i) {
+            int rw=sizes[i][0],rh=sizes[i][1];
+            CHECK(M11_Render_SetWindowSize(rw,rh)==M11_RENDER_OK);
+            CHECK(M11_CsbV22Present_Draw(view,page));
+            CHECK(M11_CsbV22Wide_MapPointer(rw/2,rh/2,&x,&y)==1);
+            CHECK(check_capture(rw,rh,variant==CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33,
+                                page,(const uint8_t (*)[3])palette));
+        }
+    }
+    printf("F31%s live wide SDL: resize, HUD/world capture, input and fallback OK\n",argv[2]);
     result=0;
 done:
     M11_CsbV22Present_Close();
