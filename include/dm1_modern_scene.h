@@ -119,7 +119,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceItemCompassDirection; /* Party direction for the inventory compass. */
     uint8_t sourceCreatureMesh; /* Source-bounded procedural geometry. */
     uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
-    uint8_t sourceOituProfileMirror; /* Reflect Eye, Worm, Oitu or Vexirk cast and floor contacts. */
+    uint8_t sourceOituProfileMirror; /* Reflect asymmetric creature poses and floor contacts. */
     uint8_t sourceItemGreavesFloor; /* G555 supported pose, never an inventory icon. */
     float creaturePhase;
     float creatureAttack;

@@ -340,6 +340,17 @@ samples the lower legs below the knee plates. The previous renderer had
 zero cyan samples there. Bob reproduced all 632 moving vertices’ gait
 deltas across the two stride extremes.
 
+## Modern Giggler turns
+
+On map 9 at (7,7) looking north, group `0x104e` turned from G592
+through a reflected G591 to G590. F0147 already reported south
+during the five profile ticks. Both Modern paths now use the
+selected graphic to orient the body. The white eye in G591 faces
+right before reflection, and G592 keeps the raised hand on the same
+side as G590. The CPU and GL checks cover the native turn after a
+controlled party entry. The heading tests also cover G774–G779.
+The group directions, theft and movement rules are unchanged.
+
 ## Modern Giggler arm colors
 
 Map 9 group 0x104e kept identical PC34 ownership masks from (7,7)

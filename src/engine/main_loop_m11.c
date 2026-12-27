@@ -3945,6 +3945,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        /* G592 keeps the raised hand on the same side as G590.
+                         * G591 puts the high elbow in front of the brow. */
+                        if (draw->creatureType == 2)
+                            primitive.sourceOituProfileMirror = (uint8_t)(((meshFacing+4-facing)&3)<2);
                         /* G632 mirrors the whole coil, including the offset jaw. */
                         if (draw->creatureType == 15 && ((meshFacing ^ facing) & 1))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;

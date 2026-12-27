@@ -1545,6 +1545,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
+        /* G592 keeps the raised hand on the same side as G590.
+         * G591 puts the high elbow in front of the brow. */
+        if (draw.creatureType == 2)
+            primitive.sourceOituProfileMirror = (uint8_t)(((meshFacing+4-direction)&3)<2);
         /* G632 mirrors the whole coil, including the offset jaw. */
         if (draw.creatureType == 15 && ((meshFacing ^ direction) & 1))
             primitive.sourceOituProfileMirror = (uint8_t)draw.mirrored;

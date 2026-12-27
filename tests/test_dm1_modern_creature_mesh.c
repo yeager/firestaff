@@ -16,8 +16,16 @@ int main(void){
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
+  /* The selected Giggler image can lag ACTIVE during a turn. */
+  static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
+  for(int pose=0;pose<3;pose++)for(int depth=0;depth<3;depth++){
+   int id=giggler[pose][depth];
+   CHECK(dm1_modern_creature_draw_facing(2,dir,camera,depth,id,0)==((camera+2-pose)&3));
+   CHECK(dm1_modern_creature_draw_facing(2,dir,camera,depth,id,1)==(pose==1?((camera+3)&3):-1));
+   CHECK(dm1_modern_creature_draw_facing(2,dir,camera,(depth+1)%3,id,0)<0);
+  }
   /* G594/G595 show the iris even as a group moves away. */
   static const int eyes[2][3]={{594,781,780},{595,783,782}};
   for(int hit=0;hit<2;hit++)for(int depth=0;depth<3;depth++){

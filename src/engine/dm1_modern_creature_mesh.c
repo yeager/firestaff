@@ -104,6 +104,18 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
   case 0:profile=scorpion;break;
+  case 2:{
+   /* G0219:1629, F0115:5314-5350. The white eye in G591 looks
+    * right. During the map 9 turn F0147 already reports south while
+    * the GROUP image still shows the left-facing profile. Follow
+    * the selected image through that turn, including its mirror. */
+   static const int front[3]={590,775,774},side[3]={591,777,776},back[3]={592,779,778};
+   if((unsigned)depthIndex>=3u)return -1;
+   if(graphicsId==side[depthIndex])return (partyFacing+(mirrored?3:1))&3;
+   if(mirrored)return -1;
+   if(graphicsId==front[depthIndex])return (partyFacing+2)&3;
+   return graphicsId==back[depthIndex]?partyFacing:-1;
+  }
   case 3:
    /* Keep the pupil in view regardless of the GROUP travel direction. */
    return dm1_modern_wizard_eye_pose(depthIndex,graphicsId)<0?-1:((partyFacing+2)&3);

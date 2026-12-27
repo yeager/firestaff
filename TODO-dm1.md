@@ -1,3 +1,8 @@
+## Modern Giggler
+
+Refit the long arms, crouch and running stride against G590–G592.
+Check the G774–G779 silhouettes in live distant groups.
+
 ## Modern Wizard Eye
 
 Verify G595 during an unassisted attack and compare its D3 projection

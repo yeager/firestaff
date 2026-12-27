@@ -4,6 +4,9 @@
 
 - Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
 
+- In Modern DM1, the Giggler now turns in time with the original
+  images and keeps its raised hand on the correct side.
+
 - The Wizard Eye in Modern DM1 now shows its iris from every direction.
   Its ten eye stalks curl around a wider globe and the pupil opens
   when the original attack image appears.
