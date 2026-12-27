@@ -34,6 +34,9 @@
 - Keep the Ghost’s yellow eye highlights visible in dark corridors in
   Modern DM1.
 
+- Shade the two gray folds on the Red Dragon’s tongue when its 3D
+  model opens its jaws in Modern DM1.
+
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 

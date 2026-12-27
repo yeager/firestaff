@@ -603,6 +603,13 @@ static int build_pose(int t,float phase,float attack,int coreOnly,
     p->u=0.5f+0.55f*(y+0.21f*z-0.6f*x*x-1.32f);
     p->v=x-0.58f*z;
    }
+  }else if(t==24&&i<90){
+   /* Author the tongue folds in the open G668 jaw. Keep these
+    * coordinates on the same vertices as the lower jaw closes. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   const BobMotion *strike=bobMotions+rest->motion;
+   p->u=(rest->x+strike->ax)/BOB_SCALE;
+   p->v=(rest->y+strike->ay)/BOB_SCALE;
   }else if(t==24&&p->material==0){
    /* Oblique rest projection keeps the scales fixed on the jaw and
     * tail throughout the roar, including the side of the muzzle. */

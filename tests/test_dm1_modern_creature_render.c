@@ -512,6 +512,23 @@ static unsigned demon_eyes(const float *pixels, const uint16_t *ids, int right)
     return count;
 }
 
+/* Compare the G668 tongue ridges to the groove between them.
+ * Stay inside the lower fangs and below the dark throat. */
+static int dragon_tongue(const float *pixels, const uint16_t *ids)
+{
+    float light[3] = {0};
+    for (int y=172; y<181; ++y)
+        for (int x=W/2; x<W/2+4; ++x)
+            for (int k=0; k<3; ++k) {
+                int i=y*W+x+12*(k-1);
+                if (ids[i]!=6) return 0;
+                light[k] += pixels[3*i]+pixels[3*i+1]+pixels[3*i+2];
+            }
+    if (light[1]>0 && light[0]>1.15f*light[1] && light[2]>1.15f*light[1]) return 1;
+    fprintf(stderr,"G668 tongue bands %g %g %g\n",light[0],light[1],light[2]);
+    return 0;
+}
+
 /* The small yellow cores in G607 and G608 stay visible in the dark. */
 static int ghost_glints(const float *pixels, const uint16_t *ids)
 {
@@ -701,6 +718,12 @@ int main(void)
             if (!ruster_legs(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
             if (!ruster_legs(gpuHdr,gpuMaterial)) return 1;
+#endif
+        }
+        if (type == 24 && view == 3) {
+            if (!dragon_tongue(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!dragon_tongue(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 18 && view == 3) {

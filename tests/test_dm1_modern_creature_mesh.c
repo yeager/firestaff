@@ -621,7 +621,10 @@ int main(void){
    unsigned upper=0,lower=0,claws=0,eyes=0,tail=0,advance=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    if(i<90)CHECK(p->material==2);
+    if(i<90){
+     CHECK(p->material==2);
+     CHECK(p->u==q->u&&p->v==q->v);
+    }
     if(p->material==0){
      CHECK(p->u==q->u&&p->v==q->v);
      if(p->z<0&&q->x>p->x+0.8f)tail++;

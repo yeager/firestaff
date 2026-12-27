@@ -305,6 +305,12 @@ around a dark throat. Keep the 90-point tongue first for its separate
 finish. Bob verifies 84 closed components in the 2,888-vertex,
 5,440-triangle mesh at rest, attack and both gait extremes.
 
+In PC34 G668, rows 48–56 show a pair of light grey bands (index 2)
+converging around a groove (indices 12 and 1). The tongue uses its
+open-jaw Bob X and Y coordinates for the whole motion. The distance
+to each band controls grey shading and roughness. The sheen and
+interpolation between the source bands are inferred.
+
 The native bake translates the [study's Voronoi scale pattern](../red-dragon-blender/build_dragon.py)
 into a repeating 64×64 tile. Its neutral value is 128. Both renderers
 use the same tile to modulate hide color and roughness, fading it with

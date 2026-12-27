@@ -99,6 +99,15 @@ darkness at rest and on attack, along with the green mouth opening.
 Map 7 group `0x1073` retained its 388 source pixels from (21,14) east
 and (22,15) north on both renderers.
 
+## Modern Red Dragon tongue
+
+The G668 attack fixture checks two lighter grey folds separated by a
+darker groove on CPU and OpenGL. The mesh check keeps the shading on
+the same 90 Bob vertices as the lower jaw moves. On map 13 the three
+original-media profiles looking east from (23,9), (22,9) and (21,9)
+retained G666, G925 and G924 under the existing floor sensor checks.
+Those views do not exercise the 3D attack.
+
 ## Modern Materializer rear view
 
 On PC34 map 11, looking north from (30,19), group 0x1089 presents two
