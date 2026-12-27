@@ -102,6 +102,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceItemFacing; /* Stable source cell orientation for static items. */
     uint8_t sourceCreatureMesh; /* Source-bounded procedural geometry. */
     uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
+    uint8_t sourceOituProfileMirror; /* Reflect the asymmetric G654 leg stance. */
     float creaturePhase;
     float creatureAttack;
     unsigned int creatureDrawSequence;

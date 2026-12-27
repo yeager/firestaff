@@ -1141,23 +1141,110 @@ int main(void)
         if(covered!=(rear?2537u:2609u) || shell<1100 || feet[0]<16 || feet[1]<16 ||
            top<73 || top>77 || bottom<147 || bottom>153)goto done;
     }
-    /* The side views are source receipts only. Both northbound groups
-     * use G654, mirrored when seen with the westward camera. */
+    /* PC34 map 11, (24,13) east and west. The D3L2/R2 sensors
+     * have M558=0. G654 changes which fork is closest when mirrored. */
     for(int mirror=0;mirror<2;mirror++){
+        static uint8_t pixels[112*81*4],after[224*136];
         M11_Dm1CreatureHostPresentationReceipt draw={0};
-        unsigned directions=0xff;
-        int dir=mirror?3:1;
-        view.world.party.mapX=mirror?24:21;view.world.party.mapY=mirror?13:12;
+        unsigned directions=0xff,w,h,covered=0,protected=0,shell=0,foot=0;
+        int dir=mirror?3:1,top=169,bottom=0,edge=224;
+        uint64_t creatures=0,items=0;
+        view.world.party.mapX=24;view.world.party.mapY=13;
         view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
-        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
-        if(!draw.valid || draw.creatureType!=21 || draw.graphicsId!=654 ||
-           draw.groupThing!=(mirror?0x10ac:0x10ad) || draw.depthIndex!=0 ||
-           draw.mirrored!=mirror ||
+        unsigned short sensor=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            view.world.dungeon,view.world.things,11,mirror?21:27,11);
+        if(sensor!=(mirror?0x0ea1:0x0ea0) ||
+           THING_GET_INDEX(sensor)>=(unsigned)view.world.things->sensorCount)goto done;
+        struct DungeonSensor_Compat *record=&view.world.things->sensors[THING_GET_INDEX(sensor)];
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(record->sensorType!=6 || record->ornamentOrdinal ||
+           M11_GameView_GetFloorOrnamentOrdinal(&view,3,mirror?2:-2) ||
+           !M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+              &view,0,&draw,pixels,sizeof(pixels),&w,&h) ||
+           !draw.valid || draw.creatureType!=21 || draw.graphicsId!=654 ||
+           draw.groupThing!=(mirror?0x10ac:0x10af) || draw.depthIndex!=0 ||
+           draw.mirrored!=mirror || w!=112 || h!=81 ||
+           draw.destinationX!=56 || draw.destinationY!=71 ||
            !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
               view.world.creatureAICount,view.world.partyMapIndex,11,THING_GET_INDEX(draw.groupThing),
               &directions) || directions ||
-           dm1_modern_creature_draw_facing(21,0,dir,0,draw.graphicsId,draw.mirrored)!=2)goto done;
+           dm1_modern_creature_draw_facing(21,0,dir,0,draw.graphicsId,draw.mirrored)!=2 ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items) || creatures!=1 || items ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,after,sizeof(after)) ||
+           memcmp(owner,after,sizeof(after)))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=33;y<169;y++)for(int x=0;x<224;x++){
+            unsigned at=(y-33)*224+x;
+            int opaque=x>=56 && x<168 && y>=71 && y<152 &&
+                       pixels[((y-71)*112+x-56)*4+3]!=0;
+            if(writers[at]!=opaque || (opaque && owner[at]))goto done;
+            covered+=opaque;
+            if(itemWriters[at]){
+                if(writers[at] || owner[at])goto done;
+                protected++;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++)
+                    if(memcmp(rgba+((y*4+j)*1280+x*4+i)*4,
+                       palette[expected_source(indexed,owner,x,y-33,i/2,j/2)],3))goto done;
+            }
+            const uint8_t *c=rgba+((y*4+2)*1280+x*4+2)*4;
+            if(c[0]>c[1]+30 && c[0]>c[2]+25){if(y<top)top=y;shell++;}
+            if(y>=144 && c[1]>c[0]+15 && c[1]>c[2]+15){
+                if((x>=112)!=mirror)goto done;
+                int distance=mirror?223-x:x;
+                if(distance<edge)edge=distance;
+                bottom=y;foot++;
+            }
+        }
+        printf("PC34 G654 mirror=%d opaque=%u protected=%u shell=%u rows=%d..%d fork=%u edge=%d\n",
+               mirror,covered,protected,shell,top,bottom,foot,edge);
+        if(covered!=2552 || protected!=(mirror?282u:0u) || shell<1300 ||
+           top<69 || top>73 || bottom<149 || bottom>153 || foot<20 || edge<59 || edge>63)goto done;
+        if(mirror){
+            /* The D5R2 wall sensors are outside F0128. A changed
+             * ornament there must not alter any native pixel. */
+            static uint8_t plain[320*200];
+            unsigned short far=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                view.world.dungeon,view.world.things,11,19,11);
+            if(far!=0x8d54 || THING_GET_INDEX(far)>=(unsigned)view.world.things->sensorCount)
+                goto done;
+            struct DungeonSensor_Compat *remote=&view.world.things->sensors[THING_GET_INDEX(far)];
+            if(remote->ornamentOrdinal)goto done;
+            remote->ornamentOrdinal=1;
+            M11_GameView_Draw(&view,plain,320,200);
+            remote->ornamentOrdinal=0;
+            if(memcmp(indexed,plain,sizeof(plain)))goto done;
+        }
+        /* A visible ordinal in this outer lane has no protected mask. */
+        record->ornamentOrdinal=1;
+        M11_GameView_Draw(&view,indexed,320,200);
+        int accepted=M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,
+            sizeof(rgba),&creatures,&items);
+        record->ornamentOrdinal=0;
+        if(!accepted || creatures || items)goto done;
+    }
+    /* Keep the mixed G901/G654 view guarded. Its D3L sensors are
+     * outside the single-profile case tested above. */
+    {
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        uint64_t creatures=0,items=0;
+        view.world.party.mapX=21;view.world.party.mapY=12;view.world.party.direction=1;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(!draw.valid || draw.creatureType!=21 || draw.graphicsId!=654 ||
+           draw.groupThing!=0x10ad || draw.depthIndex!=0 || draw.mirrored ||
+           M11_GameView_GetDm1CreatureDrawCount()!=2 ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+               &creatures,&items) || creatures || items)goto done;
     }
     /* The map 2 Trolin has a raised club to the right of its head.
      * Sample the projected tip and feet as well as native owner coverage. */

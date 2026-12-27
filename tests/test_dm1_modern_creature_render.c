@@ -634,6 +634,10 @@ int main(void)
             float scale;
             if (!current) return 1;
             p.sourceCreatureType = (uint8_t)type;
+            if (type == 21) {
+                p.sourceCreatureMesh = 1;
+                p.sourceOituProfileMirror = 1;
+            }
             p.hasPreviousCreaturePose = 1;
             p.previousCreatureFacing = 2;
             p.previousCreaturePhase = 0;
@@ -641,6 +645,21 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
+            if (type == 21) {
+                /* In the south-facing G654 pose the local lateral axis
+                 * is world X. Motion and shadow geometry share this transform. */
+                if (!previous.sourceOituProfileMirror) return 1;
+                Dm1ModernPrimitive plain = previous;
+                plain.sourceOituProfileMirror = 0;
+                for (unsigned i = 0; i < prior->vertexCount; i++) {
+                    float a[3], b[3], na[3], nb[3];
+                    dm1_creature_transform(&plain, &prior->vertices[i], scale, a, na);
+                    dm1_creature_transform(&previous, &prior->vertices[i], scale, b, nb);
+                    if (a[0] != -b[0] || na[0] != -nb[0] ||
+                        a[1] != b[1] || na[1] != nb[1] ||
+                        a[2] != b[2] || na[2] != nb[2]) return 1;
+                }
+            }
             if (type == 1 || type == 7 || type == 8) {
                 /* G589 siphons, G606 lightning and G608 claws extend
                  * past the rest volume without shrinking the body. */

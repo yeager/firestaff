@@ -42,7 +42,9 @@
   belly and open-jaw strike, and correct its profile direction.
 
 - Restore the Modern DM1 Oitu’s red-orange shell, thorny legs, green
-  forked feet and extending sting. Correct its profile direction.
+  forked feet and extending sting. Both profile views in the map 11
+  corridor now show the near leg on the correct side at the original
+  height.
 
 - Give the Modern DM1 Trolin its blue-violet skin, green feet and
   raised club, and correct its profile direction.

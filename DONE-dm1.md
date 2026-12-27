@@ -46,6 +46,20 @@ flags were checked against 0x102a. Controlled renders exercised the
 G626 bite. The other 26 creatures kept byte-identical vertex and
 index data across nine poses.
 
+## Modern Oitu profiles on map 11
+
+Both G654 views at (24,13) now show the Oitu mesh. The D3L2 and D3R2
+sensors have zero floor ornament ordinal and no visible footprints.
+Changing a distant D5 wall ornament left the native frame unchanged.
+A nonzero outer floor ordinal still blocked admission.
+
+Original PC34 CPU and OpenGL checks matched all 2,552 opaque writes
+per profile. The knee and fork spanned rows 71–151. The near fork
+swapped between columns 61 and 162 when mirrored. All 282 item pixels
+in the west view retained their original presentation. The shared
+transform reflects the lateral axis for positions, normals and the
+previous pose. All 27 creature raster tests passed on CPU and OpenGL.
+
 ## Modern Oitu shell, forked feet and strike
 
 On original PC34 map 11, G653 at (22,11) south and G655 at (24,19)

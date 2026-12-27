@@ -5,6 +5,7 @@
 #include "dm1_modern_door_bitmap.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_floor_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_backend_registry.h"
@@ -306,6 +307,18 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
     int wallOrnamentsVerified=0;
+    int oituProfile=0;
+    if(floorSensor && M11_GameView_GetDm1CreatureDrawCount()==1){
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+        if(draw.valid && draw.creatureLane && draw.creatureType==21 &&
+           draw.graphicsId==654 && draw.depthIndex==0){
+            M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+            M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+            oituProfile=schedule.valid && schedule.planReady &&
+                schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+        }
+    }
     for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
         int vx=x-view->world.party.mapX,vy=y-view->world.party.mapY;
         int forward=vx*dx[direction]+vy*dy[direction];
@@ -344,6 +357,16 @@ static int progressive_source_scope(const M11_GameViewState *view,
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
             if(type==THING_TYPE_SENSOR){
+                if(!things->sensors || things->sensorCount<=0 ||
+                   index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
+                   index>=(unsigned)things->thingCounts[type])return 0;
+                /* ReDMCSB DUNVIEW.C F0128:8466-8542 has no D5 wall
+                 * or object step. Still validate the entire chain. */
+                if(oituProfile && forward==5 && element==DUNGEON_ELEMENT_WALL &&
+                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 /* ReDMCSB DUNGEON.C F0172 selects sensor wall ornaments.
                  * The F0107/F0791 writer page protects their actual pixels
                  * from the static surface pass and from creature geometry. */
@@ -355,6 +378,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
                        things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
                        !things->sensors[index].ornamentOrdinal ||
                        things->sensors[index].ornamentOrdinal>map->wallOrnamentCount)
+
                         return 0;
                     if(!wallOrnamentsVerified){
                         if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(
@@ -369,12 +393,23 @@ static int progressive_source_scope(const M11_GameViewState *view,
                     continue;
                 }
                 /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
+                 * DUNVIEW.C F0676:6284 and F0677:6351 send it to F0108,
+                 * which skips zero at line 3959. Only allow the single
+                 * unornamented outer sensor observed with G654. */
+                if(oituProfile && forward==3 && abs(side)==2 && !guard &&
+                   element==DUNGEON_ELEMENT_CORRIDOR &&
+                   things->sensors[index].sensorType==6 &&
+                   !things->sensors[index].ornamentOrdinal &&
+                   F0512_DUNGEON_GetThingNext_Compat(things,thing)==THING_ENDOFLIST &&
+                   !M11_GameView_GetFloorOrnamentOrdinal(view,forward,side) &&
+                   !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
+                       view->world.party.mapIndex,x,y,square,
+                       view->world.magic.firstScentIndex,view->world.magic.lastScentIndex))break;
+                /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
                  * DUNVIEW.C F0108:3989-3998 uses the native side zones.
                  * Only the creature pass can protect the ornament.
                  * Leave mixed items and extra visible sensors guarded. */
-                if(!floorSensor || element!=DUNGEON_ELEMENT_CORRIDOR || !things->sensors ||
-                   things->sensorCount<=0 || index>=(unsigned)things->sensorCount ||
-                   things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
+                if(!floorSensor || element!=DUNGEON_ELEMENT_CORRIDOR ||
                    M11_GameView_GetDm1FloorItemDrawCount())return 0;
                 unsigned ordinal=things->sensors[index].ornamentOrdinal;
                 if(!ordinal || ordinal>map->floorOrnamentCount)return 0;
@@ -537,6 +572,24 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             float bottom = (primitive.y - 0.5f * primitive.height) * (1.0f - (oitu ? 0.76f : 0.25f) * scale);
             primitive.height = top - bottom;
             primitive.previousY = primitive.y = 0.5f * (top + bottom);
+        }
+        /* ReDMCSB DUNVIEW.C G0219:1648. The 112x81 G654 occupies
+         * x=5..99 and y=0..80. Project the Bob stance at 47.5 pixels
+         * per model unit. The nearest knee and fork lie 0.72 and 1.20
+         * units in front of the center. Mirror the stance with F0115. */
+        if(draw.creatureType==21 && draw.graphicsId==654 && draw.depthIndex==0 &&
+           width==112 && height==81){
+            float pixel=primitive.width/112.0f;
+            float scale=47.5f*pixel/(float)forward;
+            float top=(primitive.y+0.5f*primitive.height)*(1.0f-0.72f*scale);
+            float bottom=(primitive.y-0.5f*primitive.height)*(1.0f-1.20f*scale);
+            float shift=(draw.mirrored?-1.5f:1.5f)*pixel;
+            primitive.width*=47.5f*2.45f/103.0f;
+            primitive.height=top-bottom;
+            primitive.previousY=primitive.y=0.5f*(top+bottom);
+            primitive.previousX=primitive.x+=shift*dx[(direction+1)&3];
+            primitive.previousZ=primitive.z+=shift*dy[(direction+1)&3];
+            primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         }
         /* ReDMCSB DUNVIEW.C G0219:1640. The lower nine G623 rows
          * contain only the black floor shadow. Fit the hovering coil
@@ -984,7 +1037,8 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
             for(unsigned j=0;j<t->count;j++){
                 const Dm1ModernPrimitive *old=&t->poses[j].pose;
                 if(t->poses[j].key!=keys[i] ||
-                   old->sourceCreatureFacing!=p->sourceCreatureFacing)continue;
+                   old->sourceCreatureFacing!=p->sourceCreatureFacing ||
+                   old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;
                 p->previousCreatureFacing=old->sourceCreatureFacing;

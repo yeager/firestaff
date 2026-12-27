@@ -21,9 +21,10 @@ lacks a model or shares the view with creatures.
 Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
-Check the Oitu’s G656 strike during live combat and find an eligible
-G654 profile on map 11. The sampled profiles use the original sprite
-fallback. Both mirror flags were verified from PC34 draw receipts.
+Check the Oitu’s G656 strike during live combat. The mixed G901/G654
+view on map 11 at (21,12) east retains the original sprites. Investigate
+the flat blue-grey strip at the right edge of the OpenGL map 11 view
+from (1,12) west. It was present before the G654 projection correction.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

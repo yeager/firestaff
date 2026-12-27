@@ -137,6 +137,13 @@ static inline void dm1_creature_transform(
     unsigned facing = p->sourceCreatureFacing & 3u;
     float forwardX = fx[facing], forwardZ = fz[facing];
     float rightX = forwardZ, rightZ = -forwardX;
+    /* ReDMCSB DUNVIEW.C F0115:5314-5379 mirrors G654 as a whole.
+     * Facing alone swaps which of the two splayed legs is nearest.
+     * Reflect the local lateral axis for positions and normals alike. */
+    if (p->sourceOituProfileMirror && p->sourceCreatureType == 21 && p->sourceCreatureMesh) {
+        rightX = -rightX;
+        rightZ = -rightZ;
+    }
     position[0] = p->x + horizontalScale * (rightX * v->x + forwardX * v->z);
     position[1] = p->y + (v->y / 1.8f - 0.5f) * p->height;
     position[2] = p->z + horizontalScale * (rightZ * v->x + forwardZ * v->z);
