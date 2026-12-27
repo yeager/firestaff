@@ -12379,3 +12379,21 @@ for all natural encounters. Lord Order has no natural dungeon encounter
 in the inspected source, and some aspects are absent in the original.
 The Ruster, Materializer and Lord Order shapes remain interpretations
 of the available source references.
+
+
+## CSB Modern Rockpile attack material
+
+The naturally reached F31J encounter in
+[the capture notes](docs/csb/TSUGARU_CAPTURE.md) exposed red attack arcs
+in G606. The Modern shared mesh previously used the same material for
+front and attack. Attack instances now use a separate cached texture with
+white eye and red spark slots drawn from the active F31 palette. The
+spark slot has a modest emissive contribution. Front instances and the
+stone and wood slots retain their previous material.
+
+The shared-creature unit test checks swatches, unchanged slots and
+capacity rejection. F31E/J original-media GL tests decode G606 and
+compare identical attack geometry with the two materials. Both passed
+on the desktop GPU and Mesa software GL. The slot mapping and emission
+are Modern interpretations. The live attack captures remain unsynchronized
+and no post-change full-application visual comparison was performed.

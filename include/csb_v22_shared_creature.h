@@ -19,6 +19,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   int *vertex_count);
 int csb_v22_shared_creature_texture(int type, const uint8_t palette_rgb6[16][3],
                                     uint8_t *rgba, size_t capacity);
+/* F31 G606 attack palette for the Rockpile's eye and lightning slots.
+ * Other slots retain the front material. */
+int csb_v22_rockpile_attack_texture(const uint8_t palette_rgb6[16][3],
+                                     uint8_t *rgba, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Oitu shell. */
 int csb_v22_oitu_detail(uint8_t *detail, size_t capacity);
 

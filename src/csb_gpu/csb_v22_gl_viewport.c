@@ -131,6 +131,9 @@ typedef struct CSB_V22_GLViewportState {
     float *shared_templates[CSB_V22_SHARED_CREATURE_COUNT * 8];
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
+    uint8_t *rockpile_attack_rgba;
+    int rockpile_attack_texture_valid;
+    uint64_t rockpile_attack_texture_id;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
@@ -328,6 +331,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
+    free(state->rockpile_attack_rgba);
     free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
@@ -2059,6 +2063,7 @@ static int prepare_scene_actors(
         state->mail_aketon_texture_valid = 0;
         state->boots_texture_valid[0] = state->boots_texture_valid[1] = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
+        state->rockpile_attack_texture_valid = 0;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -3487,6 +3492,17 @@ static int prepare_scene_actors(
                     state->shared_texture_id[asset] = state->next_texture_id;
                     state->shared_texture_valid[asset] = 1;
                 }
+                if (group->creature_type == 7 && attack &&
+                    !state->rockpile_attack_texture_valid) {
+                    if (!state->rockpile_attack_rgba)
+                        state->rockpile_attack_rgba = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->rockpile_attack_rgba ||
+                        !csb_v22_rockpile_attack_texture(active_palette_rgb6,
+                            state->rockpile_attack_rgba, CSB_V22_SHARED_TEXTURE_BYTES) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->rockpile_attack_texture_id = state->next_texture_id;
+                    state->rockpile_attack_texture_valid = 1;
+                }
                 if (group->creature_type == 21 && !state->oitu_detail) {
                     state->oitu_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->oitu_detail ||
@@ -3558,6 +3574,13 @@ static int prepare_scene_actors(
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].texture_id = state->shared_texture_id[asset];
+                if (group->creature_type == 7 && attack) {
+                    draws[count].rgba = state->rockpile_attack_rgba;
+                    draws[count].texture_id = state->rockpile_attack_texture_id;
+                    /* Only the red arc slot emits. The eye stays lit normally. */
+                    draws[count].emissive_bands = 1u << 3;
+                    draws[count].emissive_strength = 0.6f;
+                }
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

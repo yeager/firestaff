@@ -22,6 +22,7 @@
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_shared_creature.h"
 #include "csb_v22_tripo_golem.h"
 #include "csb_v22_bob_creature.h"
 #include "csb_v22_mummy_aspect_pc34.h"
@@ -408,6 +409,66 @@ done:
     return ok;
 }
 
+static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const float projection[16],
+    const uint8_t palette[16][3], const uint8_t *graphics, size_t graphics_size,
+    uint8_t *front_frame, uint8_t *attack_frame, size_t size)
+{
+    uint8_t indexed[160*112], *front = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    uint8_t *attack = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    CSB_V22_ActorPacket packet = {0};
+    CSB_V22_GLActorDraw actor = {0};
+    unsigned colors[16] = {0};
+    int count, ok = 0, stage = 0;
+    if (!front || !attack || !vertices ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 606,
+            indexed, sizeof(indexed), &receipt)) goto done;
+    stage = 1;
+    for (size_t i = 0; i < receipt.pixel_count; ++i) {
+        if (indexed[i] >= 16) goto done;
+        ++colors[indexed[i]];
+    }
+    if (!colors[8] || !colors[15] ||
+        !csb_v22_shared_creature_texture(7, palette, front,
+                                         CSB_V22_SHARED_TEXTURE_BYTES) ||
+        !csb_v22_rockpile_attack_texture(palette, attack,
+                                          CSB_V22_SHARED_TEXTURE_BYTES) ||
+        !csb_v22_shared_creature_build(7, 0, 1, vertices, capacity, &count))
+        goto done;
+    stage = 2;
+    for (int i = 0; i < count; ++i) vertices[i*8+2] -= 0.9f;
+    packet.vertex_count = count;
+    packet.extended_vertices = vertices;
+    actor.packet = &packet;
+    actor.rgba = front;
+    actor.rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
+    actor.width = CSB_V22_SHARED_TEXTURE_WIDTH;
+    actor.height = CSB_V22_SHARED_TEXTURE_HEIGHT;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+            projection, front_frame, size, WIDTH*4)) goto done;
+    actor.rgba = attack;
+    actor.emissive_bands = 1u << 3;
+    actor.emissive_strength = 0.6f;
+    if (!csb_v22_gl_renderer_draw_with_actors(renderer, scene, &actor, 1,
+            projection, attack_frame, size, WIDTH*4)) goto done;
+    stage = 3;
+    size_t changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        changed += memcmp(front_frame+i, attack_frame+i, 3) != 0;
+    if (changed < 100) goto done;
+    printf("CSB Rockpile G606: red=%u white=%u attack_material_pixels=%zu\n",
+           colors[8], colors[15], changed);
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "Rockpile check failed at %d colors=%u/%u\n",
+                     stage, colors[8], colors[15]);
+    free(vertices); free(attack); free(front);
+    return ok;
+}
+
 static int check_golem_index(CSB_V22_GLRenderer *renderer,
     const CSB_V22_DrawPacket *scene, const float projection[16],
     const uint8_t palette[16][3], uint8_t *plain, uint8_t *indexed,
@@ -758,6 +819,11 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-rockpile-attack") == 0) {
+        ok = check_rockpile_attack(&renderer, &packet, view_projection, palette,
+            graphics, graphics_size, first, second, pixels);
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-golem-index") == 0) {
         ok = check_golem_index(&renderer, &packet, view_projection, palette,
                                first, second, saved, pixels);

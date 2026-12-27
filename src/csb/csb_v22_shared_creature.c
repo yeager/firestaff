@@ -209,3 +209,21 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
     }
     return 1;
 }
+
+int csb_v22_rockpile_attack_texture(const uint8_t palette[16][3],
+                                     uint8_t *rgba, size_t capacity)
+{
+    if (!csb_v22_shared_creature_texture(7, palette, rgba, capacity)) return 0;
+    /* F31 GRAPHICS.DAT item 606 contains red index 8 on the arcs and
+     * white index 15 in the central eye. The shared mesh assigns these
+     * to slots 3 and 2 respectively. Preserve stone and timber slots. */
+    for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y)
+        for (int x = CSB_V22_SHARED_TEXTURE_WIDTH/2;
+             x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+            int color = x < 3*CSB_V22_SHARED_TEXTURE_WIDTH/4 ? 15 : 8;
+            size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x)*4u;
+            for (int c = 0; c < 3; ++c)
+                rgba[i+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+        }
+    return 1;
+}

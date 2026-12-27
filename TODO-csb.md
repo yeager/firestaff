@@ -4384,3 +4384,11 @@ reflections, or tree canopy for sunlight shafts. The opt-in planar pass
 and ripple controls have been tested on controlled source floor geometry.
 Connect them only if a source-backed water surface is identified.
 Existing environment reflections remain available on PBR materials.
+
+
+## CSB Modern Rockpile live attack review
+
+Repeat the natural F31J route in docs/csb/TSUGARU_CAPTURE.md after the
+attack material change. Compare front and attack poses, simultaneous
+instances and the red arcs with matched original captures. The focused
+GL check uses controlled geometry and does not establish live parity.

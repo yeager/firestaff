@@ -99,6 +99,29 @@ int main(void)
         for (size_t i = 3; i < CSB_V22_SHARED_TEXTURE_BYTES; i += 4)
             assert(texture[i] == 255);
     }
+    {
+        uint8_t *front = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+        assert(front);
+        assert(csb_v22_shared_creature_texture(7, palette, front,
+                                               CSB_V22_SHARED_TEXTURE_BYTES));
+        assert(!csb_v22_rockpile_attack_texture(palette, texture,
+                                               CSB_V22_SHARED_TEXTURE_BYTES-1));
+        assert(csb_v22_rockpile_attack_texture(palette, texture,
+                                              CSB_V22_SHARED_TEXTURE_BYTES));
+        for (int y = 0; y < CSB_V22_SHARED_TEXTURE_HEIGHT; ++y)
+            for (int x = 0; x < CSB_V22_SHARED_TEXTURE_WIDTH; ++x) {
+                size_t i = ((size_t)y * CSB_V22_SHARED_TEXTURE_WIDTH + x)*4u;
+                if (x < CSB_V22_SHARED_TEXTURE_WIDTH/2)
+                    assert(memcmp(front+i, texture+i, 4) == 0);
+                else {
+                    int color = x < 3*CSB_V22_SHARED_TEXTURE_WIDTH/4 ? 15 : 8;
+                    for (int c = 0; c < 3; ++c)
+                        assert(texture[i+c] == (uint8_t)(palette[color][c]*(255.0f/63.0f)));
+                    assert(texture[i+3] == 255);
+                }
+            }
+        free(front);
+    }
     int count = 0;
     assert(!csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_oitu_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
