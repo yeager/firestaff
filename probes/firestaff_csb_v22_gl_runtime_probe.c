@@ -291,6 +291,37 @@ static int compare_milliseconds(const void *left, const void *right)
     return (a > b) - (a < b);
 }
 
+/* Optional large-output test using the same original-media scene. Render
+ * at half scene resolution to bound the cost while retaining 7680 x 2160
+ * display output. This is separate from the small default smoke test. */
+static int check_wide_extent(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment)
+{
+    const int width = 7680, height = 2160, stride = width * 4;
+    const size_t size = (size_t)stride * height;
+    CSB_V22_GLRenderer renderer = {0};
+    uint8_t *pixels = (uint8_t *)malloc(size + 16);
+    float projection[16];
+    int ok = pixels && csb_v22_gl_frame_bridge_projection(width, height, projection) &&
+        csb_v22_gl_renderer_create_scaled(&renderer, width, height, 0.5f,
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS);
+    if (ok) {
+        size_t distinct = 0;
+        memset(pixels, 0x5a, size + 16);
+        ok = csb_v22_gl_renderer_draw(&renderer, packet, projection, pixels, size, stride);
+        for (size_t i = 4; i < size; i += 4)
+            distinct += memcmp(pixels, pixels + i, 3) != 0;
+        for (size_t i = size; i < size + 16; ++i) ok &= pixels[i] == 0x5a;
+        ok &= distinct > 100;
+    }
+    csb_v22_gl_renderer_destroy(&renderer);
+    free(pixels);
+    if (ok) puts("CSB original scene: 7680x2160 output at 0.5 scene scale, readback bounded");
+    return ok;
+}
+
 static int check_scene_scale(const CSB_V22_DrawPacket *packet,
     const CSB_V22_LiveMaterialF31 *material, const float *environment,
     const float projection[16], const uint8_t *native, uint8_t *scaled,
@@ -585,6 +616,10 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-wide-extent") == 0) {
+        ok = check_wide_extent(&packet, material, environment);
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--bench-scene-scale") == 0) {
         ok = bench_scene_scale(&packet, material, environment);
         goto cleanup;
