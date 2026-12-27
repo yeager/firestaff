@@ -47,6 +47,15 @@ class ExpandGlslTest(unittest.TestCase):
             expanded, _ = MODULE.expand(root / "app/shader.frag", [root])
             self.assertIn("float f;", expanded)
 
+    def test_commented_includes_are_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = '/*\n#include "missing.glsl"\n*/\n// #include "also-missing"\n'
+            (root / "shader.frag").write_text(source)
+            expanded, names = MODULE.expand(root / "shader.frag", [])
+            self.assertEqual(expanded, source)
+            self.assertEqual(len(names), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

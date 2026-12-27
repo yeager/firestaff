@@ -11,6 +11,37 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]\s*(?://.*)?$')
 SYMBOL = re.compile(r'^[A-Za-z_][A-Za-z_0-9]*$')
 
 
+def directive_text(line, in_block):
+    """Mask comments for directive detection without changing emitted source."""
+    masked, i, quoted = [], 0, False
+    while i < len(line):
+        pair = line[i:i + 2]
+        if in_block:
+            if pair == "*/":
+                masked.extend("  ")
+                i += 2
+                in_block = False
+            else:
+                masked.append(" ")
+                i += 1
+        elif quoted:
+            masked.append(line[i])
+            if line[i] == '"' and (i == 0 or line[i - 1] != "\\"):
+                quoted = False
+            i += 1
+        elif pair == "//":
+            break
+        elif pair == "/*":
+            masked.extend("  ")
+            i += 2
+            in_block = True
+        else:
+            quoted = line[i] == '"'
+            masked.append(line[i])
+            i += 1
+    return "".join(masked), in_block
+
+
 def expand(source, include_roots):
     """Return expanded source and numeric GLSL source IDs for diagnostics."""
     source = source.resolve(strict=True)
@@ -28,8 +59,10 @@ def expand(source, include_roots):
             ids[path] = len(ids)
         source_id = ids[path]
         result = []
+        in_block = False
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(True), 1):
-            match = INCLUDE.match(line.rstrip("\r\n"))
+            directive, in_block = directive_text(line.rstrip("\r\n"), in_block)
+            match = INCLUDE.match(directive)
             if not match:
                 result.append(line if line.endswith("\n") else line + "\n")
                 continue
