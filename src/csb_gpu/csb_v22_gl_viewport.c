@@ -8,6 +8,7 @@
 #include "csb_v22_wide_floor_object.h"
 #include "csb_v22_wide_potion.h"
 #include "csb_v22_wide_floor_ornament.h"
+#include "csb_v22_wide_floor_footprints.h"
 #include "csb_v22_floor_ornament_world.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v22_gl_renderer.h"
@@ -25,7 +26,6 @@
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_shared_gem.h"
-#include "csb_v22_corbum.h"
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
 #include "csb_v22_shared_scroll.h"
@@ -174,11 +174,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t chest_texture_id;
     uint8_t chest_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t chest_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *gem_templates[4];
-    int gem_vertex_count[4], gem_texture_valid[4];
-    uint64_t gem_texture_id[4];
-    uint8_t gem_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t gem_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *gem_templates[3];
+    int gem_vertex_count[3], gem_texture_valid[3];
+    uint64_t gem_texture_id[3];
+    uint8_t gem_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t gem_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     float *food_templates[8];
     int food_vertex_count[8], food_texture_valid[8];
     uint64_t food_texture_id[8];
@@ -369,7 +369,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->rockpile_detail);
     free(state->oitu_detail);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
-    for (slot = 0; slot < 4; ++slot) free(state->gem_templates[slot]);
+    for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
     free(state->round_potion_template);
@@ -1343,25 +1343,21 @@ static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    int gem = subtype == 46 ? 3 : subtype >= 26 && subtype <= 28 ? subtype - 26 : -1;
-    if (gem < 0 || gem >= 4) return 0;
+    int gem = subtype - 26;
+    if (gem < 0 || gem >= 3) return 0;
     if (!state->gem_templates[gem]) {
         state->gem_templates[gem] = malloc(capacity * sizeof(float));
         if (!state->gem_templates[gem] ||
-            !(gem == 3 ? csb_v22_corbum_build(state->gem_templates[gem],
-                capacity, &state->gem_vertex_count[gem]) :
-              csb_v22_shared_gem_build(subtype, state->gem_templates[gem],
-                capacity, &state->gem_vertex_count[gem]))) {
+            !csb_v22_shared_gem_build(subtype, state->gem_templates[gem],
+                capacity, &state->gem_vertex_count[gem])) {
             free(state->gem_templates[gem]);
             state->gem_templates[gem] = NULL;
             return 0;
         }
     }
     if (!state->gem_texture_valid[gem]) {
-        if (!(gem == 3 ? csb_v22_corbum_textures(palette, state->gem_color[gem],
-                state->gem_detail[gem], sizeof(state->gem_color[gem])) :
-              csb_v22_shared_gem_textures(subtype, palette, state->gem_color[gem],
-                state->gem_detail[gem], sizeof(state->gem_color[gem]))) ||
+        if (!csb_v22_shared_gem_textures(subtype, palette, state->gem_color[gem],
+                state->gem_detail[gem], sizeof(state->gem_color[gem])) ||
             ++state->next_texture_id == 0) return 0;
         state->gem_texture_id[gem] = state->next_texture_id;
         state->gem_texture_valid[gem] = 1;
@@ -1378,7 +1374,7 @@ static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
     draw->texture_id = state->gem_texture_id[gem];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic = gem == 3 ? 0.55f : 0.05f;
+    draw->metallic = 0.05f;
     return 1;
 }
 
@@ -2644,11 +2640,10 @@ static int prepare_scene_actors(
                     continue;
                 }
             }
-            if (group->type == 10 && ((group->object_subtype >= 26 &&
+            if (group->type == 10 && group->object_subtype >= 26 &&
                 group->object_subtype <= 28 &&
                 native_graphic == (group->object_subtype == 26 ? 502 :
-                                   group->object_subtype == 27 ? 559 : 560)) ||
-                (group->object_subtype == 46 && native_graphic == 572))) {
+                                   group->object_subtype == 27 ? 559 : 560)) {
                 if (!prepare_gem_actor(state, group->object_subtype, 0,
                         actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
@@ -2980,11 +2975,10 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 10 && ((object.subtype_index >= 26 &&
+                if (object.thing_type == 10 && object.subtype_index >= 26 &&
                     object.subtype_index <= 28 &&
                     native_graphic == (object.subtype_index == 26 ? 502 :
-                        object.subtype_index == 27 ? 559 : 560)) ||
-                    (object.subtype_index == 46 && native_graphic == 572))) {
+                        object.subtype_index == 27 ? 559 : 560)) {
                     if (!prepare_gem_actor(state, object.subtype_index, 1,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
@@ -4249,61 +4243,69 @@ static int prepare_wide_floor_decals(
         const CSB_V22_WideCell *cell = &scene->cells.cells[i];
         int raw = cell->raw_square;
         CSB_V22_WideFloorOrnament ornament;
-        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        CSB_V22_WideFloorFootprints footprints;
         if ((raw >> 5) == 0) continue; /* wall faces are handled separately */
         if ((raw >> 5) != 1 || (raw & 7)) return -1;
         if (cell->depth < 1 || cell->depth > 3) continue;
-        /* The F0172 callback belongs to the boot profile's live runtime.
-         * Never resolve a separately supplied runtime against that pose. */
+        /* Both F0172 lookups must use the profile's live pose. */
         if (runtime != &profile->runtime) {
             if ((raw & 0x18) || runtime->pc34_party_scents.count) return -1;
             continue;
         }
-        if (csb_v1_boot_floor_footprints_visible_pc34(
-                profile, cell->depth, cell->lateral)) return -1;
         if (!csb_v22_wide_floor_ornament_build(profile, &scene->cells, i,
-                                                &ornament)) return -1;
-        if (!ornament.present) continue;
-        if (count >= CSB_V22_GL_MAX_FLOOR_DECALS || !graphics ||
-            !profile->fmtowns_layout696_bytes) return -1;
-        if (state->floor_graphic[count] != ornament.graphic_index) {
-            /* Decoding may fail after partially overwriting the old pixels.
-             * Never reuse that old key after a failed conversion. */
-            state->floor_graphic[count] = 0;
-            if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-                    (uint16_t)ornament.graphic_index, indices, sizeof(indices),
-                    &receipt) || !receipt.width || !receipt.height ||
-                receipt.width > 512 || receipt.height > 512 ||
-                receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
-                receipt.pixel_count != (size_t)receipt.width * receipt.height)
-                return -1;
-            if (!state->floor_rgba[count])
-                state->floor_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
-            if (!state->floor_rgba[count]) return -1;
-            for (size_t p = 0; p < receipt.pixel_count; ++p) {
-                unsigned index = indices[p];
-                uint8_t *rgba = state->floor_rgba[count] + p * 4u;
-                if (index >= 16) return -1;
-                for (int c = 0; c < 3; ++c) {
-                    if (palette[index][c] > 63) return -1;
-                    rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                                                &ornament) ||
+            !csb_v22_wide_floor_footprints_build(profile, &scene->cells, i,
+                                                 &footprints)) return -1;
+        /* F0108 draws the ordinary ornament before its C15 recursion. */
+        for (int pass = 0; pass < 2; ++pass) {
+            int present = pass ? footprints.present : ornament.present;
+            int graphic = pass ? footprints.graphic_index : ornament.graphic_index;
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            if (!present) continue;
+            if (count >= CSB_V22_GL_MAX_FLOOR_DECALS || !graphics ||
+                !profile->fmtowns_layout696_bytes) return -1;
+            if (state->floor_graphic[count] != graphic) {
+                /* A failed decode must invalidate the previous cache key. */
+                state->floor_graphic[count] = 0;
+                if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                        (uint16_t)graphic, indices, sizeof(indices),
+                        &receipt) || !receipt.width || !receipt.height ||
+                    receipt.width > 512 || receipt.height > 512 ||
+                    receipt.pixel_count > CSB_V22_FLOOR_DECAL_PIXELS ||
+                    receipt.pixel_count != (size_t)receipt.width * receipt.height)
+                    return -1;
+                if (!state->floor_rgba[count])
+                    state->floor_rgba[count] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+                if (!state->floor_rgba[count]) return -1;
+                for (size_t p = 0; p < receipt.pixel_count; ++p) {
+                    unsigned index = indices[p];
+                    uint8_t *rgba = state->floor_rgba[count] + p * 4u;
+                    if (index >= 16) return -1;
+                    for (int c = 0; c < 3; ++c) {
+                        if (palette[index][c] > 63) return -1;
+                        rgba[c] = (uint8_t)((palette[index][c] * 255u + 31u) / 63u);
+                    }
+                    rgba[3] = index == 10 ? 0 : 255;
                 }
-                rgba[3] = index == 10 ? 0 : 255;
+                state->floor_graphic[count] = graphic;
+                state->floor_width[count] = receipt.width;
+                state->floor_height[count] = receipt.height;
             }
-            state->floor_graphic[count] = ornament.graphic_index;
-            state->floor_width[count] = receipt.width;
-            state->floor_height[count] = receipt.height;
-        }
-        int width = state->floor_width[count], height = state->floor_height[count];
-        if (!csb_v22_floor_ornament_world_build(profile->fmtowns_layout696_bytes,
+            int width = state->floor_width[count], height = state->floor_height[count];
+            int placed = pass ? csb_v22_floor_footprints_world_build(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                &footprints, cell, width, height, &state->floor_world[count]) :
+                csb_v22_floor_ornament_world_build(profile->fmtowns_layout696_bytes,
                 profile->fmtowns_layout696_size, &ornament, cell, width, height,
-                &state->floor_world[count])) return -1;
-        draws[count].world = &state->floor_world[count];
-        draws[count].rgba = state->floor_rgba[count];
-        draws[count].rgba_size = (size_t)width * height * 4u;
-        draws[count].width = width;
-        draws[count].height = height;
-        ++count;
+                &state->floor_world[count]);
+            if (!placed) return -1;
+            draws[count].world = &state->floor_world[count];
+            draws[count].rgba = state->floor_rgba[count];
+            draws[count].rgba_size = (size_t)width * height * 4u;
+            draws[count].width = width;
+            draws[count].height = height;
+            ++count;
+        }
     }
     return count;
 }

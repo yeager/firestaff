@@ -13457,3 +13457,16 @@ mirroring and anchor projection. Inscription tests use controlled text and
 original graphics. These adapters do not yet establish natural scene
 visibility. Japanese glyphs require an external glyph provider and the
 separate inscription plaque remains open.
+
+## CSB Modern scent footprints
+
+The wide floor pass now submits F0108 C15 footprints after the ordinary
+floor ornament when the live F0172 scent window admits them. Original
+graphics supply coverage and palette colors, and C696 supplies placement.
+The pass keeps the existing bounded decal capacity and fails closed on
+unsupported input.
+
+F31E/J offscreen GL tests each found 1,866 changed pixels in a controlled
+scene. CPU and shared-texture composition matched byte for byte. The combined
+pass differs from either decal alone. Natural scent progression and live
+panoramic presentation remain unverified.
