@@ -596,6 +596,48 @@ static void test_option_script_selection(void)
     printf("  PASS: option_script_selection\n");
 }
 
+typedef struct {
+    DM2_V1_EventClock clock;
+    unsigned mask;
+    unsigned ui_calls;
+} OptionClockFixture;
+
+static int clock_option_bits(void *ctx, uint8_t mask)
+{
+    OptionClockFixture *f = ctx;
+    f->mask |= mask;
+    return 0;
+}
+
+static void clock_option_delay(void *ctx, uint8_t delay)
+{
+    ((OptionClockFixture *)ctx)->clock.delay = delay;
+}
+
+static int clock_option_ui(void *ctx)
+{
+    ((OptionClockFixture *)ctx)->ui_calls++;
+    return 1;
+}
+
+static void test_source_option_clock(void)
+{
+    OptionClockFixture f = {0};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.add_charsheet_option_bits = clock_option_bits;
+    cb.set_delay = clock_option_delay;
+    cb.handle_current_ui_event = clock_option_ui;
+    f.clock.cursor = dm2_v1_option_event_script(0x8e);
+    assert(dm2_v1_event_clock_advance(&f.clock, 0, &cb, &f));
+    assert(f.mask == 4 && f.clock.delay == 6 && f.ui_calls == 0);
+    assert(!dm2_v1_event_clock_advance(&f.clock, 5, &cb, &f));
+    assert(f.clock.delay == 1 && f.ui_calls == 0);
+    assert(dm2_v1_event_clock_advance(&f.clock, 1, &cb, &f));
+    assert(!f.clock.cursor && f.ui_calls == 1);
+    printf("  PASS: source_option_clock\n");
+}
+
 static void clock_delay(void *ctx, uint8_t delay)
 {
     ((DM2_V1_EventClock *)ctx)->delay = delay;
@@ -645,6 +687,7 @@ int main(void)
     test_exec_event_source_sequence();
     test_event_clock();
     test_option_script_selection();
+    test_source_option_clock();
     test_exec_event_terminal_opcode();
     test_exec_event_source_option_timing();
     test_exec_event_null_safety();
@@ -653,6 +696,6 @@ int main(void)
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 20 tests passed.\n");
+    printf("All 21 tests passed.\n");
     return 0;
 }
