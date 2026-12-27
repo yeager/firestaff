@@ -2463,6 +2463,86 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
+    /* Original Chani mirror and source F0003 handoff. The first door
+     * admits G819 at D2, then G613 as group 0x10a9 enters D1. */
+    {
+        const int left=M11_DM1_MOUSE_MASK_LEFT;
+        view.presentationMode=M12_PRESENTATION_V22_MODERN;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=0;
+        view.world.party.mapX=14;view.world.party.mapY=3;view.world.party.direction=0;
+        if(!pointer_click(&view,indexed,112,83,left)||!view.candidateMirrorPanelActive||
+           !pointer_click(&view,indexed,130,115,left)||view.world.party.championCount!=1)goto done;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=1;
+        view.world.party.mapX=6;view.world.party.mapY=0;view.world.party.direction=2;
+        if(M11_GameView_AdvanceIdleTick(&view)==M11_GAME_INPUT_IGNORED ||
+           view.world.partyMapIndex!=1 ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(&view),
+                &view.world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !pointer_click(&view,indexed,167,81,left))goto done;
+        unsigned seen=0;
+        for(int i=0;i<48 && seen<2;i++){
+            if(M11_GameView_AdvanceIdleTick(&view)==M11_GAME_INPUT_IGNORED)goto done;
+            M11_GameView_Draw(&view,indexed,320,200);
+            M11_Dm1CreatureHostPresentationReceipt draw={0};
+            M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+            if(!draw.valid || draw.graphicsId!=(seen?613:819))continue;
+            uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+#endif
+            if(draw.groupThing!=0x10a9 || draw.sourceMapX!=6 || draw.sourceMapY!=(seen?1:2) ||
+               M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+               !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
+               !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                   &creatures,&items) || creatures!=1 || items)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
+#endif
+            unsigned covered=0,protected=0,bright=0;
+            for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+                int at=y*224+x;
+                const uint8_t *pixel=rgba+((y+33)*4*1280+x*4)*4;
+                if(writers[at]){
+                    covered++;
+                    bright+=pixel[0]>100 && pixel[1]>90;
+                }
+                if(itemWriters[at]){
+                    protected++;
+                    for(int j=0;j<2;j++)for(int k=0;k<2;k++)
+                        if(memcmp(pixel+(j*2*1280+k*2)*4,
+                            palette[expected_source(indexed,owner,x,y,k,j)],3))goto done;
+                }
+            }
+            printf("PC34 G%d source=%u protected=%u bright=%u\n",draw.graphicsId,covered,protected,bright);
+            if(covered!=(seen?1880u:802u) || protected!=(seen?11u:20u) ||
+               bright<covered/4u)goto done;
+            ++seen;
+        }
+        if(seen!=2)goto done;
+        /* F0162 skips D4C sensors but must still reach a valid weapon.
+         * A truncated weapon table cannot authorize the replacement. */
+        struct DungeonThings_Compat *things=view.world.things;
+        unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(view.world.dungeon,things,1,6,4);
+        for(int i=0;i<2;i++){
+            if(THING_GET_TYPE(t)!=THING_TYPE_SENSOR)goto done;
+            t=F0512_DUNGEON_GetThingNext_Compat(things,t);
+        }
+        if(THING_GET_TYPE(t)!=THING_TYPE_WEAPON || THING_GET_INDEX(t)>=(unsigned)things->weaponCount)
+            goto done;
+        int original=things->weaponCount;
+        uint64_t rejected=UINT64_MAX;
+        things->weaponCount=(int)THING_GET_INDEX(t);
+        int ok=M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&rejected);
+        things->weaponCount=original;
+        if(!ok || rejected)goto done;
+    }
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
     if(!flask_pickup_check(&view,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",

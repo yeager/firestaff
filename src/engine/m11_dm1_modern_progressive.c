@@ -6,6 +6,7 @@
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_floor_ornament_pc34_compat.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_backend_registry.h"
@@ -318,17 +319,21 @@ static int progressive_source_scope(const M11_GameViewState *view,
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     int singleItem=!floorSensor && progressive_single_item();
     int wallOrnamentsVerified=0;
-    int oituProfile=0;
+    int oituProfile=0,mummyFront=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     if(floorSensor && drawCount>=1 && drawCount<=3){
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
-        if(draw.valid && draw.creatureLane && draw.creatureType==21 &&
-           draw.graphicsId==654 && draw.depthIndex==0){
+        if(draw.valid && draw.creatureLane){
             M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
             M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
-            oituProfile=schedule.valid && schedule.planReady &&
+            int planned=schedule.valid && schedule.planReady &&
                 schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+            oituProfile=planned && draw.creatureType==21 &&
+                draw.graphicsId==654 && draw.depthIndex==0;
+            mummyFront=planned && drawCount==1 && draw.creatureType==10 &&
+                ((draw.graphicsId==613 && draw.depthIndex==0) ||
+                 (draw.graphicsId==819 && draw.depthIndex==1));
         }
     }
     for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
@@ -380,6 +385,22 @@ static int progressive_source_scope(const M11_GameViewState *view,
         int guard;
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
+            /* DUNVIEW.C F0128:8466-8477 only visits D4L/C/R through
+             * F0162 (DUNGEON.C:1762 skips sensors) and F0115. PC34
+             * G2028[16..18] is -1, so a D4 weapon cannot reach C2500
+             * (DUNVIEW.C:373,4811,4923). Keep visiting the chain and
+             * protect all nearer item and door writers as usual. */
+            if(mummyFront && forward==4 && element==DUNGEON_ELEMENT_WALL &&
+               dm1_viewport_3d_f0115_c2500_c2900_row(forward,side)<0 &&
+               (type==THING_TYPE_SENSOR || type==THING_TYPE_WEAPON)){
+                if(things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
+                   (type==THING_TYPE_SENSOR && (!things->sensors || things->sensorCount<=0 ||
+                       index>=(unsigned)things->sensorCount)) ||
+                   (type==THING_TYPE_WEAPON && (!things->weapons || things->weaponCount<=0 ||
+                       index>=(unsigned)things->weaponCount)))return 0;
+                thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                continue;
+            }
             if(remote && type==THING_TYPE_TEXTSTRING && element==DUNGEON_ELEMENT_WALL &&
                things->thingCounts[type]>0 && index<(unsigned)things->thingCounts[type]){
                 floorSensor->oituProfiles=1;
