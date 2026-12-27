@@ -8,6 +8,7 @@
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_actor_detail.h"
 #include "csb_v22_brdf_lut.h"
+#include "csb_v22_ceiling_pbr.h"
 #include "csb_v22_render_extent.h"
 #include "csb_v22_wall_ubo.h"
 #include "csb_v22_source_projection.h"
@@ -293,9 +294,11 @@ static const char scene_fragment_source[] =
     "if(source_mask!=0&&planar_pass==0&&abs(world_normal.y)>0.95){"
     "vec4 r=world_normal.y>0.0?floor_source_rect:ceiling_source_rect;"
     "if(all(greaterThanEqual(uv,r.xy-0.000001))&&"
-    "all(lessThanEqual(uv,r.zw+0.000001)))"
-    "source=texture(albedo_atlas,horizontal_tint_uv(gl_FragCoord.xy,"
-    "scene_extent,r,world_normal.y>0.0?0:1,horizontal_source_flip));}\n"
+    "all(lessThanEqual(uv,r.zw+0.000001))){"
+    "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
+    "world_normal.y>0.0?0:1,horizontal_source_flip);"
+    "source=world_normal.y<0.0?horizontal_ceiling_tint(albedo_atlas,tint_uv,r):"
+    "texture(albedo_atlas,tint_uv);}}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
     "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
@@ -648,6 +651,8 @@ int csb_v22_gl_renderer_load_shared_dungeon(
         CSB_V22_F31_DOOR_D1C_SET3, CSB_V22_F31_DOOR_DESTROYED_D1C_SET1,
         CSB_V22_F31_DOOR_DESTROYED_D1C_SET2, CSB_V22_F31_DOOR_DESTROYED_D1C_SET3};
     CSB_V22_GLState *state;
+    uint8_t *ceiling = NULL;
+    const size_t ceiling_bytes = 1024u * 1024u * 4u;
     CSB_V22_GLHostBindings host;
     GLuint maps[3] = {0};
     GLfloat bounds[11][4];
@@ -664,6 +669,14 @@ int csb_v22_gl_renderer_load_shared_dungeon(
         bounds[i][1] = r->v0;
         bounds[i][2] = r->u1;
         bounds[i][3] = r->v1;
+    }
+    /* The F31 ceiling is granular rock. Keep its relief independent of
+     * the shared masonry map used by other surfaces and games. */
+    ceiling = malloc(ceiling_bytes * 3u);
+    if (ceiling && !csb_v22_ceiling_pbr_build(1024, ceiling,
+            ceiling + ceiling_bytes, ceiling + 2u*ceiling_bytes, ceiling_bytes)) {
+        free(ceiling);
+        ceiling = NULL;
     }
     capture_host_bindings(&host);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
@@ -698,6 +711,13 @@ int csb_v22_gl_renderer_load_shared_dungeon(
             glTexParameterf(GL_TEXTURE_2D_ARRAY,
                             GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
         for (int layer = 0; layer < 4; ++layer) {
+            if (layer == 1 && ceiling) {
+                glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+                glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer,
+                    1024, 1024, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                    ceiling + (size_t)channel*ceiling_bytes);
+                continue;
+            }
             SDL_Surface *image = shared_map_surface(directory, names[layer],
                                                      channels[channel]);
             if (!image) goto cleanup;
@@ -717,6 +737,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     memset(maps, 0, sizeof(maps));
     ok = 1;
 cleanup:
+    free(ceiling);
     glDeleteTextures(3, maps);
     glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);

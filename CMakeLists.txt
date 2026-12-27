@@ -8340,6 +8340,9 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
     endforeach()
+    add_executable(test_csb_v22_ceiling_pbr tests/test_csb_v22_ceiling_pbr.c)
+    target_link_libraries(test_csb_v22_ceiling_pbr PRIVATE firestaff_csb_v2 m)
+    add_test(NAME csb_v22_ceiling_pbr COMMAND test_csb_v22_ceiling_pbr)
     add_executable(test_csb_v22_floor_ornament_world
         tests/test_csb_v22_floor_ornament_world.c
         src/csb/csb_v22_floor_ornament_world.c)

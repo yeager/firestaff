@@ -13232,3 +13232,18 @@ The full Modern GL original-media probe now sets the reference renderer's
 horizontal orientation to the same source pose as the viewport. Both F31E/J
 smoke tests pass, including the viewport/reference equality checks. The
 previous fixture compared different orientations after the parity fix.
+
+## CSB Modern granular ceiling material
+
+The F31 ceiling source is stippled, while the shared ceiling map depicts
+masonry. CSB Modern now generates a seamless rock surface with fine relief,
+roughness and cavity maps for its ceiling layer. The source-projected tint
+is filtered within the ceiling atlas region to reduce magnified stippling.
+Floor, wall and door maps remain unchanged. Missing allocation falls back
+to the existing shared ceiling map.
+
+The local generator test checks deterministic output, variation, valid
+normals and material ranges. F31E/J full GL smoke tests passed. A bundled
+Modern door scene was inspected visually. This is an artistic 3D
+interpretation of the ceiling and has not been validated on physical 4K
+hardware.

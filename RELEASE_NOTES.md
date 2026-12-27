@@ -10661,3 +10661,6 @@ through $D1F6. Interactive native movement remains under verification.
 
 - CSB Modern now mirrors floor and ceiling source tint together when
   the original dungeon pose selects the flipped horizontal images.
+
+- CSB Modern uses granular rock relief on dungeon ceilings and filters
+  magnified source stippling while retaining the original ceiling tint.
