@@ -4,11 +4,33 @@
 # mouthparts open. Keep the abdomen low and the two eyes far apart.
 h = hit
 def lift(k) = k | rot(-3*s,0,2*s,origin=(0,0,0.93)) | move(0,-0.076*h,0.198*h+0.026*s)
-body_abdomen = lift(icosphere(1,2) | scale(0.387,0.469,0.257) | move(0,0.047,0.931))
-body_brow = lift(egg(0.218,-0.114,1.119,0.185,0.235,0.153) | mirror("x"))
-body_head = lift(icosphere(1,2) | scale(0.204,0.191,0.188) | move(0.167,-0.241,0.914) | mirror("x"))
-body_crown = lift(stem([(0.012,0.355,1.086),(0.059,0.061,1.14),(0.068,-0.22,1.09),(0.019,-0.33,1.017)],[0.021,0.069,0.043,0.014]) | mirror("x"))
-body_rim = lift(stem([(0.032,-0.345,0.828),(0.169,-0.395,0.79),(0.301,-0.311,0.765),(0.336,-0.115,0.776),(0.322,0.127,0.802),(0.241,0.338,0.827)],[0.017,0.033,0.044,0.045,0.031,0.011]) | mirror("x"))
+# The paired G653 eye lobes share one carapace. Continue the ridge
+# from the cheeks to the back as in G654, above the soft underside.
+def mound(x,w) = max(0,1-(x/w)**2)**2
+def lobe(x,z) = 0.137*mound(x-0.218,0.231)*mound(z-0.957,0.258)
+def groove(x,z) = 0.019*mound(x,0.083)*mound(z-1.071,0.225)
+def plate(a,x,z) = max(0,cos(a))*(lobe(x,z)-groove(x,z))
+def arch(x,z) = 0.069*mound(x-0.204,0.185)*mound(z-1.193,0.214)
+def notch(x,z) = 0.059*mound(x,0.159)*mound(z-0.783,0.156)
+def shell(a,x,y,z) = (x,y-plate(a,abs(x),z),
+    z+max(0,cos(a))*notch(x,z)+arch(abs(x),z))
+def ring(z,w,tip,back) = [shell(a,w*sin(a),(back-tip)/2-(back+tip)*cos(a)/2,z)
+    for a in linspace(0,2*pi*27/28,28)]
+body_shell = lift(loft([[(0,0.041,0.673)],
+    ring(0.681,0.094,0.091,0.175),ring(0.707,0.19,0.205,0.279),
+    ring(0.731,0.254,0.24,0.333),ring(0.756,0.301,0.257,0.369),
+    ring(0.777,0.322,0.277,0.399),ring(0.789,0.345,0.301,0.413),
+    ring(0.804,0.36,0.319,0.423),ring(0.821,0.355,0.311,0.434),
+    ring(0.833,0.341,0.295,0.449),ring(0.853,0.357,0.323,0.468),
+    ring(0.887,0.377,0.343,0.504),ring(0.929,0.387,0.358,0.516),
+    ring(0.969,0.393,0.368,0.505),ring(0.996,0.394,0.363,0.497),
+    ring(1.026,0.389,0.361,0.481),ring(1.054,0.376,0.356,0.46),
+    ring(1.076,0.37,0.349,0.436),ring(1.089,0.374,0.354,0.422),
+    ring(1.106,0.383,0.351,0.397),ring(1.129,0.388,0.345,0.363),
+    ring(1.153,0.361,0.329,0.328),ring(1.17,0.327,0.301,0.299),
+    ring(1.184,0.286,0.27,0.263),ring(1.195,0.241,0.232,0.232),
+    ring(1.203,0.193,0.19,0.18),ring(1.207,0.121,0.135,0.107),
+    [(0,-0.01,1.21)]]))
 dark_eyes = lift(egg(0.209,-0.396,0.975,0.073,0.059,0.106) | rot(0,-38,0,origin=(0.209,-0.396,0.975)) | mirror("x"))
 light_eyes = lift(egg(0.196,-0.449,1.004,0.019,0.012,0.023) | mirror("x"))
 

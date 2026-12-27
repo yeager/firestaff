@@ -317,6 +317,45 @@ def vexirk_visibility(pose):
     return visibility
 
 
+def vexirk_eye_light(pose):
+    """Project the luminous front of each G630 eye onto the fitted face."""
+    import numpy as np
+
+    eyes, eye_indices = pose["light_eyes"]
+    skin, skin_indices = pose["dark_face"]
+    if len(eyes) != 84 or len(skin) != 1092 or list(pose)[:2] != ["light_eyes", "dark_face"]:
+        raise ValueError("Check Vexirk eye and face ranges after editing the Bob scene")
+    face = np.asarray(skin, dtype=np.float64) / SCALE
+    triangles = np.asarray(skin_indices).reshape(-1, 3)
+    a, b, c = face[triangles].transpose(1, 0, 2)
+    cross = np.cross(b-a, c-a)
+    normal = np.zeros_like(face)
+    for corners in triangles.T:
+        np.add.at(normal, corners, cross)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+
+    # Integrate the projected solid angle of the eye triangles. Weight
+    # their forward-facing area to favour the white core over the dim rim.
+    xyz = np.asarray(eyes, dtype=np.float64) / SCALE
+    a, b, c = xyz[np.asarray(eye_indices).reshape(-1, 3)].transpose(1, 0, 2)
+    patch = 0.5*np.cross(b-a, c-a)
+    area = np.linalg.norm(patch, axis=1)
+    if np.any(area == 0):
+        raise ValueError("Degenerate Vexirk eye triangle after quantization")
+    delta = (a+b+c)/3 - face[:, None, :]
+    distance2 = np.maximum(1e-10, np.sum(delta*delta, axis=2))
+    # Wrap the cosine slightly at grazing angles to approximate light
+    # scattered through the thin lids, including along their edge.
+    incident = np.einsum("ijk,ik->ij", delta, normal)
+    receive = np.maximum(0, (incident+0.25*np.sqrt(distance2))/1.25)
+    emit = np.maximum(0, -np.einsum("ijk,jk->ij", delta, patch))
+    weight = receive*emit / (distance2*(np.pi*distance2+area))
+    # Limit the reach of the flash to roughly one eye width.
+    weight *= np.maximum(0, 1-distance2/0.1**2)**2
+    light = weight @ (np.maximum(0, patch[:, 2])/area)
+    return np.rint(255*np.minimum(1, light)).astype(int).tolist()
+
+
 def bake(directory):
     sources = sorted(SCENES.glob("[0-9][0-9]-*.pipe"))
     if [int(p.name[:2]) for p in sources] != list(range(27)):
@@ -332,6 +371,7 @@ def bake(directory):
             raise ValueError(f"{path}: mismatched gait parts")
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
+            eye_light = vexirk_eye_light(strike)
         first, start = len(points), len(parts)
         count = 0
         for name, (vertices, indices) in rest.items():
@@ -375,6 +415,10 @@ def bake(directory):
     lines += ["const uint8_t dm1_modern_dragon_scales[] = {"]
     for i in range(0, len(scales), 32):
         lines.append(" " + ",".join(map(str, scales[i:i + 32])) + ",")
+    lines += ["};"]
+    lines += ["const uint8_t dm1_modern_vexirk_eye_light[1092] = {"]
+    for i in range(0, len(eye_light), 32):
+        lines.append(" " + ",".join(map(str, eye_light[i:i + 32])) + ",")
     lines += ["};"]
     lines += ["const uint8_t dm1_modern_vexirk_visibility[2][3863] = {"]
     for pose in visibility:

@@ -1014,6 +1014,12 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   bitangent[0]=geometryN[1]*tangent[2]-geometryN[2]*tangent[1];
   bitangent[1]=geometryN[2]*tangent[0]-geometryN[0]*tangent[2];
   bitangent[2]=geometryN[0]*tangent[1]-geometryN[1]*tangent[0];
+  /* Wall V increases with world Y on every side. N x T would
+   * invert the relief on +X and -Z faces. */
+  int masonry=stone&&id==0u&&s->sourceSmoothSurfaces&&fabsf(geometryN[1])<0.5f&&
+      m->normal.rgba8==s->proceduralNormal[0]&&
+      m->roughnessMap.rgba8==s->proceduralSurfaceRoughness[0];
+  if(masonry)bitangent[1]=1.0f;
   for(c=0;c<3;c++)mapped[c]=n[c]/127.5f-1.0f;
   if(floorSlope){
    /* Keep the mineral field, but do not cross G78's joints with a
@@ -1034,13 +1040,22 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    const uint8_t *grain=texel_linear(&m->roughnessMap,u*2.0f,v*2.0f,sample);
    if(grain){
     float fade=stone_smooth(limit((6.0f-depth)*0.25f,0.0f,1.0f));
-    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.65f*fade;
+    float brightness=1.0f+(grain[3]/255.0f-0.5f)*1.5f*fade;
     for(c=0;c<3;c++)base[c]*=brightness;
-    mapped[0]+=(grain[1]/255.0f-0.5f)*0.9f*fade;
-    mapped[1]+=(grain[2]/255.0f-0.5f)*0.9f*fade;
+    mapped[0]+=(grain[1]/255.0f-0.5f)*1.3f*fade;
+    mapped[1]+=(grain[2]/255.0f-0.5f)*1.3f*fade;
     const uint8_t *nfinish=m->normal.rgba8==s->proceduralNormal[id==1u]?
        texel_linear(&m->normal,u*2.0f,v*2.0f,finish):NULL;
     if(nfinish)rough=limit(rough+(nfinish[3]/255.0f-131.0f/255.0f)*0.45f*fade,0.04f,1.0f);
+    /* The larger fractures in the scan follow the raised blocks.
+     * Fade this second scale between the 0.415 bed and the worn face. */
+    if(masonry&&a&&r){
+     float face=stone_smooth(limit((a[3]/255.0f-0.415f)/0.105f,0.0f,1.0f));
+     float relief=face*fade;
+     float tone=1.0f+relief*(r[3]/255.0f-0.5f)*3.2f;
+     for(c=0;c<3;c++)base[c]*=tone;
+     for(c=0;c<2;c++)mapped[c]+=(r[c+1]/255.0f-0.5f)*5.5f*relief;
+    }
    }
   }
   /* A filtered normal shorter than unit length represents unresolved
@@ -1151,6 +1166,11 @@ static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
  float x=(px+0.5f)/scale-0.5f,y=(py+0.5f)/scale-0.5f;
  int x0=(int)floorf(x),y0=(int)floorf(y);
  float tx=x-x0,ty=y-y0,sum=0.0f,value[4]={0};
+ /* Shape reconstructed stone luminance and floor relief into a smooth
+  * bevel. This preserves the source grid's ownership at every tap. */
+ if((owner==1u||owner==2u)&&(channel==2||channel==3)){
+  tx=stone_smooth(tx);ty=stone_smooth(ty);
+ }
  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
   int xx=x0+i,yy=y0+j;
   float weight=(i?tx:1.0f-tx)*(j?ty:1.0f-ty);

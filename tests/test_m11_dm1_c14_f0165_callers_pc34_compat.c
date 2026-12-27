@@ -190,6 +190,8 @@ static int actual_public_throw(int fullPool, struct ThrowPayment* payment)
      * the public command's one GAMELOOP phase ages G0311 from4 to3. */
     CHECK(payment->rng == UINT32_C(0xff5f14f2) && payment->stamina < 500 &&
         payment->disabled == 3 && payment->experience > 128000);
+    CHECK(view.dm1V1MovementPipeline.projectileDisabledMovementTicks == 3 &&
+        view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection == view.world.party.direction);
     M11_GameView_Shutdown(&view);
     return 0;
 }
@@ -213,7 +215,9 @@ static int actual_action_hand_throw_fallback(void)
         view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE &&
         caller_floor_owner(&view, 0x1400) == 1 && view.world.projectiles.count == 3 &&
         view.world.party.champions[0].stamina.current < 500 &&
-        view.world.projectileDisabledMovementTicks == 3);
+        view.world.projectileDisabledMovementTicks == 3 &&
+        view.dm1V1MovementPipeline.projectileDisabledMovementTicks == 3 &&
+        view.dm1V1MovementPipeline.lastProjectileDisabledMovementDirection == view.world.party.direction);
     for (int physical = 0; physical < view.world.timeline.capacity; ++physical) {
         struct DM1_Event_V1 source; struct TimelineEvent_Compat payload;
         if (!F0731_TIMELINE_NativeSlotLookup_Compat(&view.world.timeline, physical, &source, &payload) ||

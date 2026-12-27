@@ -11,7 +11,8 @@ overlap. Unrepresented source pixels remain protected.
 The final source color is checked against the projected creature receipt as an
 additional guard. Unknown nearby Things, special terrain, overlays, receipt
 overflow or inconsistent group data leave creatures on the source fallback.
-The original presentation and strict Modern admission remain unchanged.
+The [map 8 spell checks](#centred-spell-projectiles) cover a shared
+Original and Modern correction to projectile material selection.
 The display GPU path accumulates temporal history while the camera and source
 ownership remain stable. Camera cuts, scene-size changes, presenter changes
 and GPU failures discard history. GPU failure rebuilds the scene on the CPU
@@ -200,8 +201,82 @@ receipts, a verified schedule, no button callback and no F0115 slot.
 The existing distant door material pass uses the same schedule. The CPU
 and GL tests check image detail inside the indexed creature silhouettes.
 An open-door control after the source draw restores the indexed fallback.
-The progressive path still rejects the live projectile Things in the
-eastward encounter. These tests establish creature coverage only.
+
+### Centred spell projectiles
+
+ReDMCSB DUNGEON.C F0142 lines 1178–1201 maps C14 Slot 0xff80
+(fireball) to G0210 aspect 10 and 0xff83 (harm non-material) to
+aspect 11. DUNVIEW.C F0115 lines 5668–5721 selects C2900 by cell
+and scales the bitmap by kinetic energy. Both tokens were incorrectly
+rejected by the F0140 inventory weight check. Original and Modern now
+use the loaded G482 and G483 bitmaps for these two tokens in D1C and D2C.
+The raw and decoded C14, moving event, active slot and square chain
+must agree. No projectile is added to the world.
+
+The PC34 spell path uses G2027 physical depth and G2028 row separately
+(DUNVIEW.C lines 372–373 and 4807). G0215 uses index
+`2 * depth - (cell >> 1)`. F0025 in BASE.C lines 1640–1649 returns
+the greater argument, so the scale in DUNVIEW.C line 5721 uses
+`max(96, energy + 1)`. The old compatibility plan took the smaller
+value. Its centre-lane caller also supplied zero-based depth.
+
+F0675 applies M078 to the mounted pixel dimensions. C696 zones
+2920–2923, 2932–2935, 2940 and 2943 have type 7 and parent 4 in
+`data/zones_h_reconstruction.json`. COORD.C F0635 lines 2355–2357
+aligns the bottom row and rounds half the width up. STARTUP2.C
+lines 827–830 assigns G0214 to scale index 4. The test samples the
+mounted bitmaps independently using F0129's centred 6.6 steps,
+including transparent C10, and checks the exact indexed colours.
+
+The first row uses the original east-facing approach without the
+backstep. Each shot follows both creature draws. Overlap counts show
+how many earlier creature samples the spell replaces.
+
+| Camera | Update | Draw order | Opaque samples | Overlap |
+| --- | --- | --- | --- | --- |
+| (4,7,E) | 5 | G482 | 58 | 0 |
+| (3,7,E) | 5 | G482 | 21 | 0 |
+| (3,7,E) | 6 | G483, G482 | 3, 30 | 1, 1 |
+| (4,9,N) | 17 | G482 | 21 | 0 |
+| (4,9,N) | 19 | G483, G482 | 3, 58 | 0, 0 |
+| (4,10,N) | 20 | G483, G482 | 2, 30 | 0, 7 |
+| (4,10,N) | 21 | G483, G482 | 3, 58 | 1, 0 |
+
+The full host keeps the verified final spell samples at their original
+palette values. The progressive check covers the last six rows only.
+It requires the centred 0x1049 pair, one or two independently owned
+shots travelling toward the party, no item draws, no interleaving and
+no mutual projectile overlap. The mask protects those source pixels
+from the creature meshes and participates in the temporal history key.
+
+The original-media test compares Original and Modern viewport indices,
+both projected spell records and all 16 output samples per spell pixel
+on CPU and GL. A changed raw slot, movement event, cell, caster or
+source colour rejects progressive replacement. Corrupting the fireball
+record before an Original draw leaves just G483. These checks use the
+compact runtime timeline. Native save timelines and retail emulator
+comparison remain unverified.
+
+### Spell passing on the right
+
+Use the same controlled entry at (4,8,N) on map 8. Backstep on update
+15 and strafe left on update 20 to (3,9,N). Idle for two more updates.
+D2R draws the pair in member order 0 then 1. D1R visits cells 0 and
+3 in order 0x0041 (DUNVIEW.C line 7691). G2028 excludes D0R at
+F0115 line 5668. Slot 0 carries a fireball beside the party and then
+behind it throughout these checks.
+
+| Update | Slot 1 square and cell | G483 zone | Viewport host rectangle | Opaque samples |
+| --- | --- | --- | --- | --- |
+| 20 | (4,8), 0 | 2940 | (195,80), 3×1 | 3 |
+| 21 | (4,8), 3 | 2943 | (217,79), 5×2 | 3 |
+| 22 | (4,9), 0 | None | None | 0 |
+
+The test verifies that both projectiles remain live at update 22.
+The progressive path admits a single D1R harm non-material projectile
+in front of this D2R pair. Both hosts check the 4× colour output on
+CPU and GL. The new projection applies to the two reviewed PC34 spells.
+CSB and other projectile materials keep their existing compatibility path.
 
 ### Clipping and foreground walls for 0x1049
 

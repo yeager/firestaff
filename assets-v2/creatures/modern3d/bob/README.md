@@ -90,6 +90,22 @@ Most lie along the trunk. Both renderers stagger short marks in the
 resting bark coordinates and fade them toward the root tips and
 collar. Their positions around the trunk are inferred.
 
+## Stone Golem G609–G612
+
+[09-stone-golem.pipe](09-stone-golem.pipe) keeps the [DM1 study’s](../stone-golem-blender/README.md)
+stone shoulders, spine, head, limbs and club. G611 shows a broad back
+tapering toward the waist and a groove between the hips. Eighteen
+sections follow those contours from the hips to the neck. The ribs
+curve inward behind the lowered hands in G612. The depth of the groove
+and raised stone ridges is inferred.
+
+The first 467 vertices carry the new torso and its seven raised details.
+The next 306 carry the study's shoulders, upper arms and elbows. Keep
+them inside the same shear as the lower torso. The bottom two sections
+set the shear origin during the stride and strike. Changing their
+height can move both arms. Regenerate the [mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9)
+after editing the geometry.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)
@@ -102,10 +118,15 @@ and grip keep the same reduced triangles in local coordinates.
 G619's empty sockets replace the study's eye lights. The fourth material
 slot supplies non-emissive oak. An inset under the original staves closes
 visible gaps at game scale. The native mesh uses 3,048 vertices and
-5,406 triangles. Bob reports open seams on the skull and rim, and
-non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
-can disappear at distance. The four graphics guide the pose and colors.
-The joint angles and intermediate gait are inferred.
+5,420 triangles. The four graphics guide the pose and colors.
+
+The 485 vertices following the spine form six pairs of ribs, the
+sternum, the middle of the spine and both shoulders. Each arch follows
+seven cross sections from the spine around the flank to the sternum.
+Bob verifies closed volumes for all eleven new groups in four poses.
+The arch curvature, shoulder joints and intermediate gait are inferred.
+Bob still reports open seams or non-manifold edges on the reduced skull,
+shield rim, forearms and lower legs. Fine fingers can disappear at distance.
 
 The study GLB omits Blender's procedural grain. Both Modern renderers
 approximate the aged bone finish with shallow pores and mottling in
@@ -165,12 +186,35 @@ indices 3 and 5. The renderers identify the pair of browns in the
 projected 64×56 cutout and keep the streaks blue in those casts.
 Other palettes retain the raw red finish until verified separately.
 
+Nine 26-point sections shape the hood from the forehead down to the
+nape. The turned edge uses 25 seven-point sections along the opening.
+The fabric folds back underneath the crown at both temples and over
+the brow. Keep the crown at [1176,1412) and the edge at [1447,1622).
+The fold depth and the way the cloth gathers at the neck are inferred
+from the G628 profile.
+
 The head has a continuous bridge, cheek, jaw and lip surface inside
 the hood. The outer corners follow the curve of the orbit. G627
 shades the upper iris and places a small fixed catchlight over each
 pupil. Each 26-point iris retreats behind the eye during the cast.
 G630 uses the five elliptical rings of each eye to fade the white
 flash towards the lids.
+
+The G630 face receives light from the forward-facing eye triangles.
+The Bob baker estimates their projected area at each face vertex
+in the casting pose and tapers the contribution over roughly one
+eye width. It stores one byte per vertex at offsets 84 through 1175.
+Both renderers apply this light only during the flash. Its intensity,
+the warm reflection and the scattering at the eyelid edges are inferred.
+The effect uses the fitted surface normals without ray tracing.
+
+The sleeves at [2335,2575) each have ten sections of twelve points.
+The shoulder sections spread the turn around the armpit. The diagonal
+creases narrow towards the wrist. The last ring follows the ellipse
+and angle of the rolled cuff at [2575,2695). The elbow seam turns
+as the hands lift, so the two wrist rings keep nearly the same order
+through the interpolated cast. The shape of the folds is inferred.
+
 The curled and extended hands use the same 343 vertices per hand.
 The wrists pass into gathered inner sleeves. Each hand uses the vertex
 order in the open and curled OBJ files. Comparing the fitted mesh
@@ -182,7 +226,13 @@ The upward-facing fingers catch warm light below the blue arcs. The grey smile, 
 two bright eyes and the ochre folds follow the PC34 graphics. The
 anatomy and motion between source frames are interpretations.
 
-The 40-point sash starts at 2295. At 3863 the two outer spell arcs
+G627 has a small notch at the foot of the robe. In G630 it reaches
+higher between the front panels. Points 37 and 38 of the first
+50-point ring (starting at 1694) turn up and back between the flared
+edges. The 40-point sash at 2295 forms the overlap and tapers into
+this crease. The depth of the fold and its motion are inferred.
+
+At 3863 the two outer spell arcs
 each use twelve diamond sections. At 3959 the two inner trails each
 use six. Each section follows the local tangent in the front view.
 The fourth point faces the viewer and carries the luminous core.
@@ -266,6 +316,13 @@ The mouth opens and rises in G634 while the tip curls inward. The side
 view G632 shows the full length at 112×43. The front and rear views
 are 64×59, and the attack is 64×67.
 
+G632 faces right. Its distance variants G857 and G856 use the same
+orientation. A mirrored profile reflects the whole coil and its floor
+contacts so the tooth ring stays visible from either side. The lip,
+throat and both tooth rows bend about the last neck ring. The amount
+of bend is inferred from the exposed teeth in G632 and falls to zero
+at the G634 strike. The two hooks keep their own roots.
+
 Keep the hide first in the scene. The native material uses its 73 rings
 of 16 points to shade each crease and leading edge. The texture wraps
 once around each ring and advances one unit per four rings. The fine
@@ -293,9 +350,10 @@ foot changes. The path between the two poses is inferred.
 Keep the 42 mouth vertices first so the renderer can distinguish the
 red mouth from the dark pupils and nostrils. The runtime projects a
 blue and violet pattern onto the resting skin and blends it into green
-at the feet. The studio export uses solid colors. Bob verified 72 closed
-components in the 2,762-vertex, 5,240-triangle runtime mesh at rest,
-at both gait extremes and on contact. The front projection compensates
+at the feet. The studio export uses solid colors. Bob verified all
+52 parts as closed volumes at rest, at both gait extremes and on
+contact. The runtime mesh has 2,762 vertices and 5,272 triangles.
+The front projection compensates
 for the nearer club tip and toes in G635.
 
 At close range, the Modern renderers use the same planar skin coordinates
@@ -308,7 +366,14 @@ All four map 2 views use palette entries 6 and 7 above the feet.
 The placement of the green streaks on the rounded knees and haunches
 and along each shin tendon is inferred. Keep the four 42-vertex
 kneecap and haunch parts together at offset 2012, followed by the two
-32-vertex tendons. The raised head spurs start at offset 2244.
+32-vertex tendons. The upper eyelids start at offset 2244.
+
+The two crests in G635 and G638 are separated by a narrow groove.
+The 502-point head runs from a chin pole through 20 rings to the
+crown. The sockets, nose, jaw and lips share this surface. Both pupils
+curve around the inner half of each eye. The first 720 points include
+the mouth, head, eyes and pupils. Keep that count when adjusting
+the face so the shin markings stay aligned with the legs.
 
 ## Giant Wasp G639–G642
 
@@ -358,13 +423,19 @@ The pauldrons overlap the sleeves. The torso and armet lean into G646
 while the gauntlets follow the grips. The sabatons separate in depth
 for the G644 profile. The study's lights and split skirt are omitted.
 
-The two sword groups retain their earlier reduction budgets, material,
-gait and strike transforms. The helmet crest and boot heights preserve
-the normalization bounds. The sword directions therefore still differ
-from G646, and the forward blade makes the attack silhouette narrow.
-The leg motion and joint angles are inferred. Bob verifies 137 closed
-components in the 2,983-vertex, 5,418-triangle mesh at rest, strike
-and both gait extremes.
+A single shell joins the chest and three overlapping waist plates.
+The rolled edges drop toward the front. The raised winged lozenge and
+six rivets follow the study. The curves and the leg motion are inferred.
+Bob verifies 132 closed components in the 2,983-vertex, 5,438-triangle
+mesh at rest, strike and both gait extremes.
+
+The swords retain their reduction budgets, material, gait and strike
+transforms. The forward blade increases the normalized diameter from
+at most 2.01 in the guard to 3.05 in G646. The renderer uses the larger
+diameter for depth while keeping the shoulders near their guard width.
+The original images span 57 columns in G643 and 55 in G646. The sword
+directions still differ from the artwork, and the raised tip can project
+above the original rectangle.
 
 Keep the cuirass, fauld and armet first in that order. Their 436, 141
 and 278 vertices carry the study's eight flutes in the lighting.
@@ -432,10 +503,16 @@ The renderer varies the orange and red shell color using rest coordinates.
 The same coordinates carry shallow ridges and scattered pits along
 the orange streaks. These fine details are inferred and fade with
 distance. Only the body material receives the shell relief.
-The studio export uses solid colors. Bob verified 61 closed components
-in the 2,710-vertex, 5,176-triangle runtime mesh at rest, at both gait
-extremes and on contact. The front and rear projections compensate for
-the depth of the nearer knee and foot. Some spines overlap in profile.
+The studio export uses solid colors. The front and rear projections
+compensate for the depth of the nearer knee and foot. Some spines
+overlap in profile.
+
+One shell now connects the two raised brows to the abdomen. The
+depth of the central groove and the lip above the needle are inferred.
+Its 26 rings of 28 vertices and two poles occupy the first 730 slots.
+The 2,710-vertex, 5,200-triangle mesh has 55 connected components.
+Bob verified all 51 named parts as closed volumes at rest, at both
+gait extremes and on contact.
 
 G653 and G656 have white points (15) along the claws. The last ring
 of each five-ring hook and four-ring fang carries this finish. Keep
@@ -450,10 +527,18 @@ starting at offset 998. The highlight sizes and timing are inferred.
 The 64×87 front and rear and 64×89 profile and attack guide the
 arched back, horned brow, gold eyes, coiled arms and split toes.
 G660 uncurls the arms, opens the jaw and tips the torso forward.
-Bob verifies 53 closed components in the 2,787-vertex, 5,362-triangle
-mesh at rest, strike and both gait extremes. The gait and reach are
-inferred. The coils are thicker than the narrow tips in the original.
-The brown and cobalt materials approximate the lit palette.
+One surface now joins the pectorals, shoulders and neck. The cobalt
+waist narrows between the rib cage and hips. The muscle contours,
+gait and reach are inferred. The coils are thicker than the narrow
+tips in the original. The brown and cobalt materials approximate
+the lit palette.
+
+The waist uses the first 122 vertices. The skull follows it to
+keep the red mantle at its original offset. The torso starts at
+316 and has 26 rings of 20 vertices between its two poles. Bob
+verified all 36 named parts as closed volumes at rest, on contact
+and at both gait extremes. The mesh contains 41 connected components,
+2,787 vertices and 5,410 triangles.
 
 The Modern renderers add shallow striations to the ochre body.
 These fine lines are inferred. Keep both 42-point biceps starting

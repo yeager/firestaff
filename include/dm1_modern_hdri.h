@@ -34,6 +34,9 @@ typedef struct Dm1ModernHdri {
 /* Generate the authored synthetic atrium environment in caller-owned storage. */
 int dm1_modern_hdri_make_atrium(float *pixels,size_t capacity,
                                 Dm1ModernEnvironment *environment);
+/* Decode the built-in CC0 castle-cellar radiance for Modern image lighting. */
+int dm1_modern_hdri_make_cellar(float *pixels,size_t capacity,
+                                Dm1ModernEnvironment *environment);
 
 /* Accepts only finite radiance 0..64 and at most 512x256 pixels. A failure
  * leaves an existing owner unchanged. No V2.2 review receipt is touched. */

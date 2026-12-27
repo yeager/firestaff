@@ -3,23 +3,52 @@
 # underbody. In profile the spine bows back and the neck juts forward.
 #closed
 def flesh(x,y,z,a,b,c) = icosphere(1,2) | scale(a,b,c) | move(x,y,z)
-body_ribcage = flesh(0,0.089,1.304,0.367,0.285,0.342) | rot(12,0,0,origin=(0,0.09,1.28))
-accent_abdomen = stem([(0,0.122,0.714),(0,0.169,0.831),(0,0.155,1.031),(0,0.056,1.264)],[0.229,0.208,0.189,0.273])
-accent_belly = egg(0,0.141,0.95,0.203,0.252,0.281)
-body_oblique = stem([(0.102,-0.027,0.87),(0.164,-0.018,0.984),(0.223,0.012,1.24)],[0.033,0.051,0.071]) | mirror("x")
-body_mantle = stem([(0,0.356,1.111),(0,0.331,1.341),(0,0.186,1.568),(0,-0.075,1.722)],[0.052,0.083,0.112,0.076])
-def breast(d) = egg(d*0.154,-0.183,1.418,0.207,0.106,0.133) | rot(0,-14*d,0,origin=(0.154*d,-0.183,1.418))
-body_chest_l = breast(1)
-body_chest_r = breast(-1)
-inst(stud(0.175,0.197,0.187),at=[(d*0.321,0.039,1.478) for d in sides],name="body_shoulder")
-inst(stud(0.136,0.077,0.051),at=[(d*0.113,-0.092,1.209) for d in sides],name="body_rib")
-inst(stud(0.116,0.093,0.061),at=[(d*0.084,-0.047,1.085) for d in sides],name="body_flank")
+# The cobalt waist sits just inside the hips and the lower rib cage.
+def band(z,w,f,b) = [(w*sin(a),(b-f)/2-(b+f)*cos(a)/2,z)
+    for a in linspace(0,2*pi*11/12,12)]
+accent_abdomen = loft([[(0,0.127,0.676)],
+    band(0.69,0.112,0.028,0.247),band(0.72,0.179,0.077,0.307),
+    band(0.753,0.196,0.096,0.348),band(0.798,0.211,0.083,0.3798),
+    band(0.868,0.177,0.051,0.387),band(0.951,0.187,0.083,0.39),
+    band(1.006,0.207,0.088,0.386),band(1.055,0.203,0.091,0.366),
+    band(1.112,0.217,0.064,0.291),band(1.154,0.174,0.021,0.231),
+    [(0,0.084,1.171)]])
 
-# Recess the eyes under a horned brow. G660 opens the jaw and
-# shows the paired teeth while both tendrils reach forward.
 def head(k) = k | rot(-8*hit,0,0,origin=(0,-0.14,1.635)) | move(0,-0.067*hit,0.015*hit)
-body_neck = stem([(0,0.102,1.411),(0,-0.108,1.607),(0,-0.263-0.045*hit,1.656)],[0.226,0.177,0.131])
 body_cranium = head(flesh(0,-0.241,1.68,0.16,0.169,0.17))
+body_mantle = stem([(0,0.356,1.111),(0,0.331,1.341),(0,0.186,1.568),(0,-0.075,1.722)],[0.052,0.083,0.112,0.076])
+
+# One surface carries the raised shoulders into the bent neck. Depress
+# the breastbone between the pectorals and taper the back into the waist.
+def mound(x,w) = max(0,1-(x/w)**2)**2
+def shoulder(x,z) = 0.086*mound(x-0.35,0.199)*mound(z-1.555,0.235)
+def breast(x,z) = 0.086*mound(x-0.162,0.221)*mound(z-1.407-0.105*x,0.125)
+def sternum(x,z) = 0.051*mound(x,0.117)*mound(z-1.39,0.164)
+def deltoid(x,z) = 0.107*mound(x-0.386,0.121)*mound(z-1.451,0.172)
+def scapula(x,z) = 0.072*mound(x-0.201,0.162)*mound(z-1.377,0.225)
+def neck(z) = 0.045*hit*min(1,max(0,(z-1.476)/0.18))
+def throat(x,z) = (0.117+0.061*hit)*mound(x,0.171)*mound(z-1.534,0.142)
+def front(x,z) = breast(x,z)+deltoid(x,z)+throat(x,z)-sternum(x,z)
+def girth(a,x,z,f,b) = (b-f)/2-(b+f)*cos(a)/2-neck(z)-max(0,cos(a))*front(x,z)+max(0,-cos(a))*scapula(x,z)
+def rib(a,x,z,f,b) = (x,girth(a,abs(x),z,f,b),z+shoulder(abs(x),z))
+def ribs(z,w,f,b) = [rib(a,w*sin(a),z,f,b) for a in linspace(0,2*pi*19/20,20)]
+body_torso = loft([[(0,0.03,0.817)],
+    ribs(0.856,0.119,0.107,0.246),ribs(0.938,0.176,0.122,0.261),
+    ribs(1.019,0.224,0.131,0.282),ribs(1.08,0.231,0.152,0.328),
+    ribs(1.126,0.251,0.133,0.35),ribs(1.164,0.275,0.148,0.361),
+    ribs(1.207,0.301,0.166,0.366),ribs(1.239,0.319,0.17,0.368),
+    ribs(1.267,0.337,0.161,0.364),ribs(1.298,0.356,0.157,0.362),
+    ribs(1.329,0.388,0.198,0.355),ribs(1.352,0.422,0.221,0.342),
+    ribs(1.388,0.458,0.218,0.326),ribs(1.423,0.481,0.215,0.309),
+    ribs(1.46,0.493,0.207,0.288),ribs(1.49,0.492,0.208,0.274),
+    ribs(1.517,0.48,0.207,0.259),ribs(1.538,0.46,0.204,0.24),
+    ribs(1.555,0.422,0.21,0.221),ribs(1.573,0.376,0.224,0.205),
+    ribs(1.59,0.315,0.261,0.183),ribs(1.612,0.243,0.299,0.145),
+    ribs(1.635,0.198,0.341,0.099),ribs(1.658,0.168,0.342,0.047),
+    ribs(1.694,0.146,0.325,-0.009),ribs(1.724,0.091,0.283,-0.072),
+    [(0,-0.19-neck(1.744),1.744)]])
+
+# G660 opens the jaw and shows the paired teeth.
 accent_face = head(egg(0,-0.356,1.639,0.147,0.111,0.116))
 dark_mouth = head(egg(0,-0.423,1.562-0.025*hit,0.103,0.056,0.034+0.037*hit))
 body_jaw = head(egg(0,-0.367,1.525-0.053*hit,0.118,0.11,0.05))

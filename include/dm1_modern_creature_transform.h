@@ -166,7 +166,19 @@ static inline void dm1_greaves_floor_yaw(const Dm1ModernPrimitive *p,
 static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
-           (p->sourceCreatureType == 21 || (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
+           (p->sourceCreatureType == 15 || p->sourceCreatureType == 21 ||
+            (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
+}
+
+/* G643-G646 are all 64 by 89. The guard spans 57 source columns
+ * and the attack still spans 55. The forward sword increases the
+ * normalized bounding diameter from at most 2.01 in the guard to
+ * 3.05 in G646. Let that extra reach affect only the depth fit. */
+static inline float dm1_creature_lateral_scale(const Dm1ModernPrimitive *p, float fit)
+{
+    if (p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureType == 18)
+        return fmaxf(fit, p->width / 2.01f);
+    return fit;
 }
 
 static inline void dm1_creature_transform(
@@ -213,6 +225,7 @@ static inline void dm1_creature_transform(
         normalY = 0.5735764f*ny - 0.8191520f*normalZ;
         normalZ = 0.8191520f*ny + 0.5735764f*normalZ;
     }
+    horizontalScale = dm1_creature_lateral_scale(p, horizontalScale);
     position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;
     position[1] = p->y + localY;
     position[2] = p->z + horizontalScale * rightZ * vx * lateral + forwardZ * localZ;
@@ -450,6 +463,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             if (x>0.066f && x<0.30f && fabsf(brow)<0.026f)
                 for (int c=0;c<3;c++) mat.baseColor[c] *= 0.34f;
             mat.roughness = 0.61f-0.13f*light;
+            if (cast) {
+                /* The G630 flash reaches the lids and nose before it
+                 * falls off across the cheek. Keep the warm skin tone
+                 * beneath a softer neutral reflection. */
+                float spill = dm1_modern_vexirk_eye_light[index-84]/255.0f;
+                for (int c=0;c<3;c++)
+                    mat.emissive[c] = spill*(0.68f+4.8f*mat.baseColor[c]);
+            }
         } else if (index >= 2295 && index < 2335) {
             /* The central sash turns from dark brown in G627 to ochre in G630. */
             int ochre = cast && !dm1_vexirk_ochre_cast(p);
@@ -622,11 +643,11 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* Green streaks cross the knees and run down the shins
              * in G635–638. Follow Bob's paired kneecaps, haunches and
              * tendons, keeping the skin between them blue. */
-            enum { KNEES = 2012, TENDONS = KNEES+4*42, SPURS = TENDONS+2*32 };
+            enum { KNEES = 2012, TENDONS = KNEES+4*42, LIDS = TENDONS+2*32 };
             if (index >= KNEES && index < TENDONS) {
                 float streak = 0.96f - 1.65f*fabsf(point->nx+0.31f*point->ny);
                 green = fmaxf(green, streak);
-            } else if (index >= TENDONS && index < SPURS) {
+            } else if (index >= TENDONS && index < LIDS) {
                 green = 0.88f + 0.12f*wave;
             }
             mat.baseColor[0] = (1.0f-green)*(0.018f+0.21f*violet);

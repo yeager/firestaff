@@ -333,8 +333,8 @@ disconnected wisps can break into dots at a distance.
 ## Stone Golem (ID 9)
 
 The original [Stone Golem study](../../assets-v2/creatures/modern3d/stone-golem-blender/README.md)
-provides the single geometry source. Bob 1.3.1 poses that sculpt in
-`assets-v2/creatures/modern3d/bob/09-stone-golem.pipe`. G609 holds the
+provides the head, spine, limbs and club. The [Bob scene](../../assets-v2/creatures/modern3d/bob/09-stone-golem.pipe)
+joins the hips, chest and neck with one shell. G609 holds the
 club in both hands across the chest. The forearms drop together in
 G612. The left fist and the club share a pivot through the strike.
 Bob poses the sculpt's thighs, shins and feet separately. The Golem
@@ -367,7 +367,7 @@ python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
 
 Regenerate in this order after changing the Pipe scene. The finish records
 a hash of the Golem rest coordinates because sample order follows the Bob
-bake. Bob verified 107 closed components across 2,929 vertices and 5,430
+bake. Bob verified 101 closed components across 2,929 vertices and 5,454
 triangles at rest, on attack and at both gait extremes. G609–G612
 constrain the silhouette. Joint depth and intermediate poses are inferred,
 and the sculpt retains angular stone plates.

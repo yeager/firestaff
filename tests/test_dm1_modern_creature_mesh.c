@@ -12,14 +12,15 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G614, G624, G636, G654 and G658 look right before mirroring. Each derived depth
-  * must identify the same profile and agree with the source mirror. */
+ /* G614, G624, G632, G636, G654 and G658 look right before mirroring.
+  * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   static const struct {int type,ids[3];} profiles[]={
-   {10,{614,821,820}},{13,{624,841,840}},{16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
+   {10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
+   {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
    int type=profiles[i].type;
@@ -39,6 +40,7 @@ int main(void){
  }
  CHECK(dm1_modern_creature_draw_facing(10,3,2,2,822,0)==3);
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
+ CHECK(dm1_modern_creature_draw_facing(15,3,1,0,634,0)==3);
  CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
  CHECK(dm1_modern_creature_draw_facing(21,3,1,0,656,0)==3);
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
@@ -96,7 +98,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16290);
+   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16362);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -388,6 +390,16 @@ int main(void){
    }
    CHECK(sparks==6*12&&coals>220&&front-back>1.0f);
   }else if(t==9){
+   /* G611 has paired hips and a broad back above a tapered waist.
+    * The central groove continues through the turn into G612. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *hip=(pose?b.vertices:a.vertices)+4*20;
+    const DM1ModernCreatureVertex *waist=hip+2*20,*chest=hip+7*20;
+    CHECK(hip[5].x-hip[15].x>waist[5].x-waist[15].x+0.12f);
+    CHECK(chest[5].x-chest[15].x>hip[5].x-hip[15].x+0.12f);
+    CHECK(hip[1].z<hip[0].z-0.03f&&hip[19].z<hip[0].z-0.03f);
+    CHECK(chest[1].z<chest[0].z-0.01f&&chest[19].z<chest[0].z-0.01f);
+   }
    /* G609 holds the club across the chest. In G612 the clasp drops
     * toward the waist as the club advances and the right knee bends. */
    unsigned dropped=0,advanced=0,knee=0,rear=0;
@@ -405,7 +417,22 @@ int main(void){
   }else if(t==12){
    /* G619 has a rounded skull, empty orbits, and vertebrae joining
     * the ribs to the pelvis. G622 raises the oak over the chest. */
-   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16218);
+   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16260);
+   /* Six paired arches reach around the flanks, with space between
+    * successive pairs in the G619 guard and the G622 strike. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *ribs=(pose?b.vertices:a.vertices)+964;
+    for(int pair=0;pair<6;pair++){
+     float left=0,right=0,front=-1,back=1;
+     for(int i=0;i<56;i++){
+      const DM1ModernCreatureVertex *p=ribs+56*pair+i;
+      left=fminf(left,p->x);right=fmaxf(right,p->x);
+      front=fmaxf(front,p->z);back=fminf(back,p->z);
+      if(pair)CHECK(p[-56].y>p->y+0.02f);
+     }
+     CHECK(right-left>0.26f&&front-back>0.19f);
+    }
+   }
    DM1ModernCreatureMaterial oak;
    CHECK(dm1_modern_creature_material(t,3,&oak));
    CHECK(oak.baseColor[0]>oak.baseColor[1]*3&&oak.roughness>0.6f);
@@ -472,6 +499,20 @@ int main(void){
     if(i>=1176)hood=fminf(hood,z);
    }
    CHECK(nose>eye+0.07f&&hood< -0.37f);
+   /* The rolled edge overlaps the crown at both temples and above
+    * the brow, including the forward shear during the G630 cast. */
+   for(int cast=0;cast<2;cast++){
+    const DM1ModernCreatureVertex *v=cast?b.vertices:a.vertices;
+    for(unsigned j=0;j<3;j++){
+     static const unsigned arc[]={19,0,7};
+     const DM1ModernCreatureVertex *rim=v+1447+(6+j*6)*7;
+     const DM1ModernCreatureVertex *crown=v+1177+arc[j];
+     CHECK(rim[4].z>crown->z+0.07f&&rim[1].z<crown->z-0.09f);
+     CHECK(rim[4].z>rim[5].z&&rim[5].z>rim[6].z);
+     if(j==1)CHECK(rim[3].y>crown->y&&rim[1].y<crown->y);
+     else CHECK(fabsf(rim[3].x)>fabsf(crown->x)&&fabsf(rim[0].x)<fabsf(crown->x));
+    }
+   }
    /* Each draped ring wraps all the way around the torso, with
     * deep troughs at the flared hem and an unbroken closing edge. */
    for(unsigned ring=0;ring<12;ring++){
@@ -484,6 +525,17 @@ int main(void){
      low=fminf(low,r);high=fmaxf(high,r);
     }
     CHECK(high-low>(ring<4?0.10f:0.034f));
+   }
+   /* G627 leaves a small notch between the two front panels. In
+    * G630 the hem lifts farther, while the sides keep their footing. */
+   const DM1ModernCreatureVertex *hem=a.vertices+1694+36;
+   const DM1ModernCreatureVertex *cast=b.vertices+1694+36;
+   for(unsigned side=0;side<2;side++){
+    unsigned inner=1+side,outer=3*side;
+    float lift=hem[inner].y-hem[outer].y;
+    CHECK(lift>0.015f&&lift<0.04f);
+    CHECK(cast[inner].y-cast[outer].y>lift+0.015f);
+    CHECK(hem[outer].z>hem[inner].z+0.025f&&cast[outer].z>cast[inner].z+0.025f);
    }
    /* Both connected hands emerge from the gathered cuffs. The
     * fingertips curl towards the palm at rest and extend in G630. */
@@ -534,6 +586,7 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,3,&enamel));
    for(int c=0;c<3;c++)CHECK(enamel.emissive[c]==0&&enamel.baseColor[c]>0.7f);
    unsigned coil=0,raised=0,teeth=0,tip=0;
+   float toothMin=100,toothMax=-100,openMin=100,openMax=-100;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<73*16){
@@ -544,8 +597,15 @@ int main(void){
      if(p->x>0.85f&&p->y>1.3f&&q->x<p->x-0.31f)tip++;
     }
     if(p->material==2&&q->y>p->y+0.12f)raised++;
-    if(p->material==3)teeth++;
+    if(p->material==3){
+     teeth++;
+     toothMin=fminf(toothMin,p->z);toothMax=fmaxf(toothMax,p->z);
+     openMin=fminf(openMin,q->z);openMax=fmaxf(openMax,q->z);
+    }
    }
+   /* Both rows are oblique in G632. They straighten on the G634
+    * strike, reducing their combined depth by more than half. */
+   CHECK(toothMax-toothMin>2*(openMax-openMin));
    CHECK(a.vertices[73*16].material==1);
    CHECK(coil>120&&tip>100&&raised>160&&teeth==810);
   }else if(t==0){
@@ -572,7 +632,19 @@ int main(void){
   }else if(t==16){
    /* G635 to G638. Lower the raised club, lift the free fist and
     * exchange the leading foot without sliding the skin pattern. */
-   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15720);
+   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15816);
+   /* Twenty sections of the continuous face follow the 42 mouth
+    * vertices and the chin pole. Both sockets sit behind the brow.
+    * The central groove separates the two crests even in G638. */
+   for(int strike=0;strike<2;strike++){
+    const DM1ModernCreatureVertex *head=(strike?b.vertices:a.vertices)+43;
+    const DM1ModernCreatureVertex *eyes=head+10*25,*brow=head+12*25,*crown=head+18*25;
+    for(int side=0;side<2;side++){
+     int i=side?22:3;
+     CHECK(brow[i].z>eyes[i].z+0.06f);
+     CHECK(crown[i].z>crown[0].z+0.01f);
+    }
+   }
    unsigned club=0,eyes=0,fist=0,left=0,right=0;
    float high=0,low=0,reach=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -630,7 +702,12 @@ int main(void){
   }else if(t==18){
    /* The pale G643 plate surrounds a dark visor. In G646 the armet
     * tilts right as the gauntlet follows its forward grip. */
-   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16254);
+   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16314);
+   /* Each rolled plate edge projects past and down over the shell below. */
+   for(int lip=2;lip<=11;lip+=3){
+    const DM1ModernCreatureVertex *edge=a.vertices+16*lip+4;
+    CHECK(edge->x>edge[-16].x+0.017f&&edge->y<edge[-16].y);
+   }
    DM1ModernCreatureMaterial plate,blade;
    CHECK(dm1_modern_creature_material(t,0,&plate)&&dm1_modern_creature_material(t,1,&blade));
    CHECK(plate.baseColor[0]>0.6f&&plate.metallic>0.5f&&plate.roughness>0.33f);
@@ -695,7 +772,17 @@ int main(void){
   }else if(t==21){
    /* G656 raises the eyes, throws the claws apart and extends
     * the central needle beneath the carapace. */
-   CHECK(!asset&&a.vertexCount==2710&&a.indexCount==15528);
+   CHECK(!asset&&a.vertexCount==2710&&a.indexCount==15600);
+   /* The 26 rings of the shell share a central groove. Both sockets
+    * project forward and their brows rise above the bridge. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *shell=pose?b.vertices:a.vertices;
+    const DM1ModernCreatureVertex *sockets=shell+1+12*28,*brow=shell+1+20*28;
+    for(int side=0;side<2;side++){
+     CHECK(sockets[side?26:2].z>sockets[0].z+0.03f);
+     CHECK(brow[side?25:3].y>brow[0].y+0.04f);
+    }
+   }
    unsigned feet=0,eyes=0,claws[2]={0};
    float rest=1.8f,strike=1.8f;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -713,7 +800,20 @@ int main(void){
    CHECK(rest>0.58f&&strike<0.33f);
   }else if(t==22){
    /* G660 uncurls the G657 cobalt forearms and lunges. */
-   CHECK(!asset&&a.vertexCount==2787&&a.indexCount==16086);
+   CHECK(!asset&&a.vertexCount==2787&&a.indexCount==16230);
+   /* The chest widens from the waist to the shoulders. Both
+    * pectorals stand proud of the sternum through the lunge. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *torso=(pose?b.vertices:a.vertices)+317;
+    const DM1ModernCreatureVertex *waist=torso+3*20,*chest=torso+13*20;
+    const DM1ModernCreatureVertex *shoulders=torso+19*20;
+    for(int side=0;side<2;side++){
+     int edge=side?15:5;
+     CHECK(fabsf(chest[edge].x)>1.9f*fabsf(waist[edge].x));
+     CHECK(chest[side?19:1].z>chest[0].z+0.05f);
+     CHECK(shoulders[edge].y>shoulders[0].y+0.06f);
+    }
+   }
    DM1ModernCreatureMaterial coils,gold;
    CHECK(dm1_modern_creature_material(t,1,&coils)&&dm1_modern_creature_material(t,3,&gold));
    CHECK(coils.baseColor[2]>coils.baseColor[0]*5&&gold.emissive[1]>0.4f);
@@ -794,6 +894,25 @@ int main(void){
      CHECK(isfinite(p->x)&&isfinite(p->y)&&isfinite(p->z));
      CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
      CHECK(p->y>=0&&p->y<=1.801f);
+    }
+   }
+  }
+  if(t==14)for(int phase=-1;phase<=1;phase++){
+   for(int strike=0;strike<=2;strike++){
+    CHECK(dm1_modern_creature_mesh_build_pose(t,phase*1.57079633f,strike*0.5f,&b));
+    /* Both sleeves tuck into the rolled cuff. Check the raised and
+     * lowered wrists and the interpolated opening halfway through G630. */
+    for(unsigned side=0;side<2;side++){
+     const DM1ModernCreatureVertex *rim=b.vertices+2335+120*side+108;
+     const DM1ModernCreatureVertex *cuff=b.vertices+2575+60*side;
+     for(unsigned j=0;j<12;j++){
+      float nearest=1;
+      for(unsigned k=0;k<60;k++){
+       float x=rim[j].x-cuff[k].x,y=rim[j].y-cuff[k].y,z=rim[j].z-cuff[k].z;
+       nearest=fminf(nearest,x*x+y*y+z*z);
+      }
+      CHECK(nearest>0.010f*0.010f&&nearest<0.03f*0.03f);
+     }
     }
    }
   }

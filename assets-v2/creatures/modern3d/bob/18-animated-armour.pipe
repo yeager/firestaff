@@ -7,7 +7,6 @@
 #lod body_leg_l 630 (cuisse|greave|sabatons).L
 #lod body_leg_r 630 (cuisse|greave|sabatons).R
 #lod body_helm 516 armet
-#lod body_chest 810 cuirass
 #lod body_waist 252 fauld
 #lod body_upper_l 312 pauldron.L
 #lod body_upper_r 312 pauldron.R
@@ -21,7 +20,38 @@
 # retains the original upper bound throughout the turn.
 def torso(k) = k | rot(1.4*hit,7*hit,-7*hit,origin=(0,0,1.22))
 def helm(k) = k | scale(1.344,1.083,1.012) | move(0,0,-0.032) | rot(0,12*hit,4*s+7*hit,origin=(0,-0.03,2.18)) | move(0.114*hit,-0.01*hit,0)
-body_chest = torso(load("@body_chest.obj") | scale(1.358,1.208,1))
+
+# The study's three overlapping waist plates taper to the sides.
+# Trace their rolled lower edges in one section so decimating the
+# backing cannot punch through them. Keep the winged lozenge raised.
+def forge(z,w,r,drop) = [(w*sin(a),-r*cos(a)+0.00785*max(0,-cos(a))**4,z-drop*max(0,cos(a))**4)
+    for a in linspace(0,2*pi*15/16,16)]
+body_chest = torso(loft([
+    forge(1.232,0.324,0.202,0),forge(1.359,0.331,0.207,0.043),
+    forge(1.348,0.361,0.243,0.044),forge(1.422,0.37,0.239,0.044),
+    forge(1.45,0.352,0.213,0.046),forge(1.436,0.391,0.256,0.048),
+    forge(1.506,0.397,0.254,0.05),forge(1.531,0.382,0.225,0.051),
+    forge(1.519,0.421,0.272,0.052),forge(1.592,0.433,0.275,0.059),
+    forge(1.628,0.407,0.231,0.064),forge(1.61,0.46,0.302,0.075),
+    forge(1.705,0.498,0.329,0.085),forge(1.781,0.524,0.332,0.082),
+    forge(1.84,0.503,0.306,0.071),forge(1.903,0.444,0.243,0.063),
+    forge(1.95,0.318,0.196,0.057),forge(1.973,0.295,0.24,0.029),
+    forge(2.022,0.269,0.216,0)]))
+def gem(y,z,w,r) = [(w,y,z),(0,y+r,z),(-w,y,z),(0,y-r,z)]
+body_lozenge = torso(loft([gem(-0.31,1.581,0.008,0.009),
+    gem(-0.34,1.694,0.096,0.064),gem(-0.302,1.793,0.008,0.009)]))
+def feather(x,y,z,r) = [(x,y-r,z),(x,y,z-r),(x,y+r,z),(x,y,z+r)]
+def wing(i) = torso(loft([feather(0.042,-0.347,1.707-0.037*i,0.014),
+    feather(0.164,-0.318,1.753-0.044*i,0.021),
+    feather(0.32-0.033*i,-0.222-0.029*i,1.819-0.068*i,0.003)]) | mirror("x"))
+body_wing_a = wing(0)
+body_wing_b = wing(1)
+body_wing_c = wing(2)
+def boss(x,y,z,r) = [(x+r,y,z),(x,y,z+r),(x-r,y,z),(x,y,z-r)]
+def rivet(x,y,z) = torso(loft([boss(x,y+0.026,z,0.023),boss(x,y-0.013,z,0.014)]) | mirror("x"))
+body_rivet_a = rivet(0.252,-0.265,1.645)
+body_rivet_b = rivet(0.374,-0.191,1.674)
+body_rivet_c = rivet(0.193,-0.214,1.899)
 body_waist = load("@body_waist.obj") | scale(1.398,1.154,1)
 body_helm = helm(load("@body_helm.obj"))
 body_crest = sphere(1,segs=10) | scale(0.139,0.169,0.104) | move(0.162*hit,-0.043-0.01*hit,2.315921875)

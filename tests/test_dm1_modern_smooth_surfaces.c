@@ -71,6 +71,38 @@ int main(void){
   }
  }
  scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+ /* View the four sides of the same block from half a cell away. The
+  * mirrored screen columns sample the same masonry UV. A raised lip
+  * must tilt up on every side, regardless of the order of N and T. */
+ scene.sourceSmoothSurfaces=1;
+ for(int face=0;face<4;face++){
+  Dm1ModernCamera wall=camera;
+  wall.yawRadians=wall.previousYawRadians=face*1.57079633f;
+  wall.x=wall.previousX=6.5f-cosf(wall.yawRadians);
+  wall.z=wall.previousZ=6.5f-sinf(wall.yawRadians);
+  if(!dm1_modern_scene_render(&scene,&wall,&frame))return 94;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&wall,&gpu))return 95;
+#endif
+  float slope=0.0f,error=0.0f;
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+   int i=y*W+(face==1||face==2?W-1-x:x);
+   if(material[i]!=0||fabsf(depth[i]-0.5f)>0.001f)return 96;
+   float up=normal[3*i+1];
+   if(!face)baseline[y*W+x]=up;
+   slope+=fabsf(up);
+   error+=fabsf(up-baseline[y*W+x]);
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[i]!=0||fabsf(gpuDepth[i]-depth[i])>0.001f)return 97;
+   error+=fabsf(up-gpuNormal[3*i+1]);
+#endif
+  }
+  /* Allow two signed-normal quantization steps for sampling and
+   * normalization. A flat or nearly flat wall cannot test the sign. */
+  const float step=2.0f/255.0f;
+  if(!isfinite(error)||slope<N*4*step||error>N*2*step)return 98;
+ }
+ scene.sourceSmoothSurfaces=0;
  scene.sourceSurfaceDetail=detail;scene.sourceWallOrnamentsRgba=ornament;
  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 2;
  memcpy(baseline,hdr,sizeof(hdr));memcpy(baselineMaterial,material,sizeof(material));

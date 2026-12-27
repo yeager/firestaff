@@ -15,18 +15,22 @@ light_eyes = head(loft([[(0.042,-0.382,1.437)],eyelid(0.055,1.436,0.008),
 # MakeHuman CC0 head, fitted inside the cowl with a continuous
 # bridge, eye sockets, jaw and lips. The eyes remain separate for G630.
 dark_face = head(load("@face.obj"))
-# A pulled-back crown with soft compression creases over the nape.
-def hood_r(a,z,r) = r*(1+0.042*sin(5*a+3*z)+0.038*cos(7*a-8*z)+0.027*sin(3*a+17*z))
-def hood_ring(z,r,b) = [(hood_r(a,z,r)*cos(a),b+1.13*hood_r(a,z,r)*sin(a)+0.1*hood_r(a,z,r)*sin(a)*sin(a),
-    z+0.012*sin(3*a+5*z)) for a in linspace(0,2*pi*25/26,26)]
-body_hood = head(loft([[(0,0.04,1.124)],hood_ring(1.16,0.217,0.023),
-    hood_ring(1.235,0.309,0.024),hood_ring(1.327,0.324,0.025),
-    hood_ring(1.385,0.307,0.007),hood_ring(1.479,0.316,-0.016),
-    hood_ring(1.582,0.28,-0.024),hood_ring(1.671,0.233,-0.005),
-    hood_ring(1.752,0.13,0.059),hood_ring(1.787,0.065,0.093),[(0,0.107,1.8)]]))
+# Cross-sections run from the face opening to the hanging point at the
+# nape. Each crease starts underneath the turned edge of the hood.
+def crease(a,y) = sin(7*a-4*y)*0.011+sin(5*a+8*y)*0.014
+def shell(y,z,w,h) = [((w+crease(a,y))*sin(a),y-0.023*cos(a),
+    z+h*cos(a)+crease(a,y)*sin(a)) for a in linspace(0,2*pi*25/26,26)]
+body_hood = head(loft([[(0,-0.284,1.39)],shell(-0.256,1.39,0.284,0.298),
+    shell(-0.209,1.404,0.308,0.319),shell(-0.15,1.418,0.312,0.323),
+    shell(-0.066,1.428,0.324,0.34),shell(0.06,1.449,0.317,0.351),
+    shell(0.16,1.45,0.294,0.324),shell(0.265,1.406,0.258,0.293),
+    shell(0.335,1.354,0.202,0.23),shell(0.391,1.308,0.13,0.139),
+    [(0,0.43,1.26)]]))
 body_hang = head(tube([(-0.253,0.154,1.399),(-0.191,0.336,1.304),(0,0.415,1.24),
     (0.169,0.347,1.312),(0.253,0.187,1.381)],r=[0.009,0.031,0.045,0.033,0.009],segs=7))
-body_cowl = head(tube([
+# The turned edge of the hood continues over the temples and onto
+# the crown. Each cross-section follows the local brow or cheek slope.
+lip = [
     (-0.025,-0.292,1.022),(-0.0719,-0.2946,1.0681),(-0.131,-0.297,1.128),
     (-0.1843,-0.2955,1.1803),(-0.228,-0.296,1.239),(-0.2503,-0.306,1.3167),
     (-0.257,-0.317,1.397),(-0.2506,-0.3216,1.4667),(-0.229,-0.324,1.529),
@@ -35,8 +39,20 @@ body_cowl = head(tube([
     (0.1898,-0.3269,1.5839),(0.229,-0.324,1.529),(0.2506,-0.3216,1.4667),
     (0.257,-0.317,1.397),(0.2503,-0.306,1.3167),(0.228,-0.296,1.239),
     (0.1843,-0.2955,1.1803),(0.131,-0.297,1.128),(0.0719,-0.2946,1.0681),
-    (0.025,-0.292,1.022)],
-    r=[0.025,0.0437,0.064,0.0736,0.077,0.072,0.066,0.0672,0.071,0.0766,0.081,0.0788,0.076,0.0788,0.081,0.0766,0.071,0.0672,0.066,0.072,0.077,0.0736,0.064,0.0437,0.025],segs=7))
+    (0.025,-0.292,1.022)]
+widths = [0.025,0.0437,0.064,0.0736,0.077,0.072,0.066,0.0672,0.071,0.0766,0.081,0.0788,0.076,
+    0.0788,0.081,0.0766,0.071,0.0672,0.066,0.072,0.077,0.0736,0.064,0.0437,0.025]
+def lip_angle(u,v) = atan2(v[2]-u[2],v[0]-u[0])
+def hem_pt(p,t,w,r,y,d) = (p[0]-w*r*sin(t),p[1]+w*y,p[2]+w*(r*cos(t)-d))
+# Release the crease behind the rolled edge. Gather extra wool below
+# each temple and let the folds fall towards the shoulders.
+def gather(j) = sin(2.22*j)*sin(j*pi/12)**2
+def hem_section(p,t,w,j) = [hem_pt(p,t,w,r,y,d) for r,y,d in [
+    (-0.68,5.50,0.64),(0.28+0.2*gather(j),3.29,0.52),
+    (0.57+0.22*gather(j),1.22,0.19),(0.97+0.05*gather(j),-0.33,0),
+    (0.17,-1,0),(-0.74,-0.76,0),(-1.01,0.51,0)]]
+body_cowl = head(loft([hem_section(lip[j],lip_angle(lip[max(0,j-1)],lip[min(24,j+1)]),
+    widths[j],j) for j in range(25)]))
 body_mantle = head(tube([(0.274,-0.201,1.388),(0.276,0.007,1.23),(0.208,0.189,1.149),(0,0.279,1.11)],r=[0.032,0.072,0.062,0.047],segs=8) | mirror("x"))
 
 # One skirt with uneven cornets. The valleys narrow at the waist,
@@ -46,34 +62,80 @@ def bias(a,z) = a+0.096*sin(3*a+6*z)+0.071*cos(2*a-8*z)+0.041*s*(1-z)
 def fall(a,z) = 0.62*cos(8*bias(a,z))+0.37*sin(13*a+5*z)+0.3*sin(5*a-12*z)
 def rr(a,z,r,w) = r+w*fall(a,z)+0.009*cos(3*a+12*z)
 def ridge(a,z) = 0.015*sin(5*a+2*z)+0.01*cos(7*a-6*z)+0.009*s*cos(a)
-def drape(z,r,w) = [(rr(a,z,r,w)*cos(a),0.92*rr(a,z,r,w)*sin(a),
-    z+ridge(a,z)) for a in linspace(0,2*pi*49/50,50)]
+# The two flared panels part at the foot in G627 and open further
+# in G630. Turn their inner edges under as they rise to the waist.
+def opening(a,z) = max(0,min(1,2-12*abs(a-1.5*pi)))*max(0,min(1,6*(1.15-z)))
+def spread(z) = max(0,1-4*z)
+def front(a,z,r,w) = rr(a,z,r,w)-opening(a,z)*(0.035+(0.031+0.026*h)*spread(z))
+def drape(z,r,w) = [(front(a,z,r,w)*cos(a),0.92*front(a,z,r,w)*sin(a),
+    z+ridge(a,z)+opening(a,z)*(0.038+0.047*h)*spread(z)) for a in linspace(0,2*pi*49/50,50)]
 body_robe = sway(loft([[(0,0,0.045)],
     drape(0.06,0.477,0.066),drape(0.088,0.488,0.069),drape(0.137,0.467,0.07),
     drape(0.221,0.437,0.061),drape(0.355,0.38,0.058),drape(0.51,0.34,0.052),
     drape(0.651,0.311,0.044),drape(0.775,0.291,0.038),drape(0.877,0.337,0.039),
     drape(1.003,0.378,0.046),drape(1.12,0.379,0.024),drape(1.219,0.325,0.024),
     [(0,0,1.33)]]))
-body_sash = sway(stem([(-0.046,-0.453,0.062),(-0.015,-0.365,0.398),(0.024,-0.31,0.693),(-0.014,-0.321,0.977),(0.212,-0.317,1.267)],[0.021,0.037,0.047,0.047,0.031]))
+# The front overlap curls under at the foot and widens at the waist.
+def lap(x,y,z,w,tilt) = [(x+w*dx+min(0,tilt)*(dy+0.016)*1.44,y+dy,z-0.07*w*dx+tilt*dy) for dx,dy in [
+    (-1,0.008),(-0.88,-0.009),(-0.33,-0.019),(0.80,-0.015),
+    (1,-0.005),(0.96,0.017),(0.5,0.051),(-0.67,0.051)]]
+def pleat(x,y,z,w) = lap(x,y,z,w,0.04)
+body_sash = sway(loft([lap(0,-0.396,0.105,0.016,-1),
+    pleat(-0.009,-0.38,0.345,0.039),pleat(0.01,-0.291,0.65,0.044),
+    pleat(-0.017,-0.331,0.971,0.045),pleat(0.202,-0.318,1.261,0.031)]))
 
 # The elbows swing out and the cuffs follow the wrists. Fingers uncurl
 # from the front of the robe to spread above the head in G630.
 def arm(k,d) = k | rot(d*s*5,0,0,origin=(0,0,1.212))
-# Layers of fabric compress around the inside of the elbow and
-# drop away from the arm just behind the rolled cuff.
-# One uninterrupted surface from the neck to the cuff.
-def sleeve(d) = arm(tube([(d*0.136,0.004,1.161),(d*0.208,0.02,1.166),
-    (d*0.281,0.022,1.147),(d*(0.334+0.013*h),0.011,1.104+0.026*h),
-    (d*(0.368+0.067*h),-0.007,1.044+0.077*h),
-    (d*(0.388+0.125*h),-0.034,0.973+0.163*h),
-    (d*(0.383+0.158*h),-0.078,0.921+0.257*h),
-    (d*(0.369+0.214*h),-0.146,0.826+0.392*h),
-    (d*(0.33+0.255*h),-0.221,0.785+0.501*h),
-    (d*(0.291+0.276*h),-0.285,0.751+0.584*h)],
-    r=[0.107,0.156,0.182,0.188,0.164,0.181,0.167,0.198,0.16,0.155],segs=12),d)
+# The upper seam and forward seam of each section follow the shoulder
+# and rotate independently as the elbow opens. The last ring sits just
+# inside the sloped cuff, with the underside hanging below the wrist.
+# Keep the angular order at the cuff in both poses so the
+# opening stays wide when the engine interpolates between the two sleeves.
+def wrist(d) = (d*(0.291+0.276*h),-0.285,0.751+0.584*h)
+cuff_angle = 23-58*h
+def rim_axis(t) = (0.147*cos(t),-0.166*sin(t)*sin(cuff_angle*pi/180),
+    0.166*sin(t)*cos(cuff_angle*pi/180))
+rim_turn = pi/6-h*pi/60
+rim = [wrist(1),rim_axis(rim_turn),rim_axis(rim_turn+pi/2)]
+# Each row holds the centre and two radial vectors, in metres.
+lowered = [
+    [(0.136,0.004,1.161),(0,0,0.107),(0,-0.107,0)],
+    [(0.204,0.02,1.166),(0.023,0,0.147),(0,-0.151,0)],
+    [(0.286,0.022,1.147),(0.077,0,0.167),(-0.005,-0.175,0.008)],
+    [(0.339,0.011,1.104),(0.124,0,0.125),(-0.023,-0.184,0.019)],
+    [(0.374,-0.007,1.044),(0.137,-0.014,0.074),(-0.042,-0.147,0.042)],
+    [(0.388,-0.034,0.973),(0.17743,-0.016,0.037),(-0.035,-0.166,0.063)],
+    [(0.379,-0.078,0.91),(0.156,-0.026,0.015),(-0.031,-0.128,0.094)],
+    [(0.358,-0.146,0.826),(0.192,-0.028,-0.004),(-0.028,-0.119,0.147)],
+    [(0.329,-0.215,0.783),(0.165,-0.016,-0.007),(-0.018,-0.075,0.15)],
+    rim]
+raised = [
+    [(0.136,0.004,1.161),(0,0,0.107),(0,-0.107,0)],
+    [(0.208,0.02,1.166),(0.013,0,0.156),(0.018,-0.155,0)],
+    [(0.281,0.022,1.147),(0.042,0,0.176),(-0.007,-0.182,0.008)],
+    [(0.347,0.011,1.13),(0.037,0,0.182),(-0.025,-0.183,0.019)],
+    [(0.426,-0.007,1.121),(-0.01,0.009,0.158),(-0.04,-0.158,0.016)],
+    [(0.501,-0.037,1.136),(-0.054,0.022,0.161),(-0.085,-0.139,0)],
+    [(0.555,-0.089,1.178),(-0.081,0.048,0.134),(-0.114,-0.119,-0.026)],
+    [(0.584,-0.154,1.218),(-0.087,0.077,0.153),(-0.146,-0.094,-0.05)],
+    [(0.585,-0.221,1.286),(-0.07,0.082,0.118),(-0.135,-0.044,-0.066)],
+    rim]
+def cloth_point(p,u,v,a,r) = (p[0]+r*(u[0]*cos(a)+v[0]*sin(a)),
+    p[1]+r*(u[1]*cos(a)+v[1]*sin(a)),p[2]+r*(u[2]*cos(a)+v[2]*sin(a)))
+# Thread the folds diagonally through the elbow. Both ends are smooth.
+compression = [0,0,0.03,0.06,0.09,0.06,0.12,0.09,0.045,0]
+def tuck(j,a) = 1+compression[j]*sin(4*a+1.35*j)*sin(a)
+# Rotate the seam gradually over the shoulder as the forearm rises.
+def seam_turn(j) = -h*[0,0,0,1,2,2,2,2,2,0][j]*pi/6
+def sample(q,j,a) = cloth_point(q[0],q[1],q[2],a,tuck(j,a))
+def sleeve_section(q,j,d) = [sample(q,j,d*a+seam_turn(j))
+    for a in linspace(0,2*pi*11/12,12)]
+def sleeve(d) = arm(loft([sleeve_section(raised[j] if h else lowered[j],j,d)
+    for j in range(10)]) | scale(d,1,1),d)
 body_sleeve_l = sleeve(1)
 body_sleeve_r = sleeve(-1)
-def cuff(k,d) = arm(k | rot(23-58*h,0,0) | move(d*(0.291+0.276*h),-0.285,0.751+0.584*h),d)
+def cuff(k,d) = arm(k | rot(cuff_angle,0,0) | move(wrist(d)[0],wrist(d)[1],wrist(d)[2]),d)
 def band(d) = cuff(torus(1,0.16,segs=12,rings=5) | scale(0.147,0.166,0.139) | rot(90,0,0),d)
 body_cuff_l = band(1)
 body_cuff_r = band(-1)

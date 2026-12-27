@@ -13,6 +13,50 @@ rear sprite samples. Opening door 132 let the pair walk into D3R.
 Each robe retained all 203 indexed samples in darkness and after Tiggy
 cast Um Ful. Six views of two single Vexirks also passed.
 
+The [spell checks](docs/dm1/modern_progressive_creature_ownership.md#centred-spell-projectiles)
+verified eleven live G482 and G483 draws in seven centred views.
+Both presenters preserved the spell colours over the 3D pair on the
+six backstep frames. The PC34 scale and bottom anchor correction
+puts two spell samples over the eastward pair and seven over the
+northward pair at update 20. Original rejected a damaged fireball
+record while retaining the separate harm non-material shot.
+
+A [native left strafe](docs/dm1/modern_progressive_creature_ownership.md#spell-passing-on-the-right)
+verified one G483 shot in the right lane on two consecutive updates.
+The spell left the viewport at D0R while both C14 records remained
+live. CPU and GL preserved both 3D Vexirks in all three views.
+
+The [DOSBox-X Hall comparison](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
+matched the position and RGB of CHANI's G482 and G483 shots in 24
+centred and 14 right-lane frames, including launch and D3.
+A backstep verified that the farther half of D3C hides a live C14. Admitting the
+G482 fireball in both D1R cells restored 57 then 30 visible pixels.
+The first shot clips at column 223. From the other formation slot each
+spell stays off-screen for three updates before appearing in D2R.
+These are player casts. The Vexirk fight lacks a matching retail capture.
+
+The [forward movement check](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#forward-movement-after-a-spell)
+verified the four-tick projectile delay in English PC34. Original and
+Modern keep a single forward input queued after Lo Des Ew. A sideways
+step remains immediately available and clears the lock. The stationary
+and moved frames match DOSBox-X.
+
+[Throwing CHANI’s shirt](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#forward-movement-after-a-throw)
+also keeps a forward step queued while the shirt flies. Both input types
+and presentation modes waited for the original delay. The action hand
+and full projectile pool paths passed separate synthetic checks.
+[Silk shirt projection](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-projection)
+matched twelve DOSBox-X views across the two front cells and eight
+[adjacent-corridor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-seen-from-the-adjacent-corridor)
+through D3R in both indexed modes. CPU, OpenGL and
+the host agreed on the map 1 launch and next-frame masks. Three
+[matched throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#matched-throw-timing)
+reproduced the four, five and six updates to landing with the recorded
+random states. Both the default queue and native event pool passed.
+The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-after-landing)
+match the retail pixel changes after restoring odd-cell pile shifts at
+D2C and D3C and keeping corridor text separate from mirror possessions.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)
@@ -87,6 +131,35 @@ The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
 G630 under torchlight. The projected casts kept their ochre robes
 and blue arcs. In the G629 pair view both renderers preserved source
 ownership and measured robe widths of 31 and 33 native columns.
+
+The hood now runs from the folded edge around the face down to the
+nape. The mesh test checks the overlap at the brow and temples at
+rest and during the cast. Compared with the preceding Bob bake, the
+four pose bounds and all points outside the crown and cowl stayed
+identical. Native PC34 torchlight captures covered the front, both
+profiles and both cast directions on CPU and OpenGL.
+
+The [sleeves](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
+now meet the angled cuffs. The previous resting sleeves cut across the
+rolled edges in G628. A local edge and triangle check found five
+crossings inside each resting shoulder before the change and none in
+either revised sleeve at 21 cast weights across three gait samples.
+The mesh test checks cuff spacing at rest, halfway through the cast
+and with both hands raised. All four baked pose bounds are unchanged.
+
+G627 and G630 now show a small opening at the foot of the robe.
+The central fold turns underneath the hem and the opening grows
+during the cast. The mesh test checks the depth and lift on both
+sides of the opening. The four baked poses keep their previous
+bounds. CPU and OpenGL captures covered the front, profiles and
+both casting directions under torchlight on map 8.
+
+The G630 eye flash now reaches the surrounding skin. The Bob bake
+added a light table for the face and reproduced all previous tables
+byte for byte. Of 1,092 face vertices, 83 receive some light from
+the eyes. The two PC34 torchlit map 8 casts changed 414–418 pixels
+each at 1280×800 on CPU and OpenGL, all around the eyes. The G627
+and both G628 captures were byte-identical to their previous frames.
 
 ## Picking up flasks beside the Oitus
 
@@ -187,6 +260,9 @@ per sample. Each retained its exact indexed foreground.
 [Native CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#a-creature-beside-a-field)
 kept portal 3 visible beside the approaching Mummy and verified
 its turn from G821 to G613. Synthetic overlaps retained source art.
+Under default cellar lighting, both renderers matched the direction of
+the outstretched arms in both G821 poses. Reversed, frozen and missing
+meshes failed the paired pose test.
 
 ## Visible portal fields
 
@@ -342,6 +418,17 @@ views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
 
+## Modern Skeleton rib cage
+
+Six pairs of ribs now reach from the spine to the sternum. Bob
+verified the new chest and shoulder geometry at rest, at both gait
+extremes and during the strike. The bounds and every vertex outside
+the 485-point chest assembly stayed unchanged. On CPU and OpenGL,
+five map 9 views retained the indexed frames and ownership masks.
+They covered the controlled G619 guard and G622 strike and the G621
+rear at (3,12) facing north, plus the four Skeletons at (3,17) seen
+from the west and south.
+
 ## Modern Skeleton knees
 
 G619 and G621 show grey seams below the white kneecaps. Bob's
@@ -381,6 +468,17 @@ Short grey streaks follow the trunk and roots in both G603 and G604.
 Ten map 1 views and controlled front and attack views at (31,10)
 facing north retained the original ownership masks on CPU and OpenGL.
 
+## Modern Magenta Worm profile
+
+The map 3 pair at (16,21) now shows its teeth on the right in G632
+and on the left when mirrored. Both jaws bend about the neck. The
+source group directions, all four Bob pose bounds and the G634 strike
+geometry are unchanged. CPU and OpenGL retained both owner slots in
+seven map 3 views covering front, both profiles, rear and a single
+member attacking. With the heading correction alone, only one tooth
+ring was visible from (15,21) facing east. Bending the jaw exposed
+teeth on both members in that view.
+
 ## Modern Magenta Worm ridges
 
 Warm bands follow the raised edges of the coil and the curled tail.
@@ -395,6 +493,17 @@ catch light at the top. Three map 10 views and controlled pool and
 strike views at (7,27) facing south retained the original ownership
 masks on CPU and OpenGL.
 
+## Modern Oitu carapace
+
+The Oitu’s paired brows and abdomen now share one shell. The mesh
+keeps the previous bounds in all four baked poses. CPU and OpenGL
+on PC34 map 11 retained the same source masks for the front, back,
+both profiles and a controlled strike. In the live pair the centre
+Oitu struck on tick 7 and its neighbour turned on tick 9. Each
+flask pickup restored 173 floor samples. The pair test checks
+ownership in the default cellar and measures red coverage under
+the calibrated room light.
+
 ## Modern Oitu claws and needle
 
 Both Modern renderers show pale claw tips in G653 and G656, with
@@ -402,12 +511,32 @@ yellow barbs and a grey needle during the strike. Thirteen map 11
 views and controlled front and strike views at (24,19) facing north
 retained the original ownership masks on CPU and OpenGL.
 
+## Modern Animated Armour cuirass
+
+One shell joins the breastplate to the three rolled waist plates.
+The lunge retains about 95% of the standing width scale, up from 63%.
+All four baked poses keep their previous bounds. On PC34 map 11,
+CPU and OpenGL checks of group 0x1014 kept the indexed frames and
+ownership masks for the controlled G643 guard and G646 strike at
+(9,24) facing north, the G645 rear and the G644 profile at (10,23)
+facing west. The raised sword can still extend above the frame.
+
 ## Modern Animated Armour leg plates
 
 The rear of the thigh plates now shows dark backing and brown trim
 from PC34 G645. Six map 11 views and controlled front and strike views
 at (9,24) facing north kept the original ownership masks on CPU and
 OpenGL. Both swords retain their geometry and finish.
+
+## Modern Demon torso
+
+The Demon’s upper body now bends from a narrow waist into a single
+surface across both shoulders and the neck. The four baked poses
+retain the previous bounds and limb motion. On CPU and OpenGL,
+five PC34 map 12 views kept the same indexed frames and creature
+ownership masks. They include a controlled G660 strike at (13,16)
+facing south and two distances for the pair at (19,5). The G658
+and G909 profiles preserved 206 and 374 side-floor writes.
 
 ## Modern Demon spine
 
@@ -465,6 +594,28 @@ G587. Four map 9 views and a controlled guard and strike comparison
 at (18,30) facing south kept the original ownership masks on CPU and
 OpenGL. Only the two claws changed in the controlled pair.
 
+## Controlled lighting for Modern material checks
+
+PC34 CPU and OpenGL probes use the fixed atrium only for the
+[calibrated color measurements](docs/dm1/modern_source_local_light.md).
+The original absolute limits pass for food, flasks, Oitus and the
+adjacent helmet and wall, the Trolin, Couatls and the first Mummy.
+Map 11 LIGHT0 and LIGHT5 and the first open door also ran under
+ordinary cellar lighting. The default game lighting is unchanged.
+
+## Modern Trolin face and club strike
+
+The new Bob head joins the double crest, brow, eye sockets, nose
+and jaw in one surface. The face and pupils showed no self-intersections
+at rest, on contact or at the two gait extremes. All four pose bounds
+and all points outside the head are unchanged.
+
+PC34 map 2 at (1,15) south retained 2,522 source pixels in G635 and
+2,527 in G638 on CPU and OpenGL. The LIGHT0 comparison under cellar
+lighting controlled the attack cue and active aspect for group 0x109f.
+Both renderers showed the club moving from above the head to beside
+the chest. The three G636 and G865 profile checks also passed.
+
 ## Modern Trolin leg markings
 
 Both Modern renderers follow the green streaks above the feet in
@@ -481,6 +632,16 @@ source bounds. Three captured G647 and G648 views stayed byte-identical
 to their respective baselines. The mesh, CPU, OpenGL and contact shadow
 tests passed. The focused render tests also cover G650 and mismatched
 receipts.
+
+## Modern Stone Golem torso
+
+The [Bob torso](assets-v2/creatures/modern3d/bob/README.md#stone-golem-g609g612)
+now curves from the hips into both shoulders. Bob verified 101 closed
+components in four poses. The overall bounds and the positions, motion
+and finish of the 2,462 retained vertices matched the previous model.
+Four map 6 views of group 0x1071 from (4,15) facing north kept the
+indexed frames and creature masks on CPU and OpenGL, including the
+controlled G612 strike with 3,818 source samples.
 
 ## Modern Stone Golem shading
 
@@ -532,6 +693,14 @@ now follows the original light gradient on both presentation paths.
 Across the first four Hall views, the near ceiling varied by four
 levels instead of 122. The native walk and six controlled map 11
 light settings were checked on CPU and with OpenGL enabled.
+
+## Modern wall relief
+
+The [built-in masonry](docs/dm1/modern_general_static_ownership.md#wall-relief-under-torchlight)
+now lights raised edges consistently on all four sides. The previous
+renderer inverted the vertical slope on two sides. A four-sided
+test caught the inversion on CPU and OpenGL. The native PC34 Hall,
+torchlit map 8 and controlled map 11 checks passed on both paths.
 
 ## Modern wall lighting
 
@@ -883,10 +1052,10 @@ materials produced visible changes when admitted.
 
 ## Modern Animated Armour
 
-Bob verified 137 closed components in four poses of the owned DM1 study.
+The initial DM1 study had 137 closed components in four poses.
 The other 26 creatures remained unchanged across nine sampled poses. All
-27 creature tests passed on CPU and OpenGL. The original sword geometry
-and transforms remain unchanged, which narrows the strike compared with G646.
+27 creature tests passed on CPU and OpenGL. The later
+[cuirass update](#modern-animated-armour-cuirass) corrected the narrow strike.
 
 ## Modern Scorpion
 
@@ -12675,6 +12844,22 @@ icon 196. Bob reproduced all 1,368 triangles byte for byte. Indexing the
 692 positions preserves separate corner normals and UVs for the chain and
 faceted jewels. Focused source, CPU and OpenGL tests passed, including
 mirroring and the inventory angle. Live halter captures remain unverified.
+
+## Modern floor greaves at a wall corner
+
+[Two map 11 right lanes](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#right-lanes-behind-a-centre-wall)
+now show the surviving G555 image in 3D where the centre wall
+previously hid all or part of it. CPU and OpenGL matched on 3,856
+and 1,753 visible samples, with no material over the final wall mask.
+
+## Modern floor greave leather
+
+The [G555 floor model](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#floor-fastenings)
+has four closed Bob leather pieces. Both plates keep their support
+triangles and the same separation. Item identity, mirrored CPU and
+OpenGL projection and contact checks passed. Three map 11 source
+projections were unchanged on both paths. Two showed visible material
+samples and one remained hidden.
 
 ## Supported Modern floor greaves
 

@@ -444,7 +444,7 @@ int main(void){
   double error=0.0;int samples=0;
   assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
          reference.velocityXy&&reference.materialId);
-  assert(dm1_modern_hdri_make_atrium(pixels,DM1_MODERN_ATRIUM_FLOATS,&scene.environment));
+  assert(dm1_modern_hdri_make_cellar(pixels,DM1_MODERN_ATRIUM_FLOATS,&scene.environment));
   assert(dm1_modern_specular_environment_build(&specular,&scene.environment,
                                                 scene.environmentColor));
   scene.specularEnvironment=&specular;
@@ -457,7 +457,7 @@ int main(void){
    for(int c=0;c<3;c++)
     error+=fabs((double)frame.hdrRgb[pixel*3+c]-reference.hdrRgb[pixel*3+c]);
   }
-  printf("Built-in atrium CPU/GPU HDR MAE %.4f over %d pixels\n",error/(samples*3),samples);
+  printf("Built-in cellar CPU/GPU HDR MAE %.4f over %d pixels\n",error/(samples*3),samples);
   assert(samples>N/2&&error/(samples*3)<0.1);
   scene.environment=oldEnvironment;scene.specularEnvironment=oldSpecular;
   dm1_modern_specular_environment_destroy(&specular);

@@ -15,6 +15,26 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- In Modern DM1, Magenta Worms now face the same way as the original
+  side views, with the teeth visible from either side.
+
+- A lone map 4 Couatl now uses its live attack aspect to show its bite
+  in Modern, even when the party has not taken damage.
+
+- Modern DM1 now uses image lighting sampled from a real castle cellar.
+  The original dungeon palette and the older presentation are preserved.
+- Modern DM1 Skeletons now have distinct, connected ribs that remain
+  visible as they raise their shields.
+- The Animated Armour in Modern DM1 keeps its shoulder width as it
+  lunges. Its waist plates now curve smoothly around the body.
+- The Modern DM1 Demon’s shoulders now curve into its chest and back
+  as it leans forward to strike.
+- The Oitu’s raised brows now curve into a single shell that lifts
+  with its needle strike in Modern DM1.
+- Nearby Modern stone has stronger scanned surface detail and smoother
+  transitions across the original masonry joints. Raised stone edges
+  now catch the light consistently on all four sides of a wall.
+
 - The Vexirk pair on DM1 map 8 now turns and casts independently in
   centred views. Modern shows one robe passing in front of the other
   when the pair lines up with the party. Foreground walls hide the
@@ -25,6 +45,21 @@
   correct side of the corridor and face the party. Backing away while
   they cast also keeps both models visible when a distant door button
   is outside the viewport.
+- Fireballs and harm non-material spells now appear from launch
+  through the third square down the centre of the DM1 viewport.
+  Stepping left reveals them on the right through the third square.
+  Both spells use the PC34 size, placement and clipping rules.
+  Modern preserves the original spell colours over the casting Vexirks.
+- In English DOS DM1, stepping forward immediately after throwing an
+  object or casting a projectile spell waits for the original four-tick
+  delay. You can still step sideways while the projectile travels.
+- Ordinary thrown objects in the centre corridor now start at full size
+  and shrink with each half-step, matching the DOS silk shirt throw.
+  Stepping left keeps the shirt at the correct size and position as it
+  enters from the right edge.
+- Floor objects two or three squares straight ahead use the DOS pile
+  positions. A shirt landing on corridor text in the Hall of Champions
+  stays visible in both Original and Modern.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
   one or two Vexirks beside the main view. The Vexirks turn independently,
@@ -100,10 +135,16 @@
 
 - Modern DM1 Vexirks have finer creases across their brows, cheeks
   and palms. Tiny highlights catch in their blue eyes. As their fingers
-  uncurl from gathered sleeves, a white flash fades towards the edges
-  of each eye. Golden light picks out the nails and knuckles while
-  the finger creases stay shaded. The robes retain the ochre colors seen
-  under torchlight on map 8.
+  uncurl from gathered sleeves, a white flash lights the eyelids
+  and the bridge of the nose. Golden light picks out the nails and
+  knuckles while the finger creases stay shaded. The robes retain
+  the ochre colors seen under torchlight on map 8. The hood folds
+  back over the brow and temples and gathers at the nape. The sleeves
+  crease at the elbows and tuck into the rolled cuffs as the hands rise.
+  The front panels part a little farther at the feet during a cast.
+
+- Modern DM1 Trolins have a continuous ridged forehead, deeper eye
+  sockets and a jaw that opens slightly as the club swings down.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep
@@ -335,6 +376,9 @@
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
+- Give the Modern DM1 Stone Golem a continuous stone back that narrows
+  at the waist and flares over the hips.
+
 - Deepen the shadows between the Stone Golem’s legs and under its arms
   as it strikes in Modern DM1.
 
@@ -417,8 +461,9 @@
 
 - Remove a full-frame copy from high-resolution Modern DM1 presentation
   while retaining screenshot and brightness handling.
-- Rest both magical greaves together on the Modern DM1 floor while
-  preserving their inventory appearance.
+- Foot Plate and both magical greaves now rest on the Modern DM1
+  floor with brown leather fastenings. They remain visible around
+  right-hand wall corners. Their inventory appearance stays the same.
 
 - Place soft floor shadows under each foot of Mummies, skeletons, Trolins
   and Demons in Modern DM1.
