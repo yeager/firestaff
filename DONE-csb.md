@@ -14239,3 +14239,11 @@ avoiding repeated floor motifs on ultrawide displays. F31E/J GPU tests
 checked the fade at 3840x2160 and 7680x2160 and the wide presentation
 regressions passed. The native SDL test also passed for both editions at
 7680x2160. Natural peripheral appearance remains to be reviewed.
+
+## CSB Modern peripheral tint sampling
+
+The shared floor material skips the four bilinear source-tint samples
+where the projection weight is zero. Native coverage is still fetched
+separately. F31E/J horizontal tint, wide floor and SDL presentation
+regressions passed. The nonshared path retains its original sampling.
+GPU timing improvement has not been measured.

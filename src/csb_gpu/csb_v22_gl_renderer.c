@@ -333,7 +333,13 @@ static const char scene_fragment_source[] =
     "horizontal_weight=horizontal_source_weight(gl_FragCoord.xy,scene_extent);"
     /* A projected stipple stretches across nearby ceilings. Retain its
      * palette mean and use world-space PBR for the Modern surface detail. */
+    /* At zero weight the shared floor material replaces the tint. Check
+     * the exact shared rectangle before skipping the four source samples. */
+    "vec4 fr=shared_rects[0];bool skip_tint=shared_enabled!=0&&"
+    "horizontal_weight==0.0&&all(greaterThanEqual(uv,fr.xy))&&"
+    "all(lessThanEqual(uv,fr.zw));"
     "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
+    "skip_tint?vec4(0.344,0.344,0.344,1.0):"
     "horizontal_floor_smooth_tint(albedo_atlas,tint_uv,r);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
