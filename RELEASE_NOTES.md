@@ -33,6 +33,9 @@
   delay. You can still step sideways while the projectile travels.
 - Ordinary thrown objects in the centre corridor now start at full size
   and shrink with each half-step, matching the DOS silk shirt throw.
+- Floor objects two or three squares straight ahead use the DOS pile
+  positions. A shirt landing on corridor text in the Hall of Champions
+  stays visible in both Original and Modern.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
   one or two Vexirks beside the main view. The Vexirks turn independently,

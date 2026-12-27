@@ -283,10 +283,54 @@ done:
     return 0;
 }
 
+/* Compare the complete indexed viewport against its pre-throw frame.
+ * Black folds and floor texels can share a colour, so hash only RGB
+ * changes, just like tools/dm1_measure_pc34_spell.py on the DOS captures. */
+static int hall_shirt_landing(const unsigned char *empty, unsigned trial,
+                              unsigned short thing)
+{
+    static const struct {
+        int row, scale, x, y, w, h;
+        unsigned changed;
+        uint32_t hash;
+    } floor[] = {
+        {5, 18, 69, 111, 36, 9, 197, 0x7cc687b7u},
+        {5, 14, 81, 104, 28, 7, 119, 0x66348d4eu},
+        {0, 12, 85,  97, 24, 6,  85, 0x6f03426bu}
+    };
+    unsigned char palette[256][3];
+    M11_Dm1FloorItemHostPresentationReceipt r;
+    unsigned count = 0;
+    uint32_t hash = 2166136261u;
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    if (trial >= sizeof(floor) / sizeof(floor[0]) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+        M11_GameView_GetDm1FloorItemDrawCount() != 1 || !r.valid ||
+        !r.floorItemLane || r.graphicsId != 523 || r.sourceThing != thing ||
+        r.sourceZone != 2500 || r.sourceZoneRow != floor[trial].row ||
+        r.sourceScaleUnits != floor[trial].scale ||
+        r.destinationX != floor[trial].x || r.destinationY != floor[trial].y ||
+        r.destinationW != floor[trial].w || r.destinationH != floor[trial].h)
+        return 0;
+    for (unsigned y = 33; y < 169; ++y)
+        for (unsigned x = 0; x < 224; ++x) {
+            unsigned at = y * 320 + x;
+            const unsigned char *rgb = palette[frame[at]];
+            if (!memcmp(rgb, palette[empty[at]], 3)) continue;
+            hash = (hash ^ x) * 16777619u;
+            hash = (hash ^ y) * 16777619u;
+            for (int c = 0; c < 3; ++c) hash = (hash ^ rgb[c]) * 16777619u;
+            ++count;
+        }
+    if (count != floor[trial].changed || hash != floor[trial].hash)
+        fprintf(stderr, "G523 floor trial %u got %u pixels %08x\n", trial, count, hash);
+    return count == floor[trial].changed && hash == floor[trial].hash;
+}
+
 /* The DOS clock seeds G0349 (STARTUP1.C:373). Match only the value just
  * before each throw. The champion, inventory, C14, timeline and pickups
  * all come from real Hall inputs. See DM1_PC34_HALL_SPELL_PROJECTION.md. */
-static int hall_replay_shirt_flights(M11_GameViewState *s, const char *archive, int native)
+static int hall_replay_shirt_flights(M11_GameViewState *s, const char *archive, int native, int modern)
 {
     static const struct {
         uint32_t before, after;
@@ -299,6 +343,7 @@ static int hall_replay_shirt_flights(M11_GameViewState *s, const char *archive, 
     };
     REQUIRE(hall_spell_entry(s, archive, 0) && hall_lift_shirt(s),
             "prepare the three DOSBox-X left throws");
+    if (modern) s->presentationMode = M12_PRESENTATION_V22_MODERN;
     /* Exercise the native event pool separately, without discarding any
      * queued commands or importing an emulator save. */
     if (native)
@@ -319,6 +364,9 @@ static int hall_replay_shirt_flights(M11_GameViewState *s, const char *archive, 
                 s->world.party.mapY == 3 && s->world.party.direction == 2 &&
                 DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == trials[i].held,
                 "same shirt and pose as retail before throwing");
+        unsigned char empty[sizeof(frame)];
+        M11_GameView_Draw(s, empty, 320, 200);
+        REQUIRE(!M11_GameView_GetDm1FloorItemDrawCount(), "empty floor before the throw");
         s->world.masterRng.seed = trials[i].before;
         REQUIRE(click(s, 80, 60) && s->world.masterRng.seed == trials[i].after &&
                 DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE,
@@ -360,6 +408,10 @@ static int hall_replay_shirt_flights(M11_GameViewState *s, const char *archive, 
                 !M11_GameView_GetDm1ProjectileDrawCount() &&
                 chain_has(s, 0, 14, trials[i].y, trials[i].landed),
                 "retire the C14 on the observed update and transfer the shirt to its floor cell");
+        /* The D3C chain starts with corridor text 0x0814, whose index
+         * also appears in the mirror catalog. F0172 skips that text. */
+        REQUIRE(hall_shirt_landing(empty, i, trials[i].landed),
+                "match the DOSBox-X D2C near, D2C far and D3C near floor pixels");
     }
     return 1;
 done:
@@ -994,8 +1046,9 @@ int main(void)
                     "keyboard and pointer forward steps respect the PC34 throw delay");
         }
     for (int native = 0; native <= 1; ++native)
-        REQUIRE(hall_replay_shirt_flights(&state, archive, native),
-                "match all three recorded DOSBox-X launch and landing sequences");
+        for (int modern = 0; modern <= 1; ++modern)
+            REQUIRE(hall_replay_shirt_flights(&state, archive, native, modern),
+                    "match all three recorded DOSBox-X launch and landing sequences");
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

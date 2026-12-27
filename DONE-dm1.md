@@ -51,6 +51,9 @@ the host agreed on the map 1 launch and next-frame masks. Three
 [matched throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#matched-throw-timing)
 reproduced the four, five and six updates to landing with the recorded
 random states. Both the default queue and native event pool passed.
+The [three floor images](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#floor-after-landing)
+match the retail pixel changes after restoring odd-cell pile shifts at
+D2C and D3C and keeping corridor text separate from mirror possessions.
 
 ## Modern 32:9 side Vexirk pair
 

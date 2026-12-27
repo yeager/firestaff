@@ -16,9 +16,9 @@ aspects, interleaved or overlapping shots and native save timelines. Reproduce t
 The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 covers player casts at D0C through D3C and D1R through D3R.
 Check the movement lock after firing a bow or using a magic item.
-Check right D3C and side-corridor G523 throws. After landing, the Hall
-shirt appears three pixels right of the DOS floor image at D2C near.
-At D3C near the floor image is missing despite the correct Thing.
+Check right D3C and side-corridor G523 throws. Verify odd-cell pile
+shifts for the near pickup targets and side lanes. Check the Hall
+corridor text and nearby mirror payload before admitting the 3D shirt.
 Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures

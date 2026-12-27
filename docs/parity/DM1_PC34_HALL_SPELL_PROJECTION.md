@@ -327,11 +327,46 @@ C14, half-cell motion, G523 masks and the exact floor Thing at retirement.
 The native control also checks C48/C49 and their packed coordinates.
 It does not load a retail save or synchronize the two game clocks.
 
-Floor drawing after retirement remains separate. For the first landing
-DOSBox-X changed 197 pixels at (69,111)–(103,119) and M11 changed 196
-at (72,111)–(106,119). The second matched at 119 pixels. The third
-changed 85 DOS pixels at (86,97)–(107,102). M11 had the correct Thing
-on the ground but produced no floor receipt or visible change.
+## Floor after landing
+
+The same three throws give separate floor controls after C14 retires.
+Measure the last stable frame of each with the pointer outside the
+viewport, against the same empty corridor used for the flight.
+The checksums use the absolute coordinates and RGB of each changed
+pixel in the 224×136 viewport.
+
+| Landing | C2500 row | Origin | Size | Changed bounds, inclusive | Changed | FNV |
+|---|---|---|---|---|---|---|
+| D2C near | 5 | (69,111) | 36×9 | (69,111)–(103,119) | 197 | 7cc687b7 |
+| D2C far | 5 | (81,104) | 28×7 | (81,104)–(107,110) | 119 | 66348d4e |
+| D3C near | 0 | (85,97) | 24×6 | (86,97)–(107,102) | 85 | 6f03426b |
+
+DUNVIEW.C F0115 lines 4826–4837 restarts the pile counter for each
+cell. Odd absolute cells start at index 8. Lines 5075–5090 apply
+G0217 and G0223 and advance the counter within the cell. On the first
+landing the old square-wide index selected X shift +1. The source index
+8 selects −2. The far control lands in even cell 2 and keeps its
+original +1. M11 now applies this rule to authenticated PC34 D2C and
+D3C floor draws. The nearby pickup boxes and side lanes are unchanged.
+
+The third landing exposed a different problem. At (14,6) the corridor
+chain starts with text 0x0814 followed by shirt 0x5827. Text index 20
+also matches mirror catalog ordinal 17, which had suppressed the
+shirt as a champion possession. DUNGEON.C F0172 lines 2567–2613 and
+2651–2682 handle portraits only on walls, including closed fake walls.
+Corridor text is skipped before M550_FIRST_THING at line 2721. The
+world candidate filter now follows this distinction for text lookup.
+C127 controls still protect their payload. A separate synthetic test
+holds one text and one weapon fixed across a wall, a closed fake wall,
+an open fake wall and a corridor.
+
+All three retail checksums match the Original and Modern indexed
+draws with both event queues. In separate offscreen 1280×800 Modern
+captures, CPU and OpenGL agreed on the 202, 123 and 92 source pixels
+owned by the shirt, and on every RGB sample in their 4×4 output blocks.
+These are the upscaled source images. The surrounding Hall records
+still preclude a 3D item in this view. The camera, elapsed movement,
+collision tests and underlying floor Things are unchanged.
 
 ## Limits
 

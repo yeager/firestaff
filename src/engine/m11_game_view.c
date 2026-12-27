@@ -67798,22 +67798,33 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
              * G2030 scale with the same view square. The zero-based
              * center pane index would give D1C the full D0C bitmap. */
             int objectDepth = depthIndex;
-            if (cell->relSide == 0 && cell->relForward >= 1 && cell->relForward <= 3 &&
-                m11_dm1_pc34_floor_layout_active(g_drawState))
-                objectDepth = cell->relForward;
+            int pc34Center = cell->relSide == 0 && cell->relForward >= 1 &&
+                cell->relForward <= 3 && m11_dm1_pc34_floor_layout_active(g_drawState);
+            if (pc34Center) objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
                     (sourceOrderedPass &&
                      !m11_dm1_f0115_order_includes_cell(
                          f0115CellOrder, cell->floorItemCells[ii]))) continue;
                 if (g_drawState) {
+                    int pile = ii;
+                    /* DUNVIEW.C F0115:4826-4837,5077-5090. Distant C2500
+                     * objects start at shift 8 in odd absolute cells. Only
+                     * preceding objects in the same cell move the pile.
+                     * Leave the separate near pickup routes unchanged. */
+                    if (pc34Center && objectDepth >= 2) {
+                        pile = (THING_GET_CELL(cell->floorItemThings[ii]) & 1) << 3;
+                        for (int previous = 0; previous < ii; ++previous)
+                            if (cell->floorItemCells[previous] == cell->floorItemCells[ii])
+                                ++pile;
+                    }
                     /* ReDMCSB DUNVIEW.C F0115 has no synthetic object route:
                      * missing PC34 aspect/material deliberately draws nothing. */
                     (void)m11_draw_dm1_f0115_floor_item_sprite(
                         g_drawState, framebuffer, framebufferWidth, framebufferHeight,
                         faceX + 2, faceY + 2, faceW - 4, faceH - 4,
                         cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                        cell->floorItemCells[ii], ii, objectDepth, sourceZoneRow,
+                        cell->floorItemCells[ii], pile, objectDepth, sourceZoneRow,
                         cell->floorItemThings[ii], cell->mapX, cell->mapY);
                 }
             }
