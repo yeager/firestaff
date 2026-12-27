@@ -284,6 +284,12 @@ own material slots. The sides and back reuse the frontal stone texture.
 Both renderers overlay mineral grain from the built-in wall on the body
 and club. Rest coordinates keep the detail attached through the strike.
 
+G609 and G612 show a dark area beneath the forearms. Modern approximates
+this local shadow on the torso from the height of the clasped hands in
+the two Bob poses. The inner thighs and shins darken toward the narrow gap
+seen in G611. Only body stone receives this shading. The club, crest,
+sockets and eyes keep their existing materials.
+
 ```sh
 python3 tools/bake_dm1_bob_creatures.py --check
 python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \

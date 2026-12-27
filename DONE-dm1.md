@@ -17,6 +17,15 @@ to their respective baselines. The mesh, CPU, OpenGL and contact shadow
 tests passed. The focused render tests also cover G650 and mismatched
 receipts.
 
+## Modern Stone Golem shading
+
+PC34 map 6 group 0x1071 kept its original ownership masks in four
+controlled directions from (4,15) on CPU and OpenGL. The front view
+shows the shadow beneath the hands without changing the eye area.
+All 2,929 Bob vertices and animation deltas matched the bake. The
+render tests cover the G612 strike and check that shading descends
+with the clasp.
+
 ## Modern armour beside Oitu profiles
 
 The existing [Boots of Speed and helmet](docs/dm1/tripo-item-import.md#armour-beside-oitu-profiles)

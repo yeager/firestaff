@@ -312,6 +312,43 @@ static int chaos_eyes(const float *pixels, const uint16_t *ids, int rear)
     return 0;
 }
 
+/* The center of occlusion on the front of the torso follows the
+ * clasp from G609 to G612. The club, crest and eyes retain their finish. */
+static int golem_clasp(void)
+{
+    Dm1ModernPrimitive p={0};
+    DM1ModernCreatureMaterial slots[DM1_MODERN_CREATURE_MATERIALS];
+    float center[2]={0};
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=9;
+    for (int i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
+        if (!dm1_creature_pose_material(&p,i,&slots[i])) return 0;
+    for (int strike=0;strike<2;strike++) {
+        p.creatureAttack=(float)strike;
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(9,0,p.creatureAttack);
+        if (!m || m->vertexCount!=2929) return 0;
+        float weight=0;
+        for (unsigned i=0;i<m->vertexCount;i++) {
+            const DM1ModernCreatureVertex *v=m->vertices+i;
+            DM1ModernCreatureMaterial mat=dm1_creature_vertex_material(&p,slots,v,NULL,i);
+            if (v->material!=0) {
+                if (memcmp(mat.baseColor,slots[v->material].baseColor,sizeof(mat.baseColor))) return 0;
+                continue;
+            }
+            if (i>=773 || v->z<=0.10f || fabsf(v->x)>0.42f) continue;
+            float shade=1.0f-mat.baseColor[0]/slots[0].baseColor[0];
+            if (shade<0.0f || shade>=1.0f) return 0;
+            center[strike]+=shade*v->y;
+            weight+=shade;
+        }
+        if (weight<1.0f) return 0;
+        center[strike]/=weight;
+    }
+    if (center[0]>center[1]+0.10f) return 1;
+    fprintf(stderr,"Golem shade center rest=%g attack=%g\n",center[0],center[1]);
+    return 0;
+}
+
 static unsigned red_pixels(const float *pixels, const uint16_t *ids)
 {
     unsigned count = 0;
@@ -465,7 +502,7 @@ int main(void)
     flamePhase = 0.7f;
     /* The Golem's grip moves forward in G612. The shoulders should
      * retain their span instead of shrinking to fit the club's reach. */
-    if (!render(9, 3, 0)) return 1;
+    if (!golem_clasp() || !render(9, 3, 0)) return 1;
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;

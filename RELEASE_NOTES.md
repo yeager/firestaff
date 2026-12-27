@@ -6,6 +6,9 @@
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
+- Deepen the shadows between the Stone Golem’s legs and under its arms
+  as it strikes in Modern DM1.
+
 - Give the Materializer’s floating core a cyan upper glow, deep blue
   lower edge and a brighter spot during attacks in Modern DM1.
 

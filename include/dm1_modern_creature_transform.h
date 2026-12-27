@@ -255,6 +255,29 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
     return 1;
 }
 
+/* G609 and G612 shade the stone beneath the clasped arms. The
+ * Bob fists descend from y=1.27 to 0.94 in the normalized poses.
+ * G611 also shows a deep recess between the legs. Approximate
+ * local occlusion in model space so the lighting follows the turn. */
+static inline float dm1_golem_stone_gain(const DM1ModernCreatureVertex *v,
+                                         unsigned index, float attack)
+{
+    enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2147 };
+    float gain = 1.0f;
+    if (index < THIGHS) {
+        float clasp = attack >= 0.5f ? 0.94f : 1.27f;
+        float dy = (v->y - clasp + 0.13f)*3.9f;
+        float front = fminf(1.0f, fmaxf(0.0f, (v->z+0.03f)*6.0f));
+        gain -= 0.86f*front*fmaxf(0.0f, 1.0f-dy*dy-1.6f*v->x*v->x);
+    } else if (index < FEET) {
+        float gap = fmaxf(0.0f, 1.0f-4.8f*fabsf(v->x));
+        gain -= 0.88f*gap;
+    }
+    if (index < HEAD || index >= ARMS)
+        gain *= 1.0f - 0.67f*fmaxf(0.0f, -v->ny);
+    return gain;
+}
+
 static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureMaterial *materials,
     const DM1ModernCreatureVertex *point,
@@ -262,6 +285,11 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
 {
     DM1ModernCreatureMaterial mat = materials[point->material];
     mat.roughness = point->roughness;
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
+        !p->sourceItemMesh && point->material == 0) {
+        float gain = dm1_golem_stone_gain(point,index,p->creatureAttack);
+        for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 11 &&
         !p->sourceItemMesh && (point->material == 1 || point->material == 2)) {
         /* Let the heat climb each fork at a different phase. Coals
