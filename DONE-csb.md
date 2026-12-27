@@ -12302,9 +12302,12 @@ The [CSB Modern skill](.agents/skills/csb-modern-rendering/SKILL.md) was
 created using the local Codex skill-creator guidance and passed its
 structural validator. The upstream [skills catalog](https://github.com/openai/skills)
 is marked deprecated and points to the [Codex plugin catalog](https://github.com/openai/plugins).
-The catalog's web visualization examples target browser workflows. The
-project skill remains local to the native C/OpenGL workflow and requires
-no plugin installation or additional runtime dependency.
+The catalog's
+[Game Studio 3D asset pipeline](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/web-3d-asset-pipeline/SKILL.md)
+was reviewed at the linked revision. Its guidance on pivots, orientation,
+material reuse and size budgets informed the project skill. CSB uses bounded
+C mesh tables and native OpenGL, so the browser runtime workflow was not
+adopted. No plugin installation or runtime dependency was added.
 
 ## CSB Modern amulet chain normals
 

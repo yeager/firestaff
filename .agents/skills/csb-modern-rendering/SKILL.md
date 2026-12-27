@@ -34,3 +34,10 @@ in TODO-csb.md and DONE-csb.md.
 Evaluate external authoring tools for license, dependencies and measurable
 benefit before integrating them. The optional Infinigen study and LYGIA
 assessment are in docs/csb. Keep external tooling outside the game runtime.
+
+The OpenAI Game Studio 3D asset pipeline recommends stable pivots, consistent
+orientation, material reuse and runtime size budgets. Apply these checks to
+the existing Tripo-to-C importer and meshoptimizer tests. CSB ships bounded
+C mesh tables and uses native OpenGL, so browser-specific runtime guidance
+does not apply. Review screenshots for silhouette, depth, HUD obstruction and
+material regressions when a matched scene is available.
