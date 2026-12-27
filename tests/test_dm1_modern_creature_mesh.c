@@ -496,6 +496,10 @@ int main(void){
      if(i>=504&&i<624)CHECK(p->y<0.82f);
      if(i>=624)CHECK(p->y>0.82f);
     }
+    if(i>=1061&&i<1229){
+     CHECK(p->material==2&&p->u==q->u&&p->v==q->v);
+     CHECK(p->u>=0&&p->u<=1&&fabsf(p->v)<0.24f);
+    }
     if(p->material==0&&fabsf(q->x)>0.54f&&q->y>p->y+0.2f)raised++;
     if(p->material==3&&p->y>1.3f)rim++;
    }

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Light the Giant Wasp’s compound eyes as individual facets at close
+  range in Modern DM1.
+
 - Give the Magenta Worm fine wrinkles that follow its folds as it coils
   and strikes in Modern DM1.
 

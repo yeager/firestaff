@@ -12301,3 +12301,16 @@ CPU and OpenGL, with 4,313 and 4,351 owner pixels respectively.
 Five other adjacent views of 0x101e and 0x101f did not admit Modern
 creature rendering before or after this change. The strike was
 checked in the render scene.
+
+## Modern DM1 Giant Wasp eyes
+
+Bob reproduced all 2,872 vertices and their motion deltas. The mesh
+and both 27-creature render tests passed, including the rest and
+G642 attack eye coordinates and surface normals.
+
+Original PC34 map 10 probes for groups 0x1062, 0x106d and 0x1091
+covered eight G639 through G641 views with byte-identical ownership
+masks on CPU and OpenGL. In the single-Wasp views (25,13,S) and
+(24,14,E), changed pixels stayed within the eye regions. Seven other
+nearby probes did not admit Modern creatures before or after this
+change. The attack was checked in the render scene.

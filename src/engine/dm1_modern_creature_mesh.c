@@ -530,6 +530,13 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(17.0f*rest->x+11.0f*rest->z)/BOB_SCALE;
    p->v=rest->y/BOB_SCALE;
+  }else if(dm1_modern_wasp_eye(t,i)){
+   /* Wrap each compound eye around its own centre in the Bob rest
+    * pose. The seam faces the back of the head. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   float x=fabsf(rest->x/BOB_SCALE)-0.278f,z=rest->z/BOB_SCALE-0.766f;
+   p->u=0.5f+atan2f(x,1.14f*z)/(2.0f*PI);
+   p->v=rest->y/BOB_SCALE-1.661f;
   }else if(t==21&&p->material==0){
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(12.0f*rest->x-16.0f*rest->z)/BOB_SCALE;

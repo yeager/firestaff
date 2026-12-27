@@ -1195,6 +1195,17 @@ static float worm_detail(float u,float v,float *dx,float *dy){
  return gather*(0.19f*sinf(pleat)+0.23f*sinf(lip));
 }
 
+/* Nearest of two staggered rows gives each G639 eye a hexagonal
+ * array of small convex lenses. Keep the original dark pigment. */
+static float wasp_detail(float u,float v,float *dx,float *dy){
+ float x=20.0f*u,y=10.0f*v;
+ float a=x-floorf(x+0.5f),b=1.7320508f*(y-floorf(y+0.5f));
+ float c=x-floorf(x)-0.5f,d=1.7320508f*(y-floorf(y)-0.5f);
+ if(c*c+d*d<a*a+b*b){a=c;b=d;}
+ *dx=-0.65f*a;*dy=-0.65f*b;
+ return 0.20f-1.5f*(a*a+b*b);
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1338,6 +1349,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
              mesh->vertices[mesh->indices[i]].material==0;
   int worm=!p->sourceItemMesh&&p->sourceCreatureType==15&&
            mesh->indices[i]<DM1_MODERN_WORM_HIDE_VERTICES;
+  int eye=!p->sourceItemMesh&&dm1_modern_wasp_eye(p->sourceCreatureType,mesh->indices[i]);
   int demon=!p->sourceItemMesh&&p->sourceCreatureType==22&&
             mesh->vertices[mesh->indices[i]].material==0;
   if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
@@ -1366,7 +1378,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||worm||demon||streaks||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||eye||worm||demon||streaks||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1441,7 +1453,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(tree||worm||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||eye||worm||demon||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1472,11 +1484,13 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       unit(normal);
      }
     }
-    if((scales||tree||worm||demon||streaks)&&distance<3.8f){
+    if((scales||tree||eye||worm||demon||streaks)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
      float variation;
-     if(worm)
+     if(eye)
+      variation=wasp_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(worm)
       variation=worm_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(demon)
       variation=demon_detail(u*0.125f,v*0.125f,&dx,&dy);

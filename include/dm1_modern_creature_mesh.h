@@ -12,6 +12,11 @@
 #define DM1_MODERN_WORM_RING 16u
 #define DM1_MODERN_WORM_HIDE_VERTICES (73u * DM1_MODERN_WORM_RING)
 
+/* G639–642. The two compound eyes follow the Bob head. */
+static inline int dm1_modern_wasp_eye(int type,unsigned index){
+    return type==17 && index>=1061u && index<1061u+168u;
+}
+
 typedef struct DM1ModernCreatureVertex {
     float x,y,z,nx,ny,nz,u,v,roughness;
     uint8_t material;

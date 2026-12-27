@@ -179,7 +179,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            (type == 6 || type == 14 || type == 15 || type == 16 || type == 21 || type == 22) && motionMode ? gpuNormals : NULL,
+            (type == 6 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -385,7 +385,7 @@ int main(void)
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 15 || type == 16 || type == 21 || type == 22 || type == 24) ? 0.8f : 0.0f;
+            (type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 15 || type == 16 || type == 17 || type == 21 || type == 22 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 18 && view == 3) {
@@ -530,9 +530,9 @@ int main(void)
                 relief[0], relief[1], flecks);
         return 1;
     }
-    /* Robe, skin and shell relief follow the rest and attack poses while
+    /* Eye, robe, skin and shell relief follow the rest and attack poses while
      * the detail setting leaves silhouette and depth intact. */
-    const int surfaces[] = {14, 15, 16, 21, 22};
+    const int surfaces[] = {14, 15, 16, 17, 21, 22};
     for (unsigned model = 0; model < sizeof(surfaces)/sizeof(*surfaces); ++model)
     for (int strike = 0; strike < 2; strike++) {
         int type = surfaces[model];
@@ -557,11 +557,12 @@ int main(void)
             if (!(error < 0.06f)) continue;
 #endif
             const float *c = hdr + 3*i;
-            if (type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
+            if (type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
+                type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
                              (c[0] > c[1] && c[1] >= c[2])) relief++;
         }
-        if (relief < 1000) {
+        if (relief < (type == 17 ? 250u : 1000u)) {
             fprintf(stderr, "Creature %d strike=%d relief=%u\n", type, strike, relief);
             return 1;
         }

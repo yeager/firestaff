@@ -168,6 +168,11 @@ the wings. The motion between poses and the wingbeat are inferred.
 Bob verifies 76 closed components in the 2,872-vertex, 5,440-triangle
 mesh at rest, attack and both wingbeat extremes.
 
+The two dark eyes occupy vertices 1,061 through 1,228 after the head.
+The Modern renderers wrap small convex lenses around each eye's rest
+centre. Their highlights move with the lighting. Facet spacing is
+inferred. The eyes keep their PC34 dark pigment through the strike.
+
 ## Animated Armour G643–G646
 
 [18-animated-armour.pipe](18-animated-armour.pipe) reposes the [DM1 study](../animated-armour-blender/README.md).
