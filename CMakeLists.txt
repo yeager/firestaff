@@ -8186,6 +8186,38 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_DUNGEON_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/DUNGEON.DAT")
     endforeach()
+    add_executable(test_csb_v22_wide_draw_packet
+        tests/test_csb_v22_wide_draw_packet.c src/csb/csb_v22_wide_draw_packet.c
+        src/csb/csb_v22_wide_mesh.c src/csb/csb_v22_wide_cells.c
+        src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_scene_cell.c
+        src/csb/csb_v22_draw_packet.c)
+    target_include_directories(test_csb_v22_wide_draw_packet PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_wide_draw_packet PRIVATE -UNDEBUG)
+    endif()
+    target_link_libraries(test_csb_v22_wide_draw_packet PRIVATE m)
+    add_test(NAME csb_v22_wide_draw_packet COMMAND test_csb_v22_wide_draw_packet)
+    add_executable(test_csb_v22_wide_draw_packet_original
+        tests/test_csb_v22_wide_draw_packet_original.c
+        src/csb/csb_v22_wide_draw_packet.c src/csb/csb_v22_wide_mesh.c
+        src/csb/csb_v22_wide_cells.c src/csb/csb_v22_scene_mesh.c
+        src/csb/csb_v22_scene_cell.c src/csb/csb_v22_draw_packet.c
+        src/csb/csb_v22_fmtowns_atlas.c src/csb/csb_v22_fmtowns_material.c
+        src/csb/csb_v22_material.c)
+    target_include_directories(test_csb_v22_wide_draw_packet_original PRIVATE include)
+    target_link_libraries(test_csb_v22_wide_draw_packet_original PRIVATE firestaff_m10 m)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_wide_data_dir CDATA)
+        else()
+            set(_wide_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_draw_packet_original_${_edition}
+            COMMAND test_csb_v22_wide_draw_packet_original)
+        set_tests_properties(csb_v22_wide_draw_packet_original_${_edition} PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
+    endforeach()
     add_executable(test_csb_v22_wide_mesh
         tests/test_csb_v22_wide_mesh.c src/csb/csb_v22_wide_mesh.c
         src/csb/csb_v22_wide_cells.c src/csb/csb_v22_scene_mesh.c

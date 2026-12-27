@@ -12626,3 +12626,16 @@ The mesh test covers four directions and four stair states and
 fails on the previous full-height mapping. Original F31E/J atlas
 checks covered 64 risers per edition. Wide-mesh and viewport
 regressions pass. A matched live stair capture remains open.
+
+## CSB Modern wide draw packets
+
+The standalone wide packet translates geometry through the existing
+atlas and masked-shadow builder in bounded batches. It retains shadow
+segments across batches and deduplicates matching masked panels.
+The existing GL renderer still accepts the source-framed packet only.
+
+The local test checks a 93-cell wall scene, equivalence with the
+first source-sized batch, cross-batch door deduplication and failure
+atomicity. Original F31E/J graphics tests build the real atlas and verify
+that floor and downward-facing ceiling quads select distinct regions.
+The diagnostic palette is used only for the coordinate check.
