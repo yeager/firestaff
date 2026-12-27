@@ -38,6 +38,11 @@ Keep the shield, plates and brow first, then the smooth eyes and mouth.
 The legs through the venom bulb form the second shell group. The sting
 stays smooth. The fine pits and ridges are inferred.
 
+G585 and its derivatives G765 and G764 look right before mirroring.
+In G587 each palm drops as the two fingers turn inward together.
+The roll and bend about the knuckle are inferred. Both fingers keep
+their forward reach and the resting model stays unchanged.
+
 G584 and G587 show blue (14) and cyan (4) at both pincer joints.
 Keep the two 75-vertex opposing fingers at offsets 2179 and 2254.
 Their mirrored texture coordinates start at different positions.

@@ -1,3 +1,4 @@
+#include "dm1_modern_source_edges.h"
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
@@ -110,6 +111,15 @@ typedef struct GlVertex {
  * generated reproducibly from assets-v2/creatures/modern3d/.../swamp-slime.glb. */
 #define DM1_SOURCE_SWAMP_SLIME 1
 #include "dm1_modern_swamp_slime.inc"
+/* Source pages can change in place. Compare their contents before replacing
+ * a texture so a stationary view does not reallocate it every frame. */
+typedef struct SourceTextureCache {
+ size_t bytes;
+ GLenum internal,format;
+ int width,height;
+ uint8_t pixels[224u*(136u+DM1_MODERN_SOURCE_MAX_SCALE)*4u];
+} SourceTextureCache;
+
 typedef struct GlState {
  GlApi gl;
  GlTexParameterfProc *textureParameterf;
@@ -129,8 +139,10 @@ typedef struct GlState {
  int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
+ int edgeTags;
  int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
  GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
+ SourceTextureCache sourceSurfaceCache,sourceOrnamentCache;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
@@ -151,6 +163,27 @@ typedef struct GlState {
  float motionJitterX,motionJitterY;
  int motionBlurQuality;
 } GlState;
+
+static void upload_source_texture(GlApi *g,SourceTextureCache *cache,
+    GLenum internal,int width,int height,GLenum format,const void *pixels,size_t bytes)
+{
+ if(bytes>sizeof(cache->pixels)){
+  g->TexImage2D(GL_TEXTURE_2D,0,internal,width,height,0,format,GL_UNSIGNED_BYTE,pixels);
+  cache->bytes=0;
+  return;
+ }
+ int sameLayout=cache->bytes==bytes&&cache->internal==internal&&cache->format==format&&
+     cache->width==width&&cache->height==height;
+ if(sameLayout){
+  if(!memcmp(cache->pixels,pixels,bytes))return;
+  g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,width,height,format,GL_UNSIGNED_BYTE,pixels);
+ }else{
+  g->TexImage2D(GL_TEXTURE_2D,0,internal,width,height,0,format,GL_UNSIGNED_BYTE,pixels);
+ }
+ memcpy(cache->pixels,pixels,bytes);
+ cache->bytes=bytes;cache->internal=internal;cache->format=format;
+ cache->width=width;cache->height=height;
+}
 
 static int load_api(GlApi *g){
 #define LOAD(field, symbol) do { g->field=(void *)SDL_GL_GetProcAddress(symbol); if(!g->field)return 0; } while(0)
@@ -372,6 +405,7 @@ static const char fragment_shader[]=
  "  float h=exp(-s*s),j=exp(-t*t);\n"
  "  float dy=side*(-0.12*2.0*s*h-0.075*2.0*t*j);\n"
  "  slope=vec2(0.25*dy*sin(3.0*a+0.6),dy);return side*(h+0.6*j);}\n"
+ " float silkDiffuse(float nl){return 0.44*max(nl,0.0)+0.16*max(-nl,0.0)+0.10;}\n"
  " float woolSheen(float nl,float nv,float nh){\n"
  "  float d=(2.0+1.0/0.75)*pow(max(0.0001,1.0-nh*nh),0.5/0.75)/(2.0*3.14159265);\n"
  "  return 0.12*d/(4.0*max(nl+nv-nl*nv,0.05));}\n"
@@ -496,7 +530,7 @@ static const char fragment_shader[]=
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
  " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
- " sourceFloor=sourceFloor&&sourceMaterial==1.0;\n"
+ " vec2 scanUV=uv; sourceFloor=sourceFloor&&sourceMaterial==1.0;\n"
  " if(!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
  " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
@@ -526,6 +560,20 @@ static const char fragment_shader[]=
  "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
  "  float fade=1.0-smoothstep(2.0,6.0,vDepth);\n"
  "  mapNormal.xy+=grain.xy*1.3*fade;albedo*=1.0+grain.z*1.5*fade;\n"
+ /* Match stone_scan_detail. The optional supersampled pass still
+  * resolves to the same viewport and uses the same scan strength. */
+ "  if(masonry||sourceFloor){\n"
+ "   float width=samplePass==2?0.5*viewportSize.x:viewportSize.x;\n"
+ "   float sy=max(0.0,-vWorldPosition.y/vDepth);\n"
+ "   float spacing=width*sy*sy/(320.0*tanHalf);\n"
+ "   float strength=masonry?7.0*(1.0-smoothstep(1.0,2.25,vDepth)):9.0*smoothstep(0.05,0.37,spacing);\n"
+ "   mat2 rot=mat2(0.6,-0.8,0.8,0.6);\n"
+ "   vec2 st=masonry?8.0*(rot*scanUV):5.0*scanUV;\n"
+ "   vec3 scan=texture(roughnessMaps,vec3(st,layer)).gba-vec3(0.5);\n"
+ "   vec3 pair=texture(roughnessMaps,vec3(-st.y,st.x,layer)).gba-vec3(0.5);\n"
+ "   scan=(scan+vec3(pair.y,-pair.x,pair.z))*0.707107;\n"
+ "   scan.xy=masonry?0.45*transpose(rot)*scan.xy:0.25*scan.xy;\n"
+ "   albedo*=clamp(1.0+scan.z*strength,0.5,1.5);mapNormal.xy+=scan.xy*strength;}\n"
  "  if((stoneFinishMask&(1<<int(sourceMaterial)))!=0){\n"
  "   stoneFinish=(texture(normalMaps,vec3(uv*2.0,layer)).a-131.0/255.0)*0.45*fade;\n"
  "   if(masonry){\n"
@@ -642,6 +690,7 @@ static const char fragment_shader[]=
  "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  /* Mail rings and woven cloth match the CPU surface detail functions. */
+ " bool silk=sourceMaterial==13.0&&abs(vTint+12.75)<0.01;\n"
  " float mailHeight=0.0,mailGain=0.0,clothThread=0.0,woolRough=0.81;\n"
  " if(!streaks&&vTint< -11.5&&vTint> -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
@@ -654,7 +703,7 @@ static const char fragment_shader[]=
  "   float r=sqrt(d.x*d.x+1.35*d.y*d.y),z=(r-0.32)/0.09,h=exp(-z*z);\n"
  "   if(h>mailHeight){mailHeight=h;float s=r>0.00001?-2.0*z*h/0.09/r:0.0;\n"
  "    slope=s*vec2(d.x,1.35*d.y)*0.055;}}\n"
- "  mailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "  mailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));if(silk)mailGain*=0.25;\n"
  "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
  "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
  "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
@@ -758,6 +807,7 @@ static const char fragment_shader[]=
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
  " float directPower=lightIntensity*canopyVisibility(vWorldPosition);if(sunReady!=0)directPower*=sunSurface(vWorldPosition);\n"
  " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*directPower*nl;\n"
+ " if(silk)linear+=base*(silkDiffuse(dot(n,l))-nl)*lightColor*directPower/3.14159265;\n"
  " bool wool=abs(vTint+13.25)<0.01;\n"
  " if(wool)linear+=base*woolSheen(nl,nv,nh)*lightColor*directPower*nl;\n"
  " bool skin=vTint< -21.5;vec3 scatter=vec3(0.35,0.12,0.06);\n"
@@ -806,6 +856,7 @@ static const char fragment_shader[]=
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
  " pointIntensity*attenuation*pNl*visibility;\n"
+ " if(silk)linear+=base*(silkDiffuse(dot(n,pointDir))-pNl)*pointColor*pointIntensity*attenuation*visibility/3.14159265;\n"
  " if(skin){float wrap=max(0.0,(dot(n,pointDir)+0.25)/1.25)-pNl;\n"
  "  linear+=base*scatter*wrap*pointColor*pointIntensity*attenuation*visibility/3.14159265;}\n"
  " if(wool)linear+=base*woolSheen(pNl,nv,pNh)*pointColor*pointIntensity*attenuation*pNl*visibility; }\n"
@@ -955,7 +1006,7 @@ static const char *present_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
  "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
- "uniform float dofFocusDistance,dofAperture;\n"
+ "uniform int edgeTags; uniform float dofFocusDistance,dofAperture;\n"
  "uniform vec2 motionJitter;\n"
  "uniform int motionBlurQuality;\n"
  "uniform int contactCount; uniform int contactFloorMaterial; uniform int contactStoneFloor;\n"
@@ -1096,7 +1147,8 @@ static const char *present_fragment_shader=
  " }\n"
  " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
  " vec3 m=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);\n"
- " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),1);\n"
+ " float tag=edgeTags!=0?float(texelFetch(materialMap,p,0).r)/255.0:1.0;\n"
+ " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),tag);\n"
  "}\n";
 
 static const char *temporal_fragment_shader=
@@ -1478,7 +1530,7 @@ int dm1_modern_gl_resize(Dm1ModernGl *backend,int width,int height){
  s->width=width;s->height=height;
  s->supersample=0;s->rendered=0;s->contactApplied=0;s->contactCount=0;
  s->temporalValid=0;s->temporalResolved=0;s->temporalIndex=0;
- s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ s->edgeTags=0;s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
  return 1;
 }
 
@@ -2081,7 +2133,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses stone grain in the built-in wall roughness map, and
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
-   * -11 reads Couatl scales, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
+   * -11 reads Couatl scales, -12.75 silk, -13 selects cloth, -13.25 Vexirk wool, -14 Trolin skin,
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
    * -19 Skeleton bone, -20 Water Elemental currents and -21 fluted steel. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
@@ -2105,7 +2157,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
-     dm1_modern_woven_surface(p->sourceItemSubtype,point->material))v.tint=-13.0f;
+     dm1_modern_woven_surface(p->sourceItemSubtype,point->material))
+    v.tint=p->sourceItemSubtype==10 && p->materialId==13 ? -12.75f : -13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
   if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
@@ -2805,6 +2858,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  int floorRelief=dm1_modern_source_floor_active(scene);
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
  state->reflectionApplied=0;state->geometryValid=0;
+ state->edgeTags=scene->sourceSurfaceOwner&&state->width>=4*224&&
+     dm1_modern_source_stone_active(scene);
  state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
      scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
@@ -2908,7 +2963,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
         packed+offset,sizeof(packed)-offset))goto finish;
     rows+=state->width/224;
    }
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,rows,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+   upload_source_texture(g,&state->sourceSurfaceCache,GL_RGBA8,224,rows,GL_RGBA,
+       packed,(size_t)224*rows*4u);
   }else if(scene->sourceSurfaceDetail){
    uint8_t packed[224u*136u*2u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){
@@ -2917,13 +2973,15 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     packed[dst]=scene->sourceSurfaceOwner[at];
     packed[dst+1u]=scene->sourceSurfaceDetail[at];
    }
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RG8,224,136,0,GL_RG,GL_UNSIGNED_BYTE,packed);
+   upload_source_texture(g,&state->sourceSurfaceCache,GL_RG8,224,136,GL_RG,
+       packed,sizeof(packed));
   }else{
    uint8_t packed[224u*136u];
    for(int row=0;row<136;row++)
     memcpy(packed+(size_t)row*224u,
            scene->sourceSurfaceOwner+(size_t)row*scene->sourceSurfaceOwnerStride,224u);
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_R8,224,136,0,GL_RED,GL_UNSIGNED_BYTE,packed);
+   upload_source_texture(g,&state->sourceSurfaceCache,GL_R8,224,136,GL_RED,
+       packed,sizeof(packed));
   }
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -2932,8 +2990,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ActiveTexture(GL_TEXTURE0+11);
   g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
-  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,
-                GL_UNSIGNED_BYTE,scene->sourceWallOrnamentsRgba);
+  upload_source_texture(g,&state->sourceOrnamentCache,GL_RGBA8,224,136,GL_RGBA,
+       scene->sourceWallOrnamentsRgba,224u*136u*4u);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
@@ -3163,7 +3221,7 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
  free(rgba);
  s->rendered=1;s->contactApplied=0;s->temporalValid=0;
  s->reflectionApplied=0;s->geometryValid=0;
- s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
+ s->edgeTags=0;s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
  s->motionJitterX=s->motionJitterY=0.0f;
  s->temporalResolved=0;s->contactCount=0;
  return 1;
@@ -3215,6 +3273,9 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
  uniform2(g,s->presentProgram,"motionJitter",s->motionJitterX,s->motionJitterY);
  uniform_integer(g,s->presentProgram,"motionBlurQuality",s->motionBlurQuality);
+ int edges=s->edgeTags&&s->sourceSurfaceCache.format==GL_RGBA&&
+     s->sourceSurfaceCache.bytes>=224u*136u*4u;
+ uniform_integer(g,s->presentProgram,"edgeTags",edges);
  uniform1(g,s->presentProgram,"dofFocusDistance",fmaxf(0.0f,focusDistance));
  uniform1(g,s->presentProgram,"dofAperture",fmaxf(0.0f,aperture));
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
@@ -3231,7 +3292,27 @@ int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->PixelStorei(GL_PACK_ALIGNMENT,1);
  g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_UNSIGNED_BYTE,raw);
- for(y=0;y<s->height;y++)
+ /* Carry final material IDs in the private RGBA readback. The public
+  * output remains opaque and no second GPU transfer is required. */
+ if(edges){
+  /* Snapshot the bound so byte stores to the output cannot force
+   * a width reload per pixel and inhibit vectorization. */
+  const int width=s->width;
+  dm1_modern_resolve_source_edges(s->sourceSurfaceCache.pixels,NULL,raw,width,s->height);
+  const uint8_t alpha[4]={0,0,0,255};
+  uint32_t mask;
+  memcpy(&mask,alpha,sizeof(mask));
+  for(y=0;y<s->height;y++){
+   uint8_t *dst=rgba8+(size_t)y*strideBytes;
+   const uint8_t *src=raw+(size_t)(s->height-1-y)*width*4;
+   for(int x=0;x<width;x++){
+    uint32_t pixel;
+    memcpy(&pixel,src+4*x,sizeof(pixel));
+    pixel|=mask;
+    memcpy(dst+4*x,&pixel,sizeof(pixel));
+   }
+  }
+ }else for(y=0;y<s->height;y++)
   memcpy(rgba8+(size_t)y*strideBytes,
          raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);

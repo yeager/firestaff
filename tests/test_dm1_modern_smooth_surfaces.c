@@ -1,5 +1,6 @@
 /* Source ownership stays exact while Modern reconstructs surface pigment. */
 #include "dm1_modern_scene.h"
+#include "dm1_modern_source_edges.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,7 +18,60 @@ static Dm1ModernScene scene;
 static uint8_t owner[224*136],detail[224*136],ornament[224*136*4],luminance[224*136];
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2],baseline[N*3];
 static uint16_t material[N],baselineMaterial[N];
+/* Compare the variation of the vertical normal in both directions
+ * at normal incidence. The untextured control varies mostly at beds. */
+static int stone_grain_visible(const float *n){
+ float dx=0.0f,dy=0.0f;
+ for(int y=1;y<H;y++)for(int x=1;x<W;x++){
+  int k=3*(y*W+x)+1;
+  dx+=fabsf(n[k]-n[k-3]);dy+=fabsf(n[k]-n[k-3*W]);
+ }
+ return dx>0.015f*N&&dy>0.015f*N&&dx<1.5f*dy&&dy<1.5f*dx;
+}
+
+/* Exercise both native sides and both buffer layouts. A nearer
+ * material at either end of a color tap must stop coverage. */
+static int wall_edge_check(void){
+ enum { width=4*224,height=4*136,pixels=width*height };
+ static uint8_t packed[224*136*4],rgba[pixels*4],tags[pixels*4];
+ static uint16_t ids[pixels];
+ for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+  int k=x<112?x:223-x;
+  unsigned id=0;
+  if(k>=20&&k<=26)id=y<15+k-20?3:y>=110-(k-20)?2:1;
+  if(k>=80&&k<90)id=y<80?1:2;
+  owner[y*224+x]=(uint8_t)id;
+  packed[(y*224+x)*4]=(uint8_t)(id==2?0xfe:id);
+ }
+ int src=(108*4-1)*width+22*4,dst=106*4*width+24*4;
+ for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+  int i=y*width+x,j=(height-1-y)*width+x;
+  unsigned id=owner[(y/4)*224+x/4];
+  ids[i]=i==src?13:i==dst?12:id==3?7:id==2?1:0;
+  memset(rgba+4*i,id==3?120:id==2?200:40,3);
+  rgba[4*i+3]=255;
+  memcpy(tags+4*j,rgba+4*i,3);
+  tags[4*j+3]=(uint8_t)ids[i];
+ }
+ dm1_modern_resolve_source_edges(owner,ids,rgba,width,height);
+ dm1_modern_resolve_source_edges(packed,NULL,tags,width,height);
+ for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+  int i=y*width+x,j=(height-1-y)*width+x;
+  if(memcmp(rgba+4*i,tags+4*j,3)||rgba[4*i+3]!=255||tags[4*j+3]!=ids[i])return 0;
+  if(!owner[(y/4)*224+x/4]&&rgba[4*i]!=40)return 0;
+ }
+ for(int side=0;side<2;side++){
+  int x=side?width-1-23*4:23*4;
+  int floor=107*4*width+x,ceiling=(18*4-1)*width+x;
+  if(rgba[4*floor]!=60||rgba[4*(floor+width)]!=120||
+     rgba[4*(floor+2*width)]!=200||rgba[4*ceiling]!=50)return 0;
+ }
+ return rgba[4*(src+width)]==200 && rgba[4*dst]==200 &&
+        rgba[4*(dst+width)]==200 && rgba[4*(80*4*width+84*4)]==200;
+}
+
 int main(void){
+ if(!wall_edge_check())return 110;
  Dm1ModernCamera camera={0};
  Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
 #ifdef DM1_SMOOTH_SURFACES_GL
@@ -83,6 +137,10 @@ int main(void){
   if(!dm1_modern_scene_render(&scene,&wall,&frame))return 94;
 #ifdef DM1_SMOOTH_SURFACES_GL
   if(!dm1_modern_gl_render(&gl,&scene,&wall,&gpu))return 95;
+#endif
+  if(!stone_grain_visible(normal))return 99;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!stone_grain_visible(gpuNormal))return 100;
 #endif
   float slope=0.0f,error=0.0f;
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){
@@ -297,6 +355,49 @@ int main(void){
    if(!isfinite(glZ)||fabsf(z-glZ)>2.4f)return 73;
 #endif
   }
+  /* F0098 covers the half-cell wall with G78 here. The projected
+   * footprint of the scan becomes resolvable near the bottom, even
+   * though the physical depth stays fixed. Exclude all source marks. */
+  for(int foreground=0;foreground<2;foreground++){
+   float grain=0.0f;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   float glGrain=0.0f;
+#endif
+   int count=0;
+   for(int y=foreground?258:202;y<(foreground?H:210);y++)for(int x=20;x<425;x++){
+    if(x>180&&x<268)continue;
+    int k=y*W+x;
+    if(material[k]!=1||fabsf(depth[k]-0.5f)>0.001f)return 101;
+    grain+=fabsf(hdr[3*k]-hdr[3*k-3]);
+#ifdef DM1_SMOOTH_SURFACES_GL
+    if(gpuMaterial[k]!=1||fabsf(gpuDepth[k]-depth[k])>0.001f)return 102;
+    glGrain+=fabsf(gpuHdr[3*k]-gpuHdr[3*k-3]);
+#endif
+    count++;
+   }
+   float lo=foreground?0.005f:0.0005f,hi=foreground?0.017f:0.005f;
+   if(!(grain>=lo*count&&grain<=hi*count))return 103;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(!(glGrain>=lo*count&&glGrain<=hi*count))return 104;
+#endif
+  }
+#ifdef DM1_SMOOTH_SURFACES_GL
+  /* The supersampled colour pass resolves to the same viewport.
+   * Using the temporary width tripled horizontal contrast here. */
+  memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+  if(!dm1_modern_gl_set_supersampling(&gl,2)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 105;
+  float single=0.0f,resolved=0.0f;
+  for(int y=220;y<244;y++)for(int x=20;x<425;x++){
+   if(x>180&&x<268)continue;
+   int k=3*(y*W+x);
+   single+=fabsf(gpuBaseline[k]-gpuBaseline[k-3]);
+   resolved+=fabsf(gpuHdr[k]-gpuHdr[k-3]);
+  }
+  if(!(single>0.0f&&resolved>single*0.5f&&resolved<single*2.0f))return 106;
+  if(!dm1_modern_gl_set_supersampling(&gl,1)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 107;
+#endif
   /* The full presenter calibrates only G78. The floor must keep its
    * luminance while the wall loses the bright full-page override. */
   memcpy(baseline,hdr,sizeof(hdr));

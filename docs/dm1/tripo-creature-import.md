@@ -125,10 +125,18 @@ identifies the front as G590. Locally decoded G590–G592 show a raised
 blue hand, opposite high elbow, green running legs and a brown body.
 Bob 1.3.1 on PATH is required to evaluate
 `assets-v2/creatures/modern3d/bob/details/02-giggler.pipe` during import.
-The guides fit the Tripo arms and alternate the feet with the existing
-gait. G590 repeats on attack, with a reduced forward motion in Modern.
+The shoulder guides place the high elbow in front of the ear in
+profile and the other hand ahead of the brow. The knee and ankle guides
+alternate with the existing gait. The trailing ankle follows part of
+the shin rotation as the heel lifts. The rest profile spans 1.00 units
+in front of the body and the rear heel reaches 0.99 behind it. The
+three 48×48 views share a horizontal scale of 48 / 2.03 pixels per
+model unit before perspective. G590 repeats on attack, with a reduced
+forward motion in Modern.
 The detailed face, ears and clothing remain features of the Tripo
 interpretation. The arms hold their asymmetrical pose during the stride.
+The eye whites use a narrower roughness range than the surrounding
+skin and retain their contrast across atlas seams.
 
 The 256×256 contrast map uses the original Tripo atlas. It occupies the
 green channel of the same GL layer as the Mummy's linen. Long UV edges
@@ -168,6 +176,14 @@ The [PC34 reference](greatstone_graphics_reference.md) identifies only a
 front (G594) and attack (G595). Both show an asymmetric crown of ten small
 eyes, cream and gold highlights, a turquoise hide and a central eye.
 The depth and rear are interpretations of those views and the Tripo study.
+
+At row 39 of G594 the body spans 53 of the 64 columns. The outer
+stalks set the width of the whole model. Fitting the globe separately
+increased its projected width on that row from 44.1 to 52.9 columns
+on map 5 at (1,7) looking north. The scale normals blend toward the
+rounded surface and roughness falls from 0.49 on the hide to 0.20 on
+the cornea. The attack pose keeps a quarter of the generic lunge so
+the moving crown stays inside the G595 height.
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/03-wizard-eye.pipe`
 at import time. It contributes 2,140 triangles of curved stalks, sockets,

@@ -41,6 +41,27 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:159,162,169-170, OBJECT.C F0033:147-213.
+     * The Kirtle and Tunic are torso rows. The Gunna and Blue Pants
+     * occupy the leg slot despite sharing their G568 floor graphic. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_blue_garment_icon(sub)>=0){
+        unsigned slots=(sub==9u||sub==20u)?0x0408u:0x0410u;
+        if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+           dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_blue_garment_icon(sub)||
+           dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=slots)return 0;
+    }
+    /* DUNGEON.C G0237:156,158,161,171-172 and OBJECT.C F0033:147-213.
+     * Only the Ghi occupies the torso among these folded G523 rows.
+     * The two robe bodies and Silk Shirt retain their own models. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_folded_robe_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_folded_robe_icon(sub)||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=(sub==21u?0x0408u:0x0410u)))return 0;
+    /* DUNGEON.C G0237:160. Several torso and leg rows share G523. */
+    if(type==THING_TYPE_ARMOUR&&sub==10u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=10||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=70||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=0x0408u))return 0;
     /* F0033 selects the two G523 robe-body inventory icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==5u||sub==7u)){
         int icon=sub==5u?67:68;
@@ -76,6 +97,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:151-152,167 and OBJECT.C F0033:147-213.
+     * The cloak can occupy neck or torso. The two leg garments
+     * also use G522 (DUNVIEW.C G0209:1446). */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_folded_hide_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_folded_hide_icon(sub)||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=(sub==1u?0x040cu:0x0410u)))return 0;
     /* F0141/F0033 select icon 72 for the G522 leather jerkin. */
     if(type==THING_TYPE_ARMOUR&&sub==16u){
         int icon=72;
@@ -280,6 +308,40 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
+    /* The open roll projects toward the viewer. Keep its bottom
+     * aligned with the last opaque row of the native 61x18 G568. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_blue_garment_icon(subtype)>=0){
+        if(item->sourceZone!=2500||item->graphicsId!=568||
+           item->assetWidth!=61||item->assetHeight!=18){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->y+=p->height*(1.75f/18.0f);
+        p->previousY=p->y;
+        p->height*=11.5f/18.0f;
+        return;
+    }
+    /* PC34 DUNVIEW.C F0115:4922-4933. The near folds of the
+     * G523 and G522 garments complete the 64x16 outline. */
+    if(type==THING_TYPE_ARMOUR&&(dm1_modern_folded_robe_icon(subtype)>=0||
+                                 dm1_modern_folded_hide_icon(subtype)>=0||subtype==10u)){
+        int hide=dm1_modern_folded_hide_icon(subtype)>=0;
+        if(item->sourceZone!=2500||item->graphicsId!=(hide?522:523)||
+           item->assetWidth!=64||item->assetHeight!=16){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        if(subtype!=10u){
+            /* The folded hems extend farther toward the viewer than the
+             * Silk Shirt cuff. Fit them to the last row of G522/G523. */
+            p->y+=p->height*(1.75f/16.0f);
+            p->previousY=p->y;
+        }
+        p->height*=10.0f/16.0f;
+        return;
+    }
     /* G523 is a flattened 64x16 robe. */
     if(type==THING_TYPE_ARMOUR&&(subtype==5u||subtype==7u)&&
        item->graphicsId==523&&item->assetWidth==64&&item->assetHeight==16){
@@ -402,12 +464,15 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         /* G0209 G580 faces right before the F0115 flip. The shared
          * upright pair faces left in the DM1 floor camera. */
         p->sourceItemMirror=(uint8_t)(!!item->sourceMirrored ^ (subtype==56u));
-        /* G554 shows the sandals from above. Expose the straps and soles
-         * using the same display tilt used for other flat floor objects. */
-        if(subtype==3u && item->graphicsId==554 &&
+        /* DUNVIEW.C F0115:4854. G554 shows the straps from above.
+         * Fit the 5.94-unit arch and move the centre up one sole
+         * thickness to compensate for the pitched toes. */
+        if(subtype==3u && item->graphicsId==554 && item->sourceZone==2500 &&
            item->assetWidth==44 && item->assetHeight==16){
-            p->height=p->width*(3.6f/44.0f);
-            p->sourceItemDisplayTilt=1;
+            p->height=p->width*(5.94f/44.0f);
+            p->y+=p->width*(1.15f/44.0f);
+            p->previousY=p->y;
+            p->sourceItemDisplayTilt=DM1_MODERN_SANDAL_FLOOR_TILT;
         }
         return;
     }

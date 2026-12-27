@@ -9,6 +9,11 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
+#include "dm1_modern_silk_shirt_mesh.inc"
+#include "dm1_modern_robe_skirt_mesh.inc"
+#include "dm1_modern_blue_garment_mesh.inc"
+#include "dm1_modern_leather_pants_mesh.inc"
+#include "dm1_modern_floor_sandals_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
 #include "dm1_modern_hosen_mesh.inc"
 #include "dm1_modern_wall_ring_mesh.inc"
@@ -129,6 +134,114 @@ const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
     return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
         leg_plate_indices,COUNT(leg_plate_indices),finishes,COUNT(finishes),
         -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
+}
+
+/* ReDMCSB DUNGEON.C G0237:160. The folded G523 Silk Shirt has
+ * white cloth and a cyan binding. Its upright icon 70 stays indexed. */
+const DM1ModernItemImport *dm1_modern_silk_shirt_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.886f,0.941f,0.990f},0.41f,0.0f,{0}},
+        {{0.002f,0.708f,0.708f},0.50f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(silk_shirt_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(silk_shirt_vertices,COUNT(silk_shirt_vertices),
+        silk_shirt_indices,COUNT(silk_shirt_indices),finishes,COUNT(finishes),
+        0.181224f,-1.400000f,6.484832f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        surfaces[i].u=v->u=0.5f+v->x/64.0f;
+        surfaces[i].v=v->v=0.5f+v->z/26.2f;
+    }
+    return &asset;
+}
+
+static void bias_weave(DM1ModernCreatureMesh *mesh,DM1ModernCreatureSurface *surfaces)
+{
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh->vertices+i;
+        /* Bias the weave by 30 degrees. The 40 by 16 thread pattern
+         * repeats at the same spacing along both fabric axes. */
+        surfaces[i].u=v->u=0.5f+(0.8660254f*v->x+0.5f*v->z)/48.0f;
+        surfaces[i].v=v->v=0.5f+(0.8660254f*v->z-0.5f*v->x)/19.2f;
+    }
+}
+
+/* DUNGEON.C G0237:156,158,161,171-172. The two robe skirts, Tabard,
+ * Ghi and Ghi Trousers share G523. All five icons remain indexed. */
+const DM1ModernItemImport *dm1_modern_robe_skirt_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.812f,0.805f,0.784f},0.82f,0.0f,{0}},
+        {{0.0f,0.708f,0.708f},0.65f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(robe_skirt_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(robe_skirt_vertices,COUNT(robe_skirt_vertices),
+        robe_skirt_indices,COUNT(robe_skirt_indices),finishes,COUNT(finishes),
+        -0.041121f,-0.834750f,7.817821f,&mesh,surfaces,&asset))return NULL;
+    bias_weave(&mesh,surfaces);
+    return &asset;
+}
+
+/* DUNVIEW.C G0209:1493 and F0115:4922-4933 select G568 for
+ * the Kirtle, Gunna, Blue Pants and Tunic on the PC34 floor. */
+const DM1ModernItemImport *dm1_modern_blue_garment_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.004f,0.046f,1.0f},0.76f,0.0f,{0}},
+        {{0.0f,0.708f,0.708f},0.61f,0.0f,{0}},
+        {{0.159f,0.154f,0.138f},0.47f,0.26f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(blue_garment_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(blue_garment_vertices,COUNT(blue_garment_vertices),
+        blue_garment_indices,COUNT(blue_garment_indices),finishes,COUNT(finishes),
+        -0.076999f,-1.594250f,7.958515f,&mesh,surfaces,&asset))return NULL;
+    bias_weave(&mesh,surfaces);
+    return &asset;
+}
+
+/* ReDMCSB DUNGEON.C G0237:151-152,167. The Cloak of Night,
+ * Barbarian Hide and Leather Pants share the folded G522 floor pose.
+ * Keep the shared CSB jerkin for the torso-only subtype 16. */
+const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.289f,0.079f,0.008f},0.75f,0.0f,{0}},
+        {{0.054f,0.018f,0.008f},0.82f,0.0f,{0}},
+        {{0.171f,0.15f,0.127f},0.56f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(leather_pants_vertices)];
+    static DM1ModernItemImport asset;
+    return build_item(leather_pants_vertices,COUNT(leather_pants_vertices),
+        leather_pants_indices,COUNT(leather_pants_indices),finishes,COUNT(finishes),
+        0.125000f,-2.411641f,7.586392f,&mesh,surfaces,&asset);
+}
+
+/* DUNGEON.C G0237:153. PC34 G554 shows the pair splayed,
+ * with one heel set back and loose ties between them. */
+const DM1ModernItemImport *dm1_modern_floor_sandals_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.107f,0.025f,0.007f},0.82f,0.0f,{0}},
+        {{0.356f,0.074f,0.008f},0.76f,0.0f,{0}},
+        {{0.479f,0.15f,0.028f},0.68f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(floor_sandals_vertices)];
+    static DM1ModernItemImport asset;
+    return build_item(floor_sandals_vertices,COUNT(floor_sandals_vertices),
+        floor_sandals_indices,COUNT(floor_sandals_indices),finishes,COUNT(finishes),
+        -0.346614f,0.495464f,5.94f,&mesh,surfaces,&asset);
 }
 
 const DM1ModernItemImport *dm1_modern_elven_garment_import(void)

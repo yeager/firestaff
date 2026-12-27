@@ -1,0 +1,36 @@
+# PC34 G554. The toes point apart and the loose ties cross the centre.
+# Like the CSB sandals, each shoe has three straps and a heel loop.
+# Bob Y recedes from the camera. Z is height from the floor.
+def left(m) = m | rotate(0,0,-144) | move(-10.6,4.0,0)
+def right(m) = m | rotate(0,0,-54) | move(12.6,-1.9,0)
+def pair(m) = join(left(m),right(m))
+# Radius across the heel, waist and forefoot. The toe turns upward.
+_outline = [(-10.5,0.84,0.18),(-10,2.1,0.042),(-8.8,3.34,0),(-7.3,3.59,0),
+    (-5.1,3.48,0),(-2.2,3.18,0.14),(0,3.22,0.15),(2.2,3.77,0.028),
+    (4.8,4.24,0),(6.7,4.22,0.1),(8.2,3.94,0.25),(9.7,3.27,0.47),
+    (10.61,1.96,0.72),(10.9,0.84,0.86)]
+def sole(w,h) = [(w*t,h+z) for (t,z) in [
+    (-1,0.42),(-0.997,0.7),(-0.965,0.88),(-0.87,0.95),
+    (-0.55,0.98),(0,0.99),(0.55,0.98),(0.87,0.95),
+    (0.965,0.88),(0.997,0.7),(1,0.42),(0.98,0.19),
+    (0.9,0.04),(0.72,0),(0,0),(-0.72,0),(-0.90,0.04),(-0.98,0.19)]]
+_bottom = loft([[(x,y,z) for (y,z) in sole(w*1.16,h)] for (x,w,h) in _outline])
+def bed(x,w,h,t) = (x*0.973,1.11*w*cos(t),h+0.97+0.34*sin(t))
+_foot = loft([[bed(x,w,h,t) for t in [i*pi/9 for i in range(18)]] for (x,w,h) in _outline])
+sole = pair(_bottom) | mat("sole",color="#5c2c14",roughness=0.82)
+hide = pair(_foot) | mat("hide",color="#a14d16",roughness=0.76)
+# Rounded, flat hide bands with both ends seated in the sole.
+def band(x,w,h,a,t) = (x+0.36*sin(a)+1.38*cos(t),
+    (w+0.36*sin(t))*cos(a),0.73+(h+0.36*sin(t))*sin(a))
+def strap(x,w,h) = loft([[band(x,w,h,a,t) for t in [i*pi/6 for i in range(12)]]
+    for a in linspace(0,pi,15)])
+_heel = tube(spline([(-3.9,-3.48,0.69),(-6.48,-3.93,3.33),(-9.46,-3.22,4.08),
+    (-10.39,0,4.12),(-9.46,3.22,4.08),(-6.48,3.93,3.33),(-3.9,3.48,0.69)],n=3),0.78,segs=8)
+_straps = pair(join(strap(-4,3.54,4.49),strap(0.52,3.57,4.85),strap(5.96,4.65,3.46),_heel))
+_tieL = tube(spline([(-3.05,4.64,3.33),(-1.12,3.85,1.76),(0.19,1.54,0.6),
+    (-1.42,-1.43,0.48),(-2.53,-3.68,0.49)],n=3),0.39,segs=8)
+_tieR = tube(spline([(5.65,1.0,3.33),(4.36,2.28,1.83),(0.92,1.74,0.85),
+    (3.71,-1.61,0.66),(4.16,-5.32,0.62),(4.31,-8.32,0.65)],n=3),0.52,segs=8)
+_tail = tube(spline([(-7.75,10.96,3.38),(-10.64,10.72,2.1),
+    (-13.72,9.42,0.82),(-15.53,8.35,0.68)],n=3),0.52,segs=8)
+leather = join(_straps,_tieL,_tieR,_tail) | mat("leather",color="#b86c2f",roughness=0.68)

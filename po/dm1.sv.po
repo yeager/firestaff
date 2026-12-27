@@ -2749,6 +2749,9 @@ msgstr "SPELET ÄR FRUSET"
 #: src/engine/m11_game_view.c:107654 src/engine/m11_game_view.c:107671
 #: src/engine/m11_game_view.c:107678 src/engine/m11_game_view.c:107721
 #: src/engine/m11_game_view.c:107732 src/engine/m11_game_view.c:107736
+#: src/engine/m11_game_view.c:107752 src/engine/m11_game_view.c:107759
+#: src/engine/m11_game_view.c:107763 src/engine/m11_game_view.c:107769
+#: src/engine/m11_game_view.c:107775
 msgid "RESTART THIS GAME"
 msgstr "STARTA OM DET HÄR SPELET"
 
@@ -3045,5 +3048,8 @@ msgstr "STARTA OM DET HÄR SPELET"
 #: src/engine/m11_game_view.c:107655 src/engine/m11_game_view.c:107672
 #: src/engine/m11_game_view.c:107679 src/engine/m11_game_view.c:107722
 #: src/engine/m11_game_view.c:107733 src/engine/m11_game_view.c:107737
+#: src/engine/m11_game_view.c:107753 src/engine/m11_game_view.c:107760
+#: src/engine/m11_game_view.c:107764 src/engine/m11_game_view.c:107770
+#: src/engine/m11_game_view.c:107776
 msgid "QUIT GAME"
 msgstr "AVSLUTA SPELET"

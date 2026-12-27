@@ -44,6 +44,25 @@ int main(void)
             CHECK(a->rest==base->rest && a->materials!=base->materials);
         }
     }
+    /* The two G554 soles flare in opposite directions from the heels.
+     * Their X/Z covariances must have opposite signs. The parallel
+     * CSB pair is still used for the inventory. */
+    const DM1ModernItemImport *pair=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,3);
+    CHECK(dm1_modern_item_import_valid(pair)&&pair->materialCount==3);
+    CHECK(pair->rest!=dm1_modern_item_import(THING_TYPE_ARMOUR,3)->rest);
+    double x[2]={0},z[2]={0},xz[2]={0};
+    unsigned samples[2]={0},grounded[2]={0};
+    for(unsigned i=0;i<pair->rest->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=pair->rest->vertices+i;
+        CHECK(v->y>=0&&v->y<=1.8001f);
+        if(v->material)continue;
+        int shoe=v->x>0;
+        x[shoe]+=v->x;z[shoe]+=v->z;xz[shoe]+=v->x*v->z;
+        ++samples[shoe];
+        grounded[shoe]+=v->y==0;
+    }
+    CHECK(grounded[0]&&grounded[1]);
+    CHECK(xz[0]*samples[0]<x[0]*z[0]&&xz[1]*samples[1]>x[1]*z[1]);
     CHECK(!dm1_modern_item_import(THING_TYPE_ARMOUR,6));
     return 0;
 }
