@@ -167,7 +167,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D diffuse_irradiance;\n"
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
-    "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask;\n"
+    "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering;\n"
@@ -287,7 +287,7 @@ static const char scene_fragment_source[] =
     "coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(coverage<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
-    "vec4 detail=texture(detail_atlas,uv);float normal_length=1.0;\n"
+    "vec4 detail=texture(detail_atlas,uv);float normal_length=actor_detail_mips!=0?filtered_normal_length(detail.rgb):1.0;\n"
     "float metal=material_metallic,ao=1.0;"
     "if(metallic_bands!=0){int band=clamp(int(uv.x*4.0),0,3);"
     "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
@@ -308,7 +308,7 @@ static const char scene_fragment_source[] =
     "albedo=mix(stone,dot(stone,weights)*tint,palette_weight);"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
-    "normal_length=length(detail.rgb*2.0-1.0);"
+    "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
     "vec3 n0=normalize(world_normal);\n"
     "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
@@ -2202,6 +2202,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                 state->shared_ready);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
+    glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
     glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "emissive_bands"), 0);
@@ -2278,6 +2279,9 @@ static int draw_internal(
         /* Actor UVs address their own source texture, never the atlas. */
         glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
         glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
+        /* Match the mip policy in actor_texture_for_draw. */
+        glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
+                    actor->width > 160);
         glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"),
                     actor->metallic);
         glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"),

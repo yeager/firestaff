@@ -12786,3 +12786,13 @@ The unit test checks 32:9 edges, clipping and invalid inputs. Original
 F31E/J dungeon tests each compare 64 projected floor centers over four
 directions with source coordinate mapping and square reads. Click
 admission and live input routing remain unconnected.
+
+## CSB Modern mipmapped actor normal filtering
+
+Actor detail textures that use mipmaps now preserve the sampled normal
+length for roughness filtering. Unmipped actor textures and the source
+atlas retain their existing response.
+
+The GPU test generates a mip from opposing tangent normals and checks
+the shortened normal and resulting roughness. The F31E/J Modern and
+wide GL probes pass. This does not measure motion stability in play.

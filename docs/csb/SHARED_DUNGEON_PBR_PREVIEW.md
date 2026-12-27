@@ -73,7 +73,8 @@ normalization. A shorter vector indicates variation within the sampled
 footprint. The shader adds bounded variance to GGX alpha squared and
 converts the result back to perceptual roughness. This reduces narrow
 specular highlights where normal detail is unresolved. Source atlas and
-actor materials keep their existing roughness response.
+unmipped actor materials keep their existing roughness response. Mipmapped
+actor details use the same normal-length filtering as shared materials.
 
 A one-pixel OpenGL test exercises the production GLSL with unit,
 shortened and bounded normals. The original F31E/J viewport probes also

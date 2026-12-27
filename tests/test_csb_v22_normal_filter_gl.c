@@ -10,9 +10,10 @@
 
 static const char fragment[] =
     "#version 330 core\n"
-    "uniform float r,l; out vec4 color;\n"
+    "uniform float r,l; uniform int use_mip; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
-    "void main(){color=vec4(filtered_roughness(r,l),0,0,1);}\n";
+    "void main(){float n=use_mip!=0?filtered_normal_length(textureLod(details,vec2(0.5),1.0).rgb):l;"
+    "color=vec4(filtered_roughness(r,n),n,0,1);}\n";
 static const char vertex[] =
     "#version 330 core\n"
     "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
@@ -41,7 +42,7 @@ int main(void)
         {0.15f,0.95f},{0.4f,0.8f},{0.7f,0.5f},{1.0f,0.1f},{0.1f,0}};
     SDL_Window *window=NULL;
     SDL_GLContext context=NULL;
-    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0;
+    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0,detail=0;
     GLint linked=0;
     int result=1;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
@@ -84,12 +85,36 @@ int main(void)
             goto cleanup;
         }
     }
+    /* Opposing tangent normals shorten in the generated mip. */
+    {
+        const unsigned char normals[16]={204,128,230,128,51,128,230,128,
+                                         51,128,230,128,204,128,230,128};
+        unsigned char pixel[4]={0};
+        float nx=1.0f/255.0f, ny=1.0f/255.0f, nz=205.0f/255.0f;
+        float len=sqrtf(nx*nx+ny*ny+nz*nz);
+        float variance=fminf((1-len)/fmaxf(len,0.5f),0.25f);
+        int expected=(int)lroundf(255*sqrtf(sqrtf(0.04f*0.04f+variance)));
+        glGenTextures(1,&detail); glBindTexture(GL_TEXTURE_2D,detail);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,2,2,0,GL_RGBA,GL_UNSIGNED_BYTE,normals);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+        glUniform1i(glGetUniformLocation(program,"use_mip"),1);
+        glUniform1f(glGetUniformLocation(program,"r"),0.2f);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+        if (glGetError()!=GL_NO_ERROR || abs((int)pixel[0]-expected)>3 ||
+            abs((int)pixel[1]-(int)lroundf(255*len))>2) {
+            fprintf(stderr,"normal mip: got %u,%u expected %d,%.1f\n",
+                    pixel[0],pixel[1],expected,255*len);
+            goto cleanup;
+        }
+    }
     puts("CSB normal filter GLSL: unit, shortened and bounded normals passed");
     result=0;
 cleanup:
     if (context) {
         glDeleteVertexArrays(1,&vao); glDeleteFramebuffers(1,&fbo);
-        glDeleteTextures(1,&texture); glDeleteProgram(program);
+        glDeleteTextures(1,&texture); glDeleteTextures(1,&detail); glDeleteProgram(program);
         glDeleteShader(vs); glDeleteShader(fs);
         SDL_GL_DestroyContext(context);
     }
