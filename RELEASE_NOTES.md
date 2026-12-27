@@ -29,6 +29,9 @@
   Native PC34 rooms retain their existing lighting.
 - CSB creatures can move onto closed teleporter squares in the supported
   isolated case. Open teleporters and mixed destination lists remain guarded.
+- CSB Modern maps split-door rear faces to the corresponding half of
+  the door texture.
+
 - CSB groups can teleport onto isolated closed doors while retaining
   destination occupancy checks.
 

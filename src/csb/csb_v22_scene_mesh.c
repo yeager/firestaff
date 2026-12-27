@@ -88,8 +88,10 @@ static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
         add_quad(mesh, square, CSB_V22_MESH_DOOR,
                  face ? n_b : n_a, face ? b : a);
         quad = &mesh->quads[mesh->quad_count - 1];
-        quad->vertices[0].u = quad->vertices[3].u = u0;
-        quad->vertices[1].u = quad->vertices[2].u = u1;
+        /* The back is viewed in the opposite direction. Preserve the
+         * corresponding half of the source door as seen from that side. */
+        quad->vertices[0].u = quad->vertices[3].u = face ? 1.0f - u1 : u0;
+        quad->vertices[1].u = quad->vertices[2].u = face ? 1.0f - u0 : u1;
     }
 }
 

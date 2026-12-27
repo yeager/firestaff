@@ -129,6 +129,10 @@ int main(void)
                    mesh.quads[32].vertices[0].x);
             assert(mesh.quads[30].vertices[1].u == 0.5f);
             assert(mesh.quads[32].vertices[0].u == 0.5f);
+            assert(mesh.quads[31].vertices[0].u == 0.5f);
+            assert(mesh.quads[31].vertices[1].u == 1.0f);
+            assert(mesh.quads[33].vertices[0].u == 0.0f);
+            assert(mesh.quads[33].vertices[1].u == 0.5f);
             check_winding(&mesh);
         }
     }
@@ -136,6 +140,10 @@ int main(void)
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(mesh.quad_count == 50);
     assert(mesh.quads[30].normal[0] == -1.0f);
+    assert(mesh.quads[31].vertices[0].u == 0.5f);
+    assert(mesh.quads[31].vertices[1].u == 1.0f);
+    assert(mesh.quads[33].vertices[0].u == 0.0f);
+    assert(mesh.quads[33].vertices[1].u == 0.5f);
     check_winding(&mesh);
     snapshot.cells[14].square_type = 6;
     snapshot.cells[14].raw_square = 6 << 5;

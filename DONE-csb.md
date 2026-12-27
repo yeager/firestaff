@@ -12639,3 +12639,12 @@ first source-sized batch, cross-batch door deduplication and failure
 atomicity. Original F31E/J graphics tests build the real atlas and verify
 that floor and downward-facing ceiling quads select distinct regions.
 The diagnostic palette is used only for the coordinate check.
+
+## CSB Modern split-door rear UVs
+
+The opposing faces of each split door panel now use the corresponding
+mirrored half-image interval. Front faces retain their previous mapping.
+The mesh regression covers both orientations and three open states.
+F31E/J atlas checks covered 96 face intervals per edition against the
+source door image. This is a Modern two-sided interpretation of the
+source zones and still needs a matched live door review.
