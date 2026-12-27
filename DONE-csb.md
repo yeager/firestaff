@@ -11424,3 +11424,25 @@ source-actor test changed 1,861 English and 1,842 Japanese pixels with
 emission enabled and rejected an invalid mask and a nonfinite strength.
 All 180 floor objects remained visible. The core intensity is an artistic
 choice. Natural-scene glow and performance at 4K still need review.
+
+## CSB Modern direct readback
+
+The display pass now samples the HDR scene vertically inverted so GL's
+bottom-up readback lands in the caller's top-down row order. Pixel-aligned
+strides are packed directly into the destination. Other byte strides retain
+a lazily allocated staging buffer. Padding and host GL pack state are
+preserved.
+
+The original-media hardware and Mesa sweeps passed for English and Japanese.
+A focused test compared tight, pixel-padded and byte-padded rows exactly.
+The pre-change and post-change controlled 640x400 captures differed in 898
+of 256,000 pixels, with a maximum channel difference of 7. The flipped
+sampling introduces small numerical differences in Modern.
+
+The probe option `--bench-readback` measures twenty frames after warm-up
+for each path and resolution, including synchronous readback. On local
+radeonsi, 3840x2160 direct measured 53.889 ms p50 / 55.511 ms p95, and
+3840x1080 direct measured 25.669 ms p50 / 33.094 ms p95. The corresponding
+staged medians were 56.273 ms and 26.313 ms. This is a short static scene
+measurement. Sustained gameplay, physical displays and GPU-only presentation
+remain unverified.

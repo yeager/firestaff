@@ -282,24 +282,25 @@ static const char display_fragment_source[] =
     "uniform sampler2D motion_map,scene_depth,bloom_scene;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
     "uniform vec2 jitter_delta_uv;\n"
-    "void main(){vec3 radiance=texture(hdr_scene,uv).rgb;\n"
+    "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
+    "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
-    "vec4 motion=texture(motion_map,uv);"
+    "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.5){"
     "vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
-    "vec2 velocity=clamp((uv-motion.xy-jitter_delta_uv)*"
+    "vec2 velocity=clamp((sample_uv-motion.xy-jitter_delta_uv)*"
     "motion_blur_strength,-8.0*px,8.0*px);"
     "if(length(velocity/px)>0.75){"
-    "float center_depth=texture(scene_depth,uv).r;"
+    "float center_depth=texture(scene_depth,sample_uv).r;"
     "vec3 total=radiance;float count=1.0;"
-    "for(int k=1;k<=4;k++){vec2 p=uv-velocity*(float(k)/4.0);"
+    "for(int k=1;k<=4;k++){vec2 p=sample_uv-velocity*(float(k)/4.0);"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&"
     "all(lessThanEqual(p,vec2(1.0)))&&"
     "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
     "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
     "radiance=total/count;}}}\n"
     "if(contact_occlusion_strength>0.0){"
-    "float center=texture(scene_depth,uv).r;"
+    "float center=texture(scene_depth,sample_uv).r;"
     "float scale=max(fwidth(center),0.00005);"
     "if(center<0.9999){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
     "float occlusion=0.0;"
@@ -307,7 +308,7 @@ static const char display_fragment_source[] =
     "vec2 direction=k%4==0?vec2(1.0,0.0):"
     "k%4==1?vec2(-1.0,0.0):"
     "k%4==2?vec2(0.0,1.0):vec2(0.0,-1.0);"
-    "vec2 p=uv+direction*px*(k<4?1.0:2.0);"
+    "vec2 p=sample_uv+direction*px*(k<4?1.0:2.0);"
     "float delta=center-texture(scene_depth,p).r;"
     "occlusion+=smoothstep(0.4,3.0,delta/scale)*"
     "(1.0-smoothstep(0.008,0.04,delta));}"
@@ -315,13 +316,13 @@ static const char display_fragment_source[] =
     "min(occlusion/8.0,1.0)*0.35;}}\n"
     "if(bloom_strength>0.0){"
     "vec2 px=2.0/vec2(textureSize(bloom_scene,0));"
-    "vec3 glow=textureLod(bloom_scene,uv,0.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,uv,2.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,uv,1.0).rgb*0.25;"
-    "glow+=textureLod(bloom_scene,uv+vec2(px.x,0.0),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,uv-vec2(px.x,0.0),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,uv+vec2(0.0,px.y),1.0).rgb*0.0625;"
-    "glow+=textureLod(bloom_scene,uv-vec2(0.0,px.y),1.0).rgb*0.0625;"
+    "vec3 glow=textureLod(bloom_scene,sample_uv,0.0).rgb*0.25;"
+    "glow+=textureLod(bloom_scene,sample_uv,2.0).rgb*0.25;"
+    "glow+=textureLod(bloom_scene,sample_uv,1.0).rgb*0.25;"
+    "glow+=textureLod(bloom_scene,sample_uv+vec2(px.x,0.0),1.0).rgb*0.0625;"
+    "glow+=textureLod(bloom_scene,sample_uv-vec2(px.x,0.0),1.0).rgb*0.0625;"
+    "glow+=textureLod(bloom_scene,sample_uv+vec2(0.0,px.y),1.0).rgb*0.0625;"
+    "glow+=textureLod(bloom_scene,sample_uv-vec2(0.0,px.y),1.0).rgb*0.0625;"
     "radiance+=glow*bloom_strength;}\n"
     "radiance*=exposure;\n"
     "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
@@ -648,7 +649,6 @@ int csb_v22_gl_renderer_create(
     state->integrated_reflection = 1.0f;
     state->temporal_weight = 0.85f;
     state->contact_occlusion_strength = 0.3f;
-    state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
     state->temporal_program = link_program(display_vertex_source,
@@ -657,7 +657,7 @@ int csb_v22_gl_renderer_create(
                                           display_fragment_source);
     state->bloom_program = link_program(display_vertex_source,
                                         bloom_fragment_source);
-    if (!state->readback || !state->scene_program ||
+    if (!state->scene_program ||
         !state->temporal_program || !state->display_program || !state->bloom_program)
         goto failed;
     glGenVertexArrays(1, &state->vao);
@@ -1256,6 +1256,13 @@ static int draw_internal(
         output_size < (size_t)output_stride * state->height ||
         actor_count < 0 || actor_count > CSB_V22_GL_MAX_ACTORS ||
         (actor_count && !actors)) return 0;
+    /* The display pass writes top-down pixels into GL's bottom-up readback
+     * order. Byte strides not expressible as a pixel row length use a
+     * tightly packed staging buffer. */
+    if ((output_stride & 3) && !state->readback) {
+        state->readback = (uint8_t *)malloc((size_t)state->width * state->height * 4u);
+        if (!state->readback) return 0;
+    }
     for (i = 0; i < 16; ++i)
         if (!isfinite(view_projection[i])) return 0;
     for (i = 0; i < packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS; ++i)
@@ -1674,8 +1681,10 @@ static int draw_internal(
                                     "bloom_strength"),
                 state->bloom_strength);
     glDrawArrays(GL_TRIANGLES, 0, 3);
-    glReadPixels(0, 0, state->width, state->height, GL_RGBA,
-                 GL_UNSIGNED_BYTE, state->readback);
+    if (!(output_stride & 3))
+        glPixelStorei(GL_PACK_ROW_LENGTH, output_stride / 4);
+    glReadPixels(0, 0, state->width, state->height, GL_RGBA, GL_UNSIGNED_BYTE,
+                 (output_stride & 3) ? state->readback : output_rgba);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
     glViewport(host_viewport[0], host_viewport[1],
@@ -1712,11 +1721,11 @@ static int draw_internal(
         state->jitter_index = 0;
         return 0;
     }
-    for (row = 0; row < state->height; ++row) {
-        memcpy(output_rgba + (size_t)row * output_stride,
-               state->readback + (size_t)(state->height - 1 - row) *
-                   state->width * 4u,
-               (size_t)state->width * 4u);
+    if (output_stride & 3) {
+        for (row = 0; row < state->height; ++row)
+            memcpy(output_rgba + (size_t)row * output_stride,
+                   state->readback + (size_t)row * state->width * 4u,
+                   (size_t)state->width * 4u);
     }
     if (state->temporal_aa) {
         memcpy(state->previous_view_projection, view_projection,

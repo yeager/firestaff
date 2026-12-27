@@ -167,6 +167,60 @@ static int compare_milliseconds(const void *left, const void *right)
     return (a > b) - (a < b);
 }
 
+/* Compare directly packed and byte-stride output on the same source scene.
+ * The timings include synchronous GPU readback and any staging copy. */
+static int bench_readback(const CSB_V22_DrawPacket *packet,
+    const CSB_V22_LiveMaterialF31 *material, const float *environment)
+{
+    static const int sizes[][2] = {{3840, 2160}, {3840, 1080}};
+    uint64_t frequency = SDL_GetPerformanceFrequency();
+    for (size_t size_index = 0; size_index < 2; ++size_index) {
+        int width = sizes[size_index][0], height = sizes[size_index][1];
+        int tight_stride = width * 4, padded_stride = tight_stride + 1;
+        size_t tight_size = (size_t)tight_stride * height;
+        size_t padded_size = (size_t)padded_stride * height;
+        uint8_t *tight = malloc(tight_size), *padded = malloc(padded_size);
+        CSB_V22_GLRenderer renderer = {0};
+        float projection[16];
+        double times[2][20];
+        int ok = tight && padded &&
+            csb_v22_gl_frame_bridge_projection(width, height, projection) &&
+            csb_v22_gl_renderer_create(&renderer, width, height,
+                material->albedo_rgba, sizeof(material->albedo_rgba),
+                material->detail_rgba, sizeof(material->detail_rgba),
+                environment, CSB_V22_ENV_FLOATS);
+        if (ok) {
+            for (int frame = -3; frame < 20 && ok; ++frame) {
+                for (int path = 0; path < 2 && ok; ++path) {
+                    uint64_t start = SDL_GetPerformanceCounter();
+                    ok = csb_v22_gl_renderer_draw(&renderer, packet, projection,
+                        path ? padded : tight, path ? padded_size : tight_size,
+                        path ? padded_stride : tight_stride);
+                    if (frame >= 0)
+                        times[path][frame] = (double)(SDL_GetPerformanceCounter()-start)
+                            * 1000.0 / (double)frequency;
+                }
+            }
+        }
+        for (int row = 0; row < height && ok; ++row)
+            if (memcmp(tight + (size_t)row*tight_stride,
+                       padded + (size_t)row*padded_stride, (size_t)tight_stride) != 0)
+                ok = 0;
+        if (ok) {
+            for (int path = 0; path < 2; ++path) {
+                qsort(times[path], 20, sizeof(double), compare_milliseconds);
+                printf("CSB readback %dx%d %s: p50=%.3fms p95=%.3fms renderer=%s\n",
+                    width, height, path ? "staged" : "direct", times[path][10],
+                    times[path][18], (const char *)glGetString(GL_RENDERER));
+            }
+        }
+        csb_v22_gl_renderer_destroy(&renderer);
+        free(tight); free(padded);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     /* Baseline comparisons use source materials even in a bundled build. */
@@ -306,7 +360,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --bench-skeleton | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette | --bench-readback]\n",
               stderr);
         return 2;
     }
@@ -369,6 +423,10 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--bench-readback") == 0) {
+        ok = bench_readback(&packet, material, environment);
+        goto cleanup;
+    }
     if (!check_mirrored_normal(&renderer, material, view_projection,
                                environment, first, second, pixels))
         goto cleanup;
@@ -932,6 +990,25 @@ int main(int argc, char **argv)
             glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &observed_buffer);
             odd_ok = odd_ok && observed_buffer ==
                 (GLint)host_pixel_buffers[1];
+            /* Exercise both direct pixel packing and the byte-stride
+             * staging path while the host owns nondefault pack state. */
+            for (int pad = 1; pad <= 12 && odd_ok; pad += 11) {
+                int stride = ODD_WIDTH * 4 + pad;
+                size_t size = (size_t)stride * ODD_HEIGHT;
+                uint8_t *padded = (uint8_t *)malloc(size);
+                if (!padded) { odd_ok = 0; break; }
+                memset(padded, 0xa5, size);
+                odd_ok = csb_v22_gl_renderer_draw(
+                    &odd_renderer, &packet, view_projection, padded, size, stride);
+                for (int y = 0; y < ODD_HEIGHT && odd_ok; ++y) {
+                    const uint8_t *row = padded + (size_t)y * stride;
+                    if (memcmp(row, odd_first + (size_t)y * ODD_WIDTH * 4u,
+                               ODD_WIDTH * 4u) != 0) odd_ok = 0;
+                    for (int x = ODD_WIDTH * 4; x < stride; ++x)
+                        if (row[x] != 0xa5) odd_ok = 0;
+                }
+                free(padded);
+            }
         }
         csb_v22_gl_renderer_destroy(&odd_renderer);
         glPixelStorei(GL_PACK_ALIGNMENT, prior_pack);
