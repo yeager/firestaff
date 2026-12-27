@@ -5,6 +5,7 @@ import argparse
 import collections
 import html
 import json
+from pathlib import Path
 import re
 import urllib.request
 
@@ -59,10 +60,16 @@ def candidate_report(left_name, right_name, left, right, label_filter=None):
     }
 
 
-def fetch_catalogue(platform):
+def fetch_catalogue(platform, catalogue_dir=None):
+    """Read catalogue HTML only, from a local snapshot or the HTTP index."""
     url = BASE + CATALOGUES[platform] + "/graphics.dat/graphics.dat.html"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        data = response.read(32 * 1024 * 1024 + 1)
+    if catalogue_dir is not None:
+        path = Path(catalogue_dir) / (CATALOGUES[platform] + ".html")
+        with path.open("rb") as source:
+            data = source.read(32 * 1024 * 1024 + 1)
+    else:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            data = response.read(32 * 1024 * 1024 + 1)
     if len(data) > 32 * 1024 * 1024:
         raise ValueError("Catalogue exceeds the size limit")
     labels = parse_catalogue(data.decode("utf-8", errors="replace"))
@@ -78,11 +85,14 @@ def main():
     parser.add_argument("--label", help="Print matching labels containing this text")
     parser.add_argument("--json", action="store_true",
                         help="Output candidate mappings as JSON")
+    parser.add_argument("--catalogue-dir", type=Path,
+                        help="Read local HTML snapshots named after catalogue IDs")
     args = parser.parse_args()
     if args.left == args.right:
         parser.error("Choose two different platforms")
-    report = candidate_report(args.left, args.right, fetch_catalogue(args.left),
-                              fetch_catalogue(args.right), args.label)
+    report = candidate_report(args.left, args.right,
+                              fetch_catalogue(args.left, args.catalogue_dir),
+                              fetch_catalogue(args.right, args.catalogue_dir), args.label)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return

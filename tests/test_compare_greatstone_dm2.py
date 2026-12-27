@@ -1,13 +1,27 @@
 #!/usr/bin/env python3
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
-from compare_greatstone_dm2 import candidate_report, compare, parse_catalogue
+from compare_greatstone_dm2 import (
+    CATALOGUES, candidate_report, compare, fetch_catalogue, parse_catalogue,
+)
 
 
 class CatalogueTest(unittest.TestCase):
+    def test_local_snapshot(self):
+        with tempfile.TemporaryDirectory(dir=pathlib.Path.cwd()) as directory:
+            path = pathlib.Path(directory) / (CATALOGUES["dos"] + ".html")
+            path.write_text(
+                '<span class="legend_cat">[0042]</span>'
+                '<span class="legend"> Thorn front </span>', encoding="utf-8")
+            self.assertEqual(fetch_catalogue("dos", directory), {"Thorn front": [42]})
+            path.write_text("No legends", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                fetch_catalogue("dos", directory)
+
     def test_exact_labels_and_ambiguity(self):
         def row(index, label):
             return f'<span class="legend_cat">[{index:04}]</span><span class="legend"> {label}</span>'

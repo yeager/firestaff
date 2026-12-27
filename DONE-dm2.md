@@ -4766,3 +4766,8 @@ not pixel equality or permission to redistribute graphics. Use
 with `mac` to repeat the comparison. Verify decoded local media, palette,
 dimensions and pose before reusing a model or texture. No remote images
 were downloaded.
+
+For repeatable offline comparisons, pass `--catalogue-dir DIRECTORY`
+containing the saved HTML indexes `dm2_pc10_en.html`,
+`dm2_amiga_10_enfrge.html` and/or `dm2_mac_en.html` for the selected
+platforms. These snapshots are metadata only.
