@@ -397,6 +397,8 @@ typedef struct Dm1ModernPostFx {
     float motionJitterX, motionJitterY; /* Current minus previous camera jitter. */
     int motionBlurQuality; /* 1 enables depth-aware subpixel five-tap blur. */
     Dm1ModernMaterialRegion *materialRegion; /* Optional caller-owned output. */
+    float dofFocusDistance; /* Forward camera distance in world units. */
+    float dofAperture; /* Maximum background blur radius at 448 pixels wide. */
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

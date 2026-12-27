@@ -1,6 +1,7 @@
 #include "m11_dm1_modern_progressive.h"
 #include "m11_dm1_oitu_pose.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_dof.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_door_bitmap.h"
@@ -21,6 +22,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <SDL3/SDL.h>
 
 enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
@@ -2150,7 +2152,7 @@ static int progressive_compose(const M11_GameViewState *view,
             cursorLeft,cursorTop,cursorWidth,cursorHeight);
         return ok;
     }
-    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL};
+    Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL,0.0f,0.0f};
     if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
         getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
@@ -2463,6 +2465,11 @@ static int progressive_compose(const M11_GameViewState *view,
      * temporal state cannot span a progressive frame. This also covers CPU
      * fallback and diagnostic GPU renders. */
     M11_Dm1ModernInvalidateFullTemporal();
+    {
+        static Dm1ModernFocusHistory focusHistory;
+        dm1_modern_dof_configure(&fx,&scene,&camera,getenv("FIRESTAFF_DM1_MODERN_DOF"));
+        dm1_modern_dof_smooth_focus(&fx,&focusHistory,(uint64_t)SDL_GetTicks(),temporalCut);
+    }
     /* GPU presentation consumes its own attachments. Avoid synchronously
      * reading back a full material page unless the backend requires it. */
     if(dm1_modern_gpu_requested(view->presentationMode,

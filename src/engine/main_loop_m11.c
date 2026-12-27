@@ -1,4 +1,5 @@
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_dof.h"
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_source_occlusion.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -2442,7 +2443,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, materialIds };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1, NULL };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1, NULL, 0.0f, 0.0f };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
     };
@@ -4239,6 +4240,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* GPU object billboards are supported. Closed source doors use the CPU
      * scene unless an exact source pose has matching CPU/GPU depth and
      * ownership. Other side-wall jambs can expose a different wall on GL. */
+    {
+        static Dm1ModernFocusHistory focusHistory;
+        dm1_modern_dof_configure(&fx,&scene,&camera,getenv("FIRESTAFF_DM1_MODERN_DOF"));
+        dm1_modern_dof_smooth_focus(&fx,&focusHistory,(uint64_t)SDL_GetTicks(),cameraCut);
+    }
     gpuEligible = dm1_modern_gpu_requested(view->presentationMode, enabled,
         getenv("FIRESTAFF_DM1_MODERN_GPU"));
     if (mummyMeshRequested && !mummyMeshBound) gpuEligible = 0;

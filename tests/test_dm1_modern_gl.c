@@ -602,6 +602,18 @@ int main(void){
    assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
    for(int k=0;k<N*4;k++)assert(abs((int)gpu[k]-cpu[k])<=1);
   }
+  /* Keep the live depth attachment and replace only HDR color. */
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  Dm1ModernPostFx dof={0};
+  dof.dofFocusDistance=0.25f;dof.dofAperture=12.0f;
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++)for(int c=0;c<3;c++)
+   frame.hdrRgb[(y*W+x)*3+c]=((x/3+y/3)&1)?1.0f:0.125f;
+  assert(dm1_modern_gl_upload_reference_hdr(&backend,&frame));
+  assert(dm1_modern_gl_present_dof_rgba8(&backend,gpu,W*4,1.0f,
+      0.0f,1.0f,0.0f,0.0f,0,dof.dofFocusDistance,dof.dofAperture));
+  assert(dm1_modern_postprocess(&frame,scratch,&dof));
+  assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
+  for(int k=0;k<N*4;k++)assert(abs((int)gpu[k]-cpu[k])<=2);
  }
  {
   Dm1ModernFrame reference={0};

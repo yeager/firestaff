@@ -1,4 +1,5 @@
 #include "dm1_modern_scene.h"
+#include "dm1_modern_dof.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -33,6 +34,43 @@ int main(void){
   float added=0.0f;
   for(x=0;x<N;x++)added+=hdr[x*3];
   CHECK(fabsf(added-4.48f)<0.0001f);
+ }
+ /* The focus plane and nearer objects stay sharp. Far highlights spread,
+  * and a foreground sample cannot bleed into a background pixel. */
+ memset(hdr,0,sizeof(hdr));memset(&post,0,sizeof(post));
+ for(x=0;x<N;x++)depth[x]=4.0f;
+ depth[3*W+3]=1.0f;
+ for(x=0;x<3;x++)hdr[(3*W+3)*3+x]=4.0f;
+ post.dofFocusDistance=1.0f;post.dofAperture=128.0f;
+ CHECK(dm1_modern_postprocess(&frame,scratch,&post));
+ CHECK(hdr[(3*W+3)*3]==4.0f);
+ CHECK(hdr[(3*W+2)*3]==0.0f);
+ depth[3*W+3]=4.0f;
+ CHECK(dm1_modern_postprocess(&frame,scratch,&post));
+ CHECK(hdr[(3*W+3)*3]<4.0f&&hdr[(2*W+2)*3]>0.0f);
+ CHECK(dm1_modern_dof_radius(0.5f,1.0f,3.0f,448)==0.0f);
+ CHECK(dm1_modern_dof_radius(100.0f,1.0f,100.0f,448)==12.0f);
+ {
+  static Dm1ModernScene scene;
+  Dm1ModernCamera camera={0};Dm1ModernPostFx fx={0};
+  scene.primitiveCount=3;
+  scene.primitives[0]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,.x=4,.z=3};
+  scene.primitives[1]=(Dm1ModernPrimitive){.kind=DM1_MODERN_CREATURE,.x=5,.z=0};
+  scene.primitives[2]=(Dm1ModernPrimitive){.kind=DM1_MODERN_ITEM,.x=1,.z=0};
+  dm1_modern_dof_configure(&fx,&scene,&camera,NULL);
+  CHECK(fx.dofFocusDistance==5.0f&&fx.dofAperture>0.0f);
+  dm1_modern_dof_configure(&fx,&scene,&camera,"0");
+  CHECK(fx.dofAperture==0.0f);
+  Dm1ModernFocusHistory history={0};
+  fx.dofAperture=3.0f;fx.dofFocusDistance=2.0f;
+  dm1_modern_dof_smooth_focus(&fx,&history,100,1);
+  CHECK(fx.dofFocusDistance==2.0f);
+  fx.dofFocusDistance=5.0f;
+  dm1_modern_dof_smooth_focus(&fx,&history,200,0);
+  CHECK(fx.dofFocusDistance>2.0f&&fx.dofFocusDistance<5.0f);
+  fx.dofFocusDistance=8.0f;
+  dm1_modern_dof_smooth_focus(&fx,&history,201,1);
+  CHECK(fx.dofFocusDistance==8.0f);
  }
  return 0;
 }

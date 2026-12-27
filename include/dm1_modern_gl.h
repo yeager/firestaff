@@ -66,6 +66,13 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  float bloomStrength,float bloomThreshold,
                                  float motionBlurStrength,float contactAoStrength,
                                  int gaussianBloom);
+/* Optional depth-aware far-field lens blur. Zero aperture preserves the
+ * existing presenter. Distances use the scene's camera-forward units. */
+int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom,float focusDistance,float aperture);
 /* Optional GPU temporal resolve for the latest rendered HDR frame. The caller
  * supplies camera jitter and calls reset (or cameraCut=1) on cuts/scene changes.
  * Present then uses the resolved color; HDR readback remains the raw frame. */

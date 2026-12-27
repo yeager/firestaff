@@ -834,6 +834,7 @@ static const char *present_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
  "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
+ "uniform float dofFocusDistance,dofAperture;\n"
  "uniform vec2 motionJitter;\n"
  "uniform int motionBlurQuality;\n"
  "uniform int contactCount; uniform int contactFloorMaterial; uniform int contactStoneFloor;\n"
@@ -951,6 +952,24 @@ static const char *present_fragment_shader=
  "   if(abs(sampleDepth-centerDepth)>0.1+centerDepth*0.05)q=p;\n"
  "   hdr+=texelFetch(hdrMap,q,0).rgb/3.0;\n"
  "  }\n"
+ "  }\n"
+ " }\n"
+ " if(dofFocusDistance>0.0&&dofAperture>0.0){\n"
+ "  float depth=texelFetch(depthMap,p,0).r;depth=3.2/(64.0-depth*63.95);\n"
+ "  float radius=min(12.0,dofAperture*float(size.x)/448.0*max(0.0,1.0-dofFocusDistance/depth));\n"
+ "  if(radius>0.0){\n"
+ "   vec2 disk[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),\n"
+ "    vec2(.70710678,.70710678),vec2(-.70710678,.70710678),\n"
+ "    vec2(.70710678,-.70710678),vec2(-.70710678,-.70710678));\n"
+ "   float r=max(radius,1.0),weight=4.0;\n"
+ "   vec3 color=4.0*texelFetch(hdrMap,p,0).rgb;\n"
+ "   for(int k=0;k<8;k++){\n"
+ "    ivec2 q=clamp(ivec2(floor(vec2(p)+disk[k]*r+0.5)),ivec2(0),size-ivec2(1));\n"
+ "    float d=texelFetch(depthMap,q,0).r;d=3.2/(64.0-d*63.95);\n"
+ "    if(d+0.1+depth*0.05<depth)continue;\n"
+ "    color+=texelFetch(hdrMap,q,0).rgb;weight+=1.0;\n"
+ "   }\n"
+ "   hdr=mix(hdr,color/weight,min(radius,1.0));\n"
  "  }\n"
  " }\n"
  " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
@@ -2882,16 +2901,16 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
  return 1;
 }
 
-int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,
                                  float motionBlurStrength,float contactAoStrength,
-                                 int gaussianBloom){
+                                 int gaussianBloom,float focusDistance,float aperture){
  GlState *s;GlApi *g;uint8_t *raw;int y;
  if(!backend||!backend->state||!rgba8||!SDL_GL_GetCurrentContext()||
     !isfinite(exposure)||exposure<=0.0f||!isfinite(bloomStrength)||
     !isfinite(bloomThreshold)||!isfinite(motionBlurStrength)||
-    !isfinite(contactAoStrength))return 0;
+    !isfinite(contactAoStrength)||!isfinite(focusDistance)||!isfinite(aperture))return 0;
  s=(GlState *)backend->state;g=&s->gl;
  if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
  if(!s->rendered||strideBytes<s->width*4)return 0;
@@ -2928,6 +2947,8 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
  uniform2(g,s->presentProgram,"motionJitter",s->motionJitterX,s->motionJitterY);
  uniform_integer(g,s->presentProgram,"motionBlurQuality",s->motionBlurQuality);
+ uniform1(g,s->presentProgram,"dofFocusDistance",fmaxf(0.0f,focusDistance));
+ uniform1(g,s->presentProgram,"dofAperture",fmaxf(0.0f,aperture));
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
     s->temporalResolved?s->temporalColor[s->temporalIndex]:
@@ -2947,6 +2968,16 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
          raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  free(raw);return 1;
+}
+
+int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom){
+ return dm1_modern_gl_present_dof_rgba8(backend,rgba8,strideBytes,exposure,
+          bloomStrength,bloomThreshold,motionBlurStrength,contactAoStrength,
+          gaussianBloom,0.0f,0.0f);
 }
 
 int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,

@@ -6,6 +6,7 @@
 #include "dm1_modern_contact_footprint.h"
 #include "dm1_modern_mail_detail.h"
 #include "dm1_modern_cloth_detail.h"
+#include "dm1_modern_dof.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -2689,7 +2690,8 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
  blurStrength=limit(settings->motionBlurStrength,0.0f,1.0f);
  aoStrength=limit(settings->contactAoStrength,0.0f,1.0f);
  threshold=fmaxf(0.0f,settings->bloomThreshold);
- if(bloomStrength==0.0f&&blurStrength==0.0f&&aoStrength==0.0f)return 1;
+ if(bloomStrength==0.0f&&blurStrength==0.0f&&aoStrength==0.0f&&
+    !(settings->dofAperture>0.0f&&settings->dofFocusDistance>0.0f))return 1;
  for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
   size_t i=(size_t)y*frame->width+x;
   float occlusion=0.0f,bloom[3]={0.0f,0.0f,0.0f};
@@ -2769,9 +2771,35 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
     }
    }
   }
-  for(c=0;c<3;c++)
-   scratch[i*3+c]=fmaxf(0.0f,(blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c])*
+  float radius=dm1_modern_dof_radius(frame->depth[i],settings->dofFocusDistance,
+                                     settings->dofAperture,frame->width);
+  float dof[3]={0.0f,0.0f,0.0f},dofWeight=4.0f;
+  if(radius>0.0f){
+   static const float disk[8][2]={{1,0},{-1,0},{0,1},{0,-1},
+       {0.70710678f,0.70710678f},{-0.70710678f,0.70710678f},
+       {0.70710678f,-0.70710678f},{-0.70710678f,-0.70710678f}};
+   float r=fmaxf(radius,1.0f);
+   for(c=0;c<3;c++)dof[c]=4.0f*frame->hdrRgb[i*3+c];
+   for(k=0;k<8;k++){
+    int nx=(int)floorf(x+disk[k][0]*r+0.5f);
+    int ny=(int)floorf(y+disk[k][1]*r+0.5f);
+    if(nx<0)nx=0;
+    if(ny<0)ny=0;
+    if(nx>=frame->width)nx=frame->width-1;
+    if(ny>=frame->height)ny=frame->height-1;
+    size_t ni=(size_t)ny*frame->width+nx;
+    /* A nearer silhouette must not bleed into the defocused background. */
+    if(frame->depth[ni]+0.1f+frame->depth[i]*0.05f<frame->depth[i])continue;
+    for(c=0;c<3;c++)dof[c]+=frame->hdrRgb[ni*3+c];
+    dofWeight+=1.0f;
+   }
+  }
+  for(c=0;c<3;c++){
+   float color=blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c];
+   if(radius>0.0f)color+=(dof[c]/dofWeight-color)*fminf(radius,1.0f);
+   scratch[i*3+c]=fmaxf(0.0f,color*
        (1.0f-aoStrength*occlusion)+bloomStrength*bloom[c]);
+  }
  }
  memcpy(frame->hdrRgb,scratch,(size_t)frame->width*frame->height*3*sizeof(float));
  return 1;
