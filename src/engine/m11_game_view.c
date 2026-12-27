@@ -110554,3 +110554,33 @@ int M11_GameView_TestProbeCsbAtariF0115Pass(
         state, dungeon, runtime, framebuffer, forward, side, view_square,
         cell_order, source_function, map_x, map_y, square_type, raw_square);
 }
+
+/* Test fixture for the PC34 F0115 alcove pass. The original chest is moved
+ * into a synthetic wall square because the sampled route has no alcove chest.
+ * This exercises the real blitter and ownership recording without claiming
+ * that the synthetic pose occurs in the original dungeon. */
+int M11_GameView_TestDrawDm1AlcoveChest(M11_GameViewState *view,
+    uint8_t *framebuffer, uint16_t thing, int map_x, int map_y, int forward)
+{
+    M11_ViewportCell cell = {0};
+    M11_DM1ZoneBlit blit = {0};
+    if (!view || !framebuffer || forward < 1 || forward > 3 ||
+        THING_GET_TYPE(thing) != THING_TYPE_CONTAINER) return -1;
+    cell.valid = 1;
+    cell.mapX = map_x;
+    cell.mapY = map_y;
+    cell.relForward = forward;
+    cell.relSide = 0;
+    cell.dm1MaterializationDecisionReady = 1;
+    cell.floorItemCount = 1;
+    cell.floorItemTypes[0] = THING_TYPE_CONTAINER;
+    cell.floorItemSubtypes[0] = 0;
+    cell.floorItemCells[0] = 2;
+    cell.floorItemThings[0] = thing;
+    s_m11_dm1_floor_item_draw_count = 0;
+    memset(s_m11_dm1_progressive_item_pixels, 0, sizeof(s_m11_dm1_progressive_item_pixels));
+    memset(s_m11_dm1_creature_background_item, 0, sizeof(s_m11_dm1_creature_background_item));
+    memset(s_m11_dm1_creature_background_owner, 0, sizeof(s_m11_dm1_creature_background_owner));
+    m11_draw_dm1_alcove_wall_items(view, framebuffer, 320, 200, &cell, &blit, 0);
+    return s_m11_dm1_floor_item_draw_count;
+}
