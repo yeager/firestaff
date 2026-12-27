@@ -1121,17 +1121,29 @@ static float creature_contrast(const uint8_t *map,int size,float u,float v){
 /* Repeat staggered leaf tips around the G603 crown, with a bright fold
  * on one edge. The bark splits along the trunk. Keep the angular grain
  * periodic at the UV seam. Match the Modern GL fragment program. */
-static float screamer_detail(float u,float v,int bark){
+static float screamer_detail(float u,float v,int bark,float *dx,float *dy,float *fleck){
  if(bark){
   float angle=u*6.28318530718f;
   float ridge=angle*63.0f+1.9f*sinf(angle*9.0f+v*13.0f)+0.6f*sinf(angle*22.0f-v*24.0f);
+  /* The long split follows U around the trunk. Keep the smaller
+   * colour harmonics out of the relief to limit distant shimmer. */
+  *dx=0.32f*cosf(ridge);*dy=0.0f;
   return 0.26f*sinf(ridge)+0.14f*sinf(2.0f*ridge+v*5.0f);
  }
  float x=u*59.0f+0.56f*sinf(v*61.0f+u*14.0f);
  float y=v*45.0f+0.52f*sinf(u*37.0f-v*18.0f);
  x+=0.47f*floorf(y);
- float edge=fabsf(x-floorf(x)-0.5f);
+ float fold=x-floorf(x)-0.5f,edge=fabsf(fold);
  float tip=y-floorf(y)+1.9f*edge*edge;
+ /* Slope of the main fold in leaf-local coordinates. */
+ *dy=-0.23f*sinf(5.3f*tip-1.6f);
+ *dx=3.8f*fold*(*dy);
+ /* G603/G604 contain 64/68 cyan pixels. Scatter them on raised folds
+  * in rest space, keeping both gait and strike free of flicker. */
+ float seed=floorf(x)*0.7548777f+floorf(y)*0.5698403f;
+ float offset=y-floorf(y)-0.34f;
+ if(seed-floorf(seed)<0.31f)
+  *fleck=fmaxf(0.0f,1.0f-8.0f*fold*fold-9.0f*offset*offset);
  return 0.57f*cosf(5.3f*tip-1.6f)+0.19f*sinf(13.0f*edge+tip);
 }
 
@@ -1285,7 +1297,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1360,7 +1372,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1393,24 +1405,32 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
     if((scales||tree)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
+     float dx,dy,fleck=0;
      float variation=tree?screamer_detail(u*0.125f,v*0.125f,
-                            mesh->vertices[mesh->indices[i]].material==0):
+                            mesh->vertices[mesh->indices[i]].material==0,&dx,&dy,&fleck):
         creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,u*1.5f,v*1.5f)-1.0f;
-     float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*variation;
+     float detailGain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
+     float gain=detailGain*variation;
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain;
+     if(fleck>0.0f){
+      float mix=detailGain*fleck;
+      for(int k=0;k<3;k++)mat.baseColor[k]+=mix*((k?0.70f:0.0f)-mat.baseColor[k]);
+     }
      mat.roughness=limit(mat.roughness-0.25f*gain,0.04f,1.0f);
      if(scaleFrame){
-      /* Match the GPU's UV-aligned scale relief. Project both derivatives
-       * onto the interpolated surface before perturbing its normal. */
-      float q=u*1.5f,r=v*1.5f,step=1.0f/64.0f;
-      float dx=(creature_contrast(dm1_modern_dragon_scales,64,q+step,r)-
-                creature_contrast(dm1_modern_dragon_scales,64,q-step,r))*(128.0f/255.0f);
-      float dy=(creature_contrast(dm1_modern_dragon_scales,64,q,r+step)-
-                creature_contrast(dm1_modern_dragon_scales,64,q,r-step))*(128.0f/255.0f);
+      /* Screamer slopes follow the rest-pose UVs. Couatl scales
+       * use the gradients of the baked height field. */
+      if(!tree){
+       float q=u*1.5f,r=v*1.5f,step=1.0f/64.0f;
+       dx=(creature_contrast(dm1_modern_dragon_scales,64,q+step,r)-
+           creature_contrast(dm1_modern_dragon_scales,64,q-step,r))*(128.0f/255.0f);
+       dy=(creature_contrast(dm1_modern_dragon_scales,64,q,r+step)-
+           creature_contrast(dm1_modern_dragon_scales,64,q,r-step))*(128.0f/255.0f);
+      }
       float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
       for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
       unit(t);unit(b);
-      float relief=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*0.9f;
+      float relief=detailGain*0.9f;
       for(int k=0;k<3;k++)normal[k]-=(t[k]*dx+b[k]*dy)*relief;
       unit(normal);
       mat.normal=(Dm1ModernTexture){0};

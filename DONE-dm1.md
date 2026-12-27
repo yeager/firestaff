@@ -12207,3 +12207,15 @@ mirroring and support. Both renderers showed Foot Plate at map 10 (6,3)
 from (6,2,S), (7,3,W), (6,1,S) and (8,3,W). The sampled map 9 views
 retained their sprites. Map 9 and map 11 control frames matched their
 pre-change output byte for byte.
+
+## Modern PC34 Screamer surface relief
+
+G603 and G604 guide the Screamer's leaf folds, cyan flecks and bark
+ridges. Their relief follows the posed Bob mesh on CPU and OpenGL.
+The 2,987 rest positions and their gait and strike deltas reproduced
+from the Bob scene. Both 27-creature render tests passed, including
+the new Screamer surface normal, color and depth checks.
+
+The original-media map 1 (6,24,W) G603 probe retained all 2,014 source
+pixels and byte-identical ownership masks on both renderers. The live
+probe covered the resting view. The attack used the render test scene.

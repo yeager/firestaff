@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the Screamer raised leaf folds, cyan highlights and furrowed bark
+  in Modern DM1. The relief follows its existing animation.
+
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 

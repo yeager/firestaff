@@ -14,6 +14,7 @@ static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448 * 272];
 static float gpuHdr[448 * 272 * 3], gpuDepth[448 * 272];
 static float gpuVelocity[448 * 272 * 2];
+static float gpuNormals[448 * 272 * 3];
 static int checkEmission;
 #endif
 
@@ -177,7 +178,8 @@ static unsigned render(int type, unsigned facing, float attack)
 #ifdef DM1_CREATURE_RENDER_GL
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
-            (checkEmission || motionMode) ? gpuDepth : NULL, NULL,
+            (checkEmission || motionMode) ? gpuDepth : NULL,
+            type == 6 && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -482,6 +484,9 @@ int main(void)
      * gain detail at close range. Test the actual color readbacks. */
     scene.creatureMeshDetailStrength = 0.0f;
     if (!render(6, 3, 0)) return 1;
+    memcpy(scaleNormals, normal, sizeof(normal));
+    static float screamerDepth[N];
+    memcpy(screamerDepth, depth, sizeof(depth));
     for (int i = 0; i < N; ++i) {
         int c = 3*i + (i < N/2);
         referenceSamples[i] = hdr[c];
@@ -491,9 +496,23 @@ int main(void)
     }
     scene.creatureMeshDetailStrength = 0.8f;
     if (!render(6, 3, 0)) return 1;
-    unsigned leaves = 0, bark = 0;
+    unsigned leaves = 0, bark = 0, flecks = 0, relief[2] = {0};
+    if (memcmp(screamerDepth, depth, sizeof(depth))) return 1;
     for (int i = 0; i < N; ++i) {
         if (material[i] != 6) continue;
+        float slope = 0;
+        for (int j = 0; j < 3; j++)
+            slope += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
+#ifdef DM1_CREATURE_RENDER_GL
+        if (gpuMaterial[i] != 6) continue;
+        float error = 0;
+        for (int j = 0; j < 3; j++)
+            error += fabsf(gpuNormals[3*i+j] - normal[3*i+j]);
+        if (!(error < 0.06f)) continue;
+#endif
+        if (slope > 0.10f) relief[i >= N/2]++;
+        if (i < N/2 && hdr[3*i+2] > 0.60f*hdr[3*i+1] &&
+            hdr[3*i+1] > 3.0f*hdr[3*i]) flecks++;
         int c = 3*i + (i < N/2);
         if (fabsf(hdr[c]-referenceSamples[i]) <= 0.07f*hdr[c]) continue;
 #ifdef DM1_CREATURE_RENDER_GL
@@ -504,6 +523,11 @@ int main(void)
     }
     if (leaves < 1200 || bark < 1000) {
         fprintf(stderr, "Screamer detail affected only %u leaf and %u bark samples\n", leaves, bark);
+        return 1;
+    }
+    if (relief[0] < 900 || relief[1] < 800 || flecks < 50) {
+        fprintf(stderr, "Screamer relief leaves=%u bark=%u cyan=%u\n",
+                relief[0], relief[1], flecks);
         return 1;
     }
     /* Couatl scales follow continuous skin UVs and leave other materials alone. */

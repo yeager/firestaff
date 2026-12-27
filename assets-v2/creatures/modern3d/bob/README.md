@@ -42,9 +42,12 @@ finish. Bob verifies 140 closed components in the 2,987-vertex,
 5,414-triangle mesh at rest, strike and both gait extremes.
 
 The CPU and OpenGL renderers use the same staggered leaf pattern and
-longitudinal bark grain. Both vary color and roughness with the creature
-detail setting and fade with distance. Rest-pose coordinates keep the
-surface pattern attached as the roots turn. The projection stretches
+longitudinal bark grain. The main leaf folds and trunk ridges tilt the
+surface normals in the posed UV frame. The 64 cyan pixels in G603 and
+68 in G604 guide the scattered highlights on the folds. Their positions
+are inferred. Relief, color and roughness vary with the creature detail
+setting and fade with distance. Rest-pose coordinates keep the surface
+pattern attached as the roots turn. The projection stretches
 over some edges of the crown. The radial layout and motion between
 poses are inferred because PC34 supplies only the two views.
 
