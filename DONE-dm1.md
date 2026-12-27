@@ -620,6 +620,16 @@ to their respective baselines. The mesh, CPU, OpenGL and contact shadow
 tests passed. The focused render tests also cover G650 and mismatched
 receipts.
 
+## Modern Stone Golem torso
+
+The [Bob torso](assets-v2/creatures/modern3d/bob/README.md#stone-golem-g609g612)
+now curves from the hips into both shoulders. Bob verified 101 closed
+components in four poses. The overall bounds and the positions, motion
+and finish of the 2,462 retained vertices matched the previous model.
+Four map 6 views of group 0x1071 from (4,15) facing north kept the
+indexed frames and creature masks on CPU and OpenGL, including the
+controlled G612 strike with 3,818 source samples.
+
 ## Modern Stone Golem shading
 
 PC34 map 6 group 0x1071 kept its original ownership masks in four

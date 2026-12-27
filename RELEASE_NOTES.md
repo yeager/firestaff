@@ -252,6 +252,9 @@
 - Show only the floating core when a nearby Materializer turns its back
   in Modern DM1.
 
+- Give the Modern DM1 Stone Golem a continuous stone back that narrows
+  at the waist and flares over the hips.
+
 - Deepen the shadows between the Stone Golem’s legs and under its arms
   as it strikes in Modern DM1.
 

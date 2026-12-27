@@ -96,7 +96,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16290);
+   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16362);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -388,6 +388,16 @@ int main(void){
    }
    CHECK(sparks==6*12&&coals>220&&front-back>1.0f);
   }else if(t==9){
+   /* G611 has paired hips and a broad back above a tapered waist.
+    * The central groove continues through the turn into G612. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *hip=(pose?b.vertices:a.vertices)+4*20;
+    const DM1ModernCreatureVertex *waist=hip+2*20,*chest=hip+7*20;
+    CHECK(hip[5].x-hip[15].x>waist[5].x-waist[15].x+0.12f);
+    CHECK(chest[5].x-chest[15].x>hip[5].x-hip[15].x+0.12f);
+    CHECK(hip[1].z<hip[0].z-0.03f&&hip[19].z<hip[0].z-0.03f);
+    CHECK(chest[1].z<chest[0].z-0.01f&&chest[19].z<chest[0].z-0.01f);
+   }
    /* G609 holds the club across the chest. In G612 the clasp drops
     * toward the waist as the club advances and the right knee bends. */
    unsigned dropped=0,advanced=0,knee=0,rear=0;

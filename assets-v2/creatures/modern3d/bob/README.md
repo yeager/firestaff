@@ -90,6 +90,22 @@ Most lie along the trunk. Both renderers stagger short marks in the
 resting bark coordinates and fade them toward the root tips and
 collar. Their positions around the trunk are inferred.
 
+## Stone Golem G609–G612
+
+[09-stone-golem.pipe](09-stone-golem.pipe) keeps the [DM1 study’s](../stone-golem-blender/README.md)
+stone shoulders, spine, head, limbs and club. G611 shows a broad back
+tapering toward the waist and a groove between the hips. Eighteen
+sections follow those contours from the hips to the neck. The ribs
+curve inward behind the lowered hands in G612. The depth of the groove
+and raised stone ridges is inferred.
+
+The first 467 vertices carry the new torso and its seven raised details.
+The next 306 carry the study's shoulders, upper arms and elbows. Keep
+them inside the same shear as the lower torso. The bottom two sections
+set the shear origin during the stride and strike. Changing their
+height can move both arms. Regenerate the [mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9)
+after editing the geometry.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)
