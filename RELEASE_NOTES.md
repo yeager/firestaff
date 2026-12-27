@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds source-fitted timber boards and filtered grain to closed set-one doors.
 - CSB Modern smooths the closed iron grate contour between source texels.
 - CSB suppresses direct Chaos group reactions after victory on the party map.
 - CSB Modern adds a raised switch and recessed surround to front-door buttons.

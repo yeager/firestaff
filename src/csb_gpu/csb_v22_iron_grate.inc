@@ -721,8 +721,7 @@ static const float grate_points[][3] = {
     {0.98189474f,0.05275862f,0.02177083f},
     {0.96126316f,0.05275862f,0.02177083f},
 };
-static const struct { unsigned short index[4]; float normal[3]; }
-grate_faces[] = {
+static const DoorReliefFace grate_faces[] = {
     {{4,5,9,8},{-0.00000000f,0.49117999f,0.87105810f}},
     {{5,6,10,9},{0.52431736f,0.00000000f,0.85152293f}},
     {{6,7,11,10},{0.00000000f,-0.49117999f,0.87105810f}},

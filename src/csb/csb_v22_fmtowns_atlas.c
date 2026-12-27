@@ -128,10 +128,10 @@ int csb_v22_fmtowns_build_albedo_atlas(
 {
     static const int x[CSB_V22_F31_SURFACE_COUNT] =
         {CSB_V22_F31_FLOOR_X, CSB_V22_F31_CEILING_X, 1, CSB_V22_F31_GRATE_X,
-         261, 261, 410, 410, 1, 99, 197, 1, 99, 197};
+         261, 261, 410, 410, CSB_V22_F31_TIMBER_X, 99, 197, 1, 99, 197};
     static const int y[CSB_V22_F31_SURFACE_COUNT] =
         {CSB_V22_F31_HORIZONTAL_Y, CSB_V22_F31_HORIZONTAL_Y, 100, CSB_V22_F31_GRATE_Y,
-         100, 127, 100, 134, 257, 257, 257, 346, 346, 346};
+         100, 127, 100, 134, CSB_V22_F31_TIMBER_Y, 257, 257, 346, 346, 346};
     uint8_t field_indexed[32u * 32u];
     uint8_t door_indexed[4][96u * 88u];
     uint8_t destroyed_mask[96u * 88u];

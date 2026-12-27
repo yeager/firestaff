@@ -4533,3 +4533,9 @@ scale the G248 mask.
 
 Review the small mismatch between interpolated G248 scene contours
 and nearest-sampled shadow coverage at oblique angles.
+
+## CSB Modern timber door review
+
+Compare G251 in a naturally closed set-one door encounter against
+Tsugaru. Review the grain at oblique angles and during opening, when
+the moving leaves retain their existing geometry.

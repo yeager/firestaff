@@ -4,6 +4,7 @@
 #include <GL/glext.h>
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_door_source.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -324,13 +325,12 @@ int main(int argc, char **argv)
     }
     printf("F31%s D1C transparent colour max delta: %d\n",argv[4],halo);
     if (halo>1) FAIL();
-    /* Keep the native button, frame and pose unchanged. The set-zero
-     * panel alone adds 60 Bob pieces with five front quads each. */
-    dungeon.map_door_set0[0]=1;
+    /* Set two is the flat control. G248 adds 60 five-quad pieces. */
+    dungeon.map_door_set0[0]=2;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives)) FAIL();
     dungeon.map_door_set0[0]=0;
-    printf("F31%s D1C G248 vs set one primitives: %u/%u\n",
+    printf("F31%s D1C G248 vs set two primitives: %u/%u\n",
            argv[4],frame_primitives,flat_primitives);
     if (frame_primitives!=flat_primitives+60u*5u*2u) FAIL();
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
@@ -609,6 +609,63 @@ int main(int argc, char **argv)
     }
     for (int i=0;i<approach_count;++i)
         dungeon.raw_data[approach[i]]=saved_approach[i];
+    /* Both F31 editions start with the set-one door open. Close it in
+     * memory without changing its type, orientation or surroundings. */
+    runtime->party_x=19; runtime->party_y=1; runtime->party_dir=2;
+    size_t panel=(size_t)dungeon.level_offsets[0]+19*dungeon.level_heights[0]+2;
+    if (dungeon.raw_data[panel]!=0x98 || dungeon.map_door_set1[0]!=1 ||
+        csb_v22_door_set_from_dungeon(&dungeon,0,19,2)!=1 ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,251,
+            decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
+        part.pixel_fnv1a!=0xdddd11f2u) FAIL();
+    dungeon.raw_data[panel]|=4;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* All five original dark joints must remain between the jambs.
+     * Compare each joint against its two neighboring board faces. */
+    static const int seams[] = {10,26,48,67,79};
+    for (int j=0;j<5;++j) {
+        int x=W/2+(int)((seams[j]/95.0-0.5)*86.0*H/136.0);
+        int darkest=25500, flank=0;
+        for (int dx=-4;dx<=4;++dx) {
+            int sum=0;
+            for (int y=40;y<140;++y) sum+=decorated[(y*W+x+dx)*4];
+            if (abs(dx)<=1 && sum<darkest) darkest=sum;
+            if (abs(dx)==4) flank+=sum;
+        }
+        if (flank-2*darkest<2000) FAIL();
+    }
+    /* The native zigzags create large vertical second differences on the
+     * board faces. Keep the low-frequency tint without those hard steps. */
+    unsigned curvature=0, samples=0;
+    for (int x=289;x<415;++x) {
+        int near_joint=0;
+        for (int j=0;j<5;++j) {
+            double joint=W*0.5+(seams[j]/95.0-0.5)*86.0*H/136.0;
+            if (fabs(x-joint)<4.0) near_joint=1;
+        }
+        if (near_joint) continue;
+        for (int y=40;y<140;++y) {
+            int k=(y*W+x)*4;
+            curvature+=abs(decorated[k-4*W]-2*decorated[k]+decorated[k+4*W]);
+            ++samples;
+        }
+    }
+    printf("F31%s G251 mean vertical second difference: %.2f\n",
+           argv[4],(double)curvature/samples);
+    if (curvature>5*samples) FAIL();
+    dungeon.map_door_set1[0]=2;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    printf("F31%s D1C G251 vs set two primitives: %u/%u\n",
+           argv[4],frame_primitives,flat_primitives);
+    if (frame_primitives!=flat_primitives+6u*9u*2u) FAIL();
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

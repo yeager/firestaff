@@ -12,14 +12,14 @@ static int read_door_set(void *context, int level, int x, int y)
     return csb_v22_door_set_from_dungeon(context, level, x, y);
 }
 
-/* F31 F0111 draws G248/G247/G246 at C3790, C3760, C3730.
- * A full world-width grate hides the outer two uprights behind the
+/* F31 F0111 draws the front door at C3790, C3760, C3730.
+ * A full world-width panel hides outer uprights or boards behind the
  * jambs. Fit the relief to the C726/727, C724/725 and C722/723
- * clear spans. F31 paints the wider grate over the frame, while Modern
+ * clear spans. F31 paints the wider door over the frame, while Modern
  * recesses it between the jambs. Apply the same width to
  * the back, edges and moving leaves before building the shadow packet.
  * Keep the floor and ceiling contacts of the world-space panel. */
-static void fit_center_grates(CSB_V22_WideScene *scene, int direction)
+static void fit_center_panels(CSB_V22_WideScene *scene, int direction)
 {
     static const float widths[] = {
         155 - (44 + 25), 141 - (65 + 18), 132 - (82 + 10)
@@ -27,7 +27,8 @@ static void fit_center_grates(CSB_V22_WideScene *scene, int direction)
     for (int i = 0; i < scene->mesh.quad_count; ++i) {
         CSB_V22_MeshQuad *quad = &scene->mesh.quads[i];
         if ((quad->surface != CSB_V22_MESH_DOOR &&
-             quad->surface != CSB_V22_MESH_DOOR_DESTROYED) || quad->door_set != 0)
+             quad->surface != CSB_V22_MESH_DOOR_DESTROYED) ||
+             (quad->door_set != 0 && quad->door_set != 1))
             continue;
         const CSB_V22_WideCell *cell = &scene->cells.cells[quad->source_square];
         if (cell->depth < 1 || cell->depth > 3 || cell->lateral != 0 ||
@@ -66,7 +67,7 @@ static int prepare(
             runtime->party_dir, csb_v22_door_vertical_from_dungeon,
             read_door_set, runtime->dungeon_handle, &workspace->mesh))
         return 0;
-    if (full) fit_center_grates(workspace, runtime->party_dir);
+    if (full) fit_center_panels(workspace, runtime->party_dir);
     if (!(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
                      &workspace->packet) :
                  csb_v22_wide_visible_packet_build(&workspace->cells,

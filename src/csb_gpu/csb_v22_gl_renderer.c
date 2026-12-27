@@ -87,11 +87,14 @@ typedef struct CSB_V22_GLActorTexture {
     int valid;
 } CSB_V22_GLActorTexture;
 
+typedef struct { unsigned short index[4]; float normal[3]; } DoorReliefFace;
 #include "csb_v22_iron_grate.inc"
+#include "csb_v22_timber_door.inc"
+_Static_assert(sizeof(timber_faces) <= sizeof(grate_faces), "Door vertex capacity");
 enum { GRATE_VERTEX_COUNT = 6 * (sizeof(grate_faces) / sizeof(*grate_faces)) };
 
 typedef struct CSB_V22_GLState {
-    float grate_vertices[GRATE_VERTEX_COUNT * CSB_V22_DRAW_VERTEX_FLOATS];
+    float door_vertices[GRATE_VERTEX_COUNT * CSB_V22_DRAW_VERTEX_FLOATS];
     int width, height;
     int scene_width, scene_height;
     float background_rgb[3];
@@ -317,6 +320,7 @@ static const char scene_fragment_source[] =
     "vec4 c=texelFetch(atlas,p,0);sum+=c*(c.a*w[x].x*w[y].y);}"
     "return sum/max(sum.a,0.0001);}"
 
+#include "csb_v22_timber_glsl.inc"
 #include "csb_v22_horizontal_map_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
@@ -391,7 +395,11 @@ static const char scene_fragment_source[] =
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     /* Front frame relief follows the wall material with its own source UV and
      * per-face normals. Keep the native alpha test above for cutouts. */
-    "if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
+    "vec4 tr=shared_rects[5];"
+    "if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
+    "all(lessThanEqual(uv,tr.zw))){"
+    "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"
+    "else if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
     "vec4 r=shared_rects[3];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     "albedo=grate_tint(albedo_atlas,uv,r).rgb;"
@@ -2096,27 +2104,38 @@ static const float native_grate[4] = {
     (CSB_V22_F31_GRATE_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
 };
 
+static const float native_timber[4] = {
+    (CSB_V22_F31_TIMBER_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_TIMBER_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
+    (CSB_V22_F31_TIMBER_X + 95.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_TIMBER_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
+};
+
 /* ReDMCSB DUNVIEW.C F0096:2651-2658 and F0111:4247-4260 select
- * the set-zero D1 grating (G248). Its 25 square fasteners repeat across
- * the panel. Keep its alpha-tested plane as the only shadow caster.
- * A full front panel has the six vertices emitted by csb_v22_draw_packet_build.
- * The UV bounds exclude split leaves, lifted sections and every other set. */
-static void draw_iron_grates(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
+ * G248 and G251 by map set and door type. Only complete closed front
+ * panels receive relief. The source plane alone casts the shadow. */
+static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
 {
-    const float *rect = state->shared_ready ? state->shared_rects[3] : native_grate;
+    const float *grate = state->shared_ready ? state->shared_rects[3] : native_grate;
+    const float *timber = state->shared_ready ? state->shared_rects[5] : native_timber;
     for (int i = 0; i + 6 <= packet->vertex_count; i += 6) {
         const float *a = packet->vertices + i * CSB_V22_DRAW_VERTEX_FLOATS;
         const float *c = a + 2 * CSB_V22_DRAW_VERTEX_FLOATS;
-        if (a[7] != 1.0f || a[3] != rect[0] || a[4] != rect[1] ||
-            c[3] != rect[2] || c[4] != rect[3] || a[2] != c[2] ||
-            c[0] <= a[0] || c[1]-a[1] != 1.0f || a[2] >= 0.0f)
-            continue;
+        if (a[7] != 1.0f || a[2] != c[2] || c[0] <= a[0] ||
+            c[1]-a[1] != 1.0f || a[2] >= 0.0f) continue;
+        int wood = a[3] == timber[0] && a[4] == timber[1];
+        const float *rect = wood ? timber : grate;
+        if (a[3] != rect[0] || a[4] != rect[1] ||
+            c[3] != rect[2] || c[4] != rect[3]) continue;
+        const float (*points)[3] = wood ? timber_points : grate_points;
+        const DoorReliefFace *faces = wood ? timber_faces : grate_faces;
+        size_t count = (wood ? sizeof(timber_faces) : sizeof(grate_faces))/sizeof(*faces);
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*a[2];
-        for (size_t f = 0; f < sizeof(grate_faces)/sizeof(*grate_faces); ++f) {
+        for (size_t f = 0; f < count; ++f) {
             static const unsigned order[6] = {0,3,2,0,2,1};
             for (unsigned j = 0; j < 6; ++j) {
-                const float *p = grate_points[grate_faces[f].index[order[j]]];
-                float *out = state->grate_vertices + (6*f+j)*CSB_V22_DRAW_VERTEX_FLOATS;
+                const float *p = points[faces[f].index[order[j]]];
+                float *out = state->door_vertices + (6*f+j)*CSB_V22_DRAW_VERTEX_FLOATS;
                 /* Project relief onto the same mask along the eye ray. */
                 float scale = 1.0f - CSB_V22_PROJECTION_B*p[2]/w;
                 out[0] = (a[0] + (c[0]-a[0])*p[0])*scale;
@@ -2125,12 +2144,12 @@ static void draw_iron_grates(CSB_V22_GLState *state, const CSB_V22_Submission *p
                 out[2] = a[2]+p[2];
                 out[3] = rect[0] + (rect[2]-rect[0])*p[0];
                 out[4] = rect[1] + (rect[3]-rect[1])*p[1];
-                memcpy(out+5, grate_faces[f].normal, sizeof(grate_faces[f].normal));
+                memcpy(out+5, faces[f].normal, sizeof(faces[f].normal));
             }
         }
-        glBufferData(GL_ARRAY_BUFFER, sizeof(state->grate_vertices),
-                     state->grate_vertices, GL_DYNAMIC_DRAW);
-        glDrawArrays(GL_TRIANGLES, 0, GRATE_VERTEX_COUNT);
+        glBufferData(GL_ARRAY_BUFFER, 6*count*CSB_V22_DRAW_VERTEX_FLOATS*sizeof(float),
+                     state->door_vertices, GL_DYNAMIC_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(6*count));
     }
 }
 
@@ -2739,9 +2758,12 @@ static int draw_internal(
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      11, &state->shared_rects[0][0]);
-    else
+    else {
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[3]"),
                      1, native_grate);
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[5]"),
+                     1, native_timber);
+    }
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
@@ -2791,7 +2813,7 @@ static int draw_internal(
     glUniform3f(glGetUniformLocation(state->scene_program,
                                     "previous_world_offset"), 0.0f, 0.0f, 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
-    draw_iron_grates(state, packet);
+    draw_door_relief(state, packet);
     /* Reflect the same source decals as the primary scene. The planar
      * shader clips geometry at the water plane; the reflected depth buffer
      * keeps decals behind intervening walls and door panels. A small depth
