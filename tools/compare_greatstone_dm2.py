@@ -14,6 +14,16 @@ CATALOGUES = {
     "dos": "dm2_pc10_en",
     "amiga": "dm2_amiga_10_enfrge",
     "mac": "dm2_mac_en",
+    "mac-jp": "dm2_mac_jp",
+    "fmtowns": "dm2_fmtowns_10",
+    "pc98": "dm2_pc9801_10",
+    "pc9821": "dm2_pc9821_10",
+    "mega-cd": "dm2_megacd_10_jp",
+    "sega-cd": "dm2_segacd_10_en",
+    "ibm-psv": "dm2_ibm_psv",
+    "pc09": "dm2_pc09",
+    "dos-fr": "dm2_pc10_fr",
+    "dos-de": "dm2_pc10_ge",
 }
 LEGEND = re.compile(
     r'<span class="legend_cat">\[(\d+)\]</span>\s*'

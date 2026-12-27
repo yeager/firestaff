@@ -11,6 +11,12 @@ from compare_greatstone_dm2 import (
 
 
 class CatalogueTest(unittest.TestCase):
+    def test_platform_catalogue_ids_are_distinct(self):
+        self.assertEqual(len(CATALOGUES), len(set(CATALOGUES.values())))
+        self.assertEqual(CATALOGUES["fmtowns"], "dm2_fmtowns_10")
+        self.assertEqual(CATALOGUES["pc98"], "dm2_pc9801_10")
+        self.assertEqual(CATALOGUES["sega-cd"], "dm2_segacd_10_en")
+
     def test_local_snapshot(self):
         with tempfile.TemporaryDirectory(dir=pathlib.Path.cwd()) as directory:
             path = pathlib.Path(directory) / (CATALOGUES["dos"] + ".html")

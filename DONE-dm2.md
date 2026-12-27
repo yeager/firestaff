@@ -4772,6 +4772,14 @@ containing the saved HTML indexes `dm2_pc10_en.html`,
 `dm2_amiga_10_enfrge.html` and/or `dm2_mac_en.html` for the selected
 platforms. These snapshots are metadata only.
 
+The comparison also accepts the indexed Japanese Mac, FM Towns, PC-98,
+PC-9821, Mega CD, Sega CD, IBM PSV, PC-09, French DOS and German DOS
+catalogues. All 13 configured HTTP indexes returned parseable legends in
+the 2026-12-27 check. DOS/FM Towns and DOS/PC-98 yielded 910 and 916
+unique shared labels respectively. These counts describe catalogue labels
+only. Reuse still requires local checks of decoded pixels, palettes,
+dimensions and pose.
+
 ## DOS character-sheet bitmap composition
 
 The DOS character sheet now starts with the authenticated CHARSHEET/0/0
