@@ -239,6 +239,15 @@ The pale tubes frame open space so that the dungeon shows through. The
 transparent film and separate hindwings of the study are omitted. Fine
 veins and feet can disappear at distance.
 
+G639 spans 45 columns across the pale wings (2–46) and 44 across
+the white toes (4–47), counting from zero. The wings recede behind
+the thorax, so their unprojected span must exceed the leg span.
+The forewings rotate together with their veins about the thorax
+pivots. The resting angle is ten degrees on the Y axis, with four
+degrees of travel on either side. G642 raises the forelegs as the
+wings draw back by six degrees. These angles approximate the source
+silhouette under perspective. The fit varies with the wingbeat.
+
 The native material follows the first 29 rings of 16 points with black
 and gold bands. Keep the 40-point sting, two 60-point mandibles and two
 47-point antennae next in the scene for their red and green finishes.

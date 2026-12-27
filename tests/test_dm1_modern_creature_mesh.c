@@ -511,6 +511,7 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,3,&veins));
    for(int c=0;c<3;c++)CHECK(veins.emissive[c]==0&&veins.baseColor[c]>0.75f);
    unsigned sting=0,raised=0,rim=0,forward=0;
+   float wings=0,legs=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<464){
@@ -530,9 +531,13 @@ int main(void){
     }
     if(p->material==0&&fabsf(q->x)>0.54f&&q->y>p->y+0.2f)raised++;
     if(p->material==3&&p->y>1.3f)rim++;
+    if(i>=2248)wings=fmaxf(wings,fabsf(p->x));
+    else if(i>=1464)legs=fmaxf(legs,fabsf(p->x));
    }
    CHECK(a.vertices[718].material==1&&sting==40&&forward>280);
    CHECK(raised>190&&rim>320);
+   /* G639's swept-back wingtips need room for foreshortening. */
+   CHECK(wings>1.10f*legs&&wings<1.25f*legs);
   }else if(t==18){
    /* The pale G643 plate surrounds a dark visor. In G646 the armet
     * tilts right as the gauntlet follows its forward grip. */

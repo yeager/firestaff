@@ -327,6 +327,15 @@ the two blue arcs. CPU and OpenGL retained the original ownership masks
 in two map 8 profile and rear views and a controlled front and cast
 comparison at (23,26) facing north.
 
+## Modern Giant Wasp wingspan
+
+The G639 front view now spreads the wings to the outer legs.
+The prior mesh fell short on both sides in the render fixture.
+Bob regenerated only the 624 wing vertices and their motion.
+CPU and OpenGL map 10 checks retained native ownership in eight
+ordinary views and in a controlled front and attack comparison
+at (25,13) south. The G640 profile passed the existing width check.
+
 ## Modern Giant Wasp leg markings
 
 Both Modern renderers follow the yellow bands on the three pairs of

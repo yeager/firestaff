@@ -132,6 +132,9 @@
 - Keep the Vexirk’s smile grey and show red streaks inside its blue
   spell arcs in Modern DM1.
 
+- Spread the Giant Wasp’s wings to match the reach of its legs
+  in the Modern DM1 front view.
+
 - Restore the yellow bands on all six Giant Wasp legs in Modern DM1.
 
 - Show the blue joints of the Giant Scorpion’s pincers in Modern DM1.

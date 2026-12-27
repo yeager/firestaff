@@ -524,6 +524,25 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
     return 0;
 }
 
+/* G639 has a 45-column wingspan and 44 columns between the
+ * outermost white toes. Check both sides in the frontal view. */
+static int wasp_wings(const uint16_t *ids)
+{
+    int wings[2]={0}, legs[2]={0};
+    for (int i=0; i<N; ++i) {
+        if (ids[i]!=6) continue;
+        int x=i%W-W/2, d=abs(x), side=x>=0;
+        if (i/W<95 && d>wings[side]) wings[side]=d;
+        if (i/W>=123 && d>legs[side]) legs[side]=d;
+    }
+    for (int side=0; side<2; ++side)
+        if (!legs[side] || wings[side]<legs[side] || wings[side]>1.2f*legs[side]) {
+            fprintf(stderr,"Wasp side=%d wing=%d leg=%d\n",side,wings[side],legs[side]);
+            return 0;
+        }
+    return 1;
+}
+
 /* Sample outside the gold abdomen and face in G639 and G642. */
 static int wasp_legs(const float *pixels, const uint16_t *ids)
 {
@@ -1232,8 +1251,10 @@ int main(void)
         if (type == 17) {
             if (view == 0 || view == 3) {
                 if (!wasp_legs(hdr,material)) return 1;
+                if (!view && !wasp_wings(material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
                 if (!wasp_legs(gpuHdr,gpuMaterial)) return 1;
+                if (!view && !wasp_wings(gpuMaterial)) return 1;
 #endif
             }
             /* The red sting is visible from behind. Facing the player,
