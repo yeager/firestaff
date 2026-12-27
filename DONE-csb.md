@@ -11936,3 +11936,12 @@ viewport pixels with the original graphics and font ROM. The previous
 renderer placed the message 17 native pixels too high. Focused original
 English and Japanese checks pass. See
 [F31 resume capture evidence](docs/csb/F31_RESUME_DIALOG_CAPTURE.md).
+
+## CSB Modern paired outer D3 fluxcages
+
+The V2.2 compositor draws the two outer D3 fluxcages in F0676/F0677
+order. It retains the fallback for mixed teleporter fields and intervening
+geometry. A controlled original-dungeon probe compares both source masks
+and rejects a nearer wall. F31E/J passed on native GL and F31E passed on
+Mesa. The previous renderer rejected the paired case. Natural encounter
+captures and exact original RNG timing remain open.

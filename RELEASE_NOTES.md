@@ -90,6 +90,8 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Compose paired outer D3 fluxcages in source order in CSB Modern.
+
 - Correct the F31 resume notice position for one-choice and two-choice dialogs.
 
 - Render the four Screamers in the map 1 corridor in two rows in
