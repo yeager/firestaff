@@ -13387,3 +13387,18 @@ of 25.91/28.45 ms at 0.5, 53.89/56.05 ms at 0.75 and 77.83/47.86 ms at 1.0
 for E/J on the same integrated Radeon. Run-to-run variation is substantial,
 and the fixed sample order limits comparison. The output remains 4K while
 the scene targets change size. Image quality at these scales needs review.
+
+## CSB Modern pose inspection
+
+The optional FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE target renders a narrow
+Modern world view from verified original F31 media or a validated save.
+Use csb_modern_pose_viewport en|ja DATA_DIR --new-game|SAVE X Y DIR OUTPUT.ppm
+[ SCALE ], where direction is 0 north, 1 east, 2 south or 3 west and scale is
+1–8. The output must be a new local file. Keep derived game imagery outside Git.
+
+F31E/J camera pose (9,10,south) rendered at 4x with 58 quads. Existing output
+was rejected. The pose matches the observed Tsugaru position after ten forward
+steps and two right turns. A side-by-side inspection shows the same wall and
+floor arrangement, with Modern interpreting the source materials. The tool
+changes the camera directly and does not advance gameplay or prove reachability.
+Dynamic palette reconstruction, HUD and unsupported scene content remain open.

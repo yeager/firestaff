@@ -82636,3 +82636,23 @@ foreach(dm1_target IN LISTS dm1_scene_targets)
         endif()
     endif()
 endforeach()
+
+# Local visual diagnostics. Original media is never bundled by this target.
+option(FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE "Build the CSB Modern pose viewport probe" OFF)
+if(FIRESTAFF_BUILD_CSB_MODERN_POSE_PROBE)
+    if(NOT TARGET firestaff_csb_v22_gpu)
+        message(FATAL_ERROR "CSB Modern pose probe requires the OpenGL/SDL3 CSB GPU target")
+    endif()
+    add_executable(csb_modern_pose_viewport probes/csb_modern_pose_viewport.c
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_fmtowns_game.c
+        src/csb/csb_v1_fmtowns_portrait.c
+        src/csb/redmcsb_f7055_saveutil_pc34_compat.c
+        src/csb/redmcsb_f7061_save_header_pc34_compat.c)
+    target_link_libraries(csb_modern_pose_viewport PRIVATE firestaff_csb_v22_gpu)
+    if(NOT MSVC)
+        target_compile_options(csb_modern_pose_viewport PRIVATE
+            -Wall -Wextra -ffunction-sections -fdata-sections)
+        target_link_options(csb_modern_pose_viewport PRIVATE -Wl,--gc-sections)
+    endif()
+endif()
