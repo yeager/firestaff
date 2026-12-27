@@ -4402,3 +4402,9 @@ GL check uses controlled geometry and does not establish live parity.
 Compare a naturally reached group moving onto a closed teleporter
 against the original. Open teleporters and mixed destination lists
 remain outside the bounded F0225 path.
+
+## CSB Modern wide-cell integration
+
+Integrate the standalone wide-cell candidates with bounded geometry
+and source-aware occlusion. Add Thing admission and screen-space HUD
+composition before enabling a wider aperture in the runtime.

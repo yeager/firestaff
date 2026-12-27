@@ -12513,3 +12513,17 @@ is changed to a closed teleporter in memory. Both editions pass, and
 the previous implementation rejects the move. The original-media
 case has an empty destination list and does not establish a natural
 closed-teleporter encounter.
+
+## CSB Modern wide-cell candidates
+
+A standalone enumerator now derives bounded map coordinates for the
+90-degree vertical Modern projection through depth four. It uses
+F0151 square reads for map boundaries and leaves the original
+19-square renderer unchanged. At 16:9 it returns 49 conservative
+candidates and at 32:9 it returns 93.
+
+The focused test covers four directions, ordering, invalid inputs and
+unchanged output on failure. F31E/J original-dungeon tests each checked
+13,578 square bytes and coordinates, including 12,896 boundary cases
+and 107 directional wall cases. Candidates include occluded cells.
+Visibility, Thing admission, rendering and HUD composition remain open.
