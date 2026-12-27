@@ -1,6 +1,7 @@
 /* PC34 source-owned partial presentation. This checks source pixels and
  * frame binding, including poses rejected by the full Modern presenter. */
 #include "m11_dm1_modern_progressive.h"
+#include "main_loop_m11.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_modern_creature_mesh.h"
@@ -94,6 +95,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     return ok;
 }
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
+static int renderedWidth,renderedHeight;
 static int checkUnion,unionPass;
 static const uint8_t *checkOrnament;
 static int ornamentCreatures;
@@ -106,6 +108,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
 {
     ++renderCalls;
+    renderedWidth=frame->width;renderedHeight=frame->height;
     int creatures=0,items=0;
     for(int i=0;i<scene->primitiveCount;i++){
         creatures+=scene->primitives[i].sourceCreatureMesh!=0;
@@ -613,6 +616,61 @@ int main(void)
            fx<638||fx>641||fy<398||fy>401 ||
            M11_Render_MapWindowToFramebuffer(10,225,&fx,&fy))goto done;
         M11_Render_Shutdown();
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        /* Exercise host selection and SDL upload, including input mapping
+         * when the configured resolution differs from the actual canvas. */
+        if(lateralTest){
+            int oldW=view.presentationWidth,oldH=view.presentationHeight;
+            view.presentationWidth=1280;view.presentationHeight=800;
+            view.world.party.mapIndex=view.world.newPartyMapIndex=7;
+            view.world.party.mapX=30;view.world.party.mapY=20;view.world.party.direction=2;
+            static const int displays[][3]={
+                {800,500,4},{1600,900,6},{3840,2160,12},{3840,1080,6}
+            };
+            for(unsigned n=0;n<sizeof(displays)/sizeof(displays[0]);n++){
+                if(n>=2&&!getenv("FIRESTAFF_PROGRESSIVE_TEST_4K"))break;
+                int width=displays[n][0],height=displays[n][1],scale=displays[n][2];
+                int w,h,x,y,rw,rh,before=presentSuccess;
+                if(M11_Render_Init(width,height,M11_SCALE_FIT)!=M11_RENDER_OK ||
+                   M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+                   (n==3 && M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK))goto done;
+                dm1_modern_backend_register_present_only(render_present_only,&adapter);
+                dm1_modern_backend_register_materials(render_gpu,&adapter);
+                dm1_modern_backend_register_present(present_gpu,&adapter);
+                M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
+                if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,270,163) ||
+                   !M11_Render_GetPresentedSize(&w,&h) || presentSuccess!=before+1 ||
+                   w!=320*scale || h!=200*scale ||
+                   renderedWidth!=224*scale || renderedHeight!=136*scale ||
+                   M11_Render_GetPresentRect(&x,&y,&rw,&rh)!=M11_RENDER_OK ||
+                   rw*5!=rh*8 || x*2+rw!=width || y*2+rh!=height)goto done;
+                static uint8_t hud[640*400*4];
+                const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+                if(!canvas||!M11_Render_ExpandEpxIndexedRGBA(
+                    M11_Render_GetFramebuffer(),320,200,hud,640*4))goto done;
+                for(int row=0;row<h;row++)for(int col=0;col<w;col++){
+                    if(col<224*scale && row>=33*scale && row<169*scale)continue;
+                    int at=(row*2/scale)*640+col*2/scale;
+                    if(memcmp(canvas+(row*w+col)*4,hud+at*4,4))goto done;
+                }
+                printf("PC34 host %dx%d presented %dx%d, mouse and touch aligned\n",
+                       width,height,w,h);
+                if(n==1){
+                    failPresent=1;
+                    if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100) ||
+                       !M11_Render_GetPresentedSize(&w,&h) || w!=1280 || h!=800 ||
+                       presentSuccess!=before+1)goto done;
+                    failPresent=0;
+                }
+                dm1_modern_backend_register_materials(NULL,NULL);
+                dm1_modern_backend_register_present_only(NULL,NULL);
+                dm1_modern_backend_register_present(NULL,NULL);
+                dm1_modern_gl_adapter_destroy(&adapter);
+                M11_Render_Shutdown();
+            }
+            view.presentationWidth=oldW;view.presentationHeight=oldH;
+        }
+#endif
         if(M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK)goto done;
         if(M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
     }

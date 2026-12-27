@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Enable higher-resolution GPU scenes on large Modern DM1 windows and
+  keep mouse and touch targets aligned with the displayed canvas.
+
 - Restore default builds of the shared SDL renderer after the DM2 GPU integration.
 
 - Prevent OpenGL motion blur streaks in Modern DM1 when a surface has no valid previous projection.

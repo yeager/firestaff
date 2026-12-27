@@ -26,6 +26,9 @@ struct M11_GameViewState;
 /* Focused original-media probe for the production opt-in Modern presenter. */
 int M11_MainLoop_TestPresentDm1ModernScene(
     const struct M11_GameViewState *view, const unsigned char *indexed);
+/* Present through the host and round-trip one source point through mouse and touch. */
+int M11_MainLoop_TestPresentDm1ModernGameFrame(
+    const struct M11_GameViewState *view,int sourceX,int sourceY);
 int M11_MainLoop_TestCopyDm1ModernMaterialIds(uint16_t *ids, size_t capacity);
 /* CPU/full-readback diagnostic, two floats per viewport pixel. */
 int M11_MainLoop_TestCopyDm1ModernVelocity(float *velocity, size_t capacity);

@@ -1698,6 +1698,25 @@ int M11_ResolveGameScaleFilterForPresentation(int presentationMode,
     return requestedScaleFilter;
 }
 
+/* SDL maps window input into the last uploaded texture. DM1 Modern can
+ * choose a different canvas after a resize or a GPU fallback. ReDMCSB
+ * COMMAND.C F0358/F0359 still consume the 320x200 source coordinates. */
+static void m11_game_input_extent(const M11_GameViewState *view,int *w,int *h)
+{
+    *w=view->presentationWidth;
+    *h=view->presentationHeight;
+    if(view->presentationMode==M12_PRESENTATION_V22_MODERN &&
+       !strcmp(view->sourceId,"dm1")){
+        int width,height;
+        if(M11_Render_GetContentSize(&width,&height) &&
+           width%640==0 && height%400==0 && width/320==height/200 &&
+           width>=640 && width<=3840){
+            *w=width;
+            *h=height;
+        }
+    }
+}
+
 static int m11_map_window_pointer_to_game_source(
     const M11_GameViewState* gameView,
     int windowX,
@@ -1735,12 +1754,10 @@ static int m11_map_window_pointer_to_game_source(
     }
     /* V1_ORIGINAL returns 0 (pass-through): framebuffer coords ARE
      * source coords (320x200).  Only fail on NULL pointers. */
+    int contentW,contentH;
+    m11_game_input_extent(gameView,&contentW,&contentH);
     (void)M11_MapPresentedGamePointToSourceForPresentation(
-            gameView->presentationMode,
-            gameView->presentationWidth,
-            gameView->presentationHeight,
-            &framebufferX,
-            &framebufferY);
+        gameView->presentationMode,contentW,contentH,&framebufferX,&framebufferY);
     *outX = framebufferX;
     *outY = framebufferY;
     return 1;
@@ -1769,18 +1786,20 @@ static int m11_map_game_source_to_window(
     int drawableY;
 
     if (!gameView || !outWindowX || !outWindowY) return 0;
+    int presentationW,presentationH;
+    m11_game_input_extent(gameView,&presentationW,&presentationH);
     if (!m11_nexus_native_frame_presented(gameView))
         (void)M11_MapSourcePointToPresentedForPresentation(
-            gameView->presentationMode, gameView->presentationWidth,
-            gameView->presentationHeight, &presentedX, &presentedY);
+            gameView->presentationMode, presentationW,
+            presentationH, &presentedX, &presentedY);
     if (!M11_Render_GetWindowAndDrawableSize(
             &windowW, &windowH, &drawableW, &drawableH) ||
         windowW <= 0 || windowH <= 0 || drawableW <= 0 || drawableH <= 0 ||
-        gameView->presentationWidth <= 0 ||
-        gameView->presentationHeight <= 0 ||
+        presentationW <= 0 ||
+        presentationH <= 0 ||
         presentedX < 0 || presentedY < 0 ||
-        presentedX >= (m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_W : gameView->presentationWidth) ||
-        presentedY >= (m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_H : gameView->presentationHeight)) {
+        presentedX >= (m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_W : presentationW) ||
+        presentedY >= (m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_H : presentationH)) {
         return 0;
     }
     /* A game launched from M12 still shares the launcher's renderer. Its
@@ -1790,8 +1809,8 @@ static int m11_map_game_source_to_window(
      * example source 115,65 becomes window 19,20 at 320x200), outside the
      * real source-owned menu hit rect. Use the active game presentation as
      * the logical content for this source-space to window-space transform. */
-    contentW = m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_W : gameView->presentationWidth;
-    contentH = m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_H : gameView->presentationHeight;
+    contentW = m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_W : presentationW;
+    contentH = m11_nexus_native_frame_presented(gameView) ? NEXUS_FB_H : presentationH;
     if (contentW <= 0 || contentH <= 0 || presentedX < 0 || presentedY < 0 ||
         presentedX >= contentW || presentedY >= contentH) {
         return 0;
@@ -1844,12 +1863,10 @@ static int m11_map_window_touch_to_game_source(
     /* Touch gestures consume source-space points. Do not route them through
      * Theron's desktop mouse-panel hit test: the panel belongs only to mouse
      * input, while touches use the normal presentation inverse transform. */
+    int contentW,contentH;
+    m11_game_input_extent(gameView,&contentW,&contentH);
     (void)M11_MapPresentedGamePointToSourceForPresentation(
-        gameView->presentationMode,
-        gameView->presentationWidth,
-        gameView->presentationHeight,
-        &framebufferX,
-        &framebufferY);
+        gameView->presentationMode,contentW,contentH,&framebufferX,&framebufferY);
     *outX = framebufferX;
     *outY = framebufferY;
     return 1;
@@ -4807,13 +4824,20 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     /* On large drawables, render the source-owned Modern scene at a higher
      * internal scale. Keep the established presenter as the failure fallback. */
     if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
-        !strcmp(gameView->sourceId, "dm1")) {
+        !strcmp(gameView->sourceId, "dm1") &&
+        dm1_modern_gpu_requested(gameView->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
+        dm1_modern_backend_can_present()) {
         int ww,wh,dw,dh,x,y,w,h;
         if (M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) &&
             M11_Render_ComputeActivePresentationRect(
-                ww,wh,dw,dh,320,200,&x,&y,&w,&h)) {
+                ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK) {
             int scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
-            if (scale>4) {
+            /* A fixed scaling mode can multiply the texture size again.
+             * Never select a larger canvas if it would clip the HUD. */
+            if (scale>4 && M11_Render_ComputeActivePresentationRect(
+                    ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)==M11_RENDER_OK &&
+                x>=0 && y>=0 && w<=dw && h<=dh) {
                 static uint8_t *largeRgba;
                 static size_t largeCapacity;
                 size_t needed=(size_t)(320*scale)*(200*scale)*4u;
@@ -4831,8 +4855,11 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                     result=M11_Render_PresentRGBA(largeRgba,320*scale,200*scale);
                     if (requestedFilter != M11_SCALE_FILTER_LINEAR)
                         (void)M11_Render_SetScaleFilter(requestedFilter);
-                    if (outPresentedFrame) *outPresentedFrame=presented_frame;
-                    return result==M11_RENDER_OK;
+                    if (result==M11_RENDER_OK) {
+                        if (outPresentedFrame) *outPresentedFrame=presented_frame;
+                        return 1;
+                    }
+                    M11_Render_ClearDm1Lateral();
                 }
             }
         }
@@ -5209,6 +5236,17 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         *outPresentedFrame = presented_frame;
     }
     return result == M11_RENDER_OK;
+}
+
+int M11_MainLoop_TestPresentDm1ModernGameFrame(
+    const M11_GameViewState *view,int sourceX,int sourceY)
+{
+    int wx,wy,px,py,tx,ty;
+    return view && m11_present_game_frame(view,NULL) &&
+        m11_map_game_source_to_window(view,sourceX,sourceY,&wx,&wy) &&
+        m11_map_window_pointer_to_game_source(view,wx,wy,&px,&py) &&
+        m11_map_window_touch_to_game_source(view,wx,wy,&tx,&ty) &&
+        px==sourceX && py==sourceY && tx==sourceX && ty==sourceY;
 }
 
 static unsigned int g_m11_sync_launch_serial;

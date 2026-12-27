@@ -1,3 +1,11 @@
+## Modern high-resolution host presentation
+
+Fixed the inverted renderer success check that skipped large GPU targets.
+The PC34 host regression verified the scene resolution, HUD, pointer,
+touch, aspect fit and GPU failure fallback. Local offscreen timing for
+the 3840×2160 drawable averaged 54.47 ms per warm presentation in one
+map 7 scene. See `docs/dm1/modern_display_scaling.md` for the limits.
+
 ## Normal-resource PC34 map8 Door97 checkpoint
 
 The bounded `dm1_pc34_normal_map8_door97` profile passed an original-media
