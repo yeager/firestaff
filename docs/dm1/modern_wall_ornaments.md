@@ -104,6 +104,35 @@ samples, including 178 metal and 263 timber samples. At 4× the filter
 touches 39 native samples on 13 corners. The side graphic G271 and
 fallback rendering remain unchanged.
 
+### Modeled G272 fitting
+
+Ordinary Modern presentation places a Bob mesh on the solid D1C wall
+after authenticating the full 28×26 G272 against the cached PC34 art,
+the final indexed framebuffer and the F0107 owner page. ReDMCSB
+`DUNVIEW.C` lines 3922–3924 draw the ornament and register the
+clickable rectangle. The mesh leaves that rectangle and all game data
+unchanged. The loop, silver collar, rivets, timber grain and red mark
+are modeled surfaces. The narrow C13 strip at x12–15 above and below
+the plank belongs to G272. The mesh keeps the original painted shadow
+beneath it and cannot write outside the native coverage.
+
+`wall_ring_check` in `test_m11_dm1_modern_progressive_real.c` walks
+from the entrance to (9,12,E) using normal directional inputs. With the
+original English PC34 media, CPU and OpenGL each changed 7,974 of
+8,352 eligible samples at 1280×800 against the bevel reference.
+Every other pixel, including the HUD, stayed identical. A changed
+cached source sample restored the reference and turning away invalidated
+the old page. Set `FIRESTAFF_DM1_MODERN_WALL_RING=0` for the bevel
+comparison. Other distances, G271, mixed-primitive scenes and the
+progressive fallback retain their existing ornament treatment.
+
+Regenerate the 2,698-vertex, 5,064-triangle mesh locally with Bob.
+
+```sh
+python3 tools/bob/export_dm1_wall_ring.py --work-dir .codex-scratch/wall-ring \
+  --output src/engine/dm1_modern_wall_ring_mesh.inc
+```
+
 ## Front iron ring
 
 The 20×28 G280 ring has no timber backing. The native image uses

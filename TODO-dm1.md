@@ -1,13 +1,25 @@
 ## Light shafts in Modern DM1
 
-Find a source-supported lit opening for directional shafts. Verify the
-occluded volume against the actual aperture, including gaps in grates.
-The current local-light model tests solid grid blockers.
+Identify any source-supported daylight opening before binding directional
+shafts to a native map. Verify partial shadows from actual grates and
+mesh silhouettes. The sky aperture currently uses solid cells for both
+surface and volume shadows.
 
 ## PC34 Vexirk groups
 
-Verify per-member direction, casting and overlap for the map 8 pair
-0x1049. The single-member 0x103b and 0x104a controls are covered.
+Verify partial occlusion in D3R, nonzero positional aspect offsets and
+other groups sharing the frame. The map 8 tests cover a fully hidden
+right lane at (4,10,N) and an unobstructed pair at (7,16,N).
+Trace spell projectile visibility against F0115 during the eastward
+backstep to (3,7,E) on updates 5 and 6. The projectile Things remain
+in the world with zero projected projectile receipts on these frames.
+
+## Modern 32:9 side creatures
+
+Verify a left-side Mummy approach and attacks for both Mummies and
+Vexirks. Find a side view with overlapping robes. Map 8 covers wall
+occlusion of the pair and independent motion in separate silhouettes.
+Check other species and multiple Things against native movement.
 
 ## Normal-resource campaign continuation
 
@@ -34,6 +46,8 @@ drawables can use higher GPU scene targets with adaptive scaling. Source
 ownership still limits ornament outlines and unregistered objects retain
 source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
+Check the G271 side projection and distant views of the wood-mounted
+ring against native movement before extending the full-size G272 model.
 The source-owned interface remains reconstructed from the original grid.
 
 Review ray bending and multiple glass layers. The current

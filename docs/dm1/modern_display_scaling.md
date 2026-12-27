@@ -1,5 +1,59 @@
 # Modern DM1 display scaling
 
+## Fixed-scale temporal resolve on RadeonSI
+
+The Modern GL temporal resolve now fetches four history samples at safe
+addresses before testing their weights and surface identity. At the top
+and right edges only zero-weight history samples can cross the boundary.
+The current pixel already seeds the clipping range, so eight clamped
+neighbours complete it. Duplicating an edge value leaves the extrema
+unchanged. The motion, depth, normal, material and source-detail tests
+and blend weights are unchanged.
+
+A focused SDL offscreen host probe compared `ec4a2618172` with the shader
+change on the integrated GPU under Mesa 26.2.4. The context reported
+`GL_RENDERER` as
+`AMD Ryzen 9 9950X3D 16-Core Processor (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.3.0-23-generic)`.
+The probe used the original PC34 map 7 at (30,20,S), cycled through eight
+pointer positions and disabled dynamic scaling. All sizes preserved the
+8:5 canvas at full drawable height. Both 32:9 runs requested lateral
+views, but the pose queued no side textures. The result was pillarboxed
+with black bars on the left and right. Active lateral views cost extra
+work that these measurements exclude.
+
+| Drawable | Scale | Scene | Logical RGBA canvas | Fitted centre | Each side bar |
+|---|---:|---|---|---|---:|
+| 3840×2160 | 12× | 2688×1632 | 3840×2400 | 3456×2160 | 192 px |
+| 3840×1080 | 6× | 1344×816 | 1920×1200 | 1728×1080 | 1056 px |
+| 5120×1440 | 8× | 1792×1088 | 2560×1600 | 2304×1440 | 1408 px |
+
+Median milliseconds before → after, with 18 warm frames per version per size.
+
+| Drawable | GPU scene | GPU reflections | GPU temporal resolve | Host draw through present |
+|---|---:|---:|---:|---:|
+| 3840×2160 | 22.52 → 22.60 | 15.51 → 18.31 | 21.43 → 10.63 | 95.34 → 88.12 |
+| 3840×1080 | 6.26 → 6.37 | 2.16 → 2.31 | 3.49 → 2.15 | 20.20 → 19.40 |
+| 5120×1440 | 10.16 → 10.14 | 3.50 → 3.48 | 4.53 → 2.48 | 29.37 → 27.34 |
+
+Each size used four fresh processes in baseline, candidate, candidate,
+baseline order. After initial presentation, each process drew 12 GPU
+frames and discarded the first three timings. GL timestamp queries
+bracketed passes and were read after synchronous pixel readback. A
+monotonic host clock covered `M11_GameView_Draw` through return from
+`M11_MainLoop_TestPresentDm1ModernGameFrame`, including GPU waits and
+SDL staging. GPU and host times overlap. Scene rendering remained the
+largest GPU pass. At 4K the baseline vertical copy took only 1.75 ms
+versus 21.43 ms for temporal resolve. Host 10th–90th percentile ranges
+overlapped at every size. These short measurements exclude simulation
+and physical scanout and cannot establish sustained frame rates.
+
+In separate runs, six successive FNV-1a 64-bit hashes of the complete
+logical RGBA canvas matched at each size before and after the change.
+The offscreen GL test also compared fractional-motion output with CPU
+resolve. Mean absolute RGB error was 0.041 byte levels overall and 0.052
+on the perimeter including corners. The material swap rejected stale
+history at all 1024 checked pixels including 64 edge pixels.
+
 ## RadeonSI offscreen check, 2026-12-27
 
 The authenticated PC34 map 7 pose at `(30,20,S)` was tested on a Ryzen 9
@@ -77,7 +131,9 @@ world-space wall, floor and ceiling shading. The central 320×200 source canvas
 and HUD retain their existing placement and input mapping. The side pass
 projects from the central viewport's optical center, which sits left of the
 HUD. The presenter tries OpenGL and can render the same side scene on
-the CPU. The cached image ranges from 712×200 to 2848×800. SDL fits its
+the CPU. A [walking Mummy](DM1_MODERN_ULTRAWIDE.md#a-single-mummy-in-the-side-bands)
+or [one or two Vexirks](DM1_MODERN_ULTRAWIDE.md#two-vexirks-in-one-side-band)
+can appear independently of the central viewport. The cached image ranges from 712×200 to 2848×800. SDL fits its
 outer bands to the drawable. The middle of this image never replaces
 the central canvas or receives pointer input.
 

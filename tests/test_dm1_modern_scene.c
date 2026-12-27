@@ -132,6 +132,22 @@ static void check_stone_maps(const Dm1ModernScene *scene,int id)
  REQUIRE(brightness/COUNT>210&&brightness/COUNT<230);
  REQUIRE(jointCount>COUNT/40&&faceCount>COUNT/5);
  REQUIRE(jointRoughness/jointCount>faceRoughness/faceCount+15);
+ /* Both stone surfaces share the scan's microdetail, while retaining
+  * their independent masonry relief and base roughness. */
+ const uint8_t *grain=scene->proceduralSurfaceRoughness[id];
+ const uint8_t *normal=scene->proceduralNormal[id];
+ unsigned minPigment=255,maxPigment=0,minFinish=255,maxFinish=0;
+ unsigned normalVariation=0;
+ for(int i=0;i<COUNT;i++,grain+=4,normal+=4){
+  if(grain[3]<minPigment)minPigment=grain[3];
+  if(grain[3]>maxPigment)maxPigment=grain[3];
+  if(normal[3]<minFinish)minFinish=normal[3];
+  if(normal[3]>maxFinish)maxFinish=normal[3];
+  normalVariation+=abs((int)grain[1]-128)+abs((int)grain[2]-128);
+  REQUIRE(grain[1]==scene->proceduralSurfaceRoughness[1-id][i*4+1]);
+ }
+ REQUIRE(maxPigment-minPigment>80&&maxFinish-minFinish>20);
+ REQUIRE(normalVariation>COUNT*4);
 }
 
 static void check_environment_radiance_filter(void){

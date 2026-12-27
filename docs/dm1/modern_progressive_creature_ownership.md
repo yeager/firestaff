@@ -127,5 +127,164 @@ Both full and progressive presentation restore the static background
 beneath the original spell trails. Missing wall or floor light there
 previously left dark square flecks after the mesh replaced the sprite.
 
-These tests use untouched creature records and native idle updates.
-They do not traverse a campaign to map 8 or verify the paired 0x1049.
+### Map 8 pair 0x1049
+
+The two Vexirks start at (5,7) with ACTIVE cells 0x01. The first
+occupies the northeast quarter and the second the northwest. ReDMCSB
+DUNVIEW.C F0115 lines 4826–4830, 5222–5242, 5299 and 5616–5627 and
+GROUP.C F0176 lines 69–105 select the member *in each cell*. Centre
+calls at lines 6813, 7356 and 7925 consume 0x3421 low nibble first,
+visiting view cells 0, 1, 3 and 2. C14 uses set 0 of PC34 C696.
+Its D1C anchors (zones 3240–3243) are (83,106), (141,106), (148,119)
+and (76,119). D2C and D3C start at zones 3225 and 3200.
+
+Each draw uses that member's two packed direction bits and aspect.
+The compatibility direction field sometimes holds only the first
+member's two bits. Both meshes use quarter-cell depth relative to
+the square centre. With both members authenticated, the 3D depth
+test resolves their overlap. The original sprite mask would otherwise
+cut the nearer robe's old outline into the farther mesh.
+
+The original-media test recruits Tiggy through the mirror and controls
+party entry. Native idle updates supply the poses in the first table.
+The (5,5,S) control places the camera in a wall to isolate the progressive
+presenter. The movement checks below start on corridor squares. These
+are local encounters without a campaign walk or emulator comparison. The indexed Original and Modern
+viewports agree in these cases. The tests reconstruct the final writer
+page from the projected opaque samples and check each visible colour.
+
+| Camera | Tick | Graphics in draw order | Earlier pixels covered |
+| --- | --- | --- | --- |
+| (5,6,S) | 3 | G630 mirrored, G630 | 0 |
+| (5,6,S) | 7 | G627, G630 | 0 |
+| (4,7,E) | 1 | G628 mirrored, G628 mirrored | 404 |
+| (4,7,E) | 2 | G627, G628 mirrored | 482 |
+| (4,7,E) | 5 | G627, G630 | 728 |
+| (4,8,N) | 2 | G629, G628 mirrored (member 1 first) | 0 |
+| (5,5,S) | 1 | G847, G847 | 0 |
+| (4,9,N) | 2 | G851, G849 mirrored | 0 |
+| (4,10,N) | 2 | G850, G848 mirrored | 0 |
+
+The D1 views use the full host presenter. D2 south uses progressive
+composition and rejects changed direction, aspect, invalid cells or
+a missing active slot after the source draw. The GL callback verifies
+both poses, quarter-cell depths, restored backgrounds and masks.
+The D3C rear and profile own 203 and 169 samples at depth 3.25.
+
+### Centred casts while backing away
+
+On map 8, enter (4,7,E) and step back on update 4, or enter (4,8,N)
+and step back on updates 15 and 20. The initial idle update counts as
+one. All other updates use native idle ticks. Both members choose their
+own attack and mirror bits. Member 0 draws first looking east, member
+1 looking north. The GL callback checks the poses in member order.
+
+| Camera | Update | Draw order | Visible samples | First draw covered |
+| --- | --- | --- | --- | --- |
+| (3,7,E) | 5 | G847, G853 mirrored | 125, 637 | 338 |
+| (3,7,E) | 6 | G853, G853 mirrored | 310, 637 | 327 |
+| (4,9,N) | 17 | G847, G853 | 463, 637 | 0 |
+| (4,9,N) | 19 | G853 mirrored, G853 | 637, 637 | 0 |
+| (4,10,N) | 20 | G852 mirrored, G852 | 281, 281 | 0 |
+| (4,10,N) | 21 | G852 mirrored, G846 | 281, 203 | 0 |
+
+From (3,7,E), door 132 at (7,12) lies four squares forward and five
+to the right. ReDMCSB DUNVIEW.C lines 8466–8475 dispatch F0115 at
+D4L, D4R and D4C. There is no door button pass at that depth.
+The original-media test disables the button and redraws Original. All
+224×136 indices agree. The test restores the button before drawing Modern.
+
+The full host now accepts an isolated closed door on that outer D4
+diagonal only with current static, wall, floor, creature and projectile
+receipts, a verified schedule, no button callback and no F0115 slot.
+The existing distant door material pass uses the same schedule. The CPU
+and GL tests check image detail inside the indexed creature silhouettes.
+An open-door control after the source draw restores the indexed fallback.
+The progressive path still rejects the live projectile Things in the
+eastward encounter. These tests establish creature coverage only.
+
+### Clipping and foreground walls for 0x1049
+
+The English PC34 C696 records in `data/zones_h_reconstruction.json`
+use type 7 with parent 4 (the 224×136 viewport). ReDMCSB COORD.C
+F0635 lines 2355–2357 centres with half the bitmap width rounded up
+and includes the bottom row. Lines 2390–2409 intersect the rectangle
+with the viewport. DUNVIEW.C F0791 lines 3424–3433 take the opposite
+end of the bitmap before mirroring. The draw receipt keeps the original
+asset width as well as the actual crop. The mesh remains centred on the
+original projection.
+
+F0115 receives 0x0032 at D1L and 0x0041 at D1R (DUNVIEW.C lines
+7523 and 7691). Only the two inner cells can draw. D2L and D2R use
+0x3421 and 0x4312 (lines 7018 and 7211). At D1R on the first tick
+only member 1 draws. A later wall then covers its entire robe. Modern
+checks the final writer for every opaque sample before using the mesh.
+The off-map two-robe asset control has no active group and exercises a
+different code path.
+
+| Camera | Native setup after controlled entry | PC34 result | Modern result |
+| --- | --- | --- | --- |
+| (4,8,N) | First tick | Wall covers all 1,090 G629 samples | No mesh |
+| (6,6,W) | First tick | Wall covers 907 and 574 G628 samples | No meshes |
+| (3,8,N) | Two ticks at (4,8,N), strafe left | G629 at x=175, 49 of 64 columns, 1,090 samples | One mesh |
+| (3,9,N) | Two ticks at (4,9,N), strafe left | Mirrored G849 at x=213, 11 of 21 columns, 259 samples, plus 463 G851 samples | Two meshes |
+| (3,8,E) | First tick | Mirrored G849 at x=0, 14 of 21 columns, 261 samples | One mesh |
+| (4,10,N) | Enter (3,9,N), strafe right on tick 14, backstep on tick 19 | G850 at x=21, 168 of 203 samples visible, mirrored G848 at x=56, 169 visible | Two meshes |
+| (4,10,N) | First tick, no movement | Walls at (5,8) and (5,9) hide D3R before F0115 | No draw or mesh |
+
+The last two views use the same camera. With the movement sequence,
+the pair moves from (5,7) to (4,7) and then to (3,7). DUNVIEW.C line
+6476 dispatches D3L in 0x3421 order. C696 zones 3205–3208 place
+member 1 in the rear view at (35,68) and member 0 in profile at
+(63,68). The nearer wall covers 35 G850 samples. The renderer verifies
+that each viewport pixel belongs to a surface or a final creature draw.
+It uses the wall draw order to hide the mesh behind the wall, including
+the parts that extend beyond the original robe's silhouette.
+
+The progressive scene check also examines squares outside F0128
+(DUNVIEW.C lines 8466–8542). The D2L view includes sensor 515 at
+(8,13), five squares forward and five right. This C003 corridor sensor
+has no ornament. D3L includes bare stairs at (10,5) and an open pit at
+(9,6), also outside the plan. Each lacks an F0115 slot. Negative controls
+change the sensor type or set the Thing-list bit on either remote tile
+after capture and verify that no meshes bind.
+
+The controls exercise both progressive composition and the game host on
+CPU and GL. The positive D3L result uses progressive composition.
+
+### A clear view of 0x1049 on the right at distance three
+
+The starting corridor has stairs at (10,5), which the pair cannot use
+(GROUP.C F0202 lines 1495–1502). To give the pair a route out, the
+original-media test recruits Tiggy and starts from a controlled map 8
+entry at (6,12,E). It clicks the original button at (170,80) on door 132
+at (7,12). The door opens fully three updates later. The test uses
+ordinary movement and idle updates from the click onward.
+
+| Updates after the click | Input or observed movement |
+| --- | --- |
+| 5, 10 | Walk forward twice to (8,12,E) |
+| 15, 16, 21 | Turn left and back up twice to (8,14,N) |
+| 26, 31, 36 | Strafe left and back up twice to (7,16,N) |
+| 191, 203, 214 | The pair crosses (7,12), turns at (8,12) and reaches (8,13) |
+
+DUNVIEW.C line 6618 passes 0x4312 to F0115 at D3R. Lines 5616–5627
+use C696 zones 3210–3213. The back-right anchor (181,67) is one pixel
+above the back-left anchor (157,68). Packed directions 0x0a put both
+members facing south. G846 draws at (167,80) and (143,81) each retain
+203 opaque samples. Both meshes appear on the right at depth 3.25.
+The test repeats the route and casts Um Ful through the rune panel.
+Tiggy spends nine mana, magical light reaches 33 and the palette changes
+from 5 to 3. The indexed draw geometry stays the same.
+
+At (8,13) the unornamented C003 sensor 515 must lead directly to
+0x1049 with no floor decoration or visible footprints. C001 sensor 252
+at (9,11) and bare stairs at (11,11) are five squares forward, outside
+F0128. Changing sensor 515's type or adding an ornament to sensor 252
+after capture prevents progressive mesh binding. The fully blocked
+(4,10,N) control still produces no draw.
+
+These checks use the PC34 game files and native game input after map
+entry. A full campaign approach, an emulator comparison, a partially
+hidden D3R pair, nonzero positional aspect offsets and additional groups
+sharing this view remain unverified.

@@ -76712,7 +76712,16 @@ static int m11_draw_creature_sprite_source_anchored(
         return 0;
     }
     const struct CreatureAIState_Compat *active = NULL;
-    if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
+    M11_Dm1VexirkMember pair;
+    int pairMember = creatureType == 14 && m11_dm1_pc34_floor_layout_active(state) &&
+        m11_dm1_pc34_vexirk_member(state,groupThing,sourceMapIndex,sourceMapX,sourceMapY,
+                                   placement->source_depth_index,creatureOrdinal,&pair) > 0;
+    if (pairMember) {
+        if (pair.member < 0) return 0;
+        creatureOrdinal = pair.member;
+        creatureDir = pair.facing;
+        useAttackPose = pair.attacking;
+    } else if ((creatureType == 21 || creatureType == 14) && creatureOrdinal == 0 &&
         m11_dm1_pc34_floor_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
@@ -76732,7 +76741,8 @@ static int m11_draw_creature_sprite_source_anchored(
                                                  creatureDir,
                                                  state->world.party.direction,
                                                  useAttackPose, &useMirror);
-        if (active) {
+        if (pairMember) useMirror = pair.mirror;
+        else if (active) {
             useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
         }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
@@ -76761,8 +76771,31 @@ static int m11_draw_creature_sprite_source_anchored(
         slot->width == 0 || slot->height == 0) {
         return 0;
     }
-    drawX = M11_VIEWPORT_X + placement->source_anchor_x - (int)slot->width / 2;
+    int assetWidth = (int)slot->width;
+    M11_AssetSlot clipped;
+    unsigned char crop[64 * 56];
+    drawX = M11_VIEWPORT_X + placement->source_anchor_x - assetWidth / 2;
     drawY = M11_VIEWPORT_Y + placement->source_anchor_y - (int)slot->height;
+    if (pairMember) {
+        /* PC34 C696 type 7 has an inclusive bottom and rounds half-width
+         * up. F0635 clips to parent 4. F0791:3424-3433 takes the crop
+         * from the opposite end of the source when mirrored. */
+        int left = pair.x - (assetWidth + 1) / 2;
+        int skip = left < 0 ? -left : 0;
+        int trim = left + assetWidth > M11_VIEWPORT_W ? left + assetWidth - M11_VIEWPORT_W : 0;
+        drawX = M11_VIEWPORT_X + left + skip;
+        drawY = M11_VIEWPORT_Y + pair.y + 1 - (int)slot->height;
+        if (skip || trim) {
+            if (assetWidth > 64 || slot->height > 56 || skip + trim >= assetWidth) return 0;
+            clipped = *slot;
+            clipped.width = (unsigned short)(assetWidth - skip - trim);
+            clipped.pixels = crop;
+            for (int row = 0; row < slot->height; ++row)
+                memcpy(crop + row * clipped.width,
+                       slot->pixels + row * assetWidth + (useMirror ? trim : skip), clipped.width);
+            slot = &clipped;
+        }
+    }
     if (drawX < M11_VIEWPORT_X || drawY < M11_VIEWPORT_Y ||
         drawX + (int)slot->width > M11_VIEWPORT_X + M11_VIEWPORT_W ||
         drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H) {
@@ -76845,7 +76878,7 @@ static int m11_draw_creature_sprite_source_anchored(
         s_m11_dm1_creature_host_presentation_receipt.destinationY = drawY;
         s_m11_dm1_creature_host_presentation_receipt.destinationW = (int)slot->width;
         s_m11_dm1_creature_host_presentation_receipt.destinationH = (int)slot->height;
-        s_m11_dm1_creature_host_presentation_receipt.assetWidth = (int)slot->width;
+        s_m11_dm1_creature_host_presentation_receipt.assetWidth = assetWidth;
         s_m11_dm1_creature_host_presentation_receipt.assetHeight = (int)slot->height;
         s_m11_dm1_creature_host_presentation_receipt.paletteChecksum =
             m11_creature_palette_checksum_pc34(palette);

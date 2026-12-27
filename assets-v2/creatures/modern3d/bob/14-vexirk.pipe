@@ -4,30 +4,17 @@
 h = hit
 def head(k) = k | move(s*0.022,-0.032*h,-0.009*h)
 # Keep the paired eyes first. Their G630 white flash is separate from the arcs.
-light_eyes = head(egg(0.092,-0.386,1.441,0.041,0.017,0.019) | mirror("x"))
-# Horizontal sections of a tapered jaw, hollow temples, recessed
-# eye sockets and pronounced cheekbones. The nose projects past the lips.
-def skull(a,rx,ry,z,q) = (rx*sin(a),-0.285-ry*cos(a)-q*cos(5*a)*(0.5+0.5*cos(a)),z)
-def jaw(z,rx,ry,q) = [skull(a,rx,ry,z,q) for a in linspace(0,2*pi*19/20,20)]
-dark_face = head(loft([[(0,-0.33,1.119)],jaw(1.13,0.066,0.125,0.004),
-    jaw(1.161,0.101,0.132,0.015),jaw(1.197,0.149,0.122,0.002),
-    jaw(1.233,0.173,0.128,0.012),jaw(1.281,0.18,0.131,0.021),
-    jaw(1.337,0.193,0.126,0.004),jaw(1.377,0.213,0.125,-0.021),
-    jaw(1.401,0.213,0.121,-0.013),jaw(1.44,0.202,0.103,0.016),
-    jaw(1.477,0.214,0.135,-0.006),jaw(1.502,0.219,0.132,0),
-    jaw(1.553,0.211,0.114,0.004),jaw(1.612,0.15,0.061,0),[(0,-0.29,1.641)]]))
-def nose(z,b,rx,ry) = [(rx*cos(a),b+ry*sin(a),z) for a in linspace(0,2*pi*7/8,8)]
-accent_nose = head(loft([[(0,-0.458,1.321)],nose(1.335,-0.452,0.024,0.031),
-    nose(1.349,-0.442,0.056,0.051),nose(1.366,-0.445,0.043,0.052),
-    nose(1.384,-0.439,0.03,0.042),nose(1.437,-0.409,0.022,0.025),
-    nose(1.479,-0.386,0.025,0.019),[(0,-0.378,1.49)]]))
-accent_grin = head(stem([(-0.109,-0.392,1.278),(-0.068,-0.419,1.24),
-    (-0.027,-0.433,1.232),(0,-0.433,1.225),(0.035,-0.432,1.234),
-    (0.079,-0.415,1.249),(0.11,-0.392,1.281)],[0.003,0.011,0.013,0.011,0.012,0.009,0.003]))
-dark_lip = head(tube([(-0.074,-0.408,1.224),(-0.033,-0.423,1.203),
-    (0.024,-0.428,1.203),(0.072,-0.408,1.226)],r=[0.004,0.017,0.016,0.005],segs=6))
-dark_brows = head(tube([(0.023,-0.419,1.458),(0.081,-0.421,1.484),
-    (0.131,-0.395,1.492),(0.18,-0.361,1.468)],r=[0.011,0.028,0.024,0.008],segs=5) | mirror("x"))
+# An almond profile tilts up at the outside corner. Bob's local Y
+# follows the curvature of the orbit rather than a flat face plane.
+def eyelid(x,z,w) = [(x,-0.385+0.085*(x-0.09)+9*max(0,x-0.10)**2+0.012*cos(a),
+    z+w*sin(a)) for a in linspace(0,2*pi*7/8,8)]
+light_eyes = head(loft([[(0.042,-0.382,1.437)],eyelid(0.055,1.436,0.008),
+    eyelid(0.072,1.438,0.016),eyelid(0.092,1.439,0.021),
+    eyelid(0.113,1.444,0.016),eyelid(0.131,1.443,0.008),
+    [(0.139,-0.359,1.445)]]) | mirror("x"))
+# MakeHuman CC0 head, fitted inside the cowl with a continuous
+# bridge, eye sockets, jaw and lips. The eyes remain separate for G630.
+dark_face = head(load("@face.obj"))
 # A pulled-back crown with soft compression creases over the nape.
 def hood_r(a,z,r) = r*(1+0.042*sin(5*a+3*z)+0.038*cos(7*a-8*z)+0.027*sin(3*a+17*z))
 def hood_ring(z,r,b) = [(hood_r(a,z,r)*cos(a),b+1.13*hood_r(a,z,r)*sin(a)+0.1*hood_r(a,z,r)*sin(a)*sin(a),
@@ -93,31 +80,48 @@ body_cuff_r = band(-1)
 def lining(d) = cuff(egg(0,-0.012,0,0.154,0.027,0.17),d)
 dark_cuff_l = lining(1)
 dark_cuff_r = lining(-1)
-def hand(k,d) = arm(k | rot(-15+18*h,d*(8+20*h),0) | move(d*(0.276+0.344*h),-0.388-0.024*h,0.717+0.792*h),d)
-def palm(d) = hand(join(egg(0,0,0,0.083,0.042,0.097),icosphere(1,0) | scale(0.042,0.022,0.06) | move(-0.032*d,-0.017,-0.01)),d)
+def hand(k,d) = arm(k | rot(8-5*h,d*(10+11*h),0) | move(d*(0.276+0.344*h),-0.404-0.009*h,0.732+0.781*h),d)
+# The connected thumb, palm and fingers flex about the palm.
+def palm(d) = hand((load("@hand.obj") if h else load("@curl.obj")) | scale(d,1,1),d)
 accent_hand_l = palm(1)
 accent_hand_r = palm(-1)
-def wrist(d) = arm(stem([(d*(0.294+0.27*h),-0.277,0.74+0.578*h),(d*(0.276+0.315*h),-0.347,0.709+0.726*h),(d*(0.276+0.344*h),-0.391,0.717+0.789*h)],[0.068,0.057,0.059]),d)
-accent_wrist_l = wrist(1)
-accent_wrist_r = wrist(-1)
-# Knuckles sit on a shallow arc. The fingertips spread in the cast
-# while the distal joint curls down over the palm at rest.
-def finger(d,j) = hand(tube([(j*0.036,0,0.036),(j*0.04,-0.009,0.077-0.01*abs(j)),
-    (j*(0.042+0.017*h),-0.036+0.031*h,0.117+0.034*h-0.018*abs(j)),
-    (j*(0.041+0.028*h),-0.066+0.073*h,0.111+0.089*h-0.026*abs(j)),
-    (j*(0.039+0.037*h),-0.084+0.086*h,0.084+0.124*h-0.027*abs(j)-0.011*j),
-    (j*(0.039+0.039*h),-0.086+0.086*h,0.075+0.144*h-0.027*abs(j)-0.011*j)],
-    r=[0.022,0.023,0.019,0.017,0.014,0.006],segs=6),d)
-accent_index = finger(1,-1.5) | mirror("x")
-accent_middle = finger(1,-0.5) | mirror("x")
-accent_ring = finger(1,0.5) | mirror("x")
-accent_little = finger(1,1.5) | mirror("x")
-accent_thumb = hand(stem([(-0.036,0,0),(-0.073,-0.028,0.017),(-0.087-0.044*h,-0.042,0.053+0.039*h)],[0.029,0.023,0.013]),1) | mirror("x")
+# A gathered inner sleeve wraps the wrist inside the flared outer cuff.
+def lining_fold(d) = arm(stem([(d*(0.294+0.27*h),-0.253,0.746+0.556*h),
+    (d*(0.283+0.294*h),-0.287,0.731+0.622*h),
+    (d*(0.276+0.317*h),-0.322,0.709+0.695*h),
+    (d*(0.27+0.332*h),-0.348,0.679+0.736*h),
+    (d*(0.27+0.338*h),-0.369,0.681+0.778*h)],
+    [0.131,0.114,0.087,0.068,0.057]),d)
+body_undersleeve_l = lining_fold(1)
+body_undersleeve_r = lining_fold(-1)
+# Convex corneal surface around the pupil with a recessed rear cap.
+def lens(y,r) = [(0.088+r*cos(a),y+0.03*h,1.438+r*sin(a)) for a in linspace(0,2*pi*7/8,8)]
+dark_iris = head(loft([[(0.088,-0.404+0.03*h,1.438)],lens(-0.402,0.006),
+    lens(-0.398,0.015),lens(-0.382,0.014),[(0.088,-0.377+0.03*h,1.438)]]) | mirror("x"))
+# A narrow turned edge extends down both sides of the hood. A raised
+# seam catches light over the folds above the brow and at the neck.
+body_seam = head(tube([(-0.047,-0.337,1.056),(-0.104,-0.351,1.115),
+    (-0.174,-0.36,1.187),(-0.218,-0.365,1.244),(-0.239,-0.37,1.326),
+    (-0.245,-0.38,1.401),(-0.235,-0.384,1.472),(-0.204,-0.389,1.538),
+    (-0.151,-0.396,1.598),(-0.082,-0.398,1.638),(0,-0.395,1.65),
+    (0.076,-0.398,1.638),(0.146,-0.397,1.599),(0.206,-0.389,1.538),
+    (0.237,-0.384,1.471),(0.244,-0.381,1.4),(0.24,-0.37,1.328),
+    (0.217,-0.366,1.245),(0.175,-0.358,1.185),(0.108,-0.352,1.113),
+    (0.044,-0.338,1.053)],r=0.009,segs=5))
+# Let the rolled wool bunch above the wrist rather than intersect the palm.
+def welt(d) = cuff(torus(1,0.077,segs=14,rings=5) | scale(0.144,0.162,0.133) | rot(90,0,0) | move(0,-0.022,0),d)
+body_welt_l = welt(1)
+body_welt_r = welt(-1)
 
 # At rest these small closed arcs sit inside the robe.
 def spark(k) = k | scale(0.098+0.902*h,0.098+0.902*h,0.098+0.902*h) | move(0,0,0.691*(1-h))
-light_cast = spark(tube([(0.821,-0.311,1.502),(0.933,-0.357,1.728),(1.003,-0.284,1.854),(0.931,-0.31,1.996),(0.772,-0.336,2.043),(0.564,-0.371,1.989),(0.324,-0.334,1.916)],r=[0.005,0.019,0.044,0.031,0.017,0.012,0.003],segs=6) | mirror("x"))
-light_trail = spark(tube([(0.892,-0.327,1.672),(0.871,-0.269,1.809),(0.812,-0.31,1.924),(0.663,-0.324,1.941),(0.426,-0.311,1.831)],r=[0.003,0.019,0.024,0.014,0.004],segs=5) | mirror("x"))
+# Four-point diamond sections follow the projected tangent. The ridge
+# nearest the viewer carries the brightest part of each discharge.
+def bent_ring(p,r,t) = [(p[0]+r*cos(a)*sin(t),p[1]+r*sin(a),p[2]-r*cos(a)*cos(t)) for a in [0,pi/2,pi,3*pi/2]]
+def bow_angle(u,v) = atan2(v[2]-u[2],v[0]-u[0])
+def bow_line(q,r) = loft([bent_ring(q[j],r[j],bow_angle(q[max(0,j-1)],q[min(len(q)-1,j+1)])) for j in range(len(q))])
+light_cast = spark(bow_line([(0.821,-0.311,1.502),(0.895,-0.342,1.657),(0.951,-0.364,1.740),(0.992,-0.345,1.800),(1.00874,-0.308,1.856),(0.979,-0.289,1.936),(0.923,-0.311,1.996),(0.846,-0.356,2.029),(0.754,-0.394,2.03892),(0.609,-0.421,2.013),(0.469,-0.383,1.946),(0.324,-0.334,1.916)],r=[0.005,0.013,0.026,0.037,0.041,0.039,0.033,0.025,0.020,0.018,0.012,0.003]) | mirror("x"))
+light_trail = spark(bow_line([(0.892,-0.327,1.672),(0.871,-0.269,1.809),(0.812,-0.31,1.911),(0.739,-0.341,1.945),(0.631,-0.368,1.926),(0.426,-0.311,1.831)],r=[0.004,0.022,0.028,0.022,0.016,0.004]) | mirror("x"))
 
 light_sparks = spark(icosphere(1,0) | scale(0.018,0.019,0.029) | move(0.982,-0.311,1.742) | mirror("x"))
 light_embers = spark(icosphere(1,0) | scale(0.016,0.017,0.021) | move(0.516,-0.343,1.911) | mirror("x"))

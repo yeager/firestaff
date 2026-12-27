@@ -430,62 +430,154 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 14 &&
         !p->sourceItemMesh) {
         int cast = p->creatureAttack >= 0.5f;
-        if (index >= 84 && index < 346) {
-            /* The hood hides most skin color. Let the brow and malar
-             * ridges catch warm light above the dark sockets. */
+        if (index >= 84 && index < 1176) {
+            /* The skin under the hood catches the overhead torch. */
             float light = fmaxf(0.0f, point->nz);
-            mat.baseColor[0] = 0.012f+0.044f*light;
-            mat.baseColor[1] = 0.006f+0.018f*light;
-            mat.baseColor[2] = 0.006f+0.012f*light;
-            mat.roughness = 0.61f;
-        } else if (index >= 346 && index < 396) {
-            float tip = index < 371 ? 0.85f : 0.37f;
-            for (int c=0;c<3;c++) mat.baseColor[c] *= tip;
-        } else if (index >= 396 && index < 452) {
-            /* G627 and G630 keep the seven grey smile pixels (12). */
-            for (int c=0;c<3;c++) mat.baseColor[c] = 0.18f;
-        } else if (index >= 452 && index < 476) {
-            mat.baseColor[0] = 0.097f;
-            mat.baseColor[1] = 0.029f;
-            mat.baseColor[2] = 0.024f;
-            mat.roughness = 0.45f;
-        } else if (index >= 1643 && index < 1683) {
+            mat.baseColor[0] = 0.058f+0.125f*light;
+            mat.baseColor[1] = 0.022f+0.047f*light;
+            mat.baseColor[2] = 0.014f+0.022f*light;
+            float x = fabsf(point->u-0.5f);
+            float lip = point->v-0.305f-0.20f*x;
+            float brow = point->v-0.73f-0.28f*x;
+            /* A narrow cool highlight follows the grey smile in G627
+             * and G630 along the surface of the lower lip. */
+            if (x<0.16f && fabsf(lip)<0.025f && point->nz>0) {
+                float shine = 1.0f-22.0f*fabsf(lip);
+                mat.baseColor[0] = 0.08f+0.07f*shine;
+                mat.baseColor[1] = 0.04f+0.066f*shine;
+                mat.baseColor[2] = 0.058f+0.09f*shine;
+            }
+            if (x>0.066f && x<0.30f && fabsf(brow)<0.026f)
+                for (int c=0;c<3;c++) mat.baseColor[c] *= 0.34f;
+            mat.roughness = 0.61f-0.13f*light;
+        } else if (index >= 2295 && index < 2335) {
             /* The central sash turns from dark brown in G627 to ochre in G630. */
             int ochre = cast && !dm1_vexirk_ochre_cast(p);
             mat.baseColor[0] = ochre ? 0.287f : 0.153f;
             mat.baseColor[1] = ochre ? 0.067f : 0.018f;
             mat.baseColor[2] = 0.0f;
-        } else if (index >= 1042 && index < 1642) {
+        } else if (index >= 1694 && index < 2294) {
             /* Shade recessed folds and the turned hem. The native mesh
              * normalizes the entire cast including the raised sparks. */
             static const float radius[] = {0.477f,0.488f,0.467f,0.437f,0.38f,0.34f,
                                            0.311f,0.291f,0.337f,0.378f,0.379f,0.325f};
-            unsigned ring = (index-1042)/50;
+            unsigned ring = (index-1694)/50;
             float z = point->z/0.92f;
             float relief = sqrtf(point->x*point->x+z*z)*(0.98f+0.15f*p->creatureAttack)-radius[ring];
             float shade = fmaxf(0.36f, fminf(1.13f,0.82f+8.0f*relief));
             if (!ring) shade *= 0.55f;
             for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
-        } else if (index >= 2283 && index < 2571) {
-            /* Six six-point sections per finger. Tint the flexion creases. */
-            unsigned joint = ((index-2283)/6)%6;
-            if (joint == 1 || joint == 3) {
-                mat.baseColor[0] *= 0.76f;
-                mat.baseColor[1] *= 0.56f;
+        } else if (index >= 2779 && index < 3465) {
+            /* Both Bob hands retain the same 343 vertices in curled and
+             * open poses. Follow the dorsal nail beds, raised knuckles and
+             * palmar flexion creases in the fitted MakeHuman surface. */
+            float fold = 1.0f;
+            mat.baseColor[0] = 0.25f;
+            mat.baseColor[1] = 0.104f;
+            mat.baseColor[2] = 0.049f;
+            mat.roughness = 0.59f;
+            switch ((index-2779)%343) {
+            case 120: case 138: case 133:  /* thumb */
+            case 27: case 168: case 32:   /* index */
+            case 53: case 60: case 178:   /* middle */
+            case 183: case 185: case 184: /* ring */
+            case 108: case 116:           /* little */
+                mat.baseColor[0] = 0.44f;
+                mat.baseColor[1] = 0.23f;
+                mat.baseColor[2] = 0.14f;
+                mat.roughness = 0.31f;
+                break;
+            case 14: case 0: case 45: case 47: case 77: case 79:
+            case 102: case 107: case 128: case 126:
+                mat.baseColor[0] = 0.32f;
+                mat.baseColor[1] = 0.116f;
+                mat.roughness = 0.48f;
+                break;
+            case 123: case 125: case 21: case 169: case 170: case 25:
+            case 12: case 43: case 56: case 51: case 57: case 70:
+            case 91: case 80: case 89: case 110: case 113:
+                fold = 0.72f;
+                mat.baseColor[0] = 0.187f;
+                mat.baseColor[1] = 0.071f;
+                mat.baseColor[2] = 0.031f;
+                break;
             }
-        } else if (cast && index < 84) {
-            /* Only the two 42-point eyes flash white. */
-            for (int c = 0; c < 3; c++) {
-                mat.baseColor[c] = 1.0f;
-                mat.emissive[c] = 0.74f;
+            if (cast) {
+                /* G630 lights the fingers gold from above and outside
+                 * each palm. Leave the wrist and shaded folds warm. */
+                float outward = point->x>0.0f ? point->nx : -point->nx;
+                float light = fmaxf(0.0f,0.82f*point->ny+0.55f*outward+0.15f*point->nz);
+                float reach = fminf(1.0f,fmaxf(0.0f,4.0f*(point->y-1.22f)));
+                float glow = reach*(0.14f+0.86f*light)*fold;
+                mat.emissive[0] = 0.55f*glow;
+                mat.emissive[1] = 0.39f*glow*fold;
+                mat.emissive[2] = 0.015f*glow;
             }
-        } else if (cast && index >= 2703 && index < 2763 &&
-                   (index-2703)%30 < 18 && !dm1_vexirk_ochre_cast(p)) {
-            /* Red (8) inside the two blue G630 arcs. Follow the
-             * first three six-point rings of each inner trail. */
-            mat.baseColor[0] = mat.emissive[0] = 1.0f;
-            mat.baseColor[1] = mat.emissive[1] = 0.012f;
-            mat.baseColor[2] = mat.emissive[2] = 0.008f;
+        } else if (index >= 3465 && index < 3545) {
+            /* The undersleeve stays in shadow inside the outer cuff. */
+            for (int c=0;c<3;c++) mat.baseColor[c] *= 0.48f;
+        } else if (index >= 3545 && index < 3597) {
+            /* The upper lid shades the iris. The light catches the
+             * lower fibres and reflects on the upper left of each lens. */
+            unsigned local = (index-3545)%26;
+            float rim = 0.0f;
+            if (local >= 9 && local <= 16) {
+                static const float fibre[8] = {0.72f,0.5f,0.38f,0.48f,0.78f,1.0f,1.14f,0.94f};
+                rim = fibre[local-9];
+            }
+            mat.baseColor[0] = 0.006f+0.026f*rim;
+            mat.baseColor[1] = 0.009f+0.14f*rim;
+            mat.baseColor[2] = 0.014f+0.46f*rim;
+            mat.emissive[1] = 0.045f*rim;
+            mat.emissive[2] = 0.39f*rim;
+            if (local == (index<3571 ? 4u : 2u)) {
+                for (int c=0;c<3;c++) mat.emissive[c]=0.79f;
+            }
+            mat.roughness = 0.14f;
+        } else if (index < 84) {
+            /* The 42-point almond starts and ends at the canthi.
+             * Five eight-point rings curve over each eyeball. Retain
+             * a cool shaded rim around the G630 white flash. */
+            unsigned local = index%42;
+            float core = 0.0f;
+            if (local>0 && local<41) {
+                static const float width[5] = {0.09f,0.53f,1.0f,0.57f,0.12f};
+                static const float dome[8] = {0.0f,0.0f,0.04f,0.43f,1.0f,0.69f,0.11f,0.0f};
+                core = width[(local-1)/8]*dome[(local-1)%8];
+            }
+            mat.baseColor[0] = 0.16f+0.24f*core;
+            mat.baseColor[1] = 0.21f+0.24f*core;
+            mat.baseColor[2] = 0.32f+0.26f*core;
+            mat.roughness = 0.17f;
+            mat.emissive[0] = cast ? 0.045f+1.58f*core : 0.005f;
+            mat.emissive[1] = cast ? 0.058f+1.61f*core : 0.012f;
+            mat.emissive[2] = cast ? 0.108f+1.67f*core : 0.035f+0.054f*core;
+        } else if (index >= 3597 && index < 3863) {
+            /* Slightly worn rolled edges, in the same wool as the hood. */
+            for (int c=0;c<3;c++) mat.baseColor[c] *= 1.26f;
+            mat.roughness = 0.76f;
+        } else if (cast && index >= 3863 && index < 4007) {
+            /* The fourth point in each diamond section faces the camera.
+             * Concentrate radiance there. The renderer's bloom can then
+             * spread that light without painting outside the mesh. */
+            float core = (index-3863)%4 == 3 ? 1.0f : 0.0f;
+            int red = index >= 3959 && (index-3959)%24 < 16 &&
+                      !dm1_vexirk_ochre_cast(p);
+            mat.baseColor[0] = red ? 0.28f : 0.002f;
+            mat.baseColor[1] = 0.005f;
+            mat.baseColor[2] = red ? 0.002f : 0.32f;
+            mat.emissive[0] = red ? 0.72f+3.1f*core : 0.004f+0.125f*core;
+            mat.emissive[1] = red ? 0.008f+0.12f*core : 0.012f+0.44f*core;
+            mat.emissive[2] = red ? 0.004f+0.05f*core : 0.64f+5.8f*core;
+        }
+        if (index >= 84 && index < 3863) {
+            /* The hood, folded sleeves and hands partly shelter the cloth
+             * and skin. Blend their two baked contact fields with the pose. */
+            float hit = fminf(1.0f,fmaxf(0.0f,p->creatureAttack));
+            float rest = dm1_modern_vexirk_visibility[0][index];
+            float raised = dm1_modern_vexirk_visibility[1][index];
+            float shade = 0.28f+0.72f*(rest+(raised-rest)*hit)/255.0f;
+            for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&

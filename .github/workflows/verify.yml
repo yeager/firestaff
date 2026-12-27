@@ -118,6 +118,7 @@ jobs:
             generator: Ninja
             exe: ''
             full_ctest: true
+            modern_test_parallel: '1'
             # Keep the full-source build within the runner's memory budget.
             # Unrestricted Ninja parallelism can starve the runner before the
             # production-boundary and CTest steps are reached.
@@ -128,6 +129,9 @@ jobs:
             exe: ''
             full_ctest: true
             build_parallel: '3'
+            # The independent GL material tests each compile a shader.
+            # Run two at a time to keep the macOS job within its timeout.
+            modern_test_parallel: '2'
           - os: windows-2022
             shell: msys2 {0}
             generator: Ninja
@@ -562,7 +566,14 @@ jobs:
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          --timeout 1200 -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_contact_shadows|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|halter|helmet|jerkin|jeweled_crown|key|mail|rabbit_foot|robe|rope|scroll|shield|waterskin)_render(_gl)?)$'
+          --parallel ${{ matrix.modern_test_parallel }} --timeout 1200
+          -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_contact_shadows|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|halter|helmet|jerkin|jeweled_crown|key|mail|rabbit_foot|robe|rope|scroll|shield|waterskin)_render(_gl)?)$'
+
+      - name: Run Modern DM1 atmosphere and cinematic focus checks
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          --timeout 120 -R '^dm1_modern_(atmosphere|bloom_gaussian)$'
 
       - name: Run focused DM1 native gameplay regressions
         if: matrix.full_ctest

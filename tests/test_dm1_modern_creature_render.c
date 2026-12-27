@@ -488,6 +488,70 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* Each G627 iris sits in the shade of its upper lid. G630 retains a
+ * bright white centre and a cooler, darker rim on the curved eye. */
+static int vexirk_eye_materials(void)
+{
+    Dm1ModernPrimitive p={0};
+    DM1ModernCreatureMaterial slots[4];
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=14;
+    p.sourceCreatureMesh=1;
+    for (int cast=0;cast<2;cast++) {
+        p.creatureAttack=(float)cast;
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(14,0,p.creatureAttack);
+        if (!m || m->vertexCount!=4055) return 0;
+        for (int i=0;i<4;i++) if (!dm1_creature_pose_material(&p,i,slots+i)) return 0;
+        for (unsigned side=0;side<2;side++) {
+            unsigned base=cast ? 42*side : 3545+26*side;
+            unsigned hi=base+(cast ? 21 : 15),lo=base+(cast ? 5 : 11);
+            DM1ModernCreatureMaterial a=dm1_creature_vertex_material(&p,slots,m->vertices+hi,NULL,hi);
+            DM1ModernCreatureMaterial b=dm1_creature_vertex_material(&p,slots,m->vertices+lo,NULL,lo);
+            if (a.emissive[2]<2*b.emissive[2]) return 0;
+            if (cast && (a.emissive[0]<1 || b.emissive[0]>=b.emissive[2])) return 0;
+            if (!cast && (a.emissive[0]>0.05f || a.emissive[2]<0.2f)) return 0;
+        }
+    }
+    return 1;
+}
+
+/* Material landmarks must follow both mirrored hands as the fingers open.
+ * Keep smoother nail beds on the back of each fingertip and shade the
+ * flexion creases without losing the golden G630 light. */
+static int vexirk_hand_materials(void)
+{
+    static const unsigned nails[]={120,168,60,185,108};
+    Dm1ModernPrimitive p={0};
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=14;
+    p.sourceCreatureMesh=1;
+    for (int cast=0;cast<2;cast++) {
+        p.creatureAttack=(float)cast;
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(14,0,p.creatureAttack);
+        DM1ModernCreatureMaterial slots[4];
+        if (!m || m->vertexCount!=4055 || !dm1_creature_pose_material(&p,1,slots+1)) return 0;
+        for (unsigned side=0;side<2;side++) {
+            unsigned base=2779+343*side;
+            unsigned tips=0,knuckles=0,creases=0;
+            for (unsigned j=0;j<343;j++) {
+                const DM1ModernCreatureVertex *v=m->vertices+base+j;
+                if (v->material!=1) return 0;
+                DM1ModernCreatureMaterial mat=dm1_creature_vertex_material(&p,slots,v,NULL,base+j);
+                if (mat.roughness<0.4f) {
+                    for (int i=0;i<5;i++) if (j==nails[i]) tips++;
+                } else if (mat.roughness<0.52f) knuckles++;
+                else if (mat.baseColor[1]<0.39f*mat.baseColor[0]) {
+                    if (cast && mat.emissive[1]>0.54f*mat.emissive[0]) return 0;
+                    creases++;
+                }
+                if (!cast && mat.emissive[0]!=0.0f) return 0;
+            }
+            if (tips!=5 || knuckles!=10 || creases!=17) return 0;
+        }
+    }
+    return 1;
+}
+
 /* LIGHT0 G630 on map 8. The projected palette is brown even when
  * the base art has a red robe. A partial cutout must not opt in. */
 static int vexirk_projected_palette(void)
@@ -511,10 +575,15 @@ static int vexirk_projected_palette(void)
         if (!dm1_creature_pose_material(&p,slot,slots+slot)) return 0;
     DM1ModernCreatureVertex arc={0};
     arc.material=3;
-    DM1ModernCreatureMaterial inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,2703);
-    if (slots[0].baseColor[0]>0.4f || inner.emissive[2]<0.8f) return 0;
+    /* The fourth point of a G630 section is the luminous ridge. */
+    DM1ModernCreatureMaterial inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,3962);
+    DM1ModernCreatureMaterial rim=dm1_creature_vertex_material(&p,slots,&arc,NULL,3961);
+    if (inner.emissive[2] < 4.0f*rim.emissive[2] || inner.emissive[2]<3.0f) return 0;
+    if (slots[0].baseColor[0]>0.4f) return 0;
     rgba[(39*64+32)*4+3]=0;
-    return dm1_creature_pose_material(&p,0,slots) && slots[0].baseColor[0]>0.8f;
+    inner=dm1_creature_vertex_material(&p,slots,&arc,NULL,3962);
+    return inner.emissive[0]>3.0f && inner.emissive[2]<0.1f &&
+           dm1_creature_pose_material(&p,0,slots) && slots[0].baseColor[0]>0.8f;
 }
 
 /* G627 has blue eyes in the center of the face. The two blue
@@ -522,9 +591,9 @@ static int vexirk_projected_palette(void)
  * The smile stays grey below the nose in both views. */
 static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
 {
-    unsigned eyes=0,arcs[2]={0},red=0;
+    unsigned eyes[2]={0},arcs[2]={0},red=0;
     unsigned trails[2]={0},smile=0,fold=0;
-    int mouthY = strike ? 123 : 110;
+    int mouthY = strike ? 119 : 106;
     for (int i=0;i<N;i++) {
         if (ids[i]!=6) continue;
         int x=i%W-W/2;
@@ -538,18 +607,23 @@ static int vexirk_cast(const float *pixels, const uint16_t *ids, int strike)
                       c[0]<0.016f)) fold++;
         if (x>=-8 && x<8 && i/W>=mouthY && i/W<mouthY+5 &&
             c[2]>0.021f && c[0]>0.012f && c[0]<0.055f && c[2]>0.82f*c[0]) smile++;
+        /* Resolve both irises separately. G627 is blue around a dark
+         * pupil. G630 flashes white across the entire eye opening. */
+        if (x>=-16 && x<16 && i/W>=mouthY-19 && i/W<mouthY-10 &&
+            (strike ? c[0]>0.6f && c[2]>0.7f :
+                      c[2]>0.10f && c[2]>1.5f*c[0] && c[2]>1.3f*c[1]))
+            eyes[x>=0]++;
         if (i>=N/2 || c[2]<0.7f) continue;
-        if (x>=-20 && x<=20 && ((c[0]>0.6f)==strike)) eyes++;
         if ((x< -32 || x>32) && c[0]<0.2f) arcs[x>0]++;
     }
     int ok = strike ? arcs[0]>50 && arcs[1]>50 && red>1000 :
                       arcs[0]==0 && arcs[1]==0 && red<50;
-    if (eyes>=6 && ok && smile>=12 && fold>=120 &&
+    if (eyes[0]>=3 && eyes[1]>=3 && ok && smile>=12 && fold>=120 &&
         (strike ? trails[0]>35 && trails[1]>35 : !trails[0] && !trails[1])) return 1;
     fprintf(stderr, "Vexirk central fold %u\n",fold);
     fprintf(stderr, "Vexirk red trails %u/%u grey smile %u\n",trails[0],trails[1],smile);
-    fprintf(stderr, "Vexirk strike=%d eyes=%u arcs=%u,%u red=%u\n",
-            strike, eyes, arcs[0], arcs[1], red);
+    fprintf(stderr, "Vexirk strike=%d eyes=%u/%u arcs=%u,%u red=%u\n",
+            strike, eyes[0], eyes[1], arcs[0], arcs[1], red);
     return 0;
 }
 
@@ -1028,6 +1102,14 @@ int main(void)
         fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
         fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
     if (!vexirk_projected_palette()) return 1;
+    if (!vexirk_eye_materials()) {
+        fprintf(stderr,"Vexirk eye materials failed\n");
+        return 1;
+    }
+    if (!vexirk_hand_materials()) {
+        fprintf(stderr,"Vexirk hand material landmarks failed\n");
+        return 1;
+    }
     memset(mask, 255, sizeof(mask));
     dm1_modern_scene_init(&scene);
     for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
@@ -1371,19 +1453,44 @@ int main(void)
     for (unsigned model = 0; model < sizeof(surfaces)/sizeof(*surfaces); ++model)
     for (int strike = 0; strike < 2; strike++) {
         int type = surfaces[model];
-        unsigned relief = 0;
+        unsigned relief = 0, hem = 0, strong = 0, lighter = 0, darker = 0;
         scene.creatureMeshDetailStrength = 0.0f;
         if (!render(type, 3, strike)) return 1;
         memcpy(scaleNormals, normal, sizeof(normal));
         memcpy(referenceSamples, depth, sizeof(depth));
+        if (type==14) for (int i=0; i<N; i++) {
+            referenceSamples[N+i] = hdr[3*i];
+#ifdef DM1_CREATURE_RENDER_GL
+            referenceSamples[2*N+i] = gpuHdr[3*i];
+#endif
+        }
         scene.creatureMeshDetailStrength = 0.8f;
         if (!render(type, 3, strike) || memcmp(referenceSamples, depth, sizeof(depth))) return 1;
         for (int i = 0; i < N; i++) {
             if (material[i] != 6) continue;
+            /* The forehead and cheeks straddle the blue or white eyes.
+             * Require matching light and dark skin variation in both paths.
+             * Pore slopes alone affect only about ten pixels per sign. */
+            int dy = i/W - (strike ? 105 : 92);
+            if (type==14 && abs(i%W-W/2)<12 && dy>=-9 && dy<=11 && abs(dy)>=2) {
+                float before = referenceSamples[N+i];
+                int light = hdr[3*i] > 1.09f*before;
+                int dark = hdr[3*i] < 0.91f*before;
+#ifdef DM1_CREATURE_RENDER_GL
+                float gpuBefore = referenceSamples[2*N+i];
+                light &= gpuMaterial[i]==6 && gpuHdr[3*i] > 1.09f*gpuBefore;
+                dark &= gpuMaterial[i]==6 && gpuHdr[3*i] < 0.91f*gpuBefore;
+#endif
+                lighter += light;
+                darker += dark;
+            }
             float change = 0;
             for (int j = 0; j < 3; j++)
                 change += fabsf(normal[3*i+j] - scaleNormals[3*i+j]);
-            if (change < 0.07f) continue;
+            /* Irregular Vexirk wool has a shallower slope than the old
+             * repeating weave. Check both weak and strong relief, including
+             * the lower robe where facial pores cannot satisfy the test. */
+            if (change < (type==14 ? 0.04f : 0.07f)) continue;
 #ifdef DM1_CREATURE_RENDER_GL
             if (gpuMaterial[i] != 6) continue;
             float error = 0;
@@ -1397,14 +1504,23 @@ int main(void)
                 type == 17 ? (c[0] < 0.08f && c[1] < 0.08f && c[2] < 0.08f) :
                 type == 15 ? (c[0] > 2*c[1] && c[2] > 2*c[1]) :
                 type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
-                             (c[0] > c[1] && c[1] >= c[2])) relief++;
+                             (c[0] > c[1] && c[1] >= c[2])) {
+                relief++;
+                if (i/W>170) hem++;
+                if (i/W>170 && change>=0.07f) strong++;
+            }
+        }
+        if (type==14 && (lighter<70 || darker<50)) {
+            fprintf(stderr, "Vexirk skin strike=%d light=%u dark=%u\n",strike,lighter,darker);
+            return 1;
         }
         /* G646 narrows the torso behind the forward sword. Only the
          * upper plates carry flutes, and only the Wasp eyes have lenses. */
         unsigned minimum = type == 17 ? 250u : 1000u;
         if (type == 18) minimum = strike ? 250u : 500u;
-        if (relief < minimum) {
-            fprintf(stderr, "Creature %d strike=%d relief=%u\n", type, strike, relief);
+        if (relief < minimum || (type==14 && (hem<400 || strong<80))) {
+            fprintf(stderr, "Creature %d strike=%d relief=%u hem=%u strong=%u\n",
+                    type, strike, relief, hem, strong);
             return 1;
         }
     }

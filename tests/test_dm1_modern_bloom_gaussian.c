@@ -1,5 +1,7 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_dof.h"
+#include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -48,8 +50,46 @@ int main(void){
  depth[3*W+3]=4.0f;
  CHECK(dm1_modern_postprocess(&frame,scratch,&post));
  CHECK(hdr[(3*W+3)*3]<4.0f&&hdr[(2*W+2)*3]>0.0f);
+ /* Defocus cannot mix separately composed material owners at equal depth. */
+ memset(hdr,0,sizeof(hdr));
+ for(x=0;x<3;x++)hdr[(3*W+3)*3+x]=4.0f;
+ ids[3*W+3]=1;
+ CHECK(dm1_modern_postprocess(&frame,scratch,&post));
+ CHECK(hdr[(3*W+3)*3]==4.0f&&hdr[(2*W+2)*3]==0.0f);
+ ids[3*W+3]=0;
  CHECK(dm1_modern_dof_radius(0.5f,1.0f,3.0f,448)==0.0f);
  CHECK(dm1_modern_dof_radius(100.0f,1.0f,100.0f,448)==12.0f);
+ {
+  float pigment,rough,dx,dy,p2,r2,x2,y2;
+  dm1_caban_sample(0.137f,0.293f,&pigment,&rough,&dx,&dy);
+  dm1_caban_sample(0.262f,0.543f,&p2,&r2,&x2,&y2);
+  CHECK(pigment>0.0f&&pigment<1.0f&&rough>0.60f&&rough<1.0f);
+  CHECK(fabsf(pigment-p2)<0.0001f&&fabsf(rough-r2)<0.0001f);
+  CHECK(fabsf(dx-x2)<0.0001f&&fabsf(dy-y2)<0.0001f);
+  for(unsigned i=0;i<DM1_CABAN_SIDE*DM1_CABAN_SIDE;i++){
+   uint32_t sample=dm1_caban_tile[i];
+   CHECK((sample>>24)>150u && (sample&255u)>80u && (sample&255u)<175u);
+   CHECK(((sample>>8)&255u)>80u && ((sample>>8)&255u)<175u);
+  }
+  CHECK(dm1_wool_elbow_folds(0.0f,1.38f,&dx,&dy)<0.0001f);
+  float center=1.38f+0.07f*cosf(4.71238898f+0.6f)+0.05f;
+  float fold=dm1_wool_elbow_folds(0.25f,center,&dx,&dy);
+  CHECK(fold>0.1f&&isfinite(dx)&&isfinite(dy));
+  CHECK(fabsf(fold-dm1_wool_elbow_folds(1.25f,center,&x2,&y2))<0.0001f);
+ }
+ {
+  float dx,dy,variation=dm1_modern_skin_detail(0.35f,0.61f,&dx,&dy);
+  CHECK(isfinite(variation)&&fabsf(variation)<=0.81f&&fabsf(dx)<=0.101f&&fabsf(dy)<=0.101f);
+  CHECK(dm1_modern_vexirk_skin(14,4055,84,2));
+  CHECK(dm1_modern_vexirk_skin(14,4055,1175,2));
+  CHECK(dm1_modern_vexirk_skin(14,4055,2779,1));
+  CHECK(dm1_modern_vexirk_skin(14,4055,3464,1));
+  CHECK(!dm1_modern_vexirk_skin(14,4055,3465,0));
+  CHECK(!dm1_modern_vexirk_skin(14,4055,83,3));
+  CHECK(!dm1_modern_vexirk_skin(14,4055,3545,2));
+  CHECK(!dm1_modern_vexirk_skin(14,3143,84,2));
+  CHECK(!dm1_modern_vexirk_skin(16,4055,84,2));
+ }
  {
   static Dm1ModernScene scene;
   Dm1ModernCamera camera={0};Dm1ModernPostFx fx={0};

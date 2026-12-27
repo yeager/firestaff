@@ -1,3 +1,61 @@
+## PC34 map 8 Vexirk pair
+
+[Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)
+verified independent turns, reflected casts and rear-to-front overlap
+for 0x1049 in fifteen centred CPU and GL views through D3. Six
+[backstep views](docs/dm1/modern_progressive_creature_ownership.md#centred-casts-while-backing-away)
+verified G852 and G853 casts including both cases where a remote
+button on door 132 used to block the 3D pair. The east-facing
+caster covered 728 pixels of the other member. Nine lateral views
+verified foreground walls, two right-edge strafes, the clipped D2L
+profile and D3L after a strafe and backstep. The D3L wall hides 35
+rear sprite samples. Opening door 132 let the pair walk into D3R.
+Each robe retained all 203 indexed samples in darkness and after Tiggy
+cast Um Ful. Six views of two single Vexirks also passed.
+
+## Modern 32:9 side Vexirk pair
+
+The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)
+verified seven CPU and OpenGL views of 0x1049 across both bands. Independent
+renders confirmed that a wall hid all of one member and part of the other
+on updates 11 and 20, then both on update 66. A central draw suppressed
+the right band on the second route.
+
+## Modern 32:9 side Vexirk
+
+The [map 8 edge test](docs/dm1/DM1_MODERN_ULTRAWIDE.md#a-lone-vexirk-at-the-western-map-edge)
+verified six CPU and OpenGL poses of 0x104a across both bands. The
+mesh followed the active turn on update 61 and remained visible after
+Tiggy cast Um Ful. The opposite band and central canvas stayed unchanged.
+
+## Modern 32:9 side Mummy
+
+The [map 1 right-side route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#original-media-regression)
+verified one live walking Mummy with CPU and OpenGL. The wall hid every
+sample on updates 2 and 20. The mesh returned on update 52, and the
+central canvas and HUD stayed byte-identical. Cache reuse, changing walk
+phase, stale records and forced CPU fallback passed.
+
+## Modern GL temporal resolve
+
+[Fixed-scale PC34 checks](docs/dm1/modern_display_scaling.md#fixed-scale-temporal-resolve-on-radeonsi)
+measured faster temporal resolve at 4K and both pillarboxed 32:9 sizes.
+All 18 matched canvas hashes and four focused temporal and GL tests passed.
+
+## Authored sky apertures
+
+[CPU and GL tests](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
+verified an open shaft, partial and opaque canopy, wall occlusion and
+reopening. Clear-air checks also verified direct sunlight on walls and
+floors, including a single open canopy texel and a translucent canopy.
+Two native torch views remained byte-identical.
+
+## PC34 wood-mounted wall ring
+
+[Native movement and CPU and GL host captures](docs/dm1/modern_wall_ornaments.md#modeled-g272-fitting)
+verified the Bob G272 model, exact source coverage and fallback on a
+stale asset.
+
 ## Atmospheric perspective in PC34 rooms
 
 [CPU and OpenGL checks](docs/dm1/modern_scene_foundation.md#atmospheric-perspective-and-local-light)
@@ -13,7 +71,18 @@ with original media on CPU and OpenGL.
 ## The Vexirk’s robe and casting hands
 
 The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
-has a continuous folded robe, a shaped face and articulated fingers.
+uses a fitted CC0 MakeHuman head and two hand poses. All three
+derived OBJ files reproduced byte for byte from the pinned inputs.
+The 23,994-index mesh passed the shared CSB packet test. CPU and GL
+checks covered smoother nail beds, knuckle highlights and darker finger
+creases in both poses. The hand shading preserved the indexed screen
+and palette in five controlled map 8 views on both renderers.
+The [skin maps](assets-v2/creatures/modern3d/bob/README.md#vexirk-face-and-palm-detail)
+use the matching CC0 diffuse texture. Both renderers showed the brow
+and cheek variation on map 8. The open-hand UVs remain fixed as
+the fingers curl. The Vexirk render test checks the upper and lower
+iris, the white flash and its shaded edges, and the grey smile.
+It requires shallow and pronounced wool relief on the lower robe.
 The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
 G630 under torchlight. The projected casts kept their ochre robes
 and blue arcs. In the G629 pair view both renderers preserved source
@@ -44,7 +113,9 @@ behind each flask neck.
 verified the rear G823 pose, both sole contacts, the G613 turn and
 the first hit. Four overlapping floor items and the visible parts of
 G358 kept their original indexed colours. The Mummy covers the wall
-decoration wherever the mesh wins the depth test.
+decoration wherever the mesh wins the depth test. The OpenGL regression
+requests the 44×48 material region again after the forced fallback case.
+At ticks 417, 427 and 447 it counted 165, 12 and 25 covered samples.
 
 ## Closing the first grate
 
@@ -363,8 +434,11 @@ source masks. The central fold changes from dark brown to ochre.
 
 ## Modern Vexirk smile and spell arcs
 
-The smile stays grey as the Vexirk casts. Red streaks appear inside
-the two blue arcs. CPU and OpenGL retained the original ownership masks
+The smile stays grey as the Vexirk casts. G630 uses curved blue arcs
+with bright centres and red inner streaks in the raw palette. Two
+torchlit map 8 casts retained the projected blue trails on CPU and
+OpenGL. The Bob model kept its cast bounds and triangle count.
+CPU and OpenGL retained the original ownership masks
 in two map 8 profile and rear views and a controlled front and cast
 comparison at (23,26) facing north.
 

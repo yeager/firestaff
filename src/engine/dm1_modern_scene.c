@@ -9,6 +9,8 @@
 #include "dm1_modern_cloth_detail.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_atmosphere.h"
+#include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -669,27 +671,26 @@ typedef struct StoneMaps {
  uint8_t roughness[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
 } StoneMaps;
 
-/* One periodic mineral field for close stone. Its slopes and pigment
- * occupy the unused GBA channels of the built-in roughness texture.
- * The low-frequency warp bends the layers without breaking the wrap. */
-static void stone_grain(uint8_t *map,float *field){
+/* Scan slopes and pigment occupy the GBA channels of the built-in
+ * roughness texture. The normal map alpha stores the scan roughness.
+ * Source-owned joints and larger procedural relief remain separate. */
+static const uint32_t rockGrain[128*128]={
+#include "dm1_modern_rock_grain.inc"
+};
+static void stone_grain(uint8_t *map,uint8_t *normal){
  const int size=DM1_MODERN_SURFACE_TILE_SIZE;
  for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-  float u=(x+0.5f)/size,v=(y+0.5f)/size;
-  float warp=stone_noise(u,v,8,1399u)-0.5f;
-  float vein=stone_noise(u,v*4.0f+u+warp*0.25f,8,1447u)-0.5f;
-  float grit=stone_noise(u,v,64,1511u)-0.5f;
-  float pores=stone_noise(u,v,128,1523u)-0.5f;
-  field[y*size+x]=limit(0.5f+vein*0.42f+grit*0.45f+pores*0.35f-
-                        0.25f*stone_smooth(limit((grit+pores-0.42f)*3.0f,0.0f,1.0f)),0,1);
- }
- for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-  int i=y*size+x;
-  float dx=field[y*size+((x+1)&(size-1))]-field[y*size+((x-1)&(size-1))];
-  float dy=field[((y+1)&(size-1))*size+x]-field[((y-1)&(size-1))*size+x];
-  map[i*4+1]=(uint8_t)(limit(0.5f-dx,0.0f,1.0f)*255.0f+0.5f);
-  map[i*4+2]=(uint8_t)(limit(0.5f-dy,0.0f,1.0f)*255.0f+0.5f);
-  map[i*4+3]=(uint8_t)(field[i]*255.0f+0.5f);
+  int sx=(x>>1)-((x&1)?0:1),sy=(y>>1)-((y&1)?0:1);
+  float fx=(x&1)?0.25f:0.75f,fy=(y&1)?0.25f:0.75f;
+  float channel[4]={0};
+  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+   uint32_t value=rockGrain[((sy+j)&127)*128+((sx+i)&127)];
+   float weight=(i?fx:1-fx)*(j?fy:1-fy);
+   for(int c=0;c<4;c++)channel[c]+=weight*((value>>(8*c))&255u);
+  }
+  size_t at=((size_t)y*size+x)*4;
+  for(int c=0;c<3;c++)map[at+1+c]=(uint8_t)(channel[c]+0.5f);
+  normal[at+3]=(uint8_t)(channel[3]+0.5f);
  }
 }
 
@@ -741,7 +742,7 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
      maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
     maps.normal[material][i+3]=255;
    }
-   if(material<2)stone_grain(maps.roughness[material],heights);
+   if(material<2)stone_grain(maps.roughness[material],maps.normal[material]);
   }
   atomic_store_explicit(&state,2,memory_order_release);
  }else{
@@ -1076,13 +1077,19 @@ static void modern_scene_air_shade(const Dm1ModernScene *s,const Dm1ModernCamera
  }
 }
 
+/* Charlie sheen with a bounded Neubelt visibility term for rough wool. */
+static float wool_sheen(float nl,float nv,float nh){
+ float d=(2.0f+1.0f/0.75f)*powf(fmaxf(0.0001f,1.0f-nh*nh),0.5f/0.75f)/
+         (2.0f*3.14159265f);
+ return 0.12f*d/(4.0f*fmaxf(nl+nv-nl*nv,0.05f));
+}
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
-                  const float view[3],const float position[3],float u,float v,
+                  const float view[3],const float position[3],const float receiver[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive,
-                  const uint8_t *floorSlope){
+                  const uint8_t *floorSlope,int wool,int skin){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  int stone=!override&&m->albedo.rgba8&&
     ((id==0u&&m->albedo.rgba8==s->proceduralAlbedo[0])||
@@ -1103,7 +1110,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
  float metal=limit(metalMap?metalMap[0]/255.0f:m->metallic,0.0f,1.0f);
  float ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
- float point[3],pointDistance,pointFactor=0.0f;
+ float point[3],pointDistance,pointFactor=0.0f,pointScatter=0.0f;
  float pointHalf[3]={0.0f,0.0f,0.0f};
  int c,filteredSpecular;
  for(c=0;c<3;c++){
@@ -1125,26 +1132,29 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   if(floorSlope){
    /* Keep the mineral field, but do not cross G78's joints with a
     * second layout from the generated albedo/normal/roughness maps. */
-   float pigment=0.76f+(r[3]/255.0f-0.5f)*0.36f-0.020f*floorSlope[2];
+   float pigment=0.76f+(r[3]/255.0f-0.5f)*0.90f-0.020f*floorSlope[2];
    for(c=0;c<3;c++)base[c]=m->baseColor[c]*fmaxf(0.2f,pigment);
    rough=limit(m->roughness,0.04f,1.0f);
-   for(c=0;c<2;c++)mapped[c]=(floorSlope[c]-128)/127.0f+(r[c+1]/255.0f-0.5f)*0.30f;
+   for(c=0;c<2;c++)mapped[c]=(floorSlope[c]-128)/127.0f+(r[c+1]/255.0f-0.5f)*0.80f;
    mapped[2]=1.0f;
   }
   if(override&&id!=12u){
    mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
    mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
   }
-  if(stone&&s->sourceSmoothSurfaces&&depth<3.0f&&
+  if(stone&&s->sourceSmoothSurfaces&&depth<6.0f&&
      m->roughnessMap.rgba8==s->proceduralSurfaceRoughness[id==1u]){
-   uint8_t sample[4];
-   const uint8_t *grain=texel_linear(&m->roughnessMap,u*6.0f,v*6.0f,sample);
+   uint8_t sample[4],finish[4];
+   const uint8_t *grain=texel_linear(&m->roughnessMap,u*2.0f,v*2.0f,sample);
    if(grain){
-    float fade=stone_smooth(limit((3.0f-depth)*0.5f,0.0f,1.0f));
-    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.38f*fade;
+    float fade=stone_smooth(limit((6.0f-depth)*0.25f,0.0f,1.0f));
+    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.65f*fade;
     for(c=0;c<3;c++)base[c]*=brightness;
-    mapped[0]+=(grain[1]/255.0f-0.5f)*0.4f*fade;
-    mapped[1]+=(grain[2]/255.0f-0.5f)*0.4f*fade;
+    mapped[0]+=(grain[1]/255.0f-0.5f)*0.9f*fade;
+    mapped[1]+=(grain[2]/255.0f-0.5f)*0.9f*fade;
+    const uint8_t *nfinish=m->normal.rgba8==s->proceduralNormal[id==1u]?
+       texel_linear(&m->normal,u*2.0f,v*2.0f,finish):NULL;
+    if(nfinish)rough=limit(rough+(nfinish[3]/255.0f-131.0f/255.0f)*0.45f*fade,0.04f,1.0f);
    }
   }
   /* A filtered normal shorter than unit length represents unresolved
@@ -1172,9 +1182,13 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    attenuation=window*window/fmaxf(pointDistance*pointDistance,0.0625f);
   }
   unit(point);
-  pointFactor=attenuation*limit(dot(normal,point),0.0f,1.0f)*
-      fmaxf(0.0f,s->pointLightIntensity)*
+  float power=attenuation*fmaxf(0.0f,s->pointLightIntensity)*
       (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
+  pointFactor=power*limit(dot(normal,point),0.0f,1.0f);
+  if(skin){
+   float nl=dot(normal,point);
+   pointScatter=power*(fmaxf(0.0f,(nl+0.25f)/1.25f)-fmaxf(nl,0.0f));
+  }
   if(pointFactor>0.0f){
   for(c=0;c<3;c++)pointHalf[c]=view[c]+point[c];
   unit(pointHalf);
@@ -1197,17 +1211,30 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   * and emission have independent power, and G79 has its own response. */
  float room=(id==0u||id==1u||emissive||(id==12u&&s->sourceFramePaint)||
              (id==7u&&!s->sourceCeilingLight))?s->srgbToLinear[s->sourceRoomWhite]:1.0f;
+ float sunlight=(ndotl>0.0f||skin)?dm1_modern_sun_surface(s,receiver):1.0f;
  fog=1.0f-expf(-depth*0.025f);
  for(c=0;c<3;c++){
   float f0=0.04f*(1.0f-metal)+base[c]*metal;
   float fresnel=f0+(1.0f-f0)*powf(1.0f-vdoth,5.0f);
   float spec=d*g*fresnel/(4.0f*ndotv*ndotl+0.0001f);
-  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*canopy_visibility(s,position);
+  float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl*sunlight*canopy_visibility(s,position);
+  if(wool)direct+=base[c]*wool_sheen(ndotl,ndotv,ndoth)*s->lightColor[c]*
+                  s->lightIntensity*ndotl*sunlight*canopy_visibility(s,position);
+  if(skin){
+   static const float scatter[3]={0.35f,0.12f,0.06f};
+   float wrap=fmaxf(0.0f,(dot(normal,light)+0.25f)/1.25f)-ndotl;
+   direct+=base[c]*scatter[c]*wrap*s->lightColor[c]*s->lightIntensity*sunlight*canopy_visibility(s,position)/3.14159265f;
+  }
   float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
       envSpecular[c]*(filteredSpecular?
           f0*environmentBrdf[0]+environmentBrdf[1]:
           fresnel*(1.0f-rough));
+  if(wool)ambient+=envDiffuse[c]*base[c]*0.035f*powf(1.0f-ndotv,3.0f);
   float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
+  if(skin){
+   static const float scatter[3]={0.35f,0.12f,0.06f};
+   pointDirect+=base[c]*scatter[c]*pointScatter*s->pointLightColor[c]/3.14159265f;
+  }
   float pointSpecular=0.0f;
   if(pointFactor>0.0f){
   float pointNl=limit(dot(normal,point),0.0f,1.0f);
@@ -1220,6 +1247,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float pointSpecularFactor=pointD*pointG*pointF/
       (4.0f*ndotv*pointNl+0.0001f);
   pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
+  if(wool)pointSpecular+=base[c]*wool_sheen(pointNl,ndotv,pointNh)*
+                            s->pointLightColor[c]*pointFactor;
   }
   float ceilingBounce=id==7u?
       base[c]*(s->sourceCeilingLight?1.0f:fmaxf(0.0f,s->sourceCeilingBounce)):0.0f;
@@ -1559,7 +1588,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  CreatureCpuVertex *vertices=NULL;
  float scale;
  int result=0,sourceScale=source_pixel_scale(frame);
- if(!dm1_modern_lateral_item(scene,p,frame->width,frame->height) &&
+ if(!dm1_modern_lateral_mesh(scene,p,frame->width,frame->height) &&
     (!sourceScale||!p->sprite.rgba8||
     (p->sourceVisibility.rgba8&&
      (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
@@ -1719,6 +1748,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
            dm1_modern_mail_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material);
   int robe=!p->sourceItemMesh&&p->sourceCreatureType==14&&
            mesh->vertices[mesh->indices[i]].material==0;
+  int skin=!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
+           mesh->vertexCount,mesh->indices[i],mesh->vertices[mesh->indices[i]].material);
   int cloth=p->sourceItemMesh?
             (p->sourceItemType==THING_TYPE_ARMOUR&&
              dm1_modern_woven_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material)):robe;
@@ -1730,7 +1761,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||plate||eye||worm||demon||streaks||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||plate||eye||worm||demon||streaks||mail||cloth||skin){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1829,18 +1860,37 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     if(cloth&&distance<3.8f){
-     float dx,dy,thread;
+     float dx,dy,thread,woolRough=0.81f;
      if(robe){
-      /* Match the fine irregular nap in the GL Vexirk shader. */
-      float a=68.32964f*u+1.6f*sinf(4.712389f*u+2.7f*v);
-      float b=21.5f*v+1.2f*cosf(5.497787f*u-1.6f*v);
-      thread=sinf(a)*sinf(b);
-      dx=0.089f*cosf(a)*sinf(b);dy=0.089f*sinf(a)*cosf(b);
+      float pigment,fx,fy,fold;
+      dm1_caban_sample(u*0.125f,v*0.125f,&pigment,&woolRough,&dx,&dy);
+      fold=dm1_wool_elbow_folds(u*0.125f,v*0.125f,&fx,&fy);
+      dx+=fx;dy+=fy;
+      thread=2.0f*pigment-1.0f-0.18f*fold;
      }else thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*(-0.046f+0.046f*thread);
-     mat.roughness=limit(mat.roughness+gain*0.045f*thread,0.04f,1.0f);
+     mat.roughness=limit(mat.roughness+gain*(robe?0.20f*(woolRough-0.81f):
+                                                0.045f*thread),0.04f,1.0f);
+     if(scaleFrame){
+      float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
+      for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
+      unit(t);unit(b);
+      for(int k=0;k<3;k++)normal[k]-=(t[k]*dx+b[k]*dy)*gain;
+      unit(normal);
+     }
+    }
+    if(skin&&distance<3.8f&&s->creatureMeshDetailStrength>0.0f){
+     float dx,dy,variation=dm1_modern_skin_detail(u*0.125f,v*0.125f,&dx,&dy);
+     float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
+     float gain=limit(s->creatureMeshDetailStrength,0.0f,1.0f)*
+                (1.0f-fade*fade*(3.0f-2.0f*fade));
+     const uint8_t *map=mesh->indices[i]>=2779?dm1_vexirk_palm:dm1_vexirk_face;
+     float skinTone=creature_contrast(map,128,limit(u*0.125f,0.004f,0.996f),
+                                              limit(v*0.125f,0.004f,0.996f));
+     for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*((skinTone-1.0f)+0.045f*variation);
+     mat.roughness=limit(mat.roughness+0.035f*gain*variation,0.04f,1.0f);
      if(scaleFrame){
       float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
       for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}
@@ -1934,8 +1984,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
    }
-   shade(s,p->materialId,normal,view,position,u,v,distance,
-         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL);
+   shade(s,p->materialId,normal,view,position,position,u,v,distance,
+         pointShadow,NULL,color,normal,cache,&mat,emissive,NULL,robe,skin);
    modern_scene_air_shade(s,camera,position,p->materialId,pointShadow,color);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
@@ -2016,14 +2066,12 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
    if(distance>=frame->depth[index]||u<0.0f||u>=1.0f||v<0.0f||v>=1.0f||
       (sprite&&sprite[3]<128))continue;
    {
-    float position[3]={p->x,p->y,p->z};
-    shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL);
-    /* Preserve centre lighting for source sprites. Their air path
-     * terminates at the actual billboard sample, as on the GPU. */
-    position[0]-=forwardZ*localX;
-    position[1]+=(0.5f-v)*p->height;
-    position[2]+=forwardX*localX;
+    /* Preserve centre point lighting for source sprites. Directional
+     * transmission and the air path use the actual billboard sample. */
+    float centre[3]={p->x,p->y,p->z};
+    float position[3]={p->x-forwardZ*localX,p->y+(0.5f-v)*p->height,p->z+forwardX*localX};
+    shade(scene,p->materialId,facing,view,centre,position,u,v,distance,
+          pointShadow,sprite,color,normal,environmentCache,NULL,NULL,NULL,0,0);
     modern_scene_air_shade(scene,camera,position,p->materialId,pointShadow,color);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
@@ -2264,8 +2312,8 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      }
      override=&wallMaterial;
     }
-    shade(s,material,wet?waterNormal:n,view,position,u,v,distance,pointShadowValues,
-          ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope);
+    shade(s,material,wet?waterNormal:n,view,position,position,u,v,distance,pointShadowValues,
+          ornament,color,n,&environmentCache,override,NULL,ornament?NULL:floorSlope,0,0);
     if(wet){
      /* Trace the reflected direction against the static dungeon. The GPU
       * mirror pass additionally includes posed geometry. */
@@ -2288,9 +2336,9 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
       if(hitMaterial>=DM1_MODERN_MATERIAL_CAPACITY)hitMaterial=0;
       float hit[3]={hitX,hitY,hitZ};
       for(int c=0;c<3;c++)refView[c]=-ray[c];
-      shade(s,hitMaterial,wallN,refView,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
+      shade(s,hitMaterial,wallN,refView,hit,hit,fabsf(wallN[0])>0.5f?hitZ:hitX,
             fabsf(wallN[1])>0.5f?hitZ:hitY+0.5f,distance+hitDistance,
-            pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL);
+            pointShadowValues,NULL,refColor,refNormal,&environmentCache,NULL,NULL,NULL,0,0);
       fresnel=0.02f+0.98f*powf(1.0f-limit(dot(view,waterNormal),0,1),5.0f);
       for(int c=0;c<3;c++)color[c]=color[c]*(1-fresnel)+refColor[c]*fresnel;
      }
@@ -2505,7 +2553,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  if(!isfinite(wide.fieldOfViewRadians)||wide.fieldOfViewRadians>=3.0f)return 0;
  /* The PC34 pages and primitive masks are screen-space data for the
   * central source view. They cannot establish visibility in lateral rays.
-  * A caller may bind an independently verified item after this reset. */
+  * A caller may bind one independently verified mesh after this reset. */
  *workspace=*scene;
  workspace->worldBoundaryWalls=1;
  workspace->sourceSurfaceOwner=NULL;
@@ -2619,9 +2667,9 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    position[2]=axis==1?plane:camera->z+fx*right;
    view[0]=camera->x-position[0];view[1]=-up;
    view[2]=camera->z-position[2];unit(view);
-   shade(s,15,normal,view,position,
+   shade(s,15,normal,view,position,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
-         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL);
+         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL,NULL,0,0);
    modern_scene_air_shade(s,camera,position,15,pointShadowValues,color);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
@@ -2960,6 +3008,8 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
     if(nx>=frame->width)nx=frame->width-1;
     if(ny>=frame->height)ny=frame->height-1;
     size_t ni=(size_t)ny*frame->width+nx;
+    /* Keep independently composed surfaces from bleeding across ownership edges. */
+    if(frame->materialId&&frame->materialId[ni]!=frame->materialId[i])continue;
     /* A nearer silhouette must not bleed into the defocused background. */
     if(frame->depth[ni]+0.1f+frame->depth[i]*0.05f<frame->depth[i])continue;
     for(c=0;c<3;c++)dof[c]+=frame->hdrRgb[ni*3+c];

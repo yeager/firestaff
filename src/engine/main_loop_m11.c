@@ -2340,6 +2340,64 @@ void M11_Dm1ModernInvalidateFullTemporal(void) {
     s_dm1_previous_gpu_temporal = 0;
 }
 
+/* ReDMCSB DUNVIEW.C F0107:3922-3924 retains the clickable D1C zone.
+ * Only fit the complete, final G272 raster. Keep that raster underneath
+ * for its painted shadow, and use its alpha as a hard mesh stencil. */
+static void m11_dm1_modern_wall_ring(const M11_GameViewState *view,
+    const uint8_t *indexed, Dm1ModernScene *scene, const Dm1ModernCamera *camera,
+    int direction, unsigned opaque)
+{
+    M11_Dm1WallOrnamentHostPresentationReceipt r = {0};
+    static const int dx[4] = {0, 1, 0, -1}, dz[4] = {-1, 0, 1, 0};
+    int stepX = dx[direction], stepZ = dz[direction];
+    const M11_AssetSlot *slot = NULL;
+    const uint8_t *wall = scene->sourceWallOrnamentsRgba;
+    int x = view->world.party.mapX + stepX, z = view->world.party.mapY + stepZ;
+    if (!wall || !scene->sourceWallBevel || scene->primitiveCount || opaque != 522u ||
+        x < 0 || z < 0 || x >= DM1_MODERN_GRID_SIZE || z >= DM1_MODERN_GRID_SIZE ||
+        !scene->solid[z][x] || scene->sourceClass[z][x] != 0) return;
+    M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&r);
+    if (!r.valid || r.globalOrnamentIndex != 6 || r.viewWallIndex != 12 ||
+        r.graphicIndex != 272 || r.destinationX != 98 || r.destinationY != 70 ||
+        r.width != 28 || r.height != 26 || r.transparentColor != 10 ||
+        r.flipHorizontal || r.paletteMapValid || r.sourceScaleX32 != 32 ||
+        r.sourceScaleY32 != 32 || r.sampledSourceX || r.sampledSourceY ||
+        view->assetLoader.cacheUsed > M11_ASSET_CACHE_SLOTS) return;
+    for (int i = 0; i < view->assetLoader.cacheUsed; ++i) {
+        const M11_AssetSlot *s = &view->assetLoader.cache[i];
+        if (s->loaded && s->graphicIndex == 272) { slot = s; break; }
+    }
+    if (!slot || !slot->pixels || slot->width != r.width || slot->height != r.height) return;
+    size_t first = (size_t)(r.destinationY - 33) * 224u + r.destinationX;
+    for (int row = 0; row < r.height; ++row)
+        for (int col = 0; col < r.width; ++col) {
+            uint8_t c = slot->pixels[row*r.width + col];
+            size_t at = first + row*224u + col;
+            if (c >= 16 || (c != 10) != (wall[at*4u + 3u] != 0) ||
+                (c != 10 && indexed[(row+r.destinationY)*M11_FB_WIDTH+r.destinationX+col]
+                            != (0x10u | c))) return;
+        }
+
+    /* Bob Z=0..26 spans the source rectangle. Match the plate face
+     * at depth 0.495. XZ width uses the mesh's enclosing diameter. */
+    float unit = 0.495f * tanf(0.5f * camera->fieldOfViewRadians) / 112.0f;
+    Dm1ModernPrimitive p = {0};
+    p.kind = DM1_MODERN_ITEM;
+    p.materialId = 12;
+    p.sourceItemMesh = p.sourceWallRing = 1;
+    p.sourceItemFacing = (uint8_t)((direction + 2) & 3);
+    p.x = p.previousX = camera->x + 0.499f*stepX;
+    p.z = p.previousZ = camera->z + 0.499f*stepZ;
+    p.y = p.previousY = 18.0f*unit;
+    p.width = 28.083191f*unit;
+    p.height = 26.0f*unit;
+    p.sourceMaskX = r.destinationX;
+    p.sourceMaskY = r.destinationY;
+    p.sprite = (Dm1ModernTexture){wall + first*4u,r.width,r.height,224*4};
+    p.sourceVisibility = (Dm1ModernTexture){wall,224,136,224*4};
+    (void)dm1_modern_scene_add_primitive(scene, &p);
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed, int allowNativeCursor) {
     /* The progressive presenter owns the supported 3D leader-hand cursor. */
@@ -2475,12 +2533,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     uint64_t sourceFloorBound = 0;
     int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
     int sourceWallBound = 0;
+    unsigned sourceWallOpaque = 0;
     M11_Dm1WallSensorDrawFrameReceipt sourceWallSensors = {0};
     M11_Dm1ViewportInscriptionDrawFrameReceipt sourceWallInscriptions = {0};
     unsigned sourceCreatureCount = 0;
     uint64_t sourceCreatureBound = 0;
     int sourceCreatureReceipts = 0;
-    int singleVexirk = 0;
+    unsigned verifiedVexirks = 0;
     unsigned sourceProjectileCount = 0;
     int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
@@ -2818,6 +2877,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                   sourceWallInscriptions.direction != view->world.party.direction)))
                 return 0;
             sourceWallBound = 1;
+            sourceWallOpaque = opaque;
         }
     }
     if (sourceCreatureEnabled && strcmp(sourceCreatureEnabled, "1") == 0 &&
@@ -3048,6 +3108,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     M11_Dm1FloorItemHostPresentationReceipt sourceAlcove = {0};
     if (sourceWallReceiptReady)
         M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&sourceAlcove);
+    /* Share the frame-bound F0128 evidence with the D4/D5 door
+     * material pass below. A missing receipt keeps both guards closed. */
+    int farDoorPlan = 0, noButtonDraw = 0;
+    if (sourceStaticPageReady && sourceWallReceiptReady &&
+        sourceFloorReceipts && sourceCreatureReceipts && sourceProjectileReceipts) {
+        M11_Dm1F0128PerSquareSchedulerReceipt schedule = {0};
+        M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+        farDoorPlan = schedule.valid && schedule.planReady &&
+            schedule.sourcePlanDispatched && schedule.planDrivenContentLoop;
+        noButtonDraw = farDoorPlan && !schedule.doorButtonCallbackStepCount;
+    }
     /* Keep source presentation for nearby visual states without a supported
      * geometric representation or validated source ownership. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
@@ -3230,11 +3301,23 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       wallSensorOwned || wallSensorAbsent || floorSensorNoOrnament ||
                       offViewportFloorSensor ||
                       t448AbsentSensor || d1AbsentSensor)) return 0;
+                /* DUNVIEW.C:8466-8475 visits D4L/R/C only, with F0115
+                 * and no F0110. The outermost diagonal is also wholly
+                 * outside the scene camera. Match the closed, solitary
+                 * door required by the material pass. */
+                int offViewportButton = noButtonDraw && !link &&
+                    type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
+                    forward == 4 && abs(side) == 5 && (square & 7u) == 4u &&
+                    M11_GameView_GetF0115ViewSquareIndex(forward, side) < 0 &&
+                    view->world.things->doors &&
+                    (int)THING_GET_INDEX(thing) < view->world.things->doorCount &&
+                    view->world.things->doors[THING_GET_INDEX(thing)].next == THING_ENDOFLIST;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      (view->world.things->doors[THING_GET_INDEX(thing)].button &&
-                      !(d1AbsentDoorButton || liveT447Trial || liveArrowProjectileTrial ||
+                      !(offViewportButton || d1AbsentDoorButton ||
+                        liveT447Trial || liveArrowProjectileTrial ||
                         liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
                         (liveT448SideWallTrial && x == 6 && z == 1 &&
                          thing == 0x0014u) ||
@@ -3771,6 +3854,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         (float)((x - view->world.party.mapX) * stepX[facing] +
                                 (z - view->world.party.mapY) * stepZ[facing]);
                     if (trio.floorMarks) sourceDepth += slot < 2 ? 0.25f : -0.25f;
+                    M11_Dm1VexirkMember member;
+                    int vexirkPair = draw->creatureType == 14 ?
+                        m11_dm1_pc34_vexirk_draw(view, draw, match, &member) : 0;
+                    if (vexirkPair < 0) return 0;
+                    if (vexirkPair) {
+                        if (sourceCreatureCount != (unsigned)member.visible) return 0;
+                        if (member.side) {
+                            static uint8_t writers[224 * 136];
+                            if (!M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
+                                    view, writers, sizeof(writers)) ||
+                                !m11_dm1_pc34_vexirk_visible(draw, sourceCreatureArena +
+                                    sourceCreatureOffsets[match], writers, match, sourceCreatureCount)) return 0;
+                        }
+                        sourceDepth += member.cell < 2 ? 0.25f : -0.25f;
+                    }
                     Dm1ModernCamera sourceCamera = {0};
                     Dm1ModernTexture sourceTexture = {
                         sourceCreatureArena + sourceCreatureOffsets[match],
@@ -3823,9 +3921,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         const struct CreatureAIState_Compat *single =
                             (draw->creatureType == 21 || draw->creatureType == 14) ?
                             m11_dm1_pc34_single_active(view, thing, mapIndex, x, z) : NULL;
-                        if (single && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
+                        if ((single || vexirkPair) && (draw->creatureType == 21 || m11_dm1_pc34_vexirk_cast(draw->graphicsId)))
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
-                        int meshFacing = single ? m11_dm1_pc34_single_facing(single, draw, facing) :
+                        int meshFacing = vexirkPair ? member.facing : single ? m11_dm1_pc34_single_facing(single, draw, facing) :
                             dm1_modern_creature_draw_facing(draw->creatureType, trio.floorMarks ? trio.facing :
                                 (int)((directions >> (slot * 2)) & 3u), facing,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
@@ -3851,8 +3949,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 break;
                             }
                         }
-                        if (single && draw->creatureType == 14) {
-                            singleVexirk = sourceCreatureCount == 1;
+                        if (vexirkPair) m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
+                        if ((single || vexirkPair) && draw->creatureType == 14) {
+                            if (vexirkPair || sourceCreatureCount == 1) ++verifiedVexirks;
                             primitive.creatureAttack = (float)m11_dm1_pc34_vexirk_cast(draw->graphicsId);
                         }
                         primitive.creatureDrawSequence = draw->drawSequence;
@@ -3990,7 +4089,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         uint64_t expected = sourceCreatureCount == 64u ? UINT64_MAX :
             sourceCreatureCount == 0u ? 0u :
             (UINT64_C(1) << sourceCreatureCount) - UINT64_C(1);
-        if (sourceCreatureBound != expected) return 0;
+        if (sourceCreatureBound != expected ||
+            (verifiedVexirks && verifiedVexirks != sourceCreatureCount)) return 0;
     }
     if (sourceFloorReceipts) {
         uint64_t expected = sourceFloorCount == 0u ? 0u :
@@ -4262,32 +4362,27 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * source door at D4/D5 therefore cannot draw a panel or frame. Keep
      * only the source floor/wall geometry there when the verified source
      * schedule and static page are current. Never discard co-located Things. */
-    if (sourceStaticPageReady && sourceWallReceiptReady &&
-        sourceFloorReceipts && sourceCreatureReceipts && sourceProjectileReceipts) {
-        M11_Dm1F0128PerSquareSchedulerReceipt schedule = {0};
-        M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
-        if (schedule.valid && schedule.planReady && schedule.sourcePlanDispatched &&
-            schedule.planDrivenContentLoop)
-            for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
-                static const int stepX[4] = {0, 1, 0, -1};
-                static const int stepZ[4] = {-1, 0, 1, 0};
-                int dx = x - view->world.party.mapX, dz = z - view->world.party.mapY;
-                int forward = dx * stepX[direction] + dz * stepZ[direction];
-                int side = dx * -stepZ[direction] + dz * stepX[direction];
-                if (forward < 4 || forward > 5 || abs(side) > forward + 1 ||
-                    scene.sourceClass[z][x] != 4 ||
-                    (scene.sourceDoor[z][x].rawSquare & 7u) != 4u ||
-                    !scene.sourceDoor[z][x].thingPresent || !view->world.things)
-                    continue;
-                unsigned short door = F0511_DUNGEON_GetSquareFirstThing_Compat(
-                    dungeon, view->world.things, mapIndex, x, z);
-                if (THING_GET_TYPE(door) != THING_TYPE_DOOR ||
-                    F0512_DUNGEON_GetThingNext_Compat(view->world.things, door) !=
-                        THING_ENDOFLIST) continue;
-                if (!dm1_modern_scene_set_cell(&scene, x, z, 0, 0)) return 0;
-                scene.sourceClass[z][x] = 1;
-                memset(&scene.sourceDoor[z][x], 0, sizeof(scene.sourceDoor[z][x]));
-            }
+    if (farDoorPlan) {
+        for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+            static const int stepX[4] = {0, 1, 0, -1};
+            static const int stepZ[4] = {-1, 0, 1, 0};
+            int dx = x - view->world.party.mapX, dz = z - view->world.party.mapY;
+            int forward = dx * stepX[direction] + dz * stepZ[direction];
+            int side = dx * -stepZ[direction] + dz * stepX[direction];
+            if (forward < 4 || forward > 5 || abs(side) > forward + 1 ||
+                scene.sourceClass[z][x] != 4 ||
+                (scene.sourceDoor[z][x].rawSquare & 7u) != 4u ||
+                !scene.sourceDoor[z][x].thingPresent || !view->world.things)
+                continue;
+            unsigned short door = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                dungeon, view->world.things, mapIndex, x, z);
+            if (THING_GET_TYPE(door) != THING_TYPE_DOOR ||
+                F0512_DUNGEON_GetThingNext_Compat(view->world.things, door) !=
+                    THING_ENDOFLIST) continue;
+            if (!dm1_modern_scene_set_cell(&scene, x, z, 0, 0)) return 0;
+            scene.sourceClass[z][x] = 1;
+            memset(&scene.sourceDoor[z][x], 0, sizeof(scene.sourceDoor[z][x]));
+        }
     }
     if (gpuEligible) for (z = 0; z < map->height; ++z)
         for (x = 0; x < map->width; ++x) {
@@ -4368,7 +4463,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
              * robe. Restore the verified actor's original surface, as
              * for the authenticated trio, before filtering wall light. */
             if (M11_GameView_CopyDm1ModernPlanes(view,indices,marks,sizeof(indices)) &&
-                (!(trio.floorMarks || singleVexirk) ||
+                (!(trio.floorMarks || verifiedVexirks) ||
                  M11_GameView_RestoreDm1ModernCreatureBackground(
                     view,sourceCreatureBound,0,sourceStaticOwnership,indices,sizeof(indices))) &&
                 dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment) &&
@@ -4483,6 +4578,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (!p->creatureDrawSequence) return 0;
         for (unsigned j = 0; j < sourceCreatureCount; ++j) {
             const M11_Dm1CreatureHostPresentationReceipt *d = &sourceCreatureDraws[j];
+            /* Both C14 members have an authenticated quarter-cell
+             * depth. Let the nearer mesh hide the far one, without
+             * carving its old indexed silhouette out of the robe. */
+            if (verifiedVexirks == 2 && p->sourceCreatureMesh)
+                continue;
             dm1_modern_source_occlude(mask, p->creatureDrawSequence,
                 d->drawSequence, d->destinationX, d->destinationY,
                 d->destinationW, d->destinationH,
@@ -4502,6 +4602,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         p->sourceVisibility = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
     }
+    if (sourceWallBound && dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_WALL_RING"), enabled))
+        m11_dm1_modern_wall_ring(view, indexed, &scene, &camera, direction,
+            sourceWallOpaque);
     /* Even a failed GPU render can replace the adapter's history or
      * material resources. Do not let the progressive presenter reuse it. */
     if (gpuEligible) M11_Dm1ModernProgressiveResetTemporal();

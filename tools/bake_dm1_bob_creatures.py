@@ -154,6 +154,10 @@ def study_lods(path, directory):
 def assemble(path, directory):
     if "#lod " in path.read_text():
         study_lods(path, directory)
+    if path.name == "14-vexirk.pipe":
+        for part in ("face", "hand", "curl"):
+            obj = path.with_name(f"{path.stem}-{part}.obj")
+            (directory / obj.name).write_bytes(obj.read_bytes())
     lines = [(SCENES / "common.pipe").read_text()]
     for line in path.read_text().splitlines():
         if line.startswith("#include "):
@@ -270,6 +274,49 @@ def dragon_scales():
     return np.rint(height - height.mean() + 128).astype(np.uint8).tolist()
 
 
+def vexirk_visibility(pose):
+    """Approximate short-range ambient visibility from oriented triangle patches."""
+    import numpy as np
+
+    points, faces = [], []
+    for name, (vertices, indices) in pose.items():
+        # Keep the two eyes in vertex order. The spell has no physical
+        # surface and cannot cast a shadow from inside the resting robe.
+        if name == "light_cast":
+            break
+        if not name.startswith("light_"):
+            faces.append(np.array(indices).reshape(-1, 3) + len(points))
+        points.extend(vertices)
+    xyz = np.asarray(points, dtype=np.float64) / SCALE
+    faces = np.vstack(faces)
+    if len(xyz) != 3863:
+        raise ValueError("Check Vexirk vertex ranges after changing the Bob scene")
+    a, b, c = xyz[faces].transpose(1, 0, 2)
+    cross = np.cross(b-a, c-a)
+    area = np.linalg.norm(cross, axis=1)*0.5
+    normal = np.zeros_like(xyz)
+    for corners in faces.T:
+        np.add.at(normal, corners, cross)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+
+    # Integrate the projected solid angle of nearby faces. Subdivide
+    # the work into small batches and cap each patch at a hemisphere.
+    centres = (a+b+c)/3
+    visibility = []
+    for start in range(0, len(xyz), 32):
+        delta = centres - xyz[start:start+32, None, :]
+        r2 = np.einsum("ijk,ijk->ij", delta, delta)
+        i, j = np.nonzero((r2 > 1e-8) & (r2 < 0.25**2))
+        d = delta[i, j]
+        receive = np.maximum(0, np.einsum("ij,ij->i", d, normal[start+i]))
+        emit = np.maximum(0, -0.5*np.einsum("ij,ij->i", d, cross[j]))
+        dist = r2[i, j]
+        weight = receive*emit / (dist*(np.pi*dist+area[j]))
+        shadow = np.bincount(i, weight*(1-dist/0.25**2)**2, minlength=len(delta))
+        visibility.extend(np.rint(255*np.exp(-1.6*shadow)).astype(int))
+    return visibility
+
+
 def bake(directory):
     sources = sorted(SCENES.glob("[0-9][0-9]-*.pipe"))
     if [int(p.name[:2]) for p in sources] != list(range(27)):
@@ -283,6 +330,8 @@ def bake(directory):
         low, high, rest = (evaluate(script, s) for s in (-1, 1, 0))
         if not rest or rest.keys() != low.keys() or rest.keys() != high.keys() or rest.keys() != strike.keys():
             raise ValueError(f"{path}: mismatched gait parts")
+        if path.name.startswith("14-"):
+            visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
         first, start = len(points), len(parts)
         count = 0
         for name, (vertices, indices) in rest.items():
@@ -306,7 +355,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > 16384:
+        if size > 4096 or count > (24000 if path.name.startswith("14-") else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -327,6 +376,13 @@ def bake(directory):
     for i in range(0, len(scales), 32):
         lines.append(" " + ",".join(map(str, scales[i:i + 32])) + ",")
     lines += ["};"]
+    lines += ["const uint8_t dm1_modern_vexirk_visibility[2][3863] = {"]
+    for pose in visibility:
+        lines.append(" {")
+        for i in range(0, len(pose), 32):
+            lines.append("  " + ",".join(map(str, pose[i:i + 32])) + ",")
+        lines.append(" },")
+    lines += ["};"]
     return "\n".join(lines) + "\n"
 
 
@@ -346,7 +402,7 @@ def color_scene(script, creature):
     if creature == 13:
         palette.update(dark="101609", light="ffdb24", red="fa1714", ivory="fff9ef", blue="1233ff")
     if creature == 14:
-        palette.update(dark="100a0d", light="193bff")
+        palette.update(dark="100a0d", light="193bff", face="714539", palm="895b3e", sclera="919abd")
     if creature == 15:
         palette["dark"] = "350713"
     if creature == 16:
@@ -360,7 +416,8 @@ def color_scene(script, creature):
     if creature == 22:
         palette.update(dark="262134", light="ffe630")
     lines = []
-    for line in script.read_text().splitlines():
+    source_lines = iter(script.read_text().splitlines())
+    for line in source_lines:
         instance = re.search(r'name="(body|accent|dark|light)_', line)
         part = instance or re.match(r"(body|accent|dark|light)_", line)
         if part:
@@ -378,6 +435,14 @@ def color_scene(script, creature):
                     slot = "blue"
             elif creature == 14:
                 rough = {"body": 0.89, "accent": 0.57, "dark": 0.96, "light": 0.21}[slot]
+                if line.startswith("dark_face "):
+                    slot, rough = "face", 0.52
+                elif line.startswith("accent_hand_"):
+                    slot, rough = "palm", 0.59
+                elif line.startswith("light_eyes "):
+                    slot = "sclera"
+                elif line.startswith("dark_iris "):
+                    slot, rough = "light", 0.16
             elif creature == 15:
                 rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
             elif creature == 16:
@@ -419,6 +484,10 @@ def color_scene(script, creature):
             if instance:
                 line = line.replace(",at=", mat + ",at=", 1)
             else:
+                # A loft or tube may span several lines. Append the finish
+                # only after the outer operation closes.
+                while line.count("(") > line.count(")"):
+                    line += "\n" + next(source_lines)
                 line += mat
         lines.append(line)
     script.write_text("\n".join(lines) + "\n")

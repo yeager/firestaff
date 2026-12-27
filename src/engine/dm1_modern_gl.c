@@ -5,8 +5,11 @@
 #include "dm1_modern_mummy_mesh.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_modern_longitude.h"
+#include "dm1_modern_sunlight.h"
 #include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
+#include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -332,7 +335,7 @@ static const char fragment_shader[]=
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
- "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask; uniform float sourceFloorRoughness;\n"
+ "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
@@ -344,6 +347,34 @@ static const char fragment_shader[]=
  "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
  "uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
  "uniform int metallicMapMask;\n"
+ "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
+ " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
+ " return float(h&0x00ffffffu)*(1.0/16777215.0);}\n"
+ "float skinNoise(vec2 p,out vec2 slope){ivec2 i=ivec2(floor(p));vec2 u=fract(p);\n"
+ " vec2 f=u*u*(3.0-2.0*u);float a=skinHash(i),b=skinHash(i+ivec2(1,0));\n"
+ " float c=skinHash(i+ivec2(0,1)),d=skinHash(i+ivec2(1,1));\n"
+ " float lo=mix(a,b,f.x),hi=mix(c,d,f.x);\n"
+ " slope=12.0*u*(1.0-u)*vec2(mix(b-a,d-c,f.y),hi-lo);\n"
+ " return 2.0*mix(lo,hi,f.y)-1.0;}\n"
+ " vec4 cabanPixel(ivec2 p){return texelFetch(albedoMaps,\n"
+ "  ivec3((p&ivec2(127))+ivec2(128,0),textureSize(albedoMaps,0).z-1),0);}\n"
+ " vec4 cabanSample(vec2 uv){vec2 at=uv*vec2(1024,512)-0.5,f=fract(at);\n"
+ "  ivec2 p=ivec2(floor(at));vec4 a=cabanPixel(p),b=cabanPixel(p+ivec2(1,0));\n"
+ "  vec4 c=cabanPixel(p+ivec2(0,1)),d=cabanPixel(p+ivec2(1,1));\n"
+ "  vec4 value=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);\n"
+ "  return vec4(value.ba,1.0-2.0*value.rg);}\n"
+ " float woolFolds(vec2 uv,out vec2 slope){float a=6.28318530718*uv.x;\n"
+ "  slope=vec2(0);if(uv.y<1.15||uv.y>1.80)return 0.0;\n"
+ "  float side=sin(a);side*=side;side*=side;side=side*side*side;\n"
+ "  if(side<0.001)return 0.0;\n"
+ "  float s=(uv.y-(1.38+0.07*cos(3.0*a+0.6)+0.05*sin(a)))/0.045;\n"
+ "  float t=(uv.y-(1.56+0.05*sin(2.0*a-0.8)))/0.032;\n"
+ "  float h=exp(-s*s),j=exp(-t*t);\n"
+ "  float dy=side*(-0.12*2.0*s*h-0.075*2.0*t*j);\n"
+ "  slope=vec2(0.25*dy*sin(3.0*a+0.6),dy);return side*(h+0.6*j);}\n"
+ " float woolSheen(float nl,float nv,float nh){\n"
+ "  float d=(2.0+1.0/0.75)*pow(max(0.0001,1.0-nh*nh),0.5/0.75)/(2.0*3.14159265);\n"
+ "  return 0.12*d/(4.0*max(nl+nv-nl*nv,0.05));}\n"
  /* Weighted comparison filtering around the light-to-receiver direction. */
  "float meshVisibility(vec3 d,float distanceToLight){\n"
  " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n"
@@ -408,6 +439,7 @@ static const char fragment_shader[]=
  " scatter+=transmission*(1.0-segmentT)*0.72*phase*lightIntensity*canopyVisibility(p);\n"
  " transmission*=segmentT;}\n"
  " return scatter*min(1.0,cap/max(1.0-transmission,0.0001));}\n"
+#include "dm1_modern_sunlight_gl.inc"
  "void main(){ if(planarPass!=0&&vWorldPosition.y<=planarHeight+0.001)discard;\n"
  " vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -485,15 +517,18 @@ static const char fragment_shader[]=
  " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " if(sourceFloor){vec3 grain=texture(roughnessMaps,vec3(uv,layer)).gba-vec3(0.5);\n"
- "  mapNormal=vec3(floorSlope+grain.xy*0.30,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.36-0.020*joint));}\n"
- " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<3.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
- "  vec3 grain=texture(roughnessMaps,vec3(uv*6.0,layer)).gba-vec3(0.5);\n"
- "  float fade=1.0-smoothstep(1.0,3.0,vDepth);\n"
- "  mapNormal.xy+=grain.xy*0.4*fade;albedo*=1.0+grain.z*0.38*fade;}\n"
+ "  mapNormal=vec3(floorSlope+grain.xy*0.80,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.90-0.020*joint));}\n"
+ " float stoneFinish=0.0;\n"
+ " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
+ "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
+ "  float fade=1.0-smoothstep(2.0,6.0,vDepth);\n"
+ "  mapNormal.xy+=grain.xy*0.9*fade;albedo*=1.0+grain.z*0.65*fade;\n"
+ "  if((stoneFinishMask&(1<<int(sourceMaterial)))!=0)\n"
+ "   stoneFinish=(texture(normalMaps,vec3(uv*2.0,layer)).a-131.0/255.0)*0.45*fade;}\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
- " bool streaks=vTint< -13.5&&vSpriteLayer>=0.0;\n"
+ " bool streaks=vTint< -13.5&&vTint> -21.5&&vSpriteLayer>=0.0;\n"
  " bool tree=vTint< -8.5&&vTint> -10.5&&vSpriteLayer>=0.0;\n"
  " if(tree||vTint< -11.5)mapNormal=vec3(0,0,1);\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
@@ -600,13 +635,12 @@ static const char fragment_shader[]=
  "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  /* Mail rings and woven cloth match the CPU surface detail functions. */
- " float mailHeight=0.0,mailGain=0.0,clothThread=0.0;\n"
- " if(!streaks&&vTint< -11.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ " float mailHeight=0.0,mailGain=0.0,clothThread=0.0,woolRough=0.81;\n"
+ " if(!streaks&&vTint< -11.5&&vTint> -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
- "  if(vTint< -13.125){vec2 q=vUv*8.0;\n"
- "   float a=68.32964*q.x+1.6*sin(4.712389*q.x+2.7*q.y);\n"
- "   float b=21.5*q.y+1.2*cos(5.497787*q.x-1.6*q.y);\n"
- "   clothThread=sin(a)*sin(b);slope=0.089*vec2(cos(a)*sin(b),sin(a)*cos(b));}\n"
+ "  if(vTint< -13.125){vec4 wool=cabanSample(vUv);\n"
+ "   vec2 foldSlope;float fold=woolFolds(vUv,foldSlope);\n"
+ "   clothThread=2.0*wool.x-1.0-0.18*fold;woolRough=wool.y;slope=wool.zw+foldSlope;}\n"
  "  else if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
  "   clothThread=sa*sb;slope=0.16*vec2(cos(a)*sb,sa*cos(b));}\n"
  "  else for(int j=0;j<2;j++){vec2 d=fract(vUv*vec2(28,10)+0.5*float(j)+0.5)-0.5;\n"
@@ -620,6 +654,22 @@ static const char fragment_shader[]=
  "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
  "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
  "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*mailGain);}}\n"
+ " float skinVariation=0.0,skinGain=0.0,skinTone=1.0;\n"
+ " if(vTint< -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
+ "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
+ "  float c=skinNoise(vUv*23.0+vec2(9,4),dc);\n"
+ "  vec2 facePalm=textureLod(albedoMaps,vec3(clamp(vUv,0.004,0.996)*0.5,\n"
+ "    float(textureSize(albedoMaps,0).z-1)),0.0).rg;\n"
+ "  skinTone=(vTint< -22.25?facePalm.g:facePalm.r)*255.0/128.0;\n"
+ "  skinVariation=0.35*a+0.15*b+0.30*c;vec2 slope=0.018*da+0.008*db;\n"
+ "  skinGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.00000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
+ "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*skinGain);}}\n"
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
  " if(bevel==253.0)n=vec3(0,1,0);\n"
  " else if(bevel<253.0){float code=bevel>=144.0?bevel-144.0:bevel,radix=bevel>=144.0?9.0:16.0;\n"
@@ -628,6 +678,7 @@ static const char fragment_shader[]=
  " else if(bevel==255.0)n=normalize(tangent*mapNormal.x+cross(n,tangent)*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:(vSpriteLayer< -1.5||vTint< -1.5)?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
+ " rough=clamp(rough+stoneFinish,0.04,1.0);\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
  " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
@@ -639,6 +690,7 @@ static const char fragment_shader[]=
  " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
  "  metal=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " base*=1.0+skinGain*((skinTone-1.0)+0.045*skinVariation);rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
  "    abs(vWorldPosition.y-planarHeight)<0.001&&vNormal.y>0.9){\n"
@@ -651,7 +703,7 @@ static const char fragment_shader[]=
  "   n=normalize(vec3(0.055*waterRipple.x,1.0,0.055*waterRipple.y));\n"
  "   base=vec3(0.018,0.055,0.052);rough=0.12;metal=0.0;}}\n"
  " if(vTint< -12.5){base*=1.0+mailGain*(-0.046+0.046*clothThread);\n"
- "  rough=clamp(rough+mailGain*0.045*clothThread,0.04,1.0); }\n"
+ "  rough=clamp(rough+mailGain*(vTint< -13.125?0.20*(woolRough-0.81):0.045*clothThread),0.04,1.0); }\n"
  " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
  "  rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0); }\n"
  /* Match screamer_detail in the CPU renderer. */
@@ -666,7 +718,7 @@ static const char fragment_shader[]=
  "  if(vTint> -7.5&&(stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
  "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
  " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
- "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1)));\n"
+ "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-2)));\n"
  "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
  "  if(rat&&vTint< -5.1)contrast=1.0;\n"
  "  if(linen){float f=fract(vModelPosition.z);\n"
@@ -696,13 +748,20 @@ static const char fragment_shader[]=
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
  " vec3 f0=mix(vec3(waterSurface?0.02:0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
- " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl*canopyVisibility(vWorldPosition);\n"
+ " float directPower=lightIntensity*canopyVisibility(vWorldPosition);if(sunReady!=0)directPower*=sunSurface(vWorldPosition);\n"
+ " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*directPower*nl;\n"
+ " bool wool=abs(vTint+13.25)<0.01;\n"
+ " if(wool)linear+=base*woolSheen(nl,nv,nh)*lightColor*directPower*nl;\n"
+ " bool skin=vTint< -21.5;vec3 scatter=vec3(0.35,0.12,0.06);\n"
+ " if(skin){float wrap=max(0.0,(dot(n,l)+0.25)/1.25)-nl;\n"
+ "  linear+=base*scatter*wrap*lightColor*directPower/3.14159265;}\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
  " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " if(wool)linear+=envDiffuse*base*0.035*pow(1.0-nv,3.0);\n"
  " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
  "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
  " linear*=room;\n"
@@ -738,7 +797,10 @@ static const char fragment_shader[]=
  " vec3 pF=f0+(1.0-f0)*pow(1.0-pVh,5.0);\n"
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
- " pointIntensity*attenuation*pNl*visibility; }\n"
+ " pointIntensity*attenuation*pNl*visibility;\n"
+ " if(skin){float wrap=max(0.0,(dot(n,pointDir)+0.25)/1.25)-pNl;\n"
+ "  linear+=base*scatter*wrap*pointColor*pointIntensity*attenuation*visibility/3.14159265;}\n"
+ " if(wool)linear+=base*woolSheen(pNl,nv,pNh)*pointColor*pointIntensity*attenuation*pNl*visibility; }\n"
  " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
 #include "dm1_modern_atmosphere_gl.inc"
  " shaded+=sunlightScatter(clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35))*lightColor*room;\n"
@@ -1017,6 +1079,7 @@ static const char *present_fragment_shader=
  "   for(int k=0;k<8;k++){\n"
  "    ivec2 q=clamp(ivec2(floor(vec2(p)+disk[k]*r+0.5)),ivec2(0),size-ivec2(1));\n"
  "    float d=texelFetch(depthMap,q,0).r;d=3.2/(64.0-d*63.95);\n"
+ "    if(texelFetch(materialMap,q,0).r!=texelFetch(materialMap,p,0).r)continue;\n"
  "    if(d+0.1+depth*0.05<depth)continue;\n"
  "    color+=texelFetch(hdrMap,q,0).rgb;weight+=1.0;\n"
  "   }\n"
@@ -1049,16 +1112,18 @@ static const char *temporal_fragment_shader=
  " if(historyValid!=0&&all(greaterThanEqual(old,vec2(0)))&&all(lessThanEqual(old,vec2(size-1)))){\n"
  "  ivec2 base=ivec2(floor(old));vec2 fraction=old-vec2(base);float coverage=0.0;\n"
  "  for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){\n"
- "   ivec2 q=base+ivec2(dx,dy);\n"
+ /* The reprojected position is in bounds. Only a zero-weight
+  * neighbour can cross the top or right edge at an integer centre.
+  * Clamp its address to keep all four history taps defined. */
+ "   ivec2 q=min(base+ivec2(dx,dy),size-1);\n"
  "   float w=(dx==0?1.0-fraction.x:fraction.x)*(dy==0?1.0-fraction.y:fraction.y);\n"
- "   if(w>0.0&&all(lessThan(q,size))){\n"
- "    vec4 meta=texelFetch(historyMeta,q,0);\n"
- "    vec4 oldColor=texelFetch(historyColor,q,0);\n"
- "    if(texelFetch(historyMaterial,q,0).r==material&&\n"
- "       (rejectSourceDetail==0||abs(normalDetail.a-oldColor.a)<=sourceDetailTolerance)&&\n"
- "       dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
- "     coverage+=w;prior+=w*oldColor.rgb;\n"
- "    }\n"
+ "   vec4 meta=texelFetch(historyMeta,q,0);\n"
+ "   vec4 oldColor=texelFetch(historyColor,q,0);\n"
+ "   uint oldMaterial=texelFetch(historyMaterial,q,0).r;\n"
+ "   if(oldMaterial==material&&w>0.0&&\n"
+ "      (rejectSourceDetail==0||abs(normalDetail.a-oldColor.a)<=sourceDetailTolerance)&&\n"
+ "      dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
+ "    coverage+=w;prior+=w*oldColor.rgb;\n"
  "   }\n"
  "  }\n"
  "  if(coverage>0.0){prior/=coverage;blend=historyWeight*coverage;}\n"
@@ -1066,12 +1131,14 @@ static const char *temporal_fragment_shader=
  " vec3 lo=current,hi=current;\n"
  /* No history contributes after a cut or a rejected reprojection. */
  " if(blend>0.0){\n"
- " for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){\n"
- "  ivec2 q=p+ivec2(dx,dy);\n"
- "  if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ /* Edge clamping only repeats values already in the neighbourhood.
+  * The centre is in both extrema before the loop. */
+ "  const ivec2 taps[8]=ivec2[8](ivec2(-1,-1),ivec2(0,-1),ivec2(1,-1),\n"
+ "      ivec2(-1,0),ivec2(1,0),ivec2(-1,1),ivec2(0,1),ivec2(1,1));\n"
+ "  for(int i=0;i<8;i++){\n"
+ "   ivec2 q=clamp(p+taps[i],ivec2(0),size-1);\n"
  "   vec3 v=texelFetch(hdrMap,q,0).rgb;lo=min(lo,v);hi=max(hi,v);\n"
  "  }\n"
- " }\n"
  " }\n"
  " resolvedColor=vec4(mix(current,clamp(prior,lo,hi),blend),normalDetail.a);\n"
  " resolvedMeta=vec4(normal,depth);\n"
@@ -1294,7 +1361,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY*2,1,
                                      GL_RGBA32F,GL_RGBA,GL_FLOAT);
  if(!allocate_viewport_targets(s,width,height))goto fail;
- s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+1,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+2,DM1_MODERN_SURFACE_TILE_SIZE);
  s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  material_anisotropy_init(s);
@@ -1464,7 +1531,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
       scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
-     !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
+     !dm1_modern_lateral_mesh(scene,&scene->primitives[i],state->width,state->height))return 0;
  /* Keep the upload scratch tile off small application stacks. */
  surface=(uint8_t *)malloc(SIDE*SIDE*4);
  if(!surface)return 0;
@@ -1511,7 +1578,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
-  /* The last albedo layer packs scalar atlas contrast into separate
+  /* The first extra albedo layer packs scalar atlas contrast into separate
    * channels, independent of the source material and sprite ID ranges. */
   _Static_assert(SIDE==DM1_MODERN_CREATURE_ATLAS_SIZE,"Creature atlas size mismatch");
   if(kind==0){
@@ -1522,6 +1589,20 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
     surface[4*i+3]=dm1_modern_wizard_iris[i];
    }
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY,
+                    SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
+   /* The first R/G quadrant holds skin contrast. The remaining quadrants
+    * hold Caban normals. B/A carry Caban pigment and roughness throughout. */
+   _Static_assert(SIDE==256,"Vexirk skin atlas dimensions");
+   for(y=0;y<SIDE;y++)for(x=0;x<SIDE;x++){
+    int i=(y&127)*128+(x&127);
+    uint8_t *pixel=surface+4*(y*SIDE+x);
+    uint32_t caban=dm1_caban_tile[i];
+    pixel[0]=(x<128&&y<128)?dm1_vexirk_face[i]:(uint8_t)caban;
+    pixel[1]=(x<128&&y<128)?dm1_vexirk_palm[i]:(uint8_t)(caban>>8);
+    pixel[2]=(uint8_t)(caban>>16);
+    pixel[3]=(uint8_t)(caban>>24);
+   }
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY+1,
                     SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
   /* Filter material detail over its screen footprint to prevent distant
@@ -1934,7 +2015,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  float scale;
  int ok=0;
- if(!dm1_modern_lateral_item(scene,p,state->width,state->height) &&
+ if(!dm1_modern_lateral_mesh(scene,p,state->width,state->height) &&
     (!p->sprite.rgba8||
     (p->sourceVisibility.rgba8&&
      (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
@@ -2019,6 +2100,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
      dm1_modern_woven_surface(p->sourceItemSubtype,point->material))v.tint=-13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
+  if(!p->sourceItemMesh&&dm1_modern_vexirk_skin(p->sourceCreatureType,
+      mesh->vertexCount,i,point->material))v.tint=point->material==1?-22.5f:-22.0f;
   /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
   if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
      (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&
@@ -2398,6 +2481,27 @@ static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
  if(location>=0)g->Uniform3f(location,v[0],v[1],v[2]);
 }
 
+static void sunlight_uniforms(GlApi *g,GLuint program,const Dm1ModernScene *s)
+{
+ float slope[2];
+ /* Zero preserves global lighting. Negative means an authored
+  * aperture with the light below the horizon or outside the slope bound. */
+ int active=!dm1_modern_sun_authored(s)?0:dm1_modern_sun_direction(s,slope)?1:-1;
+ uniform_integer(g,program,"sunReady",active);
+ if(active<=0)return;
+ const Dm1ModernSkyAperture *a=&s->skyAperture;
+ GLfloat bounds[]={a->minX,a->minZ,a->maxX,a->maxZ};
+ GLfloat canopy[64],grid[32*4]={0};
+ for(int z=0;z<8;z++)for(int x=0;x<8;x++)
+  canopy[z*8+x]=a->transmission[z][x]/255.0f;
+ for(int z=0;z<32;z++)for(int x=0;x<32;x++)
+  if(s->solid[z][x])grid[z*4+x/8]+=(float)(1<<(x%8));
+ uniform2(g,program,"sunSlope",slope[0],slope[1]);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunBounds"),1,bounds);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunCanopy[0]"),16,canopy);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunGrid[0]"),32,grid);
+}
+
 int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialRegion *region){
  GlState *s=backend?(GlState *)backend->state:NULL;
  if(!region)return 0;
@@ -2678,7 +2782,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
       scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
-     !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
+     !dm1_modern_lateral_mesh(scene,&scene->primitives[i],state->width,state->height))return 0;
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
  if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance||
@@ -2749,7 +2853,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
    const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
    if(asset)mesh=asset->rest;
   }else continue;
-  if(!mesh||mesh->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+  unsigned limit=dm1_modern_creature_index_limit(p->sourceCreatureMesh?p->sourceCreatureType:-1);
+  if(!mesh||mesh->indexCount>limit)return 0;
   /* Imported floor items also expand to triangle streams. Reserve their
    * indices before building the frame, including repeated food items. */
   list.capacity+=(int)mesh->indexCount;
@@ -2870,6 +2975,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"atmosphereDensity",scene->atmosphere.density);
  uniform1(g,state->program,"atmosphereHeightFalloff",scene->atmosphere.heightFalloff);
  uniform1(g,state->program,"atmosphereMaxOpacity",scene->atmosphere.maxOpacity);
+ sunlight_uniforms(g,state->program,scene);
  uniform_integer(g,state->program,"albedoMaps",0);
  uniform_integer(g,state->program,"normalMaps",1);
  uniform_integer(g,state->program,"roughnessMaps",2);
@@ -2896,17 +3002,20 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceSmoothSurfaces",scene->sourceSmoothSurfaces!=0);
  {
   const int surfaces[]={0,1,7};
-  int relief=0,grain=0;
+  int relief=0,grain=0,finish=0;
   for(int i=0;i<3;i++){
    int id=surfaces[i],tile=id==1?1:0;
    const Dm1ModernMaterial *m=&scene->materials[id];
    if(!m->albedo.rgba8||m->albedo.rgba8!=scene->proceduralAlbedo[tile])continue;
    relief|=1<<id;
-   if(m->roughnessMap.rgba8==scene->proceduralSurfaceRoughness[tile])
+   if(m->roughnessMap.rgba8==scene->proceduralSurfaceRoughness[tile]){
     grain|=1<<id;
+    if(m->normal.rgba8==scene->proceduralNormal[tile])finish|=1<<id;
+   }
   }
   uniform_integer(g,state->program,"stoneReliefMask",relief);
   uniform_integer(g,state->program,"stoneGrainMask",grain);
+  uniform_integer(g,state->program,"stoneFinishMask",finish);
  }
  uniform_integer(g,state->program,"sourceStoneLight",scene->sourceStoneLight);
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);

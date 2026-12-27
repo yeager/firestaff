@@ -30,11 +30,75 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
        LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
 
+/* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
+ * centred creature. No source sprite exists beyond the PC34 viewport.
+ * Use G0219:1637,1641 (G613, 64x82 and G627, 64x49) at one cell
+ * and rest the feet on the world floor. The side pass has no attack
+ * or aspect-shift evidence. */
+static int lateral_creature_pose(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,float x,float z,float fx,float fz,float focal,
+    int type,int facing,int member,float radius,Dm1ModernPrimitive *p)
+{
+    float dx=x-camera->x,dz=z-camera->z;
+    float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    if(depth<0.99f)return 0;
+    /* Signed perpendicular distance to the nearer canvas edge ray.
+     * All walk phases fit a quarter square. Each paired robe fits an eighth.
+     * The scene depth buffer clips the outer edge and foreground walls. */
+    float edge=side<0 ? LATERAL_VIEW_CENTER-LATERAL_CENTER_X :
+                        LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
+    if(fabsf(side)*focal-depth*edge<=radius*sqrtf(focal*focal+edge*edge))return 0;
+    p->kind=DM1_MODERN_CREATURE;p->materialId=6;
+    p->sourceCreatureMesh=1;p->sourceCreatureType=(uint8_t)type;
+    p->sourceCreatureFacing=(uint8_t)facing;
+    p->x=p->previousX=x;p->z=p->previousZ=z;
+    p->width=64.0f/focal;p->height=(type==14?49.0f:82.0f)/focal;
+    p->y=p->previousY=-0.5f+p->height*0.5f;
+    p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f+(float)member;
+    return 1;
+}
+
+static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int index=THING_GET_INDEX(thing);
+    if(!things->groups || index>=things->groupCount ||
+       !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
+       things->groups[index].next!=THING_ENDOFLIST ||
+       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+    int slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
+    if(slot<0)return 0;
+    if(slot){
+        /* F0176 (GROUP.C:86-105) uses absolute cells. The only
+         * verified arrangement is member 0 NE and member 1 NW.
+         * Neither may cross the centre, even behind a wall. */
+        const struct CreatureAIState_Compat *pair=&view->world.creatureAI[slot-1];
+        int packed=view->world.pc34ActiveGroupDirections[slot-1];
+        if(pair->groupCells!=0x01 || pair->aspect[0] || pair->aspect[1] || (packed&~15))return 0;
+        for(int i=0;i<2;i++)
+            if(!lateral_creature_pose(view,camera,thing,x+(i?0.25f:0.75f),z+0.25f,
+                 fx,fz,focal,14,(packed>>(2*i))&3,i,0.125f,p+i))return 0;
+        return 1;
+    }
+    const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
+        view,thing,view->world.party.mapIndex,x,z);
+    if(!active || active->aspect[0])return 0;
+    /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
+     * rig with horizontal scale fixed by the standing height. */
+    int type=active->creatureType;
+    if(type==10){
+        if(!dm1_modern_creature_import(type))return 0;
+    }else if(type!=14)return 0;
+    return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,fx,fz,focal,
+        type,active->groupDirection&3,0,0.25f,p);
+}
+
 /* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
  * no F0115 screen rectangles. Use the center of the original quarter
  * square and size the reviewed mesh from its native PC34 graphic at
  * one cell distance. Keep it entirely outside the central canvas. */
-static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *camera,
     unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
     static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
@@ -55,6 +119,8 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
        fabsf(fx-cosf(heading))>0.00001f || fabsf(fz-sinf(heading))>0.00001f ||
        camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
        fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
+    if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)
+        return lateral_creature(view,camera,thing,x,z,fx,fz,focal,p);
     for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
         if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
                                       &type,&subtype))continue;
@@ -93,14 +159,15 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
     return 0;
 }
 
-/* Walk every side ray. Accept at most one independently reviewed item
+/* Walk every side ray. Accept at most one independently reviewed Thing
  * in an ordinary corridor. All other Things and special terrain block
- * the pass, even if an earlier ray already found a supported item. */
+ * the pass, even if an earlier ray already found a supported mesh. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
-    const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *item)
+    const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
+    const Dm1ModernScene *scene)
 {
     unsigned short found=THING_NONE;
-    int itemX=0,itemZ=0;
+    int meshX=0,meshZ=0,wallMismatch=0;
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -111,7 +178,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     int mapIndex=view->world.party.mapIndex;
     const struct DungeonMapDesc_Compat *map=&d->maps[mapIndex];
     const unsigned char *tiles=d->tiles[mapIndex].squareData;
-    if(!tiles||map->width<1||map->height<1||!isfinite(camera->x)||!isfinite(camera->z)||
+    if(!tiles||map->width>DM1_MODERN_GRID_SIZE||map->height>DM1_MODERN_GRID_SIZE||
+       map->width<1||map->height<1||!isfinite(camera->x)||!isfinite(camera->z)||
        camera->x<0||camera->z<0||camera->x>=map->width||camera->z>=map->height||
        !isfinite(camera->yawRadians)||!isfinite(camera->fieldOfViewRadians)||
        camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
@@ -131,15 +199,16 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(x<0||z<0||x>=map->width||z>=map->height)break;
             unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
             if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
+            if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
                 if(found==THING_NONE){
                     if(element!=DUNGEON_ELEMENT_CORRIDOR ||
-                       !lateral_item(view,camera,thing,x,z,fx,fz,focal,item) ||
+                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh) ||
                        F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
                         return 0;
-                    found=thing;itemX=x;itemZ=z;
-                }else if(found!=thing || itemX!=x || itemZ!=z)return 0;
+                    found=thing;meshX=x;meshZ=z;
+                }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
             }
             if(element==DUNGEON_ELEMENT_WALL)break;
             if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
@@ -147,14 +216,14 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    return 1;
+    return !mesh->sourceCreatureMesh || !wallMismatch;
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
                                      const Dm1ModernCamera *camera)
 {
-    Dm1ModernPrimitive item={0};
-    return lateral_source_visible_at(view,camera,1,&item);
+    Dm1ModernPrimitive mesh[2]={0};
+    return lateral_source_visible_at(view,camera,1,mesh,NULL);
 }
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
@@ -189,8 +258,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
-    Dm1ModernPrimitive item={0};
-    if(!lateral_source_visible_at(view,camera,scale,&item))return 0;
+    Dm1ModernPrimitive mesh[2]={0};
+    if(!lateral_source_visible_at(view,camera,scale,mesh,scene))return 0;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
     size_t pixels=(size_t)width*(size_t)height;
     if(pixels>rgbaPixels){
@@ -202,6 +271,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
+    HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
     HASH_FIELD(pointLightPosition);HASH_FIELD(pointLightColor);
@@ -216,11 +286,17 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
     hash=lateral_hash(hash,&scale,sizeof(scale));
-    if(item.sourceItemMesh){
-        hash=lateral_hash(hash,&item.x,sizeof(item.x));
-        hash=lateral_hash(hash,&item.z,sizeof(item.z));
-        hash=lateral_hash(hash,&item.sourceItemType,sizeof(item.sourceItemType));
-        hash=lateral_hash(hash,&item.sourceItemSubtype,sizeof(item.sourceItemSubtype));
+    int meshCount=mesh[1].sourceCreatureMesh?2:(mesh[0].sourceItemMesh || mesh[0].sourceCreatureMesh);
+    hash=lateral_hash(hash,&meshCount,sizeof(meshCount));
+    for(int i=0;i<meshCount;i++){
+        hash=lateral_hash(hash,&mesh[i].x,sizeof(mesh[i].x));
+        hash=lateral_hash(hash,&mesh[i].z,sizeof(mesh[i].z));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureMesh,sizeof(mesh[i].sourceCreatureMesh));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureType,sizeof(mesh[i].sourceCreatureType));
+        hash=lateral_hash(hash,&mesh[i].sourceCreatureFacing,sizeof(mesh[i].sourceCreatureFacing));
+        hash=lateral_hash(hash,&mesh[i].creaturePhase,sizeof(mesh[i].creaturePhase));
+        hash=lateral_hash(hash,&mesh[i].sourceItemType,sizeof(mesh[i].sourceItemType));
+        hash=lateral_hash(hash,&mesh[i].sourceItemSubtype,sizeof(mesh[i].sourceItemSubtype));
     }
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
@@ -237,7 +313,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
             LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
-        if(item.sourceItemMesh && !dm1_modern_scene_add_primitive(&workspace,&item))return 0;
+        for(int i=0;i<meshCount;i++)
+            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return 0;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
@@ -255,7 +332,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
             /* Tonemapping also visits the unused center. Initialize its HDR
              * samples before rendering only the side columns. */
             memset(hdr,0,pixels*3u*sizeof(float));
-            int rendered=item.sourceItemMesh?
+            int rendered=meshCount?
                 dm1_modern_scene_render(&workspace,&wide,&frame):
                 dm1_modern_scene_render_lateral_at(scene,&side,&frame,
                     LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);
@@ -306,6 +383,7 @@ enum { G358_WIDTH=11, G358_HEIGHT=12 };
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
     int fieldPlate,splitField,mummyWall;
+    int vexirkLane; /* Signed distance, negative on the left. */
     int wallX,wallY;
     uint8_t wallPixels[G358_WIDTH*G358_HEIGHT];
     unsigned oituPairFirst; /* One-based F0115 ordinal of the lateral Oitu. */
@@ -401,6 +479,14 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 }
             }
             singleCreature=planned && drawCount==1 && !M11_GameView_GetDm1FloorItemDrawCount();
+            if(planned && !M11_GameView_GetDm1FloorItemDrawCount() && draw.creatureType==14 &&
+               ((drawCount==1 && draw.depthIndex==1) || (drawCount==2 && draw.depthIndex==2))){
+                M11_Dm1VexirkMember member;
+                if(m11_dm1_pc34_vexirk_draw(view,&draw,(int)drawCount-1,&member)==1 &&
+                   member.visible==(int)drawCount && member.side &&
+                   (member.side==-1 || draw.depthIndex==2))
+                    floorSensor->vexirkLane=member.side*(1+draw.depthIndex);
+            }
             /* DUNVIEW.C F0128:8479-8542 dispatches D1L and D1R
              * before D1C. A central field can therefore cover a
              * lateral actor as well as a group in the same lane. */
@@ -484,6 +570,10 @@ static int progressive_source_scope(const M11_GameViewState *view,
               element==DUNGEON_ELEMENT_STAIRS)) ||
             (floorSensor && drawCount==1 && forward==4 && abs(side)<=1 &&
              element==DUNGEON_ELEMENT_STAIRS && !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
+            (floorSensor && abs(floorSensor->vexirkLane)==3 && outside &&
+             ((forward==5 && element==DUNGEON_ELEMENT_STAIRS) ||
+              (floorSensor->vexirkLane<0 && forward==4 && element==DUNGEON_ELEMENT_PIT && (square&8u))) &&
+             !(square&DUNGEON_SQUARE_MASK_THING_LIST)) ||
             (singleItem && (outside || (forward==4 && abs(side)==2)))) &&
            M11_GameView_GetF0115ViewSquareIndex(forward,side)<0){
             M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
@@ -638,6 +728,31 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(!things->sensors || things->sensorCount<=0 ||
                    index>=(unsigned)things->sensorCount || things->thingCounts[type]<=0 ||
                    index>=(unsigned)things->thingCounts[type])return 0;
+                /* F0128:8466-8542 has no D5 pass. Neither remote
+                 * sensor has an F0172 ornament. Validate the rest of
+                 * the chain even though this square cannot draw. */
+                if(floorSensor && forward==5 && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   M11_GameView_GetF0115ViewSquareIndex(forward,side)<0 &&
+                   ((floorSensor->vexirkLane==-2 && things->sensors[index].sensorType==3) ||
+                    (floorSensor->vexirkLane==3 && things->sensors[index].sensorType==1)) &&
+                   !things->sensors[index].ornamentOrdinal){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
+                /* D3R: F0172 selects no floor decoration above the
+                 * unornamented C003 sensor. Its immediate successor
+                 * must be this very pair. F0115 still owns both draws. */
+                if(floorSensor && floorSensor->vexirkLane==3 && forward==3 && side==1 &&
+                   !guard && element==DUNGEON_ELEMENT_CORRIDOR &&
+                   things->sensors[index].sensorType==3 && !things->sensors[index].ornamentOrdinal &&
+                   F0512_DUNGEON_GetThingNext_Compat(things,thing)==0x1049 &&
+                   !M11_GameView_GetFloorOrnamentOrdinal(view,forward,side) &&
+                   !dm1_v1_floor_footprints_visible_pc34(&view->championScents,
+                       view->world.party.mapIndex,x,y,square,
+                       view->world.magic.firstScentIndex,view->world.magic.lastScentIndex)){
+                    thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+                    continue;
+                }
                 /* F0172 supplies no M558 ornament for ordinal zero.
                  * D2L2/R2 have no F0108 step. */
                 if((centerField || splitSide || pair) && element==DUNGEON_ELEMENT_CORRIDOR &&
@@ -1001,7 +1116,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     unsigned pairFirst=floorSensor->oituPairFirst;
     if(pairFirst && (!floorSensor->oituProfiles || floorSensor->forward!=3 ||
                      !floorSensor->side || floorSensor->fieldForward))return 0;
-    if(pairFirst || ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
+    if(pairFirst || floorSensor->vexirkLane ||
+       ((floorSensor->fieldForward || floorSensor->screamerGroup) && count==3)){
         static uint8_t order[SOURCE_W*SOURCE_H];
         if(!M11_GameView_CopyDm1ModernWallCreatureOrder(view,order,sizeof(order)))return 0;
         floorSensor->wallOrder=order;
@@ -1061,6 +1177,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     }
     if(view->world.creatureAICount<0 ||
        view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
+    unsigned vexirkMembers=0;
     for(unsigned ordinal=0;ordinal<count;ordinal++){
         M11_Dm1CreatureHostPresentationReceipt draw;
         unsigned width=0,height=0,index,directions;
@@ -1209,6 +1326,29 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                      draw.sourceMapX,draw.sourceMapY):NULL;
         int singleFacing=single?m11_dm1_pc34_single_facing(single,&draw,direction):-1;
+        M11_Dm1VexirkMember member;
+        int vexirkPair=draw.creatureType==14?
+            m11_dm1_pc34_vexirk_draw(view,&draw,(int)ordinal,&member):0;
+        if(vexirkPair<0)goto fail;
+        if(vexirkPair){
+            if(count!=(unsigned)member.visible)goto fail;
+            if(floorSensor->vexirkLane){
+                /* F0104 can hide only a strip of the rear robe at D3L.
+                 * Account for the entire viewport before using wallOrder
+                 * to clip both meshes, including newly exposed edges. */
+                if(!visible || member.side*forward!=floorSensor->vexirkLane)goto fail;
+                for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+                    unsigned x=i%SOURCE_W-draw.destinationX;
+                    unsigned y=i/SOURCE_W+VIEW_Y-draw.destinationY;
+                    unsigned surface=scene->sourceSurfaceOwner[i];
+                    int opaque=x<width && y<height && arena[used+(y*width+x)*4u+3u];
+                    if((surface!=0)+(writers[i]!=0)!=1 || surface>3 ||
+                       !progressive_creature_writer_matches(ordinal,count,opaque,writers[i],
+                                                             wallOrder[i],surface))goto fail;
+                }
+            }else if(!m11_dm1_pc34_vexirk_visible(&draw,arena+used,writers,ordinal,count))goto fail;
+            vexirkMembers++;
+        }
         if(single && singleFacing<0)goto fail;
         if(pairFirst){
             /* G0219:1648 supplies set 1. F0115:5616-5627 uses its C3200
@@ -1252,6 +1392,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         float depth=(float)forward;
         /* F0115 selects the two back C3200 slots, then the front one. */
         if(trio->floorMarks)depth+=ordinal<2?0.25f:-0.25f;
+        if(vexirkPair)depth+=member.cell<2?0.25f:-0.25f;
         /* F0128 draws the lateral square before the centre. Project
          * its original rectangle at the diagonal square's distance so
          * its legs stay behind the centre face in both views. */
@@ -1299,9 +1440,10 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        if(single && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
+        if(vexirkPair)m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
+        if((single || vexirkPair) && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
-        int meshFacing=single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
+        int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
         if(floorSensor->mummyRear || floorSensor->mummyWall){
@@ -1394,7 +1536,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             (float)(draw.groupThing&15u)*0.37f+(float)draw.creatureOrdinal;
         /* For the pair the checked F0115 selection already resolved
          * side/back precedence and the owning ACTIVE aspect. */
-        if(single && draw.creatureType==14)
+        if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
         else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
@@ -1425,6 +1567,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;
     }
+    if(vexirkMembers && vexirkMembers!=count)goto fail;
     return (int)meshes;
 fail:
     scene->primitiveCount=0;

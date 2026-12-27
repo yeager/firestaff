@@ -165,20 +165,96 @@ indices 3 and 5. The renderers identify the pair of browns in the
 projected 64×56 cutout and keep the streaks blue in those casts.
 Other palettes retain the raw red finish until verified separately.
 
-The nose projects past the sockets in profile. The lifted cheeks,
-tapered jaw and lower lip are inferred beneath the dark hood. The
-grey smile uses 56 points at offset 396. Keep the 40-point sash at
-1643 and the two 30-point inner trails at 2703. The first three
-rings of each trail carry the raw graphic's red streaks (8).
+The head has a continuous bridge, cheek, jaw and lip surface inside
+the hood. The outer corners follow the curve of the orbit. G627
+shades the upper iris and places a small fixed catchlight over each
+pupil. Each 26-point iris retreats behind the eye during the cast.
+G630 uses the five elliptical rings of each eye to fade the white
+flash towards the lids.
+The curled and extended hands use the same 343 vertices per hand.
+The wrists pass into gathered inner sleeves. Each hand uses the vertex
+order in the open and curled OBJ files. Comparing the fitted mesh
+against both sides of the CC0 hand texture identified the nail beds,
+knuckles and finger creases. The shared material function shades these
+landmarks relative to vertex 2779 on one hand and 3122 on the other.
+Check them against both poses after any change to the simplification.
+The upward-facing fingers catch warm light below the blue arcs. The grey smile, the
+two bright eyes and the ochre folds follow the PC34 graphics. The
+anatomy and motion between source frames are interpretations.
 
-Twelve uneven rings form one continuous robe. The sleeves join the
-shoulders and bunch above each cuff. Six sections per finger let
-the fingertips curl inward and spread apart during the cast.
-Both renderers vary thread spacing across the resting garment and
-perturb its normals and roughness. Bob verified all 31 named parts
-of the 2,811-vertex, 5,454-triangle mesh as closed with positive
-volume at rest, strike and both gait extremes. The fold depths,
-spark paths and motion between poses are interpretations.
+The 40-point sash starts at 2295. At 3863 the two outer spell arcs
+each use twelve diamond sections. At 3959 the two inner trails each
+use six. Each section follows the local tangent in the front view.
+The fourth point faces the viewer and carries the luminous core.
+Keep the first four sections of each inner trail for the red streaks
+in the raw palette. The existing bloom settings control any halo.
+The skin detail reads the face at [84,1176) and hands at [2779,3465).
+Both renderers blend the two contact shading tables for the 3,863
+vertices before the spell starts. The tables approximate how much
+ambient light reaches each surface from nearby triangles.
+
+Bob verified 26 closed parts with positive volume at rest, strike and
+both gait extremes. The mesh contains 4,055 vertices and 7,998 triangles.
+Only type 14 can use 24,000 indices. Its 23,994 expanded corners fit
+the 24,300-vertex CSB actor packet. The shared fixed array grew by 9,088
+bytes per mesh from the previous 19,456-index allocation. Other
+creature and item limits remain 16,384.
+
+### CC0 anatomical sources and reproduction
+
+[14-vexirk-face.obj](14-vexirk-face.obj),
+[14-vexirk-hand.obj](14-vexirk-hand.obj) and
+[14-vexirk-curl.obj](14-vexirk-curl.obj) adapt the MakeHuman Community
+hm08 [base mesh](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj)
+and [age target](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-old.target).
+Both upstream files explicitly carry the September 2020
+[CC0 1.0 release](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md).
+The upstream notices identify Data Collection AB, Joel Palmius and
+Jonas Hauquier (2020) and credit Manuel Bastioni (2014) for the original
+target. The three derived OBJ parts are also released under CC0 1.0.
+No MakeHuman program code or Tripo export is used for these parts.
+
+Place both pinned files in a local directory with their original names.
+From the repository root, with NumPy 2.4.6 and fast-simplification 0.2.0,
+regenerate the three OBJ files in an existing output directory.
+
+```sh
+python3 tools/bob/fit_dm1_vexirk.py "$INPUT" "$OUTPUT"
+```
+
+The [fitter](../../../../tools/bob/fit_dm1_vexirk.py) checks the source
+hashes, applies the age target at 84%, cuts and caps the head and left
+hand, then reduces their triangles. It fits the brow, smile and crown
+to the hood, rotates the hand into the local wrist frame and bends the
+fingers for the resting pose. Bob mirrors the hands and applies the
+arm transforms. The checked-in OBJ files remain directly editable.
+Only the optional fitter reads the upstream assets.
+
+### Vexirk face and palm detail
+
+The [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)
+list the `old_caucasian_male` skin by `makehuman_system` as CC0.
+The material in the [system pack](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip)
+also carries the September 2020 CC0 notice from Data Collection AB,
+Joel Palmius and Jonas Hauquier and identifies its 2048×2048 diffuse
+texture. The [skin baker](../../../../tools/bob/bake_dm1_vexirk_skin.py)
+checks both files against their SHA-256 hashes. Put the files
+`old_caucasian_male.mhmat` and `old_lightskinned_male_diffuse.png`
+from `skins/old_caucasian_male/` beside the two pinned geometry inputs.
+Using the fitter's dependencies plus SciPy 1.17.1 and Pillow 12.3.0, run
+
+```sh
+python3 -B tools/bob/bake_dm1_vexirk_skin.py "$INPUT" src/engine/dm1_modern_vexirk_skin.inc
+```
+
+The baker samples the original per-corner UVs on the unreduced head
+and open palm, then projects the visible surface to two 128×128
+contrast maps. The maps preserve the game palette, the grey lip
+highlight and the separate irises. Both hands use the same open-hand
+coordinates throughout the curl. Detail on hidden surfaces is approximate.
+Only the two derived maps ship with the game. CPU bilinear sampling
+matches the level-zero GL samples in the red and green channels of
+the final albedo layer. The source visibility masks are unchanged.
 
 ## Magenta Worm G631–G634
 

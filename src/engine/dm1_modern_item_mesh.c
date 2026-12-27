@@ -49,6 +49,7 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 
 const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_blue_box_import(void);
+const DM1ModernItemImport *dm1_modern_wall_ring_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
 const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
@@ -96,6 +97,8 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
 
 const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
 {
+    if(p->sourceWallRing)
+        return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
     /* Foot Plate has no parallel inventory model to fall back to. */

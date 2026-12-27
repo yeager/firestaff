@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- Support DM2 DOS interface travel between text-only floors on different maps.
+- Support DM2 DOS interface travel between interface-marker floors on different maps.
 
 - DM2 DOS healing potions can now clear hero injuries using the source random stream.
 
@@ -41,6 +41,35 @@
 - Continue DM2 resurrection after consuming bones and support revival clouds
   on actuator tiles. Correct cloud timer catch-up and bones identification.
   DOS save and startup fixtures cover these paths.
+
+- The Vexirk pair on DM1 map 8 now turns and casts independently in
+  centred views. Modern shows one robe passing in front of the other
+  when the pair lines up with the party. Foreground walls hide the
+  pair at the corridor edges, and stepping sideways reveals the visible
+  portion of each robe. The left-edge profile and the distant pair
+  behind a wall corner now use 3D models. When the pair follows the
+  party through the door, both distant Vexirks now appear on the
+  correct side of the corridor and face the party. Backing away while
+  they cast also keeps both models visible when a distant door button
+  is outside the viewport.
+
+- On 32:9 displays, Modern DM1 can show a lone walking Mummy or
+  one or two Vexirks beside the main view. The Vexirks turn independently,
+  and corridor walls can hide one while the other remains visible.
+  The HUD and pointer controls stay in place.
+
+- Modern DM1 spends less GPU time on temporal anti-aliasing in local
+  RadeonSI tests at 4K and 32:9. The sampled frames matched the earlier
+  output at all three tested sizes.
+
+- The front wood-mounted iron ring in Modern DM1 now has a modeled
+  loop, bracket, rivets and wood grain. The original interaction area
+  stays in place.
+
+- Authored Modern DM1 scenes can admit sunlight through a masked
+  ceiling opening. Solid walls block sunlight in the air and on surfaces.
+  Native PC34 rooms retain their existing lighting.
+
 - Modern DM1 gently blurs the distant background when a creature is
   visible, keeping the focus plane sharp during camera movement.
 
@@ -50,8 +79,11 @@
 - Lone PC34 Vexirks now turn and cast with their active animation.
   Modern restores the wall and floor behind their spell trails.
 
-- Modern DM1 Vexirks curl their fingers and lift their hands from
-  folded sleeves. Their casting robes follow the ochre colors seen
+- Modern DM1 Vexirks have finer creases across their brows, cheeks
+  and palms. Tiny highlights catch in their blue eyes. As their fingers
+  uncurl from gathered sleeves, a white flash fades towards the edges
+  of each eye. Golden light picks out the nails and knuckles while
+  the finger creases stay shaded. The robes retain the ochre colors seen
   under torchlight on map 8.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
@@ -209,8 +241,9 @@
 - Show the dark central fold of the Vexirk’s robe and its change to
   ochre during casting in Modern DM1.
 
-- Keep the Vexirk’s smile grey and show red streaks inside its blue
-  spell arcs in Modern DM1.
+- The Vexirk’s spell arcs in Modern DM1 curve above the hands and
+  glow along the centre. The map 8 torchlit casts stay blue. Other
+  palettes can show red inner streaks. The smile stays grey.
 
 - Spread the Giant Wasp’s wings to match the reach of its legs
   in the Modern DM1 front view.

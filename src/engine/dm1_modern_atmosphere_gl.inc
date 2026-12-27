@@ -25,4 +25,5 @@
  "     scatter+=window*window/max(0.0625,r2);}\n"
  "    scatter=min(1.0,scatter*ds*pointIntensity/12.5663706);}}}\n"
  " airIncoming=max(atmosphereColor,vec3(0))*roomScale+max(pointColor,vec3(0))*scatter;\n"
+ " if(sunReady>0)airIncoming+=max(lightColor,vec3(0))*sunScatter(eye,ray);\n"
  " shaded=mix(shaded,airIncoming,airOpacity);}\n"

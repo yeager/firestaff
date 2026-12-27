@@ -66,6 +66,14 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture metallicMap;
 } Dm1ModernMaterial;
 
+/* Optional sky light at y=0.5. Valid world-cell bounds gate direct
+ * and scattered light. Empty bounds preserve global lighting.
+ * Rows follow +Z, columns +X. Texels range from opaque (0) to open (255). */
+typedef struct Dm1ModernSkyAperture {
+    float minX,minZ,maxX,maxZ;
+    uint8_t transmission[8][8];
+} Dm1ModernSkyAperture;
+
 typedef struct Dm1ModernAtmosphere {
     float density;       /* Extra Beer-Lambert extinction per world unit; 0 disables. */
     float heightFalloff; /* Extinction falls with height above the floor. */
@@ -128,6 +136,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t hasPreviousCreaturePose;
     uint8_t previousCreatureFacing;
     uint8_t sourceMaterializerCoreOnly; /* D1 G649 has no body below the orb. */
+    uint8_t sourceWallRing; /* G272 fixed to a wall, no floor or inventory Thing. */
     float previousCreaturePhase, previousCreatureAttack;
     float previousCreatureWidth, previousCreatureHeight;
 
@@ -242,6 +251,7 @@ typedef struct Dm1ModernScene {
     /* Optional owner-stride G78/G79 and wall light when the full presenter
      * calibrates other materials separately. */
     const uint8_t *sourcePlaneLuminance;
+    Dm1ModernSkyAperture skyAperture;
 } Dm1ModernScene;
 
 /* F0337 selects the active VGA dungeon bank. Its white is index 15
@@ -388,18 +398,40 @@ static inline int dm1_modern_flask_rect(const Dm1ModernScene *s,
     return 1;
 }
 
-/* A side-band item is world geometry without a central sprite or mask.
- * Keep the exception to the PC34 viewport rule confined to the separate
- * lateral target. */
+/* A reviewed side Thing has no central sprite or mask. Keep
+ * the exception to the PC34 viewport rule on the lateral target. */
+static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernPrimitive *p, int width, int height)
+{
+    if(!scene->worldBoundaryWalls || scene->sourceSurfaceOwner ||
+       scene->primitiveCount<1 || scene->primitiveCount>2 ||
+       height<200 || height>800 || height%200 || width!=712*(height/200))return 0;
+    if(scene->primitiveCount==2){
+        /* Only the two Vexirks in the NE and NW quarters of one
+         * square may share this maskless target. */
+        const Dm1ModernPrimitive *a=scene->primitives,*b=a+1;
+        if((p!=a && p!=b) || a->sourceCreatureType!=14 || b->sourceCreatureType!=14 ||
+           a->x!=b->x+0.5f || a->z!=b->z)return 0;
+    }
+    for(int i=0;i<scene->primitiveCount;i++){
+        const Dm1ModernPrimitive *q=scene->primitiveCount==1?p:&scene->primitives[i];
+        if(q->sourceMummyExtrusion || q->sourceCreatureVolume ||
+           q->sprite.rgba8 || q->sourceVisibility.rgba8)return 0;
+        if(q->kind==DM1_MODERN_ITEM)
+            return scene->primitiveCount==1 && q->materialId==13 &&
+                q->sourceItemMesh && !q->sourceCreatureMesh;
+        if(q->kind!=DM1_MODERN_CREATURE || q->materialId!=6 ||
+           !q->sourceCreatureMesh || q->sourceItemMesh ||
+           (q->sourceCreatureType!=10 && q->sourceCreatureType!=14) ||
+           q->sourceCreatureFacing>3 || q->creatureAttack!=0.0f)return 0;
+    }
+    return 1;
+}
+
 static inline int dm1_modern_lateral_item(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, int width, int height)
 {
-    return scene->worldBoundaryWalls && !scene->sourceSurfaceOwner &&
-        scene->primitiveCount==1 && p->kind==DM1_MODERN_ITEM &&
-        p->materialId==13 && p->sourceItemMesh && !p->sourceCreatureMesh &&
-        !p->sourceMummyExtrusion && !p->sourceCreatureVolume &&
-        !p->sprite.rgba8 && !p->sourceVisibility.rgba8 &&
-        height>=200 && height<=800 && height%200==0 && width==712*(height/200);
+    return p->kind==DM1_MODERN_ITEM && dm1_modern_lateral_mesh(scene,p,width,height);
 }
 
 /* Frame velocities and camera jitter are expressed in native output pixels. */

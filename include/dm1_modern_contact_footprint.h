@@ -57,7 +57,7 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
     unsigned facing;
     for(int i=0;i<4;i++)ground[i]=0.0f;
     if(contacts)for(int i=0;i<8;i++)contacts[i]=0.0f;
-    if(!p||!camera||!isfinite(p->height)||!isfinite(p->width)||p->height<=0.0f||
+    if(!p||!camera||p->sourceWallRing||!isfinite(p->height)||!isfinite(p->width)||p->height<=0.0f||
        p->width<=0.0f)return 0;
     if(p->sourceItemMesh){
         const DM1ModernCreatureImport *item=dm1_modern_item_pose(p);

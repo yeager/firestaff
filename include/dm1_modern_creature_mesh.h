@@ -6,6 +6,16 @@
 #define DM1_MODERN_CREATURE_MAX_VERTICES 4096u
 #define DM1_MODERN_CREATURE_MAX_INDICES 16384u
 #define DM1_MODERN_CREATURE_MATERIALS 4
+/* Only the articulated Vexirk needs extra triangles for its facial
+ * features and seams. Keep ordinary Bob models and item imports
+ * within their original limits. Both fit the CSB actor packet. */
+#define DM1_MODERN_VEXIRK_MAX_INDICES 24000u
+static inline unsigned dm1_modern_creature_index_limit(int type){
+    return type==14 ? DM1_MODERN_VEXIRK_MAX_INDICES : DM1_MODERN_CREATURE_MAX_INDICES;
+}
+
+/* G627 and G630 ambient visibility through the second cuff welt. */
+extern const uint8_t dm1_modern_vexirk_visibility[2][3863];
 
 /* G631–634. The first Bob tube has 18 annuli, four rings each plus
  * the end ring. The lip shares the material but has its own surface. */
@@ -48,7 +58,7 @@ typedef struct DM1ModernCreatureVertex {
 typedef struct DM1ModernCreatureMesh {
     unsigned vertexCount,indexCount;
     DM1ModernCreatureVertex vertices[DM1_MODERN_CREATURE_MAX_VERTICES];
-    uint16_t indices[DM1_MODERN_CREATURE_MAX_INDICES];
+    uint16_t indices[DM1_MODERN_VEXIRK_MAX_INDICES];
     float shearX,shearZ; /* Imported corner normals follow the fitted pose. */
 } DM1ModernCreatureMesh;
 typedef struct DM1ModernCreatureMaterial {
@@ -71,6 +81,8 @@ const DM1ModernCreatureImport *dm1_modern_creature_import(int type);
 
 /* Linear surface contrast for the reviewed Tripo models, 128 = unity. */
 #define DM1_MODERN_CREATURE_ATLAS_SIZE 256
+extern const uint8_t dm1_vexirk_face[128*128];
+extern const uint8_t dm1_vexirk_palm[128*128];
 extern const uint8_t dm1_modern_mummy_cloth[DM1_MODERN_CREATURE_ATLAS_SIZE *
                                              DM1_MODERN_CREATURE_ATLAS_SIZE];
 extern const uint8_t dm1_modern_giggler_detail[DM1_MODERN_CREATURE_ATLAS_SIZE *

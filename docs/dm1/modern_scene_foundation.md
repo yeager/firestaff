@@ -1,5 +1,9 @@
 # DM1 modern scene foundation
 
+Related renderer notes cover [depth of field](modern_depth_of_field.md),
+[planar water](modern_planar_water.md), [display scaling](modern_display_scaling.md)
+and [external authoring tools](modern_external_tools.md).
+
 `dm1_modern_scene` is an optional geometric renderer. It accepts a 32 × 32
 solid-cell map, camera pose, and material IDs matching the builtin
 `m11_v22_material_get()` index order. The caller owns its linear HDR color,
@@ -116,7 +120,58 @@ the previous implementation byte for byte on each backend.
 Grid walls shadow the air. Fine mesh silhouettes and openings within a
 grate do not cast individual volume shadows. A ceiling pit connects
 dungeon levels. Sunlight through it would need evidence of a lit opening
-above. The current effect only uses the room and local emitter.
+above. The native PC34 renderer only uses the room and local emitter.
+
+### Directional shafts in authored scenes
+
+A scene author can use `Dm1ModernScene.skyAperture` to admit the scene's
+existing directional light into the air and onto surfaces. Its rectangular
+bounds lie at the ceiling height of 0.5. Set `minX`, `minZ`, `maxX` and
+`maxZ` in world cells. Each entry of the 8 × 8 `transmission[z][x]`
+array gives the amount of light that passes through that canopy texel,
+from 0 for opaque to 255 for open sky.
+
+Without valid bounds, the renderer retains its ordinary directional
+lighting. The same applies to a PC34 source surface page. With valid
+bounds, the renderer treats the directional source as sunlight. It
+projects each surface hit toward the opening, tests the canopy and
+walks at most eight solid grid cells to the sky. The resulting fraction
+scales both diffuse and specular sunlight. A closed canopy blocks both.
+Environment light, emission and local sources remain independent.
+The renderer applies the surface test even in clear air.
+
+The author supplies the geometry, light and atmosphere. This feature
+leaves ceiling geometry intact. The direction must point up toward
+the light. The sum of the absolute X and Z offsets per unit rise must
+be at most four cells. A light outside these limits contributes no
+sunlight through the aperture. Zero atmospheric density disables
+scattering. Native maps never infer an opening from a ceiling pit.
+
+Both backends project the eye-to-hit segment onto the aperture along
+the light direction. They clip to the bounds before integrating eight
+midpoints. Each midpoint queries the canopy and walks at most eight
+grid cells toward the ceiling to reject solid blockers. A shaft cannot
+reach a hit in front of it. The GL pass uses uniforms for the canopy
+and solid-cell bits. It adds no render target or shadow pass.
+
+In the 96 × 64 authored test scene the added linear red radiance at the
+centre was 0.088853 on CPU and 0.088806 on GL. Closing half of the canopy
+reduced it to 0.044427 and 0.044373. Closing the entire canopy, inserting
+a side wall or moving the opening behind the first wall reduced it to
+zero. Removing the side wall restored the original signal. A CPU check
+also covers a light entering from the opposite side and a translucent
+canopy. The PC34 Chani torch route retained byte-identical indexed inputs
+and 1280 × 800 host frames at ticks 372 and 378 on both backends.
+The clear-air fixture uses a lit wall and floor. Opening the entire sky
+reproduces the ordinary direct response at both samples. With a single
+open texel at (7,0), only the wall receives sunlight. Setting all texels
+to 128 admits 128/255 of the direct light. Closing the canopy, blocking
+the sky with a side wall or moving the aperture outside the projection
+gives the same two samples as switching off the directional source while
+retaining local light.
+
+These checks cover solid grid geometry. Thin mesh occluders and translucent
+grates need separate shadow data.
 
 ### Postprocessing
 
