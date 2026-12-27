@@ -6,6 +6,7 @@
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "menu_startup_m12.h"
@@ -5247,6 +5248,59 @@ int main(void)
                blue,green,wood,top,bottom);
         if(covered!=2522 || blue<900 || green<110 || wood<70 ||
            top<59 || top>63 || bottom<140 || bottom>145)goto done;
+    }
+    /* In the default cellar, use LIGHT0 for both views of the same
+     * map 2 group. Control the attack cue for the indexed draw and
+     * the matching active aspect for the mesh. The club must leave
+     * the area above the head and enter the area beside the chest. */
+    {
+        int n=view.world.creatureAICount,light=view.world.magic.magicalLightAmount;
+        int cue=view.attackCueCreatureType;
+        if(n<0 || n>=GAMEWORLD_CREATURE_AI_CAPACITY || view.attackCueTimer ||
+           !fixed_room_light(0))goto done;
+        struct CreatureAIState_Compat saved=view.world.creatureAI[n];
+        view.world.magic.magicalLightAmount=99;
+        view.world.creatureAI[n]=(struct CreatureAIState_Compat){
+            .reserved0=0x9f,.creatureType=16,.groupMapIndex=2,.groupMapX=1,.groupMapY=16};
+        view.world.creatureAICount=n+1;
+        view.attackCueCreatureType=16;
+        for(int strike=0;strike<2;strike++){
+            M11_Dm1CreatureHostPresentationReceipt draw={0};
+            uint64_t mask=0;
+            unsigned covered=0,raised=0,lowered=0;
+            view.attackCueTimer=strike;
+            view.world.creatureAI[n].aspect[0]=strike?DM1_CREATURE_ASPECT_IS_ATTACKING:0;
+            M11_GameView_Draw(&view,indexed,320,200);
+            M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+#endif
+            if(!draw.valid || draw.groupThing!=0x109f || draw.creatureType!=16 ||
+               draw.graphicsId!=(strike?638:635) || draw.destinationY!=(strike?70:61) ||
+               draw.destinationW!=64 || draw.destinationH!=(strike?74:83) ||
+               !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+               !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),&mask) ||
+               mask!=1u)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+            for(unsigned k=0;k<sizeof(writers);k++)covered+=writers[k]==1;
+            for(int y=59;y<111;y++)for(int x=123;x<145;x++){
+                const uint8_t *c=rgba+((y*4+2)*M11_DM1_PROGRESSIVE_WIDTH+x*4+2)*4;
+                if(4*c[0]<=5*c[1] || 10*c[1]<=11*c[2])continue;
+                if(x<136 && y<76)raised++;
+                if(x>=130 && y>=86)lowered++;
+            }
+            printf("PC34 G%d Trolin source=%u club above=%u beside=%u\n",
+                   draw.graphicsId,covered,raised,lowered);
+            if(covered!=(strike?2527u:2522u) ||
+               (strike?lowered<raised+64:raised<lowered+64))goto done;
+        }
+        view.world.creatureAI[n]=saved;
+        view.world.creatureAICount=n;
+        view.attackCueTimer=0;view.attackCueCreatureType=cue;
+        view.world.magic.magicalLightAmount=light;
+        if(!fixed_room_light(1))goto done;
     }
     /* Two northbound groups show the right-facing profile from the
      * eastward camera and the mirrored profile from the westward one. */

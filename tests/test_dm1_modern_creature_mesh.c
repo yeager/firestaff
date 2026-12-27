@@ -597,7 +597,19 @@ int main(void){
   }else if(t==16){
    /* G635 to G638. Lower the raised club, lift the free fist and
     * exchange the leading foot without sliding the skin pattern. */
-   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15720);
+   CHECK(!asset&&a.vertexCount==2762&&a.indexCount==15816);
+   /* Twenty sections of the continuous face follow the 42 mouth
+    * vertices and the chin pole. Both sockets sit behind the brow.
+    * The central groove separates the two crests even in G638. */
+   for(int strike=0;strike<2;strike++){
+    const DM1ModernCreatureVertex *head=(strike?b.vertices:a.vertices)+43;
+    const DM1ModernCreatureVertex *eyes=head+10*25,*brow=head+12*25,*crown=head+18*25;
+    for(int side=0;side<2;side++){
+     int i=side?22:3;
+     CHECK(brow[i].z>eyes[i].z+0.06f);
+     CHECK(crown[i].z>crown[0].z+0.01f);
+    }
+   }
    unsigned club=0,eyes=0,fist=0,left=0,right=0;
    float high=0,low=0,reach=0;
    for(unsigned i=0;i<a.vertexCount;i++){

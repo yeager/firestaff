@@ -622,11 +622,11 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             /* Green streaks cross the knees and run down the shins
              * in G635–638. Follow Bob's paired kneecaps, haunches and
              * tendons, keeping the skin between them blue. */
-            enum { KNEES = 2012, TENDONS = KNEES+4*42, SPURS = TENDONS+2*32 };
+            enum { KNEES = 2012, TENDONS = KNEES+4*42, LIDS = TENDONS+2*32 };
             if (index >= KNEES && index < TENDONS) {
                 float streak = 0.96f - 1.65f*fabsf(point->nx+0.31f*point->ny);
                 green = fmaxf(green, streak);
-            } else if (index >= TENDONS && index < SPURS) {
+            } else if (index >= TENDONS && index < LIDS) {
                 green = 0.88f + 0.12f*wave;
             }
             mat.baseColor[0] = (1.0f-green)*(0.018f+0.21f*violet);

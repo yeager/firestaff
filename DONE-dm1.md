@@ -524,6 +524,19 @@ adjacent helmet and wall, the Trolin, Couatls and the first Mummy.
 Map 11 LIGHT0 and LIGHT5 and the first open door also ran under
 ordinary cellar lighting. The default game lighting is unchanged.
 
+## Modern Trolin face and club strike
+
+The new Bob head joins the double crest, brow, eye sockets, nose
+and jaw in one surface. The face and pupils showed no self-intersections
+at rest, on contact or at the two gait extremes. All four pose bounds
+and all points outside the head are unchanged.
+
+PC34 map 2 at (1,15) south retained 2,522 source pixels in G635 and
+2,527 in G638 on CPU and OpenGL. The LIGHT0 comparison under cellar
+lighting controlled the attack cue and active aspect for group 0x109f.
+Both renderers showed the club moving from above the head to beside
+the chest. The three G636 and G865 profile checks also passed.
+
 ## Modern Trolin leg markings
 
 Both Modern renderers follow the green streaks above the feet in

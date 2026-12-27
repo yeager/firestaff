@@ -314,9 +314,10 @@ foot changes. The path between the two poses is inferred.
 Keep the 42 mouth vertices first so the renderer can distinguish the
 red mouth from the dark pupils and nostrils. The runtime projects a
 blue and violet pattern onto the resting skin and blends it into green
-at the feet. The studio export uses solid colors. Bob verified 72 closed
-components in the 2,762-vertex, 5,240-triangle runtime mesh at rest,
-at both gait extremes and on contact. The front projection compensates
+at the feet. The studio export uses solid colors. Bob verified all
+52 parts as closed volumes at rest, at both gait extremes and on
+contact. The runtime mesh has 2,762 vertices and 5,272 triangles.
+The front projection compensates
 for the nearer club tip and toes in G635.
 
 At close range, the Modern renderers use the same planar skin coordinates
@@ -329,7 +330,14 @@ All four map 2 views use palette entries 6 and 7 above the feet.
 The placement of the green streaks on the rounded knees and haunches
 and along each shin tendon is inferred. Keep the four 42-vertex
 kneecap and haunch parts together at offset 2012, followed by the two
-32-vertex tendons. The raised head spurs start at offset 2244.
+32-vertex tendons. The upper eyelids start at offset 2244.
+
+The two crests in G635 and G638 are separated by a narrow groove.
+The 502-point head runs from a chin pole through 20 rings to the
+crown. The sockets, nose, jaw and lips share this surface. Both pupils
+curve around the inner half of each eye. The first 720 points include
+the mouth, head, eyes and pupils. Keep that count when adjusting
+the face so the shin markings stay aligned with the legs.
 
 ## Giant Wasp G639–G642
 
