@@ -188,11 +188,12 @@ int main(int argc, char **argv)
     uint8_t frame[320 * 200] = {0};
     int vx, vy, result = 1;
     FILE *output = NULL;
-    if ((argc != 5 && argc != 6 && argc != 8) ||
+    if ((argc != 5 && argc != 6 && argc != 8 && argc != 9) ||
+        (argc == 9 && strcmp(argv[3], "--new-game")) ||
         (argc == 6 && strcmp(argv[3], "--walk-forward") && strcmp(argv[3], "--route")) ||
         (argc != 6 && (!strcmp(argv[3], "--walk-forward") || !strcmp(argv[3], "--route"))) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR|STEPS|FLRBlr]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR [LEVEL]|STEPS|FLRBlr]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -226,7 +227,14 @@ int main(int argc, char **argv)
                 if (!dispatch_probe_command(&profile->runtime, argv[5][step])) goto done;
         }
     }
-    if (argc == 8) {
+    /* A camera override may select another source map. This does not
+     * simulate a level transition or change a loaded save. */
+    if (argc == 9) {
+        int level = parse_coordinate(argv[8], dungeon->level_count - 1);
+        if (level < 0) goto done;
+        profile->runtime.current_level = level;
+    }
+    if (argc == 8 || argc == 9) {
         int x = parse_coordinate(argv[5], dungeon->level_widths[profile->runtime.current_level] - 1);
         int y = parse_coordinate(argv[6], dungeon->level_heights[profile->runtime.current_level] - 1);
         int dir = parse_coordinate(argv[7], 3);

@@ -14680,3 +14680,13 @@ GPT-6.3 Astra authored a Bob mesh with asymmetric limbs, wrapped grip
 and a separate string. Geometry and reproducible export checks passed.
 F31E/J Modern GL probes passed on default and software GL. Natural
 close-up and flight appearance remain open.
+
+## CSB native D3L stair viewport
+
+The F31E map-1 pose (15,1,E) exposes the D3L front stair at (18,0).
+The source viewport matched all 30,464 indexed pixels decoded from
+Tsugaru physical VRAM. A digest regression and invalid camera-level
+checks passed in the original-media route test. The probe can select
+a map for a camera override without simulating its transition.
+The D3C pose containing Rock Pile sprites remains unverified because
+the standalone probe does not draw the group overlay.

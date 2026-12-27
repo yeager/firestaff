@@ -89,6 +89,25 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "948d2613ecc46a8386e3f3a010f80821045ea2350526b0bc870e76b2bcdabf6c"):
             raise AssertionError("F31E visible front stair viewport changed")
+        # On map 1, the D3L front stair at (18,0) is visible from
+        # (15,1,E). The private Tsugaru VRAM capture matched all indices.
+        # This camera override does not replay the stair transition.
+        stair = Path(directory) / "d3-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair),
+                              "15", "1", "1", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair.read_bytes()
+        if (run.stdout.strip() != "level=1 x=15 y=1 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "ea517d623125bf486379be4ea2107a658f97d2cb576eabeddd4889f892d7f0de"):
+            raise AssertionError("F31E visible D3 stair viewport changed")
+        for level in ("-1", "999", "invalid"):
+            invalid_level = Path(directory) / "invalid-level.raw"
+            run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),
+                                  "15", "1", "1", level], capture_output=True)
+            if run.returncode == 0 or invalid_level.exists():
+                raise AssertionError("Invalid camera level was accepted")
         output = Path(directory) / "invalid.raw"
         for route in ("F" * 11, "F" * 33, "X"):
             run = subprocess.run([probe, "en", data, "--route", str(output), route],

@@ -4663,3 +4663,9 @@ establish natural encounter appearance.
 
 Review the asymmetric limbs and string in natural floor and flight
 poses against the original aspect.
+
+## CSB native D3C stair with group overlay
+
+Verify the map-1 D3C stair in a pose containing a Rock Pile once the
+standalone probe includes the group overlay. The D3L pose already
+matches the Tsugaru indexed viewport.
