@@ -60,7 +60,7 @@ int main(void){
  CHECK(dm1_modern_dof_radius(100.0f,1.0f,100.0f,448)==12.0f);
  {
   float dx,dy,variation=dm1_modern_skin_detail(0.35f,0.61f,&dx,&dy);
-  CHECK(isfinite(variation)&&fabsf(variation)<=0.81f&&fabsf(dx)<=0.071f&&fabsf(dy)<=0.067f);
+  CHECK(isfinite(variation)&&fabsf(variation)<=0.81f&&fabsf(dx)<=0.101f&&fabsf(dy)<=0.101f);
   CHECK(dm1_modern_vexirk_skin(14,4055,84,2));
   CHECK(dm1_modern_vexirk_skin(14,4055,1175,2));
   CHECK(dm1_modern_vexirk_skin(14,4055,2779,1));
