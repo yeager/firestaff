@@ -1,3 +1,14 @@
+## CSB Modern wide fixed projectiles
+
+The six source fixed pseudo-Thing projectile slots now use the wide
+placement helper on supported corridor, open fake-wall and teleporter
+cells through D3. Directional lightning and carried projectiles
+retain fallback.
+
+F31E/J controlled original-format GPU tests passed for all six slots,
+energy scaling, an extra lateral lane, wall occlusion and shared/readback
+equality. Natural projectile encounters remain unverified.
+
 ## CSB Modern temporal fields
 
 Animated teleporter and fluxcage planes now reject temporal history and

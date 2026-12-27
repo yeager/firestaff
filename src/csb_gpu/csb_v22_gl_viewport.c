@@ -3267,8 +3267,14 @@ static int prepare_scene_actors(
                         &image_delta, &flip_horizontal)) return -1;
                 aspect_slot = 248 + image_delta * 2 + flip_horizontal;
             }
-            if (aspect_slot < 0 ||
-                !csb_v22_scene_projectile_position_pc34(
+            if (aspect_slot < 0) return -1;
+            if (wide) {
+                CSB_V22_WideEffectPlacement placement;
+                if (!csb_v22_wide_effect_placement(wide,item,cells,
+                        runtime->party_dir,&placement)) return -1;
+                visible=placement.visible;
+                actor_x=placement.x; actor_z=placement.z;
+            } else if (!csb_v22_scene_projectile_position_pc34(
                     group, runtime->party_dir, &visible,
                     &actor_x, &actor_z)) return -1;
             if (!visible) continue;
@@ -4719,6 +4725,19 @@ static int draw_wide_contents_internal(
                 if (scene->cells.cells[ci].depth>3 ||
                     !(type==1 || type==5 || (type==6 && (raw&4))) ||
                     f31_explosion_aspect(thing->explosion_type)<0 ||
+                    !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
+                        runtime->party_dir,&placement)) return 0;
+            } else if (thing->type == 14) {
+                /* F0142/G0210 fixed pseudo-Thing aspects. Lightning
+                 * depends on source direction and lane, and carried
+                 * objects/weapons need their own aspect selection. */
+                int slot=thing->projectile_slot;
+                int type=raw>>5;
+                CSB_V22_WideEffectPlacement placement;
+                if (scene->cells.cells[ci].depth>3 ||
+                    !(type==1 || type==5 || (type==6 && (raw&4))) ||
+                    !(slot==0xff80 || slot==0xff83 || slot==0xff84 ||
+                      slot==0xff81 || slot==0xff86 || slot==0xff87) ||
                     !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
                         runtime->party_dir,&placement)) return 0;
             } else if ((thing->type == 4 && !thing->active_group_resolved) ||

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern panoramic scenes now show supported fixed projectile aspects.
+
 - CSB Modern panoramic scenes now show supported fire, spell, poison and smoke effects.
 
 - CSB Modern ceilings use world-space rock relief without projected stipple normals.
