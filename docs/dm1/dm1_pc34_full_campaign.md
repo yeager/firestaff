@@ -52,3 +52,19 @@ The Gem route now records free native object slots once at entry and
 tracks Boulder allocations across combat and movement phases. Actual
 Boulders can obscure the Star on the floor. The Time route picks up and
 stores those objects through normal inventory input before taking the Star.
+
+## Native map8 arrival checkpoint
+
+The opt-in `m11_dm1_pc34_normal_map8_arrival_real` test starts from
+the original PC34 boot with normal resources. It uses both original map6
+rations, paid Ya and Vi potions, and 384 native rest ticks. The route
+approaches the live Ghost118 from a reachable adjacent square and pays
+CHANI's Des Ew mana. It collects the original Solid key, destroys Door152
+with the Axe, uses a paid Ya for WUUF, opens the Solid lock, and consumes
+the original Skeleton Key on C003/C004. The native stair handoff reaches
+map8 at (12,26), facing south, with all three champions alive.
+
+Run with `ctest -R '^m11_dm1_pc34_normal_map8_arrival_real$' --output-on-failure`
+from a configured build with the original archive in the configured
+workspace data directory. Missing media skips the test. This checkpoint
+does not establish the subsequent map8 route or completion of the campaign.

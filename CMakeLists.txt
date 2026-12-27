@@ -15306,6 +15306,12 @@ if(BUILD_TESTING)
         unset(dm1_pc34_assisted_archive)
     endif()
     unset(dm1_pc34_natural_tomb_return_environment)
+    add_test(NAME m11_dm1_pc34_normal_map8_arrival_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_normal_map8_arrival_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1;FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY=1"
+        LABELS "dm1;dos;pc34;real-media;campaign;native;skip-safe")
     add_test(NAME m11_dm1_pc34_normal_map7_cheese_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     set_tests_properties(m11_dm1_pc34_normal_map7_cheese_real PROPERTIES

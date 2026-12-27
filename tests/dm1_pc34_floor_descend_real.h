@@ -144,6 +144,46 @@ static int dm1fd_plan_square(M11_GameViewState *s,int map,int goalX,int goalY,in
  if(goal<0)return 0;int count=0,route[N];while(prev[goal]>=0){route[count++]=via[goal];goal=prev[goal];}if(firstAction)*firstAction=count?route[count-1]:-1;return 1;
 #undef FDS_NODE
 }
+static int dm1fd_evade(M11_GameViewState *s,int map,int x,int y,int preference)
+{
+ static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
+ static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
+ unsigned short visits[32][32]={{0}};
+ for(int n=0;n<256&&dm1iron_party_alive(s);n++){
+  int px=s->world.party.mapX,py=s->world.party.mapY,action=-1;
+  if(s->world.party.mapIndex!=map)return 0;
+  if(px==x&&py==y)return 1;
+  if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
+  visits[px][py]++;
+  if(!dm1fd_plan_square(s,map,x,y,&action,0)||action<0){
+   int best=-100000;action=-1;
+   for(int a=0;a<4;a++){
+    struct MovementResult_Compat edge;struct PartyState_Compat predicted=s->world.party;
+    if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&predicted,moves[a],&edge)||edge.newMapIndex!=map)continue;
+    int nx=edge.newMapX,ny=edge.newMapY;
+    if(nx<0||ny<0||nx>=32||ny>=32||dm1m4_group(s,map,nx,ny)>=0)continue;
+    unsigned char tile=s->world.dungeon->tiles[map].squareData[nx*s->world.dungeon->maps[map].height+ny];
+    if(((tile>>5)&7)==DUNGEON_ELEMENT_STAIRS||((tile>>5)&7)==DUNGEON_ELEMENT_PIT)continue;
+    predicted.mapX=nx;predicted.mapY=ny;predicted.direction=edge.newDirection;
+    struct PostMoveResolution_Compat post;
+    if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&predicted,s->world.gameTick,&post)||post.finalMapIndex!=map||post.finalMapX!=nx||post.finalMapY!=ny)continue;
+    int near=30;
+    for(int gi=0;gi<s->world.things->groupCount;gi++){
+     int gx,gy;if(locate_group(s,gi,&gx,&gy,NULL)!=map)continue;
+     int d=abs(nx-gx)+abs(ny-gy);if(d<near)near=d;
+    }
+    int score=(near<6?near:6)*preference-abs(nx-x)-abs(ny-y)-visits[nx][ny]*4;
+    if(score>best){best=score;action=a;}
+   }
+   if(action<0){
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED) return 0;
+    continue;
+   }
+  }
+  if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED)return 0;
+ }
+ return 0;
+}
 static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
 {
  static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
@@ -2262,7 +2302,10 @@ static int dm1fd_unlock_solid(M11_GameViewState *s,unsigned char *fb)
 {
  const int map=7,sensorIndex=225,wallX=1,wallY=11,doorX=2,doorY=12;const unsigned short key=0x284d;
  FD_REQUIRE(s->world.party.mapIndex==map&&dm1cavern_owners(s,key)==1&&dm1iron_party_alive(s),"the original Solid key remains uniquely carried");
- if(!dm1fd_walk_to_square(s,map,2,11)){
+ int reachedLock=dm1fd_walk_to_square(s,map,2,11);
+ if(!reachedLock&&getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY"))
+  reachedLock=dm1fd_evade(s,map,2,11,8);
+ if(!reachedLock){
   int action=-1,terrain=dm1fd_plan_square(s,map,2,11,&action,1);
   fprintf(stderr,"Map7 Solid lock approach terrain%d pose%d,%d\n",terrain,s->world.party.mapX,s->world.party.mapY);
   if(!terrain)return 0;
