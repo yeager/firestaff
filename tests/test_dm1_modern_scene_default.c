@@ -64,5 +64,11 @@ int main(void)
     if (!dm1_modern_gpu_requested(M12_PRESENTATION_V22_MODERN, "1", "1")) return 17;
     if (dm1_modern_gpu_requested(M12_PRESENTATION_V21_UPSCALED, 0, 0)) return 18;
     if(!dynamic_scale_check())return 19;
+    if(dm1_modern_motion_blur_strength(0)!=0.20f)return 20;
+    if(dm1_modern_motion_blur_strength("0")!=0.0f)return 21;
+    if(dm1_modern_motion_blur_strength("0.5")!=0.5f)return 22;
+    if(dm1_modern_motion_blur_strength("nan")!=0.20f ||
+       dm1_modern_motion_blur_strength("1.1")!=0.20f ||
+       dm1_modern_motion_blur_strength("0.5x")!=0.20f)return 23;
     return 0;
 }

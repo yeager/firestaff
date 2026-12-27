@@ -1374,13 +1374,8 @@ static int progressive_compose(const M11_GameViewState *view,
         return ok;
     }
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
-    const char *blur=getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
-    if(live && blur){
-        char *end=NULL;
-        float value=strtof(blur,&end);
-        if(end!=blur && *end=='\0' && isfinite(value) && value>=0.0f && value<=1.0f)
-            fx.motionBlurStrength=value;
-    }
+    if(live)fx.motionBlurStrength=dm1_modern_motion_blur_strength(
+        getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     uint64_t poseKeys[DM1_MODERN_PRIMITIVE_CAPACITY]={0};
     static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
     static Dm1ModernEnvironment atrium;

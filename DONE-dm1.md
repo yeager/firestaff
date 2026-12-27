@@ -12009,3 +12009,10 @@ source and CPU/OpenGL tests verify the two finishes and ring relief.
 PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
 and icon checks exclude other garments sharing the graphic. Focused CPU and
 OpenGL tests cover cloth relief and source binding.
+
+## Modern velocity shutter
+
+Both Modern presenters share validation of the existing 0.20-strength
+depth-aware velocity shutter. Invalid settings retain the default and
+`FIRESTAFF_DM1_MODERN_MOTION_BLUR=0` disables it. Camera cuts discard motion,
+and the shutter excludes TAA jitter. Focused policy and velocity tests pass.

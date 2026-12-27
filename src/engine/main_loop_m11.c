@@ -2524,14 +2524,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
         view && dm1_modern_source_feature_requested(view->presentationMode, NULL, enabled);
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
-    const char *motionBlurSetting=getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
-    if(motionBlurSetting){
-        char *end=NULL;
-        float strength=strtof(motionBlurSetting,&end);
-        if(end!=motionBlurSetting&&*end=='\0'&&isfinite(strength)&&
-           strength>=0.0f&&strength<=1.0f)
-            fx.motionBlurStrength=strength;
-    }
+    fx.motionBlurStrength=dm1_modern_motion_blur_strength(
+        getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR"));
     int sourceSpriteLuminance = !adaptExposure &&
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE"),"1")==0;

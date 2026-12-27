@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Share motion-blur setting validation between the Modern DM1 presenters,
+  retaining the existing 0.20 default and the zero-strength override.
+
 - Smooth adjoining leather and plate armor surfaces in Modern DM1 while
   preserving sharp seams and material boundaries.
 - Render the source-backed Mail Aketon and Mithral Aketon with ring relief.
