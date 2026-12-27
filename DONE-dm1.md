@@ -156,6 +156,13 @@ uses its verified floor mesh on either side. Original-media CPU and
 OpenGL checks cover three views and the turn into a clipped D2L draw.
 A mismatched armour record or another shield with G553 prevents admission.
 
+## Modern 32:9 Hall corridors
+
+[Invisible Hall records](docs/dm1/DM1_MODERN_ULTRAWIDE.md#invisible-hall-records)
+now allow 29 more controlled PC34 poses. A native walk from the start
+exercises one through four records, both bands and mirror recruitment.
+CPU and OpenGL checks reject visible text and stale grid or record data.
+
 ## Modern 32:9 hidden wall fittings
 
 The side views now remain visible behind a single

@@ -16,6 +16,11 @@ establish that removing it would admit the pose. These counts describe
 controlled source checks without game ticks or AI activation. They do not
 measure reachable gameplay, cropped-display coverage or GPU presentation.
 
+After admitting [invisible Hall records](#invisible-hall-records), the
+same census passed 2,855 of 6,588 poses (43.3%). Map 0 rose from 127 to
+156 of 548. All other results were unchanged. The 257 first rejections
+at invisible corridor records translated into 29 additional clear views.
+
 The optional 32:9 Modern presentation also supports intermediate drawable
 ratios above 8:5. It crops the outer edges of the 32:9 world view without
 stretching the projection. Displays wider than 32:9 retain outer bars.
@@ -24,7 +29,8 @@ HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
 fake wall, up to four closed pits, up to two clear teleporter squares
-or unmarked floor sensors as described below. Supported groups are a lone walking
+or unmarked floor sensors as described below. The Hall also allows
+up to four invisible champion records in plain corridors. Supported groups are a lone walking
 Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
 projectiles, doors and unsupported terrain retain the fitted central canvas.
 
@@ -336,6 +342,43 @@ at (−2,101). A left turn restores the side view. The test checks the
 source icon, dimensions, direction, floor contact and absence of
 central changes. In a separate 3840 × 1080 SDL readback at (6,20,W),
 both margins rendered and the 1728 × 1080 center stayed byte-identical.
+
+## Invisible Hall records
+
+PC34 stores champion details in invisible C002 text records in Hall
+corridors. ReDMCSB `DUNGEON.C` F0172 lines 2665–2682 skips these records
+when selecting floor ornaments. Wall inscriptions follow a different
+branch at lines 2576–2593. `MOVESENS.C` lines 1630–1632 handles party
+entry messages and `TIMELINE.C` F0245 lines 949–959 can change visibility.
+The side pass neither decodes messages nor changes those events.
+
+On map 0 the side rays may cross up to four distinct plain `0x30`
+corridors, each with a single cell-zero text record in the champion
+catalog. Both compact and decoded records must be invisible, end the
+chain and agree on the text offset. Every square must still be clear
+floor without footprints. The random ornament flag, a visible message,
+other Things or a stale grid prevent reuse. A wall inscription never
+qualifies as a corridor record.
+
+The original-media test walks from (1,3,S) using ordinary inputs. Each
+row continues from the previous one. Digits 1 and 3 strafe left and
+right, 2 and 5 move back and forward, and 4 and 6 turn left and right.
+For each pose the centre remains byte-identical at 1280 × 800.
+Blocking one indicated floor square in a test grid changed these
+matching CPU and OpenGL samples, all in the intended band.
+
+| Pose | Input | Records | Blocked square | Band | CPU | OpenGL | Both |
+| --- | --- | ---: | --- | --- | ---: | ---: | ---: |
+| (7,10,E) | `5555111222221151151555553354` | 1 | (7,9) | Left | 24,997 | 24,998 | 24,995 |
+| (8,13,N) | `33534` | 2 | (7,13) | Left | 24,999 | 25,012 | 24,999 |
+| Same | | 2 | (9,13) | Right | 39,200 | 39,199 | 39,199 |
+| (12,13,E) | `322335356` | 4 | (13,12) | Left | 14,200 | 14,200 | 14,200 |
+| Same | | 4 | (13,14) | Right | 39,191 | 39,192 | 39,187 |
+| (12,10,N) | `5511112234` | 3 | (11,10) | Left | 25,000 | 25,027 | 25,000 |
+
+Continue with `53335555551` to (14,3,N). The side pass falls back.
+The ordinary mirror and recruitment clicks at (112,83) and (130,115)
+select mirror ordinal 5 and add one champion.
 
 ## Hidden wall fittings
 

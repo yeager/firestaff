@@ -306,6 +306,28 @@ static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short
     return lateral_no_footprints(view,x,z,square);
 }
 
+/* F0172:2665-2682 skips C002 in corridors. The Hall's invisible
+ * champion records do not draw a floor ornament. F0245:949-959 can
+ * change visibility, so check both representations before reuse. */
+static int lateral_mirror_record(const M11_GameViewState *view,unsigned short thing)
+{
+    const struct DungeonThings_Compat *t=view->world.things;
+    int i=THING_GET_INDEX(thing);
+    if(view->world.party.mapIndex || THING_GET_CELL(thing) ||
+       !view->mirrorCatalogAvailable || view->mirrorCatalog.count<1 ||
+       view->mirrorCatalog.count>CHAMPION_MIRROR_CATALOG_MAX ||
+       !t->textStrings || !t->rawThingData[THING_TYPE_TEXTSTRING] || !t->textData ||
+       i>=t->textStringCount || i>=t->thingCounts[THING_TYPE_TEXTSTRING])return 0;
+    const struct DungeonTextString_Compat *record=&t->textStrings[i];
+    const unsigned char *raw=t->rawThingData[THING_TYPE_TEXTSTRING]+
+        i*s_thingDataByteCount[THING_TYPE_TEXTSTRING];
+    return !record->visible && !(raw[2]&1) && record->next==THING_ENDOFLIST &&
+        F0512_DUNGEON_GetThingNext_Compat(t,thing)==THING_ENDOFLIST &&
+        record->textDataWordOffset==((raw[2]|(raw[3]<<8))>>3) &&
+        record->textDataWordOffset<t->textDataWordCount &&
+        F0676_CHAMPION_MirrorCatalogGetOrdinalForTextStringIndex_Compat(&view->mirrorCatalog,i)>=0;
+}
+
 /* F0172:2568-2621 assigns a wall fitting to THING_GET_CELL only.
  * Require the camera behind that face's plane, so no ray can see it,
  * even at the corner of the adjacent face or at a different scale. */
@@ -327,10 +349,10 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 }
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
- * wall fitting, one closed fake wall, unmarked floor sensors
- * or bare terrain (two teleporters or four closed pits). A hidden
- * fitting, closed fake wall or single bare cover may share the view
- * with one independently checked plate. */
+ * wall fitting, one closed fake wall, unmarked floor sensors,
+ * invisible Hall records or bare terrain (two teleporters or four
+ * closed pits). A hidden fitting, closed fake wall or single bare
+ * cover may share the view with one independently checked plate. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene,const M11_Dm1LateralTarget *target)
@@ -339,6 +361,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     int meshX=0,meshZ=0,wallMismatch=0,fakeWall=-1;
     int portals[2]={-1,-1};
     int pits[4],pitCount=0;
+    struct { int square; unsigned short thing; } records[4];
+    int recordCount=0;
     unsigned short firstPortal=THING_NONE;
     LateralSensor sensors[3];
     int sensorCount=0;
@@ -456,7 +480,21 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                     }else if(fitting.thing!=thing || fitting.x!=x || fitting.z!=z)return 0;
                     break;
                 }
-                if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
+                if(THING_GET_TYPE(thing)==THING_TYPE_TEXTSTRING){
+                    int i=0;
+                    while(i<recordCount && records[i].square!=index){
+                        if(records[i].thing==thing)return 0;
+                        i++;
+                    }
+                    if(i==recordCount){
+                        if(recordCount>=4 || square!=0x30 ||
+                           (scene && scene->sourceClass[z][x]!=1) ||
+                           !lateral_pc34_pose(view,camera,fx,fz) ||
+                           !lateral_mirror_record(view,thing) ||
+                           !lateral_no_footprints(view,x,z,square))return 0;
+                        records[i].square=index;records[i].thing=thing;recordCount++;
+                    }else if(records[i].thing!=thing)return 0;
+                }else if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
                     if(found!=THING_NONE || !lateral_unmarked_sensors(view,thing,x,z,
                         tiles[x*map->height+z],sensors,&sensorCount))return 0;
                 }else if(found==THING_NONE){
@@ -472,6 +510,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
+    if(recordCount)return !wallMismatch && fitting.thing==THING_NONE && !sensorCount &&
+        found==THING_NONE && !pitCount && fakeWall<0 && portals[0]<0;
     if(fitting.thing!=THING_NONE && sensorCount){
         /* F0172 checks the decorated wall face and the adjacent floor
          * independently. Both chains must end after their first sensor. */

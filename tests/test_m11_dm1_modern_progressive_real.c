@@ -40,7 +40,7 @@ static unsigned lateralAttempts;
 static int lateralExpected,lateralVerified;
 static int sideX,sideZ,sideFacing,sideVisible,sideLeft;
 typedef struct LateralTerrain { int kind,x,z,left; } LateralTerrain;
-enum { LATERAL_WALL_FITTING = -1 };
+enum { LATERAL_HALL_RECORD = -2, LATERAL_WALL_FITTING = -1 };
 static LateralTerrain sideTerrain[2];
 static int sideCropWidth;
 static int coinSubtype,coinCell;
@@ -188,6 +188,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             free(base);free(without);
             fprintf(stderr,"%s (%d,%d) CPU %u GL %u overlap %u\n",
                     sideCropWidth?"Cropped terrain":
+                    tile->kind==LATERAL_HALL_RECORD?"Hall record":
                     tile->kind==LATERAL_WALL_FITTING?"Wall fitting":
                     wall?"Fake wall":tile->kind==DUNGEON_ELEMENT_PIT?"Closed pit":"Teleporter",
                     tile->x,tile->z,hits,changes,both);
@@ -2574,6 +2575,117 @@ static int lateral_plain_floor_grid(Dm1ModernScene *grid,const struct DungeonDat
         if(!dm1_modern_scene_set_cell(grid,k,j,!floor,0))return 0;
         grid->sourceClass[j][k]=floor;
     }
+    return 1;
+}
+
+/* Walk from the PC34 start. Unlike a wall inscription, these C002
+ * champion records sit in corridors and F0172 passes over them.
+ * Block the first one or two off-centre squares in a control grid. */
+static int lateral_hall_record_check(M11_GameViewState *s,const char *archive,
+                                     uint8_t *indexed,uint8_t *rgba)
+{
+    static const struct {
+        const char *input;
+        int x,z,dir,count;
+        struct { int x,z,thing; } record[4];
+    } route[]={
+        {"5555111222221151151555553354",7,10,1,1,{{7,9,0x801}}},
+        {"33534",8,13,0,2,{{7,13,0x802},{9,13,0x808}}},
+        {"322335356",12,13,1,4,{{13,12,0x811},{13,14,0x812},{14,12,0x815},{12,13,0x810}}},
+        {"5511112234",12,10,0,3,{{11,10,0x80b},{9,9,0x807},{12,9,0x80f}}}
+    };
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    if(!M11_GameView_StartDm1(s,archive))return 0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    const struct DungeonDatState_Compat *d=s->world.dungeon;
+    struct DungeonThings_Compat *t=s->world.things;
+    if(s->world.party.mapIndex || s->world.party.mapX!=1 || s->world.party.mapY!=3 ||
+       s->world.party.direction!=2 || !t->textStrings || t->textStringCount<=0x15 ||
+       !t->rawThingData[THING_TYPE_TEXTSTRING] || t->thingCounts[THING_TYPE_TEXTSTRING]<=0x15)
+        return 0;
+    static Dm1ModernScene grid;
+    if(!lateral_plain_floor_grid(&grid,d,0))return 0;
+    for(size_t i=0;i<sizeof(route)/sizeof(route[0]);i++){
+        torch_walk(s,route[i].input);
+        M11_GameView_Draw(s,indexed,320,200);
+        int x=route[i].x,z=route[i].z,dir=route[i].dir;
+        if(s->world.party.mapIndex || s->world.party.mapX!=x ||
+           s->world.party.mapY!=z || s->world.party.direction!=dir)return 0;
+        Dm1ModernCamera camera={0};
+        camera.x=x+0.5f;camera.z=z+0.5f;
+        camera.yawRadians=(dir-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+        if(!M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+        for(int k=0;k<route[i].count;k++){
+            int tx=route[i].record[k].x,tz=route[i].record[k].z,thing=route[i].record[k].thing;
+            int idx=THING_GET_INDEX(thing),forward=dir?tx-x:z-tz,side=dir?tz-z:tx-x;
+            unsigned char *tile=d->tiles[0].squareData+tx*d->maps[0].height+tz;
+            struct DungeonTextString_Compat *record=&t->textStrings[idx];
+            unsigned char *raw=t->rawThingData[THING_TYPE_TEXTSTRING]+
+                idx*s_thingDataByteCount[THING_TYPE_TEXTSTRING];
+            if(*tile!=0x30 || F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,0,tx,tz)!=thing ||
+               record->next!=THING_ENDOFLIST || record->visible || (raw[2]&1) ||
+               M11_GameView_GetFloorOrnamentOrdinal(s,forward,side))return 0;
+            /* Both the decoded timeline state and the compact record
+             * must stay invisible. Neither alone can authorize reuse. */
+            record->visible=1;
+            int reused=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            raw[2]|=1;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            record->visible=0;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            raw[2]&=0xfe;
+            grid.sourceClass[tz][tx]=2;
+            reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+            grid.sourceClass[tz][tx]=1;
+            *tile=0x38;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            *tile=0x30;
+            if(reused)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(!k || (k==1 && side>0))
+                sideTerrain[k]=(LateralTerrain){LATERAL_HALL_RECORD,tx,tz,side<0};
+#endif
+        }
+        if(!i){
+            unsigned char *raw=t->rawThingData[THING_TYPE_TEXTSTRING]+
+                s_thingDataByteCount[THING_TYPE_TEXTSTRING];
+            raw[0]=0x02;raw[1]=0x08;
+            int reused=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            raw[0]=0xfe;raw[1]=0xff;
+            raw[2]^=8;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            raw[2]^=8;
+            s->mirrorCatalogAvailable=0;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            s->mirrorCatalogAvailable=1;
+            DM1_V1_NeedsScentListPc34Compat saved=s->championScents;
+            int a=s->world.magic.firstScentIndex,b=s->world.magic.lastScentIndex;
+            s->championScents.count=1;
+            s->championScents.entries[0]=(DM1_V1_NeedsScentPc34Compat){7,9,0,1};
+            s->world.magic.firstScentIndex=0;s->world.magic.lastScentIndex=1;
+            reused|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            s->championScents=saved;
+            s->world.magic.firstScentIndex=a;s->world.magic.lastScentIndex=b;
+            if(reused)return 0;
+        }
+        if(!lateral_center_unchanged(s,indexed,rgba))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        memset(sideTerrain,0,sizeof(sideTerrain));
+#endif
+    }
+    /* A mirror facing the party still owns the original click targets. */
+    torch_walk(s,"53335555551");
+    M11_GameView_Draw(s,indexed,320,200);
+    Dm1ModernCamera front={0};
+    front.x=14.5f;front.z=3.5f;front.yawRadians=-1.570796327f;front.fieldOfViewRadians=1.10f;
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    if(s->world.party.mapX!=14 || s->world.party.mapY!=3 || s->world.party.direction ||
+       M11_Dm1ModernLateralSourceVisible(s,&front) ||
+       !pointer_click(s,indexed,112,83,left) || s->candidateMirrorOrdinal!=5 ||
+       !pointer_click(s,indexed,130,115,left) || s->world.party.championCount!=1)return 0;
+    printf("PC34 32:9 Hall corridor records, native walk and mirror recruitment\n");
     return 1;
 }
 
@@ -6690,6 +6802,7 @@ int main(void)
         if(!lateral_sensor_check(&view,indexed,rgba) ||
            !lateral_sensor_pair_check(&view,archive,indexed,rgba) ||
            !lateral_wall_sensor_check(&view,archive,indexed,rgba))goto done;
+        if(!lateral_hall_record_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_wall_plate_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_fake_wall_check(&view,archive,indexed,rgba) ||
            !lateral_teleporter_check(&view,archive,indexed,rgba))goto done;
