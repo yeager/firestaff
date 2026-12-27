@@ -13369,3 +13369,14 @@ clamped borders. The pass restores the tested host GL state.
 Synthetic state and edge tests and original F31E/J viewport texture tests
 passed. The latter verify 1:1 output and scaled corner samples. Render scale
 selection and integration with the live presenter remain open.
+
+## CSB wall decals in the scene shader
+
+The wide renderer accepts projected wall decals alongside floor decals.
+Both use the scene BRDF, lighting, atmosphere, depth test and motion output.
+Native source-key coverage stays nearest-sampled. Synthetic occlusion and
+invalid-input tests passed, and F31E/J wall artwork tests matched CPU and
+shared-texture output. The original floor and Modern GL tests passed too.
+
+Wall ordinal resolution and visibility admission are still separate from
+the renderer. No live presenter uses this wall pass yet.

@@ -6,6 +6,7 @@
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v22_floor_ornament_world.h"
+#include "csb_v22_wall_ornament_world.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -267,6 +268,32 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
     CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
     const CSB_V22_GLFloorDecal *decals, int decal_count,
+    const float projection[16]);
+
+/* Source wall artwork and projected wall quad. Inputs are borrowed for the
+ * draw. Wall and floor decals share the scene shader and depth buffer. */
+typedef struct CSB_V22_GLWallDecal {
+    const CSB_V22_WallOrnamentWorld *world;
+    const uint8_t *rgba;
+    size_t rgba_size;
+    int width, height;
+} CSB_V22_GLWallDecal;
+#define CSB_V22_GL_MAX_WALL_DECALS 32
+
+int csb_v22_gl_renderer_draw_wide_with_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, int wall_count,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+
+/* Borrowed display texture, with the same lifetime and synchronization
+ * contract as draw_wide_shared. Zero indicates rejection. */
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, int wall_count,
     const float projection[16]);
 
 /* Draw the same wide scene directly into the renderer's display texture.
