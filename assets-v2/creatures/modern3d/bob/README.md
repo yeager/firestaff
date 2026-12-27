@@ -493,10 +493,18 @@ starting at offset 998. The highlight sizes and timing are inferred.
 The 64×87 front and rear and 64×89 profile and attack guide the
 arched back, horned brow, gold eyes, coiled arms and split toes.
 G660 uncurls the arms, opens the jaw and tips the torso forward.
-Bob verifies 53 closed components in the 2,787-vertex, 5,362-triangle
-mesh at rest, strike and both gait extremes. The gait and reach are
-inferred. The coils are thicker than the narrow tips in the original.
-The brown and cobalt materials approximate the lit palette.
+One surface now joins the pectorals, shoulders and neck. The cobalt
+waist narrows between the rib cage and hips. The muscle contours,
+gait and reach are inferred. The coils are thicker than the narrow
+tips in the original. The brown and cobalt materials approximate
+the lit palette.
+
+The waist uses the first 122 vertices. The skull follows it to
+keep the red mantle at its original offset. The torso starts at
+316 and has 26 rings of 20 vertices between its two poles. Bob
+verified all 36 named parts as closed volumes at rest, on contact
+and at both gait extremes. The mesh contains 41 connected components,
+2,787 vertices and 5,410 triangles.
 
 The Modern renderers add shallow striations to the ochre body.
 These fine lines are inferred. Keep both 42-point biceps starting

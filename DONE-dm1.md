@@ -488,6 +488,16 @@ from PC34 G645. Six map 11 views and controlled front and strike views
 at (9,24) facing north kept the original ownership masks on CPU and
 OpenGL. Both swords retain their geometry and finish.
 
+## Modern Demon torso
+
+The Demon’s upper body now bends from a narrow waist into a single
+surface across both shoulders and the neck. The four baked poses
+retain the previous bounds and limb motion. On CPU and OpenGL,
+five PC34 map 12 views kept the same indexed frames and creature
+ownership masks. They include a controlled G660 strike at (13,16)
+facing south and two distances for the pair at (19,5). The G658
+and G909 profiles preserved 206 and 374 side-floor writes.
+
 ## Modern Demon spine
 
 Bob reproduced all 2,787 vertices at rest and in the strike.

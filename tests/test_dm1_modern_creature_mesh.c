@@ -760,7 +760,20 @@ int main(void){
    CHECK(rest>0.58f&&strike<0.33f);
   }else if(t==22){
    /* G660 uncurls the G657 cobalt forearms and lunges. */
-   CHECK(!asset&&a.vertexCount==2787&&a.indexCount==16086);
+   CHECK(!asset&&a.vertexCount==2787&&a.indexCount==16230);
+   /* The chest widens from the waist to the shoulders. Both
+    * pectorals stand proud of the sternum through the lunge. */
+   for(int pose=0;pose<2;pose++){
+    const DM1ModernCreatureVertex *torso=(pose?b.vertices:a.vertices)+317;
+    const DM1ModernCreatureVertex *waist=torso+3*20,*chest=torso+13*20;
+    const DM1ModernCreatureVertex *shoulders=torso+19*20;
+    for(int side=0;side<2;side++){
+     int edge=side?15:5;
+     CHECK(fabsf(chest[edge].x)>1.9f*fabsf(waist[edge].x));
+     CHECK(chest[side?19:1].z>chest[0].z+0.05f);
+     CHECK(shoulders[edge].y>shoulders[0].y+0.06f);
+    }
+   }
    DM1ModernCreatureMaterial coils,gold;
    CHECK(dm1_modern_creature_material(t,1,&coils)&&dm1_modern_creature_material(t,3,&gold));
    CHECK(coils.baseColor[2]>coils.baseColor[0]*5&&gold.emissive[1]>0.4f);
