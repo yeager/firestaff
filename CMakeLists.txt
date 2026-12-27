@@ -10004,6 +10004,26 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_link_libraries(test_csb_v22_normal_filter_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
             add_test(NAME csb_v22_normal_filter_gl COMMAND test_csb_v22_normal_filter_gl)
             set_tests_properties(csb_v22_normal_filter_gl PROPERTIES SKIP_RETURN_CODE 77)
+            # Exercise the real viewport texture through SDL and lazy capture.
+            add_executable(test_csb_v22_wide_viewport_sdl_original
+                tests/test_csb_v22_wide_viewport_sdl_original.c)
+            target_link_libraries(test_csb_v22_wide_viewport_sdl_original PRIVATE
+                firestaff_csb_v22_gpu firestaff_csb_v22_wide_sdl)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_wide_sdl_data_dir CDATA)
+                else()
+                    set(_wide_sdl_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_wide_viewport_sdl_original_${_edition}
+                    COMMAND test_csb_v22_wide_viewport_sdl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_sdl_data_dir}/DUNGEON.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_sdl_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
+                    "${_edition}")
+                set_tests_properties(csb_v22_wide_viewport_sdl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
             add_executable(test_csb_v22_wide_sdl tests/test_csb_v22_wide_sdl.c)
             target_link_libraries(test_csb_v22_wide_sdl PRIVATE
                 firestaff_csb_v22_wide_sdl OpenGL::GL)

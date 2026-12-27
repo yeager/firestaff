@@ -13286,3 +13286,12 @@ byte and checked invalid weights and output policy restoration.
 Original F31E/J GPU tests now compare every filtered ceiling sample against
 the nine-tap source raster calculation at native, scaled and wide extents.
 The filter uses integral two-texel offsets. The full Modern smoke passed.
+
+## CSB wide viewport to SDL integration test
+
+A controlled F31 corridor now passes through the real wide GPU viewport,
+shared texture and standalone SDL compositor at 768x216. F31E/J matched
+165,888 pixels each against the CPU composition, including lazy capture
+and texture ownership after reset. The indexed HUD is a deterministic
+test pattern with the original palette, not a live decoded HUD. The game
+loop remains unchanged.
