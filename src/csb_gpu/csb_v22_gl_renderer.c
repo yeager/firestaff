@@ -289,6 +289,7 @@ static const char scene_fragment_source[] =
 #include "csb_v22_horizontal_tint_glsl.inc"
 #include "csb_v22_horizontal_relief_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
+#include "csb_v22_pit_lighting_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
@@ -370,6 +371,12 @@ static const char scene_fragment_source[] =
     "if(source_mask!=0&&planar_pass==0&&abs(n0.y)>0.95&&"
     "(abs(world_pos.y)<0.001||abs(world_pos.y-1.0)<0.001))"
     "ao*=wall_contact_ao(world_pos.xz);"
+    /* Only the source mesh extends below the floor, along pit shafts.
+     * Actors and decals retain their own material lighting. */
+    "bool pit_shaft=source_mask!=0&&planar_pass==0&&"
+    "world_pos.y< -0.0001&&abs(n0.y)<0.05;"
+    "if(pit_shaft)ao*=pit_indirect_visibility(-world_pos.y);"
+
 
     "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
     "vec2 dudx=dFdx(uv),dudy=dFdy(uv);\n"
@@ -412,7 +419,8 @@ static const char scene_fragment_source[] =
     "vec3 f=f0+(vec3(1.0)-f0)*pow(1.0-vh,5.0);\n"
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
     "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
-    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity;\n"
+    "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
+    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity*pit_direct;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
     /* Smooth finite range avoids a visible boundary as torches move.
      * The minimum distance bounds the inverse-square singularity. */
@@ -420,6 +428,7 @@ static const char scene_fragment_source[] =
     "vec3 delta=torch_lights[i].xyz-world_pos;float d2=dot(delta,delta);"
     "if(d2<2.25&&d2>1e-8){"
     "float visibility=torch_visibility(torch_lights[i].xyz,world_pos);"
+    "if(pit_shaft)visibility*=pit_light_visibility(world_pos,torch_lights[i].xyz);"
     "if(world_pos.y<0.015&&n0.y>0.85&&actor_shadow_count>0)"
     "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"
@@ -433,7 +442,7 @@ static const char scene_fragment_source[] =
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
-    "env_f*env_s*source_specular_light;\n"
+    "env_f*env_s*source_specular_light*(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
     "radiance+=albedo*emission;\n"
     "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
     "float shade=0.0;"

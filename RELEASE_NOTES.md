@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern open pit shafts now shade with depth and block light outside their openings.
+
 - CSB Modern panoramic scenes now show animated, translucent teleporter fields.
 
 - CSB Modern can opt into panoramic 3D presentation with
