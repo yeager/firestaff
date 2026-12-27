@@ -75,6 +75,12 @@ void dm1_modern_gl_temporal_reset(Dm1ModernGl *backend);
 int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
                                       const Dm1ModernScene *scene,
                                       const Dm1ModernCamera *camera);
+/* Optional bounded screen-space floor reflections. Apply after contacts and
+ * before temporal resolve. Unavailable depth, targets or shader leave the
+ * original HDR frame usable. Off-screen and rejected rays retain HDR IBL. */
+int dm1_modern_gl_apply_reflections_hdr(Dm1ModernGl *backend,
+                                       const Dm1ModernScene *scene,
+                                       const Dm1ModernCamera *camera,float strength);
 /* Optional source-primitive floor contact presentation. For parity this
  * excludes bloom, motion blur, and temporal resolve. Call after GL render. */
 int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,

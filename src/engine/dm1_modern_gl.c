@@ -106,13 +106,16 @@ typedef struct GlState {
  GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
  GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
  GLuint contactFbo,contactTexture,contactGroundTexture;
+ GLuint reflectionProgram,reflectionCompositeProgram,reflectionTraceFbo,reflectionTrace;
+ GLuint reflectionFbo,reflectionTexture;
+ int reflectionApplied,geometryValid;
  GLuint sampleFbo,sampleColor,sampleDepth;
  GLuint shadowFbo,shadowCube,shadowProgram;
  int meshShadows,shadowUnavailable;
  int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
- int sourceDetailEnabled,temporalDetailEnabled;
+ int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
  GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
@@ -581,7 +584,7 @@ static const char fragment_shader[]=
  "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
- " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),1.0);\n"
+ " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
  "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
@@ -610,6 +613,75 @@ static const char *present_vertex_shader=
  "#version 330 core\n"
  "const vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));\n"
  "void main(){gl_Position=vec4(p[gl_VertexID],0,1);}\n";
+/* Trace only the visible floor. The environment contribution is subtracted
+ * before adding the screen hit, so a failed trace retains the original IBL. */
+static const char reflection_fragment_shader[]=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap,normalMap,depthMap,environmentMap,brdfMap;\n"
+ "uniform usampler2D materialMap;uniform int floorMaterial;uniform float tanHalf,environmentMaxLod,strength;\n"
+ "uniform vec2 forward,jitter;uniform vec3 floorF0;out vec4 correction;\n"
+ "float depthAt(ivec2 p){float d=texelFetch(depthMap,p,0).r;return 3.2/(64.0-d*63.95);}\n"
+ "float longitude(vec2 d){return all(equal(d,vec2(0)))?0.5:atan(d.y,d.x)/6.2831853+0.5;}\n"
+ "vec2 project(vec3 p,vec2 size){return (vec2(0.5)+vec2(p.x/tanHalf,p.y*size.x/size.y/tanHalf)/(2.0*p.z))*size+vec2(jitter.x,-jitter.y)-0.5;}\n"
+ "void main(){ivec2 size=textureSize(depthMap,0);ivec2 p=min(2*ivec2(gl_FragCoord.xy)+ivec2(1),size-1);\n"
+ " correction=vec4(0);if(texelFetch(materialMap,p,0).r!=uint(floorMaterial))return;\n"
+ " vec3 nw=texelFetch(normalMap,p,0).xyz;if(nw.y<0.92)return;\n"
+ " float rough=texelFetch(hdrMap,p,0).a;if(rough>0.98)return;\n"
+ " float z=depthAt(p);if(z>20.0||z<0.06)return;vec2 sz=vec2(size);\n"
+ " vec2 ndc=2.0*(vec2(p)+0.5-vec2(jitter.x,-jitter.y))/sz-1.0;\n"
+ " vec3 pos=vec3(ndc.x*z*tanHalf,ndc.y*z*tanHalf*sz.y/sz.x,z);\n"
+ " vec2 right=vec2(-forward.y,forward.x);\n"
+ " vec3 n=normalize(vec3(dot(nw.xz,right),nw.y,dot(nw.xz,forward)));\n"
+ " vec3 incident=normalize(pos),ray=reflect(incident,n),start=pos+n*0.035;\n"
+ " float lastT=0.0,previousGap=-1.0,hitT=0.0;vec2 hit=vec2(-1);\n"
+ " int steps=rough>0.65?16:24;for(int i=1;i<=24;i++){if(i>steps)break;float f=float(i)/float(steps),t=0.04+6.0*f*f;vec3 q=start+ray*t;\n"
+ "  if(q.z<=0.06)break;vec2 pixel=project(q,sz);\n"
+ "  if(any(lessThan(pixel,vec2(0)))||any(greaterThanEqual(pixel,sz)))break;\n"
+ "  ivec2 ip=ivec2(pixel);float gap=q.z-depthAt(ip);\n"
+ "  if(gap>=0.0&&previousGap<0.0&&texelFetch(materialMap,ip,0).r!=uint(floorMaterial)){\n"
+ "   float lo=lastT,hi=t;vec2 candidate=pixel;float endGap=gap;\n"
+ "   for(int j=0;j<4;j++){float mid=(lo+hi)*0.5;vec3 r=start+ray*mid;vec2 uv=project(r,sz);\n"
+ "    ivec2 qi=clamp(ivec2(uv),ivec2(0),size-1);float g=r.z-depthAt(qi);\n"
+ "    if(g>=0.0){hi=mid;candidate=uv;endGap=g;}else lo=mid;}\n"
+ "   ivec2 qi=clamp(ivec2(candidate),ivec2(0),size-1);\n"
+ "   if(endGap<0.08+0.015*q.z&&texelFetch(materialMap,qi,0).r!=uint(floorMaterial)){hit=candidate;hitT=hi;break;}\n"
+ "  }previousGap=gap;lastT=t;\n"
+ " }if(hit.x<0.0)return;\n"
+ " float edge=min(min(hit.x,hit.y),min(sz.x-hit.x,sz.y-hit.y));\n"
+ " float confidence=smoothstep(0.0,24.0,edge)*(1.0-smoothstep(4.5,6.0,hitT))*\n"
+ "  (1.0-smoothstep(0.55,0.98,rough))*strength;\n"
+ " vec3 world=vec3(right.x*ray.x+forward.x*ray.z,ray.y,right.y*ray.x+forward.y*ray.z);\n"
+ " vec2 uv=vec2(longitude(world.xz),acos(clamp(world.y,-1.0,1.0))/3.14159265);\n"
+ " vec3 env=textureLod(environmentMap,uv,rough*environmentMaxLod).rgb;\n"
+ " float nv=max(dot(n,-incident),0.001);vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
+ " vec3 weight=floorF0*brdf.x+brdf.y;\n"
+ " ivec2 hp=clamp(ivec2(hit),ivec2(0),size-1);uint owner=texelFetch(materialMap,hp,0).r;\n"
+ " vec3 reflected=texelFetch(hdrMap,hp,0).rgb;float count=1.0;\n"
+ /* Rough surfaces integrate a small footprint. Do not mix across owners or
+  * depth discontinuities at silhouettes. */
+ " float radius=min(12.0,rough*rough*hitT*sz.x/(2.0*tanHalf*max(depthAt(hp),0.1))*0.35);\n"
+ " if(radius>1.0){for(int k=0;k<4;k++){vec2 axis=k==0?vec2(1,0):k==1?vec2(-1,0):k==2?vec2(0,1):vec2(0,-1);\n"
+ "  ivec2 q=clamp(hp+ivec2(round(axis*radius)),ivec2(0),size-1);\n"
+ "  if(texelFetch(materialMap,q,0).r==owner&&abs(depthAt(q)-depthAt(hp))<0.08+0.03*depthAt(hp)){\n"
+ "   reflected+=texelFetch(hdrMap,q,0).rgb;count+=1.0;}}}reflected/=count;\n"
+ " correction=vec4((reflected-env)*weight*confidence,1);}\n";
+
+static const char reflection_composite_shader[]=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap,normalMap,depthMap,traceMap;uniform usampler2D materialMap;\n"
+ "uniform int floorMaterial;out vec4 result;\n"
+ "float depthAt(ivec2 p){float d=texelFetch(depthMap,p,0).r;return 3.2/(64.0-d*63.95);}\n"
+ "void main(){ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);result=texelFetch(hdrMap,p,0);\n"
+ " if(texelFetch(materialMap,p,0).r!=uint(floorMaterial)||texelFetch(normalMap,p,0).y<0.92)return;\n"
+ " float d=depthAt(p),sum=0.0;vec3 delta=vec3(0);vec2 at=(vec2(p)-1.0)*0.5;\n"
+ " ivec2 base=ivec2(floor(at)),ts=textureSize(traceMap,0);vec2 f=fract(at);\n"
+ " for(int y=0;y<2;y++)for(int x=0;x<2;x++){ivec2 q=clamp(base+ivec2(x,y),ivec2(0),ts-1);\n"
+ "  ivec2 src=min(2*q+ivec2(1),size-1);float w=(x==0?1.0-f.x:f.x)*(y==0?1.0-f.y:f.y);\n"
+ "  if(texelFetch(materialMap,src,0).r!=uint(floorMaterial)||texelFetch(normalMap,src,0).y<0.92||\n"
+ "     abs(depthAt(src)-d)>0.08+0.025*d)continue;\n"
+ "  delta+=w*texelFetch(traceMap,q,0).rgb;sum+=w;}\n"
+ " if(sum>0.001)result.rgb=max(vec3(0),result.rgb+delta/sum);}\n";
+
 static const char *present_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
@@ -668,7 +740,7 @@ static const char *present_fragment_shader=
  "   }\n"
  "  }\n"
  " }\n"
- " if(linearOnly!=0){outColor=vec4(hdr,1);return;}\n"
+ " if(linearOnly!=0){outColor=vec4(hdr,texelFetch(hdrMap,p,0).a);return;}\n"
  " float occlusion=0.0;\n"
  /* Cross bloom and contact AO sample the same four neighbors. Keep
   * their tap order and edge checks together and fetch normals only
@@ -881,6 +953,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
   if(state->contactTexture)state->gl.DeleteTextures(1,&state->contactTexture);
+  if(state->reflectionTrace)state->gl.DeleteTextures(1,&state->reflectionTrace);
+  if(state->reflectionTexture)state->gl.DeleteTextures(1,&state->reflectionTexture);
   if(state->contactGroundTexture)state->gl.DeleteTextures(1,&state->contactGroundTexture);
   if(state->temporalColor[0])state->gl.DeleteTextures(1,&state->temporalColor[0]);
   if(state->temporalColor[1])state->gl.DeleteTextures(1,&state->temporalColor[1]);
@@ -911,6 +985,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
  if(state->contactFbo)state->gl.DeleteFramebuffers(1,&state->contactFbo);
+ if(state->reflectionTraceFbo)state->gl.DeleteFramebuffers(1,&state->reflectionTraceFbo);
+ if(state->reflectionFbo)state->gl.DeleteFramebuffers(1,&state->reflectionFbo);
  if(state->temporalFbo[0])state->gl.DeleteFramebuffers(1,&state->temporalFbo[0]);
  if(state->temporalFbo[1])state->gl.DeleteFramebuffers(1,&state->temporalFbo[1]);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
@@ -918,6 +994,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->program)state->gl.DeleteProgram(state->program);
  if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
  if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
+ if(state->reflectionProgram)state->gl.DeleteProgram(state->reflectionProgram);
+ if(state->reflectionCompositeProgram)state->gl.DeleteProgram(state->reflectionCompositeProgram);
  free(state);backend->state=NULL;
 }
 
@@ -1005,12 +1083,12 @@ fail:
 static void release_viewport_targets(GlState *s){
  GlApi *g=&s->gl;
  GLuint textures[]={s->hdr,s->presentTexture,s->material,s->normal,s->velocity,s->depth,
-                    s->sampleColor,s->sampleDepth,s->contactTexture,
+                    s->sampleColor,s->sampleDepth,s->contactTexture,s->reflectionTrace,s->reflectionTexture,
                     s->temporalColor[0],s->temporalColor[1],
                     s->temporalMeta[0],s->temporalMeta[1],
                     s->temporalMaterial[0],s->temporalMaterial[1]};
  GLuint fbos[]={s->fbo,s->presentFbo,s->sampleFbo,s->contactFbo,
-                s->temporalFbo[0],s->temporalFbo[1]};
+                s->temporalFbo[0],s->temporalFbo[1],s->reflectionTraceFbo,s->reflectionFbo};
  for(size_t i=0;i<sizeof(textures)/sizeof(textures[0]);i++)
   if(textures[i])g->DeleteTextures(1,&textures[i]);
  for(size_t i=0;i<sizeof(fbos)/sizeof(fbos[0]);i++)
@@ -1018,6 +1096,8 @@ static void release_viewport_targets(GlState *s){
  s->hdr=s->presentTexture=s->material=s->normal=s->velocity=s->depth=0;
  s->sampleColor=s->sampleDepth=s->sampleFbo=s->contactTexture=s->contactFbo=0;
  s->fbo=s->presentFbo=0;
+ s->reflectionTrace=s->reflectionTexture=s->reflectionTraceFbo=s->reflectionFbo=0;
+ s->reflectionApplied=s->geometryValid=0;
  memset(s->temporalColor,0,sizeof(s->temporalColor));
  memset(s->temporalMeta,0,sizeof(s->temporalMeta));
  memset(s->temporalMaterial,0,sizeof(s->temporalMaterial));
@@ -2191,6 +2271,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
+ state->reflectionApplied=0;state->geometryValid=0;
  state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
      scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
@@ -2441,7 +2522,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(result){
   state->motionJitterX=camera->jitterX-camera->previousJitterX;
   state->motionJitterY=-(camera->jitterY-camera->previousJitterY);
-  state->rendered=1;
+  state->rendered=1;state->geometryValid=1;
  }
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
 finish:
@@ -2477,6 +2558,7 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
                GL_RGBA,GL_FLOAT,rgba);
  free(rgba);
  s->rendered=1;s->contactApplied=0;s->temporalValid=0;
+ s->reflectionApplied=0;s->geometryValid=0;
  s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
  s->motionJitterX=s->motionJitterY=0.0f;
  s->temporalResolved=0;s->contactCount=0;
@@ -2531,7 +2613,7 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
     s->temporalResolved?s->temporalColor[s->temporalIndex]:
-    s->contactApplied?s->contactTexture:s->hdr);
+    s->reflectionApplied?s->reflectionTexture:s->contactApplied?s->contactTexture:s->hdr);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
@@ -2654,13 +2736,14 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  uniform_integer(g,s->temporalProgram,"historyMaterial",7);
  uniform1(g,s->temporalProgram,"historyWeight",fmaxf(0.0f,fminf(0.98f,historyWeight)));
  uniform_integer(g,s->temporalProgram,"historyValid",
-                 s->temporalValid&&s->sourceDetailEnabled==s->temporalDetailEnabled);
+                 s->temporalValid&&s->sourceDetailEnabled==s->temporalDetailEnabled&&
+                 s->reflectionApplied==s->temporalReflectionEnabled);
  uniform1(g,s->temporalProgram,"sourceDetailTolerance",
           s->sourceDetailEnabled>=2?12.0f/255.0f:12.0f/128.0f);
  uniform_integer(g,s->temporalProgram,"rejectSourceDetail",
                  s->sourceDetailEnabled||s->temporalDetailEnabled);
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
-    s->contactApplied?s->contactTexture:s->hdr);
+    s->reflectionApplied?s->reflectionTexture:s->contactApplied?s->contactTexture:s->hdr);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
@@ -2672,6 +2755,7 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->temporalIndex=next;s->temporalValid=1;s->temporalResolved=1;
  s->temporalDetailEnabled=s->sourceDetailEnabled;
+ s->temporalReflectionEnabled=s->reflectionApplied;
  return 1;
 }
 
@@ -2750,6 +2834,100 @@ static int ensure_contact_target(GlState *s){
  g->BindFramebuffer(GL_FRAMEBUFFER,0);return 1;
 }
 
+static GLuint reflection_program(GlApi *g,const char *fragmentSource){
+ GLuint vertex=compile_shader(g,GL_VERTEX_SHADER,present_vertex_shader);
+ GLuint fragment=compile_shader(g,GL_FRAGMENT_SHADER,fragmentSource),program=0;
+ GLint linked=0;
+ if(vertex&&fragment){
+  program=g->CreateProgram();
+  if(program){
+   g->AttachShader(program,vertex);g->AttachShader(program,fragment);g->LinkProgram(program);
+   g->GetProgramiv(program,GL_LINK_STATUS,&linked);
+   if(!linked){g->DeleteProgram(program);program=0;}
+  }
+ }
+ if(vertex)g->DeleteShader(vertex);
+ if(fragment)g->DeleteShader(fragment);
+ return program;
+}
+
+static int reflection_target(GlState *s,int width,int height,GLuint *texture,GLuint *fbo){
+ GlApi *g=&s->gl;
+ if(*fbo)return 1;
+ if(!*texture)*texture=make_texture(g,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ if(!*texture)return 0;
+ g->GenFramebuffers(1,fbo);if(!*fbo)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,*fbo);
+ g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,*texture,0);
+ if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+  g->DeleteFramebuffers(1,fbo);*fbo=0;g->BindFramebuffer(GL_FRAMEBUFFER,0);return 0;
+ }
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);return 1;
+}
+
+/* Screen-space hits are optional. Missing geometry, unsupported targets and
+ * off-screen rays leave the original environment-lit HDR target intact. */
+int dm1_modern_gl_apply_reflections_hdr(Dm1ModernGl *backend,
+                                        const Dm1ModernScene *scene,
+                                        const Dm1ModernCamera *camera,float strength){
+ GlState *s;GlApi *g;int halfW,halfH;GLuint input;
+ if(!backend||!backend->state||!scene||!camera||!isfinite(strength)||
+    scene->floorMaterialId>=DM1_MODERN_MATERIAL_CAPACITY||
+    !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
+    camera->fieldOfViewRadians>=3.0f)return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext||!s->rendered||!s->geometryValid||
+    s->reflectionApplied||s->temporalResolved)return 0;
+ if(strength<=0.0f)return 1;
+ halfW=(s->width+1)/2;halfH=(s->height+1)/2;
+ if(!s->reflectionProgram)s->reflectionProgram=reflection_program(g,reflection_fragment_shader);
+ if(!s->reflectionCompositeProgram)
+  s->reflectionCompositeProgram=reflection_program(g,reflection_composite_shader);
+ if(!s->reflectionProgram||!s->reflectionCompositeProgram||
+    !reflection_target(s,halfW,halfH,&s->reflectionTrace,&s->reflectionTraceFbo)||
+    !reflection_target(s,s->width,s->height,&s->reflectionTexture,&s->reflectionFbo))return 0;
+ input=s->contactApplied?s->contactTexture:s->hdr;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->reflectionTraceFbo);
+ g->Viewport(0,0,halfW,halfH);g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->reflectionProgram);
+ uniform_integer(g,s->reflectionProgram,"hdrMap",0);
+ uniform_integer(g,s->reflectionProgram,"normalMap",1);
+ uniform_integer(g,s->reflectionProgram,"depthMap",2);
+ uniform_integer(g,s->reflectionProgram,"materialMap",3);
+ uniform_integer(g,s->reflectionProgram,"environmentMap",4);
+ uniform_integer(g,s->reflectionProgram,"brdfMap",5);
+ uniform_integer(g,s->reflectionProgram,"floorMaterial",scene->floorMaterialId);
+ uniform1(g,s->reflectionProgram,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
+ uniform1(g,s->reflectionProgram,"environmentMaxLod",(float)(s->environmentLevels-1));
+ uniform1(g,s->reflectionProgram,"strength",fminf(strength,1.0f));
+ {
+  const Dm1ModernMaterial *floor=&scene->materials[scene->floorMaterialId];
+  float metal=fmaxf(0.0f,fminf(1.0f,floor->metallic)),f0[3];
+  for(int c=0;c<3;c++)f0[c]=0.04f*(1.0f-metal)+floor->baseColor[c]*metal;
+  uniform3(g,s->reflectionProgram,"floorF0",f0);
+ }
+ uniform2(g,s->reflectionProgram,"forward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform2(g,s->reflectionProgram,"jitter",camera->jitterX,camera->jitterY);
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,input);
+ g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->environment);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->brdfLut);
+ g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->reflectionFbo);
+ g->Viewport(0,0,s->width,s->height);g->UseProgram(s->reflectionCompositeProgram);
+ uniform_integer(g,s->reflectionCompositeProgram,"hdrMap",0);
+ uniform_integer(g,s->reflectionCompositeProgram,"normalMap",1);
+ uniform_integer(g,s->reflectionCompositeProgram,"depthMap",2);
+ uniform_integer(g,s->reflectionCompositeProgram,"materialMap",3);
+ uniform_integer(g,s->reflectionCompositeProgram,"traceMap",4);
+ uniform_integer(g,s->reflectionCompositeProgram,"floorMaterial",scene->floorMaterialId);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->reflectionTrace);
+ g->DrawArrays(GL_TRIANGLES,0,3);g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ s->reflectionApplied=1;return 1;
+}
+
 int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
                                       const Dm1ModernScene *scene,
                                       const Dm1ModernCamera *camera){
@@ -2760,7 +2938,7 @@ int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
  s=(GlState *)backend->state;g=&s->gl;
  if(SDL_GL_GetCurrentContext()!=s->ownerContext||!s->rendered||
-    s->contactApplied||s->temporalResolved)return 0;
+    s->contactApplied||s->reflectionApplied||s->temporalResolved)return 0;
  strength=fmaxf(0.0f,fminf(1.0f,scene->primitiveContactShadowStrength));
  if(strength<=0.0f||scene->primitiveCount==0)return 1;
  if(!ensure_contact_target(s))return 0;

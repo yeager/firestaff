@@ -55,6 +55,42 @@ int main(void){
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
+  /* A smooth floor can reflect the visible wall. Pixels belonging to the
+   * wall remain untouched, and a reference upload cannot reuse stale depth. */
+  Dm1ModernMaterial floor=scene.materials[1],wall=scene.materials[0];
+  uint8_t beforeReflection[N*4],afterReflection[N*4];
+  int floorChanged=0,otherChanged=0;
+  scene.materials[1].roughness=0.15f;
+  scene.materials[1].roughnessMap=(Dm1ModernTexture){0};
+  scene.materials[0].baseColor[0]=1.0f;
+  scene.materials[0].baseColor[1]=0.1f;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,beforeReflection,W*4,1,0,1));
+  assert(dm1_modern_gl_apply_reflections_hdr(&backend,&scene,&camera,0.0f));
+  assert(dm1_modern_gl_present_rgba8(&backend,afterReflection,W*4,1,0,1));
+  assert(memcmp(beforeReflection,afterReflection,sizeof(beforeReflection))==0);
+  assert(dm1_modern_gl_apply_reflections_hdr(&backend,&scene,&camera,0.8f));
+  assert(dm1_modern_gl_present_rgba8(&backend,afterReflection,W*4,1,0,1));
+  for(int pixel=0;pixel<N;pixel++){
+   int changed=0;
+   for(int c=0;c<3;c++)changed|=abs((int)beforeReflection[pixel*4+c]-
+                                      afterReflection[pixel*4+c])>1;
+   if(frame.materialId[pixel]==scene.floorMaterialId)floorChanged+=changed;
+   else otherChanged+=changed;
+  }
+  printf("Modern SSR changed floor %d, other %d pixels\n",floorChanged,otherChanged);
+  assert(floorChanged>10&&otherChanged==0);
+  assert(!dm1_modern_gl_apply_reflections_hdr(&backend,&scene,&camera,0.8f));
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.8f,1));
+  assert(dm1_modern_gl_present_rgba8(&backend,afterReflection,W*4,1,0,1));
+  assert(dm1_modern_gl_upload_reference_hdr(&backend,&frame));
+  assert(!dm1_modern_gl_apply_reflections_hdr(&backend,&scene,&camera,0.8f));
+  scene.materials[1]=floor;scene.materials[0]=wall;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   /* No shutter segment exists for geometry behind the previous camera.
    * The same rejection applies to offscreen motion larger than a frame. */
   Dm1ModernCamera turn=camera;

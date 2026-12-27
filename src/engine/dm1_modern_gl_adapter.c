@@ -179,6 +179,10 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  dm1_modern_gl_set_motion_blur_quality(&state->backend,post->motionBlurQuality);
  if(contacts&&!dm1_modern_gl_apply_contacts_hdr(&state->backend,scene,camera))
   goto finish;
+ /* Optional screen-space floor reflections retain environment lighting if
+  * depth or targets are unavailable. The UI is composited after this pass. */
+ if(SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSR",true))
+  (void)dm1_modern_gl_apply_reflections_hdr(&state->backend,scene,camera,0.65f);
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
