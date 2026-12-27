@@ -698,8 +698,11 @@ int main(void)
      skirt->materials[1].baseColor[2]<0.6f)return 1;
   robeSubtype=6;
   if(!render(0,&baseline)||baseline<100)return 1;
-  robeSubtype=8;
-  if(!render(0,&variant)||variant!=baseline)return 1;
+  const unsigned folded[]={8,11,21,22};
+  for(unsigned i=0;i<sizeof(folded)/sizeof(folded[0]);i++){
+   robeSubtype=folded[i];
+   if(!render(0,&variant)||variant!=baseline)return 1;
+  }
   const DM1ModernItemImport *blue=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,9);
   if(!dm1_modern_item_import_valid(blue)||blue->rest==skirt->rest||blue->materialCount!=3||
      blue->materials[0].baseColor[2]<0.9f||blue->materials[0].baseColor[1]>0.1f||

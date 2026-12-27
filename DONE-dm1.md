@@ -12823,22 +12823,25 @@ indexed samples. CPU and GL material masks matched at 896 × 544 in
 all eight views. The 10,903 left and 10,782 right mask pixels gave
 85.7% and 86.1% intersection over union with the 4× source silhouettes.
 
-## Modern PC34 Robe and Fine Robe leg slots
+## Modern PC34 folded robes, Tabard, Ghi and Ghi Trousers
 
-The [Bob skirt](tools/bob/README.md#pc34-g523-robe-skirts) replaces
-G523 on the floor for armour subtypes 6 and 8. The PC34 media test
-recruited ELIJA, took his 0x5809 from the leg slot and picked up
-0x9872 from beneath 0x9871 on map 2 in a separate run. Controlled
-camera positions and native inputs covered both near drops for each
-skirt. The original pile in cell 2 stayed indexed. A stale decoded
-subtype blocked substitution even between the two skirt rows.
+The [Bob model](tools/bob/README.md#pc34-g523-robe-skirts) replaces
+G523 on the floor for armour subtypes 6, 8, 11, 21 and 22. The PC34
+media test used native inputs and controlled camera positions. It took
+ELIJA’s Robe skirt (0x5809) from his leg slot and picked up the Fine
+Robe skirt (0x9872) from beneath 0x9871 on map 2 in a separate run.
+The original pile in cell 2 stayed indexed. Other runs removed IAIDO’s
+Ghi (0x9810) and Ghi Trousers (0x9811) and the Tabards of SYRA (0x180f)
+and WU TSE (0x1803). Each kept its original slot and inventory icon.
+A stale decoded subtype blocked substitution even between garments
+sharing a slot and floor image.
 
-Each Hall drop retained all 638 indexed samples. With the PC34 odd-cell
-shift applied at x=36 and x=123, the CPU and GL
-material masks matched at 896 × 544, with 10,151 pixels on the left
-and 10,231 on the right. Their intersections with the 4× source mask
-covered 78.3% and 78.7% of the respective unions. The inventory icons,
-torso models and Silk Shirt remain separate.
+All twelve Hall drops retained the 638 indexed samples at (36,148) or
+(123,148). CPU and GL material masks matched at 896 × 544, with 10,132
+pixels on the left and 10,119 on the right. Raising the left fold and
+reshaping the hem increased intersection over union with the 4× source
+mask from 78.3% to 86.6% on the left and from 78.7% to 86.9% on the
+right. The Robe and Fine Robe bodies and Silk Shirt remain separate.
 
 ## Modern PC34 Leather Pants floor model
 

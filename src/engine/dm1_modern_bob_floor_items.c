@@ -170,8 +170,8 @@ static void bias_weave(DM1ModernCreatureMesh *mesh,DM1ModernCreatureSurface *sur
     }
 }
 
-/* ReDMCSB DUNGEON.C G0237:156,158. Both G523 leg slots have
- * the same folded silhouette and trim. Keep icons 83 and 84 indexed. */
+/* DUNGEON.C G0237:156,158,161,171-172. The two robe skirts, Tabard,
+ * Ghi and Ghi Trousers share G523. All five icons remain indexed. */
 const DM1ModernItemImport *dm1_modern_robe_skirt_import(void)
 {
     static const DM1ModernCreatureMaterial finishes[]={
@@ -184,7 +184,7 @@ const DM1ModernItemImport *dm1_modern_robe_skirt_import(void)
     if(asset.rest)return &asset;
     if(!build_item(robe_skirt_vertices,COUNT(robe_skirt_vertices),
         robe_skirt_indices,COUNT(robe_skirt_indices),finishes,COUNT(finishes),
-        -0.045060f,-1.793165f,7.128981f,&mesh,surfaces,&asset))return NULL;
+        -0.041121f,-0.834750f,7.817821f,&mesh,surfaces,&asset))return NULL;
     bias_weave(&mesh,surfaces);
     return &asset;
 }

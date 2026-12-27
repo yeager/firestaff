@@ -34,10 +34,18 @@ static inline int dm1_modern_elven_garment_icon(unsigned subtype)
     return subtype==13?71:subtype==14?87:-1;
 }
 
-/* ReDMCSB DUNGEON.C G0237:156,158. Both robe skirts use G523. */
-static inline int dm1_modern_robe_skirt_icon(unsigned subtype)
+/* ReDMCSB DUNGEON.C G0237:156,158,161,171-172. These five
+ * garments use the same G523 floor folds and distinct F0033 icons. */
+static inline int dm1_modern_folded_robe_icon(unsigned subtype)
 {
-    return subtype==6u?83:subtype==8u?84:-1;
+    switch(subtype){
+    case 6:return 83;
+    case 8:return 84;
+    case 11:return 85;
+    case 21:return 74;
+    case 22:return 90;
+    default:return -1;
+    }
 }
 
 /* ReDMCSB DUNGEON.C G0237:159,162,169-170. These four inventory
@@ -55,7 +63,7 @@ static inline int dm1_modern_blue_garment_icon(unsigned subtype)
 
 static inline int dm1_modern_woven_surface(unsigned subtype,unsigned material)
 {
-    return subtype==5u||subtype==7u||subtype==10u||dm1_modern_robe_skirt_icon(subtype)>=0||
+    return subtype==5u||subtype==7u||subtype==10u||dm1_modern_folded_robe_icon(subtype)>=0||
            (dm1_modern_blue_garment_icon(subtype)>=0&&material<2)||
            (dm1_modern_elven_garment_icon(subtype)>=0&&material==0);
 }

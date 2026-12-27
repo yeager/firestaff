@@ -16,8 +16,8 @@
   as you pass them on either side in the Hall of Champions.
 - In Modern DM1, the Kirtle, Gunna, Blue Pants and Tunic now show
   blue folds and cyan edging when dropped on the dungeon floor.
-- Dropping the lower half of a Robe or Fine Robe in Modern DM1 now
-  reveals folded cloth with a cyan border.
+- In Modern DM1, the Tabard, Ghi, Ghi Trousers and lower halves of
+  both robes now show folded cloth with a cyan border when dropped.
 - Modern DM1 now shows folded Leather Pants with a turned cuff,
   stitched seams and a lined waistband on the dungeon floor.
 - In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan

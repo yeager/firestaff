@@ -110,13 +110,19 @@ weave. The fastenings use a separate finish without weave relief.
 
 ## PC34 G523 robe skirts
 
-DUNGEON.C G0237 lines 156 and 158 identify the leg slots for the
-Robe and Fine Robe by their separate icons 83 and 84. Both use the
-same pale 64 × 16 floor graphic. The CSB robe has sleeves and a
-collar, so it remains the model for the two torso slots. This DM1
-adaptation of the Silk Shirt floor profile has an open waistband,
-a broad folded panel and a turned hem. Their depth and the weave
-direction are inferred. All three cyan bindings meet the cloth.
+DUNGEON.C G0237 lines 156, 158, 161 and 171–172 identify the Robe
+and Fine Robe skirts, Tabard, Ghi and Ghi Trousers. Their inventory
+icons are 83, 84, 85, 74 and 90. Only the Ghi occupies the torso
+among these five garments. The floor images for IAIDO’s two garments
+and the Tabards of SYRA and WU TSE matched ELIJA’s skirt byte for
+byte in a controlled Hall view. All five use this DM1 floor model.
+The sleeved CSB robe still represents the Robe and Fine Robe bodies.
+
+This adaptation of the Silk Shirt profile raises the left fold,
+narrows the right tip and turns the central hem toward the viewer
+to follow the pale 64 × 16 silhouette. The depth of the folds and
+the weave direction are inferred. All three cyan bindings meet the
+cloth.
 
 ```sh
 python3 -B tools/bob/export_dm1_robe_skirt.py \

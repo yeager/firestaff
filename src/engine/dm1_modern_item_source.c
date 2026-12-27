@@ -50,12 +50,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_blue_garment_icon(sub)||
            dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=slots)return 0;
     }
-    /* DUNGEON.C G0237:156,158 and OBJECT.C F0033:147-213. Both
-     * lower robes share G523 with their separately wearable bodies. */
-    if(type==THING_TYPE_ARMOUR&&dm1_modern_robe_skirt_icon(sub)>=0&&
+    /* DUNGEON.C G0237:156,158,161,171-172 and OBJECT.C F0033:147-213.
+     * Only the Ghi occupies the torso among these folded G523 rows.
+     * The two robe bodies and Silk Shirt retain their own models. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_folded_robe_icon(sub)>=0&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
-        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_robe_skirt_icon(sub)||
-        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=0x0410u))return 0;
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_folded_robe_icon(sub)||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=(sub==21u?0x0408u:0x0410u)))return 0;
     /* DUNGEON.C G0237:160. Several torso and leg rows share G523. */
     if(type==THING_TYPE_ARMOUR&&sub==10u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=10||
@@ -320,9 +321,9 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->height*=11.5f/18.0f;
         return;
     }
-    /* PC34 DUNVIEW.C F0115:4922-4933. The near folds of the robe
-     * skirts, Silk Shirt and Leather Pants complete the 64x16 outline. */
-    if(type==THING_TYPE_ARMOUR&&(dm1_modern_robe_skirt_icon(subtype)>=0||
+    /* PC34 DUNVIEW.C F0115:4922-4933. The near folds of the
+     * G523 and G522 garments complete the 64x16 outline. */
+    if(type==THING_TYPE_ARMOUR&&(dm1_modern_folded_robe_icon(subtype)>=0||
                                  subtype==10u||subtype==17u)){
         if(item->sourceZone!=2500||item->graphicsId!=(subtype==17u?522:523)||
            item->assetWidth!=64||item->assetHeight!=16){
@@ -330,8 +331,8 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             return;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
-        if(dm1_modern_robe_skirt_icon(subtype)>=0){
-            /* The skirt hem extends farther toward the viewer than a
+        if(dm1_modern_folded_robe_icon(subtype)>=0){
+            /* The folded hem extends farther toward the viewer than a
              * turned cuff. Fit its lowest edge to the last G523 row. */
             p->y+=p->height*(1.75f/16.0f);
             p->previousY=p->y;

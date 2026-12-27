@@ -284,9 +284,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 if(opaque && ids[i]==13 && sx>=x && sx<x+r->destinationW && sy>=y && sy<y+r->destinationH &&
                    p->sprite.rgba8[(sy-y)*p->sprite.strideBytes+(sx-x)*4+3])overlap++;
             }
-            /* Keep at least 75% overlap with the union of the native
-             * and modeled silhouettes for the folded garments. */
-            if(opaque && 4*overlap<3*(opaque*16+itemPixels-overlap))return 0;
+            /* The raised G523 fold should cover the upper arc. The
+             * former profile reached only 78% intersection over union. */
+            unsigned minPercent=r->graphicsId==523?85u:75u;
+            if(opaque && 100*overlap<minPercent*(opaque*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
             return itemPixels>=minimum && gpu>=minimum && different<=8;
@@ -1977,7 +1978,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    if(subtype==6||subtype==8||graphic==568)checkFloorArmour=&r;
+    if((graphic==523&&subtype!=10)||graphic==568)checkFloorArmour=&r;
 #endif
     int blue=graphic==568,w=blue?61:64,h=blue?18:16;
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
@@ -2002,6 +2003,8 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     if(subtype==9||subtype==20)garment->type=subtype==9?20:9;
     else if(subtype==12||subtype==19)garment->type=subtype==12?19:12;
     else if(subtype==6||subtype==8)garment->type=subtype==6?8:6;
+    else if(subtype==11||subtype==22)garment->type=subtype==11?22:11;
+    else if(subtype==21)garment->type=10;
     else garment->type=subtype==10?5:16;
     int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
     garment->type=subtype;
@@ -4354,19 +4357,23 @@ static int robe_skirt_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,in
            (skirt&0x3fff)|(side?0xc000:0x8000),fine?8:6);
 }
 
-/* Each G568 icon comes from a different mirror. Use native commands
- * to recruit the wearer and remove the garment, then position the
+/* Use native commands to recruit the wearer and remove each garment
+ * with its original slot and inventory icon, then position the
  * camera on the same Hall floor as the other garment checks. */
-static int blue_garment_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba,int side)
+static int mirror_garment_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba,int side)
 {
     static const struct {
-        int x,y,dir,slot,sub,icon;
+        int x,y,dir,slot,sub,icon,graphic;
         unsigned short thing;
     } cases[]={
-        {9,13,1,CHAMPION_SLOT_TORSO,9,69,0xd816},   /* TIGGY, Kirtle */
-        {14,3,0,CHAMPION_SLOT_LEGS,12,86,0x9826},   /* CHANI, Gunna */
-        {11,10,2,CHAMPION_SLOT_LEGS,19,89,0x181a},  /* GANDO, Blue Pants */
-        {11,15,2,CHAMPION_SLOT_TORSO,20,73,0x181d}  /* STAMM, Tunic */
+        {9,13,1,CHAMPION_SLOT_TORSO,9,69,568,0xd816},    /* TIGGY, Kirtle */
+        {14,3,0,CHAMPION_SLOT_LEGS,12,86,568,0x9826},    /* CHANI, Gunna */
+        {11,10,2,CHAMPION_SLOT_LEGS,19,89,568,0x181a},   /* GANDO, Blue Pants */
+        {11,15,2,CHAMPION_SLOT_TORSO,20,73,568,0x181d},  /* STAMM, Tunic */
+        {10,4,0,CHAMPION_SLOT_TORSO,21,74,523,0x9810},   /* IAIDO, Ghi */
+        {10,4,0,CHAMPION_SLOT_LEGS,22,90,523,0x9811},    /* IAIDO, Ghi Trousers */
+        {9,9,2,CHAMPION_SLOT_LEGS,11,85,523,0x180f},     /* SYRA, Tabard */
+        {7,13,2,CHAMPION_SLOT_LEGS,11,85,523,0x1803}     /* WU TSE, Tabard */
     };
     const int left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
     for(unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
@@ -4383,7 +4390,7 @@ static int blue_garment_check(M11_GameViewState *s,const char *archive,uint8_t *
            !pointer_click(s,frame,112,83,right)||!backpack_click(s,frame,cases[i].slot)||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing||
            !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive||
-           !footwear_pose(s,0,14,3,2)||!garment_drop_check(s,frame,rgba,side,568,
+           !footwear_pose(s,0,14,3,2)||!garment_drop_check(s,frame,rgba,side,cases[i].graphic,
                (thing&0x3fff)|(side?0xc000:0x8000),cases[i].sub))return 0;
     }
     return 1;
@@ -7049,7 +7056,7 @@ int main(void)
             M11_GameView_Init(&view);
             if(!M11_GameView_StartDm1(&view,archive)||!robe_skirt_check(&view,indexed,rgba,right,fine))goto done;
         }
-        if(!blue_garment_check(&view,archive,indexed,rgba,right))goto done;
+        if(!mirror_garment_check(&view,archive,indexed,rgba,right))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;
