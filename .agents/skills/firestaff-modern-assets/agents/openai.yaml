@@ -1,0 +1,4 @@
+interface:
+  display_name: "Firestaff Modern Assets"
+  short_description: "Prepare and verify Modern 3D assets"
+  default_prompt: "Use $firestaff-modern-assets to review a Modern asset."
