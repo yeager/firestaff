@@ -1,3 +1,15 @@
+## CSB Modern door footprints
+
+Wide floor scents now follow the source door floor pass. Front doors
+allow footprints before the panel, side-lane doors also use the floor
+pass, and center side-door views omit it. Existing depth testing
+preserves panel occlusion.
+
+Local tests cover headings, lanes, orientations and door states.
+F31E/J source anchors and controlled GPU door-state tests passed.
+A closed panel hid part of the footprint compared with the open state.
+Natural emulator comparisons remain open.
+
 ## CSB Modern ceiling normal footprints
 
 Source ceiling normals now lose tangent slope as the world-space pixel

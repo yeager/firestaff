@@ -43,6 +43,17 @@ int csb_v22_wide_floor_footprints_build(
     if (raw < 0 || raw > 255 || raw != cell->raw_square) return 0;
     slot = source_slot(cell->depth, cell->lateral);
     next.source_slot = slot;
+    /* F0172:2700-2719 permits scents for all doors. F0124/F0121/F0118
+     * draw floor ornaments for C17_DOOR_FRONT, while their center views
+     * have no C16_DOOR_SIDE floor pass. Side lanes do have a floor pass
+     * for C16. Extend the nearest source lane to the extra wide lanes. */
+    if ((raw >> 5) == 4) {
+        if ((raw & 7) > 5) return 0;
+        if (cell->lateral == 0 && ((raw >> 3) & 1) == (runtime->party_dir & 1)) {
+            *output = next;
+            return 1;
+        }
+    }
     if (slot < 0 || !csb_v1_boot_floor_footprints_visible_pc34(
             profile, cell->depth, cell->lateral)) {
         *output = next;

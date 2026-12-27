@@ -30,6 +30,29 @@ static uint8_t *read_file(const char *path, size_t *size)
 #define FAIL() do { fprintf(stderr,"Floor viewport failed at line %d: %s\n", \
     __LINE__,SDL_GetError()); goto done; } while (0)
 
+/* Install an isolated C00 door record into the controlled map. The SFT
+ * column offsets and preceding list flags determine the table slot. */
+static int install_door(CSB_V1_DungeonData *d,int level,int x,int y,int square)
+{
+    int column=x, offset, index, record;
+    for (int l=0;l<level;++l) column+=d->level_widths[l];
+    offset=44+d->level_count*16+column*2;
+    if (offset<0 || offset+2>d->raw_size || d->thing_type_counts[0]<1) return 0;
+    index=d->raw_data[offset]|(d->raw_data[offset+1]<<8);
+    for (int yy=0;yy<y;++yy)
+        if (d->raw_data[d->level_offsets[level]+x*d->level_heights[level]+yy]&0x10)
+            ++index;
+    offset=d->square_first_thing_base+index*2;
+    record=d->thing_data_bases[0];
+    if (index<0 || index>=d->square_first_thing_count || offset<0 ||
+        offset+2>d->raw_size || record<0 || record+4>d->raw_size) return 0;
+    d->raw_data[offset]=0; d->raw_data[offset+1]=0;
+    d->raw_data[record]=0xfe; d->raw_data[record+1]=0xff;
+    d->raw_data[record+2]=0; d->raw_data[record+3]=0;
+    d->raw_data[d->level_offsets[level]+x*d->level_heights[level]+y]=(uint8_t)(square|0x10);
+    return csb_v1_dungeon_get_first_thing(d,level,x,y)==0;
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -127,6 +150,55 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* F0172 permits footprints on door squares for every door state.
+     * F0124 draws a front door floor before the door; the 3D depth test
+     * must hide the footprint behind the panel. Side-facing center doors
+     * have no F0124 floor pass. Exercise vertical and split doors. */
+    {
+        static uint8_t masks[6][W*H];
+        int tx,ty,record=dungeon.thing_data_bases[0];
+        if (csb_v1_dungeon_f0150_get_relative_location_pc34(
+                0,1,0,x,y,&tx,&ty) || !install_door(&dungeon,level,tx,ty,0x88)) FAIL();
+        for (int vertical=0;vertical<2;++vertical) for (int state=0;state<=5;++state) {
+            dungeon.raw_data[record+2]=(uint8_t)(vertical ? 0x20 : 0);
+            dungeon.raw_data[target]=(uint8_t)(0x98|state);
+            runtime->pc34_party_scents.lastScentIndex=0;
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+            runtime->pc34_party_scents.lastScentIndex=1;
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,decorated,sizeof(decorated),W*4,&quads) ||
+                !memcmp(plain,decorated,sizeof(plain))) FAIL();
+            for (int p=0;p<W*H;++p)
+                masks[state][p]=memcmp(plain+4*p,decorated+4*p,3)!=0;
+            if (state==5) {
+                int open_count=0, closed_count=0, hidden=0;
+                for (int p=0;p<W*H;++p) {
+                    open_count+=masks[0][p]; closed_count+=masks[4][p];
+                    hidden+=masks[0][p] && !masks[4][p];
+                }
+                /* The closed panel hides part of the open-door footprint. */
+                if (!open_count || !closed_count || !hidden) FAIL();
+                printf("F31%s door %s: open %d, unobstructed %d, panel-hidden %d\n",
+                    argv[4],vertical ? "vertical" : "split",open_count,closed_count,hidden);
+            }
+            texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+                &viewport,&profile,runtime,palette,projection,&shared_quads);
+            if (!texture || shared_quads!=quads) FAIL();
+            glBindTexture(GL_TEXTURE_2D,texture);
+            glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+            if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+            dungeon.raw_data[target]=(uint8_t)(0x90|state);
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,shared,sizeof(shared),W*4,&quads)) FAIL();
+            runtime->pc34_party_scents.lastScentIndex=0;
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,plain,sizeof(plain),W*4,&quads) ||
+                memcmp(plain,shared,sizeof(plain))) FAIL();
+        }
+        dungeon.raw_data[target]=0x20;
+        runtime->pc34_party_scents.lastScentIndex=1;
+    }
     /* The F0108 ordinary ornament and its C15 recursion may coexist.
      * Exercise both entries in the same scene without changing the source
      * graphics or the dungeon file. */

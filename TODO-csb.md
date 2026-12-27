@@ -14,8 +14,7 @@ floor/ceiling extension. Review peripheral horizon behavior on displays.
 
 All five sampled Tsugaru poses now render in the wide probe. Compare
 source-selected objects, effects and lighting visually against the
-matching emulator captures. Visible door footprints and other unsupported
-scene content still use source framing.
+matching emulator captures. Other unsupported scene content still uses source framing.
 
 ## CSB F31J utility text controls
 

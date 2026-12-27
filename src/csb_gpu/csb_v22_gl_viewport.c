@@ -4286,7 +4286,7 @@ static int prepare_wide_floor_decals(
     for (int i = 0; i < scene->cells.count; ++i) {
         const CSB_V22_WideCell *cell = &scene->cells.cells[i];
         int raw = cell->raw_square;
-        CSB_V22_WideFloorOrnament ornament;
+        CSB_V22_WideFloorOrnament ornament = {0};
         CSB_V22_WideFloorFootprints footprints;
         if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4)))
             continue; /* ordinary and closed fake walls use wall faces */
@@ -4295,15 +4295,12 @@ static int prepare_wide_floor_decals(
          * explicitly draws ornaments over open pits. Preserve the raw
          * square for the separate field and pit geometry owners. */
         int type = raw >> 5;
-        /* F0172 sends stairs directly to the footprint tail with
-         * FootprintsAllowed false. Doors also bypass the ornament scan,
-         * but may have footprints. Until the door-facing decal ordering
-         * is supported, leave those visible-scent cases to the fallback. */
+        /* F0172 bypasses ordinary ornaments for doors, but permits
+         * footprints. F0124/F0121/F0118 draw the front door's floor
+         * before the panel; the GPU depth buffer retains panel occlusion.
+         * Side-lane door views also draw the floor. Stairs bypass both. */
         if (type == 3) continue;
-        if (type == 4 && runtime == &profile->runtime &&
-            !csb_v1_boot_floor_footprints_visible_pc34(
-                profile, cell->depth, cell->lateral)) continue;
-        if (!(type == 1 || type == 2 || type == 5 ||
+        if (!(type == 1 || type == 2 || type == 4 || type == 5 ||
               (type == 6 && (raw & 4)))) return -1;
         if (type == 1 && (raw & 7)) return -1;
         if (cell->depth < 1 || cell->depth > 3) continue;
@@ -4312,8 +4309,8 @@ static int prepare_wide_floor_decals(
             if ((raw & 0x18) || runtime->pc34_party_scents.count) return -1;
             continue;
         }
-        if (!csb_v22_wide_floor_ornament_build(profile, &scene->cells, i,
-                                                &ornament) ||
+        if ((type != 4 && !csb_v22_wide_floor_ornament_build(
+                profile, &scene->cells, i, &ornament)) ||
             !csb_v22_wide_floor_footprints_build(profile, &scene->cells, i,
                                                  &footprints)) return -1;
         /* F0108 draws the ordinary ornament before its C15 recursion. */

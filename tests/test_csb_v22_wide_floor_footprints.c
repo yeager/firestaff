@@ -104,6 +104,24 @@ static int local(void)
         profile.runtime.party_dir=dir;
         CHECK(check_cell(slot,sides[slot],layout,sizeof(layout),16,8));
     }
+    /* F0172 permits door scents; the F0118/F0121/F0124 center
+     * views draw only C17 front doors, whereas lateral views also
+     * reach the floor pass for C16 side doors. */
+    for (int dir=0;dir<4;++dir) for (int slot=0;slot<11;++slot)
+        for (int side=0;side<2;++side) for (int state=0;state<6;++state) {
+            int x,y,raw=0x80 | (((1-side) ^ (dir & 1)) << 3) | state;
+            CSB_V22_WideFloorFootprints f;
+            profile.runtime.party_dir=dir;
+            CHECK(!csb_v1_dungeon_f0150_get_relative_location_pc34(
+                dir,depths[slot],sides[slot],4,4,&x,&y));
+            map[x*9+y]=(uint8_t)raw;
+            cells.count=1;
+            cells.cells[0]=(CSB_V22_WideCell){depths[slot],sides[slot],x,y,raw};
+            set_scent(0,x,y);
+            CHECK(csb_v22_wide_floor_footprints_build(&profile,&cells,0,&f));
+            CHECK(f.present==!(side && sides[slot]==0));
+            map[x*9+y]=0x20;
+        }
     profile.runtime.party_x=3;
     CHECK(check_cell(9,0,layout,sizeof(layout),16,8));
     /* Additional lanes share the nearest native slot. */
