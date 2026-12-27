@@ -9761,13 +9761,13 @@ int main(void) {
                     expect_true(ornate_noise_fixture_ready,
                                 "DM2 selects a real source map cell for runtime 0x5A");
                     uint8_t *altar = dm2_v1_record_pool_address_mut(
-                        &fixture->record_pools, (int16_t)(10 << 10));
+                        &fixture->record_pools, (int16_t)((10 << 10) | 1));
                     for (int fx = 0; fx < fixture->dungeon.level_widths[commit_map] &&
                          !altar_fixture_ready; ++fx) {
                         for (int fy = 0; fy < fixture->dungeon.level_heights[commit_map]; ++fy) {
                             int head = dm2_v1_dungeon_get_first_thing(
                                 &fixture->dungeon, commit_map, fx, fy);
-                            if (head >= 0 && altar) {
+                            if (head >= 0 && head != ((10 << 10) | 1) && altar) {
                                 altar_fixture_x = fx;
                                 altar_fixture_y = fy;
                                 altar_fixture_first = head;
@@ -10250,7 +10250,7 @@ int main(void) {
                     (DM2_V1_DungeonData *)commit_profile->dungeon_data;
                 uint8_t *runtime_altar = (uint8_t *)(uintptr_t)
                     dm2_v1_dungeon_get_thing_record(
-                        runtime_dungeon, (uint16_t)(10 << 10), NULL, NULL, NULL);
+                        runtime_dungeon, (uint16_t)((10 << 10) | 1), NULL, NULL, NULL);
                 if (runtime_altar) {
                     runtime_altar[0] = (uint8_t)altar_fixture_first;
                     runtime_altar[1] =
@@ -10260,7 +10260,7 @@ int main(void) {
                     expect_true(dm2_v1_dungeon_set_first_thing(
                                     runtime_dungeon, commit_map,
                                     altar_fixture_x, altar_fixture_y,
-                                    (uint16_t)(10 << 10)) == 0,
+                                    (uint16_t)((10 << 10) | 1)) == 0,
                                 "DM2 mirrors the source-shaped altar in the committed dungeon owner");
                 }
                 memset(&resurrection_timer, 0, sizeof(resurrection_timer));
@@ -10292,7 +10292,7 @@ int main(void) {
                 {
                     const uint8_t *altar_after = dm2_v1_dungeon_get_thing_record(
                         (const DM2_V1_DungeonData *)commit_profile->dungeon_data,
-                        (uint16_t)(10 << 10), NULL, NULL, NULL);
+                        (uint16_t)((10 << 10) | 1), NULL, NULL, NULL);
                     expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
                                     &commit_tick_receipt) == 1 &&
                                     commit_tick_receipt.type_tally[

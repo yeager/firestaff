@@ -14187,9 +14187,9 @@ resurrection_phase2_reject:
             return 1;
         }
 
-        /* Validate the source pool chain before taking ownership of any
-         * mutable bytes.  DB10 index zero is the hero-bones/altar record;
-         * its word[2] high two bits select the actor. */
+        /* c_tim_proc.cpp:85-100 queries DB10 class 2, not the record
+         * index. c_record.cpp:245-249 reads word[2] bits 0..6 for
+         * class 2, while ADD_ITEM_CHARGE reads its high two bits. */
         cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, x, y);
         for (int step = 0; cursor >= 0 &&
@@ -14202,7 +14202,7 @@ resurrection_phase2_reject:
                 return 1;
             }
             if (dm2_v1_record_handle_pool(cursor) == 10 &&
-                dm2_v1_record_handle_index(cursor) == 0 &&
+                (record[2] & 0x7fu) == 0u &&
                 (((uint16_t)record[2] | ((uint16_t)record[3] << 8)) >> 14) ==
                     (uint16_t)hero_index) {
                 found_record = cursor;

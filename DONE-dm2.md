@@ -4950,3 +4950,12 @@ The DOS startup gate passed after rebuilding the current viewport and boot
 objects for the local link. With the same objects the baseline runtime fails
 the new revival assertion. The gate reports its existing optional item-root
 fixture as skipped for the selected party.
+
+## Resurrection bones classification
+
+The source checks DB10 class 2 through c_record.cpp:245-249, then
+compares the charge from word bits 14-15 with the hero index. The runtime
+now checks the record's low seven bits instead of its pool index. The DOS
+startup fixture uses a nonzero DB10 index and passes the complete gate.
+The previous runtime fails both the bone removal and revival assertions.
+The fixture is source-shaped and does not establish a natural altar route.
