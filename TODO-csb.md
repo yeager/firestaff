@@ -25,7 +25,10 @@ HUD and gameplay coordinates. The current path retains source framing.
 
 ## CSB PC-9801 runtime verification
 
-The pcrecomp comparison now covers additional load-module windows.
+The pcrecomp comparison covers launcher load-module windows. The packed
+CSBGAME has separate entry candidates and a character-generator port
+pattern. Trace the game’s video driver initialization and interrupt path
+in a PC-98 emulator before claiming frame parity.
 Trace actual execution through unresolved indirect transfers and other code
 segments, then capture a matched PC-9801 video frame. The static entry audit
 provides candidate boundaries only.
@@ -3356,7 +3359,8 @@ not a directly supplied executable for pcrecomp's 16-bit differential test.
 
 The pcrecomp PC-9801 spot check now covers 170 isolated instructions and
 2,720 Unicorn/C vector pairs from the first 0x400 load-module bytes of
-the original HDM's `CSB.EXE`. Full executable reconstruction, PC-9801
+the original HDM's `CSB.EXE` launcher. The packed `CSBGAME` was separately
+unpacked and checked at eight entry candidates. PC-9801
 video output and a matched Firestaff frame remain open. The temporary
 checksum correction and code-segment harness exclusion belong in pcrecomp
 itself before relying on unmodified runs.

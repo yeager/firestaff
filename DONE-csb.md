@@ -57,6 +57,18 @@ The regression fixture also covers a recruited party remaining blocked.
 This controlled setup does not establish a naturally reached encounter,
 or parity for groups carrying possessions or fixed drops.
 
+## CSB PC-9801 packed game port audit
+
+ReDMCSB identifies CSB.EXE as the launcher and CSBGAME as the game.
+The original packed game was decoded in a private build directory using
+the bounded LZ91 reader and independently unpacked with local pcrecomp.
+Eight unrelocated entry candidates passed 16 synthetic differential vector
+pairs. Three focused port-pattern tests passed. The original module has
+one candidate character-generator port sequence at offset 0x25551,
+consistent with the port descriptions in ReDMCSB NEC816.C. See the
+[guide](docs/csb/PC9801_ENTRY_AUDIT.md) for hashes and limitations.
+No PC-98 execution, video trace or matched frame was demonstrated.
+
 ## CSB PC-9801 static entry audit
 
 The MZ entry audit found 2,856 candidate instruction boundaries in the
