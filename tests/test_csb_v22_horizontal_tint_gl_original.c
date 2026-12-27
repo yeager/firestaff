@@ -27,7 +27,9 @@ static const char fragment[] =
     "int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
     "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
     "vec4 r=c!=0?ceiling_rect:floor_rect;"
-    "float v=(filtered==2?source_linear_tint(atlas,p,r):"
+    "float v=(filtered==3?(c!=0?horizontal_ceiling_tint(atlas,p,r):"
+    "horizontal_filtered_tint(atlas,p,r,1.0)):"
+    "filtered==2?source_linear_tint(atlas,p,r):"
     "filtered==1?horizontal_filtered_tint(atlas,p,r,c!=0?2.0:1.0):"
     "texture(atlas,p)).r;color=vec4(vec3(v),1);}";
 static const char vertex[] =
@@ -46,6 +48,18 @@ static GLuint compile(GLenum type,const char *src)
         fprintf(stderr,"%s\n",log);glDeleteShader(shader);return 0;
     }
     return shader;
+}
+
+static float sample_linear(const uint8_t *base,int stride,int height,float x,float y)
+{
+    x=fminf(223.0f,fmaxf(0.0f,x));
+    y=fminf((float)(height-1),fmaxf(0.0f,y));
+    int x0=(int)floorf(x),y0=(int)floorf(y);
+    int x1=x0<223?x0+1:x0,y1=y0+1<height?y0+1:y0;
+    float tx=x-x0,ty=y-y0;
+    float a=base[y0*stride+x0]*(1-tx)+base[y0*stride+x1]*tx;
+    float b=base[y1*stride+x0]*(1-tx)+base[y1*stride+x1]*tx;
+    return a*(1-ty)+b*ty;
 }
 
 int main(int argc,char **argv)
@@ -136,7 +150,7 @@ int main(int argc,char **argv)
         }
     }
     glUniform1i(glGetUniformLocation(program,"relief_test"),0);
-    for (int filtered=0;filtered<3;++filtered)
+    for (int filtered=0;filtered<4;++filtered)
     for (int flipped=0;flipped<2;++flipped)
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i) {
         glUniform1i(glGetUniformLocation(program,"flipped"),flipped);
@@ -146,6 +160,10 @@ int main(int argc,char **argv)
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto done;
         glBindTexture(GL_TEXTURE_2D,source);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,
+                        filtered==3?GL_LINEAR:GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,
+                        filtered==3?GL_LINEAR:GL_NEAREST);
         glUniform2f(glGetUniformLocation(program,"extent"),(float)w,(float)h);
         glViewport(0,0,w,h);glDrawArrays(GL_TRIANGLES,0,3);
         glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
@@ -185,6 +203,17 @@ int main(int argc,char **argv)
                 float a=base[y0*stride+x0]*(1-tx)+base[y0*stride+x1]*tx;
                 float b=base[y1*stride+x0]*(1-tx)+base[y1*stride+x1]*tx;
                 want=(int)floorf(a*(1-ty)+b*ty+0.5f);
+            }
+            if (filtered==3) {
+                const uint8_t *base=atlas+CSB_V22_F31_HORIZONTAL_Y*CSB_V22_F31_ATLAS_WIDTH+ax;
+                float radius=c?1.2f:1.0f, sum=0.0f;
+                for (int dy=-1;dy<=1;++dy) for (int dx=-1;dx<=1;++dx) {
+                    float wx=dx==0?(c?6.0f:2.0f):(c?5.0f:1.0f);
+                    float wy=dy==0?(c?6.0f:2.0f):(c?5.0f:1.0f);
+                    sum+=wx*wy*sample_linear(base,CSB_V22_F31_ATLAS_WIDTH,
+                        c?39:97,u*223.0f+dx*radius,v*(c?38:96)+dy*radius);
+                }
+                want=(int)floorf(sum/(c?256.0f:16.0f)+0.5f);
             }
             int got=result_pixels[((size_t)y*w+x)*4];
             if (abs(want-got)>1) {

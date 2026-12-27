@@ -303,7 +303,8 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,r.zw+0.000001))){"
     "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
-    "source=horizontal_filtered_tint(albedo_atlas,tint_uv,r,world_normal.y<0.0?2.0:1.0);"
+    "source=world_normal.y<0.0?horizontal_ceiling_tint(albedo_atlas,tint_uv,r):"
+    "horizontal_filtered_tint(albedo_atlas,tint_uv,r,1.0);"
     "horizontal_height=dot(source.rgb,vec3(0.2126,0.7152,0.0722));"
     "horizontal_relief=true;}}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */

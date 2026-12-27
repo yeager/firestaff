@@ -21,6 +21,17 @@
 "sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"
 "return sum*(1.0/16.0);}"
 
+/* A contiguous 5x5 binomial kernel, evaluated with nine bilinear taps.
+ * The old spaced taps could retain the ceiling's alternating stipple.
+ * The paired weights [1,4,6,4,1]/16 suppress that source pixel pattern
+ * while the independent world-space PBR normal supplies fine detail. */
+"vec4 horizontal_ceiling_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 d=1.2/vec2(textureSize(atlas,0));vec4 sum=vec4(0.0);"
+"for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){"
+"float w=(x==0?6.0:5.0)*(y==0?6.0:5.0);"
+"sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"
+"return sum*(1.0/256.0);}"
+
 /* Interpolate source color inside one atlas rectangle. Coverage is sampled
  * separately at native texel precision. */
 "vec4 source_linear_tint(sampler2D atlas,vec2 p,vec4 rect){"

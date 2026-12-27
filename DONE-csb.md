@@ -13521,3 +13521,14 @@ F31E/J controlled GPU tests verify explicit sensor face selection, suppression
 on other faces and open walls, and CPU/shared equality. The terrain tests
 also verify the closed wall is accepted by the wall path. Natural mixed
 wall encounters remain unverified.
+
+## CSB Modern ceiling stipple filtering
+
+The ceiling tint now uses a contiguous binomial filter evaluated with nine
+bilinear samples. It suppresses alternating source stipple without increasing
+the texture sample count. World-space PBR grain remains independent.
+
+F31E/J GPU sampling tests passed against a CPU bilinear reference at native,
+scaled and wide sizes in both orientations. The viewport regression passed.
+The visual review used controlled source poses. Physical-display review
+remains open.
