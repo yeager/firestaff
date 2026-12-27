@@ -4,7 +4,7 @@ import {readFile, stat, writeFile} from 'node:fs/promises';
 import {NodeIO} from '@gltf-transform/core';
 import {EXTMeshoptCompression, KHRMeshQuantization} from '@gltf-transform/extensions';
 import {compactPrimitive, dequantize, prune, weld} from '@gltf-transform/functions';
-import {MeshoptDecoder, MeshoptSimplifier} from 'meshoptimizer';
+import {MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier} from 'meshoptimizer';
 
 const maxBytes = 256 * 1024 * 1024;
 const supported = new Set(['KHR_mesh_quantization', 'EXT_meshopt_compression']);
@@ -85,11 +85,32 @@ function reduce(primitive, budget) {
     compactPrimitive(primitive);
 }
 
+// Improve locality after simplification. Remap every attribute together so
+// normals, UV seams and vertex colors remain attached to the same corners.
+function optimizeVertexOrder(primitive) {
+    const indices = new Uint32Array(primitive.getIndices().getArray());
+    const [remap, count] = MeshoptEncoder.reorderMesh(indices, true, false);
+    const remapped = new Set();
+    for (const semantic of primitive.listSemantics()) {
+        const attribute = primitive.getAttribute(semantic);
+        if (remapped.has(attribute)) continue;
+        remapped.add(attribute);
+        const source = attribute.getArray(), width = attribute.getElementSize();
+        const target = new source.constructor(count * width);
+        for (let old = 0; old < remap.length; old++) {
+            if (remap[old] === 0xffffffff) continue;
+            target.set(source.subarray(old * width, (old + 1) * width), remap[old] * width);
+        }
+        attribute.setArray(target);
+    }
+    primitive.getIndices().setArray(indices);
+}
+
 export async function prepare(bytes, budget = 5000) {
     requireValue(Number.isInteger(budget) && budget >= 1 && budget <= 5461,
         'Triangle budget must be 1..5461');
     preflight(bytes);
-    await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready]);
+    await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
     const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
         .registerDependencies({'meshopt.decoder': MeshoptDecoder});
     const document = await io.readBinary(bytes);
@@ -106,6 +127,7 @@ export async function prepare(bytes, budget = 5000) {
     const inputTriangles = primitive.getIndices().getCount() / 3;
     await document.transform(dequantize(), weld());
     reduce(primitive, budget);
+    optimizeVertexOrder(primitive);
     await document.transform(prune({keepAttributes: true, keepIndices: true, keepSolidTextures: true}));
     const positions = primitive.getAttribute('POSITION').getArray();
     const remap = MeshoptSimplifier.generatePositionRemap(positions, 3);
