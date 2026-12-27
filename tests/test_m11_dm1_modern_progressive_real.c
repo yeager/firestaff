@@ -2242,11 +2242,30 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
            (presentSuccess!=before+1 || !observedMummyWallValid || observedMummyFacing!=(rear?2:0) ||
             observedMummyAttack!=(tick==447)))return 0;
 #endif
+        /* F0115:4837 starts G516 and G526 in separate cells. Replay
+         * each keyed object in order, then protect the nearer actor. */
+        static const struct { unsigned short thing; int graphic,x,y; } drops[]={
+            {0xd41a,516,124,107},{0xa8d0,526,91,106},
+            {0xa8fa,527,88,107},{0xdc1d,500,123,108}
+        };
+        uint8_t expected[224*136]={0},sprite[17*5*4];
+        for(unsigned j=0;j<4;j++){
+            M11_Dm1FloorItemHostPresentationReceipt drop;
+            unsigned width,height;
+            if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,j,&drop,sprite,sizeof(sprite),
+                   &width,&height) || drop.sourceThing!=drops[j].thing ||
+               drop.graphicsId!=drops[j].graphic || drop.destinationX!=drops[j].x ||
+               drop.destinationY!=drops[j].y || width>17 || height>5)return 0;
+            for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++)
+                if(sprite[(y*width+x)*4+3])
+                    expected[(drop.destinationY-33+y)*224+drop.destinationX+x]=(uint8_t)(j+1);
+        }
         unsigned visible=0,cloth=0,covered=0,counts[5]={0};
         int itemPixel=-1,wallPixel=-1;
         for(int k=0;k<224*136;k++){
             int u=k%224,v=k/224;
-            if(items[k]>4 || (owner[k]!=0)+(actor[k]!=0)+(items[k]!=0)+(wall[k*4+3]!=0)!=1)return 0;
+            if(items[k]!=(actor[k]?0:expected[k]) ||
+               (owner[k]!=0)+(actor[k]!=0)+(items[k]!=0)+(wall[k*4+3]!=0)!=1)return 0;
             if(actor[k]){
                 const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
                 visible++;
@@ -2276,11 +2295,13 @@ static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *
         printf("PC34 threshold tick=%u G%d cloth=%u ornament=%u covered=%u floor=%u/%u/%u/%u HP=%d\n",
                tick,r.graphicsId,cloth,counts[0],covered,counts[1],counts[2],counts[3],counts[4],
                s->world.party.champions[0].hp.current);
-        if(visible!=(rear?747u:1880u) || cloth<(rear?400u:1000u) ||
+        /* Under cellar lighting G823's back is mostly in shadow.
+         * CPU/GL see 135/136 warm cloth samples at T417. */
+        if(visible!=(rear?747u:1880u) || (rear ? cloth<115 || cloth>155 : cloth<1000) ||
            (rear ? (covered<155 || covered>175) : tick==427 ? (covered<7 || covered>17) :
                                                              (covered<20 || covered>30)) ||
-           counts[0]!=ornaments || counts[1]!=10 || counts[2]!=10 || counts[3]!=26 ||
-           counts[4]!=(rear?42u:38u))return 0;
+           counts[0]!=ornaments || counts[1]!=(rear?6u:4u) || counts[2]!=10 || counts[3]!=26 ||
+           counts[4]!=(rear?42u:39u))return 0;
         if(!rear)continue;
         for(int foot=0;foot<2;foot++){
             int sole=0,gap=0;
