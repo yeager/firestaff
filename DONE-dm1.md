@@ -11995,3 +11995,13 @@ Focused source and CPU/OpenGL tests cover the three variants.
 PC34 Greave of Lyte/Ra and Greave of Darc/Dragon reuse the Bob-authored CSB
 G555 geometry. Raw subtypes and inventory icons select the two finishes.
 Focused source and CPU/OpenGL tests cover both variants.
+
+## Modern armour surface smoothing and mail
+
+Leather footwear and plate armour smooth coincident corners within the same
+material while retaining sharp edges. Original-media CPU and OpenGL sweeps
+passed 164 frames each. Controlled floor captures show smoother plate surfaces.
+
+Mail Aketon and Mithral Aketon reuse the matching Bob-authored G518 mesh.
+Source subtypes and inventory icons exclude other G518 identities. Focused
+source and CPU/OpenGL tests verify the two finishes and ring relief.
