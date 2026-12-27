@@ -797,7 +797,7 @@ static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
 static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
 {
     static uint8_t base[640*400*4],before[320*200],under[224*136],backdrop[224*136];
-    static uint8_t writers[224*136],images[2][16*18*4];
+    static uint8_t writers[224*136],images[2][13*15*4];
     M11_Dm1FloorItemHostPresentationReceipt r[2];
     const unsigned short ids[]={0xe013,0x2004,0xa027};
     const int graphics[]={501,579,567},left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
@@ -828,7 +828,7 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
            !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,n==2,&r[0],images[0],
                sizeof(images[0]),&w,&h)||r[0].sourceThing!=ids[n]||
            r[0].graphicsId!=graphics[n]||
-           !pointer_click(s,frame,r[0].destinationX+6,r[0].destinationY+11,left)||
+           !pointer_click(s,frame,r[0].destinationX+w/2,r[0].destinationY+h/2,left)||
            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=ids[n]||
            !held_flask_check(s,frame,rgba,graphics[n],153,135)||
            (n==0&&(!held_flask_check(s,frame,rgba,graphics[n],0,0)||
@@ -859,11 +859,12 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     M11_GameView_Draw(s,before,320,200);
     if(!M11_Dm1ModernProgressiveComposeWithObjects(s,before,rgba,1280*800*4,
             &creatures,&items)||creatures||items!=1)return 0;
-    /* At (153,135) both keyed sprites write, but neither 3D bottle
-     * covers the floor. Retain its 4x4 color samples for comparison. */
+    /* F0115 G2030[0] projects both drops at 27/32 scale. The overlap
+     * includes the second shadow at (153,138). The adjacent first
+     * shadow at (154,136) is clear of both 3D silhouettes. */
     uint8_t floor[4][16];
     for(int j=0;j<4;j++)
-        memcpy(floor[j],rgba+((135*4+j)*1280+153*4)*4,16);
+        memcpy(floor[j],rgba+((136*4+j)*1280+154*4)*4,16);
     for(int n=0;n<2;n++){
         int slot=CHAMPION_SLOT_BACKPACK_1+n;
         if(!pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive||
@@ -888,29 +889,29 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     for(int n=0;n<2;n++){
         unsigned w,h;
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,1+n,&r[n],images[n],
-             sizeof(images[n]),&w,&h)||w!=16||h!=18||r[n].graphicsId!=graphics[n]||
+             sizeof(images[n]),&w,&h)||w!=13||h!=15||r[n].sourceScaleUnits!=27||
+           r[n].graphicsId!=graphics[n]||
            (r[n].sourceThing&0x3fff)!=(ids[n]&0x3fff))return 0;
     }
     unsigned overlap=0,shadows=0;
-    int difference=-1;
-    for(int y=0;y<18;y++)for(int x=0;x<16;x++){
+    int difference=0;
+    for(int y=0;y<15;y++)for(int x=0;x<13;x++){
         int px=r[1].destinationX+x,py=r[1].destinationY+y;
         int u=px-r[0].destinationX,v=py-r[0].destinationY;
-        if(u<0||u>=16||v<0||v>=18||!images[0][(16*v+u)*4+3]||
-           !images[1][(16*y+x)*4+3])continue;
+        if(u<0||u>=13||v<0||v>=15||!images[0][(13*v+u)*4+3]||
+           !images[1][(13*y+x)*4+3])continue;
         int at=(py-33)*224+px;
         if(writers[at]!=3||backdrop[at]!=2||under[at]!=before[py*320+px])return 0;
         overlap++;
-        if(x>=12)shadows++;
-        if(px==153 && py==135){
-            difference=0;
-            for(int j=0;j<4;j++)for(int i=0;i<16;i++)
-                difference+=abs(rgba[((py*4+j)*1280+px*4)*4+i]-floor[j][i]);
-        }
+        if(x>=10)shadows++;
     }
+    if(writers[(138-33)*224+153]!=3||writers[(136-33)*224+154]!=2||
+       backdrop[(136-33)*224+154]!=2||under[(136-33)*224+154]!=before[136*320+154])return 0;
+    for(int j=0;j<4;j++)for(int i=0;i<16;i++)
+        difference+=abs(rgba[((136*4+j)*1280+154*4)*4+i]-floor[j][i]);
     printf("PC34 flask overlap %u, shadows %u, 4x4 floor difference %d\n",
            overlap,shadows,difference);
-    return overlap==56 && shadows==7 && difference>=0 && difference<=48;
+    return overlap==38 && shadows==4 && difference<=48;
 }
 
 /* Synthetic placement, original PC34 data. There is no G499 alcove on
@@ -1455,13 +1456,13 @@ int main(void)
      * Check both the atlas and the actual projected color envelope. */
     static const struct FloorPose {
         int map,x,y,dir,graphic;
-        unsigned count,w,h;
-        int colorTop,colorBottom;
+        unsigned count,w,h,scale;
+        int colorTop,colorBottom,minColorPixels;
     } itemPoses[]={
-        {7,30,20,2,567,2,16,17,0,15},
-        {11,27,11,2,566,1,16,18,1,16},
-        {2,27,8,2,526,1,19,13,1,12},
-        {2,26,19,1,525,1,29,15,0,14}
+        {7,30,20,2,567,2,16,17,21,0,15,700},
+        {11,27,11,2,566,1,16,18,21,1,16,700},
+        {2,27,8,2,526,1,19,13,27,1,12,1400},
+        {2,26,19,1,525,1,29,15,21,0,14,800}
     };
     for(unsigned n=0;n<sizeof(itemPoses)/sizeof(itemPoses[0]);n++){
         const struct FloorPose *pose=&itemPoses[n];
@@ -1484,19 +1485,21 @@ int main(void)
             uint8_t p[29*18*4];
             unsigned w,h;
             if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,j,&r,p,sizeof(p),&w,&h)||
-               r.graphicsId!=pose->graphic||w!=pose->w||h!=pose->h||r.sourceMirrored)goto done;
+               r.graphicsId!=pose->graphic||r.sourceScaleUnits!=(int)pose->scale||r.sourceMirrored||
+               w!=(pose->w*pose->scale+pose->scale/2)/32||
+               h!=(pose->h*pose->scale+pose->scale/2)/32)goto done;
             const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,r.graphicsId);
-            if(!asset||!asset->pixels||asset->width!=w||asset->height!=h)goto done;
-            int left=(int)w,right=-1,top=(int)h,bottom=-1;
-            for(int y=0;y<(int)h;y++)for(int x=0;x<(int)w;x++){
-                int c=asset->pixels[y*w+x];
+            if(!asset||!asset->pixels||asset->width!=pose->w||asset->height!=pose->h)goto done;
+            int left=(int)pose->w,right=-1,top=(int)pose->h,bottom=-1;
+            for(int y=0;y<(int)pose->h;y++)for(int x=0;x<(int)pose->w;x++){
+                int c=asset->pixels[y*pose->w+x];
                 if(!c||c==r.transparentColor)continue;
                 if(x<left)left=x;
                 if(x>right)right=x;
                 if(y<top)top=y;
                 if(y>bottom)bottom=y;
             }
-            if(left!=0||right!=(int)w-5||top!=pose->colorTop||bottom!=pose->colorBottom)goto done;
+            if(left!=0||right!=(int)pose->w-5||top!=pose->colorTop||bottom!=pose->colorBottom)goto done;
             if(r.graphicsId==526 && asset->pixels[8]!=0)goto done; /* Black stem */
             int lo=(int)w*4,hi=-1,pixels=0;
             for(int y=0;y<(int)h*4;y++)for(int x=0;x<(int)w*4;x++){
@@ -1509,8 +1512,8 @@ int main(void)
             }
             /* The cheese's red wax cap is inset from its golden rind. */
             int inset=r.graphicsId==525?16:4;
-            int edge=4*(right+1)-1;
-            if(pixels<1000||lo>inset||hi<edge-inset||hi>edge+4)goto done;
+            int edge=(int)(4*w)*(right+1)/(int)pose->w-1;
+            if(pixels<pose->minColorPixels||lo>inset||hi<edge-inset||hi>edge+4)goto done;
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
@@ -1533,8 +1536,8 @@ int main(void)
 #endif
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&r,p,sizeof(p),&w,&h) ||
            r.sourceThing!=(empty?0x2004:0xe013) || r.graphicsId!=graphic ||
-           w!=16 || h!=18 || r.transparentColor!=10 || r.sourceMirrored ||
-           r.destinationX!=(empty?70:144) || r.destinationY!=127 ||
+           w!=13 || h!=15 || r.sourceScaleUnits!=27 || r.transparentColor!=10 || r.sourceMirrored ||
+           r.destinationX!=(empty?72:146) || r.destinationY!=130 ||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
            !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
            !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
@@ -1552,24 +1555,29 @@ int main(void)
             if(!itemWriters[i] && (backdrop[i]||under[i]))goto done;
             if(itemWriters[i] && owner[i])goto done;
         }
-        for(int y=0;y<18;y++)for(int x=0;x<16;x++){
+        for(int y=4;y<=8;y++)for(int x=0;x<10;x++)
+            if(x!=6 && (asset->pixels[y*16+x]!=10)!=(x>=4 && x<=7))goto done;
+        /* BLTSHRNK.C F0129:1136-1145 samples the source with a Q6
+         * half-step. Only projected shadow texels own the restored floor. */
+        const unsigned dx=16*64/w,dy=18*64/h;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
             unsigned ix=(r.destinationY-33+y)*224+r.destinationX+x;
-            int color=asset->pixels[y*16+x];
-            if(x>=12 && color!=10){
-                if(color || itemWriters[ix]!=1 || backdrop[ix]!=2 ||
-                   under[ix]<16 || under[ix]>31)goto done;
+            unsigned u=(x*dx+dx/2)/64,v=(y*dy+dy/2)/64;
+            int color=asset->pixels[v*16+u];
+            if((color!=10)!=(itemWriters[ix]==1))goto done;
+            if(u>=12 && color!=10){
+                if(color || backdrop[ix]!=2 || under[ix]<16 || under[ix]>31)goto done;
                 shadow++;
             }
-            if(y>=4 && y<=8 && x<10 && x!=6 && (color!=10)!=(x>=4 && x<=7))goto done;
         }
-        for(int y=0;y<72;y++)for(int x=0;x<50;x++){
+        for(int y=0;y<60;y++)for(int x=0;x<41;x++){
             const uint8_t *rgb=rgba+((r.destinationY*4+y)*M11_DM1_PROGRESSIVE_WIDTH+r.destinationX*4+x)*4;
-            if(y>=35 && 2*rgb[2]>3*rgb[1] && 2*rgb[2]>3*rgb[0])blue++;
-            if(y>=35 && rgb[2]+7>rgb[0] && rgb[1]+7>rgb[0] && rgb[0]>48)grey++;
-            if(y<10 && 3*rgb[0]>4*rgb[1] && 2*rgb[0]>3*rgb[2] && rgb[0]>30)cap++;
+            if(y>=29 && 2*rgb[2]>3*rgb[1] && 2*rgb[2]>3*rgb[0])blue++;
+            if(y>=29 && rgb[2]+7>rgb[0] && rgb[1]+7>rgb[0] && rgb[0]>48)grey++;
+            if(y<8 && 3*rgb[0]>4*rgb[1] && 2*rgb[0]>3*rgb[2] && rgb[0]>30)cap++;
         }
         printf("PC34 G%d blue=%u grey=%u stopper=%u shadow=%u\n",graphic,blue,grey,cap,shadow);
-        if(shadow!=15 || cap<80 || (empty?(blue>10 || grey<500):blue<900))goto done;
+        if(shadow!=10 || cap<80 || (empty?(blue>10 || grey<500):blue<900))goto done;
         if(!empty){
             /* The D3L3 field is outside F0128. A field in D2C must
              * still keep this exact item on the original path. */
@@ -1695,7 +1703,7 @@ int main(void)
         }
         printf("PC34 G654 mirror=%d opaque=%u protected=%u shell=%u rows=%d..%d fork=%u edge=%d\n",
                mirror,covered,protected,shell,top,bottom,foot,edge);
-        if(covered!=2552 || protected!=(mirror?282u:0u) || shell<1300 ||
+        if(covered!=2552 || protected!=(mirror?97u:0u) || shell<1300 ||
            top<69 || top>73 || bottom<149 || bottom>153 || foot<20 || edge<59 || edge>63)goto done;
         if(mirror){
             /* The D5R2 wall sensors are outside F0128. A changed
@@ -1759,7 +1767,7 @@ int main(void)
      * with the projection, including the fully hidden G901. */
     for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
         static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
-        static const unsigned itemPixels[3][2]={{300,173},{330,383},{512,169}};
+        static const unsigned itemPixels[3][2]={{300,173},{330,369},{403,166}};
         static const unsigned group[3][2][3]={
             {{0x10ad,0x10ac},{0x10ae,0x10af}},
             {{0x1087,0x10af},{0x1087,0x10ac}},
@@ -2431,7 +2439,8 @@ int main(void)
             walls+=underOwner[i]==1;
             floors+=underOwner[i]==2;
         }
-        if(walls!=276 || floors!=43 || owned!=20)goto done;
+        if(receipt.graphicsId!=525 || receipt.sourceScaleUnits!=21 || width!=19 || height!=10 ||
+           walls!=81 || floors!=48 || owned!=16)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             int beforeRender=renderCalls,beforePresent=presentSuccess;
@@ -2915,8 +2924,11 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             int before=presentSuccess;
 #endif
+            /* DUNVIEW.C F0115:4923 excludes D3 cells 0/1. The four
+             * distant objects previously inherited D2's scale and
+             * incorrectly obscured the approaching mummy. */
             if(draw.groupThing!=0x10a9 || draw.sourceMapX!=6 || draw.sourceMapY!=(seen?1:2) ||
-               M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
+               M11_GameView_GetDm1FloorItemDrawCount()!=0 ||
                !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
                !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
                !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
@@ -2942,7 +2954,7 @@ int main(void)
                 }
             }
             printf("PC34 G%d source=%u protected=%u bright=%u\n",draw.graphicsId,covered,protected,bright);
-            if(covered!=(seen?1880u:802u) || protected!=(seen?11u:20u) ||
+            if(covered!=(seen?1880u:802u) || protected!=0 ||
                bright<covered/4u)goto done;
             if(seen){
                 /* Look for dark folds between lighter bands on G613's

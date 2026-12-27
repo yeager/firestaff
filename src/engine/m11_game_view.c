@@ -67538,6 +67538,16 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                 g_drawState, framebuffer, framebufferWidth,
                 framebufferHeight, cell, f0115CellOrder);
         } else {
+            /* ReDMCSB DUNVIEW.C G2027/G2028:372-373, F0115:4807-4811,
+             * 5004-5007,5030-5039. I34E/I34M select the C2500 row and
+             * G2030 scale with the same view square. The zero-based
+             * center pane index would give D1C the full D0C bitmap. */
+            int objectDepth = depthIndex;
+            if (m11_dm1_authenticated_viewport_source_active() &&
+                cell->relSide == 0 && cell->relForward >= 1 && cell->relForward <= 3 &&
+                (strcmp(g_drawState->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+                 strcmp(g_drawState->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0))
+                objectDepth = cell->relForward;
             for (ii = 0; ii < itemsToShow; ++ii) {
                 if (cell->floorItemTypes[ii] < 0 ||
                     (sourceOrderedPass &&
@@ -67550,7 +67560,7 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                         g_drawState, framebuffer, framebufferWidth, framebufferHeight,
                         faceX + 2, faceY + 2, faceW - 4, faceH - 4,
                         cell->floorItemTypes[ii], cell->floorItemSubtypes[ii],
-                        cell->floorItemCells[ii], ii, depthIndex, sourceZoneRow,
+                        cell->floorItemCells[ii], ii, objectDepth, sourceZoneRow,
                         cell->floorItemThings[ii], cell->mapX, cell->mapY);
                 }
             }

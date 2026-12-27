@@ -5,6 +5,13 @@ Continue from that separate checkpoint and verify a complete campaign using
 ordinary inputs and finite resources. The gem-bearing route remains a
 distinct profile.
 
+## PC34 floor-object pixel alignment
+
+Check the C2500 object origin against COORD.C and F0791. The English
+[Hall sandals comparison](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
+still has a one-pixel placement offset and six D2C mask differences
+after registration. Verify the unclipped and clipped lanes independently.
+
 ## Modern 3D presentation
 
 The base dungeon viewport uses 896 × 544 rendering on GPU and CPU. Large

@@ -30,6 +30,14 @@ and OpenGL tests passed. The integrated 164-frame PC34 regression passed.
 Waterskin inventory icons retain the original charge-dependent graphics.
 The models interpret the native silhouettes and palette.
 
+## PC34 center floor-object scale
+
+The center floor renderer uses G2027 view depth for PC34 object bitmaps.
+CHANI's sandals now occupy 217 changed pixels near D1C, 127 far D1C
+and 59 far D2C, matching the original English DOS capture counts.
+[The paired Hall measurements](docs/parity/DM1_PC34_C2500_CENTER_DEPTH_2026-12-27.md)
+record the remaining origin and sampling differences.
+
 ## Modern screen-space floor reflections
 
 The OpenGL presentation traces bounded half-resolution floor reflections
