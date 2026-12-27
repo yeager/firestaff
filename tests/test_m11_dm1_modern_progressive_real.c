@@ -477,6 +477,28 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         if(changed<128)return 0;
     }
     printf("PC34 G522 leather jerkin inventory verified\n");
+    /* G519 cuirasses must point their shoulders upward in the slot.
+     * The central neckline remains open between the two shoulders. */
+    static const unsigned plateTypes[]={39,44,49};
+    for(unsigned n=0;n<sizeof(plateTypes)/sizeof(plateTypes[0]);n++){
+        unsigned short plate=THING_NONE;
+        for(int i=0;i<view->world.things->armourCount;i++)
+            if(view->world.things->armours[i].type==plateTypes[n]){
+                plate=(unsigned short)((THING_TYPE_ARMOUR<<10)|i);break;
+            }
+        if(plate==THING_NONE)return 0;
+        champ->inventory[slot]=plate;
+        M11_GameView_Draw(view,indexed,320,200);
+        if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+           type!=THING_TYPE_ARMOUR||sub!=plateTypes[n]||
+           !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+        const uint8_t *bg=rgba+4*((y*4)*1280+x*4);
+        const uint8_t *left=rgba+4*((y*4+6)*1280+x*4+20);
+        const uint8_t *neck=rgba+4*((y*4+6)*1280+x*4+32);
+        const uint8_t *right=rgba+4*((y*4+6)*1280+x*4+44);
+        if(!memcmp(left,bg,3)||memcmp(neck,bg,3)||!memcmp(right,bg,3))return 0;
+    }
+    printf("PC34 G519 plate inventory orientation verified\n");
     /* Each C06 G508 variant has its own source icon but shares the
      * helmet geometry. A live inventory slot must retain its bounds. */
     static const unsigned helmetTypes[]={25,26,27,36};
