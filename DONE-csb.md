@@ -1,3 +1,16 @@
+## CSB Modern 4K and 32:9 scale benchmark
+
+The original-media wide benchmark rendered a controlled corridor on Mesa
+26.2.4 AMD RadeonSI. Three shared-output frames at 3840x2160 had median
+completion times of 16.36 ms at 55 percent scene scale and 21.60 ms at
+70 percent. At 7680x2160 the medians were 72.52 ms and 99.81 ms respectively.
+Readback medians were 21.46/25.94 ms and 89.58/118.42 ms.
+
+This short offscreen benchmark excludes physical display presentation and
+does not establish sustained frame rate. The ultrawide case remains below
+real-time targets on this device. Measure representative gameplay and
+presentation before changing the default scale.
+
 ## CSB Modern object-as-projectile wide admission
 
 Wide rendering now admits the source-selected Flamitt, Rock and Stick
