@@ -20,6 +20,17 @@ suite passed on private X11 and SDL dummy; SDL offscreen failed its window
 restore check. These measurements do not establish 60 fps or physical
 32:9 monitor behavior.
 
+A separate instrumented 4K run on the same host recorded 384 successful GPU
+frames across six runs. At 6× scene scale, 42 warm samples had a 42.76 ms
+median and a 39.62–47.16 ms 10th–90th percentile range. The GPU timestamp
+medians were 7.49 ms for the scene and 13.90 ms for postprocessing. TAA
+accounted for 7.45 ms and screen-space reflections for 3.56 ms in a
+separate pass measurement. CPU composition took 6.80 ms and SDL staging
+and presentation 6.06 ms. Blocking readback included GPU work in its
+26.08 ms wall time, so it cannot be added to GPU time. A synchronized
+control measured 1.12 ms for readback alone. Disabling TAA reduced the
+median to 34.07 ms in one run and changes image quality.
+
 The Modern DM1 canvas retains its authored proportions when the 32:9
 preference is selected. Rendering and pointer mapping use the same fitted
 central rectangle, including on high-density displays. The saved display
