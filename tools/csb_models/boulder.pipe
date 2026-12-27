@@ -1,0 +1,7 @@
+# F31 G0209 G575, boulder, 23 by 14 native pixels.
+# A fractured central stone with smaller embedded mineral outcrops.
+def core() = icosphere(1,1) | scale(10.8,7.8,7.2) | rotate(0,0,13) | move(0,0,7.2)
+def outcrop(x,y,z,a,b,c,r) = icosphere(1,0) | scale(a,b,c) | rotate(0,0,r) | move(x,y,z)
+stone = join(core(), outcrop(-6,-3,6,5.4,4.2,5.6,20),
+    outcrop(5,-3,6,5.7,4.0,5.4,-12), outcrop(2,3,9,5.0,3.8,4.2,35),
+    outcrop(-7,1,7,3.8,4.1,4.8,5)) | mat("stone",color="#88857e")

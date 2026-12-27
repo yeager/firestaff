@@ -6678,6 +6678,16 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 10 && subtype == 25) {
+                    size_t boulder_changed = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        boulder_changed += memcmp(saved+i, second+i, 3u) != 0;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 575 || boulder_changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_BOULDER_CAPTURE"), second))
+                        goto cleanup;
+                    printf("CSB V2.2 F31 boulder viewport: changed=%zu\n", boulder_changed);
+                }
                 if (type == 6 && (subtype == 15 || subtype == 56)) {
                     int white = subtype == 56;
                     uint64_t hash = UINT64_C(14695981039346656037);

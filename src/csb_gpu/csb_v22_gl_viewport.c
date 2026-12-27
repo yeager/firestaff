@@ -30,6 +30,7 @@
 #include "csb_v22_closed_helmet.h"
 #include "csb_v22_jeweled_crown.h"
 #include "csb_v22_golden_halter.h"
+#include "csb_v22_boulder.h"
 #include "csb_v22_leather_sandals.h"
 #include "csb_v22_upright_boots.h"
 #include "csb_v22_plate_cuirass.h"
@@ -160,6 +161,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t leather_sandals_texture_id;
     uint8_t leather_sandals_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t leather_sandals_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *boulder_template;
+    int boulder_vertex_count, boulder_texture_valid;
+    uint64_t boulder_texture_id;
+    uint8_t boulder_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t boulder_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *golden_halter_template;
     int golden_halter_vertex_count, golden_halter_texture_valid;
     uint64_t golden_halter_texture_id;
@@ -308,6 +314,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->white_boots_template);
     free(state->upright_boots_template);
     free(state->leather_sandals_template);
+    free(state->boulder_template);
     free(state->golden_halter_template);
     free(state->jeweled_crown_template);
     free(state->closed_helmet_template);
@@ -618,6 +625,43 @@ static int prepare_leather_sandals(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 4u;
+    return 1;
+}
+
+static int prepare_boulder(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->boulder_template) {
+        state->boulder_template = malloc(capacity * sizeof(float));
+        if (!state->boulder_template ||
+            !csb_v22_boulder_build(state->boulder_template, capacity,
+                &state->boulder_vertex_count)) {
+            free(state->boulder_template);
+            state->boulder_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->boulder_texture_valid) {
+        if (!csb_v22_boulder_textures(palette, state->boulder_color,
+                state->boulder_detail, sizeof(state->boulder_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->boulder_texture_id = state->next_texture_id;
+        state->boulder_texture_valid = 1;
+    }
+    place_small_object(packet, state->boulder_template,
+        state->boulder_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x424f554c) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->boulder_color;
+    draw->detail_rgba = state->boulder_detail;
+    draw->rgba_size = sizeof(state->boulder_color);
+    draw->detail_size = sizeof(state->boulder_detail);
+    draw->texture_id = state->boulder_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 0u;
     return 1;
 }
 
@@ -1670,6 +1714,7 @@ static int prepare_scene_actors(
         state->wooden_shield_texture_valid = 0;
         memset(state->upright_boots_texture_valid, 0, sizeof(state->upright_boots_texture_valid));
         state->leather_sandals_texture_valid = 0;
+        state->boulder_texture_valid = 0;
         state->golden_halter_texture_valid = 0;
         state->jeweled_crown_texture_valid = 0;
         state->closed_helmet_texture_valid = 0;
@@ -1817,7 +1862,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 554) {
+            if (group->type == 6 && native_graphic == 554) {
                 if (!prepare_leather_sandals(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1826,7 +1871,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 583) {
+            if (group->type == 6 && native_graphic == 583) {
                 if (!prepare_golden_halter(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1835,7 +1880,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 552) {
+            if (group->type == 6 && native_graphic == 552) {
                 if (!prepare_jeweled_crown(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -1844,7 +1889,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-                        if (group->type == 6 && native_graphic == 551) {
+            if (group->type == 6 && native_graphic == 551) {
                 if (!prepare_closed_helmet(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
@@ -2021,6 +2066,17 @@ static int prepare_scene_actors(
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].metallic = 0.0f;
                 draws[count].metallic_bands = 7u;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            /* ReDMCSB DUNGEON.C object 152 / C25_JUNK_BOULDER, F31 G575. */
+            if (group->type == 10 && group->object_subtype == 25 &&
+                native_graphic == 575) {
+                if (!prepare_boulder(state, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -2256,7 +2312,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && (native_graphic == 522 || native_graphic == 506)) {
+                if (object.thing_type == 6 && (native_graphic == 522 || native_graphic == 506)) {
                     if (!prepare_leather_jerkin(state, native_graphic == 506, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2265,7 +2321,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 555) {
+                if (object.thing_type == 6 && native_graphic == 555) {
                     if (!prepare_plate_greaves(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2274,7 +2330,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 521) {
+                if (object.thing_type == 6 && native_graphic == 521) {
                     if (!prepare_plate_gauntlets(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2283,7 +2339,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 519) {
+                if (object.thing_type == 6 && native_graphic == 519) {
                     if (!prepare_plate_cuirass(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2292,7 +2348,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 518) {
+                if (object.thing_type == 6 && native_graphic == 518) {
                     if (!prepare_mail_aketon(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2319,7 +2375,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 554) {
+                if (object.thing_type == 6 && native_graphic == 554) {
                     if (!prepare_leather_sandals(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2328,7 +2384,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 583) {
+                if (object.thing_type == 6 && native_graphic == 583) {
                     if (!prepare_golden_halter(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2337,7 +2393,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 552) {
+                if (object.thing_type == 6 && native_graphic == 552) {
                     if (!prepare_jeweled_crown(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2346,7 +2402,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 551) {
+                if (object.thing_type == 6 && native_graphic == 551) {
                     if (!prepare_closed_helmet(state, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
@@ -2355,7 +2411,7 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                                if (object.thing_type == 6 && native_graphic == 508 &&
+                if (object.thing_type == 6 && native_graphic == 508 &&
                     (object.subtype_index == 25 || object.subtype_index == 26 ||
                      object.subtype_index == 27 || object.subtype_index == 36)) {
                     if (!prepare_iron_helmet(state, 1, actor_x, actor_z,
@@ -2395,6 +2451,16 @@ static int prepare_scene_actors(
                     if (!prepare_amulet_or_skin(state, object.subtype_index == 1,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 10 && object.subtype_index == 25 &&
+                    native_graphic == 575) {
+                    if (!prepare_boulder(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

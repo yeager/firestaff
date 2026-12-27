@@ -11368,3 +11368,18 @@ hardware and Mesa floor sweeps passed, with 829 changed hardware
 pixels in the controlled viewport. Injected model failure was rejected
 cleanly under AddressSanitizer. The chain and setting depth are
 interpretations. Natural encounters and flight still need visual review.
+
+## CSB Modern boulder
+
+ReDMCSB defines the boulder as C25_JUNK_BOULDER. F31 G575 is its
+23 by 14 pixel viewport aspect. Modern uses a Bob-authored fractured
+stone mesh with palette-derived mineral color, normal detail and roughness.
+The floor and projectile paths share the mesh and material.
+
+The local geometry checks and repeatable Bob export passed. The original
+English and Japanese media decoded the expected aspect dimensions.
+Hardware and Mesa controlled viewport sweeps passed for all 180 objects.
+The boulder changed 665 English and 664 Japanese viewport pixels.
+An injected construction failure was rejected cleanly under AddressSanitizer.
+The fracture geometry is an interpretation. Natural encounters and
+projectile appearance still need visual review.

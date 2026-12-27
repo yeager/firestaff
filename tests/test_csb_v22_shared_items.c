@@ -13,6 +13,7 @@
 #include "csb_v22_closed_helmet.h"
 #include "csb_v22_jeweled_crown.h"
 #include "csb_v22_golden_halter.h"
+#include "csb_v22_boulder.h"
 #include "csb_v22_leather_sandals.h"
 #include "csb_v22_upright_boots.h"
 #include "csb_v22_boots.h"
@@ -642,6 +643,17 @@ int main(void)
     assert(jeweled_crown_bands == 7u);
     assert(!csb_v22_jeweled_crown_textures(palette, color, detail, 1));
     assert(csb_v22_jeweled_crown_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_boulder_build(front, 1, &n));
+    assert(csb_v22_boulder_build(front, capacity, &n) && n == 480);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        assert(isfinite(v[0]) && isfinite(v[1]) && isfinite(v[2]));
+        assert(v[1] >= 0 && v[3] >= 0 && v[3] < 0.25f);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.001f);
+    }
+    assert(!csb_v22_boulder_textures(palette, color, detail, 1));
+    assert(csb_v22_boulder_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] > 180 && detail[3] < 240);
     assert(!csb_v22_golden_halter_build(front, 1, &n));
     assert(csb_v22_golden_halter_build(front, capacity, &n) && n > 2000 && n <= 6144);
     unsigned golden_halter_bands = 0;
