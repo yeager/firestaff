@@ -27,8 +27,8 @@ Natural alcove encounters and individually modeled contents remain open.
 
 The source-selected open pit uses an inset shaft in Modern. Direct light
 now tests the ray against its opening, and indirect light decreases with
-depth. Torch scattering below the rim uses the same opening test. The
-opening and soft shadow are Modern geometry and lighting
+depth. Descending stair risers retain their own lighting. The opening
+and soft shadow are Modern geometry and lighting
 approximations. Original mode is unchanged.
 
 A GPU test checks the production shader functions across eleven depths,

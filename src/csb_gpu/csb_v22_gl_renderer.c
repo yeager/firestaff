@@ -270,7 +270,6 @@ static const char scene_fragment_source[] =
     "float phase=(1.0-g*g)/(4.0*pi)*inv*inv*inv;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float visibility=torch_visibility(torch_lights[i].xyz,sample_pos);"
-    "if(sample_pos.y< -0.0001)visibility*=pit_light_visibility(sample_pos,torch_lights[i].xyz);"
     "integral+=exp(-atmosphere_density*t)*torch_lights[i].w*fade*"
     "visibility*phase*step_length/max(d2,0.04);}}"
     "return vec3(1.0,0.36,0.08)*integral*atmosphere_density*"
@@ -374,8 +373,7 @@ static const char scene_fragment_source[] =
     "ao*=wall_contact_ao(world_pos.xz);"
     /* Only the source mesh extends below the floor, along pit shafts.
      * Actors and decals retain their own material lighting. */
-    "bool pit_shaft=source_mask!=0&&planar_pass==0&&"
-    "world_pos.y< -0.0001&&abs(n0.y)<0.05;"
+    "bool pit_shaft=source_mask!=0&&planar_pass==0&&pit_shaft_surface(world_pos,n0);"
     "if(pit_shaft)ao*=pit_indirect_visibility(-world_pos.y);"
 
 

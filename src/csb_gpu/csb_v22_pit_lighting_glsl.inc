@@ -13,3 +13,11 @@
 "float edge=max(abs(crossing.x),abs(crossing.y));"
 "float softness=0.006+0.025*t;"
 "return 1.0-smoothstep(0.3-softness,0.3+softness,edge);}"
+
+/* Shaft walls are inset 0.3 from the square center. Descending stair
+ * risers also lie below the floor, but follow quarter-square boundaries. */
+"bool pit_shaft_surface(vec3 p,vec3 n){"
+"if(p.y>=-0.0001||abs(n.y)>0.05)return false;"
+"vec2 local=p.xz-floor(p.xz+vec2(0.5));"
+"float plane=abs(dot(local,abs(n.xz)));"
+"return abs(plane-0.3)<0.001;}"
