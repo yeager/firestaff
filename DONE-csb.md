@@ -12131,3 +12131,26 @@ The RETRY highlight matched all 256,000 Tsugaru surface pixels.
 CANCEL is source-derived and passed the original-media raster check.
 Isolated timing checks covered input suppression and continuations.
 The full integrated handoff test remains unrun.
+
+## CSB Modern animated armour plate material
+
+The authored animated-armour mesh now supplies a linear normal/roughness
+atlas to the existing PBR actor path. It follows the four box-projected
+face-color tiles and the albedo's brushed scratch coordinates. ReDMCSB
+DUNVIEW.C G0219:1645 identifies the source creature and its F31 aspects.
+The original images have no physical channels, so the plate finish is an
+estimated Modern material. The existing uniform metallic value is retained.
+
+The focused Bob test checks deterministic output, unit normals, roughness
+bounds and variation. The original-media GL test decodes all four armour
+aspects and uses each edition's original palette to build the authored
+volume. On an offscreen GL context, both F31E and F31J changed 1,158 pixels
+when the supplied detail map replaced the generic actor detail. The test
+renders a controlled scene, not a live dungeon capture. The viewport source
+also compiles independently.
+
+ReDMCSB identifies Fountain as wall ornament 35 (DUNVIEW.C G0193:840,
+DUNGEON.C F0601:1350). Water Elemental is a creature (DUNVIEW.C G0219:1647),
+not a planar terrain surface. The current CSB scene has no independent water
+plane to reflect. A planar reflection pass needs an actual supported surface
+and camera/clip-plane ownership before it can be verified.

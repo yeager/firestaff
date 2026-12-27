@@ -9466,6 +9466,23 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_armour_pbr_gl_original
+                tests/test_csb_v22_armour_pbr_gl_original.c)
+            target_link_libraries(test_csb_v22_armour_pbr_gl_original PRIVATE
+                firestaff_csb_v22_gpu)
+            foreach(_edition IN ITEMS E J)
+                if(_edition STREQUAL "E")
+                    set(_data_dir CDATA)
+                else()
+                    set(_data_dir CJDATA)
+                endif()
+                add_test(NAME csb_v22_armour_pbr_gl_original_${_edition}
+                    COMMAND test_csb_v22_armour_pbr_gl_original
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/GRAPHICS.DAT"
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP")
+                set_tests_properties(csb_v22_armour_pbr_gl_original_${_edition}
+                    PROPERTIES SKIP_RETURN_CODE 77)
+            endforeach()
             add_executable(test_csb_v22_shared_items
                 tests/test_csb_v22_shared_items.c
                 src/csb_gpu/csb_v22_gl_chest.c

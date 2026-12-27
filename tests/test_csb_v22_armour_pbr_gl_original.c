@@ -1,0 +1,117 @@
+/* Original F31 palette and armour aspects exercise the Modern GL material
+ * path. The authored volume is independent of the original bitmap geometry. */
+#include "csb_v22_bob_creature.h"
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_gl_renderer.h"
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static unsigned char *read_file(const char *path, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    long n;
+    unsigned char *p;
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) || (n = ftell(f)) <= 0 ||
+        n > 16 * 1024 * 1024 || fseek(f, 0, SEEK_SET) ||
+        !(p = malloc((size_t)n))) { fclose(f); return NULL; }
+    if (fread(p, 1, (size_t)n, f) != (size_t)n) {
+        free(p); fclose(f); return NULL;
+    }
+    fclose(f); *size = (size_t)n; return p;
+}
+
+int main(int argc, char **argv)
+{
+    enum { W = 160, H = 160 };
+    size_t gs = 0, es = 0;
+    unsigned char *graphics = NULL, *exe = NULL;
+    unsigned char palette[256][3], source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    unsigned char albedo[CSB_V22_BOB_TEXTURE_BYTES], detail[sizeof(albedo)];
+    unsigned char image[W*H*4], prior[W*H*4];
+    unsigned char atlas[CSB_V22_F31_ATLAS_RGBA_BYTES];
+    unsigned char atlas_detail[sizeof(atlas)];
+    float env[CSB_V22_ENV_FLOATS], projection[16] = {
+        1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-0.6f,0,1
+    };
+    CSB_V22_GLRenderer renderer = {0};
+    CSB_V22_GLActorDraw draw = {0};
+    CSB_V22_DrawPacket *scene = calloc(1, sizeof(*scene));
+    CSB_V22_ActorPacket *packet = calloc(1, sizeof(*packet));
+    CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    int result = 1, width = 0, height = 0, changed = 0;
+    if (argc == 3) {
+        FILE *g = fopen(argv[1], "rb"), *e = fopen(argv[2], "rb");
+        if (!g || !e) {
+            if (g) fclose(g);
+            if (e) fclose(e);
+            result = 77;
+            goto done;
+        }
+        fclose(g); fclose(e);
+    }
+    if (argc != 3 || !scene || !packet || !mesh ||
+        !(graphics = read_file(argv[1], &gs)) ||
+        !(exe = read_file(argv[2], &es)) ||
+        !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette)) goto done;
+    for (int a = 0; a < 4; ++a) {
+        if (!csb_v22_fmtowns_animated_armour_aspect_build(
+                graphics, gs, palette, (CSB_V22_F31_AnimatedArmourAspect)a,
+                source, sizeof(source), &width, &height) ||
+            width < 1 || height < 1) goto done;
+    }
+    if (!csb_v22_bob_creature_build(18, 2, 0, (const uint8_t (*)[3])palette,
+            albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
+        !csb_v22_bob_armour_detail(detail, sizeof(detail)) ||
+        !csb_v22_actor_packet_from_mummy(mesh, 0, 0, packet)) goto done;
+    if (!SDL_Init(SDL_INIT_VIDEO)) { result = 77; goto done; }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    window = SDL_CreateWindow("CSB armour PBR test", W, H,
+                              SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window))) {
+        result = 77; goto done;
+    }
+    memset(atlas, 100, sizeof(atlas));
+    for (size_t i = 0; i < sizeof(atlas); i += 4) {
+        atlas[i+3] = 255;
+        atlas_detail[i] = atlas_detail[i+1] = 128;
+        atlas_detail[i+2] = 255; atlas_detail[i+3] = 230;
+    }
+    for (size_t i = 0; i < CSB_V22_ENV_FLOATS; ++i) env[i] = 0.5f;
+    if (!csb_v22_gl_renderer_create(&renderer, W, H, atlas, sizeof(atlas),
+            atlas_detail, sizeof(atlas_detail), env, CSB_V22_ENV_FLOATS)) goto done;
+    /* Background triangle behind the authored actor. */
+    const float triangle[24] = {
+        -1,-1,0.9f,0.5f,0.5f,0,0,1,
+         1,-1,0.9f,0.5f,0.5f,0,0,1,
+         0, 1,0.9f,0.5f,0.5f,0,0,1
+    };
+    memcpy(scene->vertices, triangle, sizeof(triangle)); scene->vertex_count = 3;
+    draw.packet = packet; draw.rgba = albedo; draw.rgba_size = sizeof(albedo);
+    draw.width = CSB_V22_BOB_TEXTURE_WIDTH; draw.height = CSB_V22_BOB_TEXTURE_HEIGHT;
+    draw.metallic = 0.65f;
+    if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+            projection, prior, sizeof(prior), W*4)) goto done;
+    draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
+    if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+            projection, image, sizeof(image), W*4)) goto done;
+    for (size_t i = 0; i < sizeof(image); i += 4)
+        changed += memcmp(image+i, prior+i, 3) != 0;
+    if (changed < 20) { fprintf(stderr, "Only %d pixels changed\n", changed); goto done; }
+    printf("F31 armour aspects 4, Modern GL material changed %d pixels\n", changed);
+    result = 0;
+done:
+    if (renderer.state) csb_v22_gl_renderer_destroy(&renderer);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    free(mesh); free(packet); free(scene); free(graphics); free(exe);
+    return result;
+}

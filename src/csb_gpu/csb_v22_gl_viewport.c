@@ -129,6 +129,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t next_texture_id;
@@ -1886,6 +1887,8 @@ int csb_v22_gl_viewport_open(
         !state->creature_aspects ||
         !csb_v22_bob_mummy_detail(state->mummy_detail,
                                   sizeof(state->mummy_detail)) ||
+        !csb_v22_bob_armour_detail(state->armour_detail,
+                                   sizeof(state->armour_detail)) ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material_cache[0].material) ||
         !viewport_environment(state, state->material_cache[0].material,
@@ -3702,6 +3705,10 @@ static int prepare_scene_actors(
                 draws[count].width = cached->width;
                 draws[count].height = cached->height;
                 draws[count].metallic = group->creature_type == 18 ? 0.65f : 0.0f;
+                if (group->creature_type == 18) {
+                    draws[count].detail_rgba = state->armour_detail;
+                    draws[count].detail_size = sizeof(state->armour_detail);
+                }
                 if (group->creature_type == 10) {
                     draws[count].detail_rgba = state->mummy_detail;
                     draws[count].detail_size = sizeof(state->mummy_detail);

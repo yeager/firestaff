@@ -95,6 +95,45 @@ static void mummy_projected_cloth(uint8_t color[3], int x, int y)
         color[c] = (uint8_t)(color[c]*shade + 0.5f);
 }
 
+/* The authored armour has four face-color groups. Box projection below
+ * maps them to four 36x48 tiles in the right half of the atlas. The source
+ * identifies the creature as Animated Armour (ReDMCSB DUNVIEW.C G0219:1645);
+ * F31 contains no physical channels. Estimate brushed iron for those tiles,
+ * using the same scratch coordinates as the albedo, with a rougher dark
+ * fourth group for recesses. The unused left half repeats the tiles. */
+static float armour_height(float u, float v)
+{
+    float scratch = fabsf(sinf(93.0f*u + 3.0f*sinf(9.0f*v)));
+    float groove = fmaxf(0.0f, 1.0f - scratch / 0.20f);
+    return 0.20f*sinf(38.0f*v + 5.0f*u) - 0.40f*groove*groove;
+}
+
+int csb_v22_bob_armour_detail(uint8_t *rgba, size_t capacity)
+{
+    const float du = 1.0f/35.0f, dv = 1.0f/47.0f;
+    if (!rgba || capacity < CSB_V22_BOB_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < CSB_V22_BOB_TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < CSB_V22_BOB_TEXTURE_WIDTH; ++x) {
+            int tx = x < 72 ? x % 36 : (x-72) % 36;
+            int ty = y % 48;
+            int group = (y/48)*2 + (x < 72 ? x/36 : (x-72)/36);
+            float u = tx/35.0f, v = ty/47.0f;
+            float dx = -0.45f*(armour_height(u+du, v)-armour_height(u-du, v));
+            float dy = -0.45f*(armour_height(u, v+dv)-armour_height(u, v-dv));
+            float inv = 1.0f/sqrtf(1.0f + dx*dx + dy*dy);
+            float scratch = fabsf(sinf(93.0f*u + 3.0f*sinf(9.0f*v)));
+            float rough = (group == 3 ? 0.49f : 0.28f) +
+                          0.10f*fmaxf(0.0f, 1.0f-scratch/0.20f);
+            size_t i = ((size_t)y * CSB_V22_BOB_TEXTURE_WIDTH + x)*4u;
+            rgba[i] = (uint8_t)(127.5f*(1.0f+dx*inv)+0.5f);
+            rgba[i+1] = (uint8_t)(127.5f*(1.0f+dy*inv)+0.5f);
+            rgba[i+2] = (uint8_t)(127.5f*(1.0f+inv)+0.5f);
+            rgba[i+3] = (uint8_t)(255.0f*rough+0.5f);
+        }
+    }
+    return 1;
+}
+
 int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity)
 {
     const float tau = 6.28318530718f;
