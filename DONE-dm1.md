@@ -1,3 +1,9 @@
+## Modern GL temporal resolve
+
+[Fixed-scale PC34 checks](docs/dm1/modern_display_scaling.md#fixed-scale-temporal-resolve-on-radeonsi)
+measured faster temporal resolve at 4K and both pillarboxed 32:9 sizes.
+All 18 matched canvas hashes and four focused temporal and GL tests passed.
+
 ## Authored sky apertures
 
 [CPU and GL tests](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)

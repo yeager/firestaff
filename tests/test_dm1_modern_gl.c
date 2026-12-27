@@ -539,7 +539,7 @@ int main(void){
   float *scratch=calloc(N*3,sizeof(float));
   uint8_t cpu[N*4],gpu[N*4];
   int fractional=0;
-  double error=0.0;
+  double error=0.0,edgeError=0.0;
   history.width=W;history.height=H;
   history.hdrRgb=calloc(N*3,sizeof(float));
   history.depth=calloc(N,sizeof(float));
@@ -561,11 +561,18 @@ int main(void){
   assert(dm1_modern_gl_present_rgba8(&backend,gpu,W*4,1.0f,0.0f,1.0f));
   assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
   assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
-  for(int pixel=0;pixel<N;pixel++)for(int channel=0;channel<3;channel++)
-   error+=fabs((double)cpu[pixel*4+channel]-gpu[pixel*4+channel]);
+  /* The GPU clamps neighbour addresses while the CPU skips out-of-bounds
+   * samples. Compare the perimeter separately, including the corners. */
+  for(int pixel=0;pixel<N;pixel++)for(int channel=0;channel<3;channel++){
+   double delta=fabs((double)cpu[pixel*4+channel]-gpu[pixel*4+channel]);
+   error+=delta;
+   if(pixel<W||pixel>=N-W||pixel%W==0||pixel%W==W-1)edgeError+=delta;
+  }
   error/=N*3;
-  printf("Modern subpixel TAA GPU/CPU LDR MAE %.3f, fractional pixels %d\n",error,fractional);
-  assert(fractional>100&&error<2.0);
+  edgeError/=(2*W+2*H-4)*3;
+  printf("Modern subpixel TAA GPU/CPU LDR MAE %.3f, edge MAE %.3f, fractional pixels %d\n",
+         error,edgeError,fractional);
+  assert(fractional>100&&error<2.0&&edgeError<2.0);
   free(scratch);free(history.hdrRgb);free(history.depth);
   free(history.normalXyz);free(history.materialId);
   dm1_modern_gl_temporal_reset(&backend);
