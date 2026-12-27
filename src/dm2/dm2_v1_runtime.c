@@ -15065,10 +15065,11 @@ static int dm2_runtime_ench_power_timer(
         rt->source_party.heros_in_party > DM2_MAX_HEROES)
         return 0;
     map = (int)((timer->ticks_and_map >> 24) & 0xffu);
-    if (map < 0 || map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
-        map != rt->dungeon_level)
+    if (map < 0 || map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count)
         return 0;
 
+    /* c_tim_proc.cpp:4126-4153 modifies the global party regardless of
+     * the timer map. */
     actor_mask = timer->actor;
     amount = timer->value_a;
     for (int hero_index = 0;

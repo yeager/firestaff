@@ -4843,3 +4843,12 @@ continuation map alongside the poison and enchantment postconditions.
 Restoring the old map guard fails the fixture. The timer is injected into
 the in-memory session, so this does not establish a matched DOS executable
 capture or complete lighting parity.
+
+## Global enchantment power timers across map transitions
+
+SKULLWIN/c_tim_proc.cpp:4126-4153 applies type 0x48 to the party's
+hero records without restricting it to the stored timer map. The runtime
+now accepts the valid off-map timer. The DOS save fixture seeds a hero's
+power and checks its decrement alongside the other global timer effects.
+Restoring the old map guard fails the fixture. The injected timer does
+not establish a naturally cast spell or full spell parity.
