@@ -12822,6 +12822,13 @@ icon 196. Bob reproduced all 1,368 triangles byte for byte. Indexing the
 faceted jewels. Focused source, CPU and OpenGL tests passed, including
 mirroring and the inventory angle. Live halter captures remain unverified.
 
+## Modern floor greaves at a wall corner
+
+[Two map 11 right lanes](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#right-lanes-behind-a-centre-wall)
+now show the surviving G555 image in 3D where the centre wall
+previously hid all or part of it. CPU and OpenGL matched on 3,856
+and 1,753 visible samples, with no material over the final wall mask.
+
 ## Modern floor greave leather
 
 The [G555 floor model](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#floor-fastenings)

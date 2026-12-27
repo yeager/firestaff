@@ -43,9 +43,9 @@ still has a one-pixel placement offset and six D2C mask differences
 after registration. Verify the unclipped and clipped lanes independently.
 
 Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
-against more live floor placements. Confirm how the loose fastening
-hangs and resolve the foreground toe projecting 0.37 columns beyond
-the D1C far bottom run.
+in left lanes and mixed groups. Check the squared toe on the D1R
+mask and the D1C contact 0.37 pixels past the bottom run without
+shifting the verified C2500 rectangle.
 
 ## Modern 3D presentation
 

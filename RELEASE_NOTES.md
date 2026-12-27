@@ -335,8 +335,8 @@
 - Remove a full-frame copy from high-resolution Modern DM1 presentation
   while retaining screenshot and brightness handling.
 - Foot Plate and both magical greaves now rest on the Modern DM1
-  floor with brown leather fastenings. Their inventory appearance
-  stays the same.
+  floor with brown leather fastenings. They remain visible around
+  right-hand wall corners. Their inventory appearance stays the same.
 
 - Place soft floor shadows under each foot of Mummies, skeletons, Trolins
   and Demons in Modern DM1.

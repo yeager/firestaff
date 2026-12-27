@@ -1665,13 +1665,63 @@ fail:
     return 0;
 }
 
+/* ReDMCSB DUNVIEW.C F0128:8517-8533 draws D2R/D1R before the
+ * I34E/I34M centre walls (F0792 at 7300 and 7834). A C2500 side
+ * rectangle can remain partly visible even though
+ * a world ray reaches the centre wall first. For the verified G555
+ * far cells, require every missing opaque write to be a final wall pixel.
+ * Return -1 to keep the original sprite when the overlap is ambiguous. */
+static int progressive_greaves_wall(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,const struct DungeonMapDesc_Compat *map,
+    const Dm1ModernCamera *camera,const uint8_t *owner,const uint8_t *writers,
+    const M11_Dm1FloorItemHostPresentationReceipt *item,Dm1ModernPrimitive *p,
+    int forward,int rightX,int rightY)
+{
+    if(forward<1 || forward>2)return 0;
+    int side=(item->sourceMapX-view->world.party.mapX)*rightX+
+             (item->sourceMapY-view->world.party.mapY)*rightY;
+    if(side!=1)return 0;
+    /* The centre square shares one coordinate with the party and the
+     * other with the already checked item. Reject nearer obstructions. */
+    const uint8_t *tiles=dungeon->tiles[item->sourceMapIndex].squareData;
+    int x=item->sourceMapX-rightX,y=item->sourceMapY-rightY;
+    if(((tiles[x*map->height+y]&DUNGEON_SQUARE_MASK_TYPE)>>5)!=DUNGEON_ELEMENT_WALL)return 0;
+    if(forward==2){
+        int nearX=(x+view->world.party.mapX)/2,nearY=(y+view->world.party.mapY)/2;
+        if(((tiles[nearX*map->height+nearY]&DUNGEON_SQUARE_MASK_TYPE)>>5)!=DUNGEON_ELEMENT_CORRIDOR)
+            return -1;
+    }
+    if(item->sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(forward,1) ||
+       item->sourceScaleUnits!=(forward==1?21:14))return -1;
+    unsigned hidden=0;
+    for(int v=0;v<p->sprite.height;v++)for(int u=0;u<p->sprite.width;u++){
+        unsigned i=(v+item->destinationY-VIEW_Y)*SOURCE_W+item->destinationX+u;
+        if(!p->sprite.rgba8[v*p->sprite.strideBytes+u*4+3] || writers[i])continue;
+        if(owner[i]!=1u)return -1;
+        ++hidden;
+    }
+    if(!hidden)return -1;
+    /* Put the far bound of the fitted pair at the centre wall face.
+     * Scaling about the eye preserves every projected vertex and both
+     * contacts. Only surviving F0115 pixels admit this projection. */
+    float scale=(forward-0.5f)/(forward+0.5f*p->width);
+    p->previousX=p->x=camera->x+(p->x-camera->x)*scale;
+    p->previousZ=p->z=camera->z+(p->z-camera->z)*scale;
+    p->y*=scale;
+    p->previousY=p->y;
+    p->width*=scale;
+    p->height*=scale;
+    return 1;
+}
+
 /* Bind only reviewed non-weapon floor meshes. The final source writer page
  * protects overlapping creatures, other items and unrepresented objects. */
 static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,uint64_t admittedActors)
+    uint8_t *writers,uint8_t *bound,int oituOnly,int stripSide,
+    uint64_t admittedActors,int *greavesWall)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
     static uint8_t masks[64][SOURCE_W*SOURCE_H*4];
@@ -1792,6 +1842,12 @@ static int progressive_bind_items(const M11_GameViewState *view,
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
         dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
+        if(primitive.sourceItemGreavesFloor && !initial && !oituOnly && progressive_single_item()){
+            int wall=progressive_greaves_wall(view,dungeon,map,camera,scene->sourceSurfaceOwner,
+                writers,&item,&primitive,forward,dx[(direction+1)&3],dy[(direction+1)&3]);
+            if(wall<0)continue;
+            *greavesWall=wall;
+        }
         if(item.sourcePaletteIndex==2)
             dm1_modern_apply_floor_palette(&primitive,&item,M11_GameView_GetDungeonPaletteIndex(view));
         if(oituOnly && !primitive.sourceItemMesh)goto fail;
@@ -2501,6 +2557,7 @@ static int progressive_compose(const M11_GameViewState *view,
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
     unsigned itemMeshes=0;
+    int greavesWall=0;
     /* Preserve the verified D3 F0108 strip in both the profile
      * and the pair view. Keep fully covered Oitus out of the scene. */
     uint64_t admittedActors=0;
@@ -2515,7 +2572,7 @@ static int progressive_compose(const M11_GameViewState *view,
        (creatures>=2 && (unsigned)creatures==M11_GameView_GetDm1CreatureDrawCount() &&
         floorSensor.oituProfiles && !floorSensor.side))
         itemMeshes=progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound,!normalItems,stripSide,admittedActors);
+                               itemWriters,itemBound,!normalItems,stripSide,admittedActors,&greavesWall);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;
@@ -2609,6 +2666,7 @@ static int progressive_compose(const M11_GameViewState *view,
             }
             if(creatures && floorSensor.spellWriters && floorSensor.spellWriters[i])admitted=0;
             if(behindWall && owner[i]==1u)admitted=0;
+            if(greavesWall)admitted=itemWriters[i]==1u;
             if(creatures && floorSensor.side && ornaments[i])admitted=0;
             mask[i*4u+3u]=admitted?255u:0u;
         }

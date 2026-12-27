@@ -179,8 +179,8 @@ static int observedMummyWallValid;
 static int observedTrioFacing[3],observedTrioGaps;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
-static const uint8_t *checkOrnament;
-static int ornamentCreatures;
+static const uint8_t *checkOrnament,*checkGreaves;
+static int ornamentCreatures,greavesVerified;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
 static int mixedReadback,mixedPresentOnly;
@@ -244,7 +244,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament){
+    if((creatures && items) || checkOrnament || checkGreaves){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -254,6 +254,22 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         for(int i=0;i<frame->width*frame->height;i++){
             creaturePixels+=ids[i]==6u;
             itemPixels+=ids[i]==13u;
+        }
+        if(checkGreaves){
+            if(creatures || items!=1 || !scene->primitives[0].sourceItemGreavesFloor ||
+               !frame->materialId || !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
+            unsigned gpuPixels=0;
+            for(int i=0;i<896*544;i++){
+                unsigned at=(i/896/4)*224+(i%896)/4;
+                gpuPixels+=frame->materialId[i]==13;
+                if(!checkGreaves[at] && (ids[i]==13 || frame->materialId[i]==13))return 0;
+            }
+            unsigned visible=0;
+            for(int i=0;i<224*136;i++)visible+=checkGreaves[i]!=0;
+            /* Both backends must draw most of the surviving silhouette. */
+            if(itemPixels<visible*10 || gpuPixels<visible*10)return 0;
+            greavesVerified=1;
+            return 1;
         }
         if(checkOrnament){
             if(creatures!=ornamentCreatures || items || !creaturePixels || !frame->materialId ||
@@ -856,11 +872,11 @@ static int modern_test_setting(const char *name,const char *value)
 #endif
 }
 
-/* The G551 wall comparison checks exact geometry ownership. A nearby
- * helmet changes which neighboring wall samples enter the DOF filter
+/* The G551 and G555 wall comparisons check exact geometry ownership.
+ * Nearby armour changes which wall samples enter the DOF filter
  * even when its own color is rejected. Disable only that filter during
  * the two compared draws and restore the caller's setting after each. */
-static int oitu_compose(const M11_GameViewState *s,const uint8_t *indexed,
+static int wall_compose(const M11_GameViewState *s,const uint8_t *indexed,
     uint8_t *rgba,size_t size,uint64_t *creatures,uint64_t *items,int compareWall)
 {
     const char *name="FIRESTAFF_DM1_MODERN_DOF";
@@ -4672,38 +4688,86 @@ int main(void)
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
-    /* Unmodified map 11, C06[109]. The DOS diagnostic drop uses the
-     * same D1C cell, C2500 row and scale. COORD.C F0635:2355-2357
-     * puts the bottom row at y=130, including the transparent edge. */
-    {
-        static uint8_t owners[224*136];
+    /* Unmodified map 11, C06[109]. COORD.C F0635:2355-2357 places the
+     * D1 bottom at y=130. F0128:8517-8533 draws the right lanes before
+     * the centre wall, leaving only part of each side sprite visible. */
+    for(int pose=0;pose<3;pose++){
+        static const struct {
+            int x,y,row,scale,left,top;
+            unsigned width,height,opaque,visible;
+        } poses[]={
+            {29,29, 8,21, 63,115,42,16,394,394},
+            {30,29,10,21,180,115,42,16,394,310},
+            {30,28, 7,14,158,100,28,11,182,149}
+        };
+        static uint8_t owners[224*136],empty[sizeof(rgba)];
         M11_Dm1FloorItemHostPresentationReceipt r;
         uint8_t sprite[42*16*4];
-        unsigned w,h,opaque=0;
+        unsigned w,h,opaque=0,visible=0,stale=0;
         uint64_t creatures=0,items=0;
         view.world.party.mapIndex=view.world.newPartyMapIndex=11;
-        view.world.party.mapX=29;view.world.party.mapY=29;view.world.party.direction=2;
+        view.world.party.mapX=poses[pose].x;view.world.party.mapY=poses[pose].y;
+        view.world.party.direction=2;
         M11_GameView_Draw(&view,indexed,320,200);
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        int before=renderCalls;
-#endif
         if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&r,sprite,sizeof(sprite),&w,&h)||
            !r.floorItemLane||r.sourceThing!=0x986d||r.graphicsId!=555||r.sourceCell!=2||
-           r.sourceZone!=2500||r.sourceZoneRow!=8||r.sourceScaleUnits!=21||
-           r.destinationX!=63||r.destinationY!=115||w!=42||h!=16||
+           r.sourceZone!=2500||r.sourceZoneRow!=poses[pose].row||
+           r.sourceScaleUnits!=poses[pose].scale||r.destinationX!=poses[pose].left||
+           r.destinationY!=poses[pose].top||w!=poses[pose].width||h!=poses[pose].height||
            !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,owners,sizeof(owners))||
-           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-               &creatures,&items)||creatures||items!=1)goto done;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(gpuTest && renderCalls!=before+1)goto done;
-#endif
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))goto done;
         for(int y=0;y<136;y++)for(int x=0;x<224;x++){
             int u=x-r.destinationX,v=y+33-r.destinationY;
-            int keyed=u>=0&&u<42&&v>=0&&v<16&&sprite[(v*42+u)*4+3]!=0;
-            if(owners[y*224+x]!=keyed)goto done;
+            int keyed=(unsigned)u<w&&(unsigned)v<h&&sprite[(v*w+u)*4+3]!=0;
+            unsigned i=y*224+x;
+            if(owners[i] && (owners[i]!=1||!keyed))goto done;
+            if(keyed && !owners[i] && owner[i]!=1)goto done;
             opaque+=keyed;
+            visible+=owners[i];
+            if(owners[i])stale=(y+33)*320+x;
         }
-        if(opaque!=394)goto done;
+        if(opaque!=poses[pose].opaque || visible!=poses[pose].visible)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=renderCalls;
+        greavesVerified=0;
+        checkGreaves=pose?owners:NULL;
+#endif
+        if(!wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,pose)||
+           creatures||items!=1)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        checkGreaves=NULL;
+        if(gpuTest && (renderCalls!=before+1 || (pose && !greavesVerified)))goto done;
+#endif
+        if(!pose)continue;
+        /* A stale native writer must veto the projected layer. */
+        uint8_t saved=indexed[stale];
+        indexed[stale]=saved==31?16:31;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,empty,
+            sizeof(empty),&creatures,&items);
+        indexed[stale]=saved;
+        if(!ok || creatures || items)goto done;
+
+        /* Remove only the real G555 in memory to compare the underlying
+         * room. SSAO can darken an adjacent wall by one intensity step.
+         * Check every hidden sample, in addition to the exact material
+         * masks above. */
+        if(!F0515_DUNGEON_UnlinkThingFromList_Compat(view.world.dungeon,view.world.things,
+                0x986d,THING_ENDOFLIST,11,29,30))goto done;
+        M11_GameView_Draw(&view,indexed,320,200);
+        if(!wall_compose(&view,indexed,empty,sizeof(empty),&creatures,&items,1)||
+           creatures||items||!F0514_DUNGEON_LinkThingToList_Compat(view.world.dungeon,
+                view.world.things,0x986d,THING_ENDOFLIST,11,29,30))goto done;
+        unsigned changed=0;
+        for(unsigned v=0;v<h*4;v++)for(unsigned u=0;u<w*4;u++){
+            unsigned i=(v/4+r.destinationY-33)*224+r.destinationX+u/4;
+            unsigned at=((v+4*r.destinationY)*1280+4*r.destinationX+u)*4;
+            if(owners[i])changed+=memcmp(rgba+at,empty+at,4)!=0;
+            else if(sprite[(v/4*w+u/4)*4+3]){
+                for(unsigned c=0;c<3;c++)
+                    if(abs((int)rgba[at+c]-empty[at+c])>1)goto done;
+            }
+        }
+        if(changed<visible*10)goto done;
     }
     /* DUNGEON.C G0237:89-98,103. The original Ku Potion and empty
      * flask share their outline. A black cast shadow spans columns
@@ -5013,7 +5077,7 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
-        if(!oitu_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!row && !mirror) ||
+        if(!wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!row && !mirror) ||
            creatures!=mask[row] || items!=itemMasks[row][mirror])goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(gpuTest && presentSuccess!=before+1)goto done;
@@ -5096,7 +5160,7 @@ int main(void)
              * beyond the G551 cut must be identical without the mesh. */
             uint8_t saved=indexed[stale];
             indexed[stale]=saved==31?16:31;
-            int ok=oitu_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!mirror);
+            int ok=wall_compose(&view,indexed,rgba,sizeof(rgba),&creatures,&items,!mirror);
             indexed[stale]=saved;
             if(!ok || creatures!=2 || items)goto done;
             if(!mirror)for(int y=0;y<56;y++)
