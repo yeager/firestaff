@@ -47,3 +47,15 @@ def bezel(r,z) = rect(0,8,290,299,z,r)
 button = loft([bezel(0,-0.30),bezel(0,0),bezel(0.75,0.42),
                bezel(1.05,0.08),bezel(1.95,0.08),bezel(2.16,0.94),
                bezel(2.73,1.40)]) | mat("button",color="#929292")
+
+# G86, C728. Four paired courses flank a deep narrow door track.
+# The opening widens at the ceiling above the first course.
+def pair(y0,y1) = join(stone(0,12,y0,y1,0,0.87),
+                       stone(20,32,y0,y1,0,0.87))
+def throat(z,r) = [(9+r,310+r,z),(23-r,310+r,z),
+                   (20-r,318-r,z),(12+r,318-r,z)]
+track = join(loft([rect(0,32,317,433,-6,0),rect(0,32,317,433,-5.1,0)]),
+             loft([throat(-6,0),throat(-3.9,0),throat(-4.8,0.8)]),
+             stone(12,20,317,433,-4.1,0.74),
+             pair(317,346),pair(346,375),pair(375,402),pair(402,433)
+             ) | mat("track",color="#929292")

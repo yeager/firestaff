@@ -2006,7 +2006,8 @@ typedef struct CSB_V22_Submission {
 #include "csb_v22_front_frame.inc"
 
 enum { FRAME_QUAD_LIMIT = 128 };
-_Static_assert(sizeof(frame_button)/sizeof(*frame_button) <= FRAME_QUAD_LIMIT &&
+_Static_assert(sizeof(frame_track)/sizeof(*frame_track) <= FRAME_QUAD_LIMIT &&
+               sizeof(frame_button)/sizeof(*frame_button) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_jamb)/sizeof(*frame_jamb) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_lintel)/sizeof(*frame_lintel) <= FRAME_QUAD_LIMIT &&
                sizeof(frame_d2jamb)/sizeof(*frame_d2jamb) <= FRAME_QUAD_LIMIT &&
@@ -2047,6 +2048,10 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
         count = sizeof(frame_button)/sizeof(*frame_button);
         width = 8;
         height = 9;
+    } else if (zone == 728 && w->source_graphic == 86 &&
+               decal->width == 32 && decal->height == 123) {
+        faces = frame_track;
+        count = sizeof(frame_track)/sizeof(*frame_track);
     } else if ((zone == 726 || zone == 727) && w->source_graphic == 87 &&
         decal->width == 25 && decal->height == 94) {
         faces = frame_jamb;

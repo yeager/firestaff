@@ -1,3 +1,15 @@
+## CSB Modern side-facing doorway
+
+G86 at C728 now has four pairs of beveled stone blocks flanking a
+recessed track in the wide D0C view. The stone material replaces scattered
+source dither. Thieves' Eye retains source framing.
+
+F31E/J GPU tests at the original doorway (19,2) facing east passed with
+an in-memory orientation control. The 174 extra primitives changed 9,385
+pixels inside C728 at 704x216. Readback and shared output agreed, including
+on software GL. Bob verified closed parts and byte-identical repeat exports.
+Natural visual comparison with Tsugaru remains open.
+
 ## CSB Modern front door button
 
 Wide D1C front doors now draw the source button when the live door

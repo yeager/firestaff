@@ -176,6 +176,7 @@ int main(int argc, char **argv)
         int graphic, zone, x, y, width, height, transparent;
         uint32_t hash;
     } frames[] = {
+        {86,728,96,0,32,123,144,0x019109b4u},
         {88,724,65,21,18,65,26,0xedfccc77u}, {88,725,141,21,18,65,26,0xedfccc77u},
         {92,730,77,21,70,3,7,0xe1a581b8u},
         {89,722,82,27,10,42,6,0xcc7f9aa0u}, {89,723,132,27,10,42,6,0xcc7f9aa0u},
@@ -625,6 +626,42 @@ int main(int argc, char **argv)
         !csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,251,
             decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
         part.pixel_fnv1a!=0xdddd11f2u) FAIL();
+    /* Stand in the open doorway and face east. Rotate only the door
+     * in memory for the C17 control, leaving the view unchanged. */
+    runtime->party_y=2; runtime->party_dir=1;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                    &quads,&frame_primitives)) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    dungeon.raw_data[panel]^=8;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    dungeon.raw_data[panel]^=8;
+    printf("F31%s D0C primitives: %u/%u\n",argv[4],frame_primitives,flat_primitives);
+    if (frame_primitives!=flat_primitives+2u*87u) FAIL();
+    int visible=0, channel_contrast=0;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        int p=4*(y*W+x);
+        if (abs(decorated[p]-plain[p])<4) continue;
+        if (x<326 || x>377 || y>195) FAIL();
+        ++visible;
+    }
+    for (int y=40;y<160;++y) {
+        int p=4*(y*W+W/2);
+        channel_contrast+=decorated[p-64]+decorated[p+64]-2*decorated[p];
+    }
+    printf("F31%s C728 changed pixels: %d, mean channel contrast: %.1f\n",
+           argv[4],visible,channel_contrast/240.0);
+    if (visible<6500 || channel_contrast<20*240) FAIL();
+    runtime->csbwin_character_tail_see_thru_walls=1;
+    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    runtime->csbwin_character_tail_see_thru_walls=0;
+    runtime->party_y=1; runtime->party_dir=2;
     dungeon.raw_data[panel]|=4;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                     &quads,&frame_primitives)) FAIL();

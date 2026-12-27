@@ -1,7 +1,7 @@
 ## CSB Modern door frame
 
-Review natural lateral encounters and side-facing
-doors. Compare G453 button contrast across distances against Tsugaru,
+Review natural lateral encounters and side-facing doors, including the
+G86 track. Compare G453 button contrast across distances against Tsugaru,
 particularly in a natural D3R view.
 
 ## CSB Modern carried projectile coverage

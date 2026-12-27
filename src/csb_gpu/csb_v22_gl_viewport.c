@@ -4681,6 +4681,11 @@ static int append_wide_front_frame_part(
             unsigned index=indices[y*width+(mirror ? width-1-x : x)];
             uint8_t *rgba=state->wall_rgba[count]+(y*width+x)*4;
             if (index>=16) return -1;
+            /* G86 uses scattered 2/15 over stone 13. Keep the paired
+             * joint highlights and let the wall material supply grain. */
+            if (graphic==86 && zone==728 && width==32 && height==123 &&
+                (index==2 || (index==15 && y!=35 && y!=65 && y!=92)))
+                index=13;
             for (int c=0;c<3;++c) {
                 if (palette[index][c]>63) return -1;
                 rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
@@ -4737,6 +4742,22 @@ static int append_wide_front_door_frames(
     if (!d || !graphics) return -1;
     for (int i=0;i<scene->cells.count;++i) {
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
+        /* DUNGEON.C F0172:2698-2703 selects C16 for a side view.
+         * DUNVIEW.C F0095:2196 and F0127:8185-8235 place the first
+         * frame graphic at C728. Keep the Thieves' Eye composite on
+         * the source path until its C736 cutout is supported here. */
+        if (cell->depth==0 && cell->lateral==0 && (cell->raw_square>>5)==4 &&
+            ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) {
+            if (runtime->csbwin_character_tail_see_thru_walls ||
+                !profile->fmtowns_layout696_bytes || runtime->current_level<0 ||
+                runtime->current_level>=d->level_count) return -1;
+            int set=d->map_wall_set[runtime->current_level];
+            if (set<0 || set>15) return -1;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                              86+40*set,728,0,0,draws,count);
+            if (count<0) return -1;
+            continue;
+        }
         /* F0116..F0124 have distinct lateral zones only for the
          * immediate left and right lanes. */
         if (cell->depth<1 || cell->depth>3 || cell->lateral< -1 ||

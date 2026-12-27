@@ -24,7 +24,7 @@ def main():
     sizes = {"jamb": (25, 94, 0), "lintel": (102, 4, 100),
              "d2jamb": (18, 65, 110), "d2lintel": (70, 3, 180),
              "d3jamb": (10, 42, 190), "corner": (16, 43, 240),
-             "button": (8, 9, 290)}
+             "button": (8, 9, 290), "track": (32, 123, 310)}
     quads = {name: [] for name in sizes}
     part = None
     for line in obj.read_text().splitlines():
