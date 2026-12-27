@@ -12822,6 +12822,15 @@ icon 196. Bob reproduced all 1,368 triangles byte for byte. Indexing the
 faceted jewels. Focused source, CPU and OpenGL tests passed, including
 mirroring and the inventory angle. Live halter captures remain unverified.
 
+## Modern floor greave leather
+
+The [G555 floor model](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md#floor-fastenings)
+has four closed Bob leather pieces. Both plates keep their support
+triangles and the same separation. Item identity, mirrored CPU and
+OpenGL projection and contact checks passed. Three map 11 source
+projections were unchanged on both paths. Two showed visible material
+samples and one remained hidden.
+
 ## Supported Modern floor greaves
 
 G555 magical greaves now rest in a V on a shared local plane. The

@@ -43,8 +43,9 @@ still has a one-pixel placement offset and six D2C mask differences
 after registration. Verify the unclipped and clipped lanes independently.
 
 Check the [G555 greaves](docs/parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
-against more live floor placements. The hanging buckle and approximately
-one-column contact discrepancy still need review.
+against more live floor placements. Confirm how the loose fastening
+hangs and resolve the foreground toe projecting 0.37 columns beyond
+the D1C far bottom run.
 
 ## Modern 3D presentation
 

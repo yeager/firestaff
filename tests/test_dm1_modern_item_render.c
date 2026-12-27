@@ -205,16 +205,25 @@ static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *cam
  float ground[4],foot[2][3][2]={0},area[2]={0},cx[2]={0},cz[2]={0};
  unsigned count[2]={0};
  float left=-INFINITY,right=INFINITY;
- if(!floor||!icon||floor->rest==icon->rest||floor->rest->vertexCount!=icon->rest->vertexCount||
+ if(!floor||!icon||floor->rest==icon->rest||floor->materialCount!=3||
+    floor->rest->indexCount<=icon->rest->indexCount||
     !dm1_contact_ground_footprint(p,camera,ground)||ground[2]<=0||ground[3]<=0)return 0;
  float scale=dm1_creature_horizontal_scale(floor->rest,p->width);
  Dm1ModernPrimitive pose=*p;
  pose.sourceCreatureFacing=p->sourceItemFacing;
- for(unsigned i=0;i<floor->rest->vertexCount;i+=3){
-  unsigned leg=icon->rest->vertices[i].y>0.9f;
+ unsigned straps[2]={0};
+ for(unsigned i=0;i<floor->rest->indexCount;i+=3){
+  /* The steel triangles keep the inventory order. The leather pieces
+   * belong to the side of the separating plane where they attach. */
+  int strap=i>=icon->rest->indexCount;
+  const DM1ModernCreatureVertex *first=floor->rest->vertices+floor->rest->indices[i];
+  unsigned leg=strap ? first->x*0.8660254f+first->z*0.5f > (left+right)*0.5f :
+                       icon->rest->vertices[icon->rest->indices[i]].y>0.9f;
+  if(strap)straps[leg]++;
   float q[3][3];
   for(int j=0;j<3;j++){
-   const DM1ModernCreatureVertex *v=floor->rest->vertices+i+j;
+   const DM1ModernCreatureVertex *v=floor->rest->vertices+floor->rest->indices[i+j];
+   if((v->material==2)!=strap||(strap&&v->y<=0))return 0;
    float x=v->x,z=v->z,axis=x*0.8660254f+z*0.5f;
    if(leg)right=fminf(right,axis);else left=fmaxf(left,axis);
    if(v->y<0||v->y>1.8001f)return 0;
@@ -241,7 +250,7 @@ static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *cam
   cx[leg]+=weight*(q[0][0]+q[1][0]+q[2][0])/3;
   cz[leg]+=weight*(q[0][2]+q[1][2]+q[2][2])/3;
  }
- if(right-left<0.37f)return 0;
+ if(right-left<0.37f||!straps[0]||!straps[1])return 0;
  for(unsigned leg=0;leg<2;leg++){
   if(count[leg]!=3||!(area[leg]>0))return 0;
   float previous=0;
@@ -711,7 +720,9 @@ int main(void)
   greavesSubtype=51;
   if(!render(0,&variant)||variant!=baseline)return 1;
   const DM1ModernItemImport *steel=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41);
-  if(!steel||steel->materialCount!=2||steel->rest==light->rest||
+  if(!steel||steel->materialCount!=3||steel->rest==light->rest||
+     steel->materials[2].metallic>0.05f||steel->materials[2].roughness<0.7f||
+     steel->materials[2].baseColor[0]<3*steel->materials[2].baseColor[1]||
      steel->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
      steel->materials[0].baseColor[0]<=dark->materials[0].baseColor[0])return 1;
   for(greavesFloor=1;greavesFloor<=2;greavesFloor++){
