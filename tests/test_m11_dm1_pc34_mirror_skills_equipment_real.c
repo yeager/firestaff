@@ -222,15 +222,32 @@ done:
     return 0;
 }
 
-/* CHAMPION.C F0326:2065-2069, GAMELOOP.C:150-155 and COMMAND.C
- * F0380:2096-2106. The Cast tick consumes the first of four ticks.
- * Queue retries preserve the command without advancing another tick. */
-static int hall_spell_wait(M11_GameViewState *s, const char *archive, int modern, int mouse)
+/* CHAMPION.C F0326:2065-2069 and F0328:2189-2193, GAMELOOP.C:150-155
+ * and COMMAND.C F0380:2096-2106. Launch consumes the first of four
+ * ticks. Queue retries must not advance another tick. */
+static int hall_projectile_wait(M11_GameViewState *s, const char *archive,
+                                int modern, int mouse, int throwing)
 {
-    REQUIRE(hall_spell_entry(s, archive, 1), "prepare CHANI's forward-step control");
+    REQUIRE(hall_spell_entry(s, archive, !throwing), "prepare CHANI's forward-step control");
     if (modern) s->presentationMode = M12_PRESENTATION_V22_MODERN;
-    REQUIRE(click(s, 236, 52) && click(s, 292, 52) && click(s, 250, 52) && click(s, 250, 68),
-            "cast Lo Des Ew before stepping in its direction");
+    if (throwing) {
+        /* F0375/F0329. The right throw zone selects the flight cell,
+         * while G0312 still tracks south, regardless of CHANI's slot. */
+        REQUIRE(click(s, 54, 14) && s->inventoryPanelActive && click(s, 42, 87) &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == 0x9827,
+                "lift CHANI's silk shirt");
+        (void)M11_GameView_HandlePointerButtonRelease(s, 42, 87, M11_DM1_MOUSE_MASK_LEFT);
+        (void)M11_GameView_PollDm1SourceCommands(s);
+        REQUIRE(!s->v1InventoryDragActive && click(s, 54, 14) && !s->inventoryPanelActive && click(s, 142, 70) &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+                !party_owners(s, 0x9827) && s->world.projectiles.count == 1 &&
+                s->world.things->projectiles[0].slot == 0x9827 &&
+                s->world.projectiles.entries[0].cell == 3,
+                "throw CHANI's silk shirt down the right side of the corridor");
+    } else {
+        REQUIRE(click(s, 236, 52) && click(s, 292, 52) && click(s, 250, 52) && click(s, 250, 68),
+                "cast Lo Des Ew before stepping in its direction");
+    }
     uint32_t start = s->world.gameTick;
     const struct Dm1V1MovementPipelinePc34Compat *pipeline = &s->dm1V1MovementPipeline;
     REQUIRE(s->world.lastProjectileDisabledMovementDirection == 2 &&
@@ -251,12 +268,18 @@ static int hall_spell_wait(M11_GameViewState *s, const char *archive, int modern
     }
     REQUIRE(!pipeline->projectileDisabledMovementTicks && !s->world.projectileDisabledMovementTicks &&
             s->world.party.mapY == 3 && pipeline->commandQueue.count == 1 &&
-            hall_spell_draw(s, 483, 5, 3, 0xeaefa52bu),
-            "last stationary DOS frame has the shot at D2C");
+            (throwing || hall_spell_draw(s, 483, 5, 3, 0xeaefa52bu)),
+            "last stationary DOS frame precedes the step");
+    if (throwing) {
+        const struct ProjectileInstance_Compat *flight = &s->world.projectiles.entries[0];
+        REQUIRE(flight->reserved3 && flight->mapX == 14 && flight->mapY == 5 &&
+                flight->cell == 0 && s->world.things->projectiles[0].slot == 0x9827,
+                "shirt travels to D2C while the party waits");
+    }
     (void)M11_GameView_PollDm1SourceCommands(s);
     REQUIRE(!pipeline->commandQueue.count && s->world.gameTick == start + 4 &&
             s->world.party.mapX == 14 && s->world.party.mapY == 4 &&
-            hall_spell_draw(s, 483, 8, 3, 0x97a125f7u),
+            (throwing || hall_spell_draw(s, 483, 8, 3, 0x97a125f7u)),
             "one queued forward step reaches the first moved DOS frame");
     (void)M11_GameView_PollDm1SourceCommands(s);
     REQUIRE(s->world.gameTick == start + 4 && s->world.party.mapY == 4,
@@ -821,9 +844,12 @@ int main(void)
             !M11_GameView_GetDm1ProjectileDrawOverflow(),
             "D3C suppresses the farther half without losing the live C14");
     for (int modern = 0; modern <= 1; ++modern)
-        for (int mouse = 0; mouse <= 1; ++mouse)
-            REQUIRE(hall_spell_wait(&state, archive, modern, mouse),
+        for (int mouse = 0; mouse <= 1; ++mouse) {
+            REQUIRE(hall_projectile_wait(&state, archive, modern, mouse, 0),
                     "keyboard and pointer forward steps respect the PC34 cast delay");
+            REQUIRE(hall_projectile_wait(&state, archive, modern, mouse, 1),
+                    "keyboard and pointer forward steps respect the PC34 throw delay");
+        }
     result = failures ? 1 : 0;
     if (!failures) puts("PASS PC34 source mirrors, zero-mana C160/C161, MEDIA722 clamp, skills and equipment");
 done:

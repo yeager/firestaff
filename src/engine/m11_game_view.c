@@ -35312,6 +35312,20 @@ static int m11_csb_fmtowns_spell_table_lookup(
     return 0;
 }
 
+/* CHAMPION.C F0326:2065-2069 and F0328:2189-2193 set G0311/G0312
+ * even if F0212 finds no slot. F0380 (COMMAND.C:2096) reads these same
+ * values. Publish the world gate before GAMELOOP.C:150-155 consumes
+ * the launch tick in both clocks. */
+static void m11_publish_projectile_movement_delay_pc34(M11_GameViewState* state)
+{
+    if (!m11_dm1_english_input_identity(state) ||
+        state->world.projectileDisabledMovementTicks != 4) return;
+    state->dm1V1MovementPipeline.projectileDisabledMovementTicks =
+        state->world.projectileDisabledMovementTicks;
+    state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection =
+        state->world.lastProjectileDisabledMovementDirection;
+}
+
 int M11_GameView_CastSpell(M11_GameViewState* state) {
     if (m11_native_input_blocked(state)) return 0;
     DM1_V1_SpellPanelStatePc34 panel =
@@ -35812,17 +35826,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if (F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
                 &state->world, &input, &state->lastTickResult, &sourceContext, &castRuntimeContext) != ORCH_FAIL) {
             liveTickAccepted = 1;
-            /* CHAMPION.C F0326:2065-2069 sets G0311/G0312 even if F0212
-             * finds no slot. F0380 (COMMAND.C:2096) reads these same
-             * values. Publish the world gate before GAMELOOP.C:150-155
-             * consumes the cast tick in both clocks. */
-            if (sourceContext.pc34ProgramAdmitted && m11_dm1_english_input_identity(state) &&
-                state->world.projectileDisabledMovementTicks == 4) {
-                state->dm1V1MovementPipeline.projectileDisabledMovementTicks =
-                    state->world.projectileDisabledMovementTicks;
-                state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection =
-                    state->world.lastProjectileDisabledMovementDirection;
-            }
+            if (sourceContext.pc34ProgramAdmitted)
+                m11_publish_projectile_movement_delay_pc34(state);
             /* MENU.C F0412:1861-1870 requests ICON only when the actual
              * successful projectile cast changes this champion's facing. */
             if(champ->direction!=beforeCastDirection)m11_c71_refresh_icon(state,casterIndex);
@@ -81579,6 +81584,8 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         throwPlan.projectileDisabledMovementTicks;
     state->world.lastProjectileDisabledMovementDirection =
         throwPlan.lastProjectileDisabledMovementDirection;
+    /* The English program also uses F0328 on compact timelines. */
+    m11_publish_projectile_movement_delay_pc34(state);
     return 1;
 }
 

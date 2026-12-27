@@ -41,6 +41,11 @@ Modern keep a single forward input queued after Lo Des Ew. A sideways
 step remains immediately available and clears the lock. The stationary
 and moved frames match DOSBox-X.
 
+[Throwing CHANI’s shirt](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#forward-movement-after-a-throw)
+also keeps a forward step queued while the shirt flies. Both input types
+and presentation modes waited for the original delay. The action hand
+and full projectile pool paths passed separate synthetic checks.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)

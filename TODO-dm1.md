@@ -15,8 +15,8 @@ high-energy shots and an incoming D0C exclusion. Check other G0210
 aspects, interleaved or overlapping shots and native save timelines. Reproduce the map 8 fight in DOSBox-X.
 The [Hall control](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md)
 covers player casts at D0C through D3C and D1R through D3R.
-Check the movement lock after throwing, firing a bow or using a magic
-item. Review kinetic scaling for other materials and CSB.
+Check the movement lock after firing a bow or using a magic item.
+Resolve the G523 shirt size differences seen in the Hall throw test. Review kinetic scaling for other materials and CSB.
 
 ## Modern 32:9 side creatures
 

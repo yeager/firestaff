@@ -208,10 +208,38 @@ timelines, including a full projectile pool where the cast consumes
 mana without launching a projectile. Its unknown-edition control retains
 the independent legacy counters.
 
+## Forward movement after a throw
+
+In the same Hall at (14,3,S) leave CHANI in the original front-left
+position. Open inventory (54,14), take the silk shirt (42,87) and
+close inventory (54,14). Throw through the right side (142,70), then
+press forward (275,134) immediately. In DOSBox-X the throw button was
+held for 70 ms. The next press followed about 50 ms after release.
+Four successive stationary shirt views preceded the step. The first
+stationary view appeared about 750 ms before the view began changing.
+These times are capture observations. The delay in ticks comes from
+the source.
+
+CLIKVIEW.C F0375 lines 243–285 ends the input wait when F0329 accepts
+the throw. CHAMPION.C F0328 lines 2189–2193 sets G0311 to four and
+G0312 to the party direction after F0212. The throw side selects the
+flight cell and does not change G0312. MENU.C F0407 line 1615 uses the
+same F0328 path for the Throw action.
+
+At de1b0598f20 the shirt left the leader hand and the world stored
+three ticks south. The input queue had no delay and advanced to
+(14,4) on the first input. The public Hall regression checks that
+Thing 0x9827 instead reaches (14,5) after three idle ticks while a
+single forward command waits at (14,3). The next poll moves once.
+It checks both keyboard and pointer in Original and Modern.
+The synthetic F0165 test also checks the action hand and the full
+projectile pool case where F0212 drops the object.
+
 ## Limits
 
 These tests do not establish left-lane, high-energy, explosion or
 creature-cast edge parity. The Modern CPU/GL checks and the surrounding
 wall, party, HUD and creature rendering are separate. The movement
-change targets English PC34 rune spells. Throws, bows and magical item
-actions require their own movement checks.
+change targets English PC34 rune spells and throws. Bows and magical item
+actions require their own movement checks. The throw test checks movement
+and ownership. The projected shirt sizes still differ from DOSBox-X.
