@@ -12288,8 +12288,9 @@ import step uses a pinned, CSB-local authoring dependency. The test
 preserves the oriented Golem triangles and reduces simulated 16-entry
 FIFO misses per triangle from 1.521 to 0.651. The subprocess interface
 also checks valid and invalid input. The shipped mesh is unchanged.
-The current renderer submits expanded triangles, so this is not a GPU
-speedup measurement. A full Blender import of the Tripo GLB was not run.
+The Modern Golem now has an indexed draw path, but the offline FIFO
+measurement does not establish a GPU speedup. A full Blender import of
+the Tripo GLB was not run.
 
 The [Infinigen study](docs/csb/modern-infinigen.md) documents a possible
 offline workflow and its unverified environment requirements. The

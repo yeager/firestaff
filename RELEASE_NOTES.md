@@ -27,6 +27,8 @@
 - Authored Modern DM1 scenes can admit sunlight through a masked
   ceiling opening. Solid walls block sunlight in the air and on surfaces.
   Native PC34 rooms retain their existing lighting.
+- CSB Modern submits the Tripo Golem with seam-aware indexed geometry,
+  reducing its uploaded vertex count by about 68 percent.
 
 - Modern DM1 gently blurs the distant background when a creature is
   visible, keeping the focus plane sharp during camera movement.

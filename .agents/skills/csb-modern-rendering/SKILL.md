@@ -23,8 +23,9 @@ in live CSB. Fountain ornaments and Water Elementals do not establish one.
 
 Run focused CMake targets with -j1 and tests with -j2 in a task-specific build
 directory outside the source tree. The Linux OpenGL build registers
-csb_v22_modern_gl_original_E/J and csb_v22_planar_gl_original_E/J with
-CTest. A missing local edition or GL context returns skip 77. The same probe
+csb_v22_modern_gl_original_E/J, csb_v22_planar_gl_original_E/J and
+csb_v22_golem_index_gl_original_E/J with CTest. A missing local edition or
+GL context returns skip 77. The same probe
 supports --check-wide-extent when changing output bounds. Compare disabled
 and enabled output and report whether tests used hardware, software GL or
 controlled geometry. Document remaining live-display and performance limits

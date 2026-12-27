@@ -9492,8 +9492,14 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${_media}/${_data_dir}/DUNGEON.DAT"
                     "${_media}/${_data_dir}/GRAPHICS.DAT"
                     "${_media}/CHTW${_edition}.EXP" --check-planar-reflection)
+                add_test(NAME csb_v22_golem_index_gl_original_${_edition}
+                    COMMAND test_csb_v22_modern_gl_original
+                    "${_media}/${_data_dir}/DUNGEON.DAT"
+                    "${_media}/${_data_dir}/GRAPHICS.DAT"
+                    "${_media}/CHTW${_edition}.EXP" --check-golem-index)
                 set_tests_properties(csb_v22_modern_gl_original_${_edition}
                     csb_v22_planar_gl_original_${_edition}
+                    csb_v22_golem_index_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
             add_executable(test_csb_v22_armour_pbr_gl_original

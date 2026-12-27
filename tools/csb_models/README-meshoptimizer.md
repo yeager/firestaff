@@ -12,10 +12,11 @@ installation. For a separate local installation, `CSB_MESHOPT_MODULE` may
 point to the installed package directory. The
 upstream package is MIT licensed. No dependency is downloaded by Firestaff.
 
-The current GL actor path expands triangles before drawing. Cache statistics
-are an offline FIFO model for a future indexed draw path and do not establish a
-GPU speedup. Reordering can change floating-point normal accumulation order.
-Review the generated model before replacing the shipped asset.
+The Modern Golem path now submits a seam-aware indexed mesh. Other actors
+still use expanded triangles. The FIFO statistics model the source index
+order and do not establish a GPU speedup. The shipped Golem table has not
+been reordered by this tool. Reordering can change floating-point normal
+accumulation order. Review the generated model before replacing the asset.
 
 Run `node tests/test_csb_meshoptimizer_order.mjs` after installing the
 authoring dependencies. On the checked-in 7,999-triangle Golem, the test
