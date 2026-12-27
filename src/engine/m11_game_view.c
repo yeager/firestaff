@@ -22176,13 +22176,15 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                         state->csbFmtownsUtilityJapanesePixels,
                         CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
                 if (drawn && state->csbFmtownsUtilityCsbDialogStage != 19)
-                    drawn = csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+                    drawn = csb_v1_fmtowns_utility_invert_japanese_csb_choice(
                         state->csbFmtownsUtilityJapanesePixels,
                         CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS,
                         state->csbFmtownsUtilityCsbDialogStage == 21);
                 return drawn;
             }
-            if (state->csbFmtownsUtilityCsbDialogStage >= 2) {
+            if (state->csbFmtownsUtilityCsbDialogStage >= 2 &&
+                state->csbFmtownsUtilityCsbDialogStage != 24 &&
+                state->csbFmtownsUtilityCsbDialogStage != 25) {
                 CSB_V1_FmtownsUtilityLoadStatusReceipt status;
                 return state->csbFmtownsUtilityJapanesePixels &&
                     csb_v1_fmtowns_utility_load_status_open(
@@ -22195,13 +22197,20 @@ static int m11_csb_redraw_fmtowns_utility(M11_GameViewState *state)
                         CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
             }
             CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
-            return state->csbFmtownsUtilityJapanesePixels &&
+            int drawn = state->csbFmtownsUtilityJapanesePixels &&
                 csb_v1_fmtowns_utility_missing_csb_open(
                     &state->csbFmtownsUtilityHandoffReceipt, &missing) &&
                 csb_v1_fmtowns_utility_render_japanese_missing_csb(
                     &state->csbFmtownsUtilityHandoffReceipt, &missing,
                     state->csbFmtownsUtilityJapanesePixels,
                     CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, &rendered);
+            if (drawn && (state->csbFmtownsUtilityCsbDialogStage == 24 ||
+                          state->csbFmtownsUtilityCsbDialogStage == 25))
+                drawn = csb_v1_fmtowns_utility_invert_japanese_csb_choice(
+                    state->csbFmtownsUtilityJapanesePixels,
+                    CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS,
+                    state->csbFmtownsUtilityCsbDialogStage == 25);
+            return drawn;
         }
         return state->csbFmtownsUtilityGameSourceDialogActive &&
             state->csbFmtownsUtilityJapanesePixels &&
@@ -23144,7 +23153,6 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
         state->csbFmtownsUtilityPaletteDragActive = 0;
     }
     if (state->csbFmtownsUtilityCsbDialogStage) {
-        char path[FSP_PATH_MAX];
         int japanese = state->csbFmtownsUtilityJapaneseActive;
         /* F31E G2259/G2258 uses 128..136, F31J uses 252..287
          * in the doubled framebuffer. Keep the two hit regions distinct. */
@@ -23161,6 +23169,19 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
                 state->csbFmtownsUtilityCsbDialogStage = 21;
             else if (x >= 160 && x <= 297)
                 state->csbFmtownsUtilityCsbDialogStage = 20;
+            else return M11_GAME_INPUT_REDRAW;
+            state->csbFmtownsUtilityAckVblanksRemaining = 5u;
+            state->csbFmtownsUtilityAckVblankPhase = 0u;
+            return m11_csb_redraw_fmtowns_utility(state)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        if (japanese && state->csbFmtownsUtilityCsbDialogStage == 1) {
+            /* F7243 inverts RETRY/CANCEL and waits five VBlanks. */
+            if (y < 252 || y > 287) return M11_GAME_INPUT_REDRAW;
+            if (x >= 330 && x <= 475)
+                state->csbFmtownsUtilityCsbDialogStage = 25;
+            else if (x >= 160 && x <= 297)
+                state->csbFmtownsUtilityCsbDialogStage = 24;
             else return M11_GAME_INPUT_REDRAW;
             state->csbFmtownsUtilityAckVblanksRemaining = 5u;
             state->csbFmtownsUtilityAckVblankPhase = 0u;
@@ -23193,22 +23214,7 @@ static M11_GameInputResult m11_csb_handle_fmtowns_utility_pointer(
             return m11_csb_redraw_fmtowns_utility(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
-        if (x >= 330 && x <= 475 && y >= 252 && y <= 287) {
-            /* F7243 returns 0x1810 on CANCEL. F7051 returns to the
-             * C06 startup loop, which asks for the source again. */
-            state->csbFmtownsUtilityCsbDialogStage = 0;
-            state->csbFmtownsUtilityGameSourceDialogActive = 1;
-        } else if (x >= 160 && x <= 297 && y >= 252 && y <= 287) {
-            /* F7243 RETRY repeats M742 and requests the save medium
-             * again when the host slot is absent. */
-            if (m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
-                FSP_FileExists(path))
-                state->csbFmtownsUtilityCsbDialogStage = 2;
-            else
-                state->csbFmtownsUtilityCsbDialogStage = 19;
-        } else return M11_GAME_INPUT_REDRAW;
-        return m11_csb_redraw_fmtowns_utility(state)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        return M11_GAME_INPUT_IGNORED;
     }
     if (state->csbFmtownsUtilityGameSourceDialogActive) {
         if ((button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0)
@@ -47153,7 +47159,9 @@ SessionTimerRuntimeEvent M11_GameView_TickSessionTimerMs(
         (state->csbFmtownsUtilityCsbDialogStage == 4 ||
          (state->csbFmtownsUtilityJapaneseActive &&
           (state->csbFmtownsUtilityCsbDialogStage == 20 ||
-           state->csbFmtownsUtilityCsbDialogStage == 21)) ||
+           state->csbFmtownsUtilityCsbDialogStage == 21 ||
+           state->csbFmtownsUtilityCsbDialogStage == 24 ||
+           state->csbFmtownsUtilityCsbDialogStage == 25)) ||
          (!state->csbFmtownsUtilityJapaneseActive &&
           state->csbFmtownsUtilityCsbDialogStage >= 6 &&
           state->csbFmtownsUtilityCsbDialogStage <= 10)) &&
@@ -48814,6 +48822,23 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
         state->csbFmtownsUtilitySaveDialogActive = 0;
         if (choice == 1) m11_csb_fmtowns_utility_save_game(state);
         if (choice == 2) return m11_csb_fmtowns_utility_save_portrait(state);
+        return m11_csb_redraw_fmtowns_utility(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
+    if (state && state->csbFmtownsUtilityBound &&
+        state->csbFmtownsUtilityJapaneseActive &&
+        (state->csbFmtownsUtilityCsbDialogStage == 26 ||
+         state->csbFmtownsUtilityCsbDialogStage == 27)) {
+        int cancel = state->csbFmtownsUtilityCsbDialogStage == 27;
+        char path[FSP_PATH_MAX];
+        if (cancel) {
+            state->csbFmtownsUtilityCsbDialogStage = 0;
+            state->csbFmtownsUtilityGameSourceDialogActive = 1;
+        } else {
+            state->csbFmtownsUtilityCsbDialogStage =
+                m11_csb_fmtowns_native_save_path(path, sizeof(path)) &&
+                FSP_FileExists(path) ? 2 : 19;
+        }
         return m11_csb_redraw_fmtowns_utility(state)
             ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }

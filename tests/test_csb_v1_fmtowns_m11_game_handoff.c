@@ -7621,6 +7621,16 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 24,
+              "F31J missing-file retry inverts the selected box");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 83u);
+        CHECK(view.csbFmtownsUtilityCsbDialogStage == 24,
+              "F31J missing-file retry ignores input during acknowledgement");
+        (void)M11_GameView_TickSessionTimerMs(&view, 1u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(
                   view.csbFmtownsUtilityCsbDialogStage == 19,
               "F31J retry requests the absent disk again");
         result = M11_GameView_HandlePointerButton(
@@ -7643,6 +7653,13 @@ int main(int argc, char **argv)
         result = M11_GameView_HandlePointerButton(
             &view, 400, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
+                  view.csbFmtownsUtilityCsbDialogStage == 25,
+              "F31J missing-file cancel inverts the selected box");
+        (void)M11_GameView_HandlePointerButton(
+            &view, 220, 270, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_TickSessionTimerMs(&view, 84u);
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(
                   view.csbFmtownsUtilityGameSourceDialogActive &&
                   view.csbFmtownsUtilityCsbDialogStage == 0,
               "F31J C06 cancel returns from the retry dialog");

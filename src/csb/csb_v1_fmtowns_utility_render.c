@@ -900,7 +900,7 @@ int csb_v1_fmtowns_utility_render_japanese_disk_prompt(
         c06_japanese_button((C06_Box){330,475,252,287}, prompt->choices + 5, 5, pixels);
 }
 
-int csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+int csb_v1_fmtowns_utility_invert_japanese_csb_choice(
     uint8_t *pixels, size_t pixel_capacity, int cancel)
 {
     int x, y;
@@ -908,7 +908,7 @@ int csb_v1_fmtowns_utility_invert_japanese_disk_choice(
     int right = cancel ? 475 : 297;
     if (!pixels || pixel_capacity < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS ||
         (cancel != 0 && cancel != 1)) return 0;
-    /* F7072/F7248 invokes F0698 on the logical button box. The F31J
+    /* F7072/F7243/F7244 use F7248 and F0698 on the logical button box. The F31J
      * capture maps black to cyan and white to yellow in this box. */
     for (y = 252; y <= 287; ++y)
         for (x = left; x <= right; ++x)

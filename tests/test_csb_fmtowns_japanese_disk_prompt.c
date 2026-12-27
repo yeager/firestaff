@@ -69,17 +69,17 @@ int main(int argc, char **argv)
     for (int cancel = 0; cancel <= 1; ++cancel) {
         static const uint32_t expected[] = {0xdf655b3du, 0x39f59c3du};
         hash = 2166136261u;
-        if (!csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+        if (!csb_v1_fmtowns_utility_invert_japanese_csb_choice(
                 pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, cancel))
             goto done;
         for (size_t i = 0; i < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS; ++i)
             hash = (hash ^ pixels[i]) * 16777619u;
         if (hash != expected[cancel] ||
-            !csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+            !csb_v1_fmtowns_utility_invert_japanese_csb_choice(
                 pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, cancel))
             goto done;
     }
-    if (csb_v1_fmtowns_utility_invert_japanese_disk_choice(
+    if (csb_v1_fmtowns_utility_invert_japanese_csb_choice(
             pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, 2)) goto done;
     {
         CSB_V1_FmtownsUtilityMissingCsbReceipt missing;
@@ -93,6 +93,19 @@ int main(int argc, char **argv)
         if (hash != 0x075fcb19u) {
             fprintf(stderr, "unexpected missing raster %08x\n", (unsigned)hash);
             goto done;
+        }
+        for (int cancel = 0; cancel <= 1; ++cancel) {
+            static const uint32_t expected[] = {0xf8795189u, 0x03715b59u};
+            hash = 2166136261u;
+            if (!csb_v1_fmtowns_utility_invert_japanese_csb_choice(
+                    pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, cancel))
+                goto done;
+            for (size_t i = 0; i < CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS; ++i)
+                hash = (hash ^ pixels[i]) * 16777619u;
+            if (hash != expected[cancel] ||
+                !csb_v1_fmtowns_utility_invert_japanese_csb_choice(
+                    pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS, cancel))
+                goto done;
         }
     }
     exe[handoff.p3_load_image_offset + 0x11c18u] ^= 1u;

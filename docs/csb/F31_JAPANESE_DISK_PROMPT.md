@@ -43,3 +43,11 @@ dialog. Both reconstructed highlighted surfaces matched all 256,000 RGB
 pixels in those captures. M11 now holds the selection for five VBlanks
 and ignores additional clicks during the wait. The focused test checks
 both highlighted indexed rasters and rejects invalid choices.
+
+The F7243 missing-file RETRY capture paused approximately 60 ms after
+the press also matched the reconstructed highlighted surface at all
+256,000 RGB pixels. F7243 waits five VBlanks before continuing either
+RETRY or CANCEL. M11 now preserves the selected box and ignores input
+during that wait. Both choices have original-media indexed-raster
+regressions. The CANCEL highlight follows the same source operation
+and geometry and has not been separately captured.
