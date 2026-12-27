@@ -1720,11 +1720,12 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(cloth&&distance<3.8f){
      float dx,dy,thread;
      if(robe){
-      /* Match the fine irregular nap in the GL Vexirk shader. */
-      float a=68.32964f*u+1.6f*sinf(4.712389f*u+2.7f*v);
-      float b=21.5f*v+1.2f*cosf(5.497787f*u-1.6f*v);
-      thread=sinf(a)*sinf(b);
-      dx=0.089f*cosf(a)*sinf(b);dy=0.089f*sinf(a)*cosf(b);
+      /* Irregular, elongated wool fibres avoid a repeating diagonal pattern. */
+      float ax,ay,bx,by;
+      float a=dm1_skin_noise(u*48.0f,v*16.0f,&ax,&ay);
+      float b=dm1_skin_noise(u*97.0f+7.0f,v*39.0f+3.0f,&bx,&by);
+      thread=0.65f*a+0.35f*b;
+      dx=0.035f*ax+0.014f*bx;dy=0.022f*ay+0.010f*by;
      }else thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
