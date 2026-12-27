@@ -80852,6 +80852,11 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postselect.py")
     set_tests_properties(theron_v1_native_postselect PROPERTIES
         LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_postc23e COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postc23e.py")
+    set_tests_properties(theron_v1_native_postc23e PROPERTIES
+        LABELS "theron;real_data;input;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_postlookup COMMAND "${CMAKE_COMMAND}" -E env
         "THERON_POSTLOOKUP_COMPARE=$<TARGET_FILE:test_theron_v1_native_postlookup>"
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_postlookup.py")
