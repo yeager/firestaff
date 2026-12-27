@@ -146,8 +146,10 @@ test resolves their overlap. The original sprite mask would otherwise
 cut the nearer robe's old outline into the farther mesh.
 
 The original-media test recruits Tiggy through the mirror and controls
-party entry. Native idle updates supply all positive poses. No campaign
-walk or emulator comparison is implied. The indexed Original and Modern
+party entry. Native idle updates supply the poses in the first table.
+The (5,5,S) control places the camera in a wall to isolate the progressive
+presenter. The movement checks below start on corridor squares. These
+are local encounters without a campaign walk or emulator comparison. The indexed Original and Modern
 viewports agree in these cases. The tests reconstruct the final writer
 page from the projected opaque samples and check each visible colour.
 
@@ -168,6 +170,38 @@ composition and rejects changed direction, aspect, invalid cells or
 a missing active slot after the source draw. The GL callback verifies
 both poses, quarter-cell depths, restored backgrounds and masks.
 The D3C rear and profile own 203 and 169 samples at depth 3.25.
+
+### Centred casts while backing away
+
+On map 8, enter (4,7,E) and step back on update 4, or enter (4,8,N)
+and step back on updates 15 and 20. The initial idle update counts as
+one. All other updates use native idle ticks. Both members choose their
+own attack and mirror bits. Member 0 draws first looking east, member
+1 looking north. The GL callback checks the poses in member order.
+
+| Camera | Update | Draw order | Visible samples | First draw covered |
+| --- | --- | --- | --- | --- |
+| (3,7,E) | 5 | G847, G853 mirrored | 125, 637 | 338 |
+| (3,7,E) | 6 | G853, G853 mirrored | 310, 637 | 327 |
+| (4,9,N) | 17 | G847, G853 | 463, 637 | 0 |
+| (4,9,N) | 19 | G853 mirrored, G853 | 637, 637 | 0 |
+| (4,10,N) | 20 | G852 mirrored, G852 | 281, 281 | 0 |
+| (4,10,N) | 21 | G852 mirrored, G846 | 281, 203 | 0 |
+
+From (3,7,E), door 132 at (7,12) lies four squares forward and five
+to the right. ReDMCSB DUNVIEW.C lines 8466–8475 dispatch F0115 at
+D4L, D4R and D4C. There is no door button pass at that depth.
+The original-media test disables the button and redraws Original. All
+224×136 indices agree. The test restores the button before drawing Modern.
+
+The full host now accepts an isolated closed door on that outer D4
+diagonal only with current static, wall, floor, creature and projectile
+receipts, a verified schedule, no button callback and no F0115 slot.
+The existing distant door material pass uses the same schedule. The CPU
+and GL tests check image detail inside the indexed creature silhouettes.
+An open-door control after the source draw restores the indexed fallback.
+The progressive path still rejects the live projectile Things in the
+eastward encounter. These tests establish creature coverage only.
 
 ### Clipping and foreground walls for 0x1049
 

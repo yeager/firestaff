@@ -2789,31 +2789,61 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
+/* Indexed fallback keeps each submitted sample flat across the first
+ * two subpixels. Check the actual host output on both renderers. */
+static int vexirk_host_detail(const uint8_t *writer,int meshes)
+{
+    int w,h,samples=0,detail=0;
+    const uint8_t *shown=M11_Render_GetPresentedRGBA(&w,&h);
+    if(!shown || w!=1280 || h!=800)return 0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        if(!writer[y*224+x])continue;
+        const uint8_t *p=shown+((y+33)*4*w+x*4)*4;
+        samples++;
+        detail+=memcmp(p,p+4,3)!=0;
+    }
+    return samples>0 && (meshes?detail>samples/4:!detail);
+}
+
 /* F0115 0x3421, F0176 and PC34 C696 set 0. Party entry only is
  * controlled. The second member turns and starts casting independently.
  * Looking north after the group moves reverses the member draw order. */
 static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
 {
     static const struct {
-        int x,y,dir,tick,packed,aspect[2],graphic[2],mirror[2],left[2],top[2],visible[2],overlap;
+        int x,y,dir,tick,backstep,packed,aspect[2],graphic[2],mirror[2],left[2],top[2],visible[2],overlap;
     } cases[]={
-        {5,6,2,3, 0,{0xc0,0x80},{630,630},{1,0},{44,116},{97,97},{1471,1471},0},
-        {5,6,2,7, 0,{0,0x80},{627,630},{0,0},{44,116},{104,97},{1088,1471},0},
-        {4,7,1,1, 0,{0,0},{628,628},{1,1},{67,60},{91,104},{503,907},404},
-        {4,7,1,2, 3,{0,0},{627,628},{0,1},{51,60},{91,104},{606,907},482},
-        {4,7,1,5,15,{0,0x80},{627,630},{0,0},{51,44},{91,97},{360,1471},728},
-        {4,8,0,2, 3,{0,0},{629,628},{0,1},{51,125},{91,91},{1090,907},0},
-        {5,5,2,1, 0,{0,0},{847,847},{0,0},{70,111},{92,92},{463,463},0},
-        {4,9,0,2, 3,{0,0},{851,849},{0,1},{71,120},{85,85},{463,393},0},
-        {4,10,0,2,3,{0,0},{850,848},{0,1},{83,118},{80,80},{203,169},0}
+        {5,6,2,3, 0, 0,{0xc0,0x80},{630,630},{1,0},{44,116},{97,97},{1471,1471},0},
+        {5,6,2,7, 0, 0,{0,0x80},{627,630},{0,0},{44,116},{104,97},{1088,1471},0},
+        {4,7,1,1, 0, 0,{0,0},{628,628},{1,1},{67,60},{91,104},{503,907},404},
+        {4,7,1,2, 0, 3,{0,0},{627,628},{0,1},{51,60},{91,104},{606,907},482},
+        {4,7,1,5, 0,15,{0,0x80},{627,630},{0,0},{51,44},{91,97},{360,1471},728},
+        {4,8,0,2, 0, 3,{0,0},{629,628},{0,1},{51,125},{91,91},{1090,907},0},
+        {5,5,2,1, 0, 0,{0,0},{847,847},{0,0},{70,111},{92,92},{463,463},0},
+        {4,9,0,2, 0, 3,{0,0},{851,849},{0,1},{71,120},{85,85},{463,393},0},
+        {4,10,0,2, 0,3,{0,0},{850,848},{0,1},{83,118},{80,80},{203,169},0},
+        {4,7,1,5, 4,15,{0,0xc0},{847,853},{0,1},{71,70},{85,87},{125,637},338},
+        {4,7,1,6, 4,15,{0x80,0xc0},{853,853},{0,1},{71,70},{80,87},{310,637},327},
+        {4,8,0,17,15,10,{0x80,0},{847,853},{0,0},{71,110},{85,80},{463,637},0},
+        {4,8,0,19,15,10,{0x80,0xc0},{853,853},{1,0},{71,110},{80,80},{637,637},0},
+        {4,8,0,20,15,10,{0x80,0xc0},{852,852},{1,0},{83,111},{76,76},{281,281},0},
+        {4,8,0,21,15,10,{0,0xc0},{852,846},{1,0},{83,111},{76,80},{281,203},0}
     };
     static uint8_t original[320*200],pixels[64*56*4],writer[224*136],expected[224*136];
     uint8_t palette[256][3];
     for(unsigned k=0;k<sizeof(cases)/sizeof(cases[0]);k++){
-        int dir=cases[k].dir,distant=cases[k].graphic[0]==847;
+        int dir=cases[k].dir,progressive=cases[k].x==5 && cases[k].y==5;
+        int depth=cases[k].graphic[0]<846?1:
+            (cases[k].graphic[0]==850 || cases[k].graphic[0]==852)?3:2;
         if(!creature_approach(s,archive,frame,8,cases[k].x,cases[k].y,dir))return 0;
-        for(int tick=1;tick<cases[k].tick;tick++)
-            if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+        int back=cases[k].backstep;
+        for(int tick=2;tick<=cases[k].tick;tick++){
+            if(tick==back || (back && tick==back+5)){
+                if(M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)==M11_GAME_INPUT_IGNORED ||
+                   s->world.party.mapX!=(dir?3:4) || s->world.party.mapY!=(dir?7:tick==back?9:10) ||
+                   s->world.party.direction!=dir)return 0;
+            }else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+        }
         int ai=0;
         while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x49)ai++;
         if(ai==s->world.creatureAICount || s->world.pc34ActiveGroupSourceSlotValid[ai]!=1 ||
@@ -2823,6 +2853,22 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
            s->world.creatureAI[ai].aspect[1]!=cases[k].aspect[1])return 0;
         s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
         M11_GameView_Draw(s,original,320,200);
+        if(back && dir){
+            /* Door 132 at D4, right 5 has neither a button callback
+             * nor any indexed effect. Restore before the Modern draw. */
+            M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+            M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+            if(!schedule.valid || !schedule.planReady || !schedule.sourcePlanDispatched ||
+               !schedule.planDrivenContentLoop || schedule.doorButtonCallbackStepCount ||
+               M11_GameView_GetF0115ViewSquareIndex(4,5)>=0 ||
+               F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,8,7,12)!=132 ||
+               !s->world.things->doors || s->world.things->doorCount<=132 ||
+               !s->world.things->doors[132].button)return 0;
+            s->world.things->doors[132].button=0;
+            M11_GameView_Draw(s,frame,320,200);
+            s->world.things->doors[132].button=1;
+            for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
+        }
         s->presentationMode=M12_PRESENTATION_V22_MODERN;
         M11_GameView_Draw(s,frame,320,200);
         for(int y=33;y<169;y++)if(memcmp(original+y*320,frame+y*320,224))return 0;
@@ -2835,7 +2881,7 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
             M11_Dm1CreatureHostPresentationReceipt r={0};
             unsigned w,h;
             if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(s,j,&r,pixels,sizeof(pixels),&w,&h) ||
-               r.groupThing!=0x1049 || r.creatureOrdinal!=(dir?j:1-j) ||
+               r.groupThing!=0x1049 || r.creatureOrdinal!=(dir?j:1-j) || r.depthIndex!=depth-1 ||
                r.graphicsId!=cases[k].graphic[j] || r.mirrored!=cases[k].mirror[j] ||
                r.destinationX!=cases[k].left[j] || r.destinationY!=cases[k].top[j] ||
                w>224u-r.destinationX || h>169u-r.destinationY)return 0;
@@ -2857,7 +2903,7 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
         int before=presentSuccess;
         vexirkWriters=writer;
 #endif
-        if(distant){
+        if(progressive){
             uint64_t cm=0,im=0;
             if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im) ||
                cm!=3 || im)return 0;
@@ -2870,17 +2916,35 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             if(presentSuccess!=before+1 || observedPair!=2 || pairOccluded || missingVexirkBackground)return 0;
             for(int j=0;j<2;j++){
-                float depth=distant?1.75f:(!dir || (dir==1 && !j))?1.25f:0.75f;
-                if(cases[k].graphic[0]==851)depth=2.25f;
-                if(cases[k].graphic[0]==850)depth=3.25f;
-                int cast=cases[k].graphic[j]==630;
+                float z=depth+((!dir || (dir==1 && !j))?0.25f:-0.25f);
+                int draw=dir?j:1-j;
+                int graphic=cases[k].graphic[draw];
+                int cast=graphic==630 || graphic==852 || graphic==853;
                 if(pairFacing[j]!=((cases[k].packed>>(2*j))&3) || pairCast[j]!=cast ||
-                   pairFlip[j]!=(cast && cases[k].mirror[j]) ||
-                   pairDepth[j]<depth-0.001f || pairDepth[j]>depth+0.001f)return 0;
+                   pairFlip[j]!=(cast && cases[k].mirror[draw]) ||
+                   pairDepth[j]<z-0.001f || pairDepth[j]>z+0.001f)return 0;
             }
         }
 #endif
-        if(distant){
+        if(back && !vexirk_host_detail(writer,1))return 0;
+        if(back && dir){
+            /* An open button door does not meet the closed-door guard.
+             * The live projectile also keeps progressive on the source page. */
+            uint8_t *tile=s->world.dungeon->tiles[8].squareData+7*s->world.dungeon->maps[8].height+12;
+            if(*tile!=0x94)return 0;
+            *tile=0x90;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=writer;
+#endif
+            int ok=M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100);
+            *tile=0x94;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=NULL;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && observedPair)return 0;
+#endif
+            if(!ok || !vexirk_host_detail(writer,0))return 0;
+        }
+        if(progressive){
             /* Reject stale ACTIVE data without redrawing the source page. */
             for(int change=0;change<5;change++){
                 uint64_t cm=0,im=0;

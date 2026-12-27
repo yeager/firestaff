@@ -2,7 +2,10 @@
 
 [Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)
 verified independent turns, reflected casts and rear-to-front overlap
-for 0x1049 in nine centred CPU and GL views through D3. The east-facing
+for 0x1049 in fifteen centred CPU and GL views through D3. Six
+[backstep views](docs/dm1/modern_progressive_creature_ownership.md#centred-casts-while-backing-away)
+verified G852 and G853 casts including both cases where a remote
+button on door 132 used to block the 3D pair. The east-facing
 caster covered 728 pixels of the other member. Nine lateral views
 verified foreground walls, two right-edge strafes, the clipped D2L
 profile and D3L after a strafe and backstep. The D3L wall hides 35

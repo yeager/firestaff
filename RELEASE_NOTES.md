@@ -7,7 +7,9 @@
   portion of each robe. The left-edge profile and the distant pair
   behind a wall corner now use 3D models. When the pair follows the
   party through the door, both distant Vexirks now appear on the
-  correct side of the corridor and face the party.
+  correct side of the corridor and face the party. Backing away while
+  they cast also keeps both models visible when a distant door button
+  is outside the viewport.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
   one or two Vexirks beside the main view. The Vexirks turn independently,

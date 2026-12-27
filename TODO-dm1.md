@@ -10,6 +10,9 @@ surface and volume shadows.
 Verify partial occlusion in D3R, nonzero positional aspect offsets and
 other groups sharing the frame. The map 8 tests cover a fully hidden
 right lane at (4,10,N) and an unobstructed pair at (7,16,N).
+Trace spell projectile visibility against F0115 during the eastward
+backstep to (3,7,E) on updates 5 and 6. The projectile Things remain
+in the world with zero projected projectile receipts on these frames.
 
 ## Modern 32:9 side creatures
 
