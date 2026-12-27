@@ -249,6 +249,34 @@ int nexus_v1_scene_vdp1_rasterize_bank_packet_words(
         source_face, &command, bank, &fields, state, workspace, receipt);
 }
 
+int nexus_v1_scene_vdp1_rasterize_bank_relocated_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int verified, const Nexus_V1_DgnStructure3Face *face, const uint8_t *packet,
+    size_t size, uint32_t colour_base, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    uint8_t relocated[32];
+    size_t index;
+    uint32_t colour;
+    if (!face || !packet || size < sizeof(relocated) || !bank || !bank->descriptors ||
+        (face->fill_selector & 0xff00u) || (face->raw_byte_9 & 0x38u) != 8u ||
+        ((bus_word(packet + 4) >> 3) & 7u) != 1u || (bank->palette_vram_base & 7u) ||
+        bank->palette_vram_base >= bank->vram_size) return 0;
+    index = face->fill_selector;
+    if (index >= bank->count || index > SIZE_MAX / 10u) return 0;
+    const uint8_t *descriptor = bank->descriptors + index * 10u;
+    if (bus_word(packet + 6) != (uint16_t)((uint32_t)bus_word(descriptor + 6) * 4u + colour_base))
+        return 0;
+    colour = (uint32_t)(bank->palette_vram_base / 8u) + (uint32_t)bus_word(descriptor + 6) * 4u;
+    if (colour > UINT16_MAX) return 0;
+    memcpy(relocated, packet, sizeof(relocated));
+    relocated[6] = (uint8_t)(colour >> 8);
+    relocated[7] = (uint8_t)colour;
+    return nexus_v1_scene_vdp1_rasterize_bank_packet_words(surface, dgn, dgn_size, verified,
+        face, relocated, sizeof(relocated), bank, state, workspace, receipt);
+}
+
 int nexus_v1_scene_vdp1_rasterize_bank_batch(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *dgn, int dgn_size, int verified,

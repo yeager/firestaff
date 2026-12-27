@@ -6231,3 +6231,24 @@ All 24 external packets in the provisional title walk bind to this grid in
 the platform test. Together with the 119 Structure3 rows this accounts for all
 143 packet origins in that test. Texture-bank binding and raster state remain
 separate requirements for drawing.
+
+### Rasterize the recorded title packet sequence
+
+`nexus_v1_title_rasterize_recorded_packets` consumes the recorded work-RAM
+origins in retail bucket order. It resolves Structure3 and generated grid
+faces, checks their source texture against the active bank, and draws into a
+private scratch surface. The indexed CLUT relocation checks the original
+command colour against the live renderer colour base before selecting the
+host bank's palette allocation. The source packet remains unchanged.
+
+The current path supports indexed textured packets with relocatable CLUTs.
+Unsupported command types, missing ownership and failed bank joins reject the
+frame without publishing the output or receipt. The caller supplies verified
+clip and raster state. The scratch surface and texture workspace may change
+on failure.
+
+The bootstrapped title test draws all 143 packets in its provisional-depth
+walk. Its 137,699 pixel writes match individual checked draws and the complete
+word and owner surfaces compare equal. A changed face address rejects the
+frame without publishing. This test does not establish parity with a specific
+retail display frame or advance the title session.

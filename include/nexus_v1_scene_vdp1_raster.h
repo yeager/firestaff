@@ -103,6 +103,17 @@ int nexus_v1_scene_vdp1_rasterize_bank_packet_words(
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1RasterReceipt *receipt);
 
+/* Relocate an indexed CLUT packet from the live renderer's colour base to
+ * the host bank's palette allocation. Validate the original descriptor and
+ * colour word before relocation. The original packet remains unchanged. */
+int nexus_v1_scene_vdp1_rasterize_bank_relocated_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int source_hash_verified, const Nexus_V1_DgnStructure3Face *source_face,
+    const uint8_t *packet, size_t packet_size, uint32_t source_colour_base,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
+
 int nexus_v1_scene_vdp1_rasterize_words(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t *dgn, int dgn_size, int source_hash_verified,

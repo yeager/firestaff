@@ -14,6 +14,7 @@
 #include "nexus_v1_relocated_scene_directory.h"
 #include "nexus_v1_scene_packet_plan.h"
 #include "nexus_v1_title_scene_graph.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,8 +43,36 @@ static int title_session_test_signed_bounds(const uint8_t *minimum, const uint8_
     return (a ^ UINT32_C(0x80000000)) < (b ^ UINT32_C(0x80000000));
 }
 
+static Nexus_V1_SceneVdp1WordSurface title_reference_surface, title_plan_surface, title_plan_scratch;
+
+static int title_test_packet_row(const uint8_t *packet, const uint8_t *row,
+    const uint8_t *dgn, size_t dgn_size,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1RasterState *state,
+    uint32_t colour_base, size_t *pixels)
+{
+    static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
+    Nexus_V1_SceneVdp1RasterWorkspace workspace = {decoded, sizeof(decoded), packed, sizeof(packed)};
+    Nexus_V1_DgnStructure3Face face = {0};
+    Nexus_V1_SceneVdp1RasterReceipt receipt;
+    if (!packet || !row || !state) return 0;
+    for (unsigned i = 0; i < 4; ++i)
+        face.vertex_indexes[i] = (uint16_t)(((unsigned)row[i*2u] << 8) | row[i*2u+1u]);
+    face.flags = row[8]; face.raw_byte_9 = row[9];
+    face.fill_selector = (uint16_t)(((unsigned)row[10] << 8) | row[11]);
+    face.triangle = face.vertex_indexes[2] == face.vertex_indexes[3];
+    if (nexus_v1_scene_vdp1_rasterize_bank_relocated_packet_words(&title_reference_surface, dgn, (int)dgn_size,
+            1, &face, packet, 32, colour_base + 1u,
+            bank, state, &workspace, &receipt)) return 0;
+    int ok = nexus_v1_scene_vdp1_rasterize_bank_relocated_packet_words(&title_reference_surface, dgn,
+        (int)dgn_size, 1, &face, packet, 32, colour_base,
+        bank, state, &workspace, &receipt);
+    if (ok) *pixels += (size_t)receipt.pixels_written;
+    return ok;
+}
+
 static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size_t dm_size,
-    const int32_t parent[12], const uint8_t *dgn, size_t dgn_size, uint32_t directory)
+    const int32_t parent[12], const uint8_t *dgn, size_t dgn_size, uint32_t directory,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1RasterState *raster)
 {
     Nexus_V1_SceneTransform nodes[256];
     Nexus_V1_SceneCamera camera;
@@ -125,6 +154,12 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
             size_t bound = 0, relocated = 0;
             Nexus_V1_SceneBoundPacket *plan = malloc(origin_count * sizeof(*plan));
             size_t planned = 0, planned_bound = 0, external = 0, changed = 0, grid_bound = 0;
+            size_t textured = 0, flat = 0, other = 0, raster_bound = 0, raster_grid = 0, pixels = 0;
+            uint32_t colour_base = ((uint32_t)ordered[0x968bc] << 24) |
+                ((uint32_t)ordered[0x968bd] << 16) | ((uint32_t)ordered[0x968be] << 8) | ordered[0x968bf];
+            memset(&title_reference_surface, 0, sizeof(title_reference_surface));
+            memset(title_reference_surface.command_owner, 0xff, sizeof(title_reference_surface.command_owner));
+            title_plan_surface = title_reference_surface;
             if (payload_size < 12u || payload_offset > dgn_size || payload_size > dgn_size - payload_offset) {
                 free(plan);
                 free(origins);
@@ -148,6 +183,18 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                 planned_bound += plan[i].ownership == NEXUS_SCENE_DIRECTORY_BOUND;
                 external += plan[i].ownership == NEXUS_SCENE_DIRECTORY_EXTERNAL;
                 changed += plan[i].ownership == NEXUS_SCENE_DIRECTORY_INVALID;
+                unsigned type = plan[i].packet[1] & 15u;
+                textured += type == 2u;
+                flat += type == 4u;
+                other += type != 2u && type != 4u;
+                if (type == 2u && plan[i].ownership == NEXUS_SCENE_DIRECTORY_BOUND) {
+                    Nexus_V1_SceneVdp1RasterState draw_state = *raster;
+                    draw_state.command_index = (uint16_t)i;
+                    if (plan[i].owner.payload_face_offset <= payload_size - 12u)
+                        raster_bound += title_test_packet_row(plan[i].packet,
+                            dgn + payload_offset + plan[i].owner.payload_face_offset,
+                            dgn, dgn_size, bank, &draw_state, colour_base, &pixels) != 0;
+                }
                 if (plan[i].ownership == NEXUS_SCENE_DIRECTORY_EXTERNAL) {
                     Nexus_V1_TitleGridFaceOwner grid;
                     if (nexus_v1_title_scene_grid_face_bind(dgn, dgn_size, dm, dm_size, 1,
@@ -173,13 +220,24 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                             free(origins);
                             goto done;
                         }
+                        if (type == 2u && !(grid.selector & 0x3800u)) {
+                            uint8_t row[12];
+                            Nexus_V1_SceneVdp1RasterState draw_state = *raster;
+                            memcpy(row, ordered + (plan[i].origin.face_address - 0x06000000u), 12);
+                            row[10] = (uint8_t)((grid.selector & 0x7ffu) >> 8);
+                            row[11] = (uint8_t)grid.selector;
+                            draw_state.command_index = (uint16_t)i;
+                            raster_grid += title_test_packet_row(plan[i].packet, row, dgn, dgn_size,
+                                bank, &draw_state, colour_base, &pixels) != 0;
+                        }
                         ++grid_bound;
                     }
                 }
             }
-            printf("Title packet owners: %zu bound, %zu external (%zu grid), %zu changed or invalid\n",
-                planned_bound, external, grid_bound, changed);
-            if (grid_bound != external) {
+            printf("Title packet owners: %zu bound, %zu external (%zu grid), %zu changed or invalid. "
+                "Commands: %zu textured, %zu flat, %zu other. Bank raster: %zu + %zu grid, %zu writes\n",
+                planned_bound, external, grid_bound, changed, textured, flat, other, raster_bound, raster_grid, pixels);
+            if (grid_bound != external || raster_bound != planned_bound || raster_grid != grid_bound || !pixels) {
                 free(plan);
                 free(origins);
                 goto done;
@@ -196,6 +254,41 @@ static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size
                     free(plan);
                     free(origins);
                     goto done;
+                }
+            }
+            {
+                static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
+                Nexus_V1_SceneVdp1RasterWorkspace workspace = {decoded, sizeof(decoded), packed, sizeof(packed)};
+                Nexus_V1_SceneVdp1RasterState draw = *raster;
+                Nexus_V1_SceneVdp1BatchReceipt receipt = {0};
+                draw.command_index = 0;
+                if (nexus_v1_title_rasterize_recorded_packets(&title_plan_surface, &title_plan_scratch,
+                        ordered, 0x100000u, 0, directory, dgn, dgn_size, dm, dm_size, origins,
+                        origin_count, bank, &draw, &workspace, &receipt) || receipt.commands ||
+                    !nexus_v1_title_rasterize_recorded_packets(&title_plan_surface, &title_plan_scratch,
+                        ordered, 0x100000u, 1, directory, dgn, dgn_size, dm, dm_size, origins,
+                        origin_count, bank, &draw, &workspace, &receipt) ||
+                    receipt.commands != origin_count || receipt.pixels_written != pixels ||
+                    memcmp(&title_plan_surface, &title_reference_surface, sizeof(title_plan_surface))) {
+                    free(plan);
+                    free(origins);
+                    fprintf(stderr, "Recorded title raster differs from individual packet draws\n");
+                    goto done;
+                }
+                {
+                    Nexus_V1_SceneVdp1BatchReceipt saved = receipt;
+                    uint32_t address = origins[origin_count - 1u].face_address;
+                    origins[origin_count - 1u].face_address = address + 1u;
+                    int accepted = nexus_v1_title_rasterize_recorded_packets(&title_plan_surface,
+                        &title_plan_scratch, ordered, 0x100000u, 1, directory, dgn, dgn_size,
+                        dm, dm_size, origins, origin_count, bank, &draw, &workspace, &receipt);
+                    origins[origin_count - 1u].face_address = address;
+                    if (accepted || memcmp(&receipt, &saved, sizeof(saved)) ||
+                        memcmp(&title_plan_surface, &title_reference_surface, sizeof(title_plan_surface))) {
+                        free(plan);
+                        free(origins);
+                        goto done;
+                    }
                 }
             }
             free(plan);
@@ -671,7 +764,8 @@ int main(int argc, char **argv)
             previous_pixels, sizeof(previous_pixels))) goto done;
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
-        if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent, dgn, sizeof(dgn), directory_base)) {
+        if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent, dgn, sizeof(dgn), directory_base,
+                title.scene_binding->scene->bank, title.scene_binding->scene->raster)) {
             fprintf(stderr, "Retail title bounds walk differs\n");
             goto done;
         }
