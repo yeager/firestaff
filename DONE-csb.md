@@ -11945,3 +11945,21 @@ geometry. A controlled original-dungeon probe compares both source masks
 and rejects a nearer wall. F31E/J passed on native GL and F31E passed on
 Mesa. The previous renderer rejected the paired case. Natural encounter
 captures and exact original RNG timing remain open.
+
+## CSB Modern mixed outer and inner D3 fluxcages
+
+The guarded compositor now draws outer F0676/F0677 fluxcages before
+inner F0116/F0117/F0118 fluxcages. A five-cage fixture in original F31
+dungeon data matched the source masks on native F31E/J GL and Mesa F31E.
+The previous renderer rejected the mixed fixture. A nearer wall still
+forces fallback. Natural captures, interleaved objects and exact RNG
+cadence remain unverified.
+
+## CSB F31 resume retry
+
+A failed Japanese resume retry now displays the missing-save notice again.
+A focused phase test and original English/Japanese text checks passed.
+The private Tsugaru notice, prompt and retry captures matched the
+source-rendered viewport at 121,856 physical pixels each. The complete
+live handoff remains unverified because the local prebuilt handoff
+libraries were incompatible.

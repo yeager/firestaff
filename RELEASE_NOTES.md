@@ -90,6 +90,10 @@
   Modern DM1 now preserves the blue floor marking beside them and
   removes the dark outlines left by their original sprites.
 
+- Compose mixed outer and inner D3 fluxcages in CSB Modern.
+
+- Repeat the F31J missing-save notice after a failed resume retry.
+
 - Compose paired outer D3 fluxcages in source order in CSB Modern.
 
 - Correct the F31 resume notice position for one-choice and two-choice dialogs.
