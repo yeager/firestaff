@@ -49,10 +49,18 @@ them during the strike. The band width and transition are inferred.
 [06-screamer.pipe](06-screamer.pipe) reworks the existing DM1 Bob study.
 Both 64×60 source images show a mottled green crown above a narrow
 yellow collar. G604 changes the root fan while keeping the crown nearly
-stationary. The ten main roots pivot in alternating directions, each
-with a smaller branch. The stalks and their forks have a matte yellow
+stationary. The ten main roots alternate during the gait. During a
+strike the two sets pivot by 18 and 22 degrees, with their smaller
+branches trailing each by four degrees. The stalks have a matte yellow
 finish. Bob verifies 140 closed components in the 2,987-vertex,
 5,414-triangle mesh at rest, strike and both gait extremes.
+
+In G603 the leading root curves from columns 28–29 on row 56
+to column 26 on row 59. G604 ends the same root at columns 32–34
+on row 58. Coordinates start at zero. The fourth root of the second
+fan carries this motion in the frontal pose. Its penultimate ring
+forms the hook. The angular sweep and the other roots in the second
+fan are inferred from the two views.
 
 The CPU and OpenGL renderers use the same staggered leaf pattern and
 longitudinal bark grain. The main leaf folds and trunk ridges tilt the

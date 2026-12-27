@@ -246,6 +246,15 @@ G619 and G622. CPU and OpenGL changed 176 and 160 pixels respectively
 around the eye and nose openings. Both retained the 1,490 and 1,558
 source pixels. Three rear views stayed byte-identical in fixed light.
 
+## Modern Screamer root sweep
+
+The leading root hooks left in G603 and crosses the centre in G604.
+Bob's regenerated tables changed 365 vertices of the second root fan
+and its forks. All other creature positions and motion records stayed
+unchanged. CPU and OpenGL retained the source ownership masks in ten
+map 1 views and in a controlled front and attack comparison at
+(31,10) north. The previous renderer left both tip test areas empty.
+
 ## Modern Screamer crown spots
 
 Verified the G603 and G604 crown against PC34 and the 2,987-point Bob

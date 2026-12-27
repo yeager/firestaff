@@ -187,7 +187,7 @@ int main(void){
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
   if(t==6){
-   /* G604 rakes the roots in opposing arcs. The green cap and
+   /* G604 sweeps the root fan forward. The green cap and
     * its yellow stalks move much less and retain their surface UVs. */
    CHECK(!asset&&a.vertexCount==2987&&a.indexCount==16242);
    DM1ModernCreatureMaterial gold;
@@ -206,6 +206,19 @@ int main(void){
     }
    }
    CHECK(crown>1100&&stalks>450&&rake[0]>25&&rake[1]>25);
+   /* Fourth root of the second fan, seven vertices per ring.
+    * The G603 hook ends left of its bend. In G604 the tip
+    * crosses the centre while remaining near the floor. */
+   unsigned tip=352+3*49+6*7;
+   float hook=0;
+   for(unsigned k=tip;k<tip+7;k++){
+    const DM1ModernCreatureVertex *p=a.vertices+k,*q=b.vertices+k;
+    hook+=a.vertices[k-7].x-p->x;
+    CHECK(p->x < -0.10f);
+    CHECK(q->x>0.02f&&q->x<0.11f&&p->z>0.75f&&q->z>0.75f);
+    CHECK(p->y<0.025f&&q->y<0.045f);
+   }
+   CHECK(hook/7>0.02f);
   }
   if(t==4){
    /* G599 turns and lifts the upper incisors further than the lower

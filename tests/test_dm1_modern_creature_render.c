@@ -790,6 +790,19 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* G603 curves left of centre. G604 reaches across the former gap. */
+static int screamer_root(const uint16_t *ids, int strike)
+{
+    unsigned hook=0,sweep=0;
+    for (int y=227; y<240; ++y) {
+        for (int x=212; x<218; ++x) hook+=ids[y*W+x]==6;
+        for (int x=221; x<234; ++x) sweep+=ids[y*W+x]==6;
+    }
+    if (strike ? sweep>=85 : hook>=20 && sweep<8) return 1;
+    fprintf(stderr,"Screamer strike=%d hook=%u sweep=%u\n",strike,hook,sweep);
+    return 0;
+}
+
 /* G603 and G604 both have short grey streaks in the brown bark.
  * Sample below the yellow collar and above the thin root tips. */
 static int screamer_bark(const float *pixels, const uint16_t *ids)
@@ -1133,9 +1146,9 @@ int main(void)
             if (span < 230 || span > 340) return 1;
         }
         if (type == 6 && (view == 0 || view == 3)) {
-            if (!screamer_bark(hdr,material)) return 1;
+            if (!screamer_root(material,view == 3) || !screamer_bark(hdr,material)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-            if (!screamer_bark(gpuHdr,gpuMaterial)) return 1;
+            if (!screamer_root(gpuMaterial,view == 3) || !screamer_bark(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 6 && view == 0) {

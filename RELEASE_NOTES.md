@@ -100,6 +100,9 @@
 - Remove the brown highlights inside the Skeleton’s empty eye sockets
   and nose in Modern DM1.
 
+- Make the Screamer’s front root curl left and sweep across the
+  centre as it attacks in Modern DM1.
+
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
