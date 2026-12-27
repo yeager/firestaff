@@ -4771,3 +4771,20 @@ For repeatable offline comparisons, pass `--catalogue-dir DIRECTORY`
 containing the saved HTML indexes `dm2_pc10_en.html`,
 `dm2_amiga_10_enfrge.html` and/or `dm2_mac_en.html` for the selected
 platforms. These snapshots are metadata only.
+
+## DOS character-sheet bitmap composition
+
+The DOS character sheet now starts with the authenticated CHARSHEET/0/0
+background in a 224×136 bitmap. The selected panel, icons and text are
+composed in bitmap coordinates before copying to the viewport. The sound
+and eye pointer routes now translate screen coordinates to that bitmap.
+SKWINDOS/dm2bye.cpp:985 and SKWINDOS/dm2byc.cpp:752 establish the
+background draw and bitmap destination.
+
+The DOS `--dos-options-only` retail-media fixture passes with the new
+background, option pixels and sound controls. The same fixture fails on
+the previous compositor. The full DOS test currently stops at the
+squad-drag pixel assertion on both the previous and new builds. The
+portrait test now checks the selected inventory owner instead of an obsolete
+compatibility HUD trace. Matched original-executable inventory captures and the remaining DOS
+inventory interactions still need verification.

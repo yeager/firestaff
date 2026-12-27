@@ -59792,11 +59792,22 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
         const DM2_V1_AssetLoader *eye_loader = dm2_v1_boot_asset_loader(profile);
-        DM2_V1_BootExpandedRectReceipt sound_rect;
+        DM2_V1_GdatRaw4BlitPlacement sound_rect;
+        DM2_V1_QueryGdatSummaryImageReceipt sound_image;
+        DM2_V1_InterfaceRect viewport;
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                profile, 5u, 224, 136, &viewport))
+            return M11_GAME_INPUT_IGNORED;
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
-            dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238u, &sound_rect) &&
-            m11_point_in_rect(x, y, sound_rect.rect.x, sound_rect.rect.y,
-                              sound_rect.rect.w, sound_rect.rect.h)) {
+            eye_loader && dm2_v1_query_gdat_summary_image_receipt(eye_loader,
+                DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x11, &sound_image) &&
+            sound_image.accepted &&
+            dm2_v1_gdat_door_overlay_query_raw4_blit_placement(eye_loader,
+                0x238u, sound_image.metadata.width, sound_image.metadata.height,
+                &sound_rect) &&
+            m11_point_in_rect(x - viewport.x, y - viewport.y,
+                sound_rect.destination.x, sound_rect.destination.y,
+                sound_rect.destination.w, sound_rect.destination.h)) {
             int hero, next;
             if (!dm2_v1_runtime_get_inventory_name_source_state(&hero, &next) ||
                 next != 0) return M11_GAME_INPUT_IGNORED;
@@ -59816,9 +59827,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
                 eye_loader, 0x222, eye_image.metadata.width,
                 eye_image.metadata.height, &eye_placement) &&
-            x >= eye_placement.destination.x && y >= eye_placement.destination.y &&
-            x < eye_placement.destination.x + eye_placement.destination.w &&
-            y < eye_placement.destination.y + eye_placement.destination.h) {
+            x - viewport.x >= eye_placement.destination.x &&
+            y - viewport.y >= eye_placement.destination.y &&
+            x - viewport.x < eye_placement.destination.x + eye_placement.destination.w &&
+            y - viewport.y < eye_placement.destination.y + eye_placement.destination.h) {
             /* SKW_CLICK_INVENTORY_EYE sets v1e0228 until release
              * (SKWINDOS/dm2byb.cpp:948). It leaves the inventory
              * champion unchanged. */
@@ -106110,8 +106122,41 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              * authenticated platform palette/format, RECT_1EE material and
              * RAW4 placement; a missing frame must not leave the live dungeon
              * visible behind an asserted inventory state. */
-            if (!m11_draw_dm2_source_inventory_panel(
-                    state, framebuffer, framebufferWidth, framebufferHeight)) {
+            const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+            int drawn = 0;
+            if (profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                            profile->platform == DM2_PLATFORM_PC_FR)) {
+                uint8_t page[224 * 136] = {0};
+                DM2_V1_InterfaceRect viewport;
+                const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+                DM2_V1_QueryGdatSummaryImageReceipt background;
+                /* SKW_REFRESH_PLAYER_STAT_DISP draws CHARSHEET/0/0 at rect 4 into
+                 * bitmapptr before the selected panel (dm2bye.cpp:985).
+                 * SKW_DRAW_STATIC_PIC targets the 224x136 bitmap allocated
+                 * by SKW_38c8_00c8 (dm2byb.cpp:1334). */
+                if (loader && dm2_v1_boot_query_blit_rect_for_dimensions(
+                        profile, 5u, 224, 136, &viewport) &&
+                    viewport.x >= 0 && viewport.y >= 0 &&
+                    viewport.x + 224 <= framebufferWidth &&
+                    viewport.y + 136 <= framebufferHeight &&
+                    dm2_v1_query_gdat_summary_image_receipt(loader,
+                        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0, &background) &&
+                    background.accepted && background.metadata.width == 224 &&
+                    background.metadata.height == 136) {
+                    m11_draw_dm2_inventory_glyph(page, 224, 136, loader, 0, 4u);
+                    drawn = m11_draw_dm2_source_inventory_panel(state, page, 224, 136);
+                    if (drawn) {
+                        for (int row = 0; row < 136; ++row)
+                            memcpy(framebuffer + (size_t)(viewport.y + row) *
+                                       framebufferWidth + viewport.x,
+                                   page + row * 224, 224);
+                    }
+                }
+            } else {
+                drawn = m11_draw_dm2_source_inventory_panel(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
+            }
+            if (!drawn) {
                 m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                               0, 0, framebufferWidth, framebufferHeight,
                               M11_COLOR_BLACK);

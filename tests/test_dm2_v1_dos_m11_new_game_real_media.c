@@ -4455,10 +4455,13 @@ static int dos_inventory_source_rect_unique_point(
     if (source_slot < 8) {
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
+        DM2_V1_InterfaceRect viewport;
         const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
         memset(&eye_placement, 0, sizeof(eye_placement));
         memset(&eye_image, 0, sizeof(eye_image));
         const int eye_visible = loader &&
+            dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
+                                                       &viewport) &&
             dm2_v1_query_gdat_summary_image_receipt(loader,
                 DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x20, &eye_image) &&
             eye_image.accepted &&
@@ -4478,10 +4481,10 @@ static int dos_inventory_source_rect_unique_point(
             for (int y = zone.y; y < zone.y + zone.h; ++y) {
                 for (int x = zone.x; x < zone.x + zone.w; ++x) {
                     if (eye_visible &&
-                        x >= eye_placement.destination.x &&
-                        x < eye_placement.destination.x + eye_placement.destination.w &&
-                        y >= eye_placement.destination.y &&
-                        y < eye_placement.destination.y + eye_placement.destination.h)
+                        x - viewport.x >= eye_placement.destination.x &&
+                        x - viewport.x < eye_placement.destination.x + eye_placement.destination.w &&
+                        y - viewport.y >= eye_placement.destination.y &&
+                        y - viewport.y < eye_placement.destination.y + eye_placement.destination.h)
                         continue;
                     *out_x = x;
                     *out_y = y;
@@ -5313,7 +5316,9 @@ static int dos_inventory_option_pixels(
         {0x0bu, 0x236u, 0x02u}
     };
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
-    if (!loader) return 0;
+    DM2_V1_InterfaceRect viewport;
+    if (!loader || !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) return 0;
     for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
         DM2_V1_QueryGdatSummaryImageReceipt summary;
         DM2_V1_GdatRaw4BlitPlacement placement;
@@ -5352,7 +5357,8 @@ static int dos_inventory_option_pixels(
                     py >= name_rect->y - 1 && py < name_rect->y + 7) continue;
                 if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
                     py >= M11_FB_HEIGHT || index >= 16u ||
-                    framebuffer[py * M11_FB_WIDTH + px] != summary.palette16[index]) {
+                    framebuffer[(py + viewport.y) * M11_FB_WIDTH +
+                                px + viewport.x] != summary.palette16[index]) {
                     dm2_v1_asset_free_pixels(pixels);
                     return 0;
                 }
@@ -5371,7 +5377,7 @@ static int dos_inventory_name_pixels(
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     DM2_V1_InterfacePalette palette;
     DM2_V1_InterfaceActionTable actions;
-    DM2_V1_InterfaceRect rect;
+    DM2_V1_InterfaceRect rect, viewport;
     const uint8_t *font = NULL;
     uint8_t colors[16], mask[7][175] = {{0}};
     uint32_t hash = 0;
@@ -5400,7 +5406,9 @@ static int dos_inventory_name_pixels(
     for (size_t i = 0; i < n; ++i)
         if ((uint8_t)name[i] >= 128u) return 0;
     if (!dm2_v1_boot_query_blit_rect_for_dimensions(
-            profile, 0x229u, (int)n * 6 - 1, 5, &rect)) return 0;
+            profile, 0x229u, (int)n * 6 - 1, 5, &rect) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 5u, 224, 136, &viewport)) return 0;
     for (int pass = 0; pass < 3; ++pass)
         for (size_t i = 0; i < n; ++i)
             for (int row = 0; row < 6; ++row)
@@ -5415,7 +5423,7 @@ static int dos_inventory_name_pixels(
     if (next_champion != 0) {
         for (int y = -1; y < 6; ++y)
             for (int x = -1; x < (int)n * 6; ++x) {
-                int px = rect.x + x, py = rect.y + y;
+                int px = viewport.x + rect.x + x, py = viewport.y + rect.y + y;
                 if (y >= 0 && x >= 0 && mask[y][x]) continue;
                 if (px < 0 || px >= M11_FB_WIDTH || py < 0 ||
                     py >= M11_FB_HEIGHT ||
@@ -5425,7 +5433,7 @@ static int dos_inventory_name_pixels(
     }
     for (int y = 0; y < 7; ++y)
         for (int x = 0; x < (int)n * 6 + 1; ++x) {
-            int px = rect.x + x, py = rect.y + y;
+            int px = viewport.x + rect.x + x, py = viewport.y + rect.y + y;
             int foreground = champion == event_hero && next_champion == 0
                 ? 9 : 15;
             if (!mask[y][x]) continue;
@@ -5594,7 +5602,8 @@ static int dos_resume_option_mode_fixture(
             goto done;
         }
         if (!pressed) {
-            DM2_V1_BootExpandedRectReceipt icon;
+            DM2_V1_GdatRaw4BlitPlacement icon;
+            DM2_V1_QueryGdatSummaryImageReceipt icon_image;
             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
             DM2_V1_GdatRaw4BlitPlacement button;
             DM2_V1_InterfaceRect viewport;
@@ -5609,9 +5618,49 @@ static int dos_resume_option_mode_fixture(
             if (!dm2_v1_boot_query_blit_rect_for_dimensions(
                     profile, 5u, 224, 136, &viewport)) goto done;
             M11_GameView_Draw(view, before_dialog, M11_FB_WIDTH, M11_FB_HEIGHT);
-            if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238, &icon) ||
-                M11_GameView_HandlePointerButton(view, icon.rect.x + icon.rect.w / 2,
-                    icon.rect.y + icon.rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            {
+                DM2_V1_QueryGdatSummaryImageReceipt background;
+                DM2_V1_GdatRaw4BlitPlacement placement;
+                DM2_ImageFormat bg_format = DM2_IMG_FMT_UNKNOWN;
+                int bw = 0, bh = 0, matched = 0, total = 0;
+                uint8_t *pixels = dm2_v1_asset_load_image_field(loader,
+                    DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+                    &bw, &bh, &bg_format);
+                if (!pixels || !dm2_v1_query_gdat_summary_image_receipt(loader,
+                        DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0, &background) ||
+                    !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, 4u, bw, bh, &placement)) {
+                    if (pixels) dm2_v1_asset_free_pixels(pixels);
+                    goto done;
+                }
+                for (int y = 0; y < placement.destination.h; ++y)
+                    for (int x = 0; x < placement.destination.w; ++x) {
+                        int sx = placement.source_x + x, sy = placement.source_y + y;
+                        int dx = viewport.x + placement.destination.x + x;
+                        int dy = viewport.y + placement.destination.y + y;
+                        if (sx < 0 || sx >= bw || sy < 0 || sy >= bh ||
+                            dx < 0 || dx >= M11_FB_WIDTH ||
+                            dy < 0 || dy >= M11_FB_HEIGHT) continue;
+                        uint8_t index = pixels[sy * bw + sx];
+                        uint8_t expected = background.metadata.bits_per_pixel == 8u
+                            ? index : (index < 16u ? background.palette16[index] : 0u);
+                        ++total;
+                        if (before_dialog[dy * M11_FB_WIDTH + dx] == expected)
+                            ++matched;
+                    }
+                dm2_v1_asset_free_pixels(pixels);
+                if (!total || matched * 4 < total * 3) {
+                    fprintf(stderr, "inventory backdrop: %d/%d pixels\n", matched, total);
+                    goto done;
+                }
+            }
+            if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+                    DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x11, &icon_image) ||
+                !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                    0x238, icon_image.metadata.width, icon_image.metadata.height, &icon) ||
+                M11_GameView_HandlePointerButton(view,
+                    viewport.x + icon.destination.x + icon.destination.w / 2,
+                    viewport.y + icon.destination.y + icon.destination.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW || !view->dm2DosSoundDialogActive)
                 { fputs("sound dialog open failed\n", stderr); goto done; }
             /* Rect 0x168 starts the text label after the eight controls.
@@ -5797,8 +5846,8 @@ static int dos_resume_option_mode_fixture(
                 { fprintf(stderr, "sound dialog mode or close failed a=%u b=%u active=%d\n",
                           a, b, view->dm2DosSoundDialogActive); goto done; }
             if (M11_GameView_HandlePointerButton(view,
-                    icon.rect.x + icon.rect.w / 2,
-                    icon.rect.y + icon.rect.h / 2,
+                    viewport.x + icon.destination.x + icon.destination.w / 2,
+                    viewport.y + icon.destination.y + icon.destination.h / 2,
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
                 !view->dm2DosSoundDialogActive ||
                 M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) !=
@@ -6411,21 +6460,6 @@ static int dos_new_game_empty_hands_match_retail_gdat(
     printf("PASS: DM2 DOS New Game shows %d activable empty-hand GDAT icons\n",
            checked);
     return checked == 2;
-}
-
-static int dos_selected_status_material(void)
-{
-    const int count = dm2_v1_runtime_last_hud_material_trace_count();
-    for (int i = 0; i < count; ++i) {
-        DM2_V1_RuntimeHudMaterialTrace trace;
-        if (dm2_v1_runtime_last_hud_material_trace(i, &trace) &&
-            trace.consumed &&
-            trace.kind == DM2_V1_GDAT_HUD_M11_COMMAND_MAC_STATUS_PANE &&
-            trace.destination_rect_id == 0xa1u && trace.gdat_index == 2 &&
-            trace.gdat_field == 9)
-            return 1;
-    }
-    return 0;
 }
 
 static int dos_squad_backdrop_matches_source(
@@ -8568,7 +8602,8 @@ int main(int argc, char **argv)
             return 1;
         }
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
-        if (!dos_selected_status_material() ||
+        if (!view.inventoryPanelActive ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != 0 ||
             M11_GameView_HandlePointerButton(&view, 1, 1,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_inventory_eye_champion_index() != -1) {
