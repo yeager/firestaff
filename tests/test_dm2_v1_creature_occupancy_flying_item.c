@@ -589,6 +589,30 @@ static void test_live_missile_draw_order_and_creature_replay(void)
           draws.events[3].draw_kind ==
               DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT);
 
+    /* The source's unsigned 16-bit subtraction wraps for slots 0 through
+     * 6. The first replay is at slot 7, starting with slot 0. */
+    creature_draw_success[17][6] = 1;
+    CHECK("early creature slots do not replay missiles",
+          dm2_v1_viewport_build_indoor_live_missile_draw_plan(
+              &missiles, creature_draw_success, &draws) == 1 &&
+          draws.valid == 1 && draws.event_count == 4);
+    creature_draw_success[17][7] = 1;
+    CHECK("slot seven replays earlier missiles before the current missile",
+          dm2_v1_viewport_build_indoor_live_missile_draw_plan(
+              &missiles, creature_draw_success, &draws) == 1 &&
+          draws.valid == 1 && draws.event_count == 6 &&
+          draws.events[2].draw_kind ==
+              DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CREATURE_REPLAY &&
+          draws.events[2].display_index == 7 &&
+          draws.events[2].replay_slot_index == 1 &&
+          draws.events[3].draw_kind ==
+              DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CREATURE_REPLAY &&
+          draws.events[3].replay_slot_index == 2 &&
+          draws.events[4].draw_kind ==
+              DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT &&
+          draws.events[4].display_index == 7);
+    memset(creature_draw_success, 0, sizeof(creature_draw_success));
+
     {
         DM2_V1_IndoorLiveMissileEvent swap = missiles.events[0];
         missiles.events[0] = missiles.events[1];

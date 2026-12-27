@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Replay DM2 flying items after successful creature draws in source slot order.
+
 - Enable the DM2 Mana Gain command and its source timer.
 
 - Implement DM2 self-healing with skill-sized healing and mana consumption.

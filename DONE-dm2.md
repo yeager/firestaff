@@ -5080,3 +5080,21 @@ startend.cpp:884-889. This byte influences creature AI.
 The local DOS saved-session test passes for increment, saturation and
 tick decay using a constructed command. Natural hand selection, skill
 XP and the full creature response remain unverified.
+
+## Indoor missile replay after creatures
+
+SKWINDOS/dm2byf.cpp:1980-1993 replays earlier flying-item slots
+after a successful creature draw. The live renderer now repeats the
+PICST selection and draw at that point, with the existing wall replay.
+The unsigned source subtraction skips lookback for slots 0–6, and the
+first eligible slot is 7. The focused scheduler checks cover both edges.
+
+The scheduler tests, DOS startup gate and seeded authentic-GDAT raster
+test pass. The raster test exercises the private replay helper using a
+controlled DB14 event and compares framebuffer output at the lookback
+boundaries. A matched overlapping creature and missile frame is still
+needed to verify pixel ordering through the complete live viewport.
+
+Retail DOS CMDSTR inspection also confirmed that all three Mana Gain
+rows omit WHERE. The dispatcher now accepts that optional field as zero.
+The media test checks those rows and their source delays.

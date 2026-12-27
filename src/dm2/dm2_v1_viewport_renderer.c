@@ -991,9 +991,10 @@ int dm2_v1_viewport_build_indoor_live_missile_draw_plan(
 
         for (int slot_index = 0; slot_index < slot_count; ++slot_index) {
             const uint8_t current_position = order[slot_index];
-            if (creature_draw_success[pass][slot_index]) {
+            /* The source subtracts seven into an unsigned 16-bit index.
+             * Slots below seven wrap and therefore skip the replay loop. */
+            if (slot_index >= 7 && creature_draw_success[pass][slot_index]) {
                 int first_replay = slot_index - 7;
-                if (first_replay < 0) first_replay = 0;
                 for (int replay = first_replay; replay < slot_index; ++replay) {
                     const uint8_t position = order[replay];
                     if ((missile_mask & (1u << position)) == 0u) continue;
@@ -10505,6 +10506,48 @@ void dm2_v1_render_items(DM2_V1_ViewportState *s)
     }
 }
 
+/* SKW_DRAW_STATIC_OBJECT (SKWINDOS/dm2byf.cpp:1980-1993)
+ * invokes DRAW_FLYING_ITEM again after a successful creature draw. Run the
+ * source material selection again for each call rather than reusing pixels. */
+static void dm2_v1_render_live_missile_event(
+    DM2_V1_ViewportState *s, const DM2_V1_IndoorLiveMissileEvent *missile,
+    const DM2_V1_WallReplayPlan *replay, const uint8_t *pre_objects,
+    int *partial)
+{
+    DM2_V1_IndoorLiveMissilePicstPlan picst;
+    if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile, &picst) ||
+        !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
+        *partial = 1;
+        return;
+    }
+    s->last_indoor_live_missile_picst_plan = picst;
+    ++s->asset_indoor_live_missile_picst_drawn_count;
+    dm2_v1_replay_nearer_walls(s, replay, pre_objects,
+                               missile->source_pass, 0);
+}
+
+static void dm2_v1_render_creature_missile_replay(
+    DM2_V1_ViewportState *s, const DM2_V1_IndoorLiveMissilePlan *missiles,
+    int pass, int slot, const DM2_V1_WallReplayPlan *replay,
+    const uint8_t *pre_objects, int *partial)
+{
+    /* The source subtracts seven from an unsigned slot index. For slots
+     * 0–6 the subtraction wraps and the replay loop does not execute. */
+    if (slot < 7) return;
+    int first_slot = slot - 7;
+    /* Events are validated in source pass, display slot, and chain order
+     * when the current-slot draw plan is built. The source excludes the
+     * creature's current slot from this lookback. */
+    for (int i = 0; i < missiles->event_count; ++i) {
+        const DM2_V1_IndoorLiveMissileEvent *missile = &missiles->events[i];
+        if (missile->source_pass == pass &&
+            missile->display_index >= first_slot &&
+            missile->display_index < slot)
+            dm2_v1_render_live_missile_event(s, missile, replay, pre_objects,
+                                             partial);
+    }
+}
+
 static void dm2_v1_render_current_missiles_through(
     DM2_V1_ViewportState *s,
     const DM2_V1_IndoorLiveMissilePlan *missiles,
@@ -10517,7 +10560,6 @@ static void dm2_v1_render_current_missiles_through(
     while (*cursor < draws->event_count) {
         const DM2_V1_IndoorLiveMissileDrawEvent *draw =
             &draws->events[*cursor];
-        DM2_V1_IndoorLiveMissilePicstPlan picst;
         const DM2_V1_IndoorLiveMissileEvent *missile;
         if (draw->source_pass > pass ||
             (draw->source_pass == pass && draw->display_index > slot))
@@ -10529,16 +10571,8 @@ static void dm2_v1_render_current_missiles_through(
             continue;
         }
         missile = &missiles->events[draw->missile_event_index];
-        if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile,
-                                                              &picst) ||
-            !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
-            *partial = 1;
-            continue;
-        }
-        s->last_indoor_live_missile_picst_plan = picst;
-        ++s->asset_indoor_live_missile_picst_drawn_count;
-        dm2_v1_replay_nearer_walls(s, replay, pre_objects,
-                                   draw->source_pass, 0);
+        dm2_v1_render_live_missile_event(s, missile, replay, pre_objects,
+                                         partial);
     }
 }
 
@@ -10631,9 +10665,9 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
     s->last_frame_composition.indoor_draw_order_fallback_creature_count =
         receipt.fallback_creature_count;
 
-    /* With no creature successes yet, the source scheduler yields the
-     * current 5x5 missile slots. Creature-triggered lookback is rebuilt
-     * after the creature walk and remains a separate partial path. */
+    /* The initial plan contains current-slot missiles. Successful creature
+     * draws replay their preceding slots immediately during the walk.
+     * The final plan records both kinds for the frame receipt. */
     if (!dm2_v1_viewport_build_indoor_live_missile_draw_plan(
             &live_missile_plan, creature_draw_success,
             &current_missile_draws)) {
@@ -10683,6 +10717,11 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
                     DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT) {
                 creature_draw_success[event->source_pass]
                                      [event->display_index] = 1u;
+                if (event->source_key_proven && current_missile_draws.valid)
+                    dm2_v1_render_creature_missile_replay(
+                        s, &live_missile_plan, event->source_pass,
+                        event->display_index, replay, pre_objects,
+                        &current_missile_partial);
             }
         }
         if (event->source_key_proven &&
@@ -10736,14 +10775,6 @@ static void dm2_v1_render_indoor_items_and_creatures_with_replay(
         current_missile_partial;
     s->last_frame_composition.indoor_live_missile_draw_call_count =
         s->last_indoor_live_missile_draw_plan.event_count;
-    for (int i = 0; i < s->last_indoor_live_missile_draw_plan.event_count;
-         ++i) {
-        const DM2_V1_IndoorLiveMissileDrawEvent *draw =
-            &s->last_indoor_live_missile_draw_plan.events[i];
-        if (draw->draw_kind != DM2_V1_INDOOR_LIVE_MISSILE_DRAW_CURRENT) {
-            s->last_frame_composition.indoor_live_missile_draw_plan_partial = 1;
-        }
-    }
 }
 
 void dm2_v1_render_indoor_items_and_creatures(DM2_V1_ViewportState *s)
