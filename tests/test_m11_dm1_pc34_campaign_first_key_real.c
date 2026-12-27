@@ -5975,6 +5975,31 @@ int main(void)
             fprintf(stderr, "Map7 stair survey: ignoring groups route%d stair%d,%d firstAction%d\n", staticRoute, stairX, stairY, action);
         }
     }
+    if(getenv("FIRESTAFF_TEST_DM1_MAP8_SHORT_ENTRANCE")){
+        /* The just-opened C003/C004 walls also lead to the original
+         * 8,19 stair. Its map8 landing is beside another down stair. */
+        int walked=dm1fd_walk_to_square(&state,7,8,20);
+        for(int wait=0;!walked&&wait<128&&dm1iron_party_alive(&state);wait++){
+            if(dm1fd_plan_square(&state,7,8,20,NULL,0))
+                walked=dm1fd_walk_to_square(&state,7,8,20);
+            else if(M11_GameView_AdvanceIdleTick(&state)==M11_GAME_INPUT_IGNORED)break;
+        }
+        REQUIRE(walked&&dm1cavern_face(&state,0)&&dm1cavern_wait_step_gate(&state)&&
+            M11_GameView_HandleInput(&state,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&
+            pose(&state,8,16,25,2)&&dm1iron_party_alive(&state),
+            "ordinary input takes the original map7 eastern stair to map8");
+        unsigned arrived=state.world.gameTick;
+        REQUIRE(dm1_pc34_floor_descend_real(&state,8)&&pose(&state,9,18,22,2)&&
+            dm1iron_party_alive(&state)&&dm1cavern_owners(&state,0x2015)==1,
+            "the neighboring original map8 stair reaches map9 with the living party and flask");
+        fprintf(stderr,"Map8 short native entrance T%u->%u map%d:%d,%d HP%u/%u/%u food%d/%d/%d water%d/%d/%d\n",
+            arrived,state.world.gameTick,state.world.party.mapIndex,state.world.party.mapX,state.world.party.mapY,
+            state.world.party.champions[0].hp.current,state.world.party.champions[1].hp.current,state.world.party.champions[2].hp.current,
+            state.world.party.champions[0].food,state.world.party.champions[1].food,state.world.party.champions[2].food,
+            state.world.party.champions[0].water,state.world.party.champions[1].water,state.world.party.champions[2].water);
+        puts("PASS normal-resource PC34 short native map9 entrance");
+        M11_GameView_Shutdown(&state);return 0;
+    }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY") ||
