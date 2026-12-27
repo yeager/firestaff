@@ -13416,3 +13416,16 @@ inspection at (9,10,south) was visually compared with the matching Tsugaru
 capture. The wall joints follow the source artwork more closely in this
 view. The material and relief are interpretations, and this single pose does
 not establish full scene parity or validate every wall surface.
+
+## CSB wide wall ornament admission
+
+The standalone wide viewport resolves exposed ordinary wall faces through
+the source F0171/F0172 ordinal path and F31 G0194 coordinate sets. It submits
+the projected artwork with floor decals in the shared scene shader.
+Controlled F31E/J wall scenes changed 510 pixels each and matched CPU and
+shared texture output. The floor and SDL composition regressions passed.
+Tests reject inscription, alcove and fountain variants.
+
+Special wall overlays, closed fake walls and physical face-edge clipping
+remain open. The selected original prison maps contain no natural positive
+wall-ornament pose for this controlled test. The live presenter is unchanged.

@@ -32,8 +32,8 @@ int csb_v22_gl_viewport_draw(
     int *out_quads);
 
 /* Experimental read-only panoramic submission for wall/corridor scenes
- * with resolved groups, floor objects and up to sixteen source floor decals.
- * Decal resolution requires runtime == &profile->runtime. Uses the same actor assets and
+ * with resolved groups, floor objects and bounded source floor/wall decals.
+ * Floor decal resolution requires runtime == &profile->runtime. Uses the same actor assets and
  * shared scene depth as the source-framed path. Rejects unsupported scene
  * content, palette changes and persistent shared-output mode without writing pixels.
  * This does not enable the gameplay presenter or HUD. */
