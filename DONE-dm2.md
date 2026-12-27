@@ -1,3 +1,11 @@
+## Modern door record word order
+
+The live scene reads DB0 door flags through the mounted dungeon's
+source-word reader. The previous direct little-endian read could assign
+incorrect door types, opening directions and buttons on big-endian editions.
+The source compiles with strict warnings and the DOS live door capture
+remains valid. Matched big-endian live-door rendering still needs verification.
+
 ## Source item-type helper
 
 The SKProject compatibility setter now also replaces item-type bits in

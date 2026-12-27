@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Read Modern DM2 door flags in the mounted edition's word order.
+
 - Correct source-word item-type replacement in the SKProject compatibility
   helper for both byte orders.
 
