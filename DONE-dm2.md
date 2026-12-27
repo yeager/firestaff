@@ -1,3 +1,11 @@
+## DOS option scripts and original pictures
+
+The DOS resume fixture now advances the source option scripts through
+the event clock and applies opcode 13 to the selected runtime hero.
+It checks each resulting mask against retail GDAT option pixels in
+both sound modes and checks the six-unit delay. Terminal UI and queue
+callbacks are not bound to live input by this fixture.
+
 ## DOS option event script selection
 
 SKW_TRANSMIT_UI_EVENT maps 0x0B/0x93, 0x8E and 0x8C to

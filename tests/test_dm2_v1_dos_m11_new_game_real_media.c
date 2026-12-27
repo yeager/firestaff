@@ -7,6 +7,7 @@
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_input_pc34_compat.h"
 #include "dm2_v1_sound.h"
 #include "dm2_v1_creature.h"
 #include "dm2_v1_startup_menu.h"
@@ -5449,6 +5450,60 @@ static int dos_inventory_name_pixels(
     }
 }
 
+typedef struct {
+    DM2_V1_EventClock clock;
+    int refreshed_hero;
+} DosOptionScriptFixture;
+
+static int dos_option_script_bits(void *ctx, uint8_t mask)
+{
+    (void)ctx;
+    return dm2_v1_runtime_add_charsheet_option_bits(mask);
+}
+
+static void dos_option_script_delay(void *ctx, uint8_t delay)
+{
+    ((DosOptionScriptFixture *)ctx)->clock.delay = delay;
+}
+
+static void dos_option_script_refresh(void *ctx, uint8_t hero)
+{
+    ((DosOptionScriptFixture *)ctx)->refreshed_hero = hero;
+}
+
+/* Exercise the source scripts against the selected live party and DOS
+ * pictures. The terminal UI/queue operations remain outside this fixture. */
+static int dos_option_script_pixels(M11_GameViewState *view,
+    DM2_V1_BootProfile *profile, uint8_t *framebuffer, uint16_t sound_mask)
+{
+    const uint8_t events[] = {0x0b, 0x8e, 0x8c};
+    const uint16_t masks[] = {2, 4, 8};
+    DosOptionScriptFixture fixture;
+    DM2_V1_ExecEventCallbacks callbacks;
+    uint16_t expected = sound_mask, actual;
+    memset(&fixture, 0, sizeof(fixture));
+    memset(&callbacks, 0, sizeof(callbacks));
+    callbacks.add_charsheet_option_bits = dos_option_script_bits;
+    callbacks.set_delay = dos_option_script_delay;
+    callbacks.refresh_stat = dos_option_script_refresh;
+    for (size_t i = 0; i < sizeof(events); ++i) {
+        fixture.clock.cursor = dm2_v1_option_event_script(events[i]);
+        fixture.refreshed_hero = -1;
+        if (!dm2_v1_event_clock_advance(&fixture.clock, 0, &callbacks, &fixture) ||
+            fixture.refreshed_hero != 0 || fixture.clock.delay != 6 ||
+            dm2_v1_event_clock_advance(&fixture.clock, 5, &callbacks, &fixture))
+            return 0;
+        expected |= masks[i];
+        if (!dm2_v1_runtime_get_charsheet_option_mode_mask(&actual) ||
+            actual != expected ||
+            !dos_inventory_name_pixels(view, profile, framebuffer, actual))
+            return 0;
+        if (!dm2_v1_event_clock_advance(&fixture.clock, 1, &callbacks, &fixture) ||
+            fixture.clock.cursor != NULL) return 0;
+    }
+    return 1;
+}
+
 static int dos_resume_option_mode_fixture(
     const char *archive, uint8_t *framebuffer)
 {
@@ -5525,7 +5580,8 @@ static int dos_resume_option_mode_fixture(
         }
         /* Exercise the source opcode-13 owner and its actual GDAT
          * pressed pictures, then verify the source selection reset. */
-        if (dm2_v1_runtime_add_charsheet_option_bits(0x0fu) != 0 ||
+        if (!dos_option_script_pixels(view, profile, framebuffer, pressed ? 0x10u : 0u) ||
+            dm2_v1_runtime_add_charsheet_option_bits(0x01u) != 0 ||
             !dm2_v1_runtime_get_charsheet_option_mode_mask(&active_mask) ||
             active_mask != ((pressed ? 0x10u : 0u) | 0x0fu) ||
             !dos_inventory_name_pixels(view, profile, framebuffer, active_mask) ||
