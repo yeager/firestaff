@@ -45258,7 +45258,7 @@ static int csb_v1_runtime_f0225_square_has_projectile(
 }
 
 /* Bound each F0266 square to one C14 with a live move event.
- * A non-null ignore_impacts admits C48 for destination scans only. */
+ * A non-null ignore_impacts reports C48 without resolving its impact. */
 static int csb_v1_runtime_f0225_source_projectile(
     const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cell,
     int *ignore_impacts)
@@ -45375,6 +45375,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int x, y, dir, thing, type = -1, size = 0, guard, cages[4], count = 0;
     int nx = 0, ny = 0, chosen = -1, slot, moved, i;
     int source_projectile_cell = -1, source_projectile;
+    int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
@@ -45469,7 +45470,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
          * including ordinary corridors and pits. Projectile impacts can
          * change the group and the timeline before the move completes. */
         source_projectile = csb_v1_runtime_f0225_source_projectile(
-            profile, profile->current_level, x, y, &source_projectile_cell, NULL);
+            profile, profile->current_level, x, y, &source_projectile_cell,
+            &source_ignore_impacts);
         if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny)) {
             int head = csb_v1_dungeon_get_first_thing(d, profile->current_level, nx, ny);
             int type, size;
@@ -45515,10 +45517,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266 skips C48 before calling F0217. A source C49 can
-         * therefore coexist with one destination C48 without a second hit. */
+        /* F0266 skips C48 before calling F0217. At most one active
+         * C49 impact is admitted across the source and destination. */
         if (source_projectile < 0 ||
-            (source_projectile && destination_projectile && !destination_ignore_impacts) ||
+            (source_projectile && destination_projectile &&
+             !source_ignore_impacts && !destination_ignore_impacts) ||
             (!ordinary && !plain_door && !inert_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor && !destination_only_projectile) ||
             csb_v1_runtime_group_destination_has_party_or_group(
@@ -45544,7 +45547,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         csb_v1_runtime_schedule_explosion_advance_event(profile, &first);
     }
     profile->csbwin_random_seed = preview->csbwin_random_seed;
-    if (source_projectile) {
+    if (source_projectile && !source_ignore_impacts) {
         struct DM1_DispatchRecord_V1 impact_record;
         uint8_t *group_record;
         int impact;

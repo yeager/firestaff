@@ -21607,8 +21607,8 @@ static void test_csb_f0225_source_impact(void)
  * group's current ordinal. An unrelated destination cell must survive. */
 static void test_csb_f0225_destination_impact(void)
 {
-    for (int mode = 0; mode < 3; ++mode)
-    for (int position = -1; position < (mode == 2 ? 0 : 4); ++position)
+    for (int mode = 0; mode < 5; ++mode)
+    for (int position = -1; position < (mode >= 2 ? 0 : 4); ++position)
     for (int count = 1; count <= (position < 0 ? 1 : 2); ++count)
     for (int cell = 0; cell < 4; ++cell) {
         CSB_V1_RuntimeProfile p;
@@ -21617,8 +21617,10 @@ static void test_csb_f0225_destination_impact(void)
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
         int slot = -1, ignore_event = -1;
-        struct DM1_Event_V1 ignore_before;
+        struct DM1_Event_V1 ignore_before, source_before;
+        int source_event = -1;
         memset(&ignore_before, 0, sizeof(ignore_before));
+        memset(&source_before, 0, sizeof(source_before));
         int source_cell = cell == 0 ? 1 : cell == 3 ? 2 : -1;
         int second = (position + 1) & 3;
         int hit = source_cell >= 0 &&
@@ -21627,7 +21629,7 @@ static void test_csb_f0225_destination_impact(void)
         make_real_format_square_event_dungeon(d, raw, 160);
         d->square_first_thing_base = 66; d->square_first_thing_count = 2;
         d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
-        d->thing_data_bases[14] = 112; d->thing_type_counts[14] = mode == 2 ? 2 : 1;
+        d->thing_data_bases[14] = 112; d->thing_type_counts[14] = mode >= 2 ? 2 : 1;
         raw[real_format_square_offset(1, 1)] = 0x30;
         raw[real_format_square_offset(2, 1)] = 0x30;
         raw[real_format_square_offset(0, 1)] = 0;
@@ -21636,11 +21638,11 @@ static void test_csb_f0225_destination_impact(void)
         test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
         test_put_le16(raw, 66, 0x1000);
         test_put_le16(raw, 68, (uint16_t)((cell << 14) | 0x3800));
-        test_put_le16(raw, 70, mode == 2 ? 0x7801 : 0xfffe); raw[74] = 23; raw[75] = 0xff;
+        test_put_le16(raw, 70, mode >= 2 ? 0x7801 : 0xfffe); raw[74] = 23; raw[75] = 0xff;
         test_put_le16(raw, 76, 10000); test_put_le16(raw, 78, 9000);
         test_put_le16(raw, 84, (uint16_t)(0x0207 | ((count - 1) << 5)));
         make_test_c14_record(raw, 112, 0, 0xfffe);
-        if (mode == 2) make_test_c14_record(raw, 112, 1, 0xfffe);
+        if (mode >= 2) make_test_c14_record(raw, 112, 1, 0xfffe);
         csb_v1_dungeon_set_current(d);
         csb_v1_runtime_init(&p, NULL);
         p.dungeon_handle = d; p.party_state_valid = 1; p.party_state.ChampionCount = 1;
@@ -21663,29 +21665,44 @@ static void test_csb_f0225_destination_impact(void)
             csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload(); continue;
         }
         queue_projectile_move_event(&p, &first);
-        if (mode != 0) {
+        if (mode == 1 || mode == 2 || mode == 4) {
             ignore_event = find_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE);
             if (ignore_event >= 0) {
                 p.timeline_queue.events[ignore_event].type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
                 ignore_before = p.timeline_queue.events[ignore_event];
             }
         }
-        if (mode == 2) {
+        if (mode >= 2) {
             int source_slot = -1;
-            input.mapX = 1; input.cell = 1; input.firstMoveGraceFlag = 0;
+            input.mapX = 1; input.cell = 1; input.firstMoveGraceFlag = mode >= 3;
             CHECK(F0810_PROJECTILE_Create_Compat(&input, &p.projectiles, &source_slot, &first) &&
                   source_slot == 1, "create source C49 alongside destination C48");
             queue_projectile_move_event(&p, &first);
+            if (mode >= 3) {
+                for (int e = 0; e < p.timeline_queue.maxEvents; ++e) {
+                    struct DM1_Event_V1 *event = &p.timeline_queue.events[e];
+                    if (event->type == DM1_EVENT_MOVE_PROJECTILE && event->priority == source_slot) {
+                        event->type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+                        source_event = e; source_before = *event; break;
+                    }
+                }
+            }
         }
         CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0266 admits owned destination kinetic C14");
-        CHECK(p.projectiles.count == (mode ? 1 : hit ? 0 : 1) &&
+        CHECK(p.projectiles.count == (mode == 4 ? 2 : mode == 3 ? (hit ? 1 : 2) :
+                  mode ? 1 : hit ? 0 : 1) &&
               count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) ==
-                  (mode == 2 ? 1 : mode == 1 ? 0 : hit ? 1 : 0),
+                  (mode == 2 ? 1 : mode == 1 || mode == 4 ? 0 : hit ? 1 : 0),
               "F0266 checks occupied destination cells and skips C48 after source C49");
-        if (mode) CHECK(ignore_event >= 0 &&
+        if (mode == 1 || mode == 2 || mode == 4) CHECK(ignore_event >= 0 &&
               memcmp(&ignore_before, &p.timeline_queue.events[ignore_event], sizeof(ignore_before)) == 0 &&
               p.projectiles.entries[slot].firstMoveGraceFlag,
               "F0266 leaves the destination C48 and projectile owner unchanged");
+        if (mode >= 3) CHECK(source_event >= 0 &&
+              memcmp(&source_before, &p.timeline_queue.events[source_event], sizeof(source_before)) == 0 &&
+              p.projectiles.entries[1].firstMoveGraceFlag &&
+              csb_v1_dungeon_get_first_thing(d, 0, 1, 1) == 0x7801,
+              "F0266 leaves the source C48 and projectile owner unchanged");
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
     }
 }
@@ -23877,7 +23894,8 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
         csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
         csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) < 0 &&
         p.csbwin_random_seed == 0x63856519u;
-    for (int destination = probe_mode ? 1 : 0; ok && destination < 2; ++destination) {
+    for (int destination = probe_mode == 3 ? 0 : probe_mode ? 1 : 0;
+         ok && destination < (probe_mode == 3 ? 1 : 2); ++destination) {
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first_move;
         uint16_t projectile, next;
@@ -23927,7 +23945,7 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 test_put_le16(gr, 6, 10000);
             }
             queue_projectile_move_event(&p, &first_move);
-            if (probe_mode == 2) {
+            if (probe_mode == 2 || probe_mode == 3) {
                 ignore_event = find_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE);
                 if (ignore_event >= 0) {
                     p.timeline_queue.events[ignore_event].type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
@@ -23935,7 +23953,13 @@ static int test_original_f0225_closed_teleporter(const char *path, int probe_mod
                 }
             }
             ok = ok && csb_v1_runtime_fuse_pc34(&p, 0) == 1;
-            if (probe_mode == 2) {
+            if (probe_mode == 3) {
+                ok = ok && ignore_event >= 0 && p.projectiles.count == 1 &&
+                    csb_v1_dungeon_get_first_thing(&d, level, tx - 1, ty) == projectile &&
+                    csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == group.group_thing &&
+                    memcmp(&ignore_before, &p.timeline_queue.events[ignore_event], sizeof(ignore_before)) == 0 &&
+                    count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0;
+            } else if (probe_mode == 2) {
                 ok = ok && ignore_event >= 0 && p.projectiles.count == 1 &&
                     csb_v1_dungeon_get_first_thing(&d, level, tx, ty) == projectile &&
                     test_get_le16(d.raw_data, (int)(pr - d.raw_data)) == group.group_thing &&

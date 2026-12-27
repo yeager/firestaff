@@ -1,3 +1,10 @@
+## CSB F0266 source projectile grace
+
+F0266 skips a source C48 while retaining its link and event, permitting
+one active destination C49. The tick suite passed 4,538 checks. The
+agent's eight controlled CDATA/CJDATA probes passed, including a source
+projectile left behind by moving Chaos. Two active impacts remain guarded.
+
 ## CSB F0266 projectile grace events
 
 F0266 skips destination C48 events before resolving F0217 impacts.

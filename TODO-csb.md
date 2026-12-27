@@ -1,3 +1,8 @@
+## CSB F0266 source grace follow-up
+
+Verify natural timing and lethal outcomes. Two active C49 impacts and
+other destination projectile categories remain guarded.
+
 ## CSB F0266 grace follow-up
 
 Verify natural timing and lethal outcomes. Multiple active impacts and
