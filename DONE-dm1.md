@@ -12005,3 +12005,7 @@ passed 164 frames each. Controlled floor captures show smoother plate surfaces.
 Mail Aketon and Mithral Aketon reuse the matching Bob-authored G518 mesh.
 Source subtypes and inventory icons exclude other G518 identities. Focused
 source and CPU/OpenGL tests verify the two finishes and ring relief.
+
+PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
+and icon checks exclude other garments sharing the graphic. Focused CPU and
+OpenGL tests cover cloth relief and source binding.
