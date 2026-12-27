@@ -56,6 +56,7 @@ const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_elven_garment_import(void);
 const DM1ModernItemImport *dm1_modern_silk_shirt_import(void);
+const DM1ModernItemImport *dm1_modern_leather_pants_import(void);
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 int dm1_modern_leg_plate_icon(unsigned subtype)
@@ -80,6 +81,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
     if(type==THING_TYPE_ARMOUR&&dm1_modern_floor_mail_icon(subtype)>=0)
         return dm1_modern_floor_mail_import(subtype);
     if(type==THING_TYPE_ARMOUR&&subtype==10u)return dm1_modern_silk_shirt_import();
+    if(type==THING_TYPE_ARMOUR&&subtype==17u)return dm1_modern_leather_pants_import();
     if(type==THING_TYPE_ARMOUR&&dm1_modern_elven_garment_icon(subtype)>=0)
         return dm1_modern_elven_garment_import();
     if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(subtype)>=0)

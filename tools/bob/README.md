@@ -58,6 +58,20 @@ All four pieces meet the steel and stay above its support plane. If
 either steel matrix changes, check the attachments and both centroids
 again. Only the DM1 floor import adds this leather to the shared plate.
 
+## PC34 G522 Leather Pants
+
+DUNGEON.C G0237 line 167 assigns icon 88 to subtype 17. The shared
+CSB jerkin remains the model for subtype 16. The 64 × 16 G522 floor
+image suggests a turned cuff in the foreground and a dark opening on
+the right. The model interprets the grey marks as lining and stitches.
+Fold depths and the orientation of the waistband are inferred.
+
+```sh
+python3 -B tools/bob/export_dm1_leather_pants.py \
+    --work-dir .codex-scratch/leather-pants \
+    --output src/engine/dm1_modern_leather_pants_mesh.inc
+```
+
 ## PC34 G523 Silk Shirt
 
 The PC34 torso row at DUNGEON.C G0237 line 160 identifies armour

@@ -1848,6 +1848,45 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     return shirt_view(s,indexed,rgba,92,0,NULL,side);
 }
 
+/* The two 64x16 G522/G523 drops each own 638 source pixels.
+ * F0374 changes the cell bits while preserving the original Thing. */
+static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
+                              int right,int graphic,unsigned short thing,int subtype)
+{
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    M11_GameView_HandlePointerMove(s,110,105);
+    if(!pointer_click(s,indexed,right?150:80,155,left)||s->leaderHandObjectPresent)return 0;
+    M11_GameView_Draw(s,indexed,320,200);
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    uint8_t writers[224*136];
+    uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
+       r.destinationX!=(right?128:36)||r.destinationY!=148||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers))||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
+       creatures||items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && (presentSuccess!=before+1||observedArmourSubtype!=subtype))return 0;
+#endif
+    unsigned count=0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(writers[y*224+x]){
+        if(x<r.destinationX||x>=r.destinationX+64||y+33<148||y+33>=164)return 0;
+        count++;
+    }
+    if(count!=638)return 0;
+    /* Reject a stale decoded subtype sharing the same floor image. */
+    struct DungeonArmour_Compat *garment=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
+    if(garment->type!=subtype)return 0;
+    garment->type=subtype==10?5:16;
+    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
+    garment->type=subtype;
+    return ok&&!creatures&&!items;
+}
+
 /* CHANI's Silk Shirt, lifted from her torso and dropped into each D0C
  * cell in front of the mirror. Each unscaled G523 covers 638 source pixels. */
 static int shirt_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int right)
@@ -1860,37 +1899,7 @@ static int shirt_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     torch_walk(s,"66");
     if(!pointer_click(s,indexed,54,14,left)||!pointer_click(s,indexed,42,87,left)||
        !pointer_click(s,indexed,54,14,left)||!s->leaderHandObjectPresent)return 0;
-    M11_GameView_HandlePointerMove(s,110,105);
-    if(!pointer_click(s,indexed,right?150:80,155,left)||s->leaderHandObjectPresent)return 0;
-    M11_GameView_Draw(s,indexed,320,200);
-    M11_Dm1FloorItemHostPresentationReceipt r={0};
-    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
-    uint8_t writers[224*136];
-    uint64_t creatures=0,items=0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    int before=presentSuccess;
-#endif
-    if(!r.valid||r.graphicsId!=523||r.sourceThing!=(right?0xd827:0x9827)||
-       r.destinationX!=(right?128:36)||r.destinationY!=148||
-       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers))||
-       !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
-       creatures||items!=1)return 0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
-#endif
-    unsigned count=0;
-    for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(writers[y*224+x]){
-        if(x<r.destinationX||x>=r.destinationX+64||y+33<148||y+33>=164)return 0;
-        count++;
-    }
-    if(count!=638)return 0;
-    /* A stale decoded subtype must not bind either the silk or a robe. */
-    struct DungeonArmour_Compat *shirt=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
-    if(shirt->type!=10)return 0;
-    shirt->type=5;
-    int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
-    shirt->type=10;
-    return ok&&!creatures&&!items;
+    return garment_drop_check(s,indexed,rgba,right,523,right?0xd827:0x9827,10);
 }
 
 /* F0107 G272. No injected party pose, ornament ordinal or wall sensor.
@@ -4166,6 +4175,26 @@ static int footwear_pose(M11_GameViewState *s,int map,int x,int y,int direction)
     return dm1_viewport_3d_build_pc34_indexed_palette_for_map(
         M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[map],palette)&&
         M11_Render_SetIndexedPaletteRgb6(palette)==M11_RENDER_OK;
+}
+
+/* Recruit STAMM at his mirror, remove his Leather Pants and drop
+ * them in the same clear Hall corridor used for CHANI's shirt.
+ * Camera positions are controlled. All transfers use native input. */
+static int pants_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int side)
+{
+    const int left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
+    const unsigned short pants=0x181e;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    if(!footwear_pose(s,0,11,15,2)||!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1||
+       !pointer_click(s,frame,112,83,right)||!s->inventoryPanelActive)return 0;
+    if(s->world.party.champions[0].inventory[CHAMPION_SLOT_LEGS]!=pants||
+       dm1_v1_dungeon_get_object_icon_index_pc34(s->world.things,pants,2)!=88||
+       !backpack_click(s,frame,CHAMPION_SLOT_LEGS)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=pants||
+       !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive)return 0;
+    return footwear_pose(s,0,14,3,2)&&
+           garment_drop_check(s,frame,rgba,side,522,side?0xd81e:0x981e,17);
 }
 
 /* Controlled approaches, genuine PC34 Things. TIGGY, GANDO, STAMM and
@@ -6801,6 +6830,9 @@ int main(void)
     if(M11_Render_Init(1280,800,M11_SCALE_FIT)!=M11_RENDER_OK)goto done;
     for(int right=0;right<2;right++){
         if(!shirt_drop_check(&view,indexed,rgba,right))goto done;
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if(!M11_GameView_StartDm1(&view,archive)||!pants_check(&view,indexed,rgba,right))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

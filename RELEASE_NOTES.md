@@ -9,6 +9,8 @@
 - A lone map 4 Couatl now uses its live attack aspect to show its bite
   in Modern, even when the party has not taken damage.
 
+- Modern DM1 now shows folded Leather Pants with a turned cuff,
+  stitched seams and a lined waistband on the dungeon floor.
 - In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan
   trim that catch the dungeon light.
 - Modern DM1 now uses image lighting sampled from a real castle cellar.

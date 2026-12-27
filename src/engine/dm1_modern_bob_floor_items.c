@@ -10,6 +10,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
+#include "dm1_modern_leather_pants_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
 #include "dm1_modern_hosen_mesh.inc"
 #include "dm1_modern_wall_ring_mesh.inc"
@@ -153,6 +154,24 @@ const DM1ModernItemImport *dm1_modern_silk_shirt_import(void)
         surfaces[i].v=v->v=0.5f+v->z/26.2f;
     }
     return &asset;
+}
+
+/* ReDMCSB DUNGEON.C G0237:167. Folded G522 Leather Pants keep
+ * their own leg silhouette and grey lining. The shared CSB jerkin
+ * still provides the torso model for subtype 16. */
+const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.31f,0.071f,0.008f},0.66f,0.0f,{0}},
+        {{0.054f,0.018f,0.008f},0.82f,0.0f,{0}},
+        {{0.171f,0.15f,0.127f},0.56f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(leather_pants_vertices)];
+    static DM1ModernItemImport asset;
+    return build_item(leather_pants_vertices,COUNT(leather_pants_vertices),
+        leather_pants_indices,COUNT(leather_pants_indices),finishes,COUNT(finishes),
+        0.125f,-1.6061f,7.460641f,&mesh,surfaces,&asset);
 }
 
 const DM1ModernItemImport *dm1_modern_elven_garment_import(void)

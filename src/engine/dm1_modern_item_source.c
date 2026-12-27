@@ -81,6 +81,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:167. Only the leg slot at row 86 combines
+     * G522, armour subtype 17 and icon 88. */
+    if(type==THING_TYPE_ARMOUR&&sub==17u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=17||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=88||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=0x0410u))return 0;
     /* F0141/F0033 select icon 72 for the G522 leather jerkin. */
     if(type==THING_TYPE_ARMOUR&&sub==16u){
         int icon=72;
@@ -285,11 +291,12 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
-    /* The 26.2-unit depth of the folded shirt supplies the remaining
-     * rows in the 64x16 G523 floor projection. */
-    if(type==THING_TYPE_ARMOUR&&subtype==10u){
-        if(item->sourceZone!=2500||
-           item->graphicsId!=523||item->assetWidth!=64||item->assetHeight!=16){
+    /* DUNVIEW.C F0115:4854. The folded Silk Shirt and Leather Pants
+     * have the same 64x16 outline. Their turned cuffs supply the
+     * remaining projected rows while keeping the native centre. */
+    if(type==THING_TYPE_ARMOUR&&(subtype==10u||subtype==17u)){
+        if(item->sourceZone!=2500||item->graphicsId!=(subtype==10u?523:522)||
+           item->assetWidth!=64||item->assetHeight!=16){
             p->sourceItemMesh=0;
             return;
         }

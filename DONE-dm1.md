@@ -12781,6 +12781,16 @@ PC34 robe bodies reuse the matching Bob-authored G523 mesh. Source subtype
 and icon checks exclude other garments sharing the graphic. Focused CPU and
 OpenGL tests cover cloth relief and source binding.
 
+## Modern PC34 Leather Pants floor model
+
+CPU and GL verified STAMM’s Leather Pants in both near cells at a
+controlled Hall camera position. Native input removed Thing 0x181e
+from the leg slot and dropped it. G522 retained all 638 source pixels
+in the ownership mask. A mismatched raw subtype blocked the mesh.
+Four controlled map 3 poses also admitted 0x5849 beside the jerkin.
+Unverified backgrounds retain the indexed graphic. The upright icon
+and the shared CSB jerkin are unchanged.
+
 ## Modern PC34 Silk Shirt floor model
 
 The Silk Shirt uses a separate Bob model for subtype 10. PC34 original-media

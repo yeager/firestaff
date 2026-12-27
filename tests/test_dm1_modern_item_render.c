@@ -24,6 +24,9 @@ static float mailSaved[N*3];
 #include "dm1_modern_contact_footprint.h"
 static unsigned greavesSubtype=46,greavesFloor;
 #endif
+#ifdef DM1_ITEM_JERKIN_TEST
+static unsigned leatherSubtype=16;
+#endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
 #endif
@@ -296,7 +299,7 @@ static int render(int clipped,unsigned *coverage)
 #elif defined(DM1_ITEM_CUIRASS_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=cuirassSubtype;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_JERKIN_TEST)
- p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=16;p.sourceItemFacing=3;
+ p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=leatherSubtype;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_HELMET_TEST)
  p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=helmetSubtype;p.sourceItemFacing=3;
  p.sourceItemMirror=helmetMirror;
@@ -310,7 +313,7 @@ static int render(int clipped,unsigned *coverage)
  if(helmetSubtype>=38)p.height=p.width*(20.0f/34.0f);
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
- p.height=p.width*0.25f;
+ p.height=p.width*(leatherSubtype==17?10.0f:16.0f)/64.0f;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
  p.height=p.width*(25.0f/59.0f);
@@ -819,6 +822,19 @@ int main(void)
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,1)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,2)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,17))return 1;
+  const DM1ModernItemImport *pants=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,17);
+  if(!dm1_modern_item_import_valid(pants)||pants->rest==jerkin->rest||pants->materialCount!=3)return 1;
+  used=0;
+  for(unsigned i=0;i<pants->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=pants->rest->vertices+i;
+   float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
+   if(fabsf(n-1)>0.001f||v->y<0||v->y>1.8f||fabsf(v->x)>32)return 1;
+   used|=1u<<v->material;
+  }
+  leatherSubtype=17;
+  if(used!=7u||!render(0,&full)||!render(1,&clipped)||clipped>=full||
+     !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
+  leatherSubtype=16;
  }
 #endif
 #if defined(DM1_ITEM_HELMET_TEST)
