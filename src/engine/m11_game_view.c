@@ -2212,6 +2212,8 @@ static struct {
     struct {
         M11_Dm1ProjectileHostPresentationReceipt receipt;
         unsigned int offset, width, height;
+        unsigned short spell;
+        int cell, direction;
     } draws[M11_DM1_PROJECTILE_DRAW_MAX];
     unsigned char indexed[M11_DM1_PROJECTILE_DRAW_ARENA_BYTES];
 } s_m11_dm1_projectile_draws;
@@ -62355,18 +62357,80 @@ static int m11_fluxcage_field_source_bound(
         &state->world.explosions, mapIndex, mapX, mapY);
 }
 
+/* DUNGEON.C F0142:1178-1201. These two C14 Slot values denote
+ * explosion aspects and bypass F0140 object weight. Bind the real
+ * decoded and raw C14, moving event and dungeon cell before selecting
+ * G0210. Missing or stale owners cannot create a spell from a subtype. */
+static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
+    const struct ProjectileInstance_Compat *live)
+{
+    const struct GameWorld_Compat *world = &state->world;
+    const struct DungeonThings_Compat *things = world->things;
+    int i = live->slotIndex;
+    if (s_m11_dm1_projectile_draws.owner != state ||
+        (live->reserved1 != DM1_PROJECTILE_THING_FIREBALL &&
+         live->reserved1 != DM1_PROJECTILE_THING_HARM_NON_MATERIAL) ||
+        live->projectileSubtype != (live->reserved1 & 255) ||
+        !live->reserved3 || i < 0 || i >= PROJECTILE_LIST_CAPACITY ||
+        i >= world->projectiles.count || live != &world->projectiles.entries[i] ||
+        live->mapIndex != world->party.mapIndex || (unsigned)live->cell > 3u ||
+        (unsigned)live->direction > 3u || !world->dungeon ||
+        !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
+        things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
+        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return 0;
+    /* DUNVIEW.C:5668-5686. Limit new C2900 coverage to the verified
+     * centre rows. D0 and D3 also have explicit half-cell exclusions. */
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    int facing = world->party.direction & 3;
+    int x = live->mapX - world->party.mapX, y = live->mapY - world->party.mapY;
+    int forward = x * dx[facing] + y * dy[facing];
+    if (forward < 1 || forward > 2 || x != forward * dx[facing] ||
+        y != forward * dy[facing]) return 0;
+    const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
+    if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
+        owner->attack != live->attack) return 0;
+    struct TimelineEvent_Compat event;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        struct DM1_Event_V1 source;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,
+                 owner->eventIndex, &source, &event)) return 0;
+    } else {
+        if (owner->eventIndex >= world->timeline.count) return 0;
+        event = world->timeline.events[owner->eventIndex];
+    }
+    unsigned short expected = (unsigned short)((live->cell << 14) |
+        (THING_TYPE_PROJECTILE << 10) | i);
+    if (event.kind != TIMELINE_EVENT_PROJECTILE_MOVE || event.aux0 != i ||
+        event.aux1 != expected || event.aux3 != live->projectileSubtype ||
+        event.aux2 != (live->firstMoveGraceFlag ? DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS :
+                                                   DM1_EVENT_MOVE_PROJECTILE) ||
+        event.mapIndex != live->mapIndex || event.mapX != live->mapX ||
+        event.mapY != live->mapY || event.cell != live->cell ||
+        event.fireAtTick != (uint32_t)live->scheduledAtTick) return 0;
+    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, things, live->mapIndex, live->mapX, live->mapY);
+    int found = 0;
+    for (int n = 0; n < 64 && thing != THING_NONE && thing != THING_ENDOFLIST; ++n) {
+        if (thing == expected) found++;
+        thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+    }
+    return found == 1 && thing == THING_ENDOFLIST;
+}
+
 static int m11_admit_live_object_projectile(const void* owner,
     const struct ProjectileInstance_Compat* projectile)
 {
     const M11_GameViewState* state = (const M11_GameViewState*)owner;
     DM1_ProjectileMaterialResolutionPc34 material;
     const M11_AssetSlot* slot;
-    int type, subtype, ordinal, flags;
+    int type = -1, subtype = -1, ordinal = 0, flags;
     if (!state || !projectile || !state->assetsAvailable ||
-        !m11_is_dm1_source_kind(state->sourceKind) ||
-        !m11_projectile_associated_thing_material(state,
-            (unsigned short)projectile->reserved1, &type, &subtype, &ordinal) ||
-        !dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
+        !m11_is_dm1_source_kind(state->sourceKind)) return 0;
+    if (THING_GET_TYPE(projectile->reserved1) == THING_TYPE_EXPLOSION) {
+        if (!m11_dm1_live_spell_slot(state, projectile)) return 0;
+    } else if (!m11_projectile_associated_thing_material(state,
+            (unsigned short)projectile->reserved1, &type, &subtype, &ordinal)) return 0;
+    if (!dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
             type, subtype, ordinal, &material) || !material.valid) return 0;
     if (m11_is_dm1_media009(state)) {
         /* F0142's non-negative aspect is shared G0237 semantics, but
@@ -62488,7 +62552,11 @@ static int m11_build_dm1_viewport_materialization_decision(
             hasAssociatedThing =
                 outDecision->liveRenderableProjectileAssociatedThings[projectileIndex] != THING_NONE &&
                 outDecision->liveRenderableProjectileAssociatedThings[projectileIndex] != THING_ENDOFLIST;
-            associatedThingResolved = m11_projectile_associated_thing_material(
+            /* The live admission above authenticated the magic token. Its
+             * subtype selects G0210 without a carried inventory record. */
+            associatedThingResolved =
+                THING_GET_TYPE(outDecision->liveRenderableProjectileAssociatedThings[projectileIndex]) == THING_TYPE_EXPLOSION ||
+                m11_projectile_associated_thing_material(
                 state, outDecision->liveRenderableProjectileAssociatedThings[projectileIndex],
                 &thingType, &thingSubtype, &weaponProjectileAspectOrdinal);
             if ((hasAssociatedThing && !associatedThingResolved) ||
@@ -62767,6 +62835,17 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
         ++s_m11_dm1_cross_lane_draw_sequence;
     s_m11_dm1_projectile_draws.draws[ordinal].receipt =
         s_m11_dm1_projectile_host_presentation_receipt;
+    int slot = s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot;
+    s_m11_dm1_projectile_draws.draws[ordinal].spell = 0;
+    if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
+        const struct ProjectileInstance_Compat *live = &state->world.projectiles.entries[slot];
+        if (live->reserved1 == DM1_PROJECTILE_THING_FIREBALL ||
+            live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL) {
+            s_m11_dm1_projectile_draws.draws[ordinal].spell = (unsigned short)live->reserved1;
+            s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
+            s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
+        }
+    }
     s_m11_dm1_projectile_draws.draws[ordinal].offset =
         s_m11_dm1_projectile_draws.used;
     s_m11_dm1_projectile_draws.draws[ordinal].width = width;
@@ -109395,6 +109474,20 @@ int M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
         s_m11_dm1_projectile_draws.partyY != state->world.party.mapY ||
         s_m11_dm1_projectile_draws.direction != state->world.party.direction ||
         s_m11_dm1_projectile_draws.gameTick != state->world.gameTick) return 0;
+    if (s_m11_dm1_projectile_draws.draws[ordinal].spell) {
+        const M11_Dm1ProjectileHostPresentationReceipt *draw =
+            &s_m11_dm1_projectile_draws.draws[ordinal].receipt;
+        if (draw->sourceProjectileSlot < 0 ||
+            draw->sourceProjectileSlot >= PROJECTILE_LIST_CAPACITY) return 0;
+        const struct ProjectileInstance_Compat *live =
+            &state->world.projectiles.entries[draw->sourceProjectileSlot];
+        if (live->reserved1 != s_m11_dm1_projectile_draws.draws[ordinal].spell ||
+            live->cell != s_m11_dm1_projectile_draws.draws[ordinal].cell ||
+            live->direction != s_m11_dm1_projectile_draws.draws[ordinal].direction ||
+            live->mapX != draw->sourceMapX || live->mapY != draw->sourceMapY ||
+            live->kineticEnergy != draw->kineticEnergy ||
+            !m11_dm1_live_spell_slot(state, live)) return 0;
+    }
     width = s_m11_dm1_projectile_draws.draws[ordinal].width;
     height = s_m11_dm1_projectile_draws.draws[ordinal].height;
     offset = s_m11_dm1_projectile_draws.draws[ordinal].offset;

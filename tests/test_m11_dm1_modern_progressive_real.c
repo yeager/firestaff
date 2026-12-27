@@ -167,7 +167,8 @@ static int observedOituMirror,observedRoomAir;
 static int observedVexirkMirror,observedVexirkCast,observedVexirkFacing;
 static int observedPair,pairOccluded,pairFacing[2],pairCast[2],pairFlip[2];
 static float pairDepth[2],pairX[2],singleZ;
-static const uint8_t *vexirkWriters,*vexirkWallOrder;
+static const uint8_t *vexirkWriters,*vexirkWallOrder,*vexirkSpellWriters;
+static unsigned vexirkShotCount;
 static int missingVexirkBackground;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedScreamerDepth[4],observedTrioX[3];
@@ -316,7 +317,9 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
     }
     observedVexirkMirror=observedVexirkCast=observedVexirkFacing=-1;
     observedPair=pairOccluded=0;
-    if(vexirkWriters && scene->primitiveCount==2){
+    if(vexirkWriters && scene->primitiveCount==2+vexirkShotCount){
+        for(unsigned j=0;j<vexirkShotCount;j++)
+            if(scene->primitives[2+j].kind!=DM1_MODERN_PROJECTILE)pairOccluded++;
         for(int j=0;j<2;j++){
             const Dm1ModernPrimitive *p=&scene->primitives[j];
             if(!p->sourceCreatureMesh || p->sourceCreatureType!=14)continue;
@@ -325,7 +328,9 @@ static int present_gpu(void *user,const Dm1ModernScene *scene,
             if(!mask->rgba8 || mask->width!=224 || mask->height!=136 || mask->strideBytes!=224*4)
                 pairOccluded=1;
             else for(int i=0;i<224*136;i++){
-                if(vexirkWriters[i] && !mask->rgba8[4*i+3])pairOccluded++;
+                if(vexirkSpellWriters && vexirkSpellWriters[i]){
+                    if(mask->rgba8[4*i+3])pairOccluded++;
+                }else if(vexirkWriters[i] && !mask->rgba8[4*i+3])pairOccluded++;
                 if(vexirkWallOrder && vexirkWallOrder[i]>j && mask->rgba8[4*i+3])pairOccluded++;
             }
             pairX[j]=p->x-camera->x;
@@ -2789,6 +2794,115 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
+/* F0142 G0210 aspects 10/11, F0115 C2900. Each cast is an actual
+ * world C14 from group 73. Both creature draws precede every shot. */
+static int vexirk_spells(M11_GameViewState *s,const uint8_t *frame,
+    const uint8_t *writer,const uint8_t palette[256][3],uint8_t *mask)
+{
+    static const struct {
+        unsigned tick,slot,graphic,energy,scale,left,top,w,h,opaque,covered;
+    } spells[]={
+        { 5,0,482,47,6, 73,78,6,5,20,0}, /* D1, no backstep */
+        { 5,0,482,56,6, 85,78,6,5,20,0},
+        { 6,1,483,37,4, 87,79,3,3, 5,1},
+        { 6,0,482,56,7, 80,77,7,6,32,6},
+        {17,0,482,48,5,134,78,5,4,13,1},
+        {19,1,483,31,3, 87,79,3,3, 5,1},
+        {19,0,482,40,5,146,78,5,4,13,0},
+        {20,1,483,31,2, 91,79,3,3, 5,1},
+        {20,0,482,32,4,138,79,4,3, 7,0},
+        {21,1,483,23,2, 87,79,3,3, 5,3},
+        {21,0,482,24,3,147,79,3,3, 6,0}
+    };
+    memset(mask,0,224*136);
+    unsigned n=0;
+    for(unsigned k=0;k<sizeof(spells)/sizeof(spells[0]);k++){
+        if(spells[k].tick!=s->world.gameTick)continue;
+        if(spells[k].tick==5 && s->world.party.mapX!=(k?3:4))continue;
+        M11_Dm1ProjectileHostPresentationReceipt r={0};
+        unsigned w,h,opaque=0,covered=0;
+        uint8_t pixels[8*8*4];
+        if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba(s,n,&r,pixels,sizeof(pixels),&w,&h) ||
+           !r.valid || !r.projectileLane || r.objectMaterial || r.drawSequence!=3+n ||
+           r.sourceProjectileSlot!=(int)spells[k].slot || r.graphicsId!=(int)spells[k].graphic ||
+           r.projectileAspectIndex!=r.graphicsId-472 || r.kineticEnergy!=(int)spells[k].energy ||
+           r.scaleUnits!=(int)spells[k].scale || r.destinationX!=(int)spells[k].left ||
+           r.destinationY!=(int)spells[k].top || w!=spells[k].w || h!=spells[k].h)return 0;
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+            const uint8_t *p=pixels+4*(y*w+x);
+            if(!p[3])continue;
+            unsigned sx=r.destinationX+x,sy=r.destinationY+y,i=(sy-33)*224+sx;
+            if(mask[i] || memcmp(p,palette[frame[sy*320+sx]],3))return 0;
+            mask[i]=1;
+            if(writer)covered+=!!writer[i];
+            opaque++;
+        }
+        if(opaque!=spells[k].opaque || (writer && covered!=spells[k].covered))return 0;
+        n++;
+    }
+    return n==M11_GameView_GetDm1ProjectileDrawCount() && !M11_GameView_GetDm1ProjectileDrawOverflow();
+}
+
+static int vexirk_spell_colors(const uint8_t *rgba,const uint8_t *frame,
+    const uint8_t palette[256][3],const uint8_t *spells)
+{
+    for(unsigned i=0;i<224*136;i++)if(spells[i]){
+        unsigned x=i%224,y=i/224+33;
+        for(unsigned v=0;v<4;v++)for(unsigned u=0;u<4;u++){
+            const uint8_t *p=rgba+4*((y*4+v)*1280+x*4+u);
+            if(memcmp(p,palette[frame[y*320+x]],3) || p[3]!=255)return 0;
+        }
+    }
+    return 1;
+}
+
+/* Mutate one piece of evidence at a time after a genuine two-shot
+ * draw. A stale record must never admit either creature underneath. */
+static int vexirk_stale_shots(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
+    const uint8_t *spells,const uint8_t palette[256][3])
+{
+    unsigned i=0;
+    while(i<224*136 && !spells[i])i++;
+    if(i==224*136 || !s->world.things->rawThingData[THING_TYPE_PROJECTILE] ||
+       F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline))return 0;
+    uint8_t *pixel=frame+(i/224+33)*320+i%224;
+    uint8_t original=*pixel,other=0;
+    while(other<255 && !memcmp(palette[original],palette[other],3))other++;
+    if(!memcmp(palette[original],palette[other],3))return 0;
+    uint8_t *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE];
+    struct ProjectileInstance_Compat *live=&s->world.projectiles.entries[0];
+    int event=s->world.things->projectiles[0].eventIndex;
+    if(event>=s->world.timeline.count)return 0;
+    for(int change=0;change<5;change++){
+        if(change==0)raw[2]^=1;
+        if(change==1)s->world.timeline.events[event].aux0^=1;
+        if(change==2)live->cell^=1;
+        if(change==3)live->ownerIndex^=1;
+        if(change==4)*pixel=other;
+        uint64_t cm=0,im=0;
+        int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im);
+        if(change==0)raw[2]^=1;
+        if(change==1)s->world.timeline.events[event].aux0^=1;
+        if(change==2)live->cell^=1;
+        if(change==3)live->ownerIndex^=1;
+        *pixel=original;
+        if(!ok || cm || im)return 0;
+    }
+    /* Reject the invalid fireball before F0115 as well. The other
+     * independent C14 spell must still draw. */
+    raw[2]^=1;
+    s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(s,frame,320,200);
+    raw[2]^=1;
+    M11_Dm1ProjectileHostPresentationReceipt r={0};
+    M11_GameView_GetDm1ProjectileHostPresentationReceipt(&r);
+    int ok=M11_GameView_GetDm1ProjectileDrawCount()==1 && r.valid &&
+        r.sourceProjectileSlot==1 && r.graphicsId==483;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(s,frame,320,200);
+    return ok && M11_GameView_GetDm1ProjectileDrawCount()==2;
+}
+
 /* Indexed fallback keeps each submitted sample flat across the first
  * two subpixels. Check the actual host output on both renderers. */
 static int vexirk_host_detail(const uint8_t *writer,int meshes)
@@ -2851,8 +2965,11 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
            s->world.creatureAI[ai].groupCells!=1 ||
            s->world.creatureAI[ai].aspect[0]!=cases[k].aspect[0] ||
            s->world.creatureAI[ai].aspect[1]!=cases[k].aspect[1])return 0;
+        static uint8_t spells[224*136];
         s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
         M11_GameView_Draw(s,original,320,200);
+        if(!M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !vexirk_spells(s,original,NULL,palette,spells))return 0;
         if(back && dir){
             /* Door 132 at D4, right 5 has neither a button callback
              * nor any indexed effect. Restore before the Modern draw. */
@@ -2875,6 +2992,7 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
         if(M11_GameView_GetDm1CreatureDrawCount()!=2 ||
            !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,writer,sizeof(writer)) ||
            !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        if(!vexirk_spells(s,frame,writer,palette,spells))return 0;
         memset(expected,0,sizeof(expected));
         int overlap=0;
         for(int j=0;j<2;j++){
@@ -2893,7 +3011,7 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
                 overlap+=expected[i]!=0;
                 expected[i]=(uint8_t)(j+1);
                 if(writer[i]!=j+1)continue;
-                if(memcmp(p,palette[frame[sy*320+sx]],3))return 0;
+                if(!spells[i] && memcmp(p,palette[frame[sy*320+sx]],3))return 0;
                 visible++;
             }
             if(visible!=cases[k].visible[j])return 0;
@@ -2902,6 +3020,8 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
         vexirkWriters=writer;
+        vexirkSpellWriters=spells;
+        vexirkShotCount=M11_GameView_GetDm1ProjectileDrawCount();
 #endif
         if(progressive){
             uint64_t cm=0,im=0;
@@ -2912,7 +3032,8 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
             if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
         }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        vexirkWriters=NULL;
+        vexirkWriters=vexirkSpellWriters=NULL;
+        vexirkShotCount=0;
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             if(presentSuccess!=before+1 || observedPair!=2 || pairOccluded || missingVexirkBackground)return 0;
             for(int j=0;j<2;j++){
@@ -2926,10 +3047,32 @@ static int vexirk_pair_check(M11_GameViewState *s,const char *archive,uint8_t *f
             }
         }
 #endif
-        if(back && !vexirk_host_detail(writer,1))return 0;
+        if(M11_GameView_GetDm1ProjectileDrawCount()){
+            int w,h;
+            const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+            if(!canvas || w!=1280 || h!=800 || !vexirk_spell_colors(canvas,frame,palette,spells))return 0;
+        }
+        if(back){
+            uint64_t cm=0,im=0;
+            if(!vexirk_host_detail(writer,1))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=writer;
+            vexirkSpellWriters=spells;
+            before=presentSuccess;
+#endif
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&cm,&im) ||
+               cm!=3 || im)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            vexirkWriters=vexirkSpellWriters=NULL;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+1 || observedPair!=2 || pairOccluded))return 0;
+#endif
+            if(!vexirk_spell_colors(rgba,frame,palette,spells))return 0;
+            if(cases[k].tick==6 && !vexirk_stale_shots(s,frame,rgba,spells,palette))return 0;
+        }
         if(back && dir){
             /* An open button door does not meet the closed-door guard.
-             * The live projectile also keeps progressive on the source page. */
+             * Both presenters must keep the original source page. */
             uint8_t *tile=s->world.dungeon->tiles[8].squareData+7*s->world.dungeon->maps[8].height+12;
             if(*tile!=0x94)return 0;
             *tile=0x90;

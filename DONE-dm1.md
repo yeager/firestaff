@@ -13,6 +13,13 @@ rear sprite samples. Opening door 132 let the pair walk into D3R.
 Each robe retained all 203 indexed samples in darkness and after Tiggy
 cast Um Ful. Six views of two single Vexirks also passed.
 
+The [spell checks](docs/dm1/modern_progressive_creature_ownership.md#centred-spell-projectiles)
+verified eleven live G482 and G483 draws in seven centred views.
+Both presenters preserved the spell colours over the 3D pair on the
+six backstep frames. The eastward double cast covered seven earlier
+creature samples. Original rejected a damaged fireball record while
+retaining the separate harm non-material shot.
+
 ## Modern 32:9 side Vexirk pair
 
 The [map 8 corner route](docs/dm1/DM1_MODERN_ULTRAWIDE.md#independent-visibility-checks)

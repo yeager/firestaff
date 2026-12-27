@@ -4890,6 +4890,24 @@ ownership_verified:
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
+    /* F0115 G482/G483 already use the live dungeon palette. Avoid
+     * shading these small spells twice. Restore only opaque samples
+     * that won the verified cross-lane draw and material checks. */
+    for (unsigned j = 0; j < sourceProjectileCount && sourceProjectileReceipts; ++j) {
+        const M11_Dm1ProjectileHostPresentationReceipt *draw = &sourceProjectileDraws[j];
+        if (draw->objectMaterial || (draw->graphicsId != 482 && draw->graphicsId != 483))
+            continue;
+        const uint8_t *spell = sourceProjectileArena + sourceProjectileOffsets[j];
+        for (int v = 0; v < draw->destinationH; ++v) for (int u = 0; u < draw->destinationW; ++u) {
+            const uint8_t *p = spell + (v * draw->destinationW + u) * 4;
+            int sx = draw->destinationX + u, sy = draw->destinationY + v - 33;
+            int at = sy * 224 + sx;
+            if (!p[3] || sourceFinalDrawLane[at] != 3u ||
+                sourceFinalDrawSequence[at] != draw->drawSequence) continue;
+            for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x)
+                memcpy(composed + ((sy * S + Y + y) * OUT_W + sx * S + X + x) * 4, p, 4);
+        }
+    }
     /* Keep surviving F0108 writers at their exact palette values. */
     if (trio.floorMarks) {
         uint8_t palette[256][3];

@@ -10,6 +10,9 @@
   correct side of the corridor and face the party. Backing away while
   they cast also keeps both models visible when a distant door button
   is outside the viewport.
+- Fireballs and harm non-material spells now appear at close and middle
+  range down the centre of the DM1 viewport in Original and Modern.
+  Modern preserves the original spell colours over the casting Vexirks.
 
 - On 32:9 displays, Modern DM1 can show a lone walking Mummy or
   one or two Vexirks beside the main view. The Vexirks turn independently,
