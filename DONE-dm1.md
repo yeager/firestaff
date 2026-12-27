@@ -12814,3 +12814,18 @@ four G647 through G649 views of groups 0x1084, 0x108a and 0x1089.
 Eight other nearby views did not admit Modern creatures before or
 after this change. G650 was checked against the indexed source and
 rendered in the test scene. G649 still has extra strands in Modern.
+
+## PC34 G521 leg plates on Modern floors
+
+The Leg Plate and the Poleyns of Lyte and Darc now use crossed steel
+sleeves in the nearest center floor view. The C2500 row 8 check requires
+G521 at 55 × 26. The decoded and raw armour subtypes 40, 45 and 50 must
+agree with inventory icons 93, 94 and 95 respectively. Other views keep
+the source presentation. Inventory, cursor and gameplay stay unchanged.
+
+Bob produced 1,780 vertices and 3,552 triangles. The item identity check
+and CPU and OpenGL item and greaves tests passed. In an original PC34
+media probe on map 11 facing west at (24,28), both renderers admitted
+Thing 0x1868 at (124,114) in a 36 × 17 rectangle. The farther view and
+the sampled map 9 views retained the original presentation. Only the
+map 11 close view was visually checked in a live dungeon.

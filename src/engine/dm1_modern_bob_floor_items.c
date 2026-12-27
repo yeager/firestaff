@@ -7,6 +7,7 @@
 typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
+#include "dm1_modern_leg_plate_mesh.inc"
 
 #define COUNT(a) (sizeof(a)/sizeof((a)[0]))
 static const DM1ModernItemImport *build_item(
@@ -78,4 +79,18 @@ const DM1ModernItemImport *dm1_modern_magnifier_import(void)
         surfaces[i].baseColor[2]+=0.44f*weight;
     }
     return &asset;
+}
+
+const DM1ModernItemImport *dm1_modern_leg_plate_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[2]={
+        {{0.43f,0.44f,0.47f},0.33f,0.82f,{0}},
+        {{0.051f,0.014f,0.003f},0.78f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(leg_plate_vertices)];
+    static DM1ModernItemImport asset;
+    return build_item(leg_plate_vertices,COUNT(leg_plate_vertices),
+        leg_plate_indices,COUNT(leg_plate_indices),finishes,
+        -0.517125f,-1.401453f,22.939794f,&mesh,surfaces,&asset);
 }

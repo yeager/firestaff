@@ -335,16 +335,19 @@ static int render(int clipped,unsigned *coverage)
  p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
 #ifdef DM1_ITEM_GREAVES_TEST
  if(greavesFloor){
-  /* Map 11, south-facing at (29,29), plus its horizontal reflection. */
-  int origin=greavesFloor==2?119:63;
-  Dm1ModernTexture sprite={mask,42,16,42*4};
-  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,origin,115,42,16,0,&sprite,&p))return 0;
+  /* Map 11, G521 west at (24,28) and G555 south at (29,29), plus reflections. */
+  int plate=dm1_modern_leg_plate_icon(greavesSubtype)>=0;
+  int w=plate?36:42,h=plate?17:16,origin=plate?124:63,top=plate?114:115;
+  if(greavesFloor==2)origin=224-origin-w;
+  Dm1ModernTexture sprite={mask,w,h,w*4};
+  if(!dm1_modern_source_creature_from_pc34_rect(&camera,1.0f,origin,top,w,h,0,&sprite,&p))return 0;
   p.kind=DM1_MODERN_ITEM;p.materialId=13;
   p.sourceItemType=THING_TYPE_ARMOUR;p.sourceItemSubtype=greavesSubtype;
   p.sourceItemMesh=1;p.sourceItemFacing=3;p.sourceItemMirror=greavesFloor==2;
-  p.sourceMaskX=origin;p.sourceMaskY=115;
+  p.sourceMaskX=origin;p.sourceMaskY=top;
   p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
-  if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
+  if(plate)dm1_modern_fit_floor_leg_plate(&p);
+  else if(!dm1_modern_fit_floor_greaves(&p)||!greave_support(&p,&camera))return 0;
  }
 #endif
  static uint8_t transparent[224*136*4];
@@ -669,6 +672,12 @@ int main(void)
      steel->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
      steel->materials[0].baseColor[0]<=dark->materials[0].baseColor[0])return 1;
   for(greavesFloor=1;greavesFloor<=2;greavesFloor++){
+   greavesSubtype=40;
+   if(!render(0,&baseline)||baseline<500)return 1;
+   greavesSubtype=45;
+   if(!render(0,&variant)||variant!=baseline)return 1;
+   greavesSubtype=50;
+   if(!render(0,&variant)||variant!=baseline)return 1;
    greavesSubtype=46;
    if(!render(0,&baseline)||baseline<500)return 1;
    greavesSubtype=51;

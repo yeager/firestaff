@@ -297,6 +297,49 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
+ /* Leg Plate, Poleyn of Lyte and Poleyn of Darc share only the floor mesh. */
+ {
+  struct DungeonArmour_Compat armour[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short plate=(unsigned short)(THING_TYPE_ARMOUR<<10);
+  const unsigned variants[]={40,45,50};
+  const DM1ModernItemImport *base=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,40);
+  if(!base||!dm1_modern_item_import_valid(base)||base->materialCount!=2)return 1;
+  things.loaded=1;things.armours=armour;things.armourCount=1;
+  things.thingCounts[THING_TYPE_ARMOUR]=1;
+  things.rawThingData[THING_TYPE_ARMOUR]=raw;
+  for(unsigned n=0;n<3;n++){
+   unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
+   if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,plate,0)!=93+(int)n||
+      !dm1_modern_item_identity(&things,plate,521,&type,&sub)||
+      type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_modern_item_identity(&things,plate,555,&type,&sub))return 1;
+   raw[2]=(unsigned char)variants[(n+1)%3];
+   if(dm1_modern_item_identity(&things,plate,521,&type,&sub))return 1;
+   for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=521;r.assetWidth=55;r.assetHeight=26;r.sourceMirrored=mirror;
+    r.sourceZone=2500;r.sourceZoneRow=8;
+    p.width=36;p.height=17;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+       p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=base||
+       p.y!=p.previousY||fabsf(p.y-0.5f*p.height+8.5f)>0.001f)return 1;
+    r.sourceZoneRow=5;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+    r.sourceZoneRow=8;r.assetWidth=54;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+    r.assetWidth=55;r.sourceZone=2548;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
+  things.armours=NULL;things.armourCount=0;
+ }
  /* All three G555 rows share a floor pose. Foot Plate retains icon 116. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};

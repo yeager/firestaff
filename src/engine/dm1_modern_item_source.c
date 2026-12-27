@@ -47,6 +47,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* PC34 Leg Plate and the two named poleyns share G521. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_leg_plate_icon(sub)))return 0;
     /* DUNGEON.C G0237:191,196,201 and F0033 select the three G555 icons. */
     if(type==THING_TYPE_ARMOUR&&(sub==41u||sub==46u||sub==51u)){
         int icon=sub==41u?116:sub==46u?117:118;
@@ -240,6 +244,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     /* G575 is the 23x14 boulder. Its Bob geometry sits on the floor. */
     if(type==THING_TYPE_JUNK&&subtype==25u&&item->graphicsId==575&&
        item->assetWidth==23&&item->assetHeight==14){
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
+    /* The 55x26 leg plates are fitted to the C2500 D1C floor view. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(subtype)>=0){
+        if(item->sourceZone!=2500||item->sourceZoneRow!=8||item->graphicsId!=521||
+           item->assetWidth!=55||item->assetHeight!=26){
+            p->sourceItemMesh=0;
+            return;
+        }
+        dm1_modern_fit_floor_leg_plate(p);
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Modern DM1 shows crossed steel leg plates with leather lining in the
+  nearest center floor view for Leg Plate, Poleyn of Lyte and Poleyn of
+  Darc. Each keeps its original inventory icon.
+
 - In Modern DM1, the first Mummy stays in 3D when you step into the
   open doorway. It faces away before turning to attack, and the light
   now casts small shadows beneath its feet in the rear view. The

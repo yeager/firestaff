@@ -20,3 +20,22 @@ The script requires Pillow. Check Bob's solid diagnostics and compare the
 result with the source in multiple views before authoring an animated model.
 Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
 integrating any production mesh.
+
+## PC34 G521 leg plates
+
+The 55 × 26 floor image for armour subtypes 40, 45 and 50 shows crossed
+plates with a brown loop at lower left and overlapping bands at upper right.
+The shared CSB G521 study has finger and thumb geometry. The PC34 names and
+icons identify these objects as leg armour, so the Bob model uses tapered
+sleeves and knee guards. The hollow interiors and lining are inferred.
+
+```sh
+python3 -B tools/bob/export_dm1_leg_plate.py \
+    --work-dir .codex-scratch/leg-plate \
+    --output src/engine/dm1_modern_leg_plate_mesh.inc
+```
+
+The two steel pieces each reach the local floor to within 0.00002 Bob
+units. The upper piece crosses the lower one with under 0.0001 units of
+clearance. If the profile or rotations change, recompute the XZ center,
+diameter, steel span and height in the floor import and fit functions.

@@ -51,10 +51,30 @@ const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_blue_box_import(void);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
+const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
+
+int dm1_modern_leg_plate_icon(unsigned subtype)
+{
+    return subtype==40?93:subtype==45?94:subtype==50?95:-1;
+}
+
+void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
+{
+    /* G521 has 53 visible columns. Fit the 46.11-unit steel span before
+     * converting to the circular XZ bound. Compress the raised knee to
+     * fit the D1C projection and keep the bottom of the receipt fixed. */
+    float scale=p->width*53.0f/(55.0f*46.11068f);
+    p->width=55.686387f*scale;
+    p->y+=0.5f*(16.6f*scale-p->height);
+    p->previousY=p->y;
+    p->height=16.6f*scale;
+}
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
 {
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(subtype)>=0)
+        return dm1_modern_leg_plate_import();
     if(type==THING_TYPE_ARMOUR&&subtype==41)
         return dm1_modern_floor_greaves_import(subtype);
     /* G514 uses the same chain and pendant for all four necklace rows. */
