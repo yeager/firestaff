@@ -11495,5 +11495,17 @@ Japanese original-media GL sweeps passed on radeonsi and Mesa software
 rendering. A controlled light test changed over 245,000 scene pixels
 outside the actor's unlit footprint; invalid intensity was rejected.
 Toggling the original torch flag changed the viewport and restoring the
-flag restored the frame exactly. The lights have no shadow maps, so
-occlusion through nearby walls and close-up visual calibration remain open.
+flag restored the frame exactly. Close-up visual calibration remains open.
+
+The scene packet now carries solid wall segments from the source mesh.
+Modern tests each contributing torch ray against nearby wall segments.
+The CPU removes duplicate and out-of-range segments before upload.
+Doors, cutouts, actors and walls outside the visible scene do not cast
+torch shadows yet. The shadow is a hard point-light visibility test.
+
+The draw-packet test passed. English and Japanese original-media sweeps
+passed on hardware and Mesa. A controlled blocking wall changed 16,079
+hardware pixels and 16,071 Mesa pixels; removing it restored the image
+exactly. Nonfinite wall bounds were rejected. In a short 640x400 test,
+hardware lit/unlit p50 was 1.869/1.326 ms and Mesa was 2.545/1.995 ms.
+The test includes readback and does not establish 4K performance.

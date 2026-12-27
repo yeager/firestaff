@@ -10,6 +10,8 @@
 #include "csb_v22_brdf_lut.h"
 
 #include <math.h>
+
+_Static_assert(CSB_V22_DRAW_MAX_WALLS == 76, "Update the wall shader bound");
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -144,7 +146,20 @@ static const char scene_fragment_source[] =
     "uniform vec3 previous_world_offset;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
+    "uniform int wall_count; uniform vec4 wall_segments[76];"
+    "uniform vec2 wall_heights[76];\n"
     "const float pi=3.14159265359;\n"
+    "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
+    "bool torch_visible(vec3 light,vec3 point){"
+    "vec2 ray=point.xz-light.xz;"
+    "for(int j=0;j<wall_count;j++){vec4 wall=wall_segments[j];"
+    "vec2 a=wall.xy-light.xz,edge=wall.zw-wall.xy;"
+    "float denominator=cross2(ray,edge);"
+    "if(abs(denominator)<1e-6)continue;"
+    "float t=cross2(a,edge)/denominator,u=cross2(a,ray)/denominator;"
+    "if(t<=0.01||t>=0.99||u<0.0||u>1.0)continue;"
+    "float y=mix(light.y,point.y,t);vec2 height=wall_heights[j];"
+    "if(y>=height.x&&y<=height.y)return false;}return true;}\n"
     /* GGX direct lighting for the bounded, world-space flame sources. */
     "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
@@ -228,7 +243,8 @@ static const char scene_fragment_source[] =
      * The minimum distance bounds the inverse-square singularity. */
     "for(int i=0;i<torch_light_count;i++){"
     "vec3 delta=torch_lights[i].xyz-world_pos;float d2=dot(delta,delta);"
-    "if(d2<2.25&&d2>1e-8){float fade=1.0-smoothstep(0.81,2.25,d2);"
+    "if(d2<2.25&&d2>1e-8&&torch_visible(torch_lights[i].xyz,world_pos)){"
+    "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float power=torch_lights[i].w*fade/max(d2,0.04);"
     "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
     "*vec3(1.0,0.36,0.08)*power;}}\n"
@@ -1267,8 +1283,11 @@ static int draw_internal(
     int actor_order[CSB_V22_GL_MAX_ACTORS];
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
+    float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
+    float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
     int contact_count = 0;
     int torch_light_count = 0;
+    int wall_count = 0;
     int keyed = actor_count > 0;
     uint64_t signature = UINT64_C(14695981039346656037);
     float jitter[2] = {0.0f, 0.0f};
@@ -1339,6 +1358,52 @@ static int draw_internal(
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }
+    if (torch_light_count) {
+        if (packet->wall_count < 0 || packet->wall_count > CSB_V22_DRAW_MAX_WALLS)
+            return 0;
+        for (i = 0; i < packet->wall_count; ++i) {
+            const CSB_V22_DrawWall *wall = &packet->walls[i];
+            int nearby = 0, duplicate = 0;
+            if (!isfinite(wall->x0) || !isfinite(wall->z0) ||
+                !isfinite(wall->x1) || !isfinite(wall->z1) ||
+                !isfinite(wall->bottom) || !isfinite(wall->top) ||
+                wall->top < wall->bottom) return 0;
+            /* A wall outside every flame's influence cannot block a
+             * contributing ray. Cull it before the per-pixel test. */
+            float dx = wall->x1 - wall->x0, dz = wall->z1 - wall->z0;
+            float length2 = dx*dx + dz*dz;
+            for (int light = 0; light < torch_light_count; ++light) {
+                const float *p = &torch_lights[light*4];
+                float t = length2 > 0 ? ((p[0]-wall->x0)*dx +
+                    (p[2]-wall->z0)*dz)/length2 : 0;
+                t = fminf(1, fmaxf(0, t));
+                float x = p[0] - (wall->x0 + t*dx);
+                float z = p[2] - (wall->z0 + t*dz);
+                float y = p[1] - fminf(wall->top, fmaxf(wall->bottom, p[1]));
+                if (x*x + y*y + z*z <= 2.25f) { nearby = 1; break; }
+            }
+            if (!nearby) continue;
+            for (int j = 0; j < wall_count; ++j) {
+                const float *s = &wall_segments[j*4];
+                const float *h = &wall_heights[j*2];
+                if (h[0] == wall->bottom && h[1] == wall->top &&
+                    ((s[0] == wall->x0 && s[1] == wall->z0 &&
+                      s[2] == wall->x1 && s[3] == wall->z1) ||
+                     (s[2] == wall->x0 && s[3] == wall->z0 &&
+                      s[0] == wall->x1 && s[1] == wall->z1))) {
+                    duplicate = 1; break;
+                }
+            }
+            if (duplicate) continue;
+            wall_segments[wall_count*4] = wall->x0;
+            wall_segments[wall_count*4+1] = wall->z0;
+            wall_segments[wall_count*4+2] = wall->x1;
+            wall_segments[wall_count*4+3] = wall->z1;
+            wall_heights[wall_count*2] = wall->bottom;
+            wall_heights[wall_count*2+1] = wall->top;
+            ++wall_count;
+        }
+    }
     /* Source GROUP member identity is stable across a view-cell change:
      * ReDMCSB DEFS.H:396-405 keeps type/index when cell bits change.
      * Hash keyed draws in identity order so raster order can change
@@ -1367,6 +1432,13 @@ static int draw_internal(
             sizeof(float));
         signature = hash_bytes(signature, &actor_count,
                                sizeof(actor_count));
+        if (torch_light_count) {
+            signature = hash_bytes(signature, &wall_count, sizeof(wall_count));
+            signature = hash_bytes(signature, wall_segments,
+                                   (size_t)wall_count * 4u * sizeof(float));
+            signature = hash_bytes(signature, wall_heights,
+                                   (size_t)wall_count * 2u * sizeof(float));
+        }
         for (actor_index = 0; actor_index < actor_count; ++actor_index) {
             const CSB_V22_GLActorDraw *actor =
                 &actors[actor_order[actor_index]];
@@ -1526,6 +1598,14 @@ static int draw_internal(
     if (torch_light_count)
         glUniform4fv(glGetUniformLocation(state->scene_program, "torch_lights"),
                      torch_light_count, torch_lights);
+    glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
+                wall_count);
+    if (wall_count) {
+        glUniform4fv(glGetUniformLocation(state->scene_program, "wall_segments"),
+                     wall_count, wall_segments);
+        glUniform2fv(glGetUniformLocation(state->scene_program, "wall_heights"),
+                     wall_count, wall_heights);
+    }
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      11, &state->shared_rects[0][0]);

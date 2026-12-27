@@ -93,6 +93,31 @@ int csb_v22_draw_packet_build(
             target[7] = source->normal[2];
             ++next.vertex_count;
         }
+        if (source->surface == CSB_V22_MESH_WALL) {
+            unsigned a = 0, b = 0;
+            float longest = 0.0f;
+            CSB_V22_DrawWall wall;
+            if (next.wall_count >= CSB_V22_DRAW_MAX_WALLS) return 0;
+            wall.bottom = wall.top = source->vertices[0].y;
+            for (unsigned j = 0; j < 4; ++j) {
+                const CSB_V22_MeshVertex *v = &source->vertices[j];
+                wall.bottom = fminf(wall.bottom, v->y);
+                wall.top = fmaxf(wall.top, v->y);
+                for (unsigned k = j + 1; k < 4; ++k) {
+                    float dx = v->x - source->vertices[k].x;
+                    float dz = v->z - source->vertices[k].z;
+                    float distance = dx*dx + dz*dz;
+                    if (distance > longest) { longest = distance; a = j; b = k; }
+                }
+            }
+            if (longest > 0.0f && wall.top > wall.bottom) {
+                wall.x0 = source->vertices[a].x;
+                wall.z0 = source->vertices[a].z;
+                wall.x1 = source->vertices[b].x;
+                wall.z1 = source->vertices[b].z;
+                next.walls[next.wall_count++] = wall;
+            }
+        }
     }
     *output = next;
     return 1;

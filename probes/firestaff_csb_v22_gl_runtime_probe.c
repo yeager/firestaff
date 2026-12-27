@@ -1227,10 +1227,61 @@ int main(int argc, char **argv)
                 for (size_t k = 0; drawn && k < pixels; k += 4)
                     if (!memcmp(actor_first+k, second+k, 3) &&
                         memcmp(actor_first+k, actor_second+k, 3)) ++lit_scene_pixels;
+                if (drawn) {
+                    CSB_V22_DrawPacket *blocked = malloc(sizeof(*blocked));
+                    size_t shadow_pixels = 0;
+                    if (!blocked) drawn = 0;
+                    else {
+                        *blocked = packet;
+                        blocked->wall_count = 1;
+                        blocked->walls[0] = (CSB_V22_DrawWall){
+                            -100.0f, -1.0f, 100.0f, -1.0f, -100.0f, 100.0f};
+                        drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                            blocked, &couatl_draw, 1, view_projection,
+                            actor_first, pixels, WIDTH * 4);
+                        for (size_t k = 0; drawn && k < pixels; k += 4)
+                            shadow_pixels += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                        blocked->walls[0].top = NAN;
+                        if (csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                &couatl_draw, 1, view_projection, actor_first,
+                                pixels, WIDTH * 4)) drawn = 0;
+                        *blocked = packet;
+                        if (drawn && (!csb_v22_gl_renderer_draw_with_actors(&fresh,
+                                blocked, &couatl_draw, 1, view_projection,
+                                actor_first, pixels, WIDTH * 4) ||
+                                memcmp(actor_first, actor_second, pixels))) drawn = 0;
+                        free(blocked);
+                    }
+                    if (shadow_pixels < 100u) drawn = 0;
+                    if (drawn) printf("CSB V2.2 torch wall visibility: shadow_pixels=%zu restored=yes\n",
+                                      shadow_pixels);
+                }
                 couatl_draw.torch_light_intensity = NAN;
                 if (csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
                         &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4))
                     drawn = 0;
+                if (drawn && getenv("FIRESTAFF_CSB_BENCH_TORCH")) {
+                    double times[2][20];
+                    uint64_t frequency = SDL_GetPerformanceFrequency();
+                    for (int frame = -3; frame < 20 && drawn; ++frame) {
+                        for (int lit = 0; lit < 2 && drawn; ++lit) {
+                            couatl_draw.torch_light_intensity = lit ? 0.65f : 0.0f;
+                            uint64_t start = SDL_GetPerformanceCounter();
+                            drawn = csb_v22_gl_renderer_draw_with_actors(
+                                &fresh, &packet, &couatl_draw, 1, view_projection,
+                                actor_second, pixels, WIDTH * 4);
+                            if (frame >= 0)
+                                times[lit][frame] = (double)(SDL_GetPerformanceCounter()-start)
+                                    * 1000.0 / (double)frequency;
+                        }
+                    }
+                    if (drawn) for (int lit = 0; lit < 2; ++lit) {
+                        qsort(times[lit], 20, sizeof(double), compare_milliseconds);
+                        printf("CSB torch visibility %s: p50=%.3fms p95=%.3fms renderer=%s\n",
+                               lit ? "lit" : "unlit", times[lit][10], times[lit][18],
+                               (const char *)glGetString(GL_RENDERER));
+                    }
+                }
             }
             csb_v22_gl_renderer_destroy(&fresh);
             couatl_draw.torch_light_intensity = 0;

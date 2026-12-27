@@ -35,6 +35,20 @@ int main(void)
     }
     assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
     assert(packet.vertex_count == 66);
+    {
+        CSB_V22_MeshQuad *wall = &mesh.quads[0];
+        wall->vertices[0].x = wall->vertices[3].x = 2.0f;
+        wall->vertices[1].x = wall->vertices[2].x = 5.0f;
+        wall->vertices[0].z = wall->vertices[1].z = -3.0f;
+        wall->vertices[2].z = wall->vertices[3].z = -3.0f;
+        wall->vertices[0].y = wall->vertices[1].y = 0.0f;
+        wall->vertices[2].y = wall->vertices[3].y = 1.0f;
+        assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+        assert(packet.wall_count == 1);
+        assert(packet.walls[0].bottom == 0.0f && packet.walls[0].top == 1.0f);
+        assert(packet.walls[0].z0 == -3.0f && packet.walls[0].z1 == -3.0f);
+        assert(fabsf(packet.walls[0].x1 - packet.walls[0].x0) == 3.0f);
+    }
     for (surface = 0; surface < mesh.quad_count; ++surface) {
         const float *v = &packet.vertices[
             surface * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
