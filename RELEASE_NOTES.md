@@ -28,8 +28,9 @@
   Modern restores the wall and floor behind their spell trails.
 
 - Modern DM1 Vexirks have finer creases across their brows, cheeks
-  and palms. Their fingers uncurl from gathered sleeves and catch golden light
-  as their eyes flash white. The robes retain the ochre colors seen
+  and palms. Their fingers uncurl from gathered sleeves as their eyes
+  flash white. Golden light picks out the nails and knuckles while
+  the finger creases stay shaded. The robes retain the ochre colors seen
   under torchlight on map 8.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the

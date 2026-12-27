@@ -468,21 +468,51 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             if (!ring) shade *= 0.55f;
             for (int c=0;c<3;c++) mat.baseColor[c] *= shade;
         } else if (index >= 2779 && index < 3465) {
+            /* Both Bob hands retain the same 343 vertices in curled and
+             * open poses. Follow the dorsal nail beds, raised knuckles and
+             * palmar flexion creases in the fitted MakeHuman surface. */
+            float fold = 1.0f;
             mat.baseColor[0] = 0.25f;
             mat.baseColor[1] = 0.104f;
             mat.baseColor[2] = 0.049f;
+            mat.roughness = 0.59f;
+            switch ((index-2779)%343) {
+            case 120: case 138: case 133:  /* thumb */
+            case 27: case 168: case 32:   /* index */
+            case 53: case 60: case 178:   /* middle */
+            case 183: case 185: case 184: /* ring */
+            case 108: case 116:           /* little */
+                mat.baseColor[0] = 0.44f;
+                mat.baseColor[1] = 0.23f;
+                mat.baseColor[2] = 0.14f;
+                mat.roughness = 0.31f;
+                break;
+            case 14: case 0: case 45: case 47: case 77: case 79:
+            case 102: case 107: case 128: case 126:
+                mat.baseColor[0] = 0.32f;
+                mat.baseColor[1] = 0.116f;
+                mat.roughness = 0.48f;
+                break;
+            case 123: case 125: case 21: case 169: case 170: case 25:
+            case 12: case 43: case 56: case 51: case 57: case 70:
+            case 91: case 80: case 89: case 110: case 113:
+                fold = 0.72f;
+                mat.baseColor[0] = 0.187f;
+                mat.baseColor[1] = 0.071f;
+                mat.baseColor[2] = 0.031f;
+                break;
+            }
             if (cast) {
                 /* G630 lights the fingers gold from above and outside
                  * each palm. Leave the wrist and shaded folds warm. */
                 float outward = point->x>0.0f ? point->nx : -point->nx;
                 float light = fmaxf(0.0f,0.82f*point->ny+0.55f*outward+0.15f*point->nz);
                 float reach = fminf(1.0f,fmaxf(0.0f,4.0f*(point->y-1.22f)));
-                float glow = reach*(0.14f+0.86f*light);
+                float glow = reach*(0.14f+0.86f*light)*fold;
                 mat.emissive[0] = 0.55f*glow;
-                mat.emissive[1] = 0.39f*glow;
+                mat.emissive[1] = 0.39f*glow*fold;
                 mat.emissive[2] = 0.015f*glow;
             }
-            mat.roughness = 0.59f;
         } else if (index >= 3465 && index < 3545) {
             /* The undersleeve stays in shadow inside the outer cuff. */
             for (int c=0;c<3;c++) mat.baseColor[c] *= 0.48f;

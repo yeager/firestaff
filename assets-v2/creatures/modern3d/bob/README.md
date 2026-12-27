@@ -168,8 +168,13 @@ Other palettes retain the raw red finish until verified separately.
 The head has a continuous bridge, cheek, jaw and lip surface inside
 the hood. Each 26-point iris retreats behind the eye during the cast.
 The curled and extended hands use the same 343 vertices per hand.
-The wrists pass into gathered inner sleeves. A warm highlight follows
-the upward-facing fingers below the blue arcs. The grey smile, the
+The wrists pass into gathered inner sleeves. Each hand uses the vertex
+order in the open and curled OBJ files. Comparing the fitted mesh
+against both sides of the CC0 hand texture identified the nail beds,
+knuckles and finger creases. The shared material function shades these
+landmarks relative to vertex 2779 on one hand and 3122 on the other.
+Check them against both poses after any change to the simplification.
+The upward-facing fingers catch warm light below the blue arcs. The grey smile, the
 two bright eyes and the ochre folds follow the PC34 graphics. The
 anatomy and motion between source frames are interpretations.
 

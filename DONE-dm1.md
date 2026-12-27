@@ -44,7 +44,10 @@ with original media on CPU and OpenGL.
 The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
 uses a fitted CC0 MakeHuman head and two hand poses. All three
 derived OBJ files reproduced byte for byte from the pinned inputs.
-The 23,994-index mesh passed the shared CSB packet test.
+The 23,994-index mesh passed the shared CSB packet test. CPU and GL
+checks covered smoother nail beds, knuckle highlights and darker finger
+creases in both poses. The hand shading preserved the indexed screen
+and palette in five controlled map 8 views on both renderers.
 The [skin maps](assets-v2/creatures/modern3d/bob/README.md#vexirk-face-and-palm-detail)
 use the matching CC0 diffuse texture. Both renderers showed the brow
 and cheek variation on map 8. The open-hand UVs remain fixed as

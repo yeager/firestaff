@@ -488,6 +488,43 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+/* Material landmarks must follow both mirrored hands as the fingers open.
+ * Keep smoother nail beds on the back of each fingertip and shade the
+ * flexion creases without losing the golden G630 light. */
+static int vexirk_hand_materials(void)
+{
+    static const unsigned nails[]={120,168,60,185,108};
+    Dm1ModernPrimitive p={0};
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=14;
+    p.sourceCreatureMesh=1;
+    for (int cast=0;cast<2;cast++) {
+        p.creatureAttack=(float)cast;
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(14,0,p.creatureAttack);
+        DM1ModernCreatureMaterial slots[4];
+        if (!m || m->vertexCount!=4055 || !dm1_creature_pose_material(&p,1,slots+1)) return 0;
+        for (unsigned side=0;side<2;side++) {
+            unsigned base=2779+343*side;
+            unsigned tips=0,knuckles=0,creases=0;
+            for (unsigned j=0;j<343;j++) {
+                const DM1ModernCreatureVertex *v=m->vertices+base+j;
+                if (v->material!=1) return 0;
+                DM1ModernCreatureMaterial mat=dm1_creature_vertex_material(&p,slots,v,NULL,base+j);
+                if (mat.roughness<0.4f) {
+                    for (int i=0;i<5;i++) if (j==nails[i]) tips++;
+                } else if (mat.roughness<0.52f) knuckles++;
+                else if (mat.baseColor[1]<0.39f*mat.baseColor[0]) {
+                    if (cast && mat.emissive[1]>0.54f*mat.emissive[0]) return 0;
+                    creases++;
+                }
+                if (!cast && mat.emissive[0]!=0.0f) return 0;
+            }
+            if (tips!=5 || knuckles!=10 || creases!=17) return 0;
+        }
+    }
+    return 1;
+}
+
 /* LIGHT0 G630 on map 8. The projected palette is brown even when
  * the base art has a red robe. A partial cutout must not opt in. */
 static int vexirk_projected_palette(void)
@@ -1038,6 +1075,10 @@ int main(void)
         fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
         fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
     if (!vexirk_projected_palette()) return 1;
+    if (!vexirk_hand_materials()) {
+        fprintf(stderr,"Vexirk hand material landmarks failed\n");
+        return 1;
+    }
     memset(mask, 255, sizeof(mask));
     dm1_modern_scene_init(&scene);
     for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
