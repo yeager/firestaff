@@ -4305,6 +4305,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 !dm1_modern_source_luminance_build(sourceStaticLuminance, 224u,
                     sourceStaticOwnership, 224u, indexed + 33u * M11_FB_WIDTH,
                     M11_FB_WIDTH, palette)) return 0;
+            if (scene.sourceSmoothSurfaces)
+                dm1_modern_filter_distant_floor(sourceStaticLuminance,
+                    sourceStaticOwnership, NULL, camera.fieldOfViewRadians);
             scene.sourceSurfaceLuminance = sourceStaticLuminance;
         }
         {

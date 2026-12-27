@@ -233,6 +233,11 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 
+/* Reconstruct the distant F0098 floor from a packed 224x136 working
+ * luminance page. Leave other owners and optional F0108 marks intact. */
+void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
+    const uint8_t *marks,float fieldOfViewRadians);
+
 /* One RGBA8 entry per output column. R selects the wall plane at the
  * jittered center. G and B select its two horizontal supersamples. */
 int dm1_modern_source_wall_columns(const Dm1ModernScene *scene,

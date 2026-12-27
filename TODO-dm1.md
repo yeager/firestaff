@@ -38,9 +38,9 @@ Check the Oitu’s G656 strike during live combat. Review the floor items
 beside F0108 ornaments at (21,12) east and (27,12) west on map 11.
 These views retain their original PC34 item artwork.
 
-Compare CPU and OpenGL floor lighting near the horizon at (26,13)
-west on map 11. At the brightest light levels the floor behind the
-Boots of Speed shows vertical streaks on CPU and blocks on OpenGL.
+Review distant floor transitions during live walking and turns at
+high light levels. The map 11 still-frame and jitter checks cover
+the original G78 pattern beside the Boots of Speed.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

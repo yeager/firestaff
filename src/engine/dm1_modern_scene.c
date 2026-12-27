@@ -454,6 +454,49 @@ static float stone_hash(int x,int y,int period,unsigned salt){
 
 static float stone_smooth(float t){return t*t*(3.0f-2.0f*t);}
 
+/* G78 encodes distant floor tones with alternating palette indices.
+ * A separable tent averages them in display space before the ACES
+ * inversion. Stop at each non-floor writer and F0108 mark. */
+static uint8_t floor_average(const uint8_t *luma,const uint8_t *owner,
+    const uint8_t *marks,int at,int step,int position,int length)
+{
+ int sum=5*luma[at],weight=5;
+ for(int sign=-1;sign<=1;sign+=2)for(int i=1;i<5;i++){
+  int k=at+i*sign*step;
+  if(position+i*sign<0 || position+i*sign>=length ||
+     owner[k]!=2u || (marks&&marks[k]))break;
+  sum+=(5-i)*luma[k];
+  weight+=5-i;
+ }
+ return (uint8_t)((sum+weight/2)/weight);
+}
+
+void dm1_modern_filter_distant_floor(uint8_t *luma,const uint8_t *owner,
+    const uint8_t *marks,float fieldOfViewRadians)
+{
+ uint8_t horizontal[224*136];
+ if(!luma||!owner||!(fieldOfViewRadians>0.1f&&fieldOfViewRadians<3.0f))return;
+ /* Fade out at the same D4 intersection used for floor lighting.
+  * Work on the source grid so projection jitter never shifts a tap. */
+ float focal=112.0f/tanf(fieldOfViewRadians*0.5f);
+ float d4Row=focal*(0.5f/4.0f),farRow=focal*(0.5f/64.0f);
+ int end=(int)fminf(136.0f,ceilf(68.0f+d4Row));
+ for(int y=0;y<end+4&&y<136;y++)for(int x=0;x<224;x++){
+  int k=y*224+x;
+  if(owner[k]==2u && (!marks||!marks[k]))
+   horizontal[k]=floor_average(luma,owner,marks,k,1,x,224);
+ }
+ for(int y=0;y<end;y++){
+  float blend=stone_smooth(limit((y+0.5f-68.0f-farRow)/(d4Row-farRow),0.0f,1.0f));
+  for(int x=0;x<224;x++){
+   int k=y*224+x;
+   if(owner[k]!=2u || (marks&&marks[k]))continue;
+   float mean=floor_average(horizontal,owner,marks,k,224,y,136);
+   luma[k]=(uint8_t)(mean+blend*(luma[k]-mean)+0.5f);
+  }
+ }
+}
+
 static float stone_noise(float u,float v,int period,unsigned salt){
  float x=u*period,y=v*period;
  int ix=(int)floorf(x),iy=(int)floorf(y);
@@ -1768,6 +1811,10 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      distance=fmaxf(0.01f,distance-0.035f);
     }else material=2;
    }
+   /* F0098 can project floor or ceiling over a wall. Shade the
+    * requested plane, but reproject the hit just as GL does. A forced
+    * height here gives a stationary camera a large vertical velocity. */
+   float hitY=y;
    if(s->sourceSurfaceOwner&&material<=1u){
     unsigned owner=s->sourceSurfaceOwner[(size_t)(py/sourceScale)*
         s->sourceSurfaceOwnerStride+(size_t)(px/sourceScale)];
@@ -1881,7 +1928,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
        fabsf(y)<0.026f)dark=0.72f;
     for(c=0;c<3;c++)color[c]*=dark;
    }
-   previous_pixel(camera,x,y,z,frame->width,frame->height,&prevX,&prevY);
+   previous_pixel(camera,x,hitY,z,frame->width,frame->height,&prevX,&prevY);
    frame->hdrRgb[index*3]=color[0];frame->hdrRgb[index*3+1]=color[1];frame->hdrRgb[index*3+2]=color[2];
    frame->depth[index]=distance;
    frame->normalXyz[index*3]=n[0];frame->normalXyz[index*3+1]=n[1];frame->normalXyz[index*3+2]=n[2];

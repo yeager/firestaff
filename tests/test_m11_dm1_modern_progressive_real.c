@@ -2043,6 +2043,48 @@ int main(void)
             if(!accepted || creatures || items)goto done;
         }
     }
+    /* Same map 11 (26,13,W) at LIGHT0. Raise only magical light
+     * for this controlled comparison. G78 dithers three native
+     * indices across the floor to the right of G580. */
+    {
+        int light=view.world.magic.magicalLightAmount;
+        uint8_t bright[256][3];
+        uint64_t creatures=0,items=0;
+        unsigned total=0,dx=0,dy=0,native[16]={0};
+        view.world.magic.magicalLightAmount=99;
+        if(M11_GameView_GetDungeonPaletteIndex(&view)!=0 ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                0,&view.world.dungeon->maps[11],bright) ||
+           M11_Render_SetIndexedPaletteRgb6(bright)!=M11_RENDER_OK)goto done;
+        M11_GameView_Draw(&view,indexed,320,200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                 &creatures,&items) || creatures!=7 || items!=2)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && presentSuccess!=before+1)goto done;
+#endif
+        for(int y=94;y<106;y++)for(int x=64;x<80;x++){
+            unsigned index=indexed[y*320+x];
+            if(owner[(y-33)*224+x]!=2 || index<16 || index>=32)goto done;
+            native[index-16]++;
+        }
+        if(native[0]!=111 || native[1]!=17 || native[12]!=64)goto done;
+        for(int y=376;y<424;y++)for(int x=256;x<320;x++){
+            const uint8_t *c=rgba+(y*1280+x)*4;
+            total+=c[0];
+            if(x>256)dx+=abs(c[0]-c[-4]);
+            if(y>376)dy+=abs(c[0]-c[-1280*4]);
+        }
+        /* Preserve the gradient while rejecting native checker blocks
+         * and the old CPU vertical blur on a stationary camera. */
+        printf("PC34 LIGHT0 horizon sum=%u dx=%u dy=%u\n",total,dx,dy);
+        if(total<100000 || total>120000 || dx>2000 || dy<2500 || dy>5500)goto done;
+        view.world.magic.magicalLightAmount=light;
+        if(M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
+    }
     /* The map 2 Trolin has a raised club to the right of its head.
      * Sample the projected tip and feet as well as native owner coverage. */
     view.world.party.mapIndex=view.world.newPartyMapIndex=2;

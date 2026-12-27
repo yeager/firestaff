@@ -3,12 +3,13 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #ifdef DM1_SMOOTH_SURFACES_GL
 #include "dm1_modern_gl.h"
 #include <SDL3/SDL.h>
 static Dm1ModernGl gl;
 static float gpuHdr[448*272*3],gpuDepth[448*272],gpuNormal[448*272*3];
-static float gpuBaseline[448*272*3];
+static float gpuBaseline[448*272*3],gpuVelocity[448*272*2];
 static uint16_t gpuMaterial[448*272];
 #endif
 enum { W=448,H=272,N=W*H };
@@ -32,8 +33,28 @@ int main(void){
  window=SDL_CreateWindow("Surface reconstruction",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
  if(!window||!(context=SDL_GL_CreateContext(window))||
     !dm1_modern_gl_create(&gl,W,H))return 77;
- Dm1ModernFrame gpu={W,H,gpuHdr,gpuDepth,gpuNormal,NULL,gpuMaterial};
+ Dm1ModernFrame gpu={W,H,gpuHdr,gpuDepth,gpuNormal,gpuVelocity,gpuMaterial};
 #endif
+ /* Distant F0098 dither, a wall, an F0108 mark, and a foreground
+  * checker. No tap may cross either boundary or reach the foreground. */
+ {
+  static uint8_t marks[224*136];
+  memset(owner,2,sizeof(owner));
+  for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+   int at=y*224+x;
+   if(x==100)owner[at]=1;
+   if(x==120)marks[at]=17;
+   luminance[at]=x<100?0:x>120?255:((x+y)&1)?40:160;
+  }
+  dm1_modern_filter_distant_floor(luminance,owner,marks,1.10f);
+  for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+   int value=luminance[y*224+x];
+   if((x<100&&value!=0)||(x>120&&value!=255))return 61;
+   if(x>=100&&x<=120&&(x==100||x==120||y>=91)&&
+      value!=(((x+y)&1)?40:160))return 62;
+   if(x>104&&x<116&&y>=48&&y<68&&abs(value-100)>1)return 63;
+  }
+ }
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
  dm1_modern_scene_init(&scene);
@@ -263,6 +284,25 @@ int main(void){
 #endif
    }
   }
+  /* Camera jitter is the only expected motion. The projected floor
+   * covers a wall here, so using the forced floor Y would smear it. */
+  for(int pass=0;pass<2;pass++){
+   if(pass){
+    camera.jitterY=0.25f;camera.previousJitterY=-0.25f;
+    if(!dm1_modern_scene_render(&scene,&camera,&frame))return 64;
+#ifdef DM1_SMOOTH_SURFACES_GL
+    if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 65;
+#endif
+   }
+   for(int y=82;y<180;y++){
+    int i=y*W+W/2;
+    if(material[i]!=1||fabsf(velocity[2*i+1]-pass*0.5f)>0.001f)return 66;
+#ifdef DM1_SMOOTH_SURFACES_GL
+    if(gpuMaterial[i]!=1||fabsf(gpuVelocity[2*i+1]-pass*0.5f)>0.001f)return 67;
+#endif
+   }
+  }
+  camera.jitterY=camera.previousJitterY=0.0f;
  }
  /* A ray grazing (8,7) hits either the red x=8 wall or the green
   * x=9 wall. Adding the adjacent cell switches the latter hit to a

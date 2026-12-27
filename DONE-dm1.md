@@ -11,6 +11,14 @@ six-level check covered the upper, sole and gold trim. Controlled
 map 11 CPU and OpenGL comparisons also verified that the other three
 boot views retained identical output.
 
+## Modern floor at the horizon
+
+[The distant floor](docs/dm1/modern_general_static_ownership.md#distant-floor-and-projected-motion)
+now uses the same filtered PC34 lighting on CPU and OpenGL. A stationary
+camera no longer creates false vertical motion over projected floor and
+ceiling pixels. Tests cover jitter, protected marks and a bright G78
+patch beside the Boots of Speed on map 11.
+
 ## Modern compass
 
 PC34 G533 reuses the CSB compass case and dial with DM1 source binding.

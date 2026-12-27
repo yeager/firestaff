@@ -65,3 +65,29 @@ the CPU frame, followed by two temporal resolves with a history cut and a
 continuous frame. This offscreen check uses the local GL implementation.
 It does not establish original-color parity, public-route reachability,
 or performance on other GPUs.
+
+## Distant floor and projected motion
+
+ReDMCSB DUNVIEW.C F0098 starts the G78 floor on source viewport row
+39. The Modern camera horizon is on row 68. Some rays hit a wall where
+PC34 still owns a floor pixel. The CPU renderer now keeps the physical
+hit height for motion vectors, matching OpenGL. Substituting floor
+height during reprojection had made the motion blur smear stationary
+floor pixels vertically. The same correction applies to ceiling hits.
+
+G78 represents distant tones with a pattern of light and dark indices.
+Modern reconstructs those tones in a working copy of the 224×136
+luminance page before either renderer samples it. A nine-tap tent in
+each direction stops at non-floor writers and any protected F0108
+marks. Its contribution fades to zero by the projected D4 row. The
+filter leaves the indexed frame and owner masks unchanged.
+
+A controlled English PC34 view faces west on map 11 at (26,13).
+Setting magical light to 99 selects LIGHT0 for the comparison. The
+floor patch to the right of G580, x=64–79 and y=94–105 on the original
+screen, contains 111 pixels of color 0, 17 of color 1 and 64 of color
+12. On the 1280×800 Modern canvas, CPU and OpenGL previously differed
+by an average of 19.56 RGB levels in this patch. Correct motion alone
+reduced this to 0.08. With both changes the difference was 0.09, and
+the mean absolute step between adjacent OpenGL rows fell from 10.1 to
+1.3 levels. These figures describe a local offscreen comparison.

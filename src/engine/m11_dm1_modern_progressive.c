@@ -1583,6 +1583,8 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     if(!dm1_modern_source_luminance_build(luminance,SOURCE_W,scene.sourceSurfaceOwner,
             SOURCE_W,surface,stride,palette))return 0;
+    dm1_modern_filter_distant_floor(luminance,scene.sourceSurfaceOwner,
+        creatures && floorSensor.side?ornaments:NULL,camera.fieldOfViewRadians);
     scene.sourceSurfaceLuminance=luminance;
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes

@@ -28,6 +28,9 @@
   in Modern DM1. Restore the floor visible around the boots and
   darken the distant pair while keeping its gold trim.
 
+- Smooth the distant floor near the horizon in Modern DM1 and remove
+  vertical streaks that appeared on CPU with a stationary camera.
+
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 
