@@ -1403,7 +1403,7 @@ int main(int argc, char **argv)
                         memcmp(actor_first+k, actor_second+k, 3)) ++lit_scene_pixels;
                 if (drawn) {
                     size_t actor_shadow_pixels = 0;
-                    float bounds[4] = {0};
+                    float bounds[5] = {0};
                     CSB_V22_DrawPacket *floor = calloc(1, sizeof(*floor));
                     if (floor) {
                         for (int v = 0; v + 2 < packet.vertex_count; v += 3) {
@@ -1451,6 +1451,43 @@ int main(int argc, char **argv)
                                 enabled ? "on" : "off", times[enabled][10], times[enabled][18],
                                 (const char *)glGetString(GL_RENDERER));
                         }
+                    }
+                    if (drawn) {
+                        CSB_V22_ActorPacket *lifted = malloc(sizeof(*lifted));
+                        size_t lifted_pixels = 0;
+                        if (!lifted || couatl_packet->vertex_count >
+                                CSB_V22_ACTOR_PACKET_MAX_VERTICES) drawn = 0;
+                        if (drawn) {
+                            *lifted = *couatl_packet;
+                            for (int v = 0; v < lifted->vertex_count; ++v)
+                                lifted->vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1] += 0.22f;
+                            couatl_draw.packet = lifted;
+                            couatl_draw.torch_light_position[1] = 0.9f;
+                            couatl_draw.torch_light_position[2] = -1.3f;
+                            drawn = csb_v22_actor_shadow_bounds(lifted, bounds) &&
+                                bounds[4] > 0.2f &&
+                                csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, 1) &&
+                                csb_v22_gl_renderer_draw_with_actors(&fresh, floor,
+                                    &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4) &&
+                                csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, 0) &&
+                                csb_v22_gl_renderer_draw_with_actors(&fresh, floor,
+                                    &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+                            for (size_t k = 0; drawn && k < pixels; k += 4)
+                                lifted_pixels += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                            drawn = drawn && lifted_pixels >= 20 &&
+                                csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, 1) &&
+                                csb_v22_gl_renderer_draw_with_actors(&fresh, floor,
+                                    &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4) &&
+                                !memcmp(actor_first, actor_second, pixels);
+                            couatl_draw.packet = couatl_packet;
+                            couatl_draw.torch_light_position[1] = 0.45f;
+                            couatl_draw.torch_light_position[2] = -0.8f;
+                        }
+                        free(lifted);
+                        if (!drawn) fprintf(stderr, "CSB elevated shadow failed: changed=%zu\n",
+                                            lifted_pixels);
+                        if (drawn) printf("CSB elevated actor torch shadow: changed=%zu restored=yes\n",
+                                          lifted_pixels);
                     }
                     free(floor);
                     if (!drawn) fprintf(stderr,

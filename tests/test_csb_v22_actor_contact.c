@@ -8,7 +8,7 @@
 int main(void)
 {
     CSB_V22_ActorPacket *packet = calloc(1, sizeof(*packet));
-    float bounds[4];
+    float bounds[5];
     assert(packet);
     packet->vertex_count = 3;
     packet->vertices[0] = 1.0f;
@@ -26,9 +26,12 @@ int main(void)
     assert(csb_v22_actor_shadow_bounds(packet, bounds));
     assert(bounds[2] >= 0.025f && bounds[2] <= 0.30f);
     assert(fabsf(bounds[3] - 0.6f) < 0.0001f);
+    assert(bounds[4] == 0.0f);
     packet->vertices[1] = packet->vertices[9] = 0.4f;
     assert(!csb_v22_actor_contact_bounds(packet, bounds));
-    assert(!csb_v22_actor_shadow_bounds(packet, bounds));
+    assert(csb_v22_actor_shadow_bounds(packet, bounds));
+    assert(fabsf(bounds[4] - 0.4f) < 0.0001f);
+    assert(fabsf(bounds[3] - 0.2f) < 0.0001f);
     packet->vertices[17] = NAN;
     assert(!csb_v22_actor_contact_bounds(packet, bounds));
     assert(!csb_v22_actor_shadow_bounds(packet, bounds));

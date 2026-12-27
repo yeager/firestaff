@@ -3,7 +3,7 @@
 #include <math.h>
 
 int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
-                                float output[4])
+                                float output[5])
 {
     const float *vertices;
     float bottom, top, min_x = 0, max_x = 0, min_z = 0, max_z = 0;
@@ -23,7 +23,8 @@ int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
         all_min_x = fminf(all_min_x, v[0]); all_max_x = fmaxf(all_max_x, v[0]);
         all_min_z = fminf(all_min_z, v[2]); all_max_z = fmaxf(all_max_z, v[2]);
     }
-    if (bottom > 0.08f || top - bottom < 0.06f || top > 2.5f) return 0;
+    if (bottom > 1.5f || top < 0.06f || top - bottom < 0.06f || top > 2.5f)
+        return 0;
     /* Middle-height vertices exclude feet and most extended weapon tips. */
     for (int i = 0; i < packet->vertex_count; ++i) {
         const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
@@ -44,7 +45,8 @@ int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
     output[1] = (min_z + max_z) * 0.5f;
     output[2] = fminf(0.30f, fmaxf(0.025f,
         0.35f * fmaxf(max_x - min_x, max_z - min_z)));
-    output[3] = fminf(2.5f, fmaxf(0.06f, top));
+    output[4] = fmaxf(0.0f, bottom);
+    output[3] = fminf(2.5f, fmaxf(0.06f, top - output[4]));
     return 1;
 }
 

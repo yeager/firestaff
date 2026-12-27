@@ -4318,6 +4318,6 @@ remain outside its timing budget.
 
 Review wall joins and grazing-angle penumbrae in natural torch
 encounters. Door cutouts still use hard source coverage. Actor
-floor shadows use grounded ellipsoids. Review their silhouettes in
-natural encounters. Actor shadows on walls, airborne actors and
-physically sampled area-light visibility remain open.
+floor shadows use bounded ellipsoids, including elevated bodies. Review
+their silhouettes and flight in natural encounters. Actor shadows on
+walls and physically sampled area-light visibility remain open.

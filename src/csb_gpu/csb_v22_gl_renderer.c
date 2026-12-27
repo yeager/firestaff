@@ -150,6 +150,7 @@ static const char scene_fragment_source[] =
     "uniform vec3 previous_world_offset;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
     "uniform int actor_shadow_count; uniform vec4 actor_shadows[16];\n"
+    "uniform float actor_shadow_bottoms[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
     "uniform int wall_count; uniform vec4 wall_segments[76];"
     "uniform vec2 wall_heights[76]; uniform vec4 wall_masks[76];\n"
@@ -188,14 +189,14 @@ static const char scene_fragment_source[] =
     "occlusion=min(1.0,occlusion+horizontal*vertical);"
     "if(occlusion>=1.0)return 0.0;}"
     "return 1.0-occlusion;}\n"
-    /* Grounded body proxies cast onto the floor. A torch inside its own
+    /* Body proxies cast onto the floor. A torch inside its own
      * actor proxy does not shadow its light. */
     "float actor_visibility(vec3 light,vec3 point){float visibility=1.0;"
     "for(int j=0;j<actor_shadow_count;j++){vec4 b=actor_shadows[j];"
     "vec2 margin=vec2(b.z*1.65);"
     "if(any(lessThan(b.xy+margin,min(light.xz,point.xz)))||"
     "any(greaterThan(b.xy-margin,max(light.xz,point.xz))))continue;"
-    "vec3 center=vec3(b.x,b.w*0.5,b.y);"
+    "vec3 center=vec3(b.x,actor_shadow_bottoms[j]+b.w*0.5,b.y);"
     "vec3 scale=vec3(b.z,b.w*0.5,b.z);"
     "vec3 a=(light-center)/scale,d=(point-light)/scale;"
     "if(dot(a,a)<=1.0)continue;"
@@ -1439,6 +1440,7 @@ static int draw_internal(
     int actor_order[CSB_V22_GL_MAX_ACTORS];
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadows[CSB_V22_GL_MAX_ACTORS * 4];
+    float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
     float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
@@ -1519,9 +1521,13 @@ static int draw_internal(
     }
     if (torch_light_count) {
         if (state->torch_actor_shadows) {
-            for (i = 0; i < actor_count; ++i)
-                if (csb_v22_actor_shadow_bounds(actors[i].packet,
-                        &actor_shadows[shadow_count * 4])) ++shadow_count;
+            for (i = 0; i < actor_count; ++i) {
+                float bounds[5];
+                if (csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
+                    memcpy(&actor_shadows[shadow_count * 4], bounds, 4 * sizeof(float));
+                    actor_shadow_bottoms[shadow_count++] = bounds[4];
+                }
+            }
         }
         if (packet->wall_count < 0 || packet->wall_count > CSB_V22_DRAW_MAX_WALLS)
             return 0;
@@ -1836,9 +1842,12 @@ static int draw_internal(
                                     "actor_contact_count"), contact_count);
     glUniform1i(glGetUniformLocation(state->scene_program,
                                     "actor_shadow_count"), shadow_count);
-    if (shadow_count)
+    if (shadow_count) {
         glUniform4fv(glGetUniformLocation(state->scene_program,
                                          "actor_shadows"), shadow_count, actor_shadows);
+        glUniform1fv(glGetUniformLocation(state->scene_program,
+                                         "actor_shadow_bottoms"), shadow_count, actor_shadow_bottoms);
+    }
     if (contact_count)
         glUniform4fv(glGetUniformLocation(state->scene_program,
                                          "actor_contacts"), contact_count,
