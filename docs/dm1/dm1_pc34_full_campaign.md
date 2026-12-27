@@ -82,5 +82,19 @@ or resource injection is enabled.
 The checkpoint uses `FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST=1`,
 `FIRESTAFF_TEST_DM1_MAP8_DOOR122_NATIVE_ROUTE=1` and
 `FIRESTAFF_TEST_DM1_NORMAL_MAP3_TEOWAND_ONLY=1` alongside native boot
-and normal resources. It ends at map3 (20,18,N). The subsequent
-west-food route remains unverified on this resource path.
+and normal resources. It ends at map3 (20,18,N).
+
+
+## Normal-resource west-food checkpoint
+
+The opt-in `m11_dm1_pc34_normal_map3_west_food_real` test continues
+the same native route to map3 (6,18,N). It resolves the genuinely
+blocking Worm through paid source combat, verifies the delayed original
+generator's native C04 birth and Worm Round allocations, and consumes
+the original ration through ordinary input. The original Worm30/31,
+Teowand, Gold and Ra remain owned. No combat assist or resource
+injection is enabled.
+
+The test uses `FIRESTAFF_TEST_DM1_NORMAL_MAP3_WEST_FOOD_ONLY=1`
+alongside the native boot and normal-resource settings of the Teowand
+checkpoint. Progress beyond the west-food endpoint is not verified.
