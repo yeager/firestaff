@@ -1,3 +1,8 @@
+## CSB F0266 distinct-cell follow-up
+
+Verify natural timing and lethal outcomes. Mixed-square pairs, more than
+two projectiles and other categories remain guarded.
+
 ## CSB F0266 same-cell follow-up
 
 Verify natural timing and lethal outcomes. Different-cell pairs,

@@ -1,3 +1,11 @@
+## CSB F0266 distinct-cell projectile pair
+
+F0266 admits two kinetic nonexplosive C49s in distinct cells of one square.
+It scans intrusive order and rechecks F0176 after each impact. The tick
+suite passed 4,588 checks, including reversed cell ordering. Eighteen
+controlled CDATA/CJDATA probes passed. Mixed-square chains and lethal
+outcomes remain unverified.
+
 ## CSB Modern depth-aware post effects
 
 Motion blur and depth of field now use the same distance-sensitive depth

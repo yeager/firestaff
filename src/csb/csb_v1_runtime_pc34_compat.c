@@ -45311,6 +45311,40 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
     return 0;
 }
 
+/* F0266 scans the intrusive list, not cell order. Admit exactly two
+ * independently owned kinetic C49s in distinct cells and preserve that order. */
+static int csb_v1_runtime_f0225_distinct_pair(
+    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int cells[2])
+{
+    const CSB_V1_DungeonData *d = p->dungeon_handle;
+    int thing = csb_v1_dungeon_get_first_thing(d, level, x, y), count = 0;
+    for (int guard = 0; guard < 1024 && thing >= 0 &&
+         thing != THING_ENDOFLIST && thing != THING_NONE; ++guard) {
+        int type, index, size, event;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            d, (uint16_t)thing, &type, &index, &size);
+        if (!record || size < 2) return 0;
+        if (type == THING_TYPE_PROJECTILE) {
+            const struct ProjectileInstance_Compat *projectile;
+            int cell = (thing >> 14) & 3;
+            if (count == 2 || index < 0 || index >= PROJECTILE_LIST_CAPACITY ||
+                (count && cells[0] == cell)) return 0;
+            projectile = &p->projectiles.entries[index];
+            if (!csb_v1_runtime_projectile_instance_active(projectile) ||
+                projectile->mapIndex != level || projectile->mapX != x ||
+                projectile->mapY != y || (projectile->cell & 3) != cell ||
+                projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+                (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION) ||
+                (event = csb_v1_runtime_find_c14_move_event(p, index, projectile)) < 0 ||
+                p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
+                !p->csbwin_random_seed_valid) return 0;
+            cells[count++] = cell;
+        }
+        thing = csb_v1_runtime_read_u16(record);
+    }
+    return thing == THING_ENDOFLIST && count == 2;
+}
+
 /* F0223 admits door squares without checking the door state. F0267
  * checks projectile impacts and then links the group through F0276.
  * Restrict this route to an authenticated C00 alone on the destination. */
@@ -45398,6 +45432,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
+    int pair_cells[2] = {-1, -1}, source_pair = 0, destination_pair = 0;
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
     int intermediary_creature_count = 0;
     uint16_t group;
@@ -45492,6 +45527,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         source_projectile = csb_v1_runtime_f0225_source_projectile(
             profile, profile->current_level, x, y, &source_projectile_cell,
             &source_ignore_impacts);
+        if (source_projectile < 0 && csb_v1_runtime_f0225_distinct_pair(
+                profile, profile->current_level, x, y, pair_cells)) {
+            source_pair = 1;
+            source_projectile = 0;
+        }
         if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny)) {
             /* Bound destination impacts to up to two owned, nonexplosive kinetic
              * C14s in one cell on an otherwise empty corridor. F0266 maps the two
@@ -45501,6 +45541,12 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 destination_projectile = csb_v1_runtime_f0225_source_projectile(
                     profile, profile->current_level, nx, ny, &destination_projectile_cell,
                     &destination_ignore_impacts);
+                if (destination_projectile < 0 && csb_v1_runtime_f0225_distinct_pair(
+                        profile, profile->current_level, nx, ny, pair_cells)) {
+                    destination_pair = 1;
+                    destination_projectile = 0;
+                    destination_only_projectile = 1;
+                }
                 if (destination_projectile > 0) {
                     int slots[PROJECTILE_LIST_CAPACITY];
                     int n = csb_v1_runtime_collect_c14_slots_at_square(d, profile->current_level,
@@ -45536,7 +45582,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         /* F0266 scans the source before the destination. A same-cell
          * pair is bounded to one square. The existing impact transaction
          * walks list order and rechecks F0176 after every impact. */
-        if ((source_projectile > 1 && destination_projectile) ||
+        if ((source_pair && (destination_projectile || destination_pair)) ||
+            (destination_pair && source_projectile) ||
+            (source_projectile > 1 && destination_projectile) ||
             (destination_projectile > 1 && source_projectile)) {
             free(preview);
             return -1;
@@ -45625,6 +45673,39 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         if (impact == 1) {
             free(before); free(raw_before); free(preview);
             return 1;
+        }
+    }
+    if (source_pair || destination_pair) {
+        struct DM1_DispatchRecord_V1 impact_record;
+        memset(&impact_record, 0, sizeof(impact_record));
+        impact_record.mapIndex = profile->current_level;
+        impact_record.mapX = x;
+        impact_record.mapY = y;
+        for (int i = 0; i < 2; ++i) {
+            uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
+            int cell = pair_cells[i], impact = 0;
+            int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
+            if (!g) impact = -1;
+            else if (source_pair) {
+                impact = csb_v1_runtime_f0218_group_cell_impacts(
+                    profile, &impact_record, group, g, count, 0, cell);
+            } else {
+                int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
+                int source_cell = cell == ((primary + 3) & 3) ? primary :
+                    cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
+                if (source_cell >= 0) impact = csb_v1_runtime_f0218_group_cell_impacts_at(
+                    profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell);
+            }
+            if (impact < 0) {
+                memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
+                *profile = *before;
+                free(before); free(raw_before); free(preview);
+                return -1;
+            }
+            if (impact == 1) {
+                free(before); free(raw_before); free(preview);
+                return 1;
+            }
         }
     }
     moved = csb_v1_runtime_move_group_thing_to_square(profile, d, group,
