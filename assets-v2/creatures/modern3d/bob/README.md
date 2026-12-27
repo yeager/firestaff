@@ -168,6 +168,12 @@ components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
 coil and motion between the four views are inferred. Some inner teeth
 are concealed by the outer row at game scale.
 
+G631–G634 show warm bands (9) along the folds and a red tip (8).
+The map 3 D1 front and strike views draw both with brown (5). The
+renderer gives the raised ring after each crease a warm upper edge,
+keeping the belly dark. Keep the 32 tail vertices immediately after
+the hide. The exact tint and width of each band are inferred.
+
 ## Trolin G635–G638
 
 [16-trolin.pipe](16-trolin.pipe) revises the existing DM1 study. The

@@ -421,15 +421,32 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&
         !p->sourceItemMesh && point->material == 0 && index < DM1_MODERN_WORM_HIDE_VERTICES) {
-        /* Carry the study's dark seam and rose leading edge
+        /* Carry the study's dark seam and raised edge
          * with each ring as the coil moves. The belly shades to russet. */
         static const float fold[] = {0.38f, 1.18f, 1.0f, 0.79f};
-        float gain = fold[(index/DM1_MODERN_WORM_RING)%4u];
+        unsigned ring = (index/DM1_MODERN_WORM_RING)%4u;
+        float gain = fold[ring];
         float belly = fmaxf(0.0f, -point->ny);
         belly *= belly;
         mat.baseColor[0] *= gain;
         mat.baseColor[1] *= gain * (1.0f + 1.2f*belly);
         mat.baseColor[2] *= gain * (1.0f - 0.86f*belly);
+        /* The warm lines (9) in G631–634 follow the raised edges
+         * of the folds. Map 3 D1 draws them and the tail (8) in
+         * brown (5). Keep the recessed ring and belly dark. */
+        if (ring == 1) {
+            float edge = fminf(1.0f, fmaxf(0.0f, 0.08f+1.14f*point->ny));
+            mat.baseColor[0] += edge*(0.78f-mat.baseColor[0]);
+            mat.baseColor[1] += edge*(0.26f-mat.baseColor[1]);
+            mat.baseColor[2] += edge*(0.015f-mat.baseColor[2]);
+        }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&
+        !p->sourceItemMesh && index >= DM1_MODERN_WORM_HIDE_VERTICES &&
+        index < DM1_MODERN_WORM_HIDE_VERTICES+32u) {
+        mat.baseColor[0] = 0.86f;
+        mat.baseColor[1] = 0.14f;
+        mat.baseColor[2] = 0.01f;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 16 &&
         !p->sourceItemMesh) {

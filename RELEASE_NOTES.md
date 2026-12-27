@@ -85,6 +85,9 @@
 - Expand the dark spots on the Screamer’s green crown as it attacks
   in Modern DM1.
 
+- Restore the warm ridges and bright tail tip on the Magenta Worm
+  in Modern DM1.
+
 - Show white highlights on the Water Elemental’s rising jets and
   airborne droplets in Modern DM1.
 

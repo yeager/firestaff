@@ -578,6 +578,23 @@ static int armour_legs(const float *pixels, const uint16_t *ids, int rear)
     return 0;
 }
 
+/* The upper tail and the coil behind the lip both have warm
+ * ridges in G631 and G634. Stay above the brown sickle jaws. */
+static int worm_ridges(const float *pixels, const uint16_t *ids)
+{
+    unsigned tail=0, coil=0;
+    for (int i=W*105; i<W*195; ++i) {
+        const float *c=pixels+3*i;
+        if (ids[i]!=6 || c[0]<0.045f || c[0]<1.8f*c[1] ||
+            c[1]<0.21f*c[0] || c[1]<c[2]) continue;
+        if (i<W*155) ++tail;
+        else ++coil;
+    }
+    if (tail>=35 && coil>=150) return 1;
+    fprintf(stderr, "Worm warm ridges tail %u coil %u\n",tail,coil);
+    return 0;
+}
+
 /* G652 has white highlights at the tops of the jets and on the
  * isolated droplets to either side. G651 keeps them near the pool. */
 static int water_spray(const float *pixels, const uint16_t *ids, int strike)
@@ -1058,6 +1075,12 @@ int main(void)
             red = red_pixels(gpuHdr, gpuMaterial);
             if (view == 3 && !couatl_strike(gpuHdr, gpuMaterial)) return 1;
             if (view == 0 ? red > 140 : red < 180) return 1;
+#endif
+        }
+        if (type == 15 && (view == 0 || view == 3)) {
+            if (!worm_ridges(hdr,material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (!worm_ridges(gpuHdr,gpuMaterial)) return 1;
 #endif
         }
         if (type == 20 && (view == 0 || view == 3)) {

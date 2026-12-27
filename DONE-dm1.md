@@ -217,6 +217,13 @@ used the attack cue and active aspect for G604. CPU and OpenGL kept
 the source masks of 2,014 idle pixels and 2,001 attack pixels. Six
 idle views with normal room lighting also kept their source masks.
 
+## Modern Magenta Worm ridges
+
+Warm bands follow the raised edges of the coil and the curled tail.
+CPU and OpenGL kept the original ownership masks in map 3 front and
+profile views and a controlled strike at (16,20) facing south. One
+worm attacked while the other held its resting pose.
+
 ## Modern Water Elemental spray
 
 Pale tips follow the crests and jets, and the larger airborne drops
