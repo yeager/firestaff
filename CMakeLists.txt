@@ -8300,6 +8300,34 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
     endforeach()
+    add_executable(test_csb_v22_wide_door
+        tests/test_csb_v22_wide_door.c src/csb/csb_v22_wide_door.c
+        src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_scene_cell.c)
+    target_include_directories(test_csb_v22_wide_door PRIVATE include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_csb_v22_wide_door PRIVATE -UNDEBUG)
+    endif()
+    target_link_libraries(test_csb_v22_wide_door PRIVATE m)
+    add_test(NAME csb_v22_wide_door COMMAND test_csb_v22_wide_door)
+    add_executable(test_csb_v22_wide_door_original
+        tests/test_csb_v22_wide_door_original.c src/csb/csb_v22_wide_door.c
+        src/csb/csb_v22_wide_cells.c src/csb/csb_v22_wide_mesh.c
+        src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_scene_cell.c
+        src/csb/csb_v22_scene_snapshot.c src/csb/csb_v22_door_source.c)
+    target_include_directories(test_csb_v22_wide_door_original PRIVATE include)
+    target_link_libraries(test_csb_v22_wide_door_original PRIVATE firestaff_m10 m)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_door_data_dir CDATA)
+        else()
+            set(_door_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_door_original_${_edition}
+            COMMAND test_csb_v22_wide_door_original
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_door_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_v22_wide_door_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_csb_v22_wide_mesh
         tests/test_csb_v22_wide_mesh.c src/csb/csb_v22_wide_mesh.c
         src/csb/csb_v22_wide_cells.c src/csb/csb_v22_scene_mesh.c

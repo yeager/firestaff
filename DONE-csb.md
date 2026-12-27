@@ -12844,3 +12844,15 @@ The runtime tick test covers seven variants. The former implementation
 failed four variant assertions. F31E/J dungeon tests use a real source
 Thing as a controlled inventory marker. A natural altar rebirth remains
 unverified.
+
+## CSB Modern wide door geometry
+
+The standalone door adapter extracts the panel and edge geometry for a
+wide cell using the existing source-state door rules and door callbacks.
+It retains the cell identity and rejects invalid input without publishing
+partial output.
+
+The local test covers orientations and split states. F31E/J each compare
+48 controlled states across eight actual off-center door poses with the
+wide mesh and central geometry. Ornaments, buttons and live animation
+interpolation remain outside this adapter.
