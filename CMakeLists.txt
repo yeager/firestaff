@@ -20278,6 +20278,19 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_runtime_tick_accumulator
     )
 
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_data_dir CDATA)
+        else()
+            set(_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_f0221_square_types_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-f0221
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0221_square_types_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    endforeach()
+
     # Test-only TU includes the actual core to reach its existing static boundary.
     # firestaff_m10 is a STATIC archive: this TU supplies its M10 definitions, so
     # that archive member is not extracted; the remaining dependencies are reused.

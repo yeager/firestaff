@@ -12459,3 +12459,17 @@ F31E/J GL tests check the clear color, invalid input rejection and
 restoration. The full viewport comparison uses the same clear color.
 This changes uncovered pixels and does not establish that all distant
 geometry is present. A matched live capture remains open.
+
+
+## CSB F0221 fluxcage square exclusion
+
+ReDMCSB PROJEXPL.C F0221:891–895 rejects wall and stair squares before
+walking their thing lists. The runtime now applies that exclusion when
+checking a square for a fluxcage. A cage retained on a changed square
+can no longer contribute to the F0224 Chaos danger count.
+
+The tick regression and F31E/J original-dungeon tests passed. The
+original-media test creates cages beside a source group, then changes
+one square to wall, corridor or stairs in memory. The corridor remains
+a positive control. The prior implementation failed the wall case.
+No naturally triggered Chaos encounter was captured.

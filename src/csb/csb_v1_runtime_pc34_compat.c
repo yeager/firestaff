@@ -7939,6 +7939,14 @@ static int csb_v1_runtime_square_contains_fluxcage(
     int guard;
 
     if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
+    {
+        /* PROJEXPL.C F0221:891-895 rejects walls and stairs before
+         * inspecting the list, even if a cage remains on that square. */
+        int raw = csb_v1_dungeon_get_raw_square(dungeon, level, map_x, map_y);
+        int type = raw < 0 ? 0 : (dungeon->square_bytes == 1
+            ? ((raw >> 5) & 7) : (raw & 31));
+        if (type == 0 || type == 3) return 0;
+    }
     thing = csb_v1_dungeon_get_first_thing(dungeon, level, map_x, map_y);
     for (guard = 0; thing >= 0 &&
          guard < 128 && thing != 0xfffe && thing != 0xffff;

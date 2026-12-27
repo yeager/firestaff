@@ -23124,8 +23124,80 @@ static void test_csb_mirror_transfer_invalid_chain(void)
     test_csb_mirror_transfer_cleanup(&fixture);
 }
 
-int main(void)
+/* F0221 excludes wall/stair squares even when they retain a C15.
+ * Use an original group and neighboring corridors, with a controlled
+ * square-type change after cage creation. No source file is modified. */
+static int test_original_f0221_square_types(const char *path)
 {
+    CSB_V1_DungeonData d;
+    static const int dx[4] = {0, -1, 1, 0}, dy[4] = {-1, 0, 0, 1};
+    int found = 0, failed_case = 0;
+    FILE *media = fopen(path, "rb");
+    if (!media) return 77;
+    fclose(media);
+    memset(&d, 0, sizeof(d));
+    if (csb_v1_dungeon_load_from_file(&d, path) != 0) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d);
+        return 1;
+    }
+    for (int l = 0; l < d.level_count && !found; ++l)
+        for (int x = 1; x + 1 < d.level_widths[l] && !found; ++x)
+            for (int y = 1; y + 1 < d.level_heights[l] && !found; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                int clear = 1;
+                if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &d, l, x, y, &group)) continue;
+                for (int k = 0; k < 4; ++k)
+                    if (csb_v1_dungeon_get_raw_square(&d, l, x + dx[k], y + dy[k]) != 0x20)
+                        clear = 0;
+                if (!clear) continue;
+                found = 1;
+                d.raw_data[group.group_record_offset + 4] = 23;
+                for (int excluded = 0; excluded <= 3; ++excluded) {
+                    if (excluded == 2) continue;
+                    CSB_V1_RuntimeProfile p;
+                    int reactions = 0, ok = 1;
+                    /* Restore the loaded original bytes for each case. */
+                    CSB_V1_DungeonData copy = d;
+                    copy.raw_data = malloc((size_t)d.raw_size);
+                    if (!copy.raw_data) { failed_case = 1; break; }
+                    memcpy(copy.raw_data, d.raw_data, (size_t)d.raw_size);
+                    csb_v1_runtime_init(&p, NULL);
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.dungeon_handle = &copy;
+                    p.current_level = l;
+                    p.game_time = 50;
+                    seed_test_active_group_target(&p, group.group_thing, x, y, x, y, 0);
+                    p.active_group_state[0].map_index = l;
+                    p.active_group_state[0].last_move_time = 50;
+                    ok &= csb_v1_runtime_action_fluxcage_f0224_pc34(&p, l, x + dx[0], y + dy[0]);
+                    ok &= csb_v1_runtime_action_fluxcage_f0224_pc34(&p, l, x + dx[1], y + dy[1]);
+                    {
+                        int off = copy.level_offsets[l] +
+                            (x + dx[0]) * copy.level_heights[l] + y + dy[0];
+                        copy.raw_data[off] = (uint8_t)((copy.raw_data[off] & 31u) | (excluded << 5));
+                    }
+                    ok &= csb_v1_runtime_action_fluxcage_f0224_pc34(&p, l, x + dx[2], y + dy[2]);
+                    for (int i = 0; i < p.timeline_queue.eventCount; ++i)
+                        if (p.timeline_queue.events[p.timeline_queue.timeline[i]].type ==
+                            DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) ++reactions;
+                    if (!ok || reactions != (excluded == 1 ? 1 : 0)) failed_case = 1;
+                    p.dungeon_handle = NULL; /* The fixture owns the copy. */
+                    csb_v1_runtime_cleanup(&p);
+                    free(copy.raw_data);
+                }
+                printf("Original F0221 wall/stair exclusion at map %d (%d,%d).\n", l, x, y);
+            }
+    csb_v1_dungeon_free(&d);
+    return !found || failed_case;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "--original-f0221") == 0)
+        return test_original_f0221_square_types(argv[2]);
     test_csb_mirror_transfer_confirmation();
     test_csb_mirror_transfer_cancel();
     test_csb_mirror_transfer_full_backpack();
