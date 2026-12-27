@@ -13000,3 +13000,19 @@ a save. A Tsugaru F31E entrance capture and matching paused RAM pose
 and zero nonuniform scaled blocks. The focused original-media test also
 checks the raster digest and exclusive output creation. The capture and
 RAM remain private. This establishes the native entrance viewport only.
+
+## CSB Modern shared-stone luminance
+
+Shared stone now retains source linear luminance after the source hue is
+normalized. The gain is `min(1, source_luma / 0.344)`, calibrated against
+the unweighted mean of the 16 F31E row-zero palette registers in linear
+sRGB. This keeps bright registers at the authored stone brightness and
+attenuates darker texels. It is an artistic calibration, not a physical
+light measurement. Source-only materials and actor textures are unchanged.
+
+F31E/J GPU tests use original white and dark-row gray wall texels at the
+same UV. Both reduced the controlled frame's RGB sum from 71,013,761 to
+34,567,578 and restored the source-only frame byte-for-byte. The frame
+sum includes background and specular light. The matched F31E entrance
+comparison showed a modest row-zero change. Natural torch transitions
+and other palettes still need visual review.

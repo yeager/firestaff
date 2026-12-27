@@ -318,7 +318,12 @@ static const char scene_fragment_source[] =
     "vec3 tint=mix(vec3(1.0),source.rgb/max(source_luma,0.001),"
     "smoothstep(0.01,0.08,source_luma));"
     "float palette_weight=i<3?0.9:0.35;"
-    "albedo=mix(stone,dot(stone,weights)*tint,palette_weight);"
+    /* The source atlas is sRGB decoded by GL. Preserve its linear
+     * luminance after tint normalization. 0.344 is the approximate mean
+     * linear luminance of the 16 F31 row-zero registers. Cap the gain so
+     * bright registers retain the existing authored stone brightness. */
+    "albedo=mix(stone,dot(stone,weights)*tint,palette_weight)"
+    "*min(1.0,source_luma/0.344);"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
     "normal_length=filtered_normal_length(detail.rgb);"

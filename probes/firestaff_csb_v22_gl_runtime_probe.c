@@ -943,6 +943,69 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-shared-source-luma") == 0) {
+        const char *maps = getenv("FIRESTAFF_CSB_PBR_TEST_DIR");
+        uint8_t dark_palette[256][3];
+        int tx = -1, ty = -1;
+        size_t bright_sum = 0, dark_sum = 0;
+        if (!maps || !maps[0]) { skipped = 1; goto cleanup; }
+        if (!csb_v22_fmtowns_base_palette_rgb6(executable, executable_size, 5,
+                                                dark_palette) ||
+            !csb_v22_live_material_build_f31(profile,
+                (const uint8_t (*)[3])dark_palette, &recolored)) goto cleanup;
+        /* Select a source white wall texel which becomes gray in row five.
+         * Constant UV and vertical normals isolate the palette response. */
+        for (int r = 0; r < 3 && tx < 0; ++r) {
+            const CSB_V22_AtlasRect *a = &material->rects[r];
+            int x0 = (int)lroundf(a->u0 * 512 - 0.5f);
+            int y0 = (int)lroundf(a->v0 * 512 - 0.5f);
+            for (int y = y0; y < y0 + a->height && tx < 0; ++y)
+                for (int x = x0; x < x0 + a->width; ++x) {
+                    size_t k = ((size_t)y * 512 + x) * 4;
+                    const uint8_t *b = material->albedo_rgba + k;
+                    const uint8_t *d = recolored->albedo_rgba + k;
+                    if (b[0] == 255 && b[1] == 255 && b[2] == 255 &&
+                        b[3] == 255 && d[0] == d[1] && d[1] == d[2] &&
+                        d[0] > 0 && d[0] < 128) {
+                        tx = x; ty = y; break;
+                    }
+                }
+        }
+        if (tx < 0) goto cleanup;
+        for (int v = 0; v < packet.vertex_count; ++v) {
+            packet.vertices[v*8+3] = (tx + 0.5f) / 512.0f;
+            packet.vertices[v*8+4] = (ty + 0.5f) / 512.0f;
+            packet.vertices[v*8+5] = 0.0f;
+            packet.vertices[v*8+6] = 0.0f;
+            packet.vertices[v*8+7] = 1.0f;
+        }
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                saved, pixels, WIDTH*4) ||
+            !csb_v22_gl_renderer_load_shared_dungeon(&renderer, maps, material->rects) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                first, pixels, WIDTH*4) ||
+            !csb_v22_gl_renderer_update_materials(&renderer, recolored->albedo_rgba,
+                sizeof(recolored->albedo_rgba), recolored->detail_rgba,
+                sizeof(recolored->detail_rgba), environment, CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                second, pixels, WIDTH*4)) goto cleanup;
+        for (size_t k = 0; k < pixels; k += 4) {
+            bright_sum += first[k] + first[k+1] + first[k+2];
+            dark_sum += second[k] + second[k+1] + second[k+2];
+        }
+        if (dark_sum >= bright_sum ||
+            !csb_v22_gl_renderer_update_materials(&renderer, material->albedo_rgba,
+                sizeof(material->albedo_rgba), material->detail_rgba,
+                sizeof(material->detail_rgba), environment, CSB_V22_ENV_FLOATS))
+            goto cleanup;
+        csb_v22_gl_renderer_unload_shared_dungeon(&renderer);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                second, pixels, WIDTH*4) || memcmp(saved, second, pixels)) goto cleanup;
+        printf("CSB shared source luminance: bright=%zu dark=%zu fallback=exact\n",
+               bright_sum, dark_sum);
+        ok = 1;
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-dungeon-background") == 0) {
         /* Project the original-media scene outside the viewport so the
          * clear color can be checked independently of scene materials. */
