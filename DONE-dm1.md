@@ -1,3 +1,13 @@
+## Modern source texture uploads
+
+The OpenGL renderer retains bounded copies of the packed source surface and
+ornament pages. Unchanged pages skip texture replacement. Content changes,
+including in-place edits and temporarily absent pages, remain visible. The
+OpenGL adapter test exercises both page types and restores their original
+contents. Six original-media Vexirk views matched the uncached OpenGL
+captures byte for byte. The focused CPU and OpenGL encounter checks passed.
+Sustained frame-rate improvement remains unmeasured.
+
 ## PC34 map 8 Vexirk pair
 
 [Original-media checks](docs/dm1/modern_progressive_creature_ownership.md#map-8-pair-0x1049)

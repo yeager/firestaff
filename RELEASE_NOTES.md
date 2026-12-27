@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Modern DM1 avoids replacing unchanged dungeon surface and ornament textures each frame.
+
 - In Modern DM1, Giant Scorpions face the original direction in profile
   and keep both hooked pincers visible during a strike.
 

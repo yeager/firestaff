@@ -110,6 +110,15 @@ typedef struct GlVertex {
  * generated reproducibly from assets-v2/creatures/modern3d/.../swamp-slime.glb. */
 #define DM1_SOURCE_SWAMP_SLIME 1
 #include "dm1_modern_swamp_slime.inc"
+/* Source pages can change in place. Compare their contents before replacing
+ * a texture so a stationary view does not reallocate it every frame. */
+typedef struct SourceTextureCache {
+ size_t bytes;
+ GLenum internal,format;
+ int width,height;
+ uint8_t pixels[224u*(136u+DM1_MODERN_SOURCE_MAX_SCALE)*4u];
+} SourceTextureCache;
+
 typedef struct GlState {
  GlApi gl;
  GlTexParameterfProc *textureParameterf;
@@ -131,6 +140,7 @@ typedef struct GlState {
  int temporalIndex,temporalValid,temporalResolved;
  int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
  GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
+ SourceTextureCache sourceSurfaceCache,sourceOrnamentCache;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
@@ -151,6 +161,27 @@ typedef struct GlState {
  float motionJitterX,motionJitterY;
  int motionBlurQuality;
 } GlState;
+
+static void upload_source_texture(GlApi *g,SourceTextureCache *cache,
+    GLenum internal,int width,int height,GLenum format,const void *pixels,size_t bytes)
+{
+ if(bytes>sizeof(cache->pixels)){
+  g->TexImage2D(GL_TEXTURE_2D,0,internal,width,height,0,format,GL_UNSIGNED_BYTE,pixels);
+  cache->bytes=0;
+  return;
+ }
+ int sameLayout=cache->bytes==bytes&&cache->internal==internal&&cache->format==format&&
+     cache->width==width&&cache->height==height;
+ if(sameLayout){
+  if(!memcmp(cache->pixels,pixels,bytes))return;
+  g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,width,height,format,GL_UNSIGNED_BYTE,pixels);
+ }else{
+  g->TexImage2D(GL_TEXTURE_2D,0,internal,width,height,0,format,GL_UNSIGNED_BYTE,pixels);
+ }
+ memcpy(cache->pixels,pixels,bytes);
+ cache->bytes=bytes;cache->internal=internal;cache->format=format;
+ cache->width=width;cache->height=height;
+}
 
 static int load_api(GlApi *g){
 #define LOAD(field, symbol) do { g->field=(void *)SDL_GL_GetProcAddress(symbol); if(!g->field)return 0; } while(0)
@@ -2883,7 +2914,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
         packed+offset,sizeof(packed)-offset))goto finish;
     rows+=state->width/224;
    }
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,rows,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+   upload_source_texture(g,&state->sourceSurfaceCache,GL_RGBA8,224,rows,GL_RGBA,
+       packed,(size_t)224*rows*4u);
   }else if(scene->sourceSurfaceDetail){
    uint8_t packed[224u*136u*2u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){
@@ -2892,13 +2924,15 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     packed[dst]=scene->sourceSurfaceOwner[at];
     packed[dst+1u]=scene->sourceSurfaceDetail[at];
    }
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RG8,224,136,0,GL_RG,GL_UNSIGNED_BYTE,packed);
+   upload_source_texture(g,&state->sourceSurfaceCache,GL_RG8,224,136,GL_RG,
+       packed,sizeof(packed));
   }else{
    uint8_t packed[224u*136u];
    for(int row=0;row<136;row++)
     memcpy(packed+(size_t)row*224u,
            scene->sourceSurfaceOwner+(size_t)row*scene->sourceSurfaceOwnerStride,224u);
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_R8,224,136,0,GL_RED,GL_UNSIGNED_BYTE,packed);
+   upload_source_texture(g,&state->sourceSurfaceCache,GL_R8,224,136,GL_RED,
+       packed,sizeof(packed));
   }
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -2907,8 +2941,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ActiveTexture(GL_TEXTURE0+11);
   g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
-  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,
-                GL_UNSIGNED_BYTE,scene->sourceWallOrnamentsRgba);
+  upload_source_texture(g,&state->sourceOrnamentCache,GL_RGBA8,224,136,GL_RGBA,
+       scene->sourceWallOrnamentsRgba,224u*136u*4u);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
