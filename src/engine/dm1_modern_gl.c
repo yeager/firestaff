@@ -9,6 +9,7 @@
 #include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
 #include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -354,6 +355,13 @@ static const char fragment_shader[]=
  " float lo=mix(a,b,f.x),hi=mix(c,d,f.x);\n"
  " slope=12.0*u*(1.0-u)*vec2(mix(b-a,d-c,f.y),hi-lo);\n"
  " return 2.0*mix(lo,hi,f.y)-1.0;}\n"
+ " vec4 cabanPixel(ivec2 p){return texelFetch(albedoMaps,\n"
+ "  ivec3((p&ivec2(127))+ivec2(128,0),textureSize(albedoMaps,0).z-1),0);}\n"
+ " vec4 cabanSample(vec2 uv){vec2 at=uv*vec2(1024,512)-0.5,f=fract(at);\n"
+ "  ivec2 p=ivec2(floor(at));vec4 a=cabanPixel(p),b=cabanPixel(p+ivec2(1,0));\n"
+ "  vec4 c=cabanPixel(p+ivec2(0,1)),d=cabanPixel(p+ivec2(1,1));\n"
+ "  vec4 value=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);\n"
+ "  return vec4(value.ba,1.0-2.0*value.rg);}\n"
  " float woolSheen(float nl,float nv,float nh){\n"
  "  float d=(2.0+1.0/0.75)*pow(max(0.0001,1.0-nh*nh),0.5/0.75)/(2.0*3.14159265);\n"
  "  return 0.12*d/(4.0*max(nl+nv-nl*nv,0.05));}\n"
@@ -590,12 +598,11 @@ static const char fragment_shader[]=
  "    float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*0.9;\n"
  "    n=normalize(n-normalize(t)*dx*gain-normalize(b)*dy*gain);}}}\n"
  /* Mail rings and woven cloth match the CPU surface detail functions. */
- " float mailHeight=0.0,mailGain=0.0,clothThread=0.0;\n"
+ " float mailHeight=0.0,mailGain=0.0,clothThread=0.0,woolRough=0.81;\n"
  " if(!streaks&&vTint< -11.5&&vTint> -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 slope=vec2(0);\n"
- "  if(vTint< -13.125){vec2 q=vUv*8.0,da,db;\n"
- "   float a=skinNoise(q*vec2(48,16),da),b=skinNoise(q*vec2(97,39)+vec2(7,3),db);\n"
- "   clothThread=0.65*a+0.35*b;slope=vec2(0.035*da.x+0.014*db.x,0.022*da.y+0.010*db.y);}\n"
+ "  if(vTint< -13.125){vec4 wool=cabanSample(vUv);\n"
+ "   clothThread=2.0*wool.x-1.0;woolRough=wool.y;slope=wool.zw;}\n"
  "  else if(vTint< -12.5){float a=251.3274123*vUv.x,b=100.5309649*vUv.y,sa=sin(a),sb=sin(b);\n"
  "   clothThread=sa*sb;slope=0.16*vec2(cos(a)*sb,sa*cos(b));}\n"
  "  else for(int j=0;j<2;j++){vec2 d=fract(vUv*vec2(28,10)+0.5*float(j)+0.5)-0.5;\n"
@@ -657,7 +664,7 @@ static const char fragment_shader[]=
  "   n=normalize(vec3(0.055*waterRipple.x,1.0,0.055*waterRipple.y));\n"
  "   base=vec3(0.018,0.055,0.052);rough=0.12;metal=0.0;}}\n"
  " if(vTint< -12.5){base*=1.0+mailGain*(-0.046+0.046*clothThread);\n"
- "  rough=clamp(rough+mailGain*0.045*clothThread,0.04,1.0); }\n"
+ "  rough=clamp(rough+mailGain*(vTint< -13.125?0.20*(woolRough-0.81):0.045*clothThread),0.04,1.0); }\n"
  " else {base*=1.0+mailGain*(-0.46+0.46*mailHeight);\n"
  "  rough=clamp(rough+mailGain*(0.10-0.18*mailHeight),0.04,1.0); }\n"
  /* Match screamer_detail in the CPU renderer. */
@@ -1543,16 +1550,17 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    }
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY,
                     SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
-   /* Repeat each 128-square Vexirk map across the final layer.
-    * R and G carry face and open-palm contrast. B and A are neutral. */
+   /* The first R/G quadrant holds skin contrast. The remaining quadrants
+    * hold Caban normals. B/A carry Caban pigment and roughness throughout. */
    _Static_assert(SIDE==256,"Vexirk skin atlas dimensions");
    for(y=0;y<SIDE;y++)for(x=0;x<SIDE;x++){
     int i=(y&127)*128+(x&127);
     uint8_t *pixel=surface+4*(y*SIDE+x);
-    pixel[0]=dm1_vexirk_face[i];
-    pixel[1]=dm1_vexirk_palm[i];
-    pixel[2]=128;
-    pixel[3]=128;
+    uint32_t caban=dm1_caban_tile[i];
+    pixel[0]=(x<128&&y<128)?dm1_vexirk_face[i]:(uint8_t)caban;
+    pixel[1]=(x<128&&y<128)?dm1_vexirk_palm[i]:(uint8_t)(caban>>8);
+    pixel[2]=(uint8_t)(caban>>16);
+    pixel[3]=(uint8_t)(caban>>24);
    }
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY+1,
                     SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);

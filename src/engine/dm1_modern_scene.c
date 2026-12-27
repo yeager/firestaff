@@ -9,6 +9,7 @@
 #include "dm1_modern_dof.h"
 #include "dm1_modern_atmosphere.h"
 #include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1742,19 +1743,17 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     if(cloth&&distance<3.8f){
-     float dx,dy,thread;
+     float dx,dy,thread,woolRough=0.81f;
      if(robe){
-      /* Irregular, elongated wool fibres avoid a repeating diagonal pattern. */
-      float ax,ay,bx,by;
-      float a=dm1_skin_noise(u*48.0f,v*16.0f,&ax,&ay);
-      float b=dm1_skin_noise(u*97.0f+7.0f,v*39.0f+3.0f,&bx,&by);
-      thread=0.65f*a+0.35f*b;
-      dx=0.035f*ax+0.014f*bx;dy=0.022f*ay+0.010f*by;
+      float pigment;
+      dm1_caban_sample(u*0.125f,v*0.125f,&pigment,&woolRough,&dx,&dy);
+      thread=2.0f*pigment-1.0f;
      }else thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain*(-0.046f+0.046f*thread);
-     mat.roughness=limit(mat.roughness+gain*0.045f*thread,0.04f,1.0f);
+     mat.roughness=limit(mat.roughness+gain*(robe?0.20f*(woolRough-0.81f):
+                                                0.045f*thread),0.04f,1.0f);
      if(scaleFrame){
       float t[3],b[3],nt=dot(normal,scaleT),nb=dot(normal,scaleB);
       for(int k=0;k<3;k++){t[k]=scaleT[k]-normal[k]*nt;b[k]=scaleB[k]-normal[k]*nb;}

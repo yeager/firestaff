@@ -1,6 +1,7 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_skin_detail.h"
+#include "dm1_modern_caban.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -58,6 +59,19 @@ int main(void){
  ids[3*W+3]=0;
  CHECK(dm1_modern_dof_radius(0.5f,1.0f,3.0f,448)==0.0f);
  CHECK(dm1_modern_dof_radius(100.0f,1.0f,100.0f,448)==12.0f);
+ {
+  float pigment,rough,dx,dy,p2,r2,x2,y2;
+  dm1_caban_sample(0.137f,0.293f,&pigment,&rough,&dx,&dy);
+  dm1_caban_sample(0.262f,0.543f,&p2,&r2,&x2,&y2);
+  CHECK(pigment>0.0f&&pigment<1.0f&&rough>0.60f&&rough<1.0f);
+  CHECK(fabsf(pigment-p2)<0.0001f&&fabsf(rough-r2)<0.0001f);
+  CHECK(fabsf(dx-x2)<0.0001f&&fabsf(dy-y2)<0.0001f);
+  for(unsigned i=0;i<DM1_CABAN_SIDE*DM1_CABAN_SIDE;i++){
+   uint32_t sample=dm1_caban_tile[i];
+   CHECK((sample>>24)>150u && (sample&255u)>80u && (sample&255u)<175u);
+   CHECK(((sample>>8)&255u)>80u && ((sample>>8)&255u)<175u);
+  }
+ }
  {
   float dx,dy,variation=dm1_modern_skin_detail(0.35f,0.61f,&dx,&dy);
   CHECK(isfinite(variation)&&fabsf(variation)<=0.81f&&fabsf(dx)<=0.101f&&fabsf(dy)<=0.101f);
