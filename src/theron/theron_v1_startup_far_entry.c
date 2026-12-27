@@ -289,7 +289,7 @@ unsigned theron_v1_startup_far_entry_cycles(uint16_t pc,bool jp)
         pc==(jp?0xcbb5u:0xcbc8u) ||
         pc==(jp?0xcbbfu:0xcbd2u) || pc==(jp?0xcbe6u:0xcbf9u) || pc==(jp?0xce02u:0xce15u) || pc==(jp?0xce07u:0xce1au) || pc==(jp?0xc7e5u:0xc7f3u) || pc==(jp?0x4927u:0x492du) ||
         pc==(jp?0xcbedu:0xcc00u) || pc==(jp?0x5d97u:0x5d99u) || pc==(jp?0x5d8bu:0x5d8du) ||
-        (jp && (pc==0xcaacu || pc==0xcab1u)) || pc==0xcf2du || pc==0xcf57u || pc==0xd304u || pc==0xd75eu ||
+        (jp && (pc==0xcaacu || pc==0xcab1u)) || (!jp && pc==0xcabfu) || pc==0xcf2du || pc==0xcf57u || pc==0xd304u || pc==0xd75eu ||
         pc==(jp?0x5d9du:0x5d9fu) || pc==(jp?0xd695u:0xd6a8u) ||
         pc==(jp?0x5d50u:0x5d52u) ||
         pc==(jp?0xcc09u:0xcc1cu) || pc==(jp?0xcc10u:0xcc23u) || pc==(jp?0xcc18u:0xcc2bu)) return 7;
@@ -324,7 +324,8 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     uint16_t clear_caller=s->jp?0x41deu:0x41e1u, base=s->jp?0x45ddu:0x45e3u;
     uint16_t caller=state->active ? state->caller : c->core.pc;
     int command=caller==0xc458u?0:caller==0xc466u?1:caller==0xc474u && !s->jp?2:-1;
-    bool low_bitmap=s->jp && (caller==0xcaacu || caller==0xcab1u);
+    bool low_clip=!s->jp && caller==0xcabfu;
+    bool low_bitmap=(s->jp && (caller==0xcaacu || caller==0xcab1u)) || low_clip;
     bool low_bitmap_second=low_bitmap && caller==0xcab1u;
     bool low_bat=!s->jp && caller==0xd9cfu;
     bool low_loop=(s->jp && (caller==0xdb02u || caller==0xdb25u || caller==0xdb2cu || caller==0xdb80u)) ||
@@ -382,7 +383,7 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
     bool bat=caller==0x41a7u;
     bool scene=caller==0x4159u;
     const uint8_t third_call[]={0x20,0xe3,0x45,0xb0,0xf0};
-    const uint8_t bitmap_call[]={0x20,0xdd,0x45,0x65,0xb7};
+    const uint8_t bitmap_call[]={0x20,s->jp?0xdd:0xe3,0x45,0x65,0xb7};
     const uint8_t bitmap_second_call[]={0x20,0xdd,0x45,0x21,0x72};
     const uint8_t *call=low_c643 ? low_c643_call : low_bitmap ? (low_bitmap_second ? bitmap_second_call : bitmap_call) : low_loop ? low_loop_call : selected_direct ? s->selected_direct_call : glyph_far ? glyph_call : command_collision ? collision_call : command_draw ? draw_call : command==2 ? third_call : command>=0 ? s->command_call[command] : bat ? s->bat_call : scene ? s->scene_call :
         sprite_child>=0 ? s->sprite_child_call[sprite_child] : reference ? s->reference_call : play ? s->play_call : finish ? s->finish_call : game ? s->game_call : sprite ? s->sprite_call :
@@ -404,6 +405,16 @@ TheronV1StartupFarResult theron_v1_startup_far_entry_step(
                     return THERON_START_FAR_INVALID;
             for(unsigned i=0;i<sizeof code;i++)
                 if(b->peek(b->context,(uint16_t)(0xc640u+i))!=code[i])
+                    return THERON_START_FAR_INVALID;
+        } else if (low_clip) {
+            static const uint8_t frame[]={0xc1,0xca,0xba,0xc6,0xbf,0xdb,
+                0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,0x46,
+                0x69,0x07,0x42,0x3f,0x40};
+            if (mpr[0]!=0xff || mpr[1]!=0xf8 || mpr[5]!=0x70 || mpr[6]!=0x6a ||
+                mpr[7]!=0 || c->core.sp!=0xe8 || b->peek(b->context,0x4036)!=0x50)
+                return THERON_START_FAR_INVALID;
+            for(unsigned i=0;i<sizeof frame;i++)
+                if(b->peek(b->context,(uint16_t)(0x21e9u+i))!=frame[i])
                     return THERON_START_FAR_INVALID;
         } else if (low_bitmap) {
             static const uint8_t frame[]={0xa7,0xc6,0xac,0xdb,0x77,0x45,0x5c,0xce,
