@@ -148,20 +148,18 @@ int dm2_v1_record_pool_set_itemtype(DM2_V1_RecordPoolSet *set,
         case 1: /* db5 Weapon, db6 Cloth, db10 Misc: word@2 low 7 bits */
         case 2:
         case 6:
-            addr[2] &= 0x80u;
             {
                 uint16_t w = (uint16_t)dm2_v1_pool_rd16(set, addr + 2);
-                w |= (uint16_t)(itemtype & 0x7fu);
+                w = (uint16_t)((w & 0xff80u) | (itemtype & 0x7fu));
                 dm2_v1_pool_wr16(set, addr + 2, (int16_t)w);
             }
             return 1;
         case 3: /* db7 Scroll: source returns without a write */
             return 1;
         case 4: /* db8 Potion: word@2 high 7 bits (byte@3) */
-            addr[3] &= 0x80u;
             {
                 uint16_t w = (uint16_t)dm2_v1_pool_rd16(set, addr + 2);
-                w |= (uint16_t)((itemtype & 0x7fu) << 8);
+                w = (uint16_t)((w & 0x80ffu) | ((itemtype & 0x7fu) << 8));
                 dm2_v1_pool_wr16(set, addr + 2, (int16_t)w);
             }
             return 1;
@@ -169,10 +167,8 @@ int dm2_v1_record_pool_set_itemtype(DM2_V1_RecordPoolSet *set,
                  * (c_record.cpp:325-341) */
             {
                 uint16_t w = (uint16_t)dm2_v1_pool_rd16(set, addr + 4);
-                addr[4] &= 0xf9u;
-                w = (uint16_t)dm2_v1_pool_rd16(set, addr + 4);
+                w &= (uint16_t)~0x6u;
                 w |= (uint16_t)(((itemtype / 8u) & 3u) << 1);
-                addr[5] &= 0x1fu;
                 w = (uint16_t)((w & 0x1fffu) |
                                ((uint16_t)(itemtype & 7u) << 13));
                 dm2_v1_pool_wr16(set, addr + 4, (int16_t)w);

@@ -24366,13 +24366,14 @@ static int dm2_runtime_use_water_spring(DM2_V1_RuntimeState *rt,
             dm2_runtime_record_wr16(rt, record + 2, word);
             dm2_runtime_record_wr16(rt, raw + 2, word);
         } else {
-            DM2_V1_SkprojectSetItemtypeReceipt receipt;
             int size = rt->record_pools.pools[db].record_size;
             if (!dm2_runtime_wall_item_type(rt, item, &distinctive) ||
-                distinctive != 0x194u || rt->record_pools.source_words_big_endian ||
+                distinctive != 0x194u ||
                 size < 4 || memcmp(record, raw, (size_t)size) != 0) return 0;
-            (void)dm2_v1_skproject_set_itemtype(item, 15, &rt->record_pools, &receipt);
-            if (!receipt.valid) return 0;
+            /* c_record.cpp:294-341 sets item-type bits in source words.
+             * The pool helper preserves the edition's word order. */
+            if (!dm2_v1_record_pool_set_itemtype(&rt->record_pools,
+                    (int16_t)item, 15)) return 0;
             memcpy(raw, record, (size_t)size);
         }
         return 1;

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct item-type replacement in DM2 record pools, including big-endian
+  words, and use it for water-spring flask conversion.
+
 - DM2 water springs now refill living champions and held water containers.
 
 - Fix DM2 resurrection when altar bones have a directional record handle

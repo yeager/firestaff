@@ -1,3 +1,12 @@
+## Item type replacement
+
+The shared record-pool setter now replaces the type bits in source word order
+for weapons, clothing, potions, containers and miscellaneous items.
+The regression exercises nonzero old types in both byte orders. Spring flask
+conversion now uses this setter and synchronizes the dungeon record mirror.
+The DOS spring media test exercises flask conversion. A big-endian spring
+interaction still needs an original-media integration check.
+
 ## DOS sound dialog background
 
 The sound dialog now draws the retail GDAT dialogue picture before its
