@@ -2,6 +2,7 @@
 #include "csb_v22_gl_viewport.h"
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_source_projection.h"
 #include "csb_v22_source_horizontal.h"
 #include "csb_v22_wide_scene.h"
 #include "csb_v22_wide_creature.h"
@@ -4652,6 +4653,92 @@ static int prepare_wide_wall_decals(
     return count;
 }
 
+/* F31 F0124/F0110 draws the D1C button on the front frame when
+ * DOOR.Button is set. Its C696 anchor is independent of door state.
+ * Project the native rectangle onto the Modern door plane. */
+static int append_wide_d1c_door_button(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
+    const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
+    CSB_V22_GLWallDecal *draws, int count)
+{
+    const CSB_V1_DungeonData *d=runtime->dungeon_handle;
+    const uint8_t *record;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t indices[8*9];
+    int type, bytes, thing, raw, sx, sy;
+    if (!d || !graphics || !profile->fmtowns_layout696_bytes) return -1;
+    for (int i=0;i<scene->cells.count;++i) {
+        const CSB_V22_WideCell *cell=&scene->cells.cells[i];
+        if (cell->depth!=1 || cell->lateral!=0) continue;
+        raw=cell->raw_square;
+        /* F0172 chooses C17_DOOR_FRONT when orientation differs
+         * from the direction parity. Side doors have no F0110 call. */
+        if ((raw>>5)!=4 || ((raw>>3)&1)==(runtime->party_dir&1)) continue;
+        thing=csb_v1_dungeon_get_first_thing(d,runtime->current_level,
+                                            cell->map_x,cell->map_y);
+        if (thing<0 || thing>=0xfffe) return -1;
+        record=csb_v1_dungeon_get_thing_record(d,(uint16_t)thing,&type,NULL,&bytes);
+        if (!record || type!=0 || bytes<4) return -1;
+        if (!(record[2]&0x40)) continue;
+        if (count>=CSB_V22_GL_MAX_WALL_DECALS ||
+            !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size,1953,8,9,0,0,&sx,&sy)) return -1;
+        if (state->wall_graphic[count]!=453) {
+            state->wall_graphic[count]=0;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,453,
+                    indices,sizeof(indices),&receipt) ||
+                receipt.width!=8 || receipt.height!=9 || receipt.pixel_count!=72)
+                return -1;
+            if (!state->wall_rgba[count])
+                state->wall_rgba[count]=malloc(CSB_V22_FLOOR_DECAL_PIXELS*4u);
+            if (!state->wall_rgba[count]) return -1;
+            for (int p=0;p<72;++p) {
+                unsigned index=indices[p];
+                uint8_t *rgba=state->wall_rgba[count]+p*4;
+                if (index>=16) return -1;
+                for (int c=0;c<3;++c) {
+                    if (palette[index][c]>63) return -1;
+                    rgba[c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
+                }
+                rgba[3]=index==10 ? 0 : 255;
+            }
+            state->wall_graphic[count]=453;
+            state->wall_width[count]=8; state->wall_height[count]=9;
+        }
+        CSB_V22_WallOrnamentWorld *world=&state->wall_world[count];
+        CSB_V22_WallClippedOrnament *clip=&state->wall_clips[count];
+        memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
+        world->source_slot=14; world->zone_index=1953;
+        world->width=8; world->height=9; world->normal[2]=1;
+        clip->count=4; clip->normal[2]=1;
+        /* F0124 draws the button after the D1C jambs and before
+         * F0111 draws the recessed panel. Mount it on the near face
+         * of the square's frame, not on the panel's center plane.
+         * The offset separates the button from the frame surface. */
+        const float z=-0.5f+0.002f;
+        const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
+        for (int v=0;v<4;++v) {
+            int right=v==1 || v==2, bottom=v>=2;
+            float nx=2.0f*(float)(sx+(right?8:0))/224.0f-1.0f;
+            float ny=1.0f-2.0f*(float)(sy+(bottom?9:0))/136.0f;
+            world->position[v][0]=nx*w/(160.0f/224.0f);
+            world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
+                (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
+            world->position[v][2]=z;
+            world->uv[v][0]=(float)right; world->uv[v][1]=(float)bottom;
+            world->q[v]=w;
+            memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
+            memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));
+            clip->vertex[v].q=w;
+        }
+        draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
+        draws[count].rgba_size=72u*4u; draws[count].width=8; draws[count].height=9;
+        ++count;
+    }
+    return count;
+}
+
 static int draw_wide_contents_internal(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t active_palette_rgb6[16][3],
@@ -4723,6 +4810,9 @@ static int draw_wide_contents_internal(
         }
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
+        if (wall_count < 0) return 0;
+        wall_count = append_wide_d1c_door_button(state, profile, runtime,
+            active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
         if (wall_count < 0) return 0;
         /* Wall Things are handled by F0107/F0115 above. Ordinary walls
          * return without a Thing pass; groups are never drawn in alcoves. */

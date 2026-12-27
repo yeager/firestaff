@@ -1,3 +1,14 @@
+## CSB Modern front door button
+
+Wide D1C front doors now draw the source button when the live door
+record enables it. The button is mounted on the near frame plane and
+retains depth testing. Other door views remain open.
+
+F31E/J GPU tests at the natural (17,6) east pose passed, including
+visible contrast and projected bounds. CPU and shared output agree.
+A Tsugaru comparison showed the button again, but the source door
+jamb and lintel still need a separate Modern representation.
+
 ## CSB Modern directional swords
 
 Wide C14 sword variants now use the source direction and the existing

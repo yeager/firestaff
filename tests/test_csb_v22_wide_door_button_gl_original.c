@@ -1,0 +1,135 @@
+/* Natural F31 D1C button, with only the in-memory door bit toggled. */
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <SDL3/SDL.h>
+#include "csb_v22_gl_viewport.h"
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_source_projection.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { W=704, H=216 };
+static uint8_t plain[W*H*4], decorated[sizeof(plain)], shared[sizeof(plain)];
+static uint8_t layout[65536];
+
+static uint8_t *read_file(const char *path, size_t *size)
+{
+    FILE *f=fopen(path,"rb");
+    long n;
+    uint8_t *p;
+    if (!f) return NULL;
+    if (fseek(f,0,SEEK_END) || (n=ftell(f))<=0 || n>32*1024*1024 ||
+        fseek(f,0,SEEK_SET) || !(p=malloc((size_t)n))) { fclose(f); return NULL; }
+    if (fread(p,1,(size_t)n,f)!=(size_t)n) { free(p); fclose(f); return NULL; }
+    fclose(f); *size=(size_t)n; return p;
+}
+
+#define FAIL() do { fprintf(stderr,"Door button viewport failed at line %d: %s\n", \
+    __LINE__,SDL_GetError()); goto done; } while (0)
+
+int main(int argc, char **argv)
+{
+    static CSB_V1_BootProfile profile;
+    CSB_V1_DungeonData dungeon={0};
+    CSB_V22_GLViewport viewport={0};
+    CSB_V1_RuntimeProfile *runtime;
+    SDL_Window *window=NULL;
+    SDL_GLContext context=NULL;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t *graphics=NULL,*exe=NULL,palette[256][3];
+    size_t graphics_size=0,exe_size=0;
+    float projection[16];
+    int result=1,quads=-1,shared_quads=-1;
+    unsigned texture;
+    if (argc!=5) return 1;
+    graphics=read_file(argv[2],&graphics_size);
+    exe=read_file(argv[3],&exe_size);
+    FILE *f=fopen(argv[1],"rb");
+    if (!graphics || !exe || !f) { if (f) fclose(f); result=77; FAIL(); }
+    fclose(f);
+    if (csb_v1_dungeon_load_from_file(&dungeon,argv[1]) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&dungeon) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&dungeon) ||
+        !csb_v22_fmtowns_base_palette_rgb6(exe,exe_size,0,palette) ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(graphics,graphics_size,696,
+            layout,sizeof(layout),&receipt) || !receipt.valid) FAIL();
+    size_t layout_size=receipt.stream_byte_count;
+
+    profile.variant_id=!strcmp(argv[4],"J") ?
+        CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    profile.fmtowns_graphics_bytes=graphics;
+    profile.fmtowns_graphics_size=graphics_size;
+    profile.fmtowns_executable_bytes=exe;
+    profile.fmtowns_executable_size=exe_size;
+    profile.fmtowns_layout696_bytes=layout;
+    profile.fmtowns_layout696_size=receipt.stream_byte_count;
+    runtime=&profile.runtime;
+    csb_v1_runtime_init(runtime,NULL);
+    runtime->variant_id=profile.variant_id;
+    runtime->dungeon_handle=&dungeon;
+    runtime->current_level=0; runtime->party_x=17; runtime->party_y=6;
+    runtime->party_dir=1; runtime->dungeon_view_palette_index=0;
+    int raw=csb_v1_dungeon_get_raw_square(&dungeon,0,18,6);
+    int thing=csb_v1_dungeon_get_first_thing(&dungeon,0,18,6), type, bytes;
+    const uint8_t *door=csb_v1_dungeon_get_thing_record(&dungeon,(uint16_t)thing,&type,NULL,&bytes);
+    if (raw<0 || raw>>5!=4 || ((raw>>3)&1)==1 || !door || type!=0 || bytes<4 ||
+        !(door[2]&0x40)) FAIL();
+    size_t off=(size_t)(door-dungeon.raw_data)+2;
+    if (!SDL_Init(SDL_INIT_VIDEO)) { result=77; FAIL(); }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
+    window=SDL_CreateWindow("CSB wide door button",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+    if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
+    if (!csb_v22_source_projection(W,H,projection) ||
+        !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    dungeon.raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    size_t changed=0;
+    int minx=W,miny=H,maxx=-1,maxy=-1;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        int difference=0;
+        for (int c=0;c<3;++c) {
+            int delta=abs((int)plain[i+c]-(int)decorated[i+c]);
+            if (delta>difference) difference=delta;
+        }
+        /* Ignore small changes from the temporal display pass. */
+        if (difference<20) continue;
+        ++changed;
+        if (x<minx) minx=x;
+        if (x>maxx) maxx=x;
+        if (y<miny) miny=y;
+        if (y>maxy) maxy=y;
+    }
+    printf("F31%s (17,6,E) D1C button: %zu pixels, bounds %d,%d..%d,%d\n",
+           argv[4],changed,minx,miny,maxx,maxy);
+    /* Native 8x9 anchor scaled by H/136. Reject nearly occluded buttons. */
+    int expected_x=(int)(W*0.5+(167-112)*(double)H/136.0);
+    int expected_y=(int)(43.0*H/136.0);
+    if (changed<150 || maxx-minx<11 || maxy-miny<13 ||
+        abs(minx-expected_x)>3 || abs(miny-expected_y)>3) FAIL();
+    dungeon.raw_data[off]|=0x40;
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (!texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+    if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    result=0;
+done:
+    csb_v22_gl_viewport_close(&viewport);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    csb_v1_dungeon_free(&dungeon);
+    free(graphics); free(exe);
+    return result;
+}
