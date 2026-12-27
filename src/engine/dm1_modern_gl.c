@@ -342,6 +342,7 @@ static const char fragment_shader[]=
  "uniform float pointShadowSoftness;\n"
  "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
  "uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
+ "uniform int metallicMapMask;\n"
  /* Weighted comparison filtering around the light-to-receiver direction. */
  "float meshVisibility(vec3 d,float distanceToLight){\n"
  " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n"
@@ -610,6 +611,8 @@ static const char fragment_shader[]=
  " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
+ " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
+ "  metal*=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
@@ -1451,7 +1454,10 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
        (kind==1?&m->normal:&m->roughnessMap);
    int valid=source->rgba8&&source->width>0&&source->height>0&&
        source->strideBytes>=source->width*4;
-   if(valid&&source->width==SIDE&&source->height==SIDE&&source->strideBytes==SIDE*4){
+   const Dm1ModernTexture *metal=&m->metallicMap;
+   int mappedMetal=kind==2&&metal->rgba8&&metal->width>0&&metal->height>0&&
+       metal->strideBytes>=metal->width*4;
+   if(valid&&!mappedMetal&&source->width==SIDE&&source->height==SIDE&&source->strideBytes==SIDE*4){
     g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
                      GL_RGBA,GL_UNSIGNED_BYTE,source->rgba8);
     continue;
@@ -1470,6 +1476,10 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
      pixel[1]=kind==0?255:(kind==1?128:(uint8_t)rough);
      pixel[2]=kind==0?255:(kind==1?255:(uint8_t)rough);
      pixel[3]=255;
+    }
+    if(mappedMetal){
+     int mx=x*metal->width/SIDE,my=y*metal->height/SIDE;
+     pixel[1]=metal->rgba8[(size_t)my*metal->strideBytes+mx*4];
     }
    }
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
@@ -2829,6 +2839,14 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"albedoMaps",0);
  uniform_integer(g,state->program,"normalMaps",1);
  uniform_integer(g,state->program,"roughnessMaps",2);
+ {
+  int mask=0;
+  for(int id=0;id<DM1_MODERN_MATERIAL_CAPACITY;id++){
+   const Dm1ModernTexture *m=&scene->materials[id].metallicMap;
+   if(m->rgba8&&m->width>0&&m->height>0&&m->strideBytes>=m->width*4)mask|=1<<id;
+  }
+  uniform_integer(g,state->program,"metallicMapMask",mask);
+ }
  uniform_integer(g,state->program,"environmentMap",3);
  uniform_integer(g,state->program,"diffuseEnvironmentMap",8);
  uniform_integer(g,state->program,"brdfMap",4);

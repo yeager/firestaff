@@ -129,6 +129,36 @@ int main(void){
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
+  Dm1ModernMaterial original=scene.materials[0];
+  uint8_t metalPixel[4]={0,0,0,255};
+  float gpuBefore[N*3],cpuBefore[N*3],cpuRgb[N*3],cpuDepth[N],cpuNormal[N*3],cpuVelocity[N*2];
+  uint16_t cpuIds[N];
+  Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};
+  int gpuChanged=0,cpuChanged=0;
+  scene.materials[0].metallic=1.0f;
+  scene.materials[0].metallicMap=(Dm1ModernTexture){metalPixel,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  memcpy(gpuBefore,frame.hdrRgb,sizeof(gpuBefore));memcpy(cpuBefore,cpuRgb,sizeof(cpuBefore));
+  metalPixel[0]=255;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_scene_render(&scene,&camera,&cpu));
+  for(int p=0;p<N;p++)if(frame.materialId[p]==0){
+   float gd=0,cd=0;
+   for(int c=0;c<3;c++){
+    gd+=fabsf(frame.hdrRgb[p*3+c]-gpuBefore[p*3+c]);
+    cd+=fabsf(cpuRgb[p*3+c]-cpuBefore[p*3+c]);
+   }
+   gpuChanged+=gd>0.0001f;cpuChanged+=cd>0.0001f;
+  }
+  assert(gpuChanged>10&&cpuChanged>10);
+  scene.materials[0]=original;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   float baseline[N*3],first[N*3],cpuRgb[N*3],cpuDepth[N],cpuNormal[N*3],cpuVelocity[N*2];
   uint16_t cpuIds[N];
   Dm1ModernFrame cpu={W,H,cpuRgb,cpuDepth,cpuNormal,cpuVelocity,cpuIds};

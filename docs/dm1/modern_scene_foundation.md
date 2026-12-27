@@ -57,7 +57,10 @@ neighboring samples with the same surface owner. It retains the original
 ownership mask and leaves Original mode unchanged.
 
 The material contract includes base color, roughness, metallic, and optional
-albedo, normal, and roughness textures. An optional equirectangular linear HDR
+albedo, normal, roughness, and metallic textures. Roughness and metallic maps
+use the linear red channel. The metallic map multiplies the material's
+metallic factor. OpenGL packs the map into the green channel of the
+roughness texture array when supplied. An optional equirectangular linear HDR
 environment provides a directional lookup. The reference shader computes a
 GGX direct-light term, approximate environment diffuse and specular terms,
 distance haze, and an ACES-inspired output transform. Missing textures use

@@ -61,6 +61,8 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture albedo;
     Dm1ModernTexture normal;
     Dm1ModernTexture roughnessMap;
+    /* Optional linear red-channel map multiplied by metallic. */
+    Dm1ModernTexture metallicMap;
 } Dm1ModernMaterial;
 
 typedef struct Dm1ModernAtmosphere {

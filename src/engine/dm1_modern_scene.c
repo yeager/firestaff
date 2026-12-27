@@ -977,7 +977,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  if(stone){u*=0.5f;v*=0.5f;}
  if(s->sourceSmoothSurfaces&&depth<6.0f&&stone&&!floorSlope)
   stone_relief_uv(&m->albedo,geometryN,view,depth,&u,&v);
- uint8_t albedoSample[4],roughnessSample[4],normalSample[4];
+ uint8_t albedoSample[4],roughnessSample[4],normalSample[4],metallicSample[4];
  int smooth=(id==0u||id==1u||id==7u||(s->sourceSmoothSurfaces&&id==12u));
  const uint8_t *a=smooth?texel_linear(&m->albedo,u,v,albedoSample):texel(&m->albedo,u,v);
  const uint8_t *r=smooth?texel_linear(&m->roughnessMap,u,v,roughnessSample):texel(&m->roughnessMap,u,v);
@@ -986,6 +986,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float environmentBrdf[2]={0.0f,0.0f};
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
  float metal=limit(m->metallic,0.0f,1.0f),ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
+ const uint8_t *metalMap=smooth?texel_linear(&m->metallicMap,u,v,metallicSample):
+                                  texel(&m->metallicMap,u,v);
+ if(metalMap)metal*=metalMap[0]/255.0f;
  float point[3],pointDistance,pointFactor=0.0f;
  float pointHalf[3]={0.0f,0.0f,0.0f};
  int c,filteredSpecular;
@@ -2114,7 +2117,7 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
       waterNormal[0]=0.055f*(sinf(17*x+11*z+1.3f*t)+0.4f*sinf(31*z-2*t));
       waterNormal[2]=0.055f*(cosf(13*z-7*x+1.1f*t)+0.4f*cosf(27*x+1.7f*t));
       unit(waterNormal);
-      wallMaterial=(Dm1ModernMaterial){{0.018f,0.055f,0.052f},0.12f,0,{0},{0},{0}};
+      wallMaterial=(Dm1ModernMaterial){.baseColor={0.018f,0.055f,0.052f},.roughness=0.12f};
       override=&wallMaterial;
       wet=1;
      }
