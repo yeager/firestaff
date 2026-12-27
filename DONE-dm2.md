@@ -1,3 +1,11 @@
+## DOS redraw queue rotation
+
+The event interpreter now requests the source queue update after a successful
+opcode-6 rotation, following SKWINDOS/dm2bya.cpp:6850-6879. A full queue
+retains the opcode without requesting the update. The focused input test
+checks both the blocked and resumed paths. Live input still needs to own
+the event clock and queue lifecycle.
+
 ## New-game pending damage reset
 
 The new-dungeon reset clears the previous party's pending v1e0bb0

@@ -229,6 +229,11 @@ void dm2_v1_exec_event_step(
                 *cursor = (const int8_t *)instruction;
                 return;
             }
+            /* SKWINDOS/dm2bya.cpp:6850-6879 sets doit after a
+             * successful rotation only for opcode 6. A full queue yields
+             * before this update. */
+            if (opcode == 6 && cb->schedule_event_step)
+                cb->schedule_event_step(ctx);
             break;
         case 5:
             if (cb->handle_current_ui_event &&

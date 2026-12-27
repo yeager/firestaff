@@ -495,7 +495,7 @@ static void test_exec_event_source_sequence(void)
     cb.draw_spell = sequence_step;
     cb.draw_command_slot = sequence_slot;
     dm2_v1_exec_event(&cb, &state, code);
-    assert(state.rotations == 2 && state.calls == 8);
+    assert(state.rotations == 2 && state.calls == 9);
     state = (EventSequence){0, 0, 1};
     {
         const int8_t *cursor = code;
@@ -507,6 +507,24 @@ static void test_exec_event_source_sequence(void)
         assert(!cursor && state.rotations == 2);
     }
     printf("  PASS: exec_event_source_sequence\n");
+}
+
+static void test_event_redraw_rotation_update(void)
+{
+    const int8_t code[] = {(int8_t)0x86};
+    const int8_t *cursor = code;
+    EventSequence state = {0, 1, 1};
+    DM2_V1_ExecEventCallbacks cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.rotate_click_event = sequence_rotate;
+    cb.schedule_event_step = sequence_step;
+    dm2_v1_exec_event_step(&cb, &state, &cursor);
+    assert(cursor == code && state.calls == 0);
+    state.blocked = 0;
+    state.rotations = 1;
+    dm2_v1_exec_event_step(&cb, &state, &cursor);
+    assert(!cursor && state.calls == 1);
+    printf("  PASS: event_redraw_rotation_update\n");
 }
 
 static void test_exec_event_null_safety(void)
@@ -712,6 +730,7 @@ int main(void)
     test_exec_event_set_delay();
     test_exec_event_charsheet_options();
     test_exec_event_source_sequence();
+    test_event_redraw_rotation_update();
     test_event_without_hand();
     test_event_clock();
     test_option_script_selection();
@@ -724,6 +743,6 @@ int main(void)
     test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 22 tests passed.\n");
+    printf("All 23 tests passed.\n");
     return 0;
 }
