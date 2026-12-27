@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB resolves up to two kinetic projectiles per relocation square.
 - CSB Modern adds a sculpted Claw Bow.
 - CSB Modern sculpts the shared Crossbow and Speedbow and the double-roll scroll.
 - CSB resolves bounded mixed-square kinetic projectile triples.

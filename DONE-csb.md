@@ -14690,3 +14690,12 @@ checks passed in the original-media route test. The probe can select
 a map for a camera override without simulating its transition.
 The D3C pose containing Rock Pile sprites remains unverified because
 the standalone probe does not draw the group overlay.
+
+## CSB F0266 four-projectile boundary
+
+The bounded kinetic path now admits up to two C49s per square, with
+source and destination list order and F0176 rechecks. The local tick
+suite passed 4,657 checks. All 34 integer-dispatched original-media
+probes passed for CDATA/CJDATA, covering modes 0–16 and four C30 requests.
+Natural timing, lethal outcomes, other categories and larger per-square
+chains remain unverified.

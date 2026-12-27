@@ -45432,7 +45432,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
     int destination_ignore_impacts = 0;
-    int pair_cells[2] = {-1, -1}, source_pair = 0, destination_pair = 0;
+    int source_pair_cells[2] = {-1, -1}, destination_pair_cells[2] = {-1, -1};
+    int source_pair = 0, destination_pair = 0;
     int intermediary_source_cell = -1, intermediary_creature_index = -1;
     int intermediary_creature_count = 0;
     uint16_t group;
@@ -45528,7 +45529,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             profile, profile->current_level, x, y, &source_projectile_cell,
             &source_ignore_impacts);
         if (source_projectile < 0 && csb_v1_runtime_f0225_distinct_pair(
-                profile, profile->current_level, x, y, pair_cells)) {
+                profile, profile->current_level, x, y, source_pair_cells)) {
             source_pair = 1;
             source_projectile = 0;
         }
@@ -45542,7 +45543,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     profile, profile->current_level, nx, ny, &destination_projectile_cell,
                     &destination_ignore_impacts);
                 if (destination_projectile < 0 && csb_v1_runtime_f0225_distinct_pair(
-                        profile, profile->current_level, nx, ny, pair_cells)) {
+                        profile, profile->current_level, nx, ny, destination_pair_cells)) {
                     destination_pair = 1;
                     destination_projectile = 0;
                     destination_only_projectile = 1;
@@ -45579,15 +45580,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266 scans the source before the destination. Admit one
-         * kinetic pair in either square and one C49 in the other. */
-        if ((source_pair && (destination_pair || destination_projectile > 1)) ||
-            (destination_pair && source_projectile > 1) ||
-            (source_projectile && destination_projectile &&
-             source_projectile + destination_projectile > 3)) {
-            free(preview);
-            return -1;
-        }
+        /* F0266 scans the source before the destination. Each square
+         * admits at most two kinetic C49s, preserving its own list order. */
         if (source_projectile > 0 && (destination_projectile > 0 || destination_pair) &&
             !source_ignore_impacts && !destination_ignore_impacts) {
             int slots[PROJECTILE_LIST_CAPACITY];
@@ -45664,7 +45658,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapY = y;
         for (int i = 0; i < 2; ++i) {
             uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
-            int cell = pair_cells[i], impact = 0;
+            int cell = source_pair_cells[i], impact = 0;
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
             else impact = csb_v1_runtime_f0218_group_cell_impacts(
@@ -45712,7 +45706,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         impact_record.mapY = y;
         for (int i = 0; i < 2; ++i) {
             uint8_t *g = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
-            int cell = pair_cells[i], impact = 0;
+            int cell = destination_pair_cells[i], impact = 0;
             int count = g ? (int)((csb_v1_runtime_read_u16(g + 14) >> 5) & 3u) + 1 : 0;
             if (!g) impact = -1;
             else {

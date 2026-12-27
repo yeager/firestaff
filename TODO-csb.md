@@ -4669,3 +4669,8 @@ poses against the original aspect.
 Verify the map-1 D3C stair in a pose containing a Rock Pile once the
 standalone probe includes the group overlay. The D3L pose already
 matches the Tsugaru indexed viewport.
+
+## CSB F0266 four-projectile follow-up
+
+Verify natural timing and lethal outcomes for four kinetic projectiles.
+More than two per square and other categories remain guarded.
