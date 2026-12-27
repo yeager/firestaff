@@ -1,3 +1,10 @@
+## Picking up flasks beside the Oitus
+
+[PC34 CPU and OpenGL checks](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
+verified the red and green flasks beside the map 11 floor ornament.
+Native pickups restored 173 floor samples each and moved the correct
+flask to the leader’s hand. The wall hid 16 helmet samples.
+
 ## Fighting in the first doorway
 
 [PC34 CPU and OpenGL checks](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)

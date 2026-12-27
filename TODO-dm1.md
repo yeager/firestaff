@@ -34,9 +34,10 @@ lacks a model or overlaps other items in a creature view.
 Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
-Check the Oitu’s G656 strike during live combat. Review the floor items
-beside F0108 ornaments at (21,12) east and (27,12) west on map 11.
-These views retain their original PC34 item artwork.
+Check the Oitu’s G656 strike during live combat. After the
+[map 11 flask pickups](docs/dm1/tripo-item-import.md#flasks-beside-the-map-11-floor-ornament)
+two G653 Oitus face the party and still use their original sprites.
+Verify both views, including the hidden G900 in the west view.
 
 Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover

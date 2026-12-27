@@ -55,12 +55,12 @@ pixel if the admitted item made both the first and final opaque writes.
 This leaves the original writer and pickup maps intact. The cheese in
 the four-mummy view exposes five wall and fourteen floor samples.
 
-Where the usual floor checks fail on remote sensors, the G654 Oitu
-checks can admit G580 and G551 from C2500. This requires every creature
-draw and excludes the F0108 ornament strip. G0209 lists G580 without
-a flip at line 1505. Its toes point right in the native graphic, so
-the shared Boots of Speed mesh needs one reflection before applying the
-source flip on the floor. The inventory and cursor keep their own pose.
+On row 13 the G654 Oitu checks can admit G580 and G551 from C2500
+when remote sensors rule out the usual floor checks. This route requires
+every creature draw and excludes the F0108 ornament strip. G0209 lists
+G580 without a flip at line 1505. Its toes point right in the native
+graphic, so the shared Boots of Speed mesh needs one reflection before
+applying the source flip on the floor. The inventory and cursor keep their own pose.
 
 The controlled PC34 checks temporarily remove Thing 0x183a from (24,14)
 on map 11, compare the revealed indices and restore the original list
@@ -91,6 +91,32 @@ to 99, 75, 50, 25, 1 and 0 to exercise all six F0337 levels. Mean red
 on the upper of the left boot fell from 99 through 91, 79, 62 and 40
 to 21 on CPU and OpenGL, measured at x=182–192, y=409–419 on the
 1280×800 canvas. At LIGHT5 the same sample previously averaged 141.
+
+## Flasks beside the map 11 floor ornament
+
+ReDMCSB DUNVIEW.C F0127 at line 8294 draws D0C after the other squares.
+F0115 at lines 4923–4929 and 5004–5109 uses G2028 row 11 and an unscaled
+C2500 image for the two cells in front of the party. Modern projects the
+mesh at the front edge of the party square, half a square from the camera.
+This is a presentation choice that keeps the original screen rectangle
+in front of D1 and avoids projecting from the camera centre.
+
+The renderer checks the remote F0108 ornament and preserves its visible
+pixels. The nearer G654 Oitu and static surfaces must cover all 1,092
+opaque samples of G901. Every visible item pixel must expose a captured
+G78 floor sample. A stale flask colour rejects the item meshes while
+keeping G654. In the east view the D0 wall covers 16 of the 150 opaque
+G551 helmet pixels. The helmet mesh respects that cut.
+
+The original PC34 CPU and OpenGL checks use controlled party positions.
+Facing east at (21,12) shows the red G567 flask and G551 helmet.
+Facing west at (27,12) shows the green G566 flask. Fixed lighting tests
+check the flask colours, floor contacts and wall edge. With the native
+map palette, the test recruits Tiggy through the mirror and enters map
+11 via F0003. Left clicks at (160,155) and (68,155) pick up Things
+0xa034 and 0xe035 respectively. Each pickup reveals all 173 captured
+floor indices and hands the flask to the F0702 cursor. The Oitus turn
+to two G653 faces on the next tick and still use indexed sprites.
 
 ## Long-neck flasks
 

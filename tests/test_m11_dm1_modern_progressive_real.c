@@ -2206,6 +2206,57 @@ static int held_flask_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     return 1;
 }
 
+/* Controlled F0003 entry into map 11. Recruit Tiggy through the mirror
+ * and use a native pickup from the party square in each direction. */
+static int oitu_pickup_check(M11_GameViewState *s,const char *archive,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t before[224*136],under[224*136],indices[224*136],projected[16*18*4];
+    uint8_t palette6[256][3];
+    for(int west=0;west<2;west++){
+        int left=M11_DM1_MOUSE_MASK_LEFT;
+        unsigned short thing=west?0xe035:0xa034;
+        int graphic=west?566:567;
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        s->world.party.mapX=9;s->world.party.mapY=13;s->world.party.direction=1;
+        if(!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+           !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1 ||
+           memcmp(s->world.party.champions[0].name,"TIGGY",5))return 0;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=11;
+        s->world.party.mapX=west?27:21;s->world.party.mapY=12;s->world.party.direction=west?3:1;
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED ||
+           s->world.partyMapIndex!=11 || s->world.newPartyMapIndex!=-1 ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(M11_GameView_GetDungeonPaletteIndex(s),
+                &s->world.dungeon->maps[11],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        uint64_t creatures=0,items=0;
+        unsigned slot=west?0:2,w,h;
+        M11_Dm1FloorItemHostPresentationReceipt r={0};
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items) ||
+           creatures!=2 || items!=(west?1u:6u) ||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,slot,&r,projected,sizeof(projected),&w,&h) ||
+           r.sourceThing!=thing || r.graphicsId!=graphic || r.sourceZoneRow!=11 ||
+           r.sourceScaleUnits!=32 || w!=16 || h!=(west?18u:17u) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,before,sizeof(before)) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,under,sizeof(under)) ||
+           !M11_GameView_RestoreDm1ModernCreatureBackground(s,creatures,items,under,indices,sizeof(under)) ||
+           !pointer_click(s,frame,west?68:160,155,left) ||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=thing)return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        unsigned recovered=0;
+        for(int k=0;k<224*136;k++)if(before[k]==slot+1){
+            if(under[k]!=2 || indices[k]!=frame[(k/224+33)*320+k%224])return 0;
+            recovered++;
+        }
+        if(recovered!=173 || !held_flask_check(s,frame,rgba,graphic,153,135))return 0;
+        printf("PC34 G%d D0C pickup restored %u floor samples\n",graphic,recovered);
+    }
+    return 1;
+}
+
 /* Controlled approaches, actual mirror recruitment and F0003 handoffs.
  * DUNVIEW.C F0115:5109-5113 supplies the hit rectangles. CLIKVIEW.C
  * F0373:78-130 and F0374:131-188 handle pickup and drop. No inventory
@@ -3447,7 +3498,7 @@ int main(void)
      * with the projection, including the fully hidden G901. */
     for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
         static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
-        static const unsigned itemMasks[3][2]={{0,0},{1,6},{3,2}};
+        static const unsigned itemMasks[3][2]={{6,1},{1,6},{3,2}};
         static const unsigned itemPixels[3][2]={{307,173},{330,369},{416,166}};
         static const unsigned group[3][2][3]={
             {{0x10ad,0x10ac},{0x10ae,0x10af}},
@@ -3541,6 +3592,60 @@ int main(void)
                view.world.party.mapX,mask[row],itemCount,marked,changed,shell);
         if(itemCount!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
            changed!=(row?0u:mirror?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
+        if(!row){
+            /* G551 is partly behind the D0 wall. G566/G567 are on
+             * the party square. Check the lit meshes and the contact
+             * just below each flask against adjacent bare G78. */
+            int tint=0,silver=0,flask=0,helmet=0,stale=-1,foot=0,gap=0;
+            uint8_t wall[56][36*4];
+            for(int k=0;k<224*136;k++)if(itemWriters[k]){
+                int x=k%224,y=k/224+33;
+                const uint8_t *p=rgba+(((y*4+2)*1280+x*4+2)*4);
+                if(!mirror && itemWriters[k]==2){
+                    helmet++;
+                    silver+=p[0]>60 && abs((int)p[0]-p[1])<32 && abs((int)p[0]-p[2])<32;
+                }else{
+                    if(itemWriters[k]!=(mirror?1:3))goto done;
+                    flask++;
+                    tint+=mirror?p[1]>p[0]+20:p[0]>p[1]+20;
+                    stale=y*320+x;
+                }
+            }
+            for(int y=164*4;y<165*4;y++)for(int x=0;x<28;x++){
+                int at=(y*1280+x+(mirror?248:616))*4;
+                foot+=rgba[at];
+                gap+=rgba[at-48*4];
+            }
+            if(flask!=173 || tint<90 || !foot || gap-foot<12*28*4)goto done;
+            if(!mirror){
+                M11_Dm1FloorItemHostPresentationReceipt helm;
+                unsigned w,h,hidden=0;
+                if(helmet!=134 || silver<70 ||
+                   !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                        &view,1,&helm,pixels,sizeof(pixels),&w,&h) ||
+                   helm.sourceThing!=0x1870 || helm.graphicsId!=551 ||
+                   helm.destinationX!=175 || helm.destinationY!=109 || w!=19 || h!=11)goto done;
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                    int k=(76+y)*224+175+x;
+                    if(!pixels[(y*w+x)*4+3] || itemWriters[k]==2)continue;
+                    if(owner[k]!=1 || k%224<191)goto done;
+                    hidden++;
+                }
+                if(hidden!=16)goto done;
+                for(int y=0;y<56;y++)
+                    memcpy(wall[y],rgba+(((107*4+y)*1280+191*4)*4),sizeof(wall[y]));
+            }
+            /* A stale flask pixel vetoes the item pass alone. The wall
+             * beyond the G551 cut must be identical without the mesh. */
+            uint8_t saved=indexed[stale];
+            indexed[stale]=saved==31?16:31;
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                                                             &creatures,&items);
+            indexed[stale]=saved;
+            if(!ok || creatures!=2 || items)goto done;
+            if(!mirror)for(int y=0;y<56;y++)
+                if(memcmp(wall[y],rgba+(((107*4+y)*1280+191*4)*4),sizeof(wall[y])))goto done;
+        }
         if(row && !oitu_boot_check(&view,indexed,rgba,itemWriters,creatures,items,row,mirror))
             goto done;
         if(row==2){
@@ -4897,6 +5002,7 @@ int main(void)
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!synthetic_alcove_check(&view,indexed,rgba))goto done;
     if(!footwear_check(&view,archive,indexed,rgba))goto done;
+    if(!oitu_pickup_check(&view,archive,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);
