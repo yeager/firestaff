@@ -1157,6 +1157,20 @@ static float trolin_detail(float u,float v,float *dx,float *dy){
  return 0.23f*sa*cb+0.10f*sinf(2.0f*a+b);
 }
 
+/* G653–656. Follow the orange streaks of the Bob shell with shallow
+ * ridges. Stagger the small pits so they do not form straight rows. */
+static float oitu_detail(float u,float v,float *dx,float *dy){
+ float a=u+17.0f*v,b=0.85f*u-20.0f*v;
+ float ridge=3.0f*a+1.3f*sinf(b);
+ float x=0.54f*b+0.19f*sinf(a),y=0.70f*a+0.29f*cosf(b);
+ x-=floorf(x+0.5f);y-=floorf(y+0.5f);
+ float pit=fmaxf(0.0f,1.0f-24.0f*(x*x+y*y));
+ float slope=0.14f*cosf(ridge),edge=2.3f*pit;
+ *dx=slope+edge*(x+y);
+ *dy=slope+edge*(y-x);
+ return 0.18f*sinf(ridge)+0.085f*cosf(2.0f*ridge+b)-0.44f*pit*pit;
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1296,9 +1310,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    a=corners;b=corners+1;c=corners+2;
   }
   float au=a->u,bu=b->u,cu=c->u;
-  int trolin=!p->sourceItemMesh&&p->sourceCreatureType==16&&
+  int streaks=!p->sourceItemMesh&&(p->sourceCreatureType==16||p->sourceCreatureType==21)&&
              mesh->vertices[mesh->indices[i]].material==0;
-  if(!asset&&!trolin&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+  if(!asset&&!streaks&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
   int glass=(isolatedItem || stack) &&
@@ -1324,7 +1338,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
   float scaleT[3]={0},scaleB[3]={0};
   int scaleFrame=0;
-  if((scales&&p->sourceCreatureType==13)||tree||trolin||mail||cloth){
+  if((scales&&p->sourceCreatureType==13)||tree||streaks||mail||cloth){
    float du=bu-au,dv=b->v-a->v,eu=cu-au,ev=c->v-a->v;
    float det=du*ev-dv*eu;
    if(fabsf(det)>0.00000001f){
@@ -1399,7 +1413,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      }
     }
     mat.normal=detail->normal;
-    if(tree||trolin||mail||cloth)mat.normal=(Dm1ModernTexture){0};
+    if(tree||streaks||mail||cloth)mat.normal=(Dm1ModernTexture){0};
     if(scales&&p->sourceCreatureType==13)mat.normal=(Dm1ModernTexture){0};
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
     if(mail&&distance<3.8f){
@@ -1430,13 +1444,20 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
       unit(normal);
      }
     }
-    if((scales||tree||trolin)&&distance<3.8f){
+    if((scales||tree||streaks)&&distance<3.8f){
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
-     float variation=trolin?trolin_detail(u*0.125f,v*0.125f,&dx,&dy):
-        tree?screamer_detail(u*0.125f,v*0.125f,
-                            mesh->vertices[mesh->indices[i]].material==0,&dx,&dy,&fleck):
-        creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,u*1.5f,v*1.5f)-1.0f;
+     float variation;
+     if(streaks&&p->sourceCreatureType==21)
+      variation=oitu_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(streaks)
+      variation=trolin_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(tree)
+      variation=screamer_detail(u*0.125f,v*0.125f,
+                            mesh->vertices[mesh->indices[i]].material==0,&dx,&dy,&fleck);
+     else
+      variation=creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,
+                                  u*1.5f,v*1.5f)-1.0f;
      float detailGain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));
      float gain=detailGain*variation;
      for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain;

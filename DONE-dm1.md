@@ -12255,3 +12255,15 @@ and mail item tests. The original PC34 map 8 (4,8,N) probe verified
 the G627 through G630 source extents. Both G629 figures together
 retained all 2,141 owner pixels with byte-identical masks. The cast
 was checked in the render test scene.
+
+## Modern DM1 Oitu shell
+
+The Oitu's orange streaks guide shallow ridges and pits in the close
+views. Bob reproduced all 2,710 rest positions and their gait and
+strike deltas. The 27-creature CPU and OpenGL tests passed, including
+the shell normals and the G656 needle extension in the render scene.
+
+The original PC34 map 11 probes retained byte-identical ownership
+masks for G653 (22,11,S), G655 (24,19,N) and both G654 profiles at
+(24,13,E/W) on CPU and OpenGL. The profiles kept the green fork on
+the correct side and preserved the 95 item pixels in the west view.

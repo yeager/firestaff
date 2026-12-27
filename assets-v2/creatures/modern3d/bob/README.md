@@ -207,6 +207,9 @@ G656 lifts the shell, spreads the claws and extends the central needle.
 The movement between frames and the leg depths are inferred.
 
 The renderer varies the orange and red shell color using rest coordinates.
+The same coordinates carry shallow ridges and scattered pits along
+the orange streaks. These fine details are inferred and fade with
+distance. Only the body material receives the shell relief.
 The studio export uses solid colors. Bob verified 61 closed components
 in the 2,710-vertex, 5,176-triangle runtime mesh at rest, at both gait
 extremes and on contact. The front and rear projections compensate for

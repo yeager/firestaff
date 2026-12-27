@@ -179,7 +179,7 @@ static unsigned render(int type, unsigned facing, float attack)
     {
         Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
             (checkEmission || motionMode) ? gpuDepth : NULL,
-            (type == 6 || type == 14 || type == 16) && motionMode ? gpuNormals : NULL,
+            (type == 6 || type == 14 || type == 16 || type == 21) && motionMode ? gpuNormals : NULL,
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
@@ -385,7 +385,7 @@ int main(void)
             scene.specularEnvironment = &specular;
         }
         scene.creatureMeshDetailStrength =
-            (type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 16 || type == 24) ? 0.8f : 0.0f;
+            (type == 5 || type == 6 || type == 7 || type == 9 || type == 14 || type == 16 || type == 21 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 18 && view == 3) {
@@ -530,10 +530,12 @@ int main(void)
                 relief[0], relief[1], flecks);
         return 1;
     }
-    /* Robe and skin relief follow the rest and attack poses while
+    /* Robe, skin and shell relief follow the rest and attack poses while
      * the detail setting leaves silhouette and depth intact. */
-    for (int type = 14; type <= 16; type += 2)
+    const int surfaces[] = {14, 16, 21};
+    for (unsigned model = 0; model < sizeof(surfaces)/sizeof(*surfaces); ++model)
     for (int strike = 0; strike < 2; strike++) {
+        int type = surfaces[model];
         unsigned relief = 0;
         scene.creatureMeshDetailStrength = 0.0f;
         if (!render(type, 3, strike)) return 1;
@@ -555,8 +557,8 @@ int main(void)
             if (!(error < 0.06f)) continue;
 #endif
             const float *c = hdr + 3*i;
-            if (type == 14 ? (c[0] > c[1] && c[1] >= c[2]) :
-                             (c[2] > 2*c[1] && c[2] > c[0])) relief++;
+            if (type == 16 ? (c[2] > 2*c[1] && c[2] > c[0]) :
+                             (c[0] > c[1] && c[1] >= c[2])) relief++;
         }
         if (relief < 1000) {
             fprintf(stderr, "Creature %d strike=%d relief=%u\n", type, strike, relief);

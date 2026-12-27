@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add shallow ridges and pits to the Oitu’s orange and red shell in
+  Modern DM1. The highlights follow the creature as it moves.
+
 - Show woven fabric on the Vexirk's hood and robe in Modern DM1.
   OpenGL also stops adding stone grain to cloth and mail.
 
