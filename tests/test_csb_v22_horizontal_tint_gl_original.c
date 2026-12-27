@@ -27,11 +27,12 @@ static const char fragment[] =
     "int c=gl_FragCoord.y*136.0>=extent.y*97.0?1:0;"
     "vec2 p=horizontal_tint_uv(gl_FragCoord.xy,extent,c!=0?ceiling_rect:floor_rect,c,flipped);"
     "vec4 r=c!=0?ceiling_rect:floor_rect;"
-    "float v=(filtered==3?(c!=0?horizontal_ceiling_tint(atlas,p,r):"
-    "horizontal_filtered_tint(atlas,p,r,1.0)):"
-    "filtered==2?source_linear_tint(atlas,p,r):"
-    "filtered==1?horizontal_filtered_tint(atlas,p,r,c!=0?2.0:1.0):"
-    "texture(atlas,p)).r;color=vec4(vec3(v),1);}";
+    "float v=(filtered==4?(c!=0?horizontal_ceiling_tint(atlas,p,r):"
+    "horizontal_floor_tint(atlas,p,r)).r:filtered==3?(c!=0?horizontal_ceiling_tint(atlas,p,r):"
+    "horizontal_filtered_tint(atlas,p,r,1.0)).r:"
+    "filtered==2?source_linear_tint(atlas,p,r).r:"
+    "filtered==1?horizontal_filtered_tint(atlas,p,r,c!=0?2.0:1.0).r:"
+    "texture(atlas,p).r);color=vec4(vec3(v),1);}";
 static const char vertex[] =
     "#version 330 core\n"
     "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
@@ -66,7 +67,7 @@ int main(int argc,char **argv)
 {
     static const int sizes[][2]={{224,136},{448,272},{768,216}};
     static uint8_t atlas[CSB_V22_F31_ATLAS_WIDTH*CSB_V22_F31_ATLAS_HEIGHT];
-    static uint8_t indexed[224*97], result_pixels[768*272*4];
+    static uint8_t indexed[224*97], result_pixels[768*272*4], reference_pixels[768*272*4];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     uint8_t *graphics=NULL;
     SDL_Window *window=NULL;
@@ -150,7 +151,7 @@ int main(int argc,char **argv)
         }
     }
     glUniform1i(glGetUniformLocation(program,"relief_test"),0);
-    for (int filtered=0;filtered<4;++filtered)
+    for (int filtered=0;filtered<5;++filtered)
     for (int flipped=0;flipped<2;++flipped)
     for (unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);++i) {
         glUniform1i(glGetUniformLocation(program,"flipped"),flipped);
@@ -161,9 +162,9 @@ int main(int argc,char **argv)
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto done;
         glBindTexture(GL_TEXTURE_2D,source);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,
-                        filtered==3?GL_LINEAR:GL_NEAREST);
+                        filtered>=3?GL_LINEAR:GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,
-                        filtered==3?GL_LINEAR:GL_NEAREST);
+                        filtered>=3?GL_LINEAR:GL_NEAREST);
         glUniform2f(glGetUniformLocation(program,"extent"),(float)w,(float)h);
         glViewport(0,0,w,h);glDrawArrays(GL_TRIANGLES,0,3);
         glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
@@ -204,7 +205,7 @@ int main(int argc,char **argv)
                 float b=base[y1*stride+x0]*(1-tx)+base[y1*stride+x1]*tx;
                 want=(int)floorf(a*(1-ty)+b*ty+0.5f);
             }
-            if (filtered==3) {
+            if (filtered>=3) {
                 const uint8_t *base=atlas+CSB_V22_F31_HORIZONTAL_Y*CSB_V22_F31_ATLAS_WIDTH+ax;
                 float radius=c?1.2f:1.0f, sum=0.0f;
                 for (int dy=-1;dy<=1;++dy) for (int dx=-1;dx<=1;++dx) {
@@ -220,6 +221,35 @@ int main(int argc,char **argv)
                 fprintf(stderr,"projection %dx%d at %d,%d: %d != %d\n",w,h,x,y,got,want);
                 goto done;
             }
+        }
+    }
+    /* Compare the production four-fetch filter directly with the original
+     * nine-fetch filter at fractional coordinates and atlas boundaries.
+     * Linear filtering precision may differ by one 8-bit output step. */
+    glBindTexture(GL_TEXTURE_2D,target);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,768,216,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+    glBindTexture(GL_TEXTURE_2D,source);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glUniform2f(glGetUniformLocation(program,"extent"),768,216);
+    glViewport(0,0,768,216);
+    for (int flip=0;flip<2;++flip) {
+        glUniform1i(glGetUniformLocation(program,"flipped"),flip);
+        glUniform1i(glGetUniformLocation(program,"filtered"),3);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,768,216,GL_RGBA,GL_UNSIGNED_BYTE,reference_pixels);
+        glUniform1i(glGetUniformLocation(program,"filtered"),4);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,768,216,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int max_delta=0;
+        for (int i=0;i<768*216*4;++i) {
+            int delta=abs((int)reference_pixels[i]-result_pixels[i]);
+            if (delta>max_delta) max_delta=delta;
+        }
+        if (max_delta>1) {
+            fprintf(stderr,"Four-fetch floor filter error: %d\n",max_delta);
+            goto done;
         }
     }
     puts("F31 horizontal tint: original sampling, filtered floor and ceiling, both orientations and wide reflection passed");

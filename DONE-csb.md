@@ -1,3 +1,13 @@
+## CSB Modern floor tint sampling
+
+The floor tint filter pairs bilinear samples to reduce its interior
+texture reads from nine to four. Atlas edges retain the original
+individually clamped kernel. Ceiling filtering is unchanged.
+
+F31E/J GPU tests compared the new filter with the prior filter and
+CPU reference across orientations and several extents. Wide GPU tests
+also passed. A sustained GPU timing improvement has not been measured.
+
 ## CSB Modern iron palette
 
 Source door surfaces now use the source palette to tint shared PBR

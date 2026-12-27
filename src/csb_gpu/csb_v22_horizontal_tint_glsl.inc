@@ -21,6 +21,26 @@
 "sum+=texture(atlas,clamp(p+vec2(x,y)*d,rect.xy,rect.zw))*w;}"
 "return sum*(1.0/16.0);}"
 
+/* Exact separable [1,2,1] filtering of bilinear samples at offsets
+ * -1, 0, +1 texels. Pair adjacent texels into one linear fetch per
+ * quadrant, reducing the floor tint from nine texture reads to four.
+ * Requires a linear-filtered atlas and texel-center rectangle bounds.
+ * At the rectangle edge, individually clamped taps retain the original
+ * kernel weights. */
+"vec4 horizontal_floor_tint(sampler2D atlas,vec2 p,vec4 rect){"
+"vec2 size=vec2(textureSize(atlas,0)),px=1.0/size;"
+"if(any(lessThan(p,rect.xy+px))||any(greaterThan(p,rect.zw-px)))"
+"return horizontal_filtered_tint(atlas,p,rect,1.0);"
+"vec2 t=p*size-0.5;"
+"vec2 base=floor(t),f=fract(t),wl=3.0-2.0*f,wr=1.0+2.0*f;"
+"vec2 l=(base-1.0+(2.0-f)/wl+0.5)/size;"
+"vec2 r=(base+1.0+f/wr+0.5)/size;"
+"vec4 a=texture(atlas,clamp(vec2(l.x,l.y),rect.xy,rect.zw));"
+"vec4 b=texture(atlas,clamp(vec2(r.x,l.y),rect.xy,rect.zw));"
+"vec4 c=texture(atlas,clamp(vec2(l.x,r.y),rect.xy,rect.zw));"
+"vec4 d=texture(atlas,clamp(vec2(r.x,r.y),rect.xy,rect.zw));"
+"return (a*wl.x*wl.y+b*wr.x*wl.y+c*wl.x*wr.y+d*wr.x*wr.y)/16.0;}\n"
+
 /* A contiguous 5x5 binomial kernel, evaluated with nine bilinear taps.
  * The old spaced taps could retain the ceiling's alternating stipple.
  * The paired weights [1,4,6,4,1]/16 suppress that source pixel pattern
