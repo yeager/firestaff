@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern adds source-fitted iron relief to closed front grates.
 - CSB Modern avoids unused floor tint samples in the outer panorama.
 - CSB Modern fades panoramic floor tint into continuous material outside the original view.
 - CSB Modern adds source-specific masonry relief to lateral front-door views.

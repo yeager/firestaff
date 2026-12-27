@@ -1,4 +1,4 @@
-/* Natural F31 D1C button, with only the in-memory door bit toggled. */
+/* Natural F31 front door, with controlled in-memory selector changes. */
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
@@ -124,6 +124,15 @@ int main(int argc, char **argv)
     const uint8_t *door=csb_v1_dungeon_get_thing_record(&dungeon,(uint16_t)thing,&type,NULL,&bytes);
     if (raw<0 || raw>>5!=4 || ((raw>>3)&1)==1 || !door || type!=0 || bytes<4 ||
         !(door[2]&0x40)) FAIL();
+    /* F0096 / F0111 select G248 for this closed set-zero panel.
+     * The principal colour of the 16 openings is transparent index 10. */
+    if ((raw&7)!=4 || (door[2]&1) || dungeon.map_door_set0[0]!=0 ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
+            decoded,sizeof(decoded),&part) ||
+        part.width!=96 || part.height!=88 || part.pixel_fnv1a!=0xdee3684au) FAIL();
+    int holes=0;
+    for (size_t j=0;j<part.pixel_count;++j) holes+=decoded[j]==10;
+    if (holes!=3974) FAIL();
     size_t off=(size_t)(door-dungeon.raw_data)+2;
     if (!SDL_Init(SDL_INIT_VIDEO)) { result=77; FAIL(); }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);
@@ -199,6 +208,39 @@ int main(int argc, char **argv)
            argv[4],jamb,top);
     if (jamb<400 || top<200) FAIL();
     dungeon.map_wall_set[0]=saved_set;
+    /* Index 10 is invisible on G248. Change only that entry to another
+     * source colour and compare the panel, including all cut edges. */
+    CSB_V22_GLViewport masked={0};
+    uint8_t alt[256][3];
+    memcpy(alt,palette,sizeof(alt));
+    memcpy(alt[10],palette[0],3);
+    if (!csb_v22_gl_viewport_open(&masked,W,H,&profile,alt)) FAIL();
+    int drawn=draw_frame(&masked,&profile,runtime,alt,projection,plain,
+                         &quads,&flat_primitives);
+    csb_v22_gl_viewport_close(&masked);
+    if (!drawn) FAIL();
+    int halo=0;
+    for (int y=30;y<158;++y) for (int x=285;x<419;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        for (int c=0;c<3;++c) {
+            int delta=abs((int)plain[i+c]-(int)decorated[i+c]);
+            if (delta>halo) halo=delta;
+        }
+    }
+    printf("F31%s D1C transparent colour max delta: %d\n",argv[4],halo);
+    if (halo>1) FAIL();
+    /* Keep the native button, frame and pose unchanged. The set-zero
+     * panel alone adds 60 Bob pieces with five front quads each. */
+    dungeon.map_door_set0[0]=1;
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives)) FAIL();
+    dungeon.map_door_set0[0]=0;
+    printf("F31%s D1C G248 vs set one primitives: %u/%u\n",
+           argv[4],frame_primitives,flat_primitives);
+    if (frame_primitives!=flat_primitives+60u*5u*2u) FAIL();
+    if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                    &quads,&flat_primitives) || frame_primitives!=flat_primitives ||
+        memcmp(decorated,plain,sizeof(plain))) FAIL();
     /* The same original door is two squares ahead from (16,6). F0121
      * selects the D2 frame graphics and C724/C725/C730 layout zones. */
     runtime->party_x=16;

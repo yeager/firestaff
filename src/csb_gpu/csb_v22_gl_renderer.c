@@ -87,7 +87,11 @@ typedef struct CSB_V22_GLActorTexture {
     int valid;
 } CSB_V22_GLActorTexture;
 
+#include "csb_v22_iron_grate.inc"
+enum { GRATE_VERTEX_COUNT = 6 * (sizeof(grate_faces) / sizeof(*grate_faces)) };
+
 typedef struct CSB_V22_GLState {
+    float grate_vertices[GRATE_VERTEX_COUNT * CSB_V22_DRAW_VERTEX_FLOATS];
     int width, height;
     int scene_width, scene_height;
     float background_rgb[3];
@@ -298,6 +302,20 @@ static const char scene_fragment_source[] =
 #include "csb_v22_normal_filter_glsl.inc"
 #include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
+    /* Quadratic B-spline on visible source colours only. G248's empty
+     * cells store palette 10 (flesh), which must never tint their edges.
+     * Coverage still comes from the nearest native texel. */
+    "vec4 grate_tint(sampler2D atlas,vec2 uv,vec4 rect){"
+    "vec2 sz=vec2(textureSize(atlas,0));"
+    "ivec2 lo=ivec2(rect.xy*sz),hi=ivec2(rect.zw*sz);"
+    "ivec2 center=ivec2(uv*sz);vec2 f=uv*sz-vec2(center)-0.5;"
+    "vec2 l=0.5*(0.5-f)*(0.5-f),r=0.5*(0.5+f)*(0.5+f);"
+    "vec2 w[3]=vec2[](l,1.0-l-r,r);vec4 sum=vec4(0.0);"
+    "for(int y=0;y<3;++y)for(int x=0;x<3;++x){"
+    "ivec2 p=clamp(center+ivec2(x-1,y-1),lo,hi);"
+    "vec4 c=texelFetch(atlas,p,0);sum+=c*(c.a*w[x].x*w[y].y);}"
+    "return sum/max(sum.a,0.0001);}"
+
 #include "csb_v22_horizontal_map_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
@@ -366,7 +384,12 @@ static const char scene_fragment_source[] =
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     /* Front frame relief follows the wall material with its own source UV and
      * per-face normals. Keep the native alpha test above for cutouts. */
-    "if(decal_mode==2 && shared_enabled!=0){"
+    "if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
+    "vec4 r=shared_rects[3];"
+    "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
+    "albedo=grate_tint(albedo_atlas,uv,r).rgb;"
+    "}}"
+    "else if(decal_mode==2 && shared_enabled!=0){"
     "vec2 p=world_pos.xy*3.2+vec2(0.31,0.17);"
     "vec3 stone=texture(shared_color,vec3(p,2.0)).rgb;"
     "vec3 orm=texture(shared_orm,vec3(p,2.0)).rgb;"
@@ -379,7 +402,8 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     /* Wall source color is interpolated within its atlas rectangle.
      * The native coverage test above remains unfiltered. */
-    "if(i>=2&&source_mask!=0)source=source_linear_tint(albedo_atlas,uv,r);"
+    "if(i>=2&&source_mask!=0)source=(i==3||i==4)?"
+    "grate_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     /* F31's floor and ceiling rasters retain their projected tint.
@@ -387,6 +411,17 @@ static const char scene_fragment_source[] =
      * adjacent tiles and changes of party pose share one material. */
     "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95){"
     "p=map_p;gx=map_gx;gy=map_gy;map_active=true;}"
+    /* Set zero is an open grey grate, including its damaged variant.
+     * The shared door carries timber and a knocker absent from F31 G248.
+     * Only sample fine, neutral grain. Keep rust and highlights from G248. */
+    "if(source_mask!=0 && (i==3 || i==4)){"
+    "vec2 g=p*2.7;"
+    "vec3 grain=textureGrad(shared_color,vec3(g,2),gx*2.7,gy*2.7).rgb;"
+    "vec3 gn=textureGrad(shared_normal,vec3(g,2),gx*2.7,gy*2.7).rgb;"
+    "float luma=dot(grain,vec3(0.2126,0.7152,0.0722));"
+    "albedo=source.rgb*(0.31+0.76*luma);"
+    "detail=vec4(mix(vec3(0.5,0.5,1.0),gn,0.24),0.54+0.12*luma);"
+    "metal=0.62;break;}"
     "float layer=i<3?float(i):3.0;"
     /* Rotate the seamless wall grain so it does not repeat the ceiling. */
     "if(i==2){p=vec2(p.y,1.0-p.x)+vec2(0.31,0.17);"
@@ -2033,6 +2068,52 @@ static int front_frame_vertices(const CSB_V22_GLWallDecal *decal,
     return count*6;
 }
 
+/* Source-only installations use the same fixed G248 atlas slot. */
+static const float native_grate[4] = {
+    (CSB_V22_F31_GRATE_X + 0.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_GRATE_Y + 0.5f)/CSB_V22_F31_ATLAS_HEIGHT,
+    (CSB_V22_F31_GRATE_X + 95.5f)/CSB_V22_F31_ATLAS_WIDTH,
+    (CSB_V22_F31_GRATE_Y + 87.5f)/CSB_V22_F31_ATLAS_HEIGHT
+};
+
+/* ReDMCSB DUNVIEW.C F0096:2651-2658 and F0111:4247-4260 select
+ * the set-zero D1 grating (G248). Its 25 square fasteners repeat across
+ * the panel. Keep its alpha-tested plane as the only shadow caster.
+ * A full front panel has the six vertices emitted by csb_v22_draw_packet_build.
+ * The UV bounds exclude split leaves, lifted sections and every other set. */
+static void draw_iron_grates(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
+{
+    const float *rect = state->shared_ready ? state->shared_rects[3] : native_grate;
+    for (int i = 0; i + 6 <= packet->vertex_count; i += 6) {
+        const float *a = packet->vertices + i * CSB_V22_DRAW_VERTEX_FLOATS;
+        const float *c = a + 2 * CSB_V22_DRAW_VERTEX_FLOATS;
+        if (a[7] != 1.0f || a[3] != rect[0] || a[4] != rect[1] ||
+            c[3] != rect[2] || c[4] != rect[3] || a[2] != c[2] ||
+            c[0] <= a[0] || c[1]-a[1] != 1.0f || a[2] >= 0.0f)
+            continue;
+        const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*a[2];
+        for (size_t f = 0; f < sizeof(grate_faces)/sizeof(*grate_faces); ++f) {
+            static const unsigned order[6] = {0,3,2,0,2,1};
+            for (unsigned j = 0; j < 6; ++j) {
+                const float *p = grate_points[grate_faces[f].index[order[j]]];
+                float *out = state->grate_vertices + (6*f+j)*CSB_V22_DRAW_VERTEX_FLOATS;
+                /* Project relief onto the same mask along the eye ray. */
+                float scale = 1.0f - CSB_V22_PROJECTION_B*p[2]/w;
+                out[0] = (a[0] + (c[0]-a[0])*p[0])*scale;
+                out[1] = CSB_V22_PROJECTION_EYE_Y +
+                    (a[1] + p[1] - CSB_V22_PROJECTION_EYE_Y)*scale;
+                out[2] = a[2]+p[2];
+                out[3] = rect[0] + (rect[2]-rect[0])*p[0];
+                out[4] = rect[1] + (rect[3]-rect[1])*p[1];
+                memcpy(out+5, grate_faces[f].normal, sizeof(grate_faces[f].normal));
+            }
+        }
+        glBufferData(GL_ARRAY_BUFFER, sizeof(state->grate_vertices),
+                     state->grate_vertices, GL_DYNAMIC_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, GRATE_VERTEX_COUNT);
+    }
+}
+
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_Submission *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
@@ -2638,6 +2719,9 @@ static int draw_internal(
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      11, &state->shared_rects[0][0]);
+    else
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[3]"),
+                     1, native_grate);
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
@@ -2687,6 +2771,7 @@ static int draw_internal(
     glUniform3f(glGetUniformLocation(state->scene_program,
                                     "previous_world_offset"), 0.0f, 0.0f, 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    draw_iron_grates(state, packet);
     /* Reflect the same source decals as the primary scene. The planar
      * shader clips geometry at the water plane; the reflected depth buffer
      * keeps decals behind intervening walls and door panels. A small depth

@@ -4520,3 +4520,10 @@ so they require separate source evidence before adding geometry.
 Review the transition from source-projected tint to world-space material
 in natural scenes on ultrawide displays. GPU tests verify the fade
 function and presentation, but do not establish perceptual quality.
+
+## CSB Modern iron grate review
+
+Review the set-zero grate at oblique angles and during opening and
+destruction in natural encounters. Closed front panels have relief.
+The other states retain their existing geometry, and distant panels
+scale the G248 mask.

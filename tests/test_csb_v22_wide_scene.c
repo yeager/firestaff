@@ -1,4 +1,5 @@
 #include "csb_v22_wide_scene.h"
+#include "csb_v22_source_projection.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,6 +67,28 @@ int main(int argc, char **argv)
                     (size_t)reference.wall_count * sizeof(reference.walls[0])))
                 return 1;
         }
+    }
+    /* D1C, D2C and D3C of the same original gate at (18,6). Validate
+     * the clear span between jambs and that the masked shadow follows it. */
+    runtime->current_level = 0;
+    runtime->party_y = 6;
+    runtime->party_dir = 1;
+    for (int depth = 1; depth <= 3; ++depth) {
+        static const int spans[] = {86, 58, 40};
+        int found = 0;
+        runtime->party_x = 18 - depth;
+        if (!csb_v22_wide_scene_prepare_full(runtime, 16, 9, rects, &scene)) return 1;
+        for (int i = 0; i < scene.packet.wall_count; ++i) {
+            const CSB_V22_DrawWall *wall = &scene.packet.walls[i];
+            if (!wall->masked || fabsf(wall->z0 + depth) > 0.05f ||
+                wall->z0 != wall->z1 || wall->x0 * wall->x1 >= 0.0f) continue;
+            float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*wall->z0;
+            float pixels = 80.0f * fabsf(wall->x1 - wall->x0) / w;
+            if (fabsf(pixels - spans[depth-1]) > 0.001f ||
+                fabsf(wall->x1 + wall->x0) > 0.001f) return 1;
+            ++found;
+        }
+        if (found != 1) return 1;
     }
     if (dungeon.level_count > 1) {
         runtime->current_level = 1;
