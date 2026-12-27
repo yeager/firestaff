@@ -1,3 +1,13 @@
+## Modern screen-space floor reflections
+
+The OpenGL presentation traces bounded half-resolution floor reflections
+before temporal resolve. Depth and ownership checks reject invalid hits,
+with HDR environment lighting retained for off-screen or unavailable data.
+The focused offscreen test verified changes only on the floor, zero-strength
+behavior and stale-depth rejection. The integrated 164-frame PC34 test
+passed. Reflections cannot show hidden or off-screen geometry. Physical GPU
+performance remains unmeasured. Set `FIRESTAFF_DM1_MODERN_SSR=0` to disable.
+
 ## Adaptive Modern GPU scene resolution
 
 A deterministic controller reduces only the scene target under sustained
