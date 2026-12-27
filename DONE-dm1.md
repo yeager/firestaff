@@ -33,12 +33,11 @@ with original media on CPU and OpenGL.
 ## The Vexirk’s robe and casting hands
 
 The [Bob model](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
-has a continuous folded robe, a shaped face and articulated fingers.
-The resting and raised hands have separate baked shading. Both
-renderers blend it across the cast as the fingers spread. The model
-now includes separate eyelids and irises, nostrils, lips, tapered
-wrists and the turned wool edges of the hood and cuffs. The CSB
-actor packet check also covers this denser model.
+uses a fitted CC0 MakeHuman head and two hand poses. All three
+derived OBJ files reproduced byte for byte from the pinned inputs.
+The 23,994-index mesh passed the shared CSB packet test. The Vexirk
+render test checks each iris and the grey smile separately, and
+requires shallow and pronounced wool relief on the lower robe.
 The CPU and OpenGL map 8 checks showed both G628 profiles, G627 and
 G630 under torchlight. The projected casts kept their ochre robes
 and blue arcs. In the G629 pair view both renderers preserved source

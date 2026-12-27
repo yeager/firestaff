@@ -64,7 +64,8 @@ int main(void){
   CHECK(dm1_modern_vexirk_skin(14,4055,84,2));
   CHECK(dm1_modern_vexirk_skin(14,4055,1175,2));
   CHECK(dm1_modern_vexirk_skin(14,4055,2779,1));
-  CHECK(dm1_modern_vexirk_skin(14,4055,3544,1));
+  CHECK(dm1_modern_vexirk_skin(14,4055,3464,1));
+  CHECK(!dm1_modern_vexirk_skin(14,4055,3465,0));
   CHECK(!dm1_modern_vexirk_skin(14,4055,83,3));
   CHECK(!dm1_modern_vexirk_skin(14,4055,3545,2));
   CHECK(!dm1_modern_vexirk_skin(14,3143,84,2));

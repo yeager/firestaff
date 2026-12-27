@@ -10,7 +10,7 @@ static inline int dm1_modern_vexirk_skin(int type,unsigned count,
                                         unsigned index,unsigned material){
     return type==14 && count==4055u &&
         ((material==2u && index>=84u && index<1176u) ||
-         (material==1u && index>=2779u && index<3545u));
+         (material==1u && index>=2779u && index<3465u));
 }
 
 static inline float dm1_skin_hash(int x,int y){

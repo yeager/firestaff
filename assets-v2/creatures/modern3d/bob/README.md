@@ -165,35 +165,57 @@ indices 3 and 5. The renderers identify the pair of browns in the
 projected 64×56 cutout and keep the streaks blue in those casts.
 Other palettes retain the raw red finish until verified separately.
 
-The nose projects past the sockets in profile. The lifted cheeks,
-tapered jaw and lower lip are inferred beneath the dark hood. The
-grey smile uses 56 points at offset 396. Keep the 40-point sash at
-1643 and the two 30-point inner trails at 3227. The first three
-rings of each trail carry the raw graphic's red streaks (8).
+The head has a continuous bridge, cheek, jaw and lip surface inside
+the hood. Each 26-point iris retreats behind the eye during the cast.
+The curled and extended hands use the same 343 vertices per hand.
+The wrists pass into gathered inner sleeves. A warm highlight follows
+the upward-facing fingers below the blue arcs. The grey smile, the
+two bright eyes and the ochre folds follow the PC34 graphics. The
+anatomy and motion between source frames are interpretations.
 
-Twelve uneven rings form one continuous robe. The sleeves join the
-shoulders and bunch above each cuff. Six sections per finger let
-the fingertips curl inward and spread apart during the cast.
-Both renderers vary thread spacing across the resting garment and
-perturb its normals and roughness. Bob verified all 39 named parts
-of the 3,335-vertex, 6,470-triangle mesh as closed with positive
-volume at rest, strike and both gait extremes. The fold depths,
-spark paths and motion between poses are interpretations.
+The 40-point sash starts at 2295 and the two inner spell trails at 3947.
+Keep the first three rings of each inner trail for the red streaks.
+The skin detail reads the face at [84,1176) and hands at [2779,3465).
+Both renderers blend the two contact shading tables for the 3,863
+vertices before the spell starts. The tables approximate how much
+ambient light reaches each surface from nearby triangles.
 
-The eye slits follow the cheek contours. Four rings form each palm
-between the wrist and the knuckles. The baker estimates how much
-ambient light reaches each surface from nearby triangles within a
-quarter of a model unit. Both renderers blend the two visibility
-tables as the Vexirk raises its hands. This approximates shading
-between the fingers and under the cowl. Eyes and spells stay luminous.
+Bob verified 26 closed parts with positive volume at rest, strike and
+both gait extremes. The mesh contains 4,055 vertices and 7,998 triangles.
+Only type 14 can use 24,000 indices. Its 23,994 expanded corners fit
+the 24,300-vertex CSB actor packet. The shared fixed array grew by 9,088
+bytes per mesh from the previous 19,456-index allocation. Other
+creature and item limits remain 16,384.
 
-The upper and lower lids frame recessed irises. During G630 the
-irises retreat behind the luminous eyes. The wrist narrows above
-the cuff, just below the thumb joint. Rolled edges follow the cowl
-and both cuffs. These details use 19,410 indices. Only type 14 can
-use the additional space up to 19,456 indices. The shared fixed
-mesh array grows by 6 KiB per instance, with the original 16,384
-limit retained for all other creatures and item imports.
+### CC0 anatomical sources and reproduction
+
+[14-vexirk-face.obj](14-vexirk-face.obj),
+[14-vexirk-hand.obj](14-vexirk-hand.obj) and
+[14-vexirk-curl.obj](14-vexirk-curl.obj) adapt the MakeHuman Community
+hm08 [base mesh](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj)
+and [age target](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-old.target).
+Both upstream files explicitly carry the September 2020
+[CC0 1.0 release](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md).
+The upstream notices identify Data Collection AB, Joel Palmius and
+Jonas Hauquier (2020) and credit Manuel Bastioni (2014) for the original
+target. The three derived OBJ parts are also released under CC0 1.0.
+No MakeHuman program code or Tripo export is used for these parts.
+
+Place both pinned files in a local directory with their original names.
+From the repository root, with NumPy 2.4.6 and fast-simplification 0.2.0,
+regenerate the three OBJ files in an existing output directory.
+
+```sh
+python3 tools/bob/fit_dm1_vexirk.py "$INPUT" "$OUTPUT"
+```
+
+The [fitter](../../../../tools/bob/fit_dm1_vexirk.py) checks the source
+hashes, applies the age target at 84%, cuts and caps the head and left
+hand, then reduces their triangles. It fits the brow, smile and crown
+to the hood, rotates the hand into the local wrist frame and bends the
+fingers for the resting pose. Bob mirrors the hands and applies the
+arm transforms. The checked-in OBJ files remain directly editable.
+Only the optional fitter reads the upstream assets.
 
 ## Magenta Worm G631–G634
 

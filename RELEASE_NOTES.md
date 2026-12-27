@@ -21,10 +21,10 @@
 - Lone PC34 Vexirks now turn and cast with their active animation.
   Modern restores the wall and floor behind their spell trails.
 
-- Modern DM1 Vexirks curl their fingers and lift their hands from
-  folded sleeves. Their eyes turn white as they cast, and the hood
-  has a raised seam around the face. The robes follow the ochre
-  colors seen under torchlight on map 8.
+- Modern DM1 Vexirks have a more detailed face beneath the hood.
+  Their fingers uncurl from gathered sleeves and catch golden light
+  as their eyes flash white. The robes retain the ochre colors seen
+  under torchlight on map 8.
 
 - Modern DM1 Screamers now use the recovered Tripo study for the
   crown shape, cyan markings and bark finish. Their roots still sweep
