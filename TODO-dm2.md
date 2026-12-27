@@ -6107,3 +6107,7 @@ Extend door/object ordering to proven same-pass source masks and
 standalone missile, stair and teleporter passes. Compare matched DOS
 poses with overlapping doors and objects. The strictly nearer object
 replay test does not establish full viewport parity.
+
+The full DOS M11 new-game regression still reports a food/water panel
+mismatch in the incremental local build. Verify the panel against the
+current source and retail media before claiming full regression coverage.

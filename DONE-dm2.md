@@ -5168,3 +5168,11 @@ the consumed potion with an empty flask and refreshes the selected hand
 and weight. Allocation or synchronization failure rolls back the
 transaction. The focused arithmetic test and seeded DOS hand test pass.
 Other potion kinds and out-of-range powers remain unavailable.
+
+## DOS inventory input precedence
+
+The PC inventory click table now takes precedence over the optional
+host sound dialog. The RAW4 sound icon overlaps the source return
+control, so its drawing rectangle cannot serve as the entire hit
+region. The host dialog remains accessible from unclaimed icon pixels.
+The focused DOS options test passes with the updated click selection.

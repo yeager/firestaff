@@ -59804,6 +59804,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         const DM2_V1_BootProfile *profile =
             (const DM2_V1_BootProfile *)state->dm2BootProfile;
         int source_slot = -1;
+        int source_route_claimed = 0;
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
         const DM2_V1_AssetLoader *eye_loader = dm2_v1_boot_asset_loader(profile);
@@ -59813,7 +59814,27 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         if (!dm2_v1_boot_query_blit_rect_for_dimensions(
                 profile, 5u, 224, 136, &viewport))
             return M11_GAME_INPUT_IGNORED;
-        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+        /* The DOS inventory table owns the close control at the overlapping
+         * RAW4 option picture. Dispatch its source event before any optional
+         * host sound dialog hit testing. */
+        {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+                dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask, NULL, NULL, &route))
+                source_route_claimed = route.accepted;
+            if (source_route_claimed && route.event_index == 11u &&
+                dm2_v1_runtime_select_status_champion(-1)) {
+                state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+        if (!source_route_claimed && (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
             eye_loader && dm2_v1_query_gdat_summary_image_receipt(eye_loader,
                 DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x11, &sound_image) &&
             sound_image.accepted &&

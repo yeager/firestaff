@@ -5655,8 +5655,10 @@ static int dos_resume_option_mode_fixture(
             goto done;
         }
         if (!pressed) {
+            DM2_V1_DungeonInputOwner sound_owner;
             DM2_V1_GdatRaw4BlitPlacement icon;
             DM2_V1_QueryGdatSummaryImageReceipt icon_image;
+            int sound_x = -1, sound_y = -1;
             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
             DM2_V1_GdatRaw4BlitPlacement button;
             DM2_V1_InterfaceRect viewport;
@@ -5707,13 +5709,30 @@ static int dos_resume_option_mode_fixture(
                     goto done;
                 }
             }
-            if (!dm2_v1_query_gdat_summary_image_receipt(loader,
+            /* The optional host sound dialog may use only icon pixels
+             * unclaimed by the DOS source input table. */
+            if (!dm2_v1_dungeon_input_owner_init(&sound_owner, profile->graphics_md5) ||
+                !dm2_v1_query_gdat_summary_image_receipt(loader,
                     DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x11, &icon_image) ||
                 !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
-                    0x238, icon_image.metadata.width, icon_image.metadata.height, &icon) ||
-                M11_GameView_HandlePointerButton(view,
-                    viewport.x + icon.destination.x + icon.destination.w / 2,
-                    viewport.y + icon.destination.y + icon.destination.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    0x238, icon_image.metadata.width, icon_image.metadata.height, &icon))
+                goto done;
+            for (int iy = 0; iy < icon.destination.h && sound_x < 0; ++iy)
+                for (int ix = 0; ix < icon.destination.w; ++ix) {
+                    DM2_V1_DungeonInputReceipt route;
+                    int x = viewport.x + icon.destination.x + ix;
+                    int y = viewport.y + icon.destination.y + iy;
+                    if (!dm2_v1_dungeon_input_owner_route_pc_view(&sound_owner,
+                            DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                            (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                            NULL, NULL, &route) || !route.accepted) {
+                        sound_x = x;
+                        sound_y = y;
+                        break;
+                    }
+                }
+            if (sound_x < 0 || M11_GameView_HandlePointerButton(view, sound_x, sound_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                     M11_GAME_INPUT_REDRAW || !view->dm2DosSoundDialogActive)
                 { fputs("sound dialog open failed\n", stderr); goto done; }
             /* Rect 0x168 starts the text label after the eight controls.
@@ -5898,9 +5917,7 @@ static int dos_resume_option_mode_fixture(
                     M11_GAME_INPUT_REDRAW || view->dm2DosSoundDialogActive)
                 { fprintf(stderr, "sound dialog mode or close failed a=%u b=%u active=%d\n",
                           a, b, view->dm2DosSoundDialogActive); goto done; }
-            if (M11_GameView_HandlePointerButton(view,
-                    viewport.x + icon.destination.x + icon.destination.w / 2,
-                    viewport.y + icon.destination.y + icon.destination.h / 2,
+            if (M11_GameView_HandlePointerButton(view, sound_x, sound_y,
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
                 !view->dm2DosSoundDialogActive ||
                 M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) !=

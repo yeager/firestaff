@@ -10444,3 +10444,4 @@ through $D1F6. Interactive native movement remains under verification.
   nearer door pixels over source-ordered objects. Potion effects and
   same-pass door ordering remain under verification.
 - DM2: support bounded stamina-potion consumption and empty-flask replacement.
+- DM2: preserve DOS inventory return input where the host sound icon overlaps it.
