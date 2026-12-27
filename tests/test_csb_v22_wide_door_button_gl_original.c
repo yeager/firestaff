@@ -36,7 +36,7 @@ static uint8_t *read_file(const char *path, size_t *size)
 
 /* Compare the production contour filter with bilinear interpolation of
  * every decoded G248 texel. The original source has index 10 in its holes. */
-static int check_grate_contour(const uint8_t *indices)
+static int check_door_materials(const uint8_t *indices)
 {
     enum { SW=96, SH=88, TW=384, TH=176 };
     static uint8_t rgba[SW*SH*4];
@@ -54,6 +54,17 @@ static int check_grate_contour(const uint8_t *indices)
         "float shadow=door_shadow_coverage(atlas,uv,r,r);"
         "float other=door_shadow_coverage(atlas,uv,r,vec4(0));"
         "color=vec4(a,shadow,other,1);}";
+    static const char *metal_fragment =
+        "#version 330 core\n"
+        "uniform sampler2D albedo_atlas;out vec4 color;"
+        "vec4 grate_tint(sampler2D a,vec2 p,vec4 r){return texture(a,p);}"
+        "vec4 horizontal_ceiling_tint(sampler2D a,vec2 p,vec4 r){return texture(a,p);}"
+#include "../src/csb_gpu/csb_v22_timber_glsl.inc"
+#include "../src/csb_gpu/csb_v22_riveted_glsl.inc"
+        "void main(){vec3 c;vec4 d;vec2 p=gl_FragCoord.xy/vec2(384,176);"
+        "vec4 r=vec4(0.5/96.0,0.5/88.0,95.5/96.0,87.5/88.0);"
+        "riveted_material(p,r,vec2(1.0/384.0,0),vec2(0,1.0/176.0),c,d);"
+        "color=d;}";
     GLuint vs=0,fs=0,program=0,vao=0,texture=0,target=0,fbo=0;
     GLint ok=0;
     int success=0, fractional=0, contour_changes=0, max_error=0;
@@ -109,9 +120,32 @@ static int check_grate_contour(const uint8_t *indices)
         fractional+=actual>0 && actual<255;
         contour_changes+=(actual>=128)!=(nearest>=128);
     }
-    success=fractional>100 && contour_changes>0;
+    if (fractional<=100 || !contour_changes) goto done;
     printf("G248 contour: fractional=%d, threshold changes=%d, max error=%d\n",
            fractional,contour_changes,max_error);
+    glDeleteProgram(program); program=0;
+    glShaderSource(fs,1,&metal_fragment,NULL); glCompileShader(fs);
+    glGetShaderiv(fs,GL_COMPILE_STATUS,&ok); if (!ok) goto done;
+    program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs);
+    glLinkProgram(program); glGetProgramiv(program,GL_LINK_STATUS,&ok);
+    if (!ok) goto done;
+    glUseProgram(program); glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,TW,TH,GL_RGBA,GL_UNSIGNED_BYTE,plain);
+    if (glGetError()!=GL_NO_ERROR) goto done;
+    {
+        int nx_low=255,nx_high=0,rough_low=255,rough_high=0;
+        for (int i=0;i<TW*TH;++i) {
+            int nx=plain[4*i],rough=plain[4*i+3];
+            if (nx<nx_low) nx_low=nx;
+            if (nx>nx_high) nx_high=nx;
+            if (rough<rough_low) rough_low=rough;
+            if (rough>rough_high) rough_high=rough;
+        }
+        printf("G254 forged metal: normal %d..%d, roughness %d..%d\n",
+               nx_low,nx_high,rough_low,rough_high);
+        success=nx_high-nx_low>=4 && nx_high-nx_low<80 &&
+                rough_high-rough_low>=8 && rough_high-rough_low<80;
+    }
 done:
     if (dither) glEnable(GL_DITHER);
     glBindFramebuffer(GL_FRAMEBUFFER,0); glUseProgram(0);
@@ -241,7 +275,7 @@ int main(int argc, char **argv)
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
             decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||
-        part.pixel_fnv1a!=0xdee3684au || !check_grate_contour(decoded)) FAIL();
+        part.pixel_fnv1a!=0xdee3684au || !check_door_materials(decoded)) FAIL();
     if (!csb_v22_source_projection(W,H,projection) ||
         !csb_v22_gl_viewport_open(&viewport,W,H,&profile,palette)) FAIL();
     /* G453 has five beveled bands of four quads and one front cap. */

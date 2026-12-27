@@ -323,6 +323,7 @@ static const char scene_fragment_source[] =
     "return sum/max(sum.a,0.0001);}"
 
 #include "csb_v22_timber_glsl.inc"
+#include "csb_v22_riveted_glsl.inc"
 #include "csb_v22_horizontal_map_glsl.inc"
 #include "csb_v22_wall_contact_glsl.inc"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
@@ -402,8 +403,7 @@ static const char scene_fragment_source[] =
     "vec4 tr=shared_rects[5];vec4 rr=shared_rects[6];"
     "if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,rr.xy))&&"
     "all(lessThanEqual(uv,rr.zw))){"
-    "albedo=source_linear_tint(albedo_atlas,uv,rr).rgb;"
-    "detail=vec4(0.5,0.5,1.0,0.48);metal=0.64;}"
+    "riveted_material(uv,rr,uv_dx,uv_dy,albedo,detail);metal=0.64;}"
     "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
     "all(lessThanEqual(uv,tr.zw))){"
     "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"

@@ -1,3 +1,11 @@
+## CSB Modern forged-metal finish
+
+G254 uses source-coordinate forged-metal normals and roughness with
+footprint filtering. Its color uses the existing masked tint filter.
+The focused GPU test checks bounded normal and roughness variation in the
+production shader, and F31E/J door tests passed on default and software GL.
+The surface is procedural and natural views still need visual review.
+
 ## CSB Modern riveted door
 
 Closed set-two panels have 20 beveled rails around four stepped recesses
