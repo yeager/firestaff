@@ -66,6 +66,55 @@ def find_init(module):
         pos += 2
 
 
+def find_vector_install(module, fixups, data_segment):
+    """Find a source-shaped FFh set-vector call to a DOS AH=25h helper.
+
+    Return the call and DOS interrupt module offsets. The pointer's source
+    symbol cannot be established from this instruction pattern alone.
+    """
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_16
+    decoder = Cs(CS_ARCH_X86, CS_MODE_16)
+    matches = []
+    for fixup in sorted(fixups):
+        call = fixup - 3
+        if call < 9 or call + 5 > len(module) or module[call] != 0x9a:
+            continue
+        dest, segment = struct.unpack_from("<HH", module, call + 1)
+        helper = segment * 16 + dest
+        if helper >= len(module):
+            continue
+        before = list(decoder.disasm(module[call - 9:call], call - 9))
+        if (len(before) != 5 or
+                [(i.mnemonic, i.op_str) for i in before[:1] + before[2:]] !=
+                [("push", "ds"), ("push", "ax"), ("mov", "ax, 0xff"), ("push", "ax")] or
+                before[1].mnemonic != "mov" or not before[1].op_str.startswith("ax, ")):
+            continue
+        code = list(decoder.disasm(module[helper:helper + 20], dest, count=7))
+        expected = [("push", "bp"), ("mov", "bp, sp"), ("mov", "ah, 0x25"),
+                    ("mov", "al, byte ptr [bp + 6]"), ("push", "ds"),
+                    ("lds", "dx, ptr [bp + 8]"), ("int", "0x21")]
+        if [(i.mnemonic, i.op_str) for i in code] == expected:
+            try:
+                table_offset = int(before[1].op_str.split(", ")[1], 0)
+            except (ValueError, IndexError):
+                continue
+            table = data_segment * 16 + table_offset
+            # ReDMCSB's P31J video vector contains 21 far pointers.
+            if table + 21 * 4 > len(module):
+                continue
+            targets = []
+            for slot in range(21):
+                pos = table + slot * 4
+                ip, cs = struct.unpack_from("<HH", module, pos)
+                if pos + 2 not in fixups or cs * 16 + ip >= len(module):
+                    break
+                targets.append((cs, ip))
+            # Source slots 17 through 20 all use F8170_Return0.
+            if len(targets) == 21 and len(set(targets[17:])) == 1:
+                matches.append((call, helper + code[-1].address - dest, table, targets))
+    return matches
+
+
 def trace_candidate(module, fixups, entry, target, limit=10000):
     """Explore direct transfers with assumed call/interrupt returns.
 
@@ -140,8 +189,25 @@ def main():
         path = trace_candidate(module, fixups, (entry[1], entry[0]), matches[0])
         if path is None:
             raise ValueError("No direct candidate path within the bound")
+        # The Borland startup loads the relocated data segment into DX.
+        # This is an edition-specific diagnostic for the pinned driver.
+        if (entry[1], entry[0]) != (0, 0) or module[:1] != b"\xba" or 1 not in fixups:
+            raise ValueError("Unexpected driver startup")
+        data_segment = struct.unpack_from("<H", module, 1)[0]
+        vector = find_vector_install(module, fixups, data_segment)
+        if len(vector) != 1:
+            raise ValueError("Expected one source-shaped FFh vector setter")
+        call, interrupt, table, targets = vector[0]
+        vector_path = trace_candidate(module, fixups, (entry[1], entry[0]), interrupt)
+        if vector_path is None:
+            raise ValueError("No direct candidate path to vector setter within the bound")
         print(f"Graphics initialization at module offset {matches[0]:#x}; {len(fixups)} fixups")
+        print(f"FFh vector setter candidate at {call:#x}; DOS interrupt at {interrupt:#x}")
+        print(f"Video vector candidate at {table:#x}: {len(targets)} relocated far pointers")
         for (cs, ip), (target_cs, target_ip) in path:
+            print(f"Far call/jump {cs:04x}:{ip:04x} -> {target_cs:04x}:{target_ip:04x}")
+        print("Far edges to DOS vector setter:")
+        for (cs, ip), (target_cs, target_ip) in vector_path:
             print(f"Far call/jump {cs:04x}:{ip:04x} -> {target_cs:04x}:{target_ip:04x}")
         print("Static candidate path only. Calls and interrupts may return; no hardware execution.")
         return 0

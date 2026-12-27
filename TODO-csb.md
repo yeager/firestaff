@@ -34,8 +34,8 @@ HUD and gameplay coordinates. The current path retains source framing.
 The pcrecomp comparison covers launcher load-module windows. The packed
 CSBGAME has separate entry candidates and a character-generator port
 pattern. The separate NEC16 driver has a source-matched static graphics
-initialization path. Trace its BIOS requests, vector installation and game
-calls in a PC-98 emulator, then capture a matched video frame. Static
+initialization path and FFh vector setter candidate. Trace its BIOS
+requests, vector installation and game calls in a PC-98 emulator, then capture a matched video frame. Static
 paths and isolated instruction comparisons do not establish execution.
 The temporary harness adjustments remain necessary for this host.
 

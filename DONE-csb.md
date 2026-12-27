@@ -1,3 +1,11 @@
+## CSB PC-9801 video vector candidate
+
+The NEC16 static audit now follows the FFh setter call to DOS INT 21h
+AH=25h and verifies the shape of the 21 relocated video vector pointers.
+Four ordinary instructions passed 64 isolated pcrecomp/Unicorn vector
+pairs. Four focused tests passed. Actual vector installation and dispatch
+remain unverified. See the [audit guide](docs/csb/PC9801_ENTRY_AUDIT.md).
+
 ## CSB PC-9801 NEC16 graphics initialization audit
 
 The original NEC16 driver has a source-matched graphics initialization

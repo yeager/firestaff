@@ -130,3 +130,26 @@ pairs using the temporary harness corrections described above. The
 interrupts and port write were excluded from those differential tests.
 Three synthetic diagnostic tests passed. No PC-98 framebuffer or matched
 Firestaff frame was captured.
+
+### Video vector installation candidate
+
+The same diagnostic follows the NEC16 direct-transfer path to a far call
+at module offset 0x2f0e. Its preceding instructions push the data segment,
+offset 0x4ee and vector number FFh. The relocated call targets 02fa:0017,
+whose helper loads AH=25h, AL from the vector argument and DS:DX from the
+pointer argument before INT 21h at module offset 0x2fc3. This agrees with
+the source `setvect(C255_DM_VIDEO_INTERRUPT, &G8141_apc_VideoDriverVector)`
+at `NEC816.C:3016` and the FFh definition in `DEFS.H:4336`.
+
+The startup data segment plus that pointer identifies module offset 0x34be.
+All 21 vector slots have relocated far pointers into the module; the final
+four share a target, as in the source vector at `NEC816.C:2917–2947`.
+The source identifies the table as the video driver interface. The game
+retrieves it using `getvect` in `NECIO.C:3590`. The diagnostic checks
+the table shape and candidate path, not DOS vector state or a game call.
+
+Four unrelocated instructions at offsets 0x2f06, 0x2f0a, 0x2fba and
+0x2fbc passed 64 isolated pcrecomp/Unicorn vector pairs. The DOS interrupt
+and far call were excluded. Four focused tests passed with Capstone.
+An emulator trace must still establish vector installation, retrieval and
+dispatch during a real game launch.
