@@ -25,7 +25,9 @@ source artwork. Verify full live visual parity and frame time on target
 GPUs, and continue authoring individual non-weapon item and ornament geometry.
 The source-owned interface remains reconstructed from the original grid.
 
-Review glass refraction and transmission between overlapping items.
+Review ray bending and multiple glass layers. The current
+[flask path](docs/dm1/tripo-item-import.md#long-neck-flasks) handles
+one layer of same-pixel transmission for verified floor stacks.
 Check residual sprite shadows where a floor item is fully obscured,
 lacks a model or shares the view with creatures.
 

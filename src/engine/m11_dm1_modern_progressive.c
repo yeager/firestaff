@@ -778,6 +778,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonThings_Compat *things=view->world.things;
     unsigned count=M11_GameView_GetDm1FloorItemDrawCount(),used=0,meshes=0;
     int direction=view->world.party.direction&3,initial=scene->primitiveCount;
+    int floorOnly=1;
     memset(bound,0,64);
     if(!count || count>=64 || !things ||
        !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,writers,
@@ -843,6 +844,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
         dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
+        if(!item.floorItemLane || item.sourceZone!=2500 || !primitive.sourceItemMesh)
+            floorOnly=0;
         /* G572 can disappear behind a side wall or expose a mismatched
          * backdrop at distance. Both G572 and G577 use only verified D1C draws. */
         if(!primitive.sourceItemMesh&&
@@ -859,6 +862,22 @@ static int progressive_bind_items(const M11_GameViewState *view,
         if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
         used+=width*height*4u;
         bound[ordinal]=1u;++meshes;
+    }
+    /* One layer only. F0115 supplies the draw order and the full set of
+     * source receipts. A missing writer or unverified backdrop vetoes it. */
+    if(floorOnly && !initial && count>1 && meshes==count){
+        const Dm1ModernPrimitive *front=&scene->primitives[count-1];
+        if(dm1_modern_item_glass(front->sourceItemType,front->sourceItemSubtype,2))
+            for(unsigned i=0;i+1<count;i++){
+                const Dm1ModernPrimitive *rear=&scene->primitives[i];
+                if(rear->sourceMaskX<front->sourceMaskX+front->sprite.width &&
+                   rear->sourceMaskY<front->sourceMaskY+front->sprite.height &&
+                   front->sourceMaskX<rear->sourceMaskX+rear->sprite.width &&
+                   front->sourceMaskY<rear->sourceMaskY+rear->sprite.height){
+                    scene->sourceFlaskStack=1;
+                    break;
+                }
+            }
     }
     return (int)meshes;
 fail:
@@ -1515,6 +1534,7 @@ static int progressive_compose(const M11_GameViewState *view,
                                itemWriters,itemBound);
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
+    if(!allItems)scene.sourceFlaskStack=0;
     if(creatures || allItems){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */

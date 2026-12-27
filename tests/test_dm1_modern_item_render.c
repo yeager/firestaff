@@ -90,6 +90,62 @@ static Dm1ModernGl gl;
 static uint16_t gpuMaterial[N];
 #endif
 #ifdef DM1_ITEM_RED_POTION_TEST
+/* Keep the foreground flask fixed and switch a larger rear flask
+ * between red and green. These two rear materials share the same mesh.
+ * Only the left half of the source page belongs to the floor. */
+static int stack_check(const Dm1ModernCamera *camera,int gpu)
+{
+ static float red[N*3],opaqueDepth[N],opaqueVelocity[N*2];
+ static uint16_t ids[N];
+ Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
+ Dm1ModernPrimitive original=scene.primitives[0],front=original;
+ front.sourceMaskX=104;front.sourceMaskY=92;
+ front.sprite=(Dm1ModernTexture){mask,16,18,16*4};
+ front.width=0.096f;front.height=0.135f;
+ Dm1ModernPrimitive rear=front;
+ rear.x=rear.previousX=7.4f;rear.width=0.24f;rear.height=0.30f;
+ scene.primitives[0]=rear;
+ if(!dm1_modern_scene_add_primitive(&scene,&front))return 0;
+ for(int pass=0;pass<3;pass++){
+  scene.sourceFlaskStack=pass!=0;
+  scene.primitives[0].sourceItemSubtype=pass==2?0:16;
+#ifdef DM1_ITEM_RENDER_GL
+  if(gpu){
+   if(!dm1_modern_gl_render(&gl,&scene,camera,&frame))return 0;
+  }else
+#endif
+  if(!dm1_modern_scene_render(&scene,camera,&frame))return 0;
+  if(!pass){
+   memcpy(opaqueDepth,depth,sizeof(depth));
+   memcpy(opaqueVelocity,velocity,sizeof(velocity));
+   memcpy(ids,material,sizeof(ids));
+  }else if(memcmp(opaqueDepth,depth,sizeof(depth)) ||
+           memcmp(opaqueVelocity,velocity,sizeof(velocity)) ||
+           memcmp(ids,material,sizeof(ids)))return 0;
+  if(pass==1)memcpy(red,hdr,sizeof(red));
+ }
+ int changed=0,body=0,blocked=0;
+ for(int i=0;i<N;i++){
+  if(ids[i]!=13 || depth[i]>1.6f)continue;
+  /* Supersampling averages both material-13 surfaces at silhouette
+   * edges. Compare only the interior of the foreground projection. */
+  if(gpu==2 && (i<W || i>=N-W || depth[i-1]>1.6f || depth[i+1]>1.6f ||
+                depth[i-W]>1.6f || depth[i+W]>1.6f))continue;
+  float dr=red[3*i]-hdr[3*i],dg=hdr[3*i+1]-red[3*i+1];
+  if(!isfinite(dr)||!isfinite(dg))return 0;
+  if(i%W>=W/2){
+   if(fabsf(dr)>0.001f || fabsf(dg)>0.001f)return 0;
+   blocked++;
+  }else if(dr>0.001f && dg>0.001f){
+   changed++;
+   body+=i/W>H/2+2;
+  }
+ }
+ printf("G%d %s transmitted rear color %d, body %d, protected %d\n",
+        potionSubtype==20?579:501,gpu==2?"GL 2x":gpu?"GL":"CPU",changed,body,blocked);
+ scene.primitives[0]=original;scene.primitiveCount=1;scene.sourceFlaskStack=0;
+ return changed>=5 && blocked>100 && (potionSubtype==20?body>=50:body==0);
+}
 /* Only the left half is eligible floor. Varying the background must
  * affect the neck and empty body, preserving depth and ownership. */
 static int glass_check(const Dm1ModernCamera *camera,int gpu)
@@ -133,7 +189,8 @@ static int glass_check(const Dm1ModernCamera *camera,int gpu)
  }
  printf("G%d %s transmitted neck %u, body %u, protected %u\n",
         potionSubtype==20?579:501,gpu?"GL":"CPU",neck,body,blocked);
- return neck>100 && blocked>500 && (potionSubtype==20?body>500:body==0);
+ return neck>100 && blocked>500 && (potionSubtype==20?body>500:body==0) &&
+        stack_check(camera,gpu);
 }
 #endif
 #ifdef DM1_ITEM_GREAVES_TEST
@@ -360,7 +417,8 @@ static int render(int clipped,unsigned *coverage)
  if(!clipped && (potionSubtype==6 || potionSubtype==20)){
   if(!glass_check(&camera,0))return 0;
 #ifdef DM1_ITEM_RENDER_GL
-  if(!glass_check(&camera,1))return 0;
+  if(!glass_check(&camera,1) || !dm1_modern_gl_set_supersampling(&gl,2) ||
+     !stack_check(&camera,2) || !dm1_modern_gl_set_supersampling(&gl,1))return 0;
 #endif
  }
 #endif

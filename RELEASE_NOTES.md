@@ -6,6 +6,9 @@
 - Give the Screamer raised leaf folds, cyan highlights and furrowed bark
   in Modern DM1. The relief follows its existing animation.
 
+- Show the color of overlapping floor items through the clear glass of
+  a foreground flask in Modern DM1.
+
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 

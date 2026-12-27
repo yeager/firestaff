@@ -170,6 +170,7 @@ typedef struct Dm1ModernScene {
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;
+    uint8_t sourceFlaskStack; /* Restored F0115 floor stack ending in a clear flask. */
     float environmentColor[3];
     Dm1ModernAtmosphere atmosphere;
     Dm1ModernEnvironment environment;
@@ -247,6 +248,30 @@ static inline int dm1_modern_source_pixel_scale(int width, int height)
     if (width < 2 * 224 || width > DM1_MODERN_SOURCE_MAX_SCALE * 224 || width % (2 * 224)) return 0;
     int scale = width / 224;
     return height == scale * 136 ? scale : 0;
+}
+
+/* The final G501/G579 is at most 16x18 PC34 pixels. Include one texel
+ * around it for the projected mesh and subpixel camera jitter. */
+typedef struct Dm1ModernFlaskRect { int x,y,w,h; } Dm1ModernFlaskRect;
+static inline int dm1_modern_flask_rect(const Dm1ModernScene *s,
+    const Dm1ModernPrimitive *p, int scale, Dm1ModernFlaskRect *out)
+{
+    if(!s->sourceFlaskStack || !s->sourceSurfaceLuminance || scale<=0 ||
+       s->primitiveCount<2 || s->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY ||
+       p!=&s->primitives[s->primitiveCount-1] || !p->sourceItemMesh ||
+       !p->sourceVisibility.rgba8 || p->materialId!=13 ||
+       p->sprite.width<1 || p->sprite.width>16 ||
+       p->sprite.height<1 || p->sprite.height>18)return 0;
+    int x=p->sourceMaskX,y=p->sourceMaskY-33;
+    int right=x+p->sprite.width,bottom=y+p->sprite.height;
+    if(x<0 || y<0 || right>224 || bottom>136)return 0;
+    if(x>0)x--;
+    if(y>0)y--;
+    if(right<224)right++;
+    if(bottom<136)bottom++;
+    out->x=x*scale;out->y=y*scale;
+    out->w=(right-x)*scale;out->h=(bottom-y)*scale;
+    return 1;
 }
 
 /* A side-band item is world geometry without a central sprite or mask.

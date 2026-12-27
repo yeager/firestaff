@@ -224,18 +224,27 @@ Verified G501 and G579 on PC34 maps 4 and 3. CPU and OpenGL kept all
 A separate dark-to-bright floor test changed 2,583 neck samples per
 model and roughly 9,576 empty-body samples. The blue body and all
 14,993 samples over a wall were unchanged. The test also checks depth
-and material IDs. Transmission uses the saved floor and an estimate of
-diffuse lighting. It is limited to a single model with eligible floor
-samples.
+and material IDs. The single-model path uses the saved floor and
+an estimate of diffuse lighting.
+
+## Modern flask transmission in floor stacks
+
+A final clear flask can transmit the same-pixel shaded color of earlier
+models in a fully restored floor stack. At (30,20,S) on PC34 map 7,
+CPU and OpenGL each changed 939 samples in the empty flask after two
+controlled drops. A separate rear-color test passed on CPU, OpenGL and
+2× supersampled OpenGL with unchanged depth, motion and material IDs.
+See [long-neck flasks](docs/dm1/tripo-item-import.md#long-neck-flasks).
 
 ## Modern flask pickup and stacked shadows
 
 Recruited TIGGY through her mirror and used normal pointer input to pick up
 G501, G579 and G567 at controlled map approaches. The three backpack slots
 showed the correct meshes once the pointer moved away. Two drops onto the
-same map 7 cell produced 56 overlapping opaque pixels. CPU and OpenGL
-restored the original floor indices for all 56, including seven shadow
-pixels. Restoration requires models for every draw and no creature writes.
+same map 7 cell produced 38 overlapping opaque pixels at the corrected
+27/32 scale. CPU and OpenGL restored the original floor indices for
+all 38, including four shadow pixels. Restoration requires models for
+every draw and no creature writes.
 
 ## Modern long-neck flasks
 

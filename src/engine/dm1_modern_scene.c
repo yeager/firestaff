@@ -1189,6 +1189,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     p->sourceCreatureFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||p->sourceMaskY+p->sprite.height>169))
   return 0;
+ Dm1ModernFlaskRect rect={0};
+ float *behind=NULL;
+ int stack=dm1_modern_flask_rect(scene,p,sourceScale,&rect);
  Dm1ModernPrimitive itemPose;
  const DM1ModernCreatureImport *asset;
  if(p->sourceItemMesh){
@@ -1247,6 +1250,15 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   }
   out->roughness=mat.roughness;out->metallic=mat.metallic;out->u=v->u;out->v=v->v;
  }
+ /* Snapshot the shaded floor and preceding items before the first
+  * triangle of the flask. Never feed back its own far-facing surface. */
+ if(stack){
+  behind=malloc((size_t)rect.w*rect.h*3*sizeof(float));
+  if(!behind)goto done;
+  for(int row=0;row<rect.h;row++)
+   memcpy(behind+3*row*rect.w,frame->hdrRgb+3*((rect.y+row)*frame->width+rect.x),
+          rect.w*3*sizeof(float));
+ }
  const int isolatedItem=p->sourceItemMesh && p->materialId==13 &&
      p->sourceVisibility.rgba8 && scene->primitiveCount==1 && scene->sourceSurfaceLuminance;
  float floorDiffuse[3];
@@ -1289,7 +1301,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&!trolin&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
-  int glass=isolatedItem &&
+  int glass=(isolatedItem || stack) &&
       dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,
                             mesh->vertices[mesh->indices[i]].material);
   int tree=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==6&&
@@ -1456,22 +1468,29 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     * retaining the dielectric GGX highlight and the original depth. */
    if(glass){
     size_t pixel=(size_t)(y/sourceScale)*s->sourceSurfaceOwnerStride+x/sourceScale;
-    if(s->sourceSurfaceOwner[pixel]==2u){
-     unsigned luma=s->sourceSurfaceLuminance[pixel];
-     if(s->sourceSmoothSurfaces){
-      uint8_t sample[4]={0};
-      source_surface_sample(s,x,y,sourceScale,2,2,sample);
-      luma=sample[0];
+    if(s->sourceSurfaceOwner[pixel]==2u &&
+       (!stack || (x>=rect.x && x<rect.x+rect.w && y>=rect.y && y<rect.y+rect.h))){
+     float incoming[3];
+     if(stack){
+      memcpy(incoming,behind+3*((y-rect.y)*rect.w+x-rect.x),sizeof(incoming));
+     }else{
+      unsigned luma=s->sourceSurfaceLuminance[pixel];
+      if(s->sourceSmoothSurfaces){
+       uint8_t sample[4]={0};
+       source_surface_sample(s,x,y,sourceScale,2,2,sample);
+       luma=sample[0];
+      }
+      float floorLight=fminf(1.0f,source_luminance_hdr(luma));
+      for(int k=0;k<3;k++)incoming[k]=0.60f*floorLight+0.40f*floorDiffuse[k];
      }
      float nv=limit(dot(normal,view),0.0f,1.0f);
      float pass=0.96f*(1.0f-powf(1.0f-nv,5.0f));
      float transmission=0.69f*pass*pass*pass*pass;
-     float floorLight=fminf(1.0f,source_luminance_hdr(luma));
      static const float tint[3]={0.63f,0.88f,1.0f};
      mat.metallic=0;
      for(int k=0;k<3;k++){
       mat.baseColor[k]*=1.0f-transmission;
-      emissive[k]+=transmission*tint[k]*(0.60f*floorLight+0.40f*floorDiffuse[k]);
+      emissive[k]+=transmission*tint[k]*incoming[k];
      }
     }
    }
@@ -1495,6 +1514,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  }
  result=1;
 done:
+ free(behind);
  free(vertices);
  return result;
 }
@@ -1883,7 +1903,9 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
 #endif
  if(!render_columns(s,camera,frame,0,frame->width,sourceScale,skipBegin,skipEnd,
                     fx,fz,focal,pointShadowValues,wallTarget))return 0;
- if(!draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
+ /* In a verified floor stack all primitives are item material 13.
+  * Calibrate the floor before capturing the underlay, as GL does. */
+ if(!s->sourceFlaskStack && !draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                      &environmentCache))return 0;
  if(s->sourceStaticHdrScale!=1.0f||s->sourceSurfaceLuminance){
   float target[256];
@@ -1924,6 +1946,8 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
     }
    }
  }
+ if(s->sourceFlaskStack && !draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
+                     &environmentCache))return 0;
  return dm1_modern_contact_shadows(s,camera,frame);
 }
 
@@ -1971,6 +1995,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  workspace->sourceWallBevel=NULL;
  workspace->sourceSurfaceDetail=NULL;
  workspace->sourceSurfaceLuminance=NULL;
+ workspace->sourceFlaskStack=0;
  workspace->sourceWallLuminance=0;
  workspace->sourceWallTemporal=0;
  workspace->sourceDoorLuminance=0;

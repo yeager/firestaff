@@ -22,6 +22,7 @@ typedef void (APIENTRY GlGenTexturesProc)(GLsizei,GLuint *);
 typedef void (APIENTRY GlBindTextureProc)(GLenum,GLuint);
 typedef void (APIENTRY GlTexImage2DProc)(GLenum,GLint,GLint,GLsizei,GLsizei,GLint,GLenum,GLenum,const void *);
 typedef void (APIENTRY GlTexSubImage2DProc)(GLenum,GLint,GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,const void *);
+typedef void (APIENTRY GlCopyTexSubImage2DProc)(GLenum,GLint,GLint,GLint,GLint,GLint,GLsizei,GLsizei);
 typedef void (APIENTRY GlTexParameteriProc)(GLenum,GLenum,GLint);
 typedef void (APIENTRY GlTexParameterfProc)(GLenum,GLenum,GLfloat);
 typedef void (APIENTRY GlGetFloatvProc)(GLenum,GLfloat *);
@@ -74,6 +75,7 @@ typedef struct GlApi {
  GlBindTextureProc *BindTexture;
  GlTexImage2DProc *TexImage2D;
  GlTexSubImage2DProc *TexSubImage2D;
+ GlCopyTexSubImage2DProc *CopyTexSubImage2D;
  GlTexParameteriProc *TexParameteri;
  GlDeleteTexturesProc *DeleteTextures;
  PFNGLACTIVETEXTUREPROC ActiveTexture;
@@ -115,6 +117,7 @@ typedef struct GlState {
  GLuint reflectionFbo,reflectionTexture;
  int reflectionApplied,geometryValid;
  GLuint sampleFbo,sampleColor,sampleDepth;
+ GLuint flaskUnderlay;
  GLuint shadowFbo,shadowCube,shadowProgram;
  int meshShadows,shadowUnavailable;
  int supersample;
@@ -167,6 +170,7 @@ static int load_api(GlApi *g){
  LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
  LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
  LOAD(TexImage2D,"glTexImage2D");LOAD(TexSubImage2D,"glTexSubImage2D");LOAD(TexParameteri,"glTexParameteri");
+ LOAD(CopyTexSubImage2D,"glCopyTexSubImage2D");
  LOAD(DeleteTextures,"glDeleteTextures");LOAD(ReadBuffer,"glReadBuffer");
  LOAD(ActiveTexture,"glActiveTexture");LOAD(TexImage3D,"glTexImage3D");
  LOAD(TexSubImage3D,"glTexSubImage3D");LOAD(GenerateMipmap,"glGenerateMipmap");
@@ -348,6 +352,7 @@ static const char fragment_shader[]=
  "  vec4 v=texelFetch(image,p,0);if(ornament&&v.a<0.5)continue;\n"
  "  sum+=w*v;wsum+=w;}\n"
  " return floor(clamp(sum/max(wsum,0.00001),0.0,1.0)*255.0+0.5)/255.0;}\n"
+ "uniform vec4 flaskRect; uniform sampler2D flaskUnderlay;\n"
  "uniform int samplePass; uniform sampler2D sampleColor;\n"
  "ivec2 sourcePixel(){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
  " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
@@ -550,15 +555,18 @@ static const char fragment_shader[]=
  " vec3 transmitted=vec3(0);\n"
  " if(sourceMaterial==13.0&&vTint< -2.125&&vTint> -2.375&&sourceLuminanceActive==1){\n"
  "  vec4 floorSample=texelFetch(sourceSurfaceMap,sourcePixel(),0);\n"
- "  if(int(floorSample.r*255.0+0.5)==2){\n"
+ "  vec2 local=gl_FragCoord.xy-flaskRect.xy;bool stack=flaskRect.z>0.0;\n"
+ "  if(int(floorSample.r*255.0+0.5)==2&&(!stack||(all(greaterThanEqual(local,vec2(0)))&&all(lessThan(local,flaskRect.zw))))){\n"
+ "   vec3 incoming;if(stack)incoming=texelFetch(flaskUnderlay,ivec2(local),0).rgb;else{\n"
  "   vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  "   float luma=sourceSmoothSurfaces==1?smoothSource(sourceSurfaceMap,at,2,false).b:floorSample.b;\n"
  "   float y=pow(luma,2.2),a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
+ "   incoming=mix(vec3(min(target,1.0)),floorDiffuse,0.4);}\n"
  "   float pass=0.96*(1.0-pow(1.0-clamp(dot(normalize(vNormal),v),0.0,1.0),5.0));\n"
  "   float transmission=0.69*pass*pass*pass*pass;\n"
- "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*(max(l.y,0.0)*lightIntensity*lightColor/3.14159265+environmentColor*0.55);\n"
- "   base*=1.0-transmission;metal=0.0;transmitted=transmission*vec3(0.63,0.88,1.0)*mix(vec3(min(target,1.0)),floorDiffuse,0.4);}}\n"
+ "   base*=1.0-transmission;metal=0.0;transmitted=transmission*vec3(0.63,0.88,1.0)*incoming;}}\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
@@ -1027,6 +1035,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->gl.DeleteTextures){
   if(state->shadowCube)state->gl.DeleteTextures(1,&state->shadowCube);
   if(state->sampleColor)state->gl.DeleteTextures(1,&state->sampleColor);
+  if(state->flaskUnderlay)state->gl.DeleteTextures(1,&state->flaskUnderlay);
   if(state->sampleDepth)state->gl.DeleteTextures(1,&state->sampleDepth);
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
@@ -1432,6 +1441,8 @@ typedef struct VertexList {
  int count;
  int capacity;
  int panelOverlayStart,panelOverlayCount;
+ int flaskStart;
+ Dm1ModernFlaskRect flask;
  MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
  int casterCount;
 } VertexList;
@@ -1761,6 +1772,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
     p->sprite.width>224||p->sprite.height>136))return 0;
+ int stack=dm1_modern_flask_rect(scene,p,state->width/224,&list->flask);
+ if(stack)list->flaskStart=list->count;
  Dm1ModernPrimitive itemPose;
  const DM1ModernCreatureImport *asset;
  if(p->sourceItemMesh){
@@ -1822,9 +1835,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
      (p->sourceItemSubtype==5u||p->sourceItemSubtype==7u))v.tint=-13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u))v.tint=-12.0f;
-  /* -2.25 keeps plain mesh shading and admits isolated flask glass. */
+  /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
   if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
-     scene->primitiveCount==1 && scene->sourceSurfaceLuminance &&
+     (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&
      dm1_modern_item_glass(p->sourceItemType,p->sourceItemSubtype,point->material))
    v.tint=-2.25f;
   /* Meshes sample the full-screen writer mask, independently of the
@@ -2320,8 +2333,27 @@ static void render_mesh_shadows(GlState *s,const VertexList *list,
  uniform_integer(g,s->program,"meshShadows",active);
 }
 
-static void draw_geometry(GlApi *g,const VertexList *list){
- g->DrawArrays(GL_TRIANGLES,0,list->count);
+static void draw_geometry(GlState *state,const VertexList *list,int factor){
+ GlApi *g=&state->gl;
+ if(list->flask.w){
+  /* The split preserves depth and all MRTs. Freeze only the small
+   * same-pixel HDR underlay before the last item, including at 2x. */
+  const Dm1ModernFlaskRect *r=&list->flask;
+  int x=r->x*factor,y=(state->height-r->y-r->h)*factor;
+  int w=r->w*factor,h=r->h*factor;
+  const GLfloat box[4]={x,y,w,h};
+  g->DrawArrays(GL_TRIANGLES,0,list->flaskStart);
+  g->ActiveTexture(GL_TEXTURE0+14);
+  g->BindTexture(GL_TEXTURE_2D,state->flaskUnderlay);
+  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+  g->CopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,x,y,w,h);
+  GLint location=g->GetUniformLocation(state->program,"flaskRect");
+  g->Uniform4fv(location,1,box);
+  g->DrawArrays(GL_TRIANGLES,list->flaskStart,list->count-list->flaskStart);
+  const GLfloat empty[4]={0};
+  g->Uniform4fv(location,1,empty);
+  g->ActiveTexture(GL_TEXTURE0+12);
+ }else g->DrawArrays(GL_TRIANGLES,0,list->count);
  if(list->panelOverlayCount>0){
   g->DepthFunc(GL_ALWAYS);
   g->DrawArrays(GL_TRIANGLES,list->panelOverlayStart,list->panelOverlayCount);
@@ -2424,6 +2456,12 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
  if(!build_vertices(scene,camera,&list,state))goto finish;
+ if(list.flask.w && !state->flaskUnderlay){
+  int side=20*DM1_MODERN_SOURCE_MAX_SCALE*2;
+  g->ActiveTexture(GL_TEXTURE0+14);
+  state->flaskUnderlay=make_texture(g,side,side,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  if(!state->flaskUnderlay)goto finish;
+ }
  if(scene->primitiveCount>0)upload_sprites(state,scene);
  if(scene->sourceSurfaceOwner){
   g->ActiveTexture(GL_TEXTURE0+10);
@@ -2604,6 +2642,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  /* Reuse the camera (including jitter in clip space), VBO and overlay order.
   * Only linear color is supersampled. The base draw produces all readback
   * IDs, normals, depth and motion for contacts, temporal resolve and the HUD. */
+ uniform_integer(g,state->program,"flaskUnderlay",14);
  uniform_integer(g,state->program,"sampleColor",12);
  g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,0);
  if(state->supersample){
@@ -2614,14 +2653,14 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
   uniform2(g,state->program,"viewportSize",2.0f*state->width,2.0f*state->height);
   uniform_integer(g,state->program,"samplePass",2);
-  draw_geometry(g,&list);
+  draw_geometry(state,&list,2);
   g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
   g->Viewport(0,0,state->width,state->height);
   uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
   g->BindTexture(GL_TEXTURE_2D,state->sampleColor);
  }
  uniform_integer(g,state->program,"samplePass",state->supersample);
- draw_geometry(g,&list);
+ draw_geometry(state,&list,1);
  result=!readback||!readback->materialId||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
   result=dm1_modern_contact_shadows(scene,camera,readback);

@@ -62,19 +62,28 @@ shoulder and lip heights for PC34, correcting the normals with the same
 scale. The filled flask has a polished blue body and the empty flask has
 pale grey glass. No Tripo generation is needed.
 
-For a single visible model the clear necks and the empty body can transmit
+For a single visible model, the clear necks and the empty body can transmit
 light from the floor. The CPU and OpenGL paths use the floor luminance
-saved before F0115 and a diffuse lighting estimate for the stone. The
-filter accepts only floor pixels with the same owner. It never samples
-a neighboring wall or another item. A Schlick approximation with 4%
-normal-incidence reflectance at each of four air/glass interfaces limits
-transmission to about 59% at normal incidence. The renderer reduces the
-diffuse contribution and keeps the GGX reflection.
+saved before F0115 and a diffuse lighting estimate for the stone.
 
-This is a tinted, same-pixel approximation. It does not bend rays or
-transmit other models. The stopper, bright rim, liquid, inventory icons
-and multi-model views retain their opaque finishes. Depth, motion and
-the original visibility mask are unchanged.
+A stack can transmit the actual shaded color of an earlier item. The
+progressive renderer requires every draw to have a visible C2500 floor
+mesh, no creature draws and a successful restoration of the pre-F0115
+surface. The last draw must be G501 or G579 and overlap an earlier
+source rectangle. Before drawing that flask, both renderers save the
+linear HDR color inside its source rectangle plus one texel on each
+side for mesh projection and camera jitter. OpenGL copies that region
+on the GPU at each sample resolution. The flask can use only the same
+sample at an eligible floor pixel. The visibility mask and depth test
+still decide which surface is in front.
+
+Both paths use a Schlick approximation with 4% normal-incidence
+reflectance at each of four air/glass interfaces. Transmission peaks
+at about 59% at normal incidence. The renderer reduces the diffuse
+contribution and keeps the GGX reflection. This supports one layer
+of tinted transmission without bending rays. The stopper, bright rim,
+liquid, inventory icons and earlier models in a stack stay opaque.
+Depth, motion and the original visibility mask are unchanged.
 
 The PC34 checks face east on map 4 at (8, 3) for the Ku potion 0xe013
 and on map 3 at (2, 18) for the empty flask 0x2004. The first chest
@@ -91,9 +100,13 @@ The PC34 input check recruits TIGGY at her mirror and uses controlled
 map approaches. It clicks G501, G579 and G567 on the floor, opens the
 inventory with the right button and places each item in a backpack slot.
 After two drops at (120, 133) on map 7 the two long-neck flasks share
-56 opaque source pixels, including seven shadow pixels. The check compares
-the saved floor color with the original indexed frame and compares the
-4×4 rendered floor patch at (153, 135) before and after the drops.
+38 opaque source pixels at 27/32 scale, including four shadow pixels.
+The check compares the saved floor color with the original indexed
+frame and the 4×4 rendered floor patch at (153, 137) before and after
+the drops. At (143, 143) the empty flask transmits the blue potion.
+On the 1280×800 test canvas the mean RGB of that patch changed from
+about (81, 83, 85) to (58, 66, 127) on CPU and OpenGL. This is a
+controlled original-media render. The glass shading is a Modern effect.
 
 ## Green and red flasks
 

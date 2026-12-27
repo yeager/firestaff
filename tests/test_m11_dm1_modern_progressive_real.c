@@ -917,6 +917,14 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
        backdrop[(137-33)*224+153]!=2||under[(137-33)*224+153]!=before[137*320+153])return 0;
     for(int j=0;j<4;j++)for(int i=0;i<16;i++)
         difference+=abs(rgba[((137*4+j)*1280+153*4)*4+i]-floor[j][i]);
+    /* G579 lies in front of the blue G501 body at this source texel.
+     * Its opaque gray finish alone has nearly equal channels here. */
+    unsigned blue=0;
+    for(int y=143*4;y<144*4;y++)for(int x=143*4;x<144*4;x++){
+        const uint8_t *sample=rgba+(y*1280+x)*4;
+        if(sample[2]>sample[1]+28 && sample[2]>sample[0]+28)blue++;
+    }
+    if(blue<12)return 0;
     printf("PC34 flask overlap %u, shadows %u, 4x4 floor difference %d\n",
            overlap,shadows,difference);
     return overlap==38 && shadows==4 && difference<=48;
