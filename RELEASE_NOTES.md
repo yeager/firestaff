@@ -109,6 +109,9 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- PC34 creature colors now use the original map palette ordinals, including
+  the Materializer’s amber tones in the native D1 view.
+
 - In Modern DM1, Lord Chaos now faces the correct way in profile and raises a clawed hand from his torn cloak to cast.
 
 - The Modern DM1 Materializer sheds its amber coils in a shower of sparks and gathers them around the blue core to attack.
