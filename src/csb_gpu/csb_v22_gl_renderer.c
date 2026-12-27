@@ -187,7 +187,7 @@ static const char scene_fragment_source[] =
     "vec4 source=texture(albedo_atlas,uv);\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
-    "if(source_mask!=0){ivec2 sz=textureSize(shadow_atlas,0);"
+    "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
     "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
     "coverage=texelFetch(albedo_atlas,p,0).a;}"
     "if(coverage<0.5)discard;\n"
