@@ -11989,3 +11989,9 @@ PC34 torso plate and the Lyte and Darc variants share G519 and the Bob-authored
 CSB cuirass. Their distinct inventory icons select separate steel finishes.
 The indexed mesh welds identical corners within the runtime vertex limit.
 Focused source and CPU/OpenGL tests cover the three variants.
+
+## Modern magical plate greaves
+
+PC34 Greave of Lyte/Ra and Greave of Darc/Dragon reuse the Bob-authored CSB
+G555 geometry. Raw subtypes and inventory icons select the two finishes.
+Focused source and CPU/OpenGL tests cover both variants.

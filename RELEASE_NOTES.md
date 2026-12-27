@@ -22,6 +22,7 @@
 - Render the four PC34 iron helmet identities with shared Bob geometry.
 - Render the PC34 leather jerkin with the shared Bob-authored CSB model.
 - Render three PC34 plate cuirass variants with source-bound steel finishes.
+- Render the two magical plate greave variants using shared Bob geometry.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.
