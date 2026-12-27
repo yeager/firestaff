@@ -12796,3 +12796,15 @@ atlas retain their existing response.
 The GPU test generates a mip from opposing tangent normals and checks
 the shortened normal and resulting roughness. The F31E/J Modern and
 wide GL probes pass. This does not measure motion stability in play.
+
+## CSB Modern wide potion placement
+
+A standalone adapter selects the existing four potion templates and
+translates them to wide-cell quarter-square positions. Central placement
+retains the source F0115 helper, including its template scaling.
+
+The local test covers all source view IDs, directions and potion subtypes.
+F31E/J tests decode original graphics 501, 567, 579 and 566 and inject
+potion candidates at original group locations. The initial dungeons
+contain no floor potion records, so natural encounters remain unverified.
+The adapter is not yet connected to the active presenter.
