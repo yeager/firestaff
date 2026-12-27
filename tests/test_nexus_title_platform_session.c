@@ -764,6 +764,22 @@ int main(int argc, char **argv)
             previous_pixels, sizeof(previous_pixels))) goto done;
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
+        const Nexus_V1_SceneVdp1Bank *bank = title.scene_binding->scene->bank;
+        uint16_t first_shade_base = (uint16_t)(((unsigned)high[0x95234] << 8) | high[0x95235]);
+        uint16_t second_shade_base = (uint16_t)(((unsigned)high[0x95244] << 8) | high[0x95245]);
+        if (!bank || !nexus_v1_scene_shade_tables_match(dm + 0x3a180, 32, 1,
+                first_shade_base, bank->vram_bus, bank->vram_size) ||
+            !nexus_v1_scene_shade_tables_match(dm + 0x3a180, 32, 1,
+                second_shade_base, bank->vram_bus, bank->vram_size)) {
+            fprintf(stderr, "Title Gouraud buffers differ\n"); goto done;
+        }
+        {
+            static uint8_t check[0x80000];
+            memset(check, 0x5a, sizeof(check));
+            if (nexus_v1_scene_shade_tables_load_pair(dm + 0x3a180, 32, 1,
+                    first_shade_base, first_shade_base, check, sizeof(check))) goto done;
+            for (size_t i = 0; i < sizeof(check); ++i) if (check[i] != 0x5a) goto done;
+        }
         if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent, dgn, sizeof(dgn), directory_base,
                 title.scene_binding->scene->bank, title.scene_binding->scene->raster)) {
             fprintf(stderr, "Retail title bounds walk differs\n");

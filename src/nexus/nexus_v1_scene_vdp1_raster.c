@@ -30,6 +30,20 @@ int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
     return 1;
 }
 
+int nexus_v1_scene_shade_tables_load_pair(const uint8_t *levels, size_t count,
+    int verified, uint16_t first, uint16_t second, uint8_t *vram, size_t size)
+{
+    uint8_t source[32];
+    size_t a = (size_t)first * 8u, b = (size_t)second * 8u;
+    if (!levels || count != 32u || !verified || !vram || size != 0x80000u ||
+        a > size - 256u || b > size - 256u ||
+        (a <= b ? b - a : a - b) < 256u) return 0;
+    memcpy(source, levels, sizeof(source));
+    for (size_t i = 0; i < count; ++i) if (source[i] > 31u) return 0;
+    return nexus_v1_scene_shade_tables_load(source, count, verified, first, vram, size) &&
+        nexus_v1_scene_shade_tables_load(source, count, verified, second, vram, size);
+}
+
 int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t count,
     int verified, uint16_t base, const uint8_t *vram, size_t size)
 {

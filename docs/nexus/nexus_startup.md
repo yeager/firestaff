@@ -6307,3 +6307,10 @@ selected bus address. It rejects invalid selectors and overlapping images.
 both selector values and three arguments. The harness supplies controlled
 pool records. The helper is independent of the title bootstrap until its
 call timing and ownership are established.
+
+The title bootstrap now fills both reserved Gouraud buffers from the
+retail luminance levels. Their addresses come from the two pool records
+at `06095234` and `06095244`. Both 256-byte tables match the Ymir title
+VRAM capture at address units `1814` and `3084`. The loader rejects
+overlapping ranges before writing either table. The platform session
+regression checks both tables after bank restoration.

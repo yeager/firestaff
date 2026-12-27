@@ -1547,10 +1547,11 @@ static int title_session_install_bootstrap(Nexus_TitleScreen *title,
         if (!nexus_v1_vdp2_scene_registers_from_shadow(ram, ram_size, 1,
                 registers, sizeof(registers))) goto done;
     }
-    /* The Gouraud table occupies its own pool allocation. Populate it
+    /* The two Gouraud tables occupy separate pool allocations. Populate them
      * from the retail program before the texture bank is restored. */
-    if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180u, 32, 1,
+    if (!nexus_v1_scene_shade_tables_load_pair(dm + 0x3a180u, 32, 1,
             (uint16_t)(((unsigned)ram[0x95234] << 8) | ram[0x95235]),
+            (uint16_t)(((unsigned)ram[0x95244] << 8) | ram[0x95245]),
             vram, vram_size)) goto done;
     if (!depth) {
         uint8_t *walk = malloc(ram_size);

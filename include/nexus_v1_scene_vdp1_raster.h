@@ -10,6 +10,12 @@
  * Invalid input leaves VRAM unchanged. */
 int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t level_count,
     int source_verified, uint16_t table_base, uint8_t *vram_bus, size_t vram_size);
+/* Populate both reserved Gouraud buffers. The caller establishes ownership
+ * of both non-overlapping VDP1 address ranges. */
+int nexus_v1_scene_shade_tables_load_pair(const uint8_t *levels, size_t count,
+    int source_verified, uint16_t first, uint16_t second,
+    uint8_t *vram_bus, size_t vram_size);
+
 /* Check the same source-generated tables in a captured VDP1 VRAM image. */
 int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t level_count,
     int source_verified, uint16_t table_base, const uint8_t *vram_bus, size_t vram_size);
