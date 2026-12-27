@@ -2,6 +2,7 @@
 #include "touch_click_zone_matrix_pc34_compat.h"
 
 #include <SDL3/SDL.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -104,6 +105,85 @@ static void check_modern_ultrawide_policy(void)
     M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_16_9,
         M11_SCALE_FIT, 1, &aspect, &scale, &integer);
     CHECK(aspect == M11_DISPLAY_ASPECT_16_9 && scale == M11_SCALE_FIT && integer == 1);
+}
+
+static void check_rgba_canvas_ownership(void)
+{
+    static unsigned char large[800 * 500 * 4];
+    unsigned char external[] = {200, 80, 31, 99};
+    const unsigned char bright[] = {255, 120, 46, 99};
+    const unsigned char dim[] = {100, 40, 15, 99};
+    const unsigned char* last;
+    unsigned char* canvas;
+    int w, h;
+
+    CHECK(!M11_Render_AcquireRGBA(1, 1));
+    CHECK(M11_Render_Init(800, 500, M11_SCALE_FIT) == M11_RENDER_OK);
+    if (!M11_Render_GetWindow()) return;
+    CHECK(!M11_Render_AcquireRGBA(0, 1));
+    CHECK(!M11_Render_AcquireRGBA(INT_MAX, 1));
+
+    /* A smaller acquired buffer can replace the large canvas while SDL
+     * reuses the same texture. Grow the CPU buffer for the next upload. */
+    CHECK(M11_Render_PresentRGBA(large, 800, 500) == M11_RENDER_OK);
+    canvas = M11_Render_AcquireRGBA(1, 1);
+    CHECK(canvas != NULL);
+    if (!canvas) goto done;
+    memcpy(canvas, external, 4);
+    CHECK(M11_Render_PresentRGBA(canvas, 1, 1) == M11_RENDER_OK);
+    large[sizeof(large) - 1] = 123;
+    CHECK(M11_Render_PresentRGBA(large, 800, 500) == M11_RENDER_OK);
+    last = M11_Render_GetPresentedRGBA(&w, &h);
+    CHECK(last && w == 800 && h == 500 && !memcmp(last, large, sizeof(large)));
+
+    /* A caller-owned frame stays intact. A partially written frame never
+     * becomes visible to screenshot readers, even on a failed resize. */
+    CHECK(M11_Render_SetGlobalBrightness(150) == M11_RENDER_OK);
+    CHECK(M11_Render_PresentRGBA(external, 1, 1) == M11_RENDER_OK);
+    last = M11_Render_GetPresentedRGBA(&w, &h);
+    CHECK(last && last != external && w == 1 && h == 1);
+    CHECK(last && !memcmp(last, bright, 4) && external[0] == 200);
+    canvas = M11_Render_AcquireRGBA(800, 500);
+    CHECK(canvas && canvas != last);
+    if (!canvas) goto done;
+    memset(canvas, 34, sizeof(large));
+    CHECK(M11_Render_PresentRGBA(canvas, 801, 500) == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(last && last == M11_Render_GetPresentedRGBA(&w, &h) && !memcmp(last, bright, 4));
+    CHECK(w == 1 && h == 1);
+    CHECK(M11_Render_SetGlobalBrightness(100) == M11_RENDER_OK);
+    CHECK(M11_Render_PresentRGBA(large, 800, 500) == M11_RENDER_OK);
+    CHECK(M11_Render_PresentRGBA(canvas, 800, 500) == M11_RENDER_ERR_INVALID_ARG);
+
+    /* A successful acquisition becomes the screenshot itself. Brightness
+     * applies once to RGB, including on an immediate screenshot replay. */
+    CHECK(M11_Render_SetGlobalBrightness(50) == M11_RENDER_OK);
+    canvas = M11_Render_AcquireRGBA(1, 1);
+    CHECK(canvas != NULL);
+    if (!canvas) goto done;
+    memcpy(canvas, external, 4);
+    CHECK(M11_Render_PresentRGBA(canvas, 1, 1) == M11_RENDER_OK);
+    last = M11_Render_GetPresentedRGBA(&w, &h);
+    CHECK(last && last == canvas && w == 1 && h == 1 && !memcmp(last, dim, 4));
+    CHECK(M11_Render_PresentRGBA(last, 2, 1) == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_PresentRGBA(last, 1, 1) == M11_RENDER_OK);
+    CHECK(last && !memcmp(last, dim, 4));
+
+    CHECK(M11_Render_SetGlobalBrightness(100) == M11_RENDER_OK);
+    M11_Render_DiscardPresentationTexture();
+    canvas = M11_Render_AcquireRGBA(800, 500);
+    CHECK(canvas && canvas != last);
+    if (!canvas) goto done;
+    memset(canvas, 75, sizeof(large));
+    CHECK(M11_Render_PresentRGBA(canvas, 800, 500) == M11_RENDER_OK);
+    CHECK(M11_Render_GetPresentedRGBA(&w, &h) == canvas && w == 800 && h == 500);
+    CHECK(canvas[sizeof(large) - 1] == 75);
+    CHECK(M11_Render_AcquireRGBA(800, 500) == last);
+    M11_Render_SetModernPresentationActive(1);
+    CHECK(M11_Render_PresentIndexed(M11_Render_GetFramebuffer(), 320, 200) == M11_RENDER_OK);
+    CHECK(M11_Render_GetPresentedRGBA(&w, &h) && w == 320 && h == 200);
+done:
+    M11_Render_Shutdown();
+    CHECK(!M11_Render_AcquireRGBA(1, 1));
 }
 
 static void check_modern_active_mapping(void)
@@ -1914,6 +1994,7 @@ int main(void) {
     check_fill_window_mapping();
     check_ultrawide_startup_progress_fit();
     check_modern_ultrawide_policy();
+    check_rgba_canvas_ownership();
     check_modern_active_mapping();
     /* Per-game 16:10 and ultrawide preferences fit inside the output rather
      * than deforming the 320x200 source frame. */

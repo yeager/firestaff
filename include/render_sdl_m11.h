@@ -243,10 +243,17 @@ int  M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     int targetHeight,
     int specialPalette);
 
-/* Present a caller-owned 32-bit RGBA framebuffer directly, skipping the
- * VGA palette lookup. Used by the modern high-resolution true-color
- * startup-menu renderer. Pixel format is R, G, B, A in memory order
- * (matches SDL_PIXELFORMAT_RGBA32). */
+/* Borrow a tightly packed RGBA canvas for immediate, full-frame composition.
+ * The renderer owns it. Write every pixel and pass the pointer and the same
+ * dimensions to PresentRGBA, or abandon it without disturbing the current
+ * screenshot. The next acquisition, presentation or shutdown ends the loan.
+ * Returns NULL before init or on allocation failure. */
+unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight);
+
+/* Present a caller-owned or acquired 32-bit RGBA framebuffer, skipping the
+ * VGA palette lookup. Pixel format is R, G, B, A in memory order
+ * (SDL_PIXELFORMAT_RGBA32). Passing the current GetPresentedRGBA result
+ * with its original dimensions replays it without applying brightness again. */
 int  M11_Render_PresentRGBA(const unsigned char* rgba,
                             int logicalWidth,
                             int logicalHeight);

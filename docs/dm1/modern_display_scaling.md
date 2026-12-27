@@ -31,6 +31,29 @@ and presentation 6.06 ms. Blocking readback included GPU work in its
 control measured 1.12 ms for readback alone. Disabling TAA reduced the
 median to 34.07 ms in one run and changes image quality.
 
+The large Modern canvas now uses two renderer-owned RGBA buffers. Composition
+writes to the inactive buffer and SDL uploads it directly. Successful
+presentation swaps the buffers so screenshots retain the fully composed,
+brightness-adjusted frame. A failed composition leaves the previous frame
+available while the host selects its fallback.
+
+A paired offscreen comparison at this pose ran two 64-frame adaptive 4K
+passes per version, with the original passes between the two new passes.
+All 256 frames used the GPU. Excluding the first two samples at each scale,
+42 warm frames per version at 6× gave these medians.
+
+| Stage | Before | With buffer swap |
+|---|---:|---:|
+| RGBA staging before texture update | 4.21 ms | 0.01 ms |
+| SDL staging, upload and presentation | 7.23 ms | 2.95 ms |
+| Host draw through presentation | 43.48 ms | 39.88 ms |
+
+The measurements include instrumentation. Staging is part of the SDL
+total, which is part of host frame time. At 12× the host median changed
+from 114.13 to 112.27 ms over 22 warm frames per version. A separate
+comparison matched every byte of ten presented RGBA frames across four
+drawable sizes, all four 4K scene scales and a forced fallback.
+
 The Modern DM1 canvas retains its authored proportions when the 32:9
 preference is selected. Rendering and pointer mapping use the same fitted
 central rectangle, including on high-density displays. The saved display

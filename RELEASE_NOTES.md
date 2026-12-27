@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Remove a full-frame copy from high-resolution Modern DM1 presentation
+  while retaining screenshot and brightness handling.
+
 - Reuse identical output rows during adaptive Modern scaling when no door
   overlay requires per-pixel composition.
 

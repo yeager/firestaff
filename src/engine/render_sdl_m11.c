@@ -23,6 +23,7 @@
 #include <SDL.h>
 #endif
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -105,7 +106,11 @@ typedef struct {
     int retiredTextureCount;
 
     unsigned char  framebuffer[M11_FB_BYTES];
-    unsigned char* presentBuffer; /* 320*200*4 bytes RGBA */
+    unsigned char* presentBuffer;
+    size_t presentCapacity;
+    unsigned char* pendingRGBA;
+    size_t pendingCapacity;
+    int pendingW, pendingH;
 
     /* DM1 V2.0 filter chain (V2-only; V1 launch path leaves these zero). */
     int v2_crt_enabled;
@@ -214,6 +219,8 @@ static const unsigned char *m11_palette_rgb_for_pixel(unsigned char raw,
 /* ---------------- Helpers ---------------- */
 
 static void m11_free_present_buffer(void) {
+    free(g_state.pendingRGBA);
+    g_state.pendingRGBA = NULL;
     if (g_state.presentBuffer) {
         free(g_state.presentBuffer);
         g_state.presentBuffer = NULL;
@@ -345,12 +352,33 @@ static void m11_apply_texture_scale_filter(SDL_Texture* texture) {
 #endif
 }
 
+static int m11_reserve_rgba(unsigned char** buffer, size_t* capacity,
+                            int width, int height) {
+    if (width <= 0 || height <= 0 || width > INT_MAX / 4 ||
+        (size_t)height > SIZE_MAX / 4u / (size_t)width) {
+        return 0;
+    }
+    size_t bytes = (size_t)width * (size_t)height * 4u;
+    if (*capacity < bytes) {
+        unsigned char* resized = (unsigned char*)realloc(*buffer, bytes);
+        if (!resized) {
+            return 0;
+        }
+        *buffer = resized;
+        *capacity = bytes;
+    }
+    return 1;
+}
+
 static int m11_recreate_texture_if_needed(int logicalWidth,
                                           int logicalHeight) {
-    unsigned char* resizedBuffer;
     SDL_Texture* texture;
-    if (logicalWidth <= 0 || logicalHeight <= 0) {
-        return M11_RENDER_ERR_INVALID_ARG;
+    g_state.pendingW = g_state.pendingH = 0;
+    /* A small acquired frame can replace a larger presented frame while
+     * the SDL texture stays large. Check the CPU allocation independently. */
+    if (!m11_reserve_rgba(&g_state.presentBuffer, &g_state.presentCapacity,
+                          logicalWidth, logicalHeight)) {
+        return M11_RENDER_ERR_TEXTURE;
     }
     if (g_state.texture &&
         g_state.textureW >= logicalWidth &&
@@ -363,12 +391,6 @@ static int m11_recreate_texture_if_needed(int logicalWidth,
     if (logicalHeight < m11_min_texture_h()) {
         logicalHeight = m11_min_texture_h();
     }
-    resizedBuffer = (unsigned char*)realloc(g_state.presentBuffer,
-                                            (size_t)logicalWidth * (size_t)logicalHeight * 4U);
-    if (!resizedBuffer) {
-        return M11_RENDER_ERR_TEXTURE;
-    }
-    g_state.presentBuffer = resizedBuffer;
     if (g_state.texture) {
         m11_retire_texture(g_state.texture);
         g_state.texture = NULL;
@@ -1427,6 +1449,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
         return M11_RENDER_ERR_TEXTURE;
     }
 
+    g_state.presentCapacity = (size_t)m11_min_texture_w() * (size_t)m11_min_texture_h() * 4u;
     memset(g_state.framebuffer, 0, M11_FB_BYTES);
     /* Store LOGICAL window size for mouse coordinate mapping.
      * SDL3: mouse events use logical (window) coordinates.
@@ -2932,6 +2955,18 @@ int M11_Render_PresentEpxIndexedToResolutionWithSpecialPalette(
         specialPalette);
 }
 
+unsigned char* M11_Render_AcquireRGBA(int logicalWidth, int logicalHeight) {
+    g_state.pendingW = g_state.pendingH = 0;
+    if (!g_state.initialised ||
+        !m11_reserve_rgba(&g_state.pendingRGBA, &g_state.pendingCapacity,
+                          logicalWidth, logicalHeight)) {
+        return NULL;
+    }
+    g_state.pendingW = logicalWidth;
+    g_state.pendingH = logicalHeight;
+    return g_state.pendingRGBA;
+}
+
 int M11_Render_PresentRGBA(const unsigned char* rgba,
                            int logicalWidth,
                            int logicalHeight) {
@@ -2942,6 +2977,12 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         return M11_RENDER_ERR_INVALID_ARG;
     }
 
+    const int acquired = rgba == g_state.pendingRGBA;
+    const int repeat = rgba == g_state.presentBuffer;
+    if ((acquired && (logicalWidth != g_state.pendingW || logicalHeight != g_state.pendingH)) ||
+        (repeat && (logicalWidth != g_state.presentedW || logicalHeight != g_state.presentedH))) {
+        return M11_RENDER_ERR_INVALID_ARG;
+    }
     int destX = 0;
     int destY = 0;
     int destW = 0;
@@ -2959,19 +3000,17 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     }
     g_state.contentW = logicalWidth;
     g_state.contentH = logicalHeight;
-    g_state.presentedW = logicalWidth;
-    g_state.presentedH = logicalHeight;
-    if (g_state.presentBuffer) {
-        memcpy(g_state.presentBuffer, rgba,
-               (size_t)logicalWidth * (size_t)logicalHeight * 4U);
-        if (g_state.globalBrightness != 100) {
-            int i;
-            for (i = 0; i < logicalWidth * logicalHeight * 4; i += 4) {
-                int c;
-                for (c = 0; c < 3; ++c) {
-                    int value = (g_state.presentBuffer[i + c] * g_state.globalBrightness) / 100;
-                    g_state.presentBuffer[i + c] = (unsigned char)(value > 255 ? 255 : value);
-                }
+    unsigned char* pixels = acquired ? g_state.pendingRGBA : g_state.presentBuffer;
+    size_t bytes = (size_t)logicalWidth * (size_t)logicalHeight * 4u;
+    if (rgba != pixels) {
+        memcpy(pixels, rgba, bytes);
+    }
+    /* A repeated screenshot already includes global brightness. */
+    if (!repeat && g_state.globalBrightness != 100) {
+        for (size_t i = 0; i < bytes; i += 4) {
+            for (int c = 0; c < 3; ++c) {
+                int value = (pixels[i + c] * g_state.globalBrightness) / 100;
+                pixels[i + c] = (unsigned char)(value > 255 ? 255 : value);
             }
         }
     }
@@ -2991,7 +3030,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         if (!SDL_UpdateTexture(
                 g_state.texture,
                 &updateRect,
-                g_state.presentBuffer,
+                pixels,
                 logicalWidth * 4)) {
             return M11_RENDER_ERR_TEXTURE;
         }
@@ -3024,7 +3063,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (SDL_UpdateTexture(
             g_state.texture,
             &sourceRect,
-            g_state.presentBuffer,
+            pixels,
             logicalWidth * 4) != 0) {
         return M11_RENDER_ERR_TEXTURE;
     }
@@ -3042,6 +3081,17 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
                                  logicalWidth, logicalHeight);
     SDL_RenderPresent(g_state.renderer);
 #endif
+    if (acquired) {
+        /* Publish only a completed frame. Recycle the prior screenshot as
+         * the next writable canvas without copying either allocation. */
+        g_state.pendingRGBA = g_state.presentBuffer;
+        g_state.presentBuffer = pixels;
+        size_t previousCapacity = g_state.presentCapacity;
+        g_state.presentCapacity = g_state.pendingCapacity;
+        g_state.pendingCapacity = previousCapacity;
+    }
+    g_state.presentedW = logicalWidth;
+    g_state.presentedH = logicalHeight;
     return M11_RENDER_OK;
 }
 

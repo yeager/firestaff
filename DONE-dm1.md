@@ -12038,6 +12038,15 @@ composition. The focused row-policy test covers all supported scale pairs.
 An original-media OpenGL A/B check compared 1,290,240,000 output bytes across
 three scenes, seven scale pairs and both TAA settings without a difference.
 
+## Modern high-resolution RGBA buffers
+
+The large DM1 Modern presenter now swaps renderer-owned RGBA buffers after
+a successful SDL presentation. The display suite passed on SDL dummy and
+private X11. Focused offscreen checks covered RGB brightness, alpha,
+screenshot replay, acquisition failure, resize and indexed fallback.
+Original-media comparisons matched all 220,160,000 bytes in ten frames.
+See [display scaling](docs/dm1/modern_display_scaling.md) for timings.
+
 ## Modern Calista and Crown of Nerra
 
 PC34 G552 shares the CSB Bob circlet across armour rows 23 and 24. DM1

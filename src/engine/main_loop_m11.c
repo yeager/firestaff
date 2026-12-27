@@ -4847,22 +4847,17 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             if (scale>4 && M11_Render_ComputeActivePresentationRect(
                     ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)==M11_RENDER_OK &&
                 x>=0 && y>=0 && w<=dw && h<=dh) {
-                static uint8_t *largeRgba;
-                static size_t largeCapacity;
+                uint8_t *largeRgba=M11_Render_AcquireRGBA(320*scale,200*scale);
                 size_t needed=(size_t)(320*scale)*(200*scale)*4u;
-                if (needed>largeCapacity) {
-                    uint8_t *p=realloc(largeRgba,needed);
-                    if (p) { largeRgba=p;largeCapacity=needed; }
-                }
                 int adaptive=scale>6 && !gameView->inventoryPanelActive &&
                     dm1_modern_backend_can_render_present_only() &&
                     dm1_modern_source_feature_requested(gameView->presentationMode,
                         getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
                 int sceneScale=adaptive?dm1_modern_dynamic_scale_begin(&resolution,scale):scale;
                 Uint64 start=adaptive?SDL_GetPerformanceCounter():0;
-                if (largeCapacity>=needed &&
+                if (largeRgba &&
                     M11_Dm1ModernProgressiveComposeForDisplay(gameView,presented_frame,
-                        largeRgba,largeCapacity,scale,sceneScale)) {
+                        largeRgba,needed,scale,sceneScale)) {
                     /* Include GPU synchronization and composition. Exclude
                      * SDL presentation, which may block on vertical sync. */
                     Uint64 elapsed=adaptive?SDL_GetPerformanceCounter()-start:0;
