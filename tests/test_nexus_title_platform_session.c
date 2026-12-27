@@ -5,6 +5,7 @@
 #include "nexus_v1_title_nbg0_source.h"
 #include "nexus_v1_title_camera_seed.h"
 #include "nexus_v1_title_capture_source.h"
+#include "nexus_v1_launcher.h"
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_saturn_position.h"
 #include <stdio.h>
@@ -438,12 +439,20 @@ int main(int argc, char **argv)
         const char *root = getenv("FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR");
         struct Nexus_V1_TitleSession *old = title.owned_scene_session;
         int initialized = engine && nexus_v1_init(engine, root) == 0;
+        Nexus_V1_PlatformBootstrap *engine_boot = initialized ?
+            nexus_v1_launcher_platform_bootstrap_ready(engine, 0x0020c000U) : NULL;
+        Nexus_V1_PlatformBootstrapView engine_view, boot_view;
         int installed = initialized &&
+            engine_boot && nexus_v1_platform_bootstrap_view(engine_boot, &engine_view) &&
+            nexus_v1_platform_bootstrap_view(boot, &boot_view) &&
+            !memcmp(engine_view.high, boot_view.high, 0x100000u) &&
+            !memcmp(engine_view.vdp1, boot_view.vdp1, 0x80000u) &&
             !nexus_v1_title_session_install_from_bootstrap_engine(NULL, &title, engine,
                 0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity) &&
             title.owned_scene_session == old &&
-            nexus_v1_title_session_install_from_bootstrap_engine(boot, &title, engine,
+            nexus_v1_title_session_install_from_bootstrap_engine(engine_boot, &title, engine,
                 0, 0x060c8000, 0x060ff200, &depth, &hw, parent, parent, &state, capacity);
+        nexus_v1_platform_bootstrap_destroy(engine_boot);
         if (installed)
             installed = nexus_v1_title_session_render_scene(&title, pixels, sizeof(pixels)) &&
                 !memcmp(pixels, previous_pixels, sizeof(pixels));

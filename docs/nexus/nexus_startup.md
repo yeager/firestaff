@@ -4229,6 +4229,12 @@ palette aperture and the VDP1 registers against the stepped bootstrap. The
 title scene still requires its traversal bounds and remaining hardware facts
 before it can be installed.
 
+`nexus_v1_launcher_platform_bootstrap_ready` reads the three authenticated
+resources from the active engine and returns the completed owner. Set
+`FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR` in the retail platform-session
+test to exercise the engine-backed bootstrap and title installation together.
+The test releases the platform owner before rendering the installed title.
+
 ### VDP1 raster geometry from command prefixes
 
 `nexus_v1_vdp1_raster_state_from_commands` reconstructs local coordinates,

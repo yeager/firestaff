@@ -9602,8 +9602,8 @@ int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
     return 1;
 }
 
-Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
-    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+static Nexus_V1_PlatformBootstrap *launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base, int ready)
 {
     static const struct { const char *name, *md5; } resources[] = {
         {"DM.BIN", "e88d60859f65f08fa622e1992b02280f"},
@@ -9621,11 +9621,25 @@ Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
             !asset_memory_matches_md5(files[i], (size_t)size, resources[i].md5)) goto done;
         sizes[i] = (size_t)size;
     }
-    boot = nexus_v1_platform_bootstrap_create(files[0], sizes[0], files[1], sizes[1],
-        files[2], sizes[2], low_arena_base);
+    boot = ready ? nexus_v1_platform_bootstrap_create_ready(files[0], sizes[0],
+        files[1], sizes[1], files[2], sizes[2], low_arena_base) :
+        nexus_v1_platform_bootstrap_create(files[0], sizes[0], files[1], sizes[1],
+            files[2], sizes[2], low_arena_base);
 done:
     for (unsigned i = 0; i < 3U; ++i) free(files[i]);
     return boot;
+}
+
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+{
+    return launcher_platform_bootstrap(engine, low_arena_base, 0);
+}
+
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap_ready(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+{
+    return launcher_platform_bootstrap(engine, low_arena_base, 1);
 }
 
 int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,
