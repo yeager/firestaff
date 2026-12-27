@@ -12186,3 +12186,17 @@ Source tests checked identity, dimensions, row, mirroring and support.
 Original media showed the Magnifier at map 9 (18,3) from (17,3,E) on
 both renderers. All three other sampled views and all eight Rabbit Foot
 views per renderer matched the pre-change frames byte for byte.
+
+## Modern PC34 Foot Plate
+
+Armour row 41 requires icon 116 and the 64×25 G555 floor graphic in
+zone 2500. Foot Plate shares the supported Bob pose with the magical
+greaves and uses the ordinary Torso Plate steel finish. Inventory and
+leader cursor retain icon 116. Bob reproduced all 396 positions and
+760 triangles and reported no open or non-manifold edges.
+
+The source and CPU/OpenGL tests passed for all three variants, including
+mirroring and support. Both renderers showed Foot Plate at map 10 (6,3)
+from (6,2,S), (7,3,W), (6,1,S) and (8,3,W). The sampled map 9 views
+retained their sprites. Map 9 and map 11 control frames matched their
+pre-change output byte for byte.

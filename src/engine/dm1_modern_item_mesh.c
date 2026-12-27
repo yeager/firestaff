@@ -55,6 +55,8 @@ const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
 {
+    if(type==THING_TYPE_ARMOUR&&subtype==41)
+        return dm1_modern_floor_greaves_import(subtype);
     /* G514 uses the same chain and pendant for all four necklace rows. */
     if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
         return dm1_modern_item_import_checked(type,2);
@@ -70,5 +72,7 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
 {
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
+    /* Foot Plate has no parallel inventory model to fall back to. */
+    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)return NULL;
     return dm1_modern_floor_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
 }

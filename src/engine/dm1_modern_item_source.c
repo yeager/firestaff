@@ -45,9 +45,9 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
-    /* F0033 selects the two magical G555 greave icons. */
-    if(type==THING_TYPE_ARMOUR&&(sub==46u||sub==51u)){
-        int icon=sub==46u?117:118;
+    /* DUNGEON.C G0237:191,196,201 and F0033 select the three G555 icons. */
+    if(type==THING_TYPE_ARMOUR&&(sub==41u||sub==46u||sub==51u)){
+        int icon=sub==41u?116:sub==46u?117:118;
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
@@ -234,12 +234,13 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
     /* DUNVIEW.C F0115:4820-5075 selects the C2500 floor aspect. */
-    if(type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u)&&
-       item->graphicsId==555&&item->assetWidth==64&&item->assetHeight==25){
-        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
-        if(item->sourceZone==2500&&item->destinationW==p->sprite.width&&
-           item->destinationH==p->sprite.height)
-            dm1_modern_fit_floor_greaves(p);
+    if(type==THING_TYPE_ARMOUR&&(subtype==41u||subtype==46u||subtype==51u)){
+        if(item->graphicsId==555&&item->assetWidth==64&&item->assetHeight==25){
+            p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+            if(item->sourceZone==2500&&item->destinationW==p->sprite.width&&
+               item->destinationH==p->sprite.height&&dm1_modern_fit_floor_greaves(p))return;
+        }
+        if(subtype==41u)p->sourceItemMesh=0;
         return;
     }
     /* G519 is a flattened 59x25 plate. The shared mesh is oriented

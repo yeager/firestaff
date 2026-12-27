@@ -254,48 +254,57 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
- /* G555 also serves Foot Plate 41, which needs different geometry.
-  * Only the two magical greaves share the reviewed pair. */
+ /* All three G555 rows share a floor pose. Foot Plate retains icon 116. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
   unsigned char raw[4]={0};
   unsigned short greave=(unsigned short)(THING_TYPE_ARMOUR<<10);
-  const unsigned variants[]={46,51},icons[]={117,118};
+  const unsigned variants[]={41,46,51},icons[]={116,117,118};
   const DM1ModernItemImport *base=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,46);
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
   if(!base||base->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
-  for(unsigned n=0;n<2;n++){
+  for(unsigned n=0;n<3;n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
-   const DM1ModernItemImport *a=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v);
-   if(!a||a->rest!=base->rest||dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=555||
+   const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v);
+   if(!a||(v!=41&&a->rest!=base->rest)||dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=555||
       dm1_v1_dungeon_get_object_icon_index_pc34(&things,greave,0)!=(int)icons[n]||
       !dm1_modern_item_identity(&things,greave,555,&type,&sub)||
       type!=THING_TYPE_ARMOUR||sub!=v||
       dm1_modern_item_identity(&things,greave,556,&type,&sub))return 1;
   }
-  raw[2]=46;
+  armour[0].type=41;raw[2]=46;
+  if(dm1_modern_item_identity(&things,greave,555,&type,&sub))return 1;
+  armour[0].type=51;
   if(dm1_modern_item_identity(&things,greave,555,&type,&sub))return 1;
   things.armours=NULL;things.armourCount=0;
-  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+  for(unsigned n=0;n<3;n++)for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+   unsigned v=variants[n];
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
    r.graphicsId=555;r.assetWidth=64;r.assetHeight=25;r.sourceMirrored=mirror;
    r.sourceZone=2500;r.destinationX=63;r.destinationY=115;
    r.destinationW=p.sprite.width=42;r.destinationH=p.sprite.height=16;
    p.width=42;p.height=16;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,46,d);
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
       !p.sourceItemGreavesFloor||!dm1_modern_item_pose(&p)||
       dm1_modern_item_pose(&p)->rest==base->rest||
       p.x!=p.previousX||p.z!=p.previousZ||p.y!=p.previousY)return 1;
+   if(v==41&&dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
    r.sourceZone=2548;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,46,d);
-   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=base)return 1;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+      (v==41&&p.sourceItemMesh))return 1;
    r.sourceZone=2500;r.destinationW=41;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,46,d);
-   if(p.sourceItemGreavesFloor)return 1;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   if(p.sourceItemGreavesFloor||(v==41&&p.sourceItemMesh))return 1;
+   if(v==41){
+    r.destinationW=42;r.assetHeight=24;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(p.sourceItemMesh||dm1_modern_item_pose(&p))return 1;
+   }
   }
  }
  /* G519 is shared by the three torso plate rows, each with its own icon. */

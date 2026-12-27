@@ -1,4 +1,4 @@
-/* G555 supplies the two magical greave rows. The CSB Bob model lies
+/* G555 serves Foot Plate and both magical greaves. The CSB Bob model lies
  * flat in XZ, matching the long horizontal source presentation.
  * DUNGEON.C G0237 and DUNVIEW.C G0209 select the source graphic. */
 #include "dm1_modern_item_mesh.h"
@@ -8,11 +8,14 @@
 #include <math.h>
 #include <string.h>
 
-static const DM1ModernCreatureMaterial finishes[2][2]={
+static const DM1ModernCreatureMaterial finishes[3][2]={
     {{{0.60f,0.65f,0.70f},0.26f,0.88f,{0}},
      {{0.77f,0.80f,0.83f},0.22f,0.91f,{0}}},
     {{{0.12f,0.15f,0.20f},0.39f,0.82f,{0}},
-     {{0.29f,0.33f,0.40f},0.30f,0.86f,{0}}}
+     {{0.29f,0.33f,0.40f},0.30f,0.86f,{0}}},
+    /* Match ordinary Torso Plate steel on the floor only. */
+    {{{0.34f,0.39f,0.46f},0.34f,0.85f,{0}},
+     {{0.58f,0.63f,0.69f},0.27f,0.89f,{0}}}
 };
 static float raw[DM1_MODERN_CREATURE_MAX_VERTICES*8u];
 static DM1ModernCreatureMesh mesh;
@@ -123,10 +126,10 @@ static int build_floor_pose(void)
 
 const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype)
 {
-    static DM1ModernCreatureSurface floorSurfaces[2][DM1_MODERN_CREATURE_MAX_VERTICES];
-    static DM1ModernItemImport floorAssets[2];
-    if(subtype!=46&&subtype!=51)return NULL;
-    unsigned variant=subtype==51;
+    static DM1ModernCreatureSurface floorSurfaces[3][DM1_MODERN_CREATURE_MAX_VERTICES];
+    static DM1ModernItemImport floorAssets[3];
+    if(subtype!=41&&subtype!=46&&subtype!=51)return NULL;
+    unsigned variant=subtype==41?2u:subtype==51;
     if(floorAssets[variant].surfaceCount)return &floorAssets[variant];
     if(!floorMesh.indexCount&&!build_floor_pose())return NULL;
     for(unsigned i=0;i<floorMesh.vertexCount;i++){

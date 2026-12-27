@@ -142,7 +142,9 @@ static int glass_check(const Dm1ModernCamera *camera,int gpu)
 static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
 {
  const DM1ModernItemImport *floor=dm1_modern_item_pose(p);
- const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,greavesSubtype);
+ /* Identify the two components by the same parallel reference pair
+  * for Foot Plate, which has no inventory mesh. */
+ const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,46);
  float ground[4],foot[2][3][2]={0},area[2]={0},cx[2]={0},cz[2]={0};
  unsigned count[2]={0};
  float left=-INFINITY,right=INFINITY;
@@ -604,10 +606,16 @@ int main(void)
   if(used!=3u||!render(0,&baseline))return 1;
   greavesSubtype=51;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *steel=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41);
+  if(!steel||steel->materialCount!=2||steel->rest==light->rest||
+     steel->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
+     steel->materials[0].baseColor[0]<=dark->materials[0].baseColor[0])return 1;
   for(greavesFloor=1;greavesFloor<=2;greavesFloor++){
    greavesSubtype=46;
    if(!render(0,&baseline)||baseline<500)return 1;
    greavesSubtype=51;
+   if(!render(0,&variant)||variant!=baseline)return 1;
+   greavesSubtype=41;
    if(!render(0,&variant)||variant!=baseline)return 1;
   }
   greavesFloor=0;greavesSubtype=46;

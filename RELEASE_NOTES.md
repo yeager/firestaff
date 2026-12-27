@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show ordinary Foot Plate in steel on the Modern DM1 floor while
+  preserving its inventory and cursor icon.
+
 - Show the Magnifier with a silver rim and blue lens in the nearest
   center square on the Modern DM1 floor.
 
