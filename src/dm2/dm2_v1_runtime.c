@@ -35762,6 +35762,33 @@ rollback:
     return -1;
 }
 
+/* SKWINDOS/dm2byf.cpp:7160-7183. The heal calculation and injury
+ * clearing share the potion transaction, including its random stream.
+ * The first pass draws max(1, power / 42) times. Later passes draw
+ * once, stopping when any injury bit changes or after ten passes. */
+static int dm2_runtime_apply_heal_potion(uint16_t item, uint16_t word,
+    DM2_V1_Hero *hero, DM2_V1_DropRng *rng)
+{
+    DM2_V1_Hero effect = *hero;
+    uint16_t original = (uint16_t)effect.bodyflag;
+    effect.bodyflag = 0;
+    if (!dm2_v1_potion_heal_apply_pc34(item, word, &effect)) return 0;
+    effect.bodyflag = (int16_t)original;
+    if (original) {
+        int draws = (word & 255u) / 42;
+        if (draws < 1) draws = 1;
+        for (int pass = 0; pass < 10; ++pass) {
+            for (int draw = 0; draw < draws; ++draw)
+                effect.bodyflag = (int16_t)((uint16_t)effect.bodyflag &
+                    (uint16_t)dm2_v1_drops_rand24(rng));
+            if ((uint16_t)effect.bodyflag != original) break;
+            draws = 1;
+        }
+    }
+    *hero = effect;
+    return 1;
+}
+
 /* SKULLWIN/c_hero.cpp::PLAYER_CONSUME_OBJECT immediate potion effects. The source
  * deallocates the potion and allocates an empty DB8 flask in its slot.
  * Keep the pool transaction private until allocation and weight succeed. */
@@ -35772,6 +35799,7 @@ static int dm2_runtime_consume_supported_potion(
 {
     DM2_V1_RecordPoolSet backup = {0};
     DM2_V1_Hero before = *hero, effect = *hero;
+    DM2_V1_DropRng rng = rt->session_rng;
     uint16_t flask;
     const uint8_t *old_record, *new_record;
     uint8_t *raw_flask;
@@ -35781,7 +35809,7 @@ static int dm2_runtime_consume_supported_potion(
         (!dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_mana_apply_pc34(item, word, &effect) &&
-         !dm2_v1_potion_heal_apply_pc34(item, word, &effect) &&
+         !dm2_runtime_apply_heal_potion(item, word, &effect, &rng) &&
          !dm2_v1_potion_water_apply_pc34(item, word, &effect)) ||
         !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
         return -1;
@@ -35803,6 +35831,7 @@ static int dm2_runtime_consume_supported_potion(
     memcpy(raw, old_record, (size_t)size);
     memcpy(raw_flask, new_record, (size_t)size);
     rt->champion_inventory_objects[hero_index][hand] = flask;
+    rt->session_rng = rng;
     dm2_v1_record_pool_set_free(&backup);
     return 1;
 
@@ -36120,6 +36149,19 @@ int dm2_v1_runtime_test_seed_consume_heal(int index)
     hero->bodyflag = 0;
     dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, index, hero);
     return 1;
+}
+
+int dm2_v1_runtime_test_seed_consume_injury(int index, int16_t flags, uint32_t seed)
+{
+    if (!dm2_v1_runtime_test_seed_consume_heal(index)) return 0;
+    g_dm2_runtime.source_party.hero[index].bodyflag = flags;
+    g_dm2_runtime.session_rng.random = seed;
+    return 1;
+}
+
+uint32_t dm2_v1_runtime_test_consume_rng(void)
+{
+    return g_dm2_runtime.session_rng.random;
 }
 
 int dm2_v1_runtime_test_open_consume_chest(int index, int hand)

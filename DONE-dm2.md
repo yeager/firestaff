@@ -5316,3 +5316,11 @@ records in marked squares. The traversal validates chains before mutation.
 The seeded original-media test covers a second map, inactive and unrelated
 records, a corrupt cycle and the no-movement result. Resumed mutable-map
 ownership and natural play remain unverified.
+
+## DOS injured-hero healing potion
+
+The PC hand transaction now applies the source injury-clearing loop after
+healing. Its random stream is committed only after flask replacement and
+weight accounting succeed. The seeded DOS original-media test verifies a
+four-draw recovery and the resulting RNG state. Natural use and the other
+platforms remain unverified.

@@ -14,6 +14,8 @@
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 extern int dm2_v1_runtime_test_seed_consume_heal(int);
+extern int dm2_v1_runtime_test_seed_consume_injury(int, int16_t, uint32_t);
+extern uint32_t dm2_v1_runtime_test_consume_rng(void);
 extern int dm2_v1_runtime_test_open_consume_chest(int, int);
 extern int dm2_v1_runtime_test_consume_weight(int, int);
 extern int dm2_v1_runtime_test_copy_consume_hero(int, DM2_V1_Hero *);
@@ -125,10 +127,11 @@ int main(void)
                 (kind == 5 || kind == 8 ? (w & 0xffu) < 35u : (w & 0xffu) != 35u)) { potion = item; word = w; }
         }
         REQUIRE(potion != 0xffffu);
-        if (kind == 8) REQUIRE(dm2_v1_runtime_test_seed_consume_heal(0));
+        if (kind == 8) REQUIRE(dm2_v1_runtime_test_seed_consume_injury(0, 1, 29u));
         REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, potion) == 0);
         REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
         after = before;
+        if (kind == 8) after.bodyflag = 0;
         REQUIRE(kind < 4 ? dm2_v1_potion_ability_apply_pc34(potion, word, &after)
                          : kind == 5 ? dm2_v1_potion_stamina_apply_pc34(potion, word, &after)
                          : kind == 7 ? dm2_v1_potion_mana_apply_pc34(potion, word, &after)
@@ -142,6 +145,18 @@ int main(void)
                 before.curMP == after.curMP && before.curHP == after.curHP);
         REQUIRE(memcmp(before.ability, after.ability, sizeof(before.ability)) == 0);
         if (kind == 8) REQUIRE(before.curHP > 0 && before.curHP == after.curHP);
+        if (kind == 8) {
+            uint32_t rng = 29u;
+            uint16_t flags = 1u;
+            int draws = 0;
+            do {
+                rng = rng * 0xbb40e62du + 11u;
+                flags &= (uint16_t)(rng >> 8);
+                ++draws;
+            } while (flags == 1u && draws < 10);
+            REQUIRE(draws == 4 && (uint16_t)before.bodyflag == flags);
+            REQUIRE(dm2_v1_runtime_test_consume_rng() == rng);
+        }
         {
             uint16_t flask = (uint16_t)before.item[0];
             uint8_t cls2;

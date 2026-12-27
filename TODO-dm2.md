@@ -6100,9 +6100,9 @@ Verify natural DOS poison acquisition and timing, including recruitment and simu
 ## Remaining CONSUME and door ordering coverage
 
 Bind remaining potion effects and their timer/status owners. Kinds 0–3,
-5, 7, 8 and 9 now have bounded PC hand transactions. Kind 8 still
-requires a separate injury and RNG path for injured heroes. Verify natural hand selection, open-chest weight
-accounting and command timing against the DOS executable.
+5, 7, 8 and 9 now have bounded PC hand transactions. Kind 8 now clears injury bits with the DOS random stream in the bounded
+PC hand transaction. Verify natural hand selection, injury recovery,
+open-chest weight accounting and command timing against the DOS executable.
 
 Extend door/object ordering to proven same-pass source masks and
 standalone missile, stair and teleporter passes. Compare matched DOS
@@ -6132,8 +6132,9 @@ boundaries are covered.
 
 ## Remaining LOAD_GDAT_INTERFACE ownership
 
-Bind cross-map destinations, resumed mutable-map ownership and subtype-15
-global flag clearing after verifying their source transactions. Verify
+Bind cross-map destinations and resumed mutable-map ownership after
+verifying their source transactions. Subtype-15 flag clearing is covered
+by a seeded DOS test. Verify
 a naturally encountered interface command in DOS play. The seeded
 same-map test does not establish those paths.
 
