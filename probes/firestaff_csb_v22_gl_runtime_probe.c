@@ -6661,21 +6661,45 @@ int main(int argc, char **argv)
                 if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                     initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
                     valid = 0;
-                /* The first outer square owns both a fluxcage and a
-                 * teleporter, and the second owns a teleporter. F0676
-                 * must not be lost when the paired-teleporter route is selected. */
-                dungeon.raw_data[offsets[1]] = 0x20u;
+                /* F0676 draws its C15 fluxcage before its teleporter;
+                 * F0677 then draws the second teleporter. */
+                for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+                for (int side = 0; side < 5; ++side)
+                    dungeon.raw_data[offsets[squares[side]]] |= 0x10u;
                 dungeon.raw_data[offsets[14]] = 0xbcu;
                 dungeon.raw_data[offsets[15]] = 0xbcu;
                 for (int side = 1; side < 5; ++side) {
                     dungeon.raw_data[heads[side]] = 0xfeu;
                     dungeon.raw_data[heads[side] + 1] = 0xffu;
                 }
-                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads)) {
-                    fprintf(stderr, "paired outer teleporters with fluxcage were accepted\n");
-                    valid = 0;
+                for (int part = 0; valid && part < 3; ++part) {
+                    valid = csb_v22_fmtowns_outer_field_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                        3, part == 0, part == 2 ? 1 : -1,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + (unsigned)part) & 31u),
+                        field, 224u * 136u * 4u);
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
                 }
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) valid = 0;
+                    }
+                dungeon.raw_data[offsets[13]] = 0x10u; /* intervening wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
             }
         }
         for (int side = 0; side < 5; ++side) if (heads[side] >= 0) {
@@ -6690,6 +6714,7 @@ int main(int argc, char **argv)
         free(field);
         if (!valid) goto cleanup;
         puts("CSB V2.2 D3 outer/inner fluxcages: F0676/F0677/F0116-F0118 source order exact foreground-wall=rejected");
+        puts("CSB V2.2 D3 mixed outer fields: flux then left/right teleporters exact intervening-wall=rejected");
     }
     {
         int level = runtime->current_level;
