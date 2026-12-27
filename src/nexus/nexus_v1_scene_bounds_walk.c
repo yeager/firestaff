@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_bounds_walk.h"
+#include "nexus_v1_scene_face_live.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -51,9 +52,9 @@ int nexus_v1_scene_bounds_finish_node(uint8_t *ram, size_t size, int verified,
     return 1;
 }
 
-int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
+static int bounds_walk_node(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
-    void *context)
+    void *context, int render_faces)
 {
     Nexus_V1_SceneBoundsTraversal traversal;
     Nexus_V1_SceneBoundsDispatch dispatch;
@@ -71,8 +72,24 @@ int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
             !nexus_v1_scene_bounds_service(staged, size, 1, &traversal, NEXUS_BOUNDS_WAIT_COMPLETE))
             goto done;
     }
-    if (!nexus_v1_scene_bounds_face_modes_initialize(staged, size, 1, node->address) ||
-        !nexus_v1_scene_bounds_face_dispatch(staged, size, 1, &traversal, &dispatch) ||
+    if (!nexus_v1_scene_bounds_face_modes_initialize(staged, size, 1, node->address))
+        goto done;
+    if (render_faces) {
+        Nexus_V1_SceneBoundsBatch batch;
+        Nexus_V1_LiveNodeSubmission submission;
+        size_t mesh;
+        unsigned vertices;
+        if (node->mesh_address < UINT32_C(0x06000000) ||
+            node->mesh_address > UINT32_C(0x060ffffc) ||
+            !nexus_v1_scene_bounds_register_face_work(staged, size, 1, &batch)) goto done;
+        mesh = node->mesh_address - UINT32_C(0x06000000);
+        vertices = ((unsigned)staged[mesh + 2] << 8) | staged[mesh + 3];
+        if (!nexus_v1_scene_node_submit_staged(staged, size, 1, batch.direct_node,
+                vertices, &submission) ||
+            !nexus_v1_scene_node_submit_staged(staged, size, 1, batch.callback_node,
+                vertices, &submission)) goto done;
+    }
+    if (!nexus_v1_scene_bounds_face_dispatch(staged, size, 1, &traversal, &dispatch) ||
         (dispatch.invoke && (!call || !call(context, staged, size, &dispatch))) ||
         !nexus_v1_scene_bounds_finish_node(staged, size, 1, &traversal)) goto done;
     memcpy(ram, staged, size);
@@ -80,4 +97,18 @@ int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
 done:
     free(staged);
     return ok;
+}
+
+int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
+    void *context)
+{
+    return bounds_walk_node(ram, size, verified, node, call, context, 0);
+}
+
+int nexus_v1_scene_bounds_walk_node_render(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
+    void *context)
+{
+    return bounds_walk_node(ram, size, verified, node, call, context, 1);
 }

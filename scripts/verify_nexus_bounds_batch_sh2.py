@@ -165,6 +165,97 @@ def verify_context_initialization(library, dm, ram):
         native = ctypes.create_string_buffer(bytes(source), len(source))
         if not modes(native, len(source), 1, node) or native.raw != expected:
             raise ValueError(f"Bounds face mode stores differ for {flags:04x}")
+    register = library.nexus_v1_scene_bounds_register_face_work
+    register.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(Batch)]
+    machine = RegisterMachine(ram)
+    machine.plain(0x06089de8)
+    machine.plain(0x06089dea)
+    target, callback = machine.r[4], machine.r[5]
+    machine.pr = 0x060ff000
+    machine.run(0x0608d318, {machine.pr})
+    expected = bytearray(ram)
+    for _, address, width, value in machine.stores:
+        if address != 0x21000000:
+            expected[address-BASE:address-BASE+width] = value.to_bytes(width, "big")
+    native, batch = ctypes.create_string_buffer(ram, len(ram)), Batch()
+    if not register(native, len(ram), 1, ctypes.byref(batch)) or native.raw != expected or (
+        batch.target, batch.direct_node, batch.callback_node, batch.notification
+    ) != (target, 0x06096924, callback, 0xffff) or machine.notifications != [0xffff]:
+        raise ValueError("Face-work registration differs from SH-2")
+
+
+def verify_render_walk(library, ram):
+    class Node(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in ("address", "mesh", "parent")] + [
+            ("matrix", ctypes.c_int32 * 12)]
+
+    class Dispatch(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in
+                    ("target", "argument4", "argument5", "argument6", "argument7")] + [
+                        ("invoke", ctypes.c_int)]
+
+    class Submission(ctypes.Structure):
+        _fields_ = [("processed", ctypes.c_uint32), ("submitted", ctypes.c_uint32)]
+
+    p, z, i, u = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32
+    def function(name, types):
+        result = getattr(library, "nexus_v1_" + name)
+        result.argtypes = types
+        return result
+
+    begin = function("scene_bounds_begin_node", [p, z, i, ctypes.POINTER(Node), ctypes.POINTER(Traversal)])
+    service = function("scene_bounds_service", [p, z, i, ctypes.POINTER(Traversal), i])
+    modes = function("scene_bounds_face_modes_initialize", [p, z, i, u])
+    register = function("scene_bounds_register_face_work", [p, z, i, ctypes.POINTER(Batch)])
+    submit = function("scene_node_submit_staged", [p, z, i, u, z, ctypes.POINTER(Submission)])
+    dispatch = function("scene_bounds_face_dispatch", [p, z, i, ctypes.POINTER(Traversal), ctypes.POINTER(Dispatch)])
+    finish = function("scene_bounds_finish_node", [p, z, i, ctypes.POINTER(Traversal)])
+    callback = ctypes.CFUNCTYPE(i, p, p, z, ctypes.POINTER(Dispatch))
+    walk = function("scene_bounds_walk_node_render", [p, z, i, ctypes.POINTER(Node), callback, p])
+    seed = bytearray(ram)
+    # Bind the captured node to the first transform slot for this replay.
+    seed[0x971d4:0x971d8] = bytes(4)
+    node = Node(0x06067634, struct.unpack_from(">I", ram, 0x67634 + 24)[0], 0)
+    node.matrix[:] = struct.unpack_from(">12i", ram, 0x97174)
+    expected = ctypes.create_string_buffer(bytes(seed), len(seed))
+    actual = ctypes.create_string_buffer(bytes(seed), len(seed))
+    state, batch, request, result = Traversal(), Batch(), Dispatch(), Submission()
+    if not begin(expected, len(seed), 1, ctypes.byref(node), ctypes.byref(state)):
+        raise ValueError("Captured node preparation failed")
+    for _ in range(2):
+        for event in (0, 1, 2):
+            if not service(expected, len(seed), 1, ctypes.byref(state), event):
+                raise ValueError("Bounds pass failed")
+    if not modes(expected, len(seed), 1, node.address) or not register(expected, len(seed), 1, ctypes.byref(batch)):
+        raise ValueError("Face-work registration failed")
+    vertices = struct.unpack_from(">H", expected.raw, node.mesh-BASE+2)[0]
+    processed = submitted = 0
+    for address in (batch.direct_node, batch.callback_node):
+        if not submit(expected, len(seed), 1, address, vertices, ctypes.byref(result)):
+            raise ValueError("Captured face work failed")
+        processed += result.processed
+        submitted += result.submitted
+    if not processed:
+        raise ValueError("Captured face work was empty")
+    if not dispatch(expected, len(seed), 1, ctypes.byref(state), ctypes.byref(request)):
+        raise ValueError("Node callback dispatch failed")
+    calls = []
+    @callback
+    def record(context, image, size, data):
+        calls.append(bytes(data.contents))
+        return 1
+    if not finish(expected, len(seed), 1, ctypes.byref(state)) or not walk(
+        actual, len(seed), 1, ctypes.byref(node), record, None
+    ) or actual.raw != expected.raw or calls != ([bytes(request)] if request.invoke else []):
+        raise ValueError("Rendered bounds walk differs from staged operations")
+    @callback
+    def reject(context, image, size, data):
+        return 0
+    if request.invoke:
+        actual = ctypes.create_string_buffer(bytes(seed), len(seed))
+        if walk(actual, len(seed), 1, ctypes.byref(node), reject, None) or actual.raw != seed:
+            raise ValueError("Rejected callback changed RAM")
+    return processed, submitted
 
 
 def main():
@@ -174,13 +265,19 @@ def main():
     parser.add_argument("native_library", type=Path)
     parser.add_argument("--trace", type=Path, help="Pinned Ymir bounds preparation trace")
     parser.add_argument("--context-only", action="store_true", help="Verify only the bounds context stores using the cell-bounds capture")
+    parser.add_argument("--render-walk-only", action="store_true", help="Replay the rendered bounds walk using the cell-bounds capture")
     args = parser.parse_args()
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
-    if args.context_only:
+    if args.context_only or args.render_walk_only:
         if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != CONTEXT_RAM_HASH:
             raise ValueError("Context input identity mismatch")
-        verify_context_initialization(ctypes.CDLL(str(args.native_library.resolve())), dm, ram)
-        print("Bounds context stores match SH-2")
+        library = ctypes.CDLL(str(args.native_library.resolve()))
+        if args.context_only:
+            verify_context_initialization(library, dm, ram)
+            print("Bounds context stores match SH-2")
+        else:
+            processed, submitted = verify_render_walk(library, ram)
+            print(f"Rendered bounds walk matches staged operations, {processed} faces, {submitted} submissions")
         return
     if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
         raise ValueError("Input identity mismatch")

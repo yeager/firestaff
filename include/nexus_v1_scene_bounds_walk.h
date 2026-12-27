@@ -36,4 +36,11 @@ int nexus_v1_scene_bounds_walk_node(uint8_t *ram, size_t size, int verified,
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
     void *context);
 
+/* Execute the registered face-work records as well as the optional node
+ * callback. The renderer context and command workspace must already be live.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_scene_bounds_walk_node_render(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
+    void *context);
+
 #endif

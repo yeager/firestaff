@@ -6071,3 +6071,15 @@ callback addresses at 06096924 and 06096954. The SH-2 block at
 06089DA8..06089DE6 derives both from the node's word at offset 10 and the
 live callback table. The context-only verifier compares complete RAM images
 for signed flag cases and distinct callback-table entries.
+
+The rendered bounds walk registers the face work at 06096924 and 06096954
+and executes both through the live node submission path. The caller supplies
+the live renderer context and handles any additional node callback. A replay
+of the pinned cell-bounds capture processes 121 faces and submits zero commands
+with the captured renderer state. The replay compares the composed walk with
+the individual operations and checks that callback rejection preserves RAM.
+
+```sh
+python3 -B scripts/verify_nexus_bounds_batch_sh2.py \
+  <DM.BIN> <cell-bounds-capture>/wram-hi.bin <native-library> --render-walk-only
+```

@@ -139,6 +139,19 @@ int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified
     return 1;
 }
 
+int nexus_v1_scene_bounds_register_face_work(uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsBatch *batch)
+{
+    Nexus_V1_SceneBoundsBatch result = {UINT32_C(0x0608f040),
+        UINT32_C(0x06096924), UINT32_C(0x06096954), 0xffffu};
+    if (!verified || !ram || size != 0x100000u || !batch) return 0;
+    /* Register the second work record as the interrupt argument. */
+    context_store(ram + 0x97460, result.target);
+    context_store(ram + 0x97468, result.callback_node);
+    *batch = result;
+    return 1;
+}
+
 int nexus_v1_scene_bounds_prepare(uint8_t *ram, size_t size, int verified,
     uint32_t node_address, uint32_t context_address, uint32_t argument5,
     uint32_t argument6)

@@ -35,6 +35,9 @@ typedef struct Nexus_V1_SceneBoundsBatch {
     uint32_t target, direct_node, callback_node;
     uint16_t notification;
 } Nexus_V1_SceneBoundsBatch;
+/* Register the direct and interrupt face-work records at 06089DE8..06089DEC. */
+int nexus_v1_scene_bounds_register_face_work(uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsBatch *batch);
 int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
     uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch);
 /* Resolve the node and two matrix-stack arguments passed to 06089D4C by
