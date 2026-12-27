@@ -1844,12 +1844,29 @@ static void torch_walk(M11_GameViewState *s,const char *keys)
     }
 }
 
+static int lateral_sensor_present(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t center[1280*800*4];
+    M11_Render_SetDm1ModernCanvasFit(0);
+    if(!M11_Dm1ModernProgressiveCompose(s,indexed,center,sizeof(center)))return 0;
+    M11_Render_SetDm1ModernCanvasFit(1);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=lateralSuccess;
+#endif
+    if(!M11_Dm1ModernProgressiveCompose(s,indexed,rgba,sizeof(center)) ||
+       memcmp(center,rgba,sizeof(center)) ||
+       M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && lateralSuccess!=before+1)return 0;
+#endif
+    return 1;
+}
+
 /* Original PC34 map 1, (26,27,N). A strafe reaches the party sensor
  * on (27,27), then returns to the same view. The square permits a
  * random ornament, which the C003 sensor explicitly suppresses. */
 static int lateral_sensor_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
 {
-    static uint8_t center[1280*800*4];
     s->world.party.mapIndex=s->world.newPartyMapIndex=1;
     s->world.party.mapX=26;s->world.party.mapY=27;s->world.party.direction=0;
     for(int k=0;k<3;k++){
@@ -1870,18 +1887,7 @@ static int lateral_sensor_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         camera.yawRadians=-1.570796327f;camera.fieldOfViewRadians=1.10f;
         if(sensor->sensorType!=3 || sensor->ornamentOrdinal || sensor->next!=THING_ENDOFLIST ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
-        M11_Render_SetDm1ModernCanvasFit(0);
-        if(!M11_Dm1ModernProgressiveCompose(s,indexed,center,sizeof(center)))return 0;
-        M11_Render_SetDm1ModernCanvasFit(1);
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        int before=lateralSuccess;
-#endif
-        if(!M11_Dm1ModernProgressiveCompose(s,indexed,rgba,sizeof(center)) ||
-           memcmp(center,rgba,sizeof(center)) ||
-           M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)return 0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && lateralSuccess!=before+1)return 0;
-#endif
+        if(!lateral_sensor_present(s,indexed,rgba))return 0;
         if(!k){
             /* Composition can still succeed without a side image.
              * Check the queue result independently on both backends. */
@@ -1927,6 +1933,83 @@ static int lateral_sensor_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *r
         }
     }
     printf("PC34 32:9 unmarked party sensor 0x0c09 strafe and return\n");
+    return 1;
+}
+
+/* Original PC34 chains at controlled starts. Map 2 adds an actual
+ * GROUP to a side ray after a strafe. On map 3 the same input swaps
+ * which of two unmarked sensors is under the party. */
+static int lateral_sensor_pair_check(M11_GameViewState *s,const char *archive,
+                                     uint8_t *indexed,uint8_t *rgba)
+{
+    static const int poses[][4]={{2,24,27,1},{3,4,14,1},{3,7,17,0}};
+    for(int row=0;row<3;row++){
+        const int *pose=poses[row];
+        M11_GameView_Shutdown(s);
+        M11_GameView_Init(s);
+        if(!M11_GameView_StartDm1(s,archive))return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=pose[0];
+        s->world.party.mapX=pose[1];s->world.party.mapY=pose[2];s->world.party.direction=pose[3];
+        struct DungeonThings_Compat *t=s->world.things;
+        const struct DungeonDatState_Compat *d=s->world.dungeon;
+        if(!t->sensors || t->sensorCount<=0x221 || !t->rawThingData[THING_TYPE_SENSOR] ||
+           t->thingCounts[THING_TYPE_SENSOR]<=0x221)return 0;
+        for(int k=0;k<(row==0?2:row==1?3:1);k++){
+            if(k)torch_walk(s,k==1?"3":"1");
+            if(s->world.party.mapIndex!=pose[0] || s->world.party.mapX!=pose[1] ||
+               s->world.party.mapY!=pose[2]+(k==1) || s->world.party.direction!=pose[3])return 0;
+            M11_GameView_Draw(s,indexed,320,200);
+            Dm1ModernCamera camera={0};
+            camera.x=pose[1]+0.5f;camera.z=s->world.party.mapY+0.5f;
+            camera.yawRadians=(pose[3]-1)*1.570796327f;camera.fieldOfViewRadians=1.10f;
+            int visible=M11_Dm1ModernLateralSourceVisible(s,&camera);
+            if(row==0){
+                if(F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,2,24,28)!=0x0e21 ||
+                   t->sensors[0x221].sensorType!=6 || t->sensors[0x221].ornamentOrdinal)return 0;
+                if(k){
+                    if(visible || F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,2,24,27)!=0x1032)
+                        return 0;
+                    continue;
+                }
+            }else if(row==1){
+                if(F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,3,4,14)!=0x0e1d ||
+                   F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,3,4,15)!=0x0c77 ||
+                   t->sensors[0x21d].sensorType!=3 || t->sensors[0x77].sensorType!=6 ||
+                   M11_GameView_GetFloorOrnamentOrdinal(s,0,k!=1) ||
+                   M11_GameView_GetFloorOrnamentOrdinal(s,0,-(k==1)))return 0;
+            }else{
+                if(F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,3,7,16)!=0x0c7e ||
+                   F0512_DUNGEON_GetThingNext_Compat(t,0x0c7e)!=0x0c7c ||
+                   t->sensors[0x7e].sensorType!=3 || t->sensors[0x7c].sensorType!=3 ||
+                   M11_GameView_GetFloorOrnamentOrdinal(s,1,0))return 0;
+                /* Both records must stay unmarked, even when the last
+                 * zero could suppress an earlier nonzero ordinal. */
+                for(int i=0x7c;i<=0x7e;i+=2){
+                    unsigned char *raw=t->rawThingData[THING_TYPE_SENSOR]+
+                        i*s_thingDataByteCount[THING_TYPE_SENSOR];
+                    unsigned char saved=raw[5];
+                    raw[5]|=0x10;t->sensors[i].ornamentOrdinal=1;
+                    int blocked=!M11_Dm1ModernLateralSourceVisible(s,&camera);
+                    raw[5]=saved;t->sensors[i].ornamentOrdinal=0;
+                    if(!blocked)return 0;
+                }
+                /* A third unmarked sensor is also outside the budget.
+                 * Link an existing generator in both representations
+                 * for this negative probe, then restore the native tail. */
+                unsigned char *tail=t->rawThingData[THING_TYPE_SENSOR]+
+                    0x7c*s_thingDataByteCount[THING_TYPE_SENSOR];
+                if(t->sensors[0x7c].next!=THING_ENDOFLIST ||
+                   F0512_DUNGEON_GetThingNext_Compat(t,0x0c7c)!=THING_ENDOFLIST)return 0;
+                tail[0]=0x77;tail[1]=0x0c;t->sensors[0x7c].next=0x0c77;
+                int overflow=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                tail[0]=0xfe;tail[1]=0xff;t->sensors[0x7c].next=THING_ENDOFLIST;
+                if(overflow)return 0;
+            }
+            if(!visible || !lateral_sensor_present(s,indexed,rgba))return 0;
+        }
+    }
+    printf("PC34 32:9 unmarked generator, two sensor squares and C003 chain\n");
     return 1;
 }
 
@@ -5072,7 +5155,8 @@ int main(void)
             lateralFail=0;
         }
 #endif
-        if(!lateral_sensor_check(&view,indexed,rgba))goto done;
+        if(!lateral_sensor_check(&view,indexed,rgba) ||
+           !lateral_sensor_pair_check(&view,archive,indexed,rgba))goto done;
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

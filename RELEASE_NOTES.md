@@ -133,7 +133,8 @@
   in Modern, even when the party has not taken damage.
 
 - Modern DM1 keeps the 32:9 side views visible when crossing an
-  otherwise empty corridor with a single unmarked party sensor.
+  otherwise empty corridor with up to two unmarked party sensors
+  or creature generators.
 
 - Modern DM1 can render sharper side views on 32:9 displays through
   7680×2160. On slower GPUs the side views can lower resolution during

@@ -161,25 +161,43 @@ static int lateral_mesh(const M11_GameViewState *view,const Dm1ModernCamera *cam
     return 0;
 }
 
-/* PC34 DUNGEON.C F0172:2665-2682 replaces even a random floor mark
- * with the C003 party sensor's ordinal. Zero leaves F0108:3959-3962
- * nothing to draw unless F0172:2716-2719 added visible footprints. */
-static int lateral_unmarked_sensor(const M11_GameViewState *view,unsigned short thing,
-                                   int x,int z,unsigned char square)
+typedef struct LateralSensor {
+    int x,z;
+    unsigned short thing;
+} LateralSensor;
+
+/* PC34 DUNGEON.C F0172:2665-2682 walks through sensors before F0115.
+ * Only accept an unmarked C003 party sensor or C006 group generator.
+ * TIMELINE.C F0245:964-974 can add a GROUP. Reject any such successor
+ * even if the cached image and the first sensor are unchanged. */
+static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short thing,
+    int x,int z,unsigned char square,LateralSensor seen[2],int *count)
 {
+    /* Multiple rays can revisit the same chain in one visibility walk. */
+    for(int i=0;i<*count;i++)
+        if(seen[i].x==x && seen[i].z==z)return seen[i].thing==thing;
     const struct DungeonThings_Compat *things=view->world.things;
-    unsigned index=THING_GET_INDEX(thing);
     if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
        view->world.lifecycle.status.thievesEyeCount ||
        !things->sensors || !things->rawThingData[THING_TYPE_SENSOR] ||
-       things->sensorCount<=0 || index>=(unsigned)things->sensorCount ||
-       things->thingCounts[THING_TYPE_SENSOR]<=0 ||
-       index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR])return 0;
-    const struct DungeonSensor_Compat *sensor=&things->sensors[index];
-    const unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
-        s_thingDataByteCount[THING_TYPE_SENSOR]*index;
-    if(sensor->sensorType!=3 || sensor->ornamentOrdinal ||
-       sensor->next!=THING_ENDOFLIST || (raw[2]&0x7fu)!=3 || (raw[5]&0xf0u))return 0;
+       things->sensorCount<=0 || things->thingCounts[THING_TYPE_SENSOR]<=0)return 0;
+    while(thing!=THING_ENDOFLIST){
+        unsigned index=THING_GET_INDEX(thing);
+        if(*count>=2 || THING_GET_TYPE(thing)!=THING_TYPE_SENSOR ||
+           index>=(unsigned)things->sensorCount ||
+           index>=(unsigned)things->thingCounts[THING_TYPE_SENSOR] ||
+           (*count && THING_GET_INDEX(seen[0].thing)==index))return 0;
+        const struct DungeonSensor_Compat *sensor=&things->sensors[index];
+        const unsigned char *raw=things->rawThingData[THING_TYPE_SENSOR]+
+            s_thingDataByteCount[THING_TYPE_SENSOR]*index;
+        if((sensor->sensorType!=3 && sensor->sensorType!=6) || sensor->ornamentOrdinal ||
+           (raw[2]&0x7fu)!=sensor->sensorType || (raw[5]&0xf0u) ||
+           sensor->next!=F0512_DUNGEON_GetThingNext_Compat(things,thing))return 0;
+        seen[(*count)++]=(LateralSensor){x,z,thing};
+        thing=sensor->next;
+    }
+    /* Ordinal zero suppresses even a random floor mark. F0108:3959-3962
+     * has no bitmap unless F0172:2716-2719 added visible footprints. */
     int first=view->world.magic.firstScentIndex,last=view->world.magic.lastScentIndex;
     const DM1_V1_NeedsScentListPc34Compat *scents=&view->championScents;
     return scents->count<=DM1_V1_NEEDS_SCENT_CAPACITY &&
@@ -188,15 +206,16 @@ static int lateral_unmarked_sensor(const M11_GameViewState *view,unsigned short 
                                               x,z,square,first,last);
 }
 
-/* Walk every side ray. Accept at most one independently reviewed Thing
- * in an ordinary corridor. All other Things and special terrain block
- * the pass, even if an earlier ray already found a supported mesh. */
+/* Walk every side ray. Accept one reviewed mesh placement or up to two
+ * unmarked floor sensors. Never mix the two kinds of admission. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
     const Dm1ModernScene *scene)
 {
     unsigned short found=THING_NONE;
     int meshX=0,meshZ=0,wallMismatch=0;
+    LateralSensor sensors[2];
+    int sensorCount=0;
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -231,13 +250,13 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(scene && !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))wallMismatch=1;
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
             if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
-                if(found==THING_NONE){
-                    if(element!=DUNGEON_ELEMENT_CORRIDOR ||
-                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
-                        return 0;
-                    if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
-                        if(!lateral_unmarked_sensor(view,thing,x,z,tiles[x*map->height+z]))return 0;
-                    }else if(!lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh))return 0;
+                if(element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
+                if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR){
+                    if(found!=THING_NONE || !lateral_unmarked_sensors(view,thing,x,z,
+                        tiles[x*map->height+z],sensors,&sensorCount))return 0;
+                }else if(found==THING_NONE){
+                    if(sensorCount || F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST ||
+                       !lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh))return 0;
                     found=thing;meshX=x;meshZ=z;
                 }else if(found!=thing || meshX!=x || meshZ!=z)return 0;
             }
@@ -247,8 +266,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
-    if(found!=THING_NONE && THING_GET_TYPE(found)==THING_TYPE_SENSOR)return !wallMismatch;
-    return !mesh->sourceCreatureMesh || !wallMismatch;
+    return (!sensorCount && !mesh->sourceCreatureMesh) || !wallMismatch;
 }
 
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,

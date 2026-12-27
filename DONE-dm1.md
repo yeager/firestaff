@@ -94,6 +94,11 @@ can retain the side images. CPU and OpenGL checks covered a sidestep
 onto map 1 sensor 0x0C09 and back, marked and malformed controls, and
 byte-identical center rendering.
 
+The map 2 and 3 CPU and OpenGL checks now include an unmarked group
+generator, two sensor squares and a linked pair of party sensors.
+The appearance of group 0x1032 on a side ray correctly restores the
+fitted central view.
+
 ## Modern 32:9 side resolution
 
 [Side rendering](docs/dm1/DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)

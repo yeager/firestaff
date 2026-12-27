@@ -2,25 +2,28 @@
 
 The optional 32:9 Modern presentation retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
-A source-map ray walk accepts ordinary corridors with at most one reviewed
-floor item, one verified group or one unmarked party sensor. Supported groups are a lone walking
-Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things,
-visible projectiles, doors and special terrain retain the fitted central
-canvas.
+A source-map ray walk accepts ordinary corridors with one reviewed floor
+item, one verified group or up to two unmarked floor sensors. Supported
+groups are a lone walking Mummy, a lone Vexirk and the map 8 Vexirk
+pair. Additional Things, visible projectiles, doors and special terrain
+retain the fitted central canvas.
 
 ## Unmarked party sensors
 
-A lone PC34 C003 floor sensor can trigger gameplay without drawing a
-plate. In ReDMCSB `DUNGEON.C` F0172 lines 2665–2682 the sensor overwrites
+PC34 C003 party sensors and C006 group generators can trigger gameplay
+without drawing a plate. In ReDMCSB `DUNGEON.C` F0172 lines 2665–2682 the sensor overwrites
 the random ornament selection even when its own ordinal is zero. Lines
 2716–2721 can add footprints. `DUNVIEW.C` F0108 lines 3959–3962 has no
 floor image to draw when both are absent.
 
-The side pass accepts only one such corridor sensor. It verifies the
-compact and decoded records, the end of the chain and the scent range.
-A visible mark, another Thing, a wall mismatch or an active Thieves' Eye
-keeps the fitted central view. No new mesh is required. The sensor
-continues to trigger through the ordinary movement code.
+The side pass accepts at most two such sensors in total, on one or two
+corridor squares. Both compact and decoded records must agree on type,
+zero ornament and successor. Repeated rays through the same chain count
+it once. Each render request checks the chains again. ReDMCSB
+`TIMELINE.C` F0245 lines 964–974 can add a group at a generator.
+A group, object, third sensor, visible mark, wall mismatch or active
+Thieves' Eye keeps the fitted central view. The sensors retain their
+ordinary gameplay behavior.
 
 The original-media check starts at a controlled map 1 pose (26,27,N).
 The party strafes right onto sensor 0x0C09 at (27,27), then left again.
@@ -28,6 +31,17 @@ The original square byte 0x38 allows a random ornament, and F0172 selects
 zero. Both CPU and OpenGL retain the central image. At 3840 × 1080 the
 SDL readback changed both 1056-pixel margins and preserved all 1728 × 1080
 center pixels in the starting pose.
+
+Additional original-media controls start at three positions.
+
+- On map 2 at (24,27,E), the side view includes generator 0x0E21 at
+  (24,28). After a right strafe, group 0x1032 occupies (24,27) and
+  prevents the side pass.
+- On map 3 at (4,14,E), strafing right and left changes which sensor
+  lies under the party. Both 0x0E1D and 0x0C77 stay unmarked.
+- On map 3 at (7,17,N), both party sensors 0x0C7E and 0x0C7C are on
+  (7,16). Marking either record or adding a third in a negative control
+  rejects the side view.
 
 ## Side resolution and fallbacks
 
