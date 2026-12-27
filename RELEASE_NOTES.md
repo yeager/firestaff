@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Compare authenticated CSB save viewports against Tsugaru's captured
+  video palette, including front-wall portraits.
+
 - Soften CSB Modern torch shadows near solid wall edges using a
   bounded flame radius.
 

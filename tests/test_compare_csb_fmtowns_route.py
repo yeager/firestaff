@@ -54,6 +54,37 @@ class RouteComparisonTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 route.read_pose(path, -1)
 
+    def test_tsugaru_palette_pages(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "palette.log"
+            page0 = " ".join(["000000"] * 16)
+            page1 = " ".join(["EEAA00"] * 16)
+            block = f"16-Color Palette\nPage0:{page0}\nPage1:{page1}\n"
+            path.write_text(block + block, encoding="utf-8")
+            self.assertEqual(route.read_tsugaru_palettes(path, 1),
+                             [[(238, 170, 0)] * 16] * 2)
+            self.assertEqual(route.read_tsugaru_palettes(path, 0)[0], [(0, 0, 0)] * 16)
+            with self.assertRaises(ValueError):
+                route.read_tsugaru_palettes(path, True)
+            path.write_text(block.replace("EEAA00", "ZZAA00", 1), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                route.read_tsugaru_palettes(path, 1)
+
+    def test_palette_dump_count_must_match_frames(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            (root / "exe").write_bytes(b"synthetic")
+            page = " ".join(["000000"] * 16)
+            block = f"16-Color Palette\nPage0:{page}\nPage1:{page}\n"
+            (root / "palette").write_text(block * 2, encoding="utf-8")
+            manifest = dict(edition="f31j", executable="exe", memory_offset=0,
+                            palette_log="palette", palette_page=1, frames=[{}])
+            path = root / "route.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with patch.object(route, "dungeon_palette", return_value=[]):
+                with self.assertRaisesRegex(ValueError, "count"):
+                    route.compare_route(path)
+
 
 if __name__ == "__main__":
     unittest.main()

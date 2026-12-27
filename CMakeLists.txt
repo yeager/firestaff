@@ -64816,6 +64816,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_user_save_corpus.c")
+    add_executable(csb_fmtowns_save_viewport probes/csb_fmtowns_save_viewport.c)
+    target_include_directories(csb_fmtowns_save_viewport PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(csb_fmtowns_save_viewport PRIVATE
+        firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(csb_fmtowns_save_viewport PRIVATE -Wall -Wextra)
+    endif()
     add_executable(test_csb_v1_fmtowns_user_save_corpus
         tests/test_csb_v1_fmtowns_user_save_corpus.c)
     target_include_directories(test_csb_v1_fmtowns_user_save_corpus PRIVATE

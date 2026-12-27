@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 
@@ -28,6 +29,27 @@ def read_pose(path, offset):
     return x, y, direction
 
 
+def read_tsugaru_palettes(path, page):
+    """Read the selected 16-color page from each consecutive DUMP PALETTE."""
+    if type(page) is not int or page not in (0, 1):
+        raise ValueError("palette page must be 0 or 1")
+    text = path.read_text(encoding="utf-8", errors="replace")
+    blocks = re.findall(r"^16-Color Palette\r?\nPage0:([^\r\n]*)\r?\nPage1:([^\r\n]*)",
+                        text, re.MULTILINE)
+    if not blocks:
+        raise ValueError("no complete Tsugaru 16-color palette dumps found")
+    palettes = []
+    for block in blocks:
+        pages = []
+        for line in block:
+            colors = line.split()
+            if len(colors) != 16 or any(not re.fullmatch(r"[0-9A-Fa-f]{6}", c) for c in colors):
+                raise ValueError("invalid Tsugaru 16-color palette")
+            pages.append([tuple(bytes.fromhex(c)) for c in colors])
+        palettes.append(pages[page])
+    return palettes
+
+
 def compare_route(manifest_path):
     """Return per-frame counts after checking each declared pose against RAM."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -45,9 +67,15 @@ def compare_route(manifest_path):
         raise ValueError("frames must be a nonempty list")
     root = manifest_path.parent
     palette = dungeon_palette((root / manifest["executable"]).read_bytes(), light)
+    if ("palette_log" in manifest) != ("palette_page" in manifest):
+        raise ValueError("palette_log and palette_page must be supplied together")
+    palettes = (read_tsugaru_palettes(root / manifest["palette_log"], manifest["palette_page"])
+                if "palette_log" in manifest else None)
+    if palettes is not None and len(palettes) != len(frames):
+        raise ValueError("palette dump count must match the frame count")
     offset = manifest["memory_offset"]
     results = []
-    for frame in frames:
+    for index, frame in enumerate(frames):
         pose = frame["pose"]
         if (not isinstance(pose, list) or len(pose) != 3 or
                 any(type(value) is not int for value in pose)):
@@ -56,11 +84,12 @@ def compare_route(manifest_path):
         if tuple(pose) != actual:
             raise ValueError(f"pose mismatch: declared {pose}, memory {actual}")
         indices = (root / frame["indexed"]).read_bytes()
-        if light == 3 and 7 in indices:
+        if palettes is None and light == 3 and 7 in indices:
             raise ValueError("LIGHT3 leaves register 7 undefined")
         with Image.open(root / frame["capture"]) as image:
             differences, nonuniform = compare_viewport(
-                indices, palette, image, capture_origin(edition, scale), scale)
+                indices, palettes[index] if palettes is not None else palette,
+                image, capture_origin(edition, scale), scale)
         results.append((actual, len(differences), nonuniform))
     return results
 

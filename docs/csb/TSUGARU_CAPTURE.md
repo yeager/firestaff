@@ -76,3 +76,63 @@ indicates a pixel difference, and status 2 indicates invalid input or
 a pose mismatch. Keep manifests, dumps and captures outside Git.
 The tool checks the supplied pose against RAM and does not establish
 that the selected memory offset or lighting is correct.
+
+For captures with a live palette dump, add `palette_log` and
+`palette_page` to the manifest. Run `DUMP PALETTE` once while paused
+immediately before each screenshot, in the same frame order. The
+page must be selected for the captured viewport. The tool requires
+one complete two-page dump per frame and uses the selected page
+for that frame. It still validates the executable's static table.
+The static table alone may differ from the active video page.
+
+```json
+{
+  "palette_log": "tsugaru.log",
+  "palette_page": 1
+}
+```
+
+## Rendering an authenticated F31 save
+
+Build the `csb_fmtowns_save_viewport` target with testing enabled. It
+loads a matching local F31 save through the native save admission path
+and writes a new 224×136 indexed viewport. The output must not exist.
+
+```sh
+cmake --build build --target csb_fmtowns_save_viewport -j 1
+build/csb_fmtowns_save_viewport ja /private/f31-data \
+  /private/CSBGAME.DAT /private/frame-0.idx
+```
+
+Use `en` for F31E and `ja` for F31J. Optional `X Y DIR` arguments
+place the diagnostic camera on another square of the saved map.
+This changes the pose in memory for the render only. It does not
+simulate movement, time, doors or creature updates. Compare only
+frames whose other state still matches the saved state. Bind each
+capture to its paused Tsugaru RAM pose using the batch manifest above.
+
+For the tested Japanese save, a FAT12 disk image with 1024-byte sectors,
+8 sectors per track, 2 heads and 192 root entries let Tsugaru load the
+local `CSBGAME-JP.DAT` as `CSBGAME.DAT`. The captured saved pose at
+map 0, (13,13), direction 1 matched all 30,464 native pixels at light
+row 0. A 512-entry root layout produced a damaged-game dialog in
+the emulator, even though a host FAT checker accepted the image.
+Keep disk wrappers and captures private.
+
+The same Japanese save was compared over 11 paused frames, including
+the front-wall champion portrait. With the captured page 1 palette,
+all 335,104 viewport pixels matched and every 2× block was uniform.
+The static table produced 47 differences per portrait frame because
+its colors 9 and 10 differ from the captured page 1 palette. Only
+color 9 occurred in the mismatching pixels. This confirms the
+recorded corridor and portrait poses at this lighting, including
+three repeated portrait frames. The camera override does not
+replay simulation. The probe rejects front inscriptions and alcove
+callbacks and does not establish parity for other ornament geometry,
+combat or later maps.
+
+ReDMCSB DRAWVIEW.C F0093 replaces dungeon colors 9 and 10 after
+the light row is selected. The existing M11 source path uses
+replacement sets 8 and 12 when the map has no assigned colors.
+The static G8151 table alone therefore does not describe the
+effective palette for this corridor.

@@ -1,3 +1,17 @@
+## CSB saved-game Tsugaru palette verification
+
+The F31 save viewport probe loads an authenticated local save and binds
+the source portrait blit. A diagnostic camera override allows comparison
+with paused emulator poses without advancing the simulation.
+
+The Japanese save matched all 335,104 viewport pixels across 11
+captured frames using the dumped video page 1 palette. The static
+palette differed at 47 pixels in each of three repeated portrait
+frames. The live page has different colors at indices 9 and 10.
+Synthetic tests cover malformed palette pages and mismatched dump
+counts. The probe rejects front inscriptions and alcove callbacks.
+Other ornament geometry, combat and later maps remain open.
+
 ## CSB Tsugaru scaled-pixel verification
 
 The F31 viewport comparison now checks every pixel in each scaled

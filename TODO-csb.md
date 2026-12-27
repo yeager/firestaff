@@ -4289,6 +4289,12 @@ under different lighting. F31E and F31J matched the 30-pose map 0 route.
 The focused wall-geometry test passes independently of the packed
 M11 startup route.
 
+The Japanese saved-game corridor and front-wall portrait matched
+11 captured frames using the live page 1 palette. Extend the save
+probe to front inscriptions, alcoves and source-owned ornament
+geometry before comparing those scenes. Camera overrides do not
+replay simulation changes.
+
 ## CSB Modern door shadow review
 
 Review masked torch shadows in a natural encounter with split, sliding
