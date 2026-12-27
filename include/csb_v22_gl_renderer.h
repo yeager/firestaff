@@ -135,6 +135,10 @@ int csb_v22_gl_renderer_set_motion_blur(
 int csb_v22_gl_renderer_set_torch_shadow_radius(
     CSB_V22_GLRenderer *renderer, float radius);
 
+/* Enable the grounded actor proxy contribution to torch shadows. */
+int csb_v22_gl_renderer_set_torch_actor_shadows(
+    CSB_V22_GLRenderer *renderer, int enabled);
+
 /* Small-radius screen-space contact occlusion from the shared scene depth.
  * This is a local ambient darkening term, not a light-space shadow map. */
 int csb_v22_gl_renderer_set_contact_occlusion(

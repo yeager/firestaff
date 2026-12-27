@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add soft torch shadows from grounded actor proxies onto Modern
+  dungeon floors.
+
 - Compare authenticated CSB save viewports against Tsugaru's captured
   video palette, including front-wall portraits.
 

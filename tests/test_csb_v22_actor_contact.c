@@ -23,10 +23,15 @@ int main(void)
     assert(fabsf(bounds[0] - 1.02f) < 0.0001f);
     assert(fabsf(bounds[1] - 2.01f) < 0.0001f);
     assert(bounds[2] < 0.06f && bounds[3] < 0.04f);
+    assert(csb_v22_actor_shadow_bounds(packet, bounds));
+    assert(bounds[2] >= 0.025f && bounds[2] <= 0.30f);
+    assert(fabsf(bounds[3] - 0.6f) < 0.0001f);
     packet->vertices[1] = packet->vertices[9] = 0.4f;
     assert(!csb_v22_actor_contact_bounds(packet, bounds));
+    assert(!csb_v22_actor_shadow_bounds(packet, bounds));
     packet->vertices[17] = NAN;
     assert(!csb_v22_actor_contact_bounds(packet, bounds));
+    assert(!csb_v22_actor_shadow_bounds(packet, bounds));
     free(packet);
     puts("CSB actor contact bounds passed");
     return 0;

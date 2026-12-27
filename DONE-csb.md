@@ -1,3 +1,23 @@
+## CSB Modern grounded actor torch shadows
+
+Modern derives a bounded ellipsoid from the middle-height vertices of
+each grounded actor. Torch rays use the proxy for floor visibility,
+with a soft edge based on the flame radius. A light inside its own
+proxy is excluded. No gameplay state or source RNG is changed.
+
+The local bounds test covers grounded, airborne and invalid meshes.
+The F31E/J original-media GL probe isolates source floor triangles
+and a source-derived Couatl mesh. Toggling the proxy changed 61 and
+59 pixels respectively, and restoring it reproduced the frame exactly
+on both tested driver configurations. The complete scene probe also
+passed. This approximation covers floor shadows only. Actor shadows
+on walls, airborne actors and detailed silhouettes remain open.
+
+At 640×400 the optional isolated-floor benchmark measured 20 frames
+per setting, including readback. RadeonSI p50 was 0.572 ms with the
+proxy off and 0.602 ms on. llvmpipe measured 1.476 and 1.504 ms.
+This short controlled run does not measure crowded scenes or 4K.
+
 ## CSB saved-game Tsugaru palette verification
 
 The F31 save viewport probe loads an authenticated local save and binds

@@ -36,4 +36,9 @@ int csb_v22_actor_packet_from_mummy(
 int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
                                  float output[4]);
 
+/* Conservative grounded body proxy for Modern torch shadows.
+ * Output is center X, center Z, horizontal radius and height. */
+int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
+                                float output[4]);
+
 #endif

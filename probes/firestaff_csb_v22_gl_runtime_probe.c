@@ -1402,6 +1402,70 @@ int main(int argc, char **argv)
                     if (!memcmp(actor_first+k, second+k, 3) &&
                         memcmp(actor_first+k, actor_second+k, 3)) ++lit_scene_pixels;
                 if (drawn) {
+                    size_t actor_shadow_pixels = 0;
+                    float bounds[4] = {0};
+                    CSB_V22_DrawPacket *floor = calloc(1, sizeof(*floor));
+                    if (floor) {
+                        for (int v = 0; v + 2 < packet.vertex_count; v += 3) {
+                            const float *p = packet.vertices + v * CSB_V22_DRAW_VERTEX_FLOATS;
+                            if (fabsf(p[1]) < 0.015f && p[6] > 0.85f) {
+                                memcpy(floor->vertices + floor->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS,
+                                       p, 3 * CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float));
+                                floor->vertex_count += 3;
+                            }
+                        }
+                    }
+                    couatl_draw.torch_light_position[0] = 0.55f;
+                    drawn = floor && floor->vertex_count > 0 &&
+                        csb_v22_actor_shadow_bounds(couatl_packet, bounds) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, floor,
+                            &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4) &&
+                        !csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, 2) &&
+                        csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, 0) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, floor,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+                    for (size_t k = 0; drawn && k < pixels; k += 4)
+                        actor_shadow_pixels += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                    drawn = drawn && actor_shadow_pixels >= 20 &&
+                        csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, 1) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, floor,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4) &&
+                        !memcmp(actor_first, actor_second, pixels);
+                    if (drawn && getenv("FIRESTAFF_CSB_BENCH_ACTOR_SHADOW")) {
+                        double times[2][20];
+                        uint64_t frequency = SDL_GetPerformanceFrequency();
+                        for (int frame = -3; frame < 20 && drawn; ++frame) {
+                            for (int enabled = 0; enabled < 2 && drawn; ++enabled) {
+                                drawn = csb_v22_gl_renderer_set_torch_actor_shadows(&fresh, enabled);
+                                uint64_t start = SDL_GetPerformanceCounter();
+                                if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh,
+                                    floor, &couatl_draw, 1, view_projection, actor_first,
+                                    pixels, WIDTH * 4);
+                                if (frame >= 0) times[enabled][frame] =
+                                    (double)(SDL_GetPerformanceCounter()-start)*1000.0/frequency;
+                            }
+                        }
+                        if (drawn) for (int enabled = 0; enabled < 2; ++enabled) {
+                            qsort(times[enabled], 20, sizeof(double), compare_milliseconds);
+                            printf("CSB actor floor shadow %s: p50=%.3fms p95=%.3fms renderer=%s\n",
+                                enabled ? "on" : "off", times[enabled][10], times[enabled][18],
+                                (const char *)glGetString(GL_RENDERER));
+                        }
+                    }
+                    free(floor);
+                    if (!drawn) fprintf(stderr,
+                        "CSB actor shadow probe: bounds=%d changed=%zu restored=%d\n",
+                        csb_v22_actor_shadow_bounds(couatl_packet, bounds),
+                        actor_shadow_pixels, !memcmp(actor_first, actor_second, pixels));
+                    if (!drawn) fprintf(stderr, "bounds=%g,%g,%g,%g\n",
+                        bounds[0], bounds[1], bounds[2], bounds[3]);
+                    if (drawn) printf("CSB grounded actor torch shadow: changed=%zu restored=yes\n",
+                                      actor_shadow_pixels);
+                    couatl_draw.torch_light_position[0] = 0.0f;
+                    if (drawn) drawn = csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                        &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                }
+                if (drawn) {
                     CSB_V22_DrawPacket *blocked = malloc(sizeof(*blocked));
                     size_t shadow_pixels = 0;
                     if (!blocked) drawn = 0;

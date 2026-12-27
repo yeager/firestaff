@@ -2,6 +2,52 @@
 
 #include <math.h>
 
+int csb_v22_actor_shadow_bounds(const CSB_V22_ActorPacket *packet,
+                                float output[4])
+{
+    const float *vertices;
+    float bottom, top, min_x = 0, max_x = 0, min_z = 0, max_z = 0;
+    float all_min_x, all_max_x, all_min_z, all_max_z;
+    int found = 0;
+    if (!packet || !output || packet->vertex_count < 1 ||
+        packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        !(vertices = csb_v22_actor_packet_vertices(packet))) return 0;
+    bottom = top = vertices[1];
+    all_min_x = all_max_x = vertices[0];
+    all_min_z = all_max_z = vertices[2];
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        if (!isfinite(v[0]) || !isfinite(v[1]) || !isfinite(v[2])) return 0;
+        bottom = fminf(bottom, v[1]);
+        top = fmaxf(top, v[1]);
+        all_min_x = fminf(all_min_x, v[0]); all_max_x = fmaxf(all_max_x, v[0]);
+        all_min_z = fminf(all_min_z, v[2]); all_max_z = fmaxf(all_max_z, v[2]);
+    }
+    if (bottom > 0.08f || top - bottom < 0.06f || top > 2.5f) return 0;
+    /* Middle-height vertices exclude feet and most extended weapon tips. */
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        float fraction = (v[1] - bottom) / (top - bottom);
+        if (fraction < 0.25f || fraction > 0.75f) continue;
+        if (!found) {
+            min_x = max_x = v[0]; min_z = max_z = v[2]; found = 1;
+        } else {
+            min_x = fminf(min_x, v[0]); max_x = fmaxf(max_x, v[0]);
+            min_z = fminf(min_z, v[2]); max_z = fmaxf(max_z, v[2]);
+        }
+    }
+    if (!found) {
+        min_x = all_min_x; max_x = all_max_x;
+        min_z = all_min_z; max_z = all_max_z;
+    }
+    output[0] = (min_x + max_x) * 0.5f;
+    output[1] = (min_z + max_z) * 0.5f;
+    output[2] = fminf(0.30f, fmaxf(0.025f,
+        0.35f * fmaxf(max_x - min_x, max_z - min_z)));
+    output[3] = fminf(2.5f, fmaxf(0.06f, top));
+    return 1;
+}
+
 int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
                                  float output[4])
 {

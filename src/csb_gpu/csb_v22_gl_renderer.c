@@ -79,6 +79,7 @@ typedef struct CSB_V22_GLState {
     float motion_blur_strength;
     float contact_occlusion_strength;
     float torch_shadow_radius;
+    int torch_actor_shadows;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
@@ -148,6 +149,7 @@ static const char scene_fragment_source[] =
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
+    "uniform int actor_shadow_count; uniform vec4 actor_shadows[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
     "uniform int wall_count; uniform vec4 wall_segments[76];"
     "uniform vec2 wall_heights[76]; uniform vec4 wall_masks[76];\n"
@@ -186,6 +188,23 @@ static const char scene_fragment_source[] =
     "occlusion=min(1.0,occlusion+horizontal*vertical);"
     "if(occlusion>=1.0)return 0.0;}"
     "return 1.0-occlusion;}\n"
+    /* Grounded body proxies cast onto the floor. A torch inside its own
+     * actor proxy does not shadow its light. */
+    "float actor_visibility(vec3 light,vec3 point){float visibility=1.0;"
+    "for(int j=0;j<actor_shadow_count;j++){vec4 b=actor_shadows[j];"
+    "vec2 margin=vec2(b.z*1.65);"
+    "if(any(lessThan(b.xy+margin,min(light.xz,point.xz)))||"
+    "any(greaterThan(b.xy-margin,max(light.xz,point.xz))))continue;"
+    "vec3 center=vec3(b.x,b.w*0.5,b.y);"
+    "vec3 scale=vec3(b.z,b.w*0.5,b.z);"
+    "vec3 a=(light-center)/scale,d=(point-light)/scale;"
+    "if(dot(a,a)<=1.0)continue;"
+    "float t=clamp(-dot(a,d)/max(dot(d,d),1e-8),0.0,1.0);"
+    "if(t<=0.01||t>=0.99)continue;"
+    "float distance=length(a+t*d);"
+    "float penumbra=clamp(torch_shadow_radius*(1.0-t)/b.z,0.001,0.65);"
+    "visibility*=smoothstep(1.0-penumbra,1.0+penumbra,distance);"
+    "if(visibility<=0.001)return 0.0;}return visibility;}\n"
     /* GGX direct lighting for the bounded, world-space flame sources. */
     "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
@@ -271,6 +290,8 @@ static const char scene_fragment_source[] =
     "vec3 delta=torch_lights[i].xyz-world_pos;float d2=dot(delta,delta);"
     "if(d2<2.25&&d2>1e-8){"
     "float visibility=torch_visibility(torch_lights[i].xyz,world_pos);"
+    "if(world_pos.y<0.015&&n0.y>0.85&&actor_shadow_count>0)"
+    "visibility*=actor_visibility(torch_lights[i].xyz,world_pos);"
     "if(visibility<=0.0)continue;"
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float power=torch_lights[i].w*fade*visibility/max(d2,0.04);"
@@ -718,6 +739,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->temporal_weight = 0.85f;
     state->contact_occlusion_strength = 0.3f;
     state->torch_shadow_radius = 0.04f;
+    state->torch_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
     state->temporal_program = link_program(display_vertex_source,
@@ -1230,6 +1252,17 @@ int csb_v22_gl_renderer_set_torch_shadow_radius(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_torch_actor_shadows(
+    CSB_V22_GLRenderer *renderer, int enabled)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || (enabled != 0 && enabled != 1)) return 0;
+    state->torch_actor_shadows = enabled;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_contact_occlusion(
     CSB_V22_GLRenderer *renderer, float strength)
 {
@@ -1405,11 +1438,13 @@ static int draw_internal(
     int row, i, actor_index;
     int actor_order[CSB_V22_GL_MAX_ACTORS];
     float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
+    float actor_shadows[CSB_V22_GL_MAX_ACTORS * 4];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
     float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
     float wall_masks[CSB_V22_DRAW_MAX_WALLS * 4];
     int contact_count = 0;
+    int shadow_count = 0;
     int torch_light_count = 0;
     int wall_count = 0;
     int keyed = actor_count > 0;
@@ -1483,6 +1518,11 @@ static int draw_internal(
         if (!actor->actor_key) keyed = 0;
     }
     if (torch_light_count) {
+        if (state->torch_actor_shadows) {
+            for (i = 0; i < actor_count; ++i)
+                if (csb_v22_actor_shadow_bounds(actors[i].packet,
+                        &actor_shadows[shadow_count * 4])) ++shadow_count;
+        }
         if (packet->wall_count < 0 || packet->wall_count > CSB_V22_DRAW_MAX_WALLS)
             return 0;
         for (i = 0; i < packet->wall_count; ++i) {
@@ -1794,6 +1834,11 @@ static int draw_internal(
                 state->integrated_reflection);
     glUniform1i(glGetUniformLocation(state->scene_program,
                                     "actor_contact_count"), contact_count);
+    glUniform1i(glGetUniformLocation(state->scene_program,
+                                    "actor_shadow_count"), shadow_count);
+    if (shadow_count)
+        glUniform4fv(glGetUniformLocation(state->scene_program,
+                                         "actor_shadows"), shadow_count, actor_shadows);
     if (contact_count)
         glUniform4fv(glGetUniformLocation(state->scene_program,
                                          "actor_contacts"), contact_count,
