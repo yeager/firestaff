@@ -5997,7 +5997,13 @@ int main(void)
             state.world.party.champions[0].hp.current,state.world.party.champions[1].hp.current,state.world.party.champions[2].hp.current,
             state.world.party.champions[0].food,state.world.party.champions[1].food,state.world.party.champions[2].food,
             state.world.party.champions[0].water,state.world.party.champions[1].water,state.world.party.champions[2].water);
-        puts("PASS normal-resource PC34 short native map9 entrance");
+        REQUIRE(dm1_pc34_floor_descend_real(&state,9)&&pose(&state,10,18,24,2)&&
+            dm1iron_party_alive(&state)&&dm1cavern_owners(&state,0x2015)==1,
+            "the original adjacent map9 stair reaches map10 without resource assistance");
+        REQUIRE(dm1_pc34_floor_descend_real(&state,10)&&pose(&state,11,8,16,2)&&
+            dm1iron_party_alive(&state)&&dm1cavern_owners(&state,0x2015)==1,
+            "the original adjacent map10 stair reaches map11 without resource assistance");
+        puts("PASS normal-resource PC34 short native map9 through map11 entrance");
         M11_GameView_Shutdown(&state);return 0;
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
