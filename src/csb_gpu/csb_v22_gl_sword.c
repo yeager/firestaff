@@ -261,38 +261,24 @@ int csb_v22_stone_club_textures(const uint8_t palette[16][3], uint8_t *color,
     return 1;
 }
 
+/* ReDMCSB DUNGEON.C G0237:127 maps weapon 23 to aspect 43.
+ * DUNVIEW.C G0209:1467 and F0115:4927-4933 add 44 to DEFS.H M612:2391.
+ * F31E/J G542 has a narrow left grip and a knot in the broad right head. */
+#include "csb_v22_wood_club_mesh.inc"
+
 int csb_v22_wood_club_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 542 is a 64x10 club, with a narrow grip at the left and
-     * a rounded, thicker head at the right. */
-    enum { RINGS = 11, SIDES = 12, COUNT = (RINGS-1)*SIDES*6 + 2*SIDES*3 };
-    static const float x[RINGS] = {-31,-29,-24,-17,-8,0,6,12,20,27,31};
-    static const float radius[RINGS] = {0.5f,1.3f,1.7f,1.7f,2.0f,2.5f,
-                                       3.3f,4.1f,4.6f,4.1f,1.9f};
-    SwordPoint rings[RINGS][SIDES];
-    int n = 0;
-    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
-    for (int r = 0; r < RINGS; ++r) for (int s = 0; s < SIDES; ++s) {
-        float a = 6.28318530718f*s/SIDES;
-        float rad = radius[r]*(1.0f+0.035f*sinf((float)(s*7+r*3)));
-        rings[r][s] = (SwordPoint){x[r],0.35f+radius[r]+rad*cosf(a),
-                                    -1.0f+rad*sinf(a)};
+    size_t faces = sizeof(wood_club_faces)/sizeof(wood_club_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            wood_club_points[wood_club_faces[i].a],
+            wood_club_points[wood_club_faces[i].b],
+            wood_club_points[wood_club_faces[i].c],
+            wood_club_faces[i].material);
     }
-    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
-        int j = (s+1)%SIDES;
-        sword_quad(vertices+n*8,rings[r][s],rings[r][j],rings[r+1][j],
-                   rings[r+1][s],r < 2 ? 2 : (s%5 == 0 ? 1 : 0));
-        n += 6;
-    }
-    for (int end = 0; end < 2; ++end) for (int s = 0; s < SIDES; ++s) {
-        int r = end ? RINGS-1 : 0, j = (s+1)%SIDES;
-        SwordPoint center = {x[r],0.35f+radius[r],-1.0f};
-        sword_triangle(vertices+n*8,center,rings[r][end ? s : j],
-                       rings[r][end ? j : s],2);
-        n += 3;
-    }
-    *vertex_count = n;
-    return n == COUNT;
+    *vertex_count = (int)(faces*3u);
+    return 1;
 }
 
 int csb_v22_wood_club_textures(const uint8_t palette[16][3], uint8_t *color,
@@ -697,7 +683,7 @@ int csb_v22_stick_build(float *vertices, size_t capacity, int *vertex_count)
 }
 
 /* ReDMCSB DUNGEON.C G0237:133-134 assigns aspect 47 to weapon 30
- * (Rock). The Sling is weapon 29, aspect 11. DUNVIEW.C G0209:1470
+ * (Rock). The Sling is weapon 29, aspect 11. DUNVIEW.C G0209:1471
  * and F0115:4927-4933 add 48 to DEFS.H M612:2391 for G546. */
 #include "csb_v22_rock_mesh.inc"
 

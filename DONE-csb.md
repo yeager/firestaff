@@ -1,3 +1,11 @@
+## CSB Modern wooden club
+
+G542 now uses an Astra-authored Bob mesh with bark ridges, branches and
+a recessed knot fitted to the original silhouette. Geometry and export
+checks passed. The agent's floor and flight probes and the integrated
+F31E/J GPU tests passed on AMD and software GL. Natural encounters remain
+unreviewed.
+
 ## CSB Modern aperture sampling
 
 Depth of field now samples a balanced disk rather than a square pattern.

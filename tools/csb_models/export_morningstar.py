@@ -10,7 +10,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
-    parser.add_argument("--model", default="morningstar", choices=("morningstar", "stone_club", "rock"))
+    parser.add_argument("--model", default="morningstar", choices=("morningstar", "stone_club", "rock", "wood_club"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -54,6 +54,17 @@ def main():
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                    elif model == "wood_club":
+                        # G542: recessed knot, lower shaded edge and alternating
+                        # dark/light bark ridges. Coordinates are native pixels.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        if y > 5 and ((x-18.5)/3.5)**2 + ((z+2.2)/1.1)**2 < 1:
+                            band = 3
+                        elif z > 1 and ny < 0.3:
+                            band = 2
+                        elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
+                            band = 1
                     triangles.append((a, b, c, band))
     if not vertices or not triangles or len(vertices) > 65535 or len(triangles)*3 > 6144:
         raise ValueError("Model exceeds runtime budget")

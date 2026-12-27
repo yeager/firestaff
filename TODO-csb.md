@@ -1,3 +1,7 @@
+## CSB Modern wooden club review
+
+Compare G542 floor and flight views in a natural encounter with Tsugaru.
+
 ## CSB Modern aperture review
 
 Inspect bright out-of-focus objects and depth boundaries in natural scenes.
