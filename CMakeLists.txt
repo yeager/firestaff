@@ -9489,6 +9489,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         if(BUILD_TESTING)
+            add_executable(test_csb_v22_normal_filter_gl tests/test_csb_v22_normal_filter_gl.c)
+            target_link_libraries(test_csb_v22_normal_filter_gl PRIVATE SDL3::SDL3 OpenGL::GL m)
+            add_test(NAME csb_v22_normal_filter_gl COMMAND test_csb_v22_normal_filter_gl)
+            set_tests_properties(csb_v22_normal_filter_gl PROPERTIES SKIP_RETURN_CODE 77)
             # Exercise the SDL compositor without linking the whole game.
             add_executable(test_csb_v22_shared_m11 tests/test_csb_v22_shared_m11.c)
             target_include_directories(test_csb_v22_shared_m11 PRIVATE

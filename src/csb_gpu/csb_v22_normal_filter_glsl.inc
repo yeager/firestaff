@@ -1,0 +1,8 @@
+    /* Filtered tangent-space normals shorten when their directions vary
+     * within a mip footprint. Add bounded variance to GGX alpha squared
+     * before converting back to perceptual roughness. Source atlas and
+     * actor materials pass length 1 and retain their original response. */
+    "float filtered_roughness(float rough,float normal_length){"
+    "float variance=clamp((1.0-normal_length)/max(normal_length,0.5),0.0,0.25);"
+    "float alpha=rough*rough;"
+    "return sqrt(sqrt(min(alpha*alpha+variance,1.0)));}\n"

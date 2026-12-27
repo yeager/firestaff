@@ -65,3 +65,17 @@ lose detail at lower scales. The setting is read when the CSB viewport opens.
 The original-media GL probe supports `--check-live-scale` and
 `--bench-readback`. For the latter, set `FIRESTAFF_CSB_BENCH_SCENE_SCALE`
 to compare scene scales at 3840x2160 and 3840x1080.
+
+## Normal filtering
+
+Shared normal maps retain their filtered vector length before
+normalization. A shorter vector indicates variation within the sampled
+footprint. The shader adds bounded variance to GGX alpha squared and
+converts the result back to perceptual roughness. This reduces narrow
+specular highlights where normal detail is unresolved. Source atlas and
+actor materials keep their existing roughness response.
+
+A one-pixel OpenGL test exercises the production GLSL with unit,
+shortened and bounded normals. The original F31E/J viewport probes also
+run with the bundled maps. These checks cover shader arithmetic and
+rendering, with interactive highlight stability still requiring review.

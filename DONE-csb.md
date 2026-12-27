@@ -12539,3 +12539,12 @@ the guarded cases. The previous implementation failed the two inert
 open cases. Original F31E/J closed-square checks still pass. The loaded
 original corpus contained no C01 records, so open-scope coverage is
 controlled rather than a naturally captured encounter.
+
+## CSB Modern shared normal filtering
+
+The shared PBR shader now retains the sampled tangent normal length
+and adds bounded variance to GGX alpha squared. Source and actor
+materials retain their existing roughness. The production GLSL passed
+a one-pixel OpenGL arithmetic test for unit and shortened normals.
+F31E/J viewport probes passed with the bundled PBR maps and original
+media. Interactive highlight stability has not been measured.
