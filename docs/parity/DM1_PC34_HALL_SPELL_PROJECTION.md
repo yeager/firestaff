@@ -334,10 +334,10 @@ progressive overlay page. Later native wall and fitting draws remove
 the marks in source order. The strict static page is unchanged. For a
 single recorded throw over static surfaces with a valid C14 and matching
 camera and tick, EPX omits these samples from edge smoothing. The final
-colour always comes from the current indexed frame. No cached sprite
-is painted over the wall.
+colour on the fallback path comes from the current indexed frame.
+No cached sprite is painted over the wall.
 
-Fifteen distinct positions from the three flight tests covered 57,472
+Before enabling the mesh, fifteen distinct positions covered 57,472
 opaque output samples per backend on a 1280 × 800 canvas. Every 4 × 4
 block matched its current PC34 source colour on CPU and OpenGL. The
 committed regression walks to CHANI, checks 638 writes at launch and
@@ -350,6 +350,55 @@ the exact writer mask.
 The controlled camera checks native draw order in M11. It is separate
 from the DOSBox-X corridor captures. The source fallback keeps the
 shirt visible without admitting a 3D model.
+
+## Silk Shirt in flight
+
+ReDMCSB DUNVIEW.C F0115 lines 5896–5900 return object projectiles to
+the front object raster. G2028 selects the C2900 row. G2027 and the
+relative half-cell determine the scale. DUNGEON.C G0237 row 79
+(line 160) selects the Silk Shirt, armour subtype 10 and icon 70.
+Rows 74 and 76 also use G523 but represent different robes. A
+controlled Hall throw of robe 0x5808 retained the original sprite
+at all five visible positions. Its existing mesh showed 56–59%
+coverage at the shirt pose and did not match the G523 trim.
+
+Modern uses the folded Bob Silk Shirt only for one unobstructed
+champion throw aligned with the centre lane, D0C through D3C.
+The projection uses the actual F0115 rectangle, the existing
+55-degree display tilt and 53% of the projected height. This pose
+was fitted to the visible sprite. The original does not specify a
+3D angle. The projectile has no floor pickup zone or contact shadow.
+
+The single-throw writer page now contains the pre-blit surface and
+its four-bit palette index. Each mesh sample requires a final opaque
+write. The old silhouette exposes the restored room between folds.
+A mismatched subtype, incomplete silhouette or changed indexed colour
+keeps the original art. The separate right-corridor and controlled
+wall cases above continue to exercise that fallback.
+
+For the comparison, start at CHANI's mirror (14,3,N), resurrect her
+and face south. Lift the shirt, set the recorded seed 0x4fe388f2
+and throw left or right as in the Hall control. Draw at launch and
+once per idle tick for five more ticks. The comparison used controlled
+mirror approaches. The committed test walks to the mirror by input.
+At 1280 × 800 the offscreen CPU and OpenGL material masks agreed on
+every sample in both throws. All 3,526 packed backdrop samples matched
+the original view without the projectile.
+
+| Position | Native opaque pixels | Left 4× mesh samples | Right 4× mesh samples |
+| --- | ---: | ---: | ---: |
+| D0C | 638 | 9,478 | 9,733 |
+| D1C near | 441 | 6,666 | 6,794 |
+| D1C far | 267 | 4,052 | 4,102 |
+| D2C near | 202 | 3,049 | 3,099 |
+| D2C far | 123 | 1,850 | 1,875 |
+| D3C near | 92 | 1,392 | 1,407 |
+
+Two local warm loops of 2,048 D0C iterations at `-O1` measured
+25–26 microseconds for the writer page, authenticated binding and
+backdrop preparation together, including 7–8 microseconds for backdrop
+preparation alone. These exclude rendering and presentation. DOSBox-X
+verifies the indexed projection. It does not render this Modern model.
 
 ## Matched throw timing
 

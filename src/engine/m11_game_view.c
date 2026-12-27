@@ -2212,7 +2212,7 @@ static struct {
     struct {
         M11_Dm1ProjectileHostPresentationReceipt receipt;
         unsigned int offset, width, height;
-        unsigned short spell;
+        unsigned short spell, object;
         int cell, direction;
     } draws[M11_DM1_PROJECTILE_DRAW_MAX];
     unsigned char indexed[M11_DM1_PROJECTILE_DRAW_ARENA_BYTES];
@@ -62866,14 +62866,17 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
         s_m11_dm1_projectile_host_presentation_receipt;
     int slot = s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot;
     s_m11_dm1_projectile_draws.draws[ordinal].spell = 0;
+    s_m11_dm1_projectile_draws.draws[ordinal].object = THING_NONE;
     if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
         const struct ProjectileInstance_Compat *live = &state->world.projectiles.entries[slot];
         if (live->reserved1 == DM1_PROJECTILE_THING_FIREBALL ||
             live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL) {
             s_m11_dm1_projectile_draws.draws[ordinal].spell = (unsigned short)live->reserved1;
-            s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
-            s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
+        } else if (s_m11_dm1_projectile_host_presentation_receipt.objectMaterial) {
+            s_m11_dm1_projectile_draws.draws[ordinal].object = (unsigned short)live->reserved1;
         }
+        s_m11_dm1_projectile_draws.draws[ordinal].cell = live->cell;
+        s_m11_dm1_projectile_draws.draws[ordinal].direction = live->direction;
     }
     s_m11_dm1_projectile_draws.draws[ordinal].offset =
         s_m11_dm1_projectile_draws.used;
@@ -62928,16 +62931,20 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     for (int v = 0; v < h; ++v) for (int u = 0; u < width; ++u) {
         uint8_t color = pixels[v * width + u];
         if (color == 255u) continue;
-        frame[(y + v) * stride + x + u] = color;
         if (shirt) {
             unsigned at = (y + v - M11_VIEWPORT_Y) * M11_VIEWPORT_W + x + u;
             if (s_m11_dm1_modern_static_ownership.pixels[at] &&
                 !s_m11_dm1_progressive_overlay_pixels[at] &&
                 !s_m11_dm1_progressive_door_pixels[at] &&
                 !s_m11_dm1_progressive_creature_pixels[at] &&
-                !s_m11_dm1_progressive_item_pixels[at])
+                !s_m11_dm1_progressive_item_pixels[at]) {
+                /* No earlier creature, floor item or field owns this
+                 * sample. Reuse the pre-blit page for the single throw. */
+                s_m11_dm1_creature_background_index[at] = frame[(y + v) * stride + x + u];
                 s_m11_dm1_progressive_overlay_pixels[at] = M11_DM1_THROWN_SHIRT;
+            }
         }
+        frame[(y + v) * stride + x + u] = color;
     }
     s_m11_dm1_projectile_projected.owner = state;
     s_m11_dm1_projectile_projected.width = (unsigned)width;
@@ -109018,9 +109025,15 @@ int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&state->world,slot))return 0;
     const struct ProjectileInstance_Compat *live=&state->world.projectiles.entries[slot];
     if(live->mapIndex!=r->sourceMapIndex || live->mapX!=r->sourceMapX ||
-       live->mapY!=r->sourceMapY)return 0;
-    for(size_t i=0;i<224u*136u;i++)
-        pixels[i]=s_m11_dm1_progressive_overlay_pixels[i]==M11_DM1_THROWN_SHIRT;
+       live->mapY!=r->sourceMapY ||
+       live->reserved1!=s_m11_dm1_projectile_draws.draws[0].object ||
+       live->cell!=s_m11_dm1_projectile_draws.draws[0].cell ||
+       live->direction!=s_m11_dm1_projectile_draws.draws[0].direction)return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        unsigned surface=s_m11_dm1_modern_static_ownership.pixels[i];
+        pixels[i]=s_m11_dm1_progressive_overlay_pixels[i]==M11_DM1_THROWN_SHIRT ?
+            (uint8_t)((surface<<4) | (s_m11_dm1_creature_background_index[i]&15u)) : 0u;
+    }
     return 1;
 }
 

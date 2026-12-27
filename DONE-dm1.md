@@ -12791,6 +12791,13 @@ none. The inventory, cursor and keyed floor image matched the baseline
 byte for byte. The inferred folds and cyan seams use a two-sided
 non-emissive material. The upright icon still uses the original artwork.
 
+## PC34 Silk Shirt in flight
+
+[Centred G523 throws](docs/parity/DM1_PC34_HALL_SPELL_PROJECTION.md#silk-shirt-in-flight)
+use the folded Silk Shirt through D3C. CPU and OpenGL agreed on every
+mesh sample in twelve poses. The keyed edges reveal the pre-throw room.
+Side views and other robes retain their native art.
+
 ## Modern velocity shutter
 
 Both Modern presenters share validation of the existing 0.20-strength

@@ -1932,6 +1932,74 @@ fail:
     return 0;
 }
 
+/* F0115:5896-5900 uses the front object graphic at the C2900
+ * anchor. A throw has neither a C2500 pickup zone nor floor support.
+ * Only admit an intact, single front-lane Silk Shirt with a complete
+ * pre-blit backdrop and an exact final opaque writer mask. */
+static int progressive_bind_shirt_flight(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,Dm1ModernScene *scene,const uint8_t *indexed,
+    const uint8_t palette[256][3],const uint8_t *writers,uint8_t *mask)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    static uint8_t rgba[64*16*4];
+    M11_Dm1ProjectileHostPresentationReceipt r;
+    unsigned w,h,type,subtype;
+    if(scene->primitiveCount || !M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+           (M11_GameViewState *)view,0,&r,rgba,sizeof(rgba),&w,&h) ||
+       !r.projectileLane || r.assetWidth!=64 || r.assetHeight!=16 ||
+       r.sourceProjectileSlot<0 || r.sourceProjectileSlot>=PROJECTILE_LIST_CAPACITY ||
+       r.destinationW!=(int)w || r.destinationH!=(int)h ||
+       r.destinationX<0 || r.destinationY<VIEW_Y ||
+       r.destinationX+(int)w>SOURCE_W || r.destinationY+(int)h>VIEW_Y+SOURCE_H)
+        return 0;
+    /* The current writer page already validated this C14 slot and Thing. */
+    const struct ProjectileInstance_Compat *live=&view->world.projectiles.entries[r.sourceProjectileSlot];
+    int direction=view->world.party.direction&3;
+    int x=r.sourceMapX-view->world.party.mapX,y=r.sourceMapY-view->world.party.mapY;
+    int depth=x*dx[direction]+y*dy[direction];
+    if(live->ownerKind!=PROJECTILE_OWNER_CHAMPION || live->direction!=direction ||
+       depth<0 || depth>3 || x!=depth*dx[direction] || y!=depth*dy[direction] ||
+       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(depth,0) ||
+       !dm1_modern_item_identity(view->world.things,(unsigned short)live->reserved1,
+           r.graphicsId,&type,&subtype) || type!=THING_TYPE_ARMOUR || subtype!=10u ||
+       !dm1_modern_floor_item_import_checked(type,subtype))return 0;
+    int cell=(live->cell+4-direction)&3;
+    int scale=depth?dm1_viewport_3d_object_source_scale_units(2*depth-1-(cell>>1)):32;
+    if(r.scaleUnits!=scale || w!=(unsigned)((64*scale+(scale>>1))>>5) ||
+       h!=(unsigned)((16*scale+(scale>>1))>>5))return 0;
+    unsigned opaque=0;
+    for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+        unsigned sx=r.destinationX+x,sy=r.destinationY+y;
+        unsigned at=(sy-VIEW_Y)*SOURCE_W+sx;
+        const uint8_t *p=rgba+4u*(y*w+x);
+        if(!p[3])continue;
+        if(!writers[at] || memcmp(p,palette[indexed[sy*320u+sx]],3u))return 0;
+        opaque++;
+    }
+    unsigned covered=0;
+    for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+        mask[i*4+3]=writers[i]?255:0;
+        covered+=writers[i]!=0;
+    }
+    if(!opaque || covered!=opaque)return 0;
+    Dm1ModernTexture texture={rgba,(int)w,(int)h,(int)w*4};
+    Dm1ModernPrimitive p;
+    if(!dm1_modern_source_creature_from_pc34_rect(camera,depth?depth:0.5f,
+           r.destinationX,r.destinationY,w,h,0,&texture,&p))return 0;
+    p.kind=DM1_MODERN_ITEM;p.materialId=13;
+    p.sourceItemMesh=1;p.sourceItemType=(uint8_t)type;p.sourceItemSubtype=(uint8_t)subtype;
+    p.sourceItemFacing=(uint8_t)((direction+2)&3);p.sourceItemMirror=(uint8_t)!!r.flipFlags;
+    /* Expose the folded cloth with the existing display tilt. At
+     * 53% of the projected height its depth and cloth folds together
+     * cover 93–96% of the opaque C2900 silhouette through D3C. */
+    p.sourceItemDisplayTilt=1;p.height*=0.53f;
+    p.sourceMaskX=(int16_t)r.destinationX;p.sourceMaskY=(int16_t)r.destinationY;
+    p.sourceVisibility=(Dm1ModernTexture){mask,SOURCE_W,SOURCE_H,SOURCE_W*4};
+    if(!dm1_modern_scene_add_primitive(scene,&p))return 0;
+    scene->primitiveContactShadowStrength=0;
+    return 1;
+}
+
 /* Bind one centered source panel. The existing C696/F0635
  * geometry is admitted only when every final panel writer agrees with the
  * selected native bitmap. Animated set 3 and mixed scenes remain
@@ -2617,7 +2685,13 @@ static int progressive_compose(const M11_GameViewState *view,
      * neither relight the floor nor invalidate static room history. */
     int field=creatures?floorSensor.fieldForward!=0:
         !allItems && M11_GameView_CopyDm1ModernFieldBackground(view,sourceKind,sizeof(sourceKind));
-    if(creatures || allItems || field){
+    /* Both scratch pages are free until the final EPX pass. */
+    static uint8_t runEnd[SOURCE_W*SOURCE_H];
+    int shot=M11_GameView_GetDm1ProjectileDrawCount() &&
+        M11_GameView_CopyDm1ModernProgressiveProjectileOwners(view,runEnd,sizeof(runEnd));
+    int flight=shot && !field && !creatures && !allItems &&
+        progressive_bind_shirt_flight(view,&camera,&scene,indexed,palette,runEnd,sourceEpx);
+    if(creatures || allItems || field || flight){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
@@ -2632,6 +2706,12 @@ static int progressive_compose(const M11_GameViewState *view,
                 if(!creatures && (sourceKind[i]&M11_DM1_FIELD_CREATURE_UNDERLAY))continue;
                 backdrop[i]=(sourceKind[i]>>4)&3u;
                 indices[i]=16u|(sourceKind[i]&15u);
+            }
+        }
+        if(flight){
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(runEnd[i]){
+                owner[i]=backdrop[i]=runEnd[i]>>4;
+                indices[i]=16u|(runEnd[i]&15u);
             }
         }
         if(allItems){
@@ -2679,7 +2759,7 @@ static int progressive_compose(const M11_GameViewState *view,
      * resolves overlap between the actual meshes. */
     for(int p=0;p<scene.primitiveCount;p++){
         Dm1ModernPrimitive *primitive=&scene.primitives[p];
-        if(!primitive->sourceVisibility.rgba8)continue;
+        if(flight || !primitive->sourceVisibility.rgba8)continue;
         uint8_t *mask=(uint8_t *)primitive->sourceVisibility.rgba8;
         /* F0115 draws G580 and the D2 side helmet before the D0 wall.
          * Geometry may extend onto floor but never over the nearer wall. */
@@ -2793,6 +2873,7 @@ static int progressive_compose(const M11_GameViewState *view,
         ownership=lateral_hash(ownership,silhouette,sizeof(creatureWriters));
         if(creatures && floorSensor.spellWriters)
             ownership=lateral_hash(ownership,floorSensor.spellWriters,SOURCE_W*SOURCE_H);
+        if(flight)ownership=lateral_hash(ownership,runEnd,sizeof(runEnd));
         ownership=lateral_hash(ownership,itemWriters,sizeof(itemWriters));
         ownership=lateral_hash(ownership,creatureBound,sizeof(creatureBound));
         ownership=lateral_hash(ownership,itemBound,sizeof(itemBound));
@@ -2923,13 +3004,10 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     if(!progressive_hud(indexed,rgba,scale,1))return 0;
     const int repeat=scale/2;
-    static uint8_t runEnd[SOURCE_W*SOURCE_H];
-    /* Use the row scratch before building runs. Exclude both room
-     * surfaces and final shirt writers from EPX edge smoothing. The
-     * composition below still takes the shirt from the indexed frame. */
+    /* The unmodeled, clipped or occluded throw retains its native
+     * indexed samples. A reviewed mesh owns only its final writes. */
     const uint8_t *epxMask=owner;
-    if(M11_GameView_GetDm1ProjectileDrawCount() &&
-       M11_GameView_CopyDm1ModernProgressiveProjectileOwners(view,runEnd,sizeof(runEnd))){
+    if(shot && !flight){
         for(unsigned i=0;i<sizeof(runEnd);i++)runEnd[i]|=owner[i];
         epxMask=runEnd;
     }
