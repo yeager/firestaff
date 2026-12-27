@@ -116,7 +116,43 @@ the previous implementation byte for byte on each backend.
 Grid walls shadow the air. Fine mesh silhouettes and openings within a
 grate do not cast individual volume shadows. A ceiling pit connects
 dungeon levels. Sunlight through it would need evidence of a lit opening
-above. The current effect only uses the room and local emitter.
+above. The native PC34 renderer only uses the room and local emitter.
+
+### Directional shafts in authored scenes
+
+A scene author can use `Dm1ModernScene.skyAperture` to admit the scene's
+existing directional light into the air. Its rectangular bounds lie at
+the ceiling height of 0.5. Set `minX`, `minZ`, `maxX` and `maxZ` in
+world cells. Fill `transmission[z][x]` with the canopy coverage over
+that rectangle. Each of the 8 × 8 samples passes 0 to 255 parts of the
+light out of 255. Zero closes the sky. A scene initialized with
+`dm1_modern_scene_init` starts with no opening.
+
+This layer only affects volumetric scattering. The author supplies the
+geometry, directional light and atmosphere. It leaves surface shading
+and ceiling geometry intact. The direction must point up toward the
+light. The sum of the absolute X and Z offsets per unit rise must be at
+most four cells. Empty or out-of-grid bounds, grazing or downward light,
+zero atmospheric density and a PC34 source surface page disable the
+shaft. Native maps never infer an opening from a ceiling pit.
+
+Both backends project the eye-to-hit segment onto the aperture along
+the light direction. They clip to the bounds before integrating eight
+midpoints. Each midpoint queries the canopy and walks at most eight
+grid cells toward the ceiling to reject solid blockers. A shaft cannot
+reach a hit in front of it. The GL pass uses uniforms for the canopy
+and solid-cell bits. It adds no render target or shadow pass.
+
+In the 96 × 64 authored test scene the added linear red radiance at the
+centre was 0.088853 on CPU and 0.088806 on GL. Closing half of the canopy
+reduced it to 0.044427 and 0.044373. Closing the entire canopy, inserting
+a side wall or moving the opening behind the first wall reduced it to
+zero. Removing the side wall restored the original signal. A CPU check
+also covers a light entering from the opposite side and a translucent
+canopy. The PC34 Chani torch route retained byte-identical indexed inputs
+and 1280 × 800 host frames at ticks 372 and 378 on both backends.
+The checks cover solid geometry. Thin mesh occluders and translucent
+grates need separate shadow data.
 
 ### Postprocessing
 

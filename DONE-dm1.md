@@ -1,3 +1,9 @@
+## Authored sky apertures
+
+[CPU and GL tests](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
+verified an open shaft, partial and opaque canopy, wall occlusion and
+reopening. Two native torch views remained byte-identical.
+
 ## Atmospheric perspective in PC34 rooms
 
 [CPU and OpenGL checks](docs/dm1/modern_scene_foundation.md#atmospheric-perspective-and-local-light)

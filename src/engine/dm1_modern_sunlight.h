@@ -1,0 +1,78 @@
+#ifndef DM1_MODERN_SUNLIGHT_H
+#define DM1_MODERN_SUNLIGHT_H
+
+#include "dm1_modern_scene.h"
+#include <math.h>
+
+/* Sunlight travels down from y=0.5. Gate the authored layer before
+ * computing any ratios. The limit of four horizontal cells per unit
+ * rise keeps the light-to-sample walk inside eight cells. */
+static inline int dm1_modern_sun_direction(const Dm1ModernScene *s,float slope[2])
+{
+    const Dm1ModernSkyAperture *a=&s->skyAperture;
+    if(s->sourceSurfaceOwner || !(a->maxX>a->minX && a->maxZ>a->minZ &&
+       a->minX>=0.0f && a->minZ>=0.0f && a->maxX<=DM1_MODERN_GRID_SIZE &&
+       a->maxZ<=DM1_MODERN_GRID_SIZE && s->lightIntensity>0.0f &&
+       s->lightDirection[1]>0.0001f))return 0;
+    slope[0]=s->lightDirection[0]/s->lightDirection[1];
+    slope[1]=s->lightDirection[2]/s->lightDirection[1];
+    return fabsf(slope[0])+fabsf(slope[1])<=4.0f;
+}
+
+static inline int dm1_modern_sun_clip(float start,float delta,float lo,float hi,
+                                      float *first,float *last)
+{
+    if(fabsf(delta)<0.000001f)return start>=lo && start<hi;
+    float a=(lo-start)/delta,b=(hi-start)/delta;
+    *first=fmaxf(*first,fminf(a,b));
+    *last=fminf(*last,fmaxf(a,b));
+    return *last>*first;
+}
+
+/* Traverse the segment from a point in the medium to its projection on
+ * the aperture. A solid cell shadows the full floor-to-ceiling height. */
+static inline int dm1_modern_sun_visible(const Dm1ModernScene *s,float x,float z,
+                                         float sx,float sz)
+{
+    int cx=(int)floorf(x),cz=(int)floorf(z);
+    int ix=sx>=0.0f?1:-1,iz=sz>=0.0f?1:-1;
+    float dx=fabsf(sx)>0.000001f?1.0f/fabsf(sx):1.0e8f;
+    float dz=fabsf(sz)>0.000001f?1.0f/fabsf(sz):1.0e8f;
+    float tx=dx*(ix>0?cx+1.0f-x:x-cx),tz=dz*(iz>0?cz+1.0f-z:z-cz);
+    for(int i=0;i<8;i++){
+        if((unsigned)cx>=DM1_MODERN_GRID_SIZE || (unsigned)cz>=DM1_MODERN_GRID_SIZE ||
+           s->solid[cz][cx])return 0;
+        if(tx>=1.0f && tz>=1.0f)return 1;
+        if(tx<tz){cx+=ix;tx+=dx;}else{cz+=iz;tz+=dz;}
+    }
+    return 0;
+}
+
+/* Integrate only the part of the visible segment inside the projected
+ * shaft. Even an aperture narrower than one ordinary march step gets
+ * all eight samples. The artist supplies the transmittance field. */
+static inline float dm1_modern_sun_scatter(const Dm1ModernScene *s,
+                                            const float eye[3],const float ray[3])
+{
+    const Dm1ModernSkyAperture *a=&s->skyAperture;
+    float slope[2];
+    if(!dm1_modern_sun_direction(s,slope))return 0.0f;
+    float ox=eye[0]+0.5f*slope[0],oz=eye[2]+0.5f*slope[1];
+    float dx=ray[0]-ray[1]*slope[0],dz=ray[2]-ray[1]*slope[1];
+    float first=0.0f,last=fabsf(ray[1])>0.5f?0.5f/fabsf(ray[1]):1.0f;
+    if(!dm1_modern_sun_clip(ox,dx,a->minX,a->maxX,&first,&last) ||
+       !dm1_modern_sun_clip(oz,dz,a->minZ,a->maxZ,&first,&last))return 0.0f;
+    float step=(last-first)/8.0f,light=0.0f;
+    for(int i=0;i<8;i++){
+        float t=first+(i+0.5f)*step,rise=0.5f-t*ray[1];
+        int u=(int)(8.0f*(ox+t*dx-a->minX)/(a->maxX-a->minX));
+        int v=(int)(8.0f*(oz+t*dz-a->minZ)/(a->maxZ-a->minZ));
+        if((unsigned)u>=8 || (unsigned)v>=8 || !a->transmission[v][u])continue;
+        if(dm1_modern_sun_visible(s,eye[0]+t*ray[0],eye[2]+t*ray[2],
+                                  slope[0]*rise,slope[1]*rise))
+            light+=a->transmission[v][u]/255.0f;
+    }
+    return light*step*fminf(1.0f,s->lightIntensity/12.5663706f);
+}
+
+#endif

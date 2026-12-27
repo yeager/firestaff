@@ -5,6 +5,7 @@
 #include "dm1_modern_mummy_mesh.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_modern_longitude.h"
+#include "dm1_modern_sunlight.h"
 #include "dm1_modern_environment_sample.h"
 #include "dm1_modern_contact_footprint.h"
 
@@ -383,6 +384,7 @@ static const char fragment_shader[]=
   * vertical directions, including flat facets of the G620 Skeleton. */
  "float longitude(vec2 d){if(all(equal(d,vec2(0))))return 0.5;\n"
  " return atan(d.y,d.x)/6.2831853+0.5;}\n"
+#include "dm1_modern_sunlight_gl.inc"
  "void main(){ if(planarPass!=0&&vWorldPosition.y<=planarHeight+0.001)discard;\n"
  " vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -2368,6 +2370,26 @@ static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
  if(location>=0)g->Uniform3f(location,v[0],v[1],v[2]);
 }
 
+static void sunlight_uniforms(GlApi *g,GLuint program,const Dm1ModernScene *s)
+{
+ float slope[2];
+ int active=s->atmosphere.density>0.0f && s->atmosphere.maxOpacity>0.0f &&
+            dm1_modern_sun_direction(s,slope);
+ uniform_integer(g,program,"sunReady",active);
+ if(!active)return;
+ const Dm1ModernSkyAperture *a=&s->skyAperture;
+ GLfloat bounds[]={a->minX,a->minZ,a->maxX,a->maxZ};
+ GLfloat canopy[64],grid[32*4]={0};
+ for(int z=0;z<8;z++)for(int x=0;x<8;x++)
+  canopy[z*8+x]=a->transmission[z][x]/255.0f;
+ for(int z=0;z<32;z++)for(int x=0;x<32;x++)
+  if(s->solid[z][x])grid[z*4+x/8]+=(float)(1<<(x%8));
+ uniform2(g,program,"sunSlope",slope[0],slope[1]);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunBounds"),1,bounds);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunCanopy[0]"),16,canopy);
+ g->Uniform4fv(g->GetUniformLocation(program,"sunGrid[0]"),32,grid);
+}
+
 int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialRegion *region){
  GlState *s=backend?(GlState *)backend->state:NULL;
  if(!region)return 0;
@@ -2836,6 +2858,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"atmosphereDensity",scene->atmosphere.density);
  uniform1(g,state->program,"atmosphereHeightFalloff",scene->atmosphere.heightFalloff);
  uniform1(g,state->program,"atmosphereMaxOpacity",scene->atmosphere.maxOpacity);
+ sunlight_uniforms(g,state->program,scene);
  uniform_integer(g,state->program,"albedoMaps",0);
  uniform_integer(g,state->program,"normalMaps",1);
  uniform_integer(g,state->program,"roughnessMaps",2);

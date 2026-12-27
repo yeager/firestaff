@@ -1,8 +1,8 @@
 ## Light shafts in Modern DM1
 
-Find a source-supported lit opening for directional shafts. Verify the
-occluded volume against the actual aperture, including gaps in grates.
-The current local-light model tests solid grid blockers.
+Identify any source-supported daylight opening before binding directional
+shafts to a native map. Verify partial shadows from actual grates and
+mesh silhouettes. The authored sky aperture currently traces solid cells.
 
 ## PC34 Vexirk groups
 

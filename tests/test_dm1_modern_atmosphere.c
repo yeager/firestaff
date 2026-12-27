@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) { fprintf(stderr,"FAIL %s:%d: %s\n",\
  __FILE__,__LINE__,#expr);return 1; } } while(0)
@@ -77,6 +78,33 @@ int main(void){
  scene.pointLightColor[0]=1.0f;
  CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
  CHECK(base==frame.hdrRgb[3*center]);
+ /* A one-cell aperture on the negative Z side admits exactly one
+  * cell's share of the 2.5-cell ray. A wall at the opening seals it.
+  * With a horizontal directional light there is no sky path. */
+ scene.pointLightIntensity=0.0f;
+ scene.lightDirection[0]=0.0f;scene.lightDirection[1]=1.0f;scene.lightDirection[2]=-3.0f;
+ scene.lightIntensity=6.0f;
+ scene.atmosphere.heightFalloff=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ base=frame.hdrRgb[center*3];
+ Dm1ModernSkyAperture *sky=&scene.skyAperture;
+ sky->minX=6.0f;sky->maxX=7.0f;sky->minZ=3.5f;sky->maxZ=4.5f;
+ memset(sky->transmission,128,sizeof(sky->transmission));
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ float path=2.5f*sqrtf(1.0f+0.5f/(focal*focal));
+ float expected=(1.0f-expf(-0.09f*path))*(128.0f/255.0f)*(1.0f/2.5f)*(6.0f/12.5663706f);
+ CHECK(fabsf(frame.hdrRgb[center*3]-base-expected)<0.00001f);
+ CHECK(dm1_modern_scene_set_cell(&scene,6,4,1,0));
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ CHECK(frame.hdrRgb[center*3]==base);
+ CHECK(dm1_modern_scene_set_cell(&scene,6,4,0,0));
+ sky->minZ=5.0f;sky->maxZ=6.0f;
+ scene.lightDirection[1]=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ base=frame.hdrRgb[center*3];
+ memset(sky->transmission,0,sizeof(sky->transmission));
+ CHECK(dm1_modern_scene_render(&scene,&camera,&frame));
+ CHECK(frame.hdrRgb[center*3]==base);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
  free(frame.velocityXy);free(frame.materialId);
  return 0;

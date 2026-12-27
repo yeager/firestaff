@@ -86,6 +86,65 @@ static void check_air_shadow(Dm1ModernGl *backend,Dm1ModernFrame *frame)
  free(room);
 }
 
+/* The camera looks along +X. The shaft enters on the +Z side, so a
+ * blocker on row 6 shadows the air without touching the centre hit. */
+static void check_sunlight(Dm1ModernGl *backend,Dm1ModernFrame *frame)
+{
+ Dm1ModernScene *room=malloc(sizeof(*room));
+ Dm1ModernCamera camera={0};
+ int i=(frame->height/2)*frame->width+frame->width/2;
+ enum { SEALED,OPEN,HALF_CANOPY,WALL,REOPENED,BEHIND,CLOSED,DISABLED,COUNT };
+ float cpu[COUNT],gpu[COUNT];
+ assert(room);
+ dm1_modern_scene_init(room);
+ camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+ assert(dm1_modern_scene_set_cell(room,10,5,1,0));
+ room->lightDirection[0]=0.0f;
+ room->lightDirection[1]=1.0f;
+ room->lightDirection[2]=3.0f;
+ room->lightIntensity=8.0f;
+ room->atmosphere.density=0.15f;
+ room->atmosphere.heightFalloff=1.2f;
+ Dm1ModernSkyAperture *a=&room->skyAperture;
+ assert(dm1_modern_gl_upload_materials(backend,room));
+ for(int pass=0;pass<COUNT;pass++){
+  if(pass==OPEN){
+   a->minX=6.5f;a->maxX=8.5f;
+   a->minZ=6.5f;a->maxZ=7.5f;
+   memset(a->transmission,255,sizeof(a->transmission));
+  }
+  if(pass==HALF_CANOPY)for(int z=0;z<8;z++)memset(a->transmission[z],0,4);
+  if(pass==WALL || pass==REOPENED){
+   memset(a->transmission,255,sizeof(a->transmission));
+   for(int x=6;x<=8;x++)assert(dm1_modern_scene_set_cell(room,x,6,pass==WALL,0));
+  }
+  if(pass==BEHIND){a->minX=11.0f;a->maxX=12.0f;}
+  if(pass==CLOSED){
+   a->minX=6.5f;a->maxX=8.5f;
+   memset(a->transmission,0,sizeof(a->transmission));
+  }
+  if(pass==DISABLED){
+   memset(a->transmission,255,sizeof(a->transmission));
+   a->maxX=a->minX;
+  }
+  assert(dm1_modern_scene_render(room,&camera,frame));
+  cpu[pass]=frame->hdrRgb[3*i];
+  assert(frame->materialId[i]==0 && fabsf(frame->depth[i]-4.5f)<0.001f);
+  assert(dm1_modern_gl_render(backend,room,&camera,frame));
+  gpu[pass]=frame->hdrRgb[3*i];
+  assert(frame->materialId[i]==0 && fabsf(frame->depth[i]-4.5f)<0.001f);
+  float dc=cpu[pass]-cpu[SEALED],dg=gpu[pass]-gpu[SEALED];
+  printf("Modern sun pass %d CPU %.6f GL %.6f\n",pass,dc,dg);
+  assert(fabsf(dc-dg)<0.0005f);
+  if(pass==OPEN || pass==REOPENED)assert(dc>0.02f && dg>0.02f);
+  else if(pass==HALF_CANOPY){
+   assert(fabsf(dc-0.5f*(cpu[OPEN]-cpu[SEALED]))<0.0001f);
+   assert(fabsf(dg-0.5f*(gpu[OPEN]-gpu[SEALED]))<0.0005f);
+  }else assert(dc==0.0f && dg==0.0f);
+ }
+ free(room);
+}
+
 int main(void){
  enum { W=96,H=64,N=W*H };
  SDL_Window *window;
@@ -1012,6 +1071,7 @@ int main(void){
   free(reference.velocityXy);free(reference.materialId);
  }
  check_air_shadow(&backend,&frame);
+ check_sunlight(&backend,&frame);
  dm1_modern_gl_destroy(&backend);
  free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);

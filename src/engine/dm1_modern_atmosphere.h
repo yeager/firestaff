@@ -3,6 +3,7 @@
 
 #include "dm1_modern_scene.h"
 #include "dm1_modern_longitude.h"
+#include "dm1_modern_sunlight.h"
 #include <math.h>
 
 /* Integrate density along the actual camera-to-hit segment. The eye is
@@ -68,9 +69,11 @@ static inline void dm1_modern_air_shade(const Dm1ModernScene *s,const Dm1ModernC
     float distance=sqrtf(ray[0]*ray[0]+ray[1]*ray[1]+ray[2]*ray[2]);
     float opacity=dm1_modern_air_opacity(air,distance,ray[1],material);
     float point=dm1_modern_air_light(s,shadow,eye,ray,distance);
+    float sun=dm1_modern_sun_scatter(s,eye,ray);
     for(int c=0;c<3;c++){
         float incoming=fmaxf(0.0f,air->color[c])*s->srgbToLinear[s->sourceRoomWhite]+
             fmaxf(0.0f,s->pointLightColor[c])*point;
+        if(sun>0.0f)incoming+=fmaxf(0.0f,s->lightColor[c])*sun;
         color[c]+=(incoming-color[c])*opacity;
     }
 }

@@ -65,6 +65,14 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture metallicMap;
 } Dm1ModernMaterial;
 
+/* Optional directional light entering the medium at y=0.5. Bounds
+ * are in world cells. Rows follow +Z, columns +X. Each texel ranges
+ * from opaque canopy (0) to open sky (255). All zero seals the room. */
+typedef struct Dm1ModernSkyAperture {
+    float minX,minZ,maxX,maxZ;
+    uint8_t transmission[8][8];
+} Dm1ModernSkyAperture;
+
 typedef struct Dm1ModernAtmosphere {
     float density;       /* Extra Beer-Lambert extinction per world unit; 0 disables. */
     float heightFalloff; /* Extinction falls with height above the floor. */
@@ -225,6 +233,7 @@ typedef struct Dm1ModernScene {
     /* Optional owner-stride G78/G79 and wall light when the full presenter
      * calibrates other materials separately. */
     const uint8_t *sourcePlaneLuminance;
+    Dm1ModernSkyAperture skyAperture;
 } Dm1ModernScene;
 
 /* F0337 selects the active VGA dungeon bank. Its white is index 15
