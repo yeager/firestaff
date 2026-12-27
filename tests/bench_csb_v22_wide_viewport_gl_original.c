@@ -8,6 +8,7 @@
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_source_projection.h"
+#include "csb_v22_render_extent.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,7 +104,8 @@ int main(int argc, char **argv)
             scene_scale<0.5f || scene_scale>1.0f) return 1;
     }
     width=atoi(argv[5]); height=atoi(argv[6]); frames=atoi(argv[7]);
-    if (width<320 || width>3840 || height<200 || height>2160 ||
+    if (width<320 || height<200 || height>2160 ||
+        !csb_v22_render_extent_valid(width,height) ||
         (long)width*5 < (long)height*8 ||
         (long)width*9 > (long)height*32 ||
         frames<1 || frames>MAX_SAMPLES) return 1;

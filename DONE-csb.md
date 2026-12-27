@@ -14191,3 +14191,12 @@ The wide admission check now accepts The Inquisitor's source-selected
 sword projectile aspect. F31E/J GPU tests checked all four directions
 and CPU/shared output. The fixture inserts a queued projectile into
 original data. A naturally thrown Inquisitor remains unverified.
+
+## CSB Modern wide benchmark extent
+
+The benchmark accepts the renderer width bound, including 7680x2160.
+On the local Radeon integrated GPU, controlled F31 corridor shared
+completion medians were 123.79 ms native and 95.59 ms at 70 percent
+at 7680x2160, over three samples. At 1920x1080 five-sample medians
+were 8.86 ms and 5.42 ms. These include GPU completion and exclude
+SDL composition. Sustained performance remains unverified.
