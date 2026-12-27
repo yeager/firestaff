@@ -12338,3 +12338,17 @@ All eight Golem poses passed exact attribute comparisons. Original FM Towns
 English and Japanese GL captures matched the preceding renderer byte-for-byte
 on AMD and Mesa. The focused `--check-golem-index` probe also compared
 expanded and indexed draws and verified invalid-map fallback on both drivers.
+
+## CSB Modern creature coverage audit
+
+The Modern viewport has volumetric dispatch for all 27 creature types
+defined by ReDMCSB DUNVIEW.C G0219:1627–1653. Twenty use matching
+shared authored geometry, Stone Golem and Skeleton use Tripo geometry,
+and Ruster, Mummy, Animated Armour, Materializer and Lord Order use Bob
+geometry. The legacy fallback is not the selected path for these types.
+
+This is a dispatch and source audit. It does not establish visual parity
+for all natural encounters. Lord Order has no natural dungeon encounter
+in the inspected source, and some aspects are absent in the original.
+The Ruster, Materializer and Lord Order shapes remain interpretations
+of the available source references.
