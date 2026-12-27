@@ -1271,18 +1271,24 @@ static int progressive_compose(const M11_GameViewState *view,
     unsigned cursorType=0,cursorSubtype=0;
     if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")) &&
        M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,
-           &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype) &&
-       dm1_modern_item_import_checked(cursorType,cursorSubtype)){
-        const size_t iconPixels=448u*272u;
-        if(progressive_cpu_frame(&frame,&storage,&storageCapacity,iconPixels)){
-            uint16_t *nextIds=progressive_reserve(ids,&idCapacity,iconPixels,sizeof(*ids));
-            uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
-            if(nextIds)ids=nextIds;
-            if(nextViewport)viewport=nextViewport;
-            if(nextIds&&nextViewport){
-                const InventoryModel *model=inventory_model(cursorType,cursorSubtype,
-                    (unsigned)view->world.party.direction&3u,&scene,storage,ids,viewport);
-                if(model){cursorCopy=*model;cursorModel=&cursorCopy;indexed=restored;}
+           &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype)){
+        const DM1ModernItemImport *asset=dm1_modern_item_import_checked(cursorType,cursorSubtype);
+        unsigned direction=cursorType==THING_TYPE_JUNK&&cursorSubtype==0u?
+            (unsigned)view->world.party.direction&3u:0u;
+        if(asset&&cursorCopy.asset==asset&&cursorCopy.compassDirection==direction){
+            cursorModel=&cursorCopy;indexed=restored;
+        }else if(asset){
+            const size_t iconPixels=448u*272u;
+            if(progressive_cpu_frame(&frame,&storage,&storageCapacity,iconPixels)){
+                uint16_t *nextIds=progressive_reserve(ids,&idCapacity,iconPixels,sizeof(*ids));
+                uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
+                if(nextIds)ids=nextIds;
+                if(nextViewport)viewport=nextViewport;
+                if(nextIds&&nextViewport){
+                    const InventoryModel *model=inventory_model(cursorType,cursorSubtype,
+                        (unsigned)view->world.party.direction&3u,&scene,storage,ids,viewport);
+                    if(model){cursorCopy=*model;cursorModel=&cursorCopy;indexed=restored;}
+                }
             }
         }
     }
