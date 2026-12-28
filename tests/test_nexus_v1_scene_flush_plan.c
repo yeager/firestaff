@@ -16,8 +16,79 @@ static void rejected(Nexus_V1_SceneFlushInput input)
     assert(memcmp(&result, &before, sizeof(result)) == 0);
 }
 
+static void put_word(unsigned char *p, unsigned value)
+{
+    p[0] = (unsigned char)(value >> 8);
+    p[1] = (unsigned char)value;
+}
+
+static void put_long(unsigned char *p, unsigned value)
+{
+    put_word(p, value >> 16);
+    put_word(p + 2, value);
+}
+
+static void verify_bucket_sequence(void)
+{
+    static unsigned char ram[0x100000];
+    static unsigned char snapshot[0x100000];
+    static unsigned char vram[0x80000];
+    uint32_t order[4] = {0}, before[4];
+    Nexus_V1_SceneBucketLinks links;
+    size_t count = 99;
+    put_long(ram + 0x951bc, 3);
+    put_long(ram + 0x951d4, 0x060a2000);
+    put_long(ram + 0x951d8, 0x060a0000);
+    put_long(ram + 0x951dc, 2);
+    put_long(ram + 0x951e0, 0x060a2100);
+    put_long(ram + 0x951e4, 0x060a1000);
+    put_long(ram + 0x951e8, 2);
+    memset(ram + 0xa2000, 0xff, 12);
+    memset(ram + 0xa2100, 0xff, 12);
+    put_word(ram + 0xa2000, 1); put_word(ram + 0xa2002, 0);
+    put_word(ram + 0xa0000 + 32 + 2, 0);
+    put_word(ram + 0xa2100 + 4, 0); put_word(ram + 0xa2100 + 6, 0);
+    put_word(ram + 0xa2000 + 8, 0xffff);
+    put_word(ram + 0xa2100 + 8, 1); put_word(ram + 0xa2100 + 10, 1);
+    assert(nexus_v1_scene_bucket_sequence(ram, sizeof(ram), 1, NULL, 0, &count) && count == 4);
+    assert(nexus_v1_scene_bucket_sequence(ram, sizeof(ram), 1, order, 4, &count));
+    assert(order[0] == 0x060a0020 && order[1] == 0x060a0000 &&
+        order[2] == 0x060a1000 && order[3] == 0x060a1020);
+    memcpy(before, order, sizeof(order));
+    put_word(ram + 0xa0020 + 2, 1);
+    count = 99;
+    assert(!nexus_v1_scene_bucket_sequence(ram, sizeof(ram), 1, order, 4, &count));
+    assert(count == 99 && !memcmp(before, order, sizeof(order)));
+    assert(!nexus_v1_scene_bucket_sequence(ram, sizeof(ram), 0, order, 4, &count));
+    memset(&links, 0x5a, sizeof(links));
+    memcpy(snapshot, ram, sizeof(ram));
+    assert(!nexus_v1_scene_bucket_link(ram, sizeof(ram), 1, &links));
+    assert(!memcmp(snapshot, ram, sizeof(ram)));
+    put_word(ram + 0xa0020 + 2, 0);
+    put_word(ram + 0x951d0, 0x100);
+    put_long(ram + 0x951c0, 5);
+    memcpy(snapshot, ram, sizeof(ram));
+    memset(vram, 0x5a, sizeof(vram));
+    assert(!nexus_v1_scene_bucket_materialize(ram, sizeof(ram), 1, vram, sizeof(vram), &links));
+    assert(!memcmp(snapshot, ram, sizeof(ram)) && vram[0x800] == 0x5a);
+    put_long(ram + 0x951cc, 0x25c00800);
+    assert(nexus_v1_scene_bucket_materialize(ram, sizeof(ram), 1, vram, sizeof(vram), &links));
+    assert(!memcmp(vram + 0x8a0, ram + 0xa0000, 64));
+    assert(!memcmp(vram + 0x8e0, ram + 0xa1000, 64));
+    assert(vram[0x89f] == 0x5a && vram[0x920] == 0x5a);
+    memcpy(ram, snapshot, sizeof(ram));
+    assert(nexus_v1_scene_bucket_link(ram, sizeof(ram), 1, &links));
+    assert(links.count == 4 && links.first_link == 0x118 && links.last_packet == 0x060a1020);
+    assert(ram[0xa0022] == 1 && ram[0xa0023] == 0x14);
+    assert(ram[0xa0002] == 1 && ram[0xa0003] == 0x1c);
+    assert(ram[0xa1002] == 1 && ram[0xa1003] == 0x20);
+    assert(ram[0xa2000] == 0xff && ram[0xa2104] == 0xff);
+    assert(ram[0xa1022] == 0 && ram[0xa1023] == 0);
+}
+
 int main(void)
 {
+    verify_bucket_sequence();
     static unsigned char vram[0x80000], expected[0x80000];
     /* Frame 1605 flush stores observed 0x91 -> 0x92 and 0x94 -> 0x95.
      * Other inputs here exercise arithmetic, without asserting draw ownership. */

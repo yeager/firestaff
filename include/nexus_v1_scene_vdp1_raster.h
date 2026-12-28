@@ -10,6 +10,12 @@
  * Invalid input leaves VRAM unchanged. */
 int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t level_count,
     int source_verified, uint16_t table_base, uint8_t *vram_bus, size_t vram_size);
+/* Populate both reserved Gouraud buffers. The caller establishes ownership
+ * of both non-overlapping VDP1 address ranges. */
+int nexus_v1_scene_shade_tables_load_pair(const uint8_t *levels, size_t count,
+    int source_verified, uint16_t first, uint16_t second,
+    uint8_t *vram_bus, size_t vram_size);
+
 /* Check the same source-generated tables in a captured VDP1 VRAM image. */
 int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t level_count,
     int source_verified, uint16_t table_base, const uint8_t *vram_bus, size_t vram_size);
@@ -92,6 +98,27 @@ int nexus_v1_scene_vdp1_rasterize_bank_words(
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace,
     Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
+/* Rasterize an independently source-bound bus-order packet. The source
+ * face must be the authenticated, unremapped Structure3 row for this packet.
+ * The bank join checks the descriptor, image and palette before drawing. */
+int nexus_v1_scene_vdp1_rasterize_bank_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int source_hash_verified, const Nexus_V1_DgnStructure3Face *source_face,
+    const uint8_t *packet, size_t packet_size, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
+/* Relocate an indexed CLUT packet from the live renderer's colour base to
+ * the host bank's palette allocation. Validate the original descriptor and
+ * colour word before relocation. The original packet remains unchanged. */
+int nexus_v1_scene_vdp1_rasterize_bank_relocated_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int source_hash_verified, const Nexus_V1_DgnStructure3Face *source_face,
+    const uint8_t *packet, size_t packet_size, uint32_t source_colour_base,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
 
 int nexus_v1_scene_vdp1_rasterize_words(
     Nexus_V1_SceneVdp1WordSurface *surface,

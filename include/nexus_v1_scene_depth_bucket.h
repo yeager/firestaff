@@ -1,9 +1,16 @@
 #ifndef NEXUS_V1_SCENE_DEPTH_BUCKET_H
 #define NEXUS_V1_SCENE_DEPTH_BUCKET_H
+
 #include <stdint.h>
 #include <stddef.h>
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_scene_projected_candidates.h"
+/* Apply the bounds context stores at SH-2 06089190..060891C8.
+ * The scene pointers at 060970A0..060970B0 must already be published. */
+int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int verified);
+/* Publish the two face-work modes and callbacks at 06089DA8..06089DE6. */
+int nexus_v1_scene_bounds_face_modes_initialize(uint8_t *ram, size_t size,
+    int verified, uint32_t node_address);
 /* Select the signed camera depth before conversion to a bucket. */
 int nexus_v1_scene_depth_select(const int32_t depths[4], uint16_t face_flags,
     uint32_t mode, int32_t *selected);
@@ -11,6 +18,11 @@ int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
     int32_t base, int32_t *shift);
 /* Initialize the scene depth accumulator and bucket shift from the pool
  * count at 060951bc, as SH-2 06089078..060890da does. */
+/* Execute the shade-buffer setup prefix of 060894D0. A pending pool
+ * allocation selects the active Gouraud base and initializes both face work
+ * records. With no pending allocation the prefix leaves RAM unchanged. */
+int nexus_v1_scene_render_prepare_shade(uint8_t *work_ram_high, size_t size, int verified);
+
 int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
 /* Build the two local bounds nodes and their auxiliary records at the
  * beginning of 06089EAC. Addresses refer to the 1 MiB high work RAM.
@@ -28,6 +40,9 @@ typedef struct Nexus_V1_SceneBoundsBatch {
     uint32_t target, direct_node, callback_node;
     uint16_t notification;
 } Nexus_V1_SceneBoundsBatch;
+/* Register the direct and interrupt face-work records at 06089DE8..06089DEC. */
+int nexus_v1_scene_bounds_register_face_work(uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsBatch *batch);
 int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified,
     uint32_t preparation_context, int face_flags, Nexus_V1_SceneBoundsBatch *batch);
 /* Resolve the node and two matrix-stack arguments passed to 06089D4C by
@@ -57,7 +72,7 @@ int nexus_v1_scene_depth_store_endpoints(uint8_t *ram, size_t size, int verified
  * and execute the endpoint selection. The caller establishes the traversal
  * boundary at which these records have been populated. */
 int nexus_v1_scene_depth_store_node_endpoints(uint8_t *ram, size_t size, int verified);
-/* Reproduce the renderer context stores at 060899BC..06089A40.
+/* Reproduce the renderer context and face-work stores at 060899BC..06089A78.
  * The caller supplies live SH-2 working values in the RAM image.
  * Unwritten context fields are preserved. Failure leaves RAM unchanged. */
 int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified);
@@ -107,7 +122,7 @@ int nexus_v1_scene_shade_table(uint32_t visibility, const int32_t depths[4],
 
 typedef struct {
     uint32_t node_index, face_index, visibility;
-    int generated_grid, floor_texture, flat;
+    int generated_grid, floor_texture, flat, clipped_submission;
     unsigned submission_pass;
     int32_t camera_depths[4];
     Nexus_V1_DgnStructure3Face face;
@@ -134,4 +149,10 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *queue,
     const Nexus_V1_SceneNodeProjectionBuffers *projection,
     const Nexus_V1_SceneFaceCandidate *candidates, int backfaces_enabled,
     uint32_t mode, int32_t near_depth, int32_t shift);
+/* Apply the bounded VDP1 pool switch at 06083572. The selected pool
+ * record and its VDP1 bus address must belong to this verified scene.
+ * Invalid input leaves both memory images unchanged. */
+int nexus_v1_scene_select_render_pool(uint8_t *ram, size_t ram_size,
+    uint8_t *vram, size_t vram_size, uint16_t argument, int verified);
+
 #endif

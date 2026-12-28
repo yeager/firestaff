@@ -10,7 +10,11 @@ import tempfile
 from verify_nexus_title_normal_display_sh2 import harness
 from verify_nexus_title_vdp2_init_sh2 import LINKER, DM_HASH, digest
 
-PROFILE_HASH = "35d111b479c41dfe8bd24ec598c250231f85fcb5500122adb451b690d1eccaad"
+PROFILE_HASHES = {
+    "35d111b479c41dfe8bd24ec598c250231f85fcb5500122adb451b690d1eccaad",
+    # Authenticated retail title HUD capture, also used by the normal display verifier.
+    "f61d104f5aff5715ef61fce7fe69d3759ae09be7a8e1a251672c3e0ced1bde39",
+}
 
 
 def main():
@@ -21,7 +25,7 @@ def main():
     parser.add_argument("--qemu", default="qemu-sh4eb")
     args = parser.parse_args()
     dm, profile = args.dm.read_bytes(), args.work_ram.read_bytes()
-    if digest(dm) != DM_HASH or digest(profile) != PROFILE_HASH:
+    if digest(dm) != DM_HASH or digest(profile) not in PROFILE_HASHES:
         raise ValueError("Retail source or work RAM identity differs")
     tools = [shutil.which(x) for x in (args.qemu, "sh4-linux-gnu-as", "sh4-linux-gnu-ld", "cc")]
     if not all(tools):

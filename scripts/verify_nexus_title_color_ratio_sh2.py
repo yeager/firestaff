@@ -16,6 +16,7 @@ def main():
     parser.add_argument("dm", type=Path)
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--qemu", default="qemu-sh4eb")
+    parser.add_argument("--state3", action="store_true", help="verify the zero-ratio title transition")
     args = parser.parse_args()
     dm = args.dm.resolve(strict=True)
     data = dm.read_bytes()
@@ -29,10 +30,12 @@ def main():
         work = Path(tmp)
         (work / "dm.bin").symlink_to(dm)
         (work / "link.ld").write_text(LINKER)
+        function = "nexus_v1_title_state3_color_control" if args.state3 else "nexus_v1_title_initial_color_ratio"
+        ratio = 0 if args.state3 else 31
         (work / "native.c").write_text(
             '#include "nexus_v1_title_scene_initial.h"\n'
             '__attribute__((visibility("default"))) int run(const uint8_t *d, size_t n, '
-            'uint8_t *r, size_t s, int v) { return nexus_v1_title_initial_color_ratio(d,n,r,s,v); }\n')
+            f'uint8_t *r, size_t s, int v) {{ return {function}(d,n,r,s,v); }}\n')
         subprocess.run([tools[3], "-shared", "-fPIC", "-fvisibility=hidden",
                         "-ffunction-sections", "-Wl,--gc-sections", "-I", str(root / "include"),
                         str(work / "native.c"), str(root / "src/nexus/nexus_v1_title_scene_initial.c"),
@@ -48,13 +51,13 @@ def main():
             asm = ASSEMBLY.replace("@PENDING@", "0").replace("entry: .long 0x06024248",
                                                                        "entry: .long 0x06085e94")
             asm = asm.replace("    mov #4,r3", setup +
-                "    mov.l ratio_mask,r4\n    mov #31,r5\n    mov #4,r3", 1)
+                f"    mov.l ratio_mask,r4\n    mov #{ratio},r5\n    mov #4,r3", 1)
             literals = "".join(f"ratio_{i}: .long {a:#x}\n" for i, a in enumerate(addresses))
             asm = asm.replace(".section .ram", "    .align 2\n" + literals +
                 f"ratio_seed: .long {seed:#x}\nratio_mask: .long 0x104\n.section .ram", 1)
             # Restore the call arguments after the initial RAM dump.
             asm = asm.replace("    mov.l entry,r1\n    jsr @r1",
-                "    mov.l ratio_mask,r4\n    mov #31,r5\n    mov.l entry,r1\n    jsr @r1")
+                f"    mov.l ratio_mask,r4\n    mov #{ratio},r5\n    mov.l entry,r1\n    jsr @r1")
             (work / "h.s").write_text(asm)
             subprocess.run([tools[1], "-big", "-o", "h.o", "h.s"], cwd=work, check=True)
             subprocess.run([tools[2], "-EB", "-T", "link.ld", "-o", "h", "h.o"],

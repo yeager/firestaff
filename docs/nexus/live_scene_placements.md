@@ -13,6 +13,9 @@ of the temporary record initializer at `060161ee..060162ac`. Kind 3 uses a
 separate mesh pointer table. The initializer preserves untouched destination
 words and rejects a nonzero word at offset 20. Scene draw submission remains
 to be connected.
+`nexus_v1_structure1f12_from_work_ram` resolves the live resource and texture
+offsets from the same authenticated snapshot as the slot. The SH-2 witness
+checks the resulting initialization against the captured instructions.
 
 `nexus_v1_structure1f12_list_live` enumerates the third linked slot group
 within an inclusive grid rectangle. It retains the live record and both the
@@ -31,14 +34,43 @@ position of the generated node for slot 37. Set
 `81d7aa474e614f01951f4b2acc73d266d152a1777e3c1ad96319166746b989e5`.
 The kind-zero cache helper reconstructs the horizontal quad and its normal.
 The regression compares its vertices, face and normal with the generated Ymir
-mesh. The SH-2 witness also executes `0601aec6..0601af56` for captured and
-modified inputs. Scene draw ownership and submission remain unbound.
+mesh. The kind-one helper reconstructs the vertical quad and its descriptor
+flag. Its SH-2 witness uses controlled kind-one inputs derived from captured
+slot dimensions. The witness executes `0601aec6..0601b004` and checks vertices,
+face words, normal and flags. Scene draw ownership and submission remain unbound.
+`nexus_v1_structure1f12_project` projects either generated quad through the
+shared scene geometry path. The live graph regression checks the vertical
+projection against the matching texture quad and checks the horizontal normal.
+The procedural node encoder and transform retain the slope rotation and set
+the texture marker only for kind two. The SH-2 transform witness checks all
+three kinds against the retail marker branch and the shared node traversal.
+`nexus_v1_structure1f12_enqueue_live` resolves kind-zero, kind-one and kind-two
+slots through the live terrain and transform, then submits the projected face
+to the scene queue using the bound Structure2 bank. Selector 255 uses source
+image zero. Other selectors include the live texture-group offset. Unsupported
+material paths are rejected. The moved-capture regression exercises the
+special selector with its actual descriptor. The scene traversal still needs
+to submit these records in the verified order.
+`nexus_v1_structure1f12_schedule_from_work_ram` now retains the type-0x12
+slots in live cell order and locates them between the existing model nodes.
+The moved LEV01 capture verifies the insertion point, the surrounding model
+positions and the procedural node fields against the retail traversal.
+`scripts/verify_nexus_structure1f12_texture_bank.py LEV01.DGN WRAM_HI VDP1_VRAM`
+checks the pinned moved capture against all 122 source images and 119 palettes.
+The live descriptor base is 332 and the texture-group offset is 9 in that
+capture. The special selector resolves to the first descriptor.
+Kind-three mesh slots retain the signed offsets and rotation and resolve the
+Structure3 directory index. The SH-2 witness checks the captured selector and
+the corresponding live mesh pointer. The mesh projection helper reads the
+authenticated DGN entry. Its regression moves the captured slot into the
+active terrain window before projecting it. Selector 255 follows a separate
+retail lookup and remains unsupported for kind three.
 
 The SH-2 witness compares three captured procedural slots and exercises the
 alternate selector and all three supported kinds. Run
 `python3 scripts/verify_nexus_structure1f12_sh2.py DM.BIN WRAM_HI NATIVE_LIBRARY`
 with the moved capture identified in `nexus_relocated_scene_directory.md` and
-a shared library exporting the initializer and ground-cache helper. The witness checks both input
+a shared library exporting the initializer and both cache helpers. The witness checks both input
 hashes before executing the retail instructions.
 
 The title renderer uses the verified high work-RAM grid and S1F row links
@@ -264,6 +296,35 @@ at fixed addresses until rendering finishes. The LEV08 test checks a valid
 binding and rejects a graph with a modified root matrix. The binding is limited
 to the supported index-zero parent and linked root.
 
+The binding also schedules type-0x12 slots in traversal order. Each entry
+records the number of preceding floor textures, allowing the renderer to
+interleave both families before the corresponding model node. The renderer
+reconstructs and checks this order against work RAM before drawing. Kinds zero
+through two use the procedural quad path and kind three uses the DGN mesh
+projection path. Kind-three selector 255 remains unsupported.
+
+The SH-2 witness exercises both selector-byte branches for kind three.
+Selector 255 leaves the temporary mesh pointer at zero. The native mesh
+lookup rejects this case until the subsequent traversal behavior is verified.
+
+The authenticated geometry capture configured through
+`FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR` exercises the live kind-zero path
+through scene rendering. Its test checks scheduling and successful processing.
+The same test relocates the captured kind-three slot into the captured bound
+window and updates its linked row entries before rendering. This controlled
+case checks mesh integration. Neither case establishes pixel parity for the
+procedural slots.
+
+The geometry capture's frame 208 also provides a VDP1 command trace.
+The regression compares all 77 submitted source commands with the captured
+texture, corners, material and Gouraud bytes in order. Four commands have
+four identical clip sentinel corners. The verified gameplay path retains
+these commands and resolves their descriptors from the global work-RAM table.
+The raster path advances the command index without drawing when the sentinel
+is outside the system clip. It rejects the bypass if the sentinel can be visible.
+The capture has no queued procedural faces, so this comparison does not
+establish procedural pixel parity.
+
 The gameplay session enables `bind_live_floor_textures` for verified work-RAM
 scenes. Rendering resolves the binding after building the live graph. A root,
 matrix or schedule mismatch rejects the frame. The order workspace supports
@@ -275,6 +336,8 @@ publishing state. A rejected update preserves the installed scene and frame.
 To locate captures with textures inside the scene window, run
 `python3 scripts/find_nexus_floor_texture_frames.py --dgn LEV08.DGN WRAM_HI`.
 The tool checks the live slot chains and reports the window, texture records,
-grid differences and input hashes. Supply the DGN belonging to each capture.
+procedural kinds and selectors, grid differences and input hashes. The
+`procedural_in_window` count identifies candidates for further command and
+pixel comparison. Supply the DGN belonging to each capture.
 An in-window record is a placement lead that still requires projection and
 emulator command evidence for pixel verification.

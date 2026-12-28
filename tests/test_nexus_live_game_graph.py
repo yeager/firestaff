@@ -50,7 +50,8 @@ def main():
         if hashlib.sha256(texture.read_bytes()).hexdigest() != (
                 "81d7aa474e614f01951f4b2acc73d266d152a1777e3c1ad96319166746b989e5"):
             raise ValueError(f"Unexpected SHA-256: {texture}")
-        subprocess.run([sys.argv[1], "--position12", str(texture), str(dm)], check=True)
+        subprocess.run([sys.argv[1], "--position12", str(texture), str(dm),
+                        str(data / "LEV01.DGN")], check=True)
     print("All 16 retail level directories verified")
     return 0
 

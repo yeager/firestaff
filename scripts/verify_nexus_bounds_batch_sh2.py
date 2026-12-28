@@ -17,6 +17,7 @@ TRACE_HASHES = {
 }
 
 RAM_HASH = "68a7162dc7befd35f67d9f9d7e8e929dadcd961a7e9c52fa4a9e618bbdeca702"
+CONTEXT_RAM_HASH = "3ee642a910e59cee979fa3c039ae5f8352fd9db9a45e165f15cf4ec321859100"
 
 
 class RegisterMachine(Machine):
@@ -39,6 +40,24 @@ class RegisterMachine(Machine):
             self.r[0] ^= op & 255
         elif op & 0xf00f == 0x600e:  # EXTS.B Rm,Rn
             self.r[n] = signed(self.r[m] & 255, 8) & 0xffffffff
+        else:
+            super().plain(pc)
+
+
+class FaceModeMachine(Machine):
+    def plain(self, pc):
+        op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        if op & 0xf0ff == 0x4011:  # CMP/PZ
+            self.t = signed(self.r[n], 32) >= 0
+        elif op & 0xf0ff == 0x4021:  # SHAR
+            self.r[n] = (signed(self.r[n], 32) >> 1) & 0xffffffff
+        elif op & 0xff00 == 0xc800:  # TST #imm,R0
+            self.t = (self.r[0] & (op & 255)) == 0
+        elif op & 0xff00 == 0xc900:  # AND #imm,R0
+            self.r[0] &= op & 255
+        elif op & 0xf00f == 0x000e:  # MOV.L @(R0,Rm),Rn
+            self.r[n] = self.read((self.r[0] + self.r[m]) & 0xffffffff, 4)
         else:
             super().plain(pc)
 
@@ -102,14 +121,227 @@ class Traversal(ctypes.Structure):
                 ("phase", ctypes.c_uint), ("executed", ctypes.c_uint)]
 
 
+def verify_context_initialization(library, dm, ram):
+    from verify_nexus_title_render_context_sh2 import ContextMachine
+    start, stop = 0x06089a42, 0x06089a7a
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Face-work initialization instructions differ")
+    initialize_work = library.nexus_v1_scene_context_initialize
+    initialize_work.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+    machine = ContextMachine(ram)
+    # The preceding context initializer resets the depth accumulators.
+    machine.write(0x060970c0, 4, 0x7fffffff)
+    machine.write(0x060970c4, 4, 0x80000000)
+    machine.r[7], machine.r[14] = 0x060970c0, 0x060970c4
+    machine.run(start, {stop})
+    expected = bytearray(ram)
+    for pc, addr, width, value in machine.stores:
+        expected[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+    native = ctypes.create_string_buffer(ram, len(ram))
+    if not initialize_work(native, len(ram), 1):
+        raise ValueError("Renderer context initialization failed")
+    for offset in (0x96924, 0x96954):
+        if native.raw[offset+12:offset+32] != expected[offset+12:offset+32]:
+            raise ValueError("Face-work initialization differs from SH-2")
+    start, stop = 0x06089190, 0x060891ca
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Bounds context instructions differ")
+    initialize = library.nexus_v1_scene_bounds_context_initialize
+    initialize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+    for values in ((0, 0, 0, 0, 0), (0x06012340, 0xffffffff, 7, 0x80000000, 19),
+                   tuple(int.from_bytes(ram[o:o+4], "big") for o in range(0x970a0, 0x970b4, 4))):
+        source = bytearray(ram)
+        for i, value in enumerate(values):
+            source[0x970a0+4*i:0x970a4+4*i] = value.to_bytes(4, "big")
+        machine = Machine(source)
+        machine.r[14] = 0
+        machine.run(start, {stop})
+        expected = bytearray(source)
+        for address, value in machine.mem.items():
+            expected[address-BASE] = value
+        native = ctypes.create_string_buffer(bytes(source), len(source))
+        if initialize(native, len(source), 0) or native.raw != source:
+            raise ValueError("Unverified bounds context changed memory")
+        if not initialize(native, len(source), 1) or native.raw != expected:
+            raise ValueError("Bounds context stores differ from SH-2")
+    start, stop = 0x06089da8, 0x06089de8
+    if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+        raise ValueError("Bounds face mode instructions differ")
+    modes = library.nexus_v1_scene_bounds_face_modes_initialize
+    modes.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32]
+    node = 0x06067634
+    for flags in (0, 0x0800, 0x0860, 0x0fe0, 0x1800, 0x7fff, 0x8000, 0x8800,
+                  0x8960, 0x9800, 0xb800, 0xbfe0, 0xffff):
+        source = bytearray(ram)
+        # Distinct table entries expose incorrect signed shifts and indexes.
+        for index in range(64):
+            source[0x96800+4*index:0x96804+4*index] = (0x06080000 + 4*index).to_bytes(4, "big")
+        source[node-BASE+10:node-BASE+12] = flags.to_bytes(2, "big")
+        machine = FaceModeMachine(source)
+        machine.r[14], machine.r[12], machine.r[13], machine.r[11] = node, 0x06096924, 0x06096954, 0
+        machine.run(start, {stop})
+        expected = bytearray(source)
+        for address, value in machine.mem.items():
+            expected[address-BASE] = value
+        native = ctypes.create_string_buffer(bytes(source), len(source))
+        if not modes(native, len(source), 1, node) or native.raw != expected:
+            raise ValueError(f"Bounds face mode stores differ for {flags:04x}")
+    register = library.nexus_v1_scene_bounds_register_face_work
+    register.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.POINTER(Batch)]
+    machine = RegisterMachine(ram)
+    machine.plain(0x06089de8)
+    machine.plain(0x06089dea)
+    target, callback = machine.r[4], machine.r[5]
+    machine.pr = 0x060ff000
+    machine.run(0x0608d318, {machine.pr})
+    expected = bytearray(ram)
+    for _, address, width, value in machine.stores:
+        if address != 0x21000000:
+            expected[address-BASE:address-BASE+width] = value.to_bytes(width, "big")
+    native, batch = ctypes.create_string_buffer(ram, len(ram)), Batch()
+    if not register(native, len(ram), 1, ctypes.byref(batch)) or native.raw != expected or (
+        batch.target, batch.direct_node, batch.callback_node, batch.notification
+    ) != (target, 0x06096924, callback, 0xffff) or machine.notifications != [0xffff]:
+        raise ValueError("Face-work registration differs from SH-2")
+
+
+def verify_render_walk(library, ram):
+    from verify_nexus_title_render_context_sh2 import ContextMachine
+    class Dispatch(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in
+                    ("target", "argument4", "argument5", "argument6", "argument7")] + [
+                        ("invoke", ctypes.c_int)]
+    idle = library.nexus_v1_scene_bounds_title_callback_idle
+    idle.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(Dispatch)]
+    for gate in (0, 1, 0x80000000):
+        source = bytearray(ram)
+        source[0x64608:0x6460c] = gate.to_bytes(4, "big")
+        machine = ContextMachine(source)
+        stop = machine.run(0x0601485c, {0x06014866, 0x0601486a})
+        dest = ctypes.create_string_buffer(bytes(source), len(source))
+        request = Dispatch(target=0x0601484a, invoke=1)
+        if bool(idle(None, dest, len(source), ctypes.byref(request))) != (stop == 0x06014866) or dest.raw != source:
+            raise ValueError("Title callback idle gate differs from SH-2")
+    class Node(ctypes.Structure):
+        _fields_ = [(name, ctypes.c_uint32) for name in ("address", "mesh", "parent")] + [
+            ("matrix", ctypes.c_int32 * 12)]
+
+    class Submission(ctypes.Structure):
+        _fields_ = [("processed", ctypes.c_uint32), ("submitted", ctypes.c_uint32)]
+
+    p, z, i, u = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32
+    def function(name, types):
+        result = getattr(library, "nexus_v1_" + name)
+        result.argtypes = types
+        return result
+
+    begin = function("scene_bounds_begin_node", [p, z, i, ctypes.POINTER(Node), ctypes.POINTER(Traversal)])
+    service = function("scene_bounds_service", [p, z, i, ctypes.POINTER(Traversal), i])
+    modes = function("scene_bounds_face_modes_initialize", [p, z, i, u])
+    register = function("scene_bounds_register_face_work", [p, z, i, ctypes.POINTER(Batch)])
+    submit = function("scene_node_submit_staged", [p, z, i, u, z, ctypes.POINTER(Submission)])
+    dispatch = function("scene_bounds_face_dispatch", [p, z, i, ctypes.POINTER(Traversal), ctypes.POINTER(Dispatch)])
+    finish = function("scene_bounds_finish_node", [p, z, i, ctypes.POINTER(Traversal)])
+    callback = ctypes.CFUNCTYPE(i, p, p, z, ctypes.POINTER(Dispatch))
+    walk = function("scene_bounds_walk_node_render", [p, z, i, ctypes.POINTER(Node), callback, p])
+    seed = bytearray(ram)
+    # Bind the captured node to the first transform slot for this replay.
+    seed[0x971d4:0x971d8] = bytes(4)
+    node = Node(0x06067634, struct.unpack_from(">I", ram, 0x67634 + 24)[0], 0)
+    node.matrix[:] = struct.unpack_from(">12i", ram, 0x97174)
+    expected = ctypes.create_string_buffer(bytes(seed), len(seed))
+    actual = ctypes.create_string_buffer(bytes(seed), len(seed))
+    state, batch, request, result = Traversal(), Batch(), Dispatch(), Submission()
+    if not begin(expected, len(seed), 1, ctypes.byref(node), ctypes.byref(state)):
+        raise ValueError("Captured node preparation failed")
+    for _ in range(2):
+        for event in (0, 1, 2):
+            if not service(expected, len(seed), 1, ctypes.byref(state), event):
+                raise ValueError("Bounds pass failed")
+    if not modes(expected, len(seed), 1, node.address) or not register(expected, len(seed), 1, ctypes.byref(batch)):
+        raise ValueError("Face-work registration failed")
+    vertices = struct.unpack_from(">H", expected.raw, node.mesh-BASE+2)[0]
+    processed = submitted = 0
+    for address in (batch.direct_node, batch.callback_node):
+        if not submit(expected, len(seed), 1, address, vertices, ctypes.byref(result)):
+            raise ValueError("Captured face work failed")
+        processed += result.processed
+        submitted += result.submitted
+    if not processed:
+        raise ValueError("Captured face work was empty")
+    if not dispatch(expected, len(seed), 1, ctypes.byref(state), ctypes.byref(request)):
+        raise ValueError("Node callback dispatch failed")
+    calls = []
+    @callback
+    def record(context, image, size, data):
+        calls.append(bytes(data.contents))
+        return 1
+    if not finish(expected, len(seed), 1, ctypes.byref(state)) or not walk(
+        actual, len(seed), 1, ctypes.byref(node), record, None
+    ) or actual.raw != expected.raw or calls != ([bytes(request)] if request.invoke else []):
+        raise ValueError("Rendered bounds walk differs from staged operations")
+    @callback
+    def reject(context, image, size, data):
+        return 0
+    if request.invoke:
+        actual = ctypes.create_string_buffer(bytes(seed), len(seed))
+        if walk(actual, len(seed), 1, ctypes.byref(node), reject, None) or actual.raw != seed:
+            raise ValueError("Rejected callback changed RAM")
+    scene_walk = function("scene_bounds_walk_render",
+                          [p, z, i, ctypes.POINTER(Node), z, callback, p, ctypes.POINTER(z)])
+    nodes = (Node * 3)(node, Node(), node)
+    expected = ctypes.create_string_buffer(bytes(seed), len(seed))
+    actual = ctypes.create_string_buffer(bytes(seed), len(seed))
+    calls.clear()
+    for item in (nodes[0], nodes[2]):
+        if not walk(expected, len(seed), 1, ctypes.byref(item), record, None):
+            raise ValueError("Repeated node walk failed")
+    machine = ContextMachine(expected.raw)
+    machine.r[14], machine.r[12] = 0x06096924, 0x06096954
+    machine.run(0x06089558, {0x06089564})
+    published = bytearray(expected.raw)
+    for pc, addr, width, value in machine.stores:
+        published[addr-BASE:addr-BASE+width] = value.to_bytes(width, "big")
+    ctypes.memmove(expected, bytes(published), len(published))
+    expected_calls = calls[:]
+    calls.clear()
+    node_count = z(99)
+    if not scene_walk(actual, len(seed), 1, nodes, 3, record, None, ctypes.byref(node_count)) or \
+            node_count.value != 2 or actual.raw != expected.raw or calls != expected_calls:
+        raise ValueError("Scene bounds walk differs from ordered node walks")
+    nodes[2].mesh ^= 4
+    before = actual.raw
+    node_count.value = 99
+    if scene_walk(actual, len(seed), 1, nodes, 3, record, None, ctypes.byref(node_count)) or \
+            actual.raw != before or node_count.value != 99:
+        raise ValueError("Invalid scene walk changed its output")
+    return processed, submitted
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dm", type=Path)
     parser.add_argument("ram", type=Path)
     parser.add_argument("native_library", type=Path)
     parser.add_argument("--trace", type=Path, help="Pinned Ymir bounds preparation trace")
+    parser.add_argument("--context-only", action="store_true", help="Verify only the bounds context stores using the cell-bounds capture")
+    parser.add_argument("--render-walk-only", action="store_true", help="Replay the rendered bounds walk using the cell-bounds capture")
     args = parser.parse_args()
     dm, ram = args.dm.read_bytes(), args.ram.read_bytes()
+    if args.context_only or args.render_walk_only:
+        if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != CONTEXT_RAM_HASH:
+            raise ValueError("Context input identity mismatch")
+        library = ctypes.CDLL(str(args.native_library.resolve()))
+        if args.context_only:
+            verify_context_initialization(library, dm, ram)
+            print("Bounds context stores match SH-2")
+        else:
+            for start, stop in ((0x0601485c, 0x0601486a), (0x060148b8, 0x060148bc)):
+                if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
+                    raise ValueError("Title callback gate instructions differ")
+            processed, submitted = verify_render_walk(library, ram)
+            print(f"Rendered bounds walk matches staged operations, {processed} faces, {submitted} submissions")
+        return
     if hashlib.sha256(dm).hexdigest() != DM_HASH or hashlib.sha256(ram).hexdigest() != RAM_HASH:
         raise ValueError("Input identity mismatch")
     for start, end in ((0x06089d7c, 0x06089da8), (0x0608d318, 0x0608d328),
@@ -145,6 +377,7 @@ def main():
         raise ValueError(f"Unexpected call sequence {calls}")
 
     library = ctypes.CDLL(str(args.native_library.resolve()))
+    verify_context_initialization(library, dm, ram)
     wait = library.nexus_v1_scene_bounds_wait
     wait.argtypes = [ctypes.c_uint8, ctypes.c_uint16, ctypes.POINTER(Wait)]
     for priority in (0, 0x1234, 0xffff):
@@ -240,6 +473,8 @@ def main():
         begin_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                ctypes.POINTER(SceneTransform), ctypes.POINTER(Traversal)]
         finish_node = library.nexus_v1_scene_bounds_finish_node
+        modes = library.nexus_v1_scene_bounds_face_modes_initialize
+        modes.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_uint32]
         finish_node.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
                                 ctypes.POINTER(Traversal)]
         endpoints = library.nexus_v1_scene_depth_store_node_endpoints
@@ -390,6 +625,8 @@ def main():
                 for event in (0, 1, 2):
                     if not service(reference, len(ram), 1, ctypes.byref(ref_state), event):
                         raise ValueError("Reference walk failed")
+            if not modes(reference, len(ram), 1, transform.address):
+                raise ValueError("Reference face mode setup failed")
             dispatch = FaceDispatch()
             if not face_dispatch(reference, len(ram), 1, ctypes.byref(ref_state), ctypes.byref(dispatch)):
                 raise ValueError("Reference face dispatch failed")
@@ -416,6 +653,8 @@ def main():
                         for event in (0, 1, 2):
                             if not service(reference, len(ram), 1, ctypes.byref(ref_state), event):
                                 raise ValueError("Patched bounds pass failed")
+                    if not modes(reference, len(ram), 1, transform.address):
+                        raise ValueError("Patched face mode setup failed")
                     dispatch = FaceDispatch()
                     if not face_dispatch(reference, len(ram), 1, ctypes.byref(ref_state),
                                          ctypes.byref(dispatch)) or bool(dispatch.invoke) != (mode < 0x02000000):

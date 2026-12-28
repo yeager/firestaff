@@ -9,4 +9,8 @@
 int nexus_v1_title_capture_install(Nexus_TitleScreen *title,
     Nexus_V1_Engine *engine, const char *directory);
 
+/* Build the title scene from the verified retail platform bootstrap. */
+int nexus_v1_title_bootstrap_install(Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine);
+
 #endif

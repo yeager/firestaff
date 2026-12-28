@@ -30,6 +30,20 @@ int nexus_v1_scene_shade_tables_load(const uint8_t *levels, size_t count,
     return 1;
 }
 
+int nexus_v1_scene_shade_tables_load_pair(const uint8_t *levels, size_t count,
+    int verified, uint16_t first, uint16_t second, uint8_t *vram, size_t size)
+{
+    uint8_t source[32];
+    size_t a = (size_t)first * 8u, b = (size_t)second * 8u;
+    if (!levels || count != 32u || !verified || !vram || size != 0x80000u ||
+        a > size - 256u || b > size - 256u ||
+        (a <= b ? b - a : a - b) < 256u) return 0;
+    memcpy(source, levels, sizeof(source));
+    for (size_t i = 0; i < count; ++i) if (source[i] > 31u) return 0;
+    return nexus_v1_scene_shade_tables_load(source, count, verified, first, vram, size) &&
+        nexus_v1_scene_shade_tables_load(source, count, verified, second, vram, size);
+}
+
 int nexus_v1_scene_shade_tables_match(const uint8_t *levels, size_t count,
     int verified, uint16_t base, const uint8_t *vram, size_t size)
 {
@@ -231,6 +245,52 @@ int nexus_v1_scene_vdp1_rasterize_bank_words(Nexus_V1_SceneVdp1WordSurface *surf
                      packet, state, workspace, receipt, 0);
 }
 
+int nexus_v1_scene_vdp1_rasterize_bank_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int verified, const Nexus_V1_DgnStructure3Face *source_face,
+    const uint8_t *packet, size_t packet_size, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace, Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    Nexus_V1_SceneTextureFace command;
+    Nexus_V1_SceneVdp1PacketState fields;
+    uint32_t index;
+    if (!source_face || !bank || (source_face->fill_selector & 0xff00u)) return 0;
+    index = (uint32_t)bank->first + source_face->fill_selector;
+    if (index >= 0x800u || !nexus_v1_scene_vdp1_packet_decode(packet, packet_size,
+            (uint16_t)index, &command, &fields)) return 0;
+    return nexus_v1_scene_vdp1_rasterize_bank_words(surface, dgn, dgn_size, verified,
+        source_face, &command, bank, &fields, state, workspace, receipt);
+}
+
+int nexus_v1_scene_vdp1_rasterize_bank_relocated_packet_words(
+    Nexus_V1_SceneVdp1WordSurface *surface, const uint8_t *dgn, int dgn_size,
+    int verified, const Nexus_V1_DgnStructure3Face *face, const uint8_t *packet,
+    size_t size, uint32_t colour_base, const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    uint8_t relocated[32];
+    size_t index;
+    uint32_t colour;
+    if (!face || !packet || size < sizeof(relocated) || !bank || !bank->descriptors ||
+        (face->fill_selector & 0xff00u) || (face->raw_byte_9 & 0x38u) != 8u ||
+        ((bus_word(packet + 4) >> 3) & 7u) != 1u || (bank->palette_vram_base & 7u) ||
+        bank->palette_vram_base >= bank->vram_size) return 0;
+    index = face->fill_selector;
+    if (index >= bank->count || index > SIZE_MAX / 10u) return 0;
+    const uint8_t *descriptor = bank->descriptors + index * 10u;
+    if (bus_word(packet + 6) != (uint16_t)((uint32_t)bus_word(descriptor + 6) * 4u + colour_base))
+        return 0;
+    colour = (uint32_t)(bank->palette_vram_base / 8u) + (uint32_t)bus_word(descriptor + 6) * 4u;
+    if (colour > UINT16_MAX) return 0;
+    memcpy(relocated, packet, sizeof(relocated));
+    relocated[6] = (uint8_t)(colour >> 8);
+    relocated[7] = (uint8_t)colour;
+    return nexus_v1_scene_vdp1_rasterize_bank_packet_words(surface, dgn, dgn_size, verified,
+        face, relocated, sizeof(relocated), bank, state, workspace, receipt);
+}
+
 int nexus_v1_scene_vdp1_rasterize_bank_batch(
     Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1WordSurface *scratch,
     const uint8_t *dgn, int dgn_size, int verified,
@@ -354,6 +414,26 @@ int nexus_v1_scene_vdp1_rasterize_queue_insert(
             if (entry->submission_pass > 1 ||
                 (last >= 0 && entry->submission_pass < q->faces[last].submission_pass)) return 0;
             face = &entry->face;
+            if (entry->clipped_submission) {
+                /* The retail command advances the VDP1 list without drawing.
+                 * Reject any non-sentinel geometry before bypassing texture rasterization. */
+                unsigned corner;
+                for (corner = 0; corner < 4; ++corner)
+                    if (entry->texture.corners[corner] != UINT32_C(0xffffff80)) return 0;
+                if (entry->flat || !state->state_verified || !state->single_density ||
+                    ((int64_t)state->local_x - 1 >= 0 &&
+                     (int64_t)state->local_x - 1 <= state->sys_clip_h &&
+                     (int64_t)state->local_y - 128 >= 0 &&
+                     (int64_t)state->local_y - 128 <= state->sys_clip_v)) return 0;
+                if (insert && !inserted && result.commands == before) {
+                    if (!insert(scratch, context)) return 0;
+                    inserted = 1;
+                }
+                ++result.commands;
+                last = index;
+                index = q->links[index];
+                continue;
+            }
             if (!entry->flat && entry->floor_texture) {
                 size_t base, offset;
                 /* The queued face names its original Structure2 image. Rebase

@@ -1813,6 +1813,31 @@ int nexus_v1_platform_bootstrap_vblank(Nexus_V1_PlatformBootstrap *boot, uint32_
     return 1;
 }
 
+Nexus_V1_PlatformBootstrap *nexus_v1_platform_bootstrap_create_ready(
+    const uint8_t *dm, size_t dm_size, const uint8_t *rhi, size_t rhi_size,
+    const uint8_t *rlow, size_t rlow_size, uint32_t low_arena_base)
+{
+    Nexus_V1_PlatformBootstrap *boot = nexus_v1_platform_bootstrap_create(
+        dm, dm_size, rhi, rhi_size, rlow, rlow_size, low_arena_base);
+    Nexus_V1_PlatformBootstrapView view;
+    if (!boot) return NULL;
+    /* A synchronous software renderer has completed drawing at each wait.
+     * The authenticated local media is available immediately to the CD
+     * status check. Advance one software VBlank at the title wait. */
+    for (unsigned step = 0; step < 32U; ++step) {
+        Nexus_V1_PlatformCdStatus cd;
+        int result = nexus_v1_platform_bootstrap_advance(boot);
+        if (result == 1 && nexus_v1_platform_bootstrap_view(boot, &view)) return boot;
+        if (result == 2 && nexus_v1_platform_bootstrap_framebuffer(boot, 2)) continue;
+        if (result == 3 && nexus_v1_platform_bootstrap_cd(boot, 0, 7, &cd) &&
+            !cd.retry_required) continue;
+        if (result == 5 && nexus_v1_platform_bootstrap_vblank(boot, 1)) continue;
+        break;
+    }
+    nexus_v1_platform_bootstrap_destroy(boot);
+    return NULL;
+}
+
 int nexus_v1_platform_bootstrap_view(const Nexus_V1_PlatformBootstrap *boot,
     Nexus_V1_PlatformBootstrapView *view)
 {

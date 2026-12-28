@@ -4221,6 +4221,20 @@ menu against Ymir and renders after temporarily changing the caller's source
 buffers. The debug launcher can install the pinned title capture described below.
 A native producer for the changing hardware and loader state remains open.
 
+`nexus_v1_platform_bootstrap_create_ready` runs the owned platform bootstrap
+with synchronous software display, local media availability and a software
+VBlank. It returns an owner only after the platform view is available. The
+retail platform-session test compares both RAM banks, both VRAM banks, the
+palette aperture and the VDP1 registers against the stepped bootstrap. The
+title scene still requires its traversal bounds and remaining hardware facts
+before it can be installed.
+
+`nexus_v1_launcher_platform_bootstrap_ready` reads the three authenticated
+resources from the active engine and returns the completed owner. Set
+`FIRESTAFF_NEXUS_TITLE_ENGINE_FIXTURE_DIR` in the retail platform-session
+test to exercise the engine-backed bootstrap and title installation together.
+The test releases the platform owner before rendering the installed title.
+
 ### VDP1 raster geometry from command prefixes
 
 `nexus_v1_vdp1_raster_state_from_commands` reconstructs local coordinates,
@@ -4529,23 +4543,20 @@ path with that sprite call stubbed, including both completion boundaries.
 
 `nexus_v1_title_state2_apply` stages the state-two stores and supported
 display operations together. It publishes the work RAM only after every
-operation succeeds. The result carries a pending source sound command for
-the caller to deliver through the audio transport. It does not play audio.
-The active fade can subsequently be advanced with `nexus_v1_title_fade_advance`.
+operation succeeds. The result carries a pending MAPD index for the caller
+to upload to NBG1 VRAM. The active fade can subsequently be advanced with
+`nexus_v1_title_fade_advance`.
 
-The title sound transfer resolver follows the loaded command pointer table
-at 06082D08. For the five observed commands it validates the two source
-dimensions and returns the borrowed 7168-byte payload and sound RAM
-destination. The SH verifier checks the original transfer arguments against
-the captured RAM for all five commands. The sound mailbox, driver and SCSP
-execution remain separate from this resolver.
+The map transfer resolver follows the loaded pointer table at 06082D08.
+For the five observed indices it validates the 64x28 dimensions and returns
+the borrowed 7168-byte tilemap and VDP2 destination 25E5C000. The SH verifier
+checks the original transfer arguments against the captured RAM for all
+five indices.
 
-The owned title session exposes `nexus_v1_title_session_step_state2` to
-apply the state-two path and publish the resulting RAM after render
-validation. The caller supplies the current menu presentation and handles
-any returned audio command. The real-data host test exercises a fade
-transition with diagnostic state-two counters and restores the capture.
-The host input loop and other title states still require integration.
+The owned title session applies the map upload when stepping state two.
+The remaining map bytes are preserved. A rejected callback or failed render
+leaves both the work RAM and the map unchanged. The real-data tests exercise
+the upload and the fade transition.
 
 State three waits while the fade descriptor has a nonzero mode. When the
 fade completes, `nexus_v1_title_state3_step` stages state 12 and returns
@@ -4648,12 +4659,11 @@ frame. The real-data M11 test checks the state transitions and fade values
 with diagnostic counter values. Live runtime scheduling and audio transport
 still require integration.
 
-The owned session can resolve a pending title sound command with
-`nexus_v1_title_session_sound_transfer`. The returned payload borrows the
+The owned session can resolve a title map index with
+`nexus_v1_title_session_map_transfer`. The returned tilemap borrows the
 current work RAM and expires on the next session update. M11 verifies the
-source address, length, destination and rejection of an unsupported command
-against the retained retail data. Audio delivery remains the caller's
-responsibility.
+source address, length, destination and rejection of an unsupported index
+against the retained retail data.
 
 The title compositor now accepts the NBG1-only interval with cleared
 sprite priorities and the title background priorities. It uses the existing
@@ -4958,11 +4968,11 @@ original effect plan. The SH-2 verifier
 operations with the retail instructions. M11 checks callback failure rollback
 and successful publication of the selection and queue stores.
 
-The frame dispatcher accepts state-two sound transfers and the state-three
+The frame dispatcher accepts state-two map uploads and the state-three
 full-queue diagnostic through its optional callback. Both run against staged
 RAM. A rejected callback leaves the owned session unchanged. Without a callback,
-the existing state-two pending sound and state-three diagnostic plan remain
-available to callers. The sound callback observes the subtracted timer and
+the state-two map upload is applied locally and the state-three diagnostic
+plan remains available to callers. The map callback observes the subtracted timer and
 previous selection, as in the retail SH-2 routine.
 
 The state-two and state-three SH-2 verifiers compare native control stores and
@@ -5690,7 +5700,7 @@ hardware state.
 
 The general title frame dispatcher now resolves the state-one camera word
 from owned work RAM. When zoom enters state two in the same frame, its
-sound callback runs at the same staged boundary as a direct state-two
+map callback runs at the same staged boundary as a direct state-two
 dispatch. A rejected callback preserves the previous session. The platform
 regression checks both the general zoom path and callback acceptance using
 the retail normal-layer descriptors.
@@ -5698,7 +5708,7 @@ the retail normal-layer descriptors.
 The NBG1 display operation now admits byte five of the descriptor as
 initialized by 06037D98 and observed in the retail work-RAM captures.
 The platform-to-title test uses the bootstrap's own descriptors when
-exercising the immediate zoom-to-sound transition.
+exercising the immediate zoom-to-map transition.
 
 The bootstrap-backed title installer allocates the authenticated TITLE.BIN
 in the high work-RAM arena and registers its category-four resource pointer.
@@ -5760,6 +5770,38 @@ passes, resolves the optional face dispatch, and selects the endpoints on a
 private RAM image. A requested face call must be handled by the supplied
 callback. Rejection leaves the original RAM unchanged. The callback must
 confine its effects to the staged image.
+
+Renderer context initialization also copies the depth accumulators and
+the two sets of pool pointers into the face-work records at
+`06096924` and `06096954`, following `06089A42..06089A78`.
+The SH-2 replay checks both records. A TRV2 diagnostic using the retail
+title graph processed all 22 nodes with this initialization. The diagnostic
+still uses a provisional renderer context and does not establish title
+pixel parity or the original depth-pass ordering.
+
+`nexus_v1_scene_bounds_walk_render` applies the node operation in
+traversal order to a private RAM image. The platform test compares it
+with individual node walks over the retail title graph using a provisional
+renderer context. The title callback helper handles the zero gate at
+`06064608`, which returns immediately from `0601484A`. The active drawing
+path remains unsupported. The SH-2 replay checks both gate outcomes and
+rollback on a stale mesh binding.
+The scene walk also publishes both work counts to `060951DC` and
+`060951E8` after traversal, following `06089558..06089562`. The replay
+compares these stores with the retail instructions.
+`nexus_v1_scene_camera_publish_bounds` publishes the computed camera matrix
+at `060969D4` for the node walk. The platform test checks its output against
+the camera transform and rejects an unverified call without changing RAM.
+`nexus_v1_scene_bounds_render_frame` composes the conditional camera and
+context update, matrix-stack reset and ordered scene walk. It requires the
+scene's depth accumulator to be initialized. The platform test compares
+the complete RAM image with the individual operations and checks rollback
+for an invalid root. The test uses a provisional depth context and does not
+establish title pixel parity.
+The platform bootstrap session accepts a NULL depth argument to derive
+its bounds from a staged walk of the initialized retail title graph.
+The active callback path is rejected. The existing session compositor
+still consumes the resulting bounds and does not render these packets.
 
 The pinned Ymir bounds trace checks 61 composed walks against the individual
 operations. The captured final RAM has no active callbacks at the traversal
@@ -6033,3 +6075,824 @@ context at the correct point in the frame.
 ```sh
 python3 -B scripts/verify_nexus_processing_pair.py <capture-directory> <native-library>
 ```
+
+The title bootstrap also publishes the bounds work context at 060969AC.
+The SH-2 block at 06089190 copies five live scene pointers and writes five
+fixed work-record addresses. The bounds batch verifier compares every RAM
+byte after this block against SH-2 execution, including altered pointer values.
+The initialization alone does not establish a valid projected title frame.
+
+```sh
+python3 -B scripts/verify_nexus_bounds_batch_sh2.py \
+  <DM.BIN> <cell-bounds-capture>/wram-hi.bin <native-library> --context-only
+```
+
+The title graph publishes the first allocated node's callback from the
+retail literal at 06012CC0. The store at 06012BD6 writes it at node offset
+44. The title Ymir capture independently contains 0601484A at that offset
+on the first child of the static root. Other freshly allocated nodes retain
+their initial zero callback. Executing this callback remains a separate
+requirement for native title traversal.
+
+After the two bounds passes, the traversal publishes the face-work modes and
+callback addresses at 06096924 and 06096954. The SH-2 block at
+06089DA8..06089DE6 derives both from the node's word at offset 10 and the
+live callback table. The context-only verifier compares complete RAM images
+for signed flag cases and distinct callback-table entries.
+
+The rendered bounds walk registers the face work at 06096924 and 06096954
+and executes both through the live node submission path. The caller supplies
+the live renderer context and handles any additional node callback. A replay
+of the pinned cell-bounds capture processes 121 faces and submits zero commands
+with the captured renderer state. The replay compares the composed walk with
+the individual operations and checks that callback rejection preserves RAM.
+
+```sh
+python3 -B scripts/verify_nexus_bounds_batch_sh2.py \
+  <DM.BIN> <cell-bounds-capture>/wram-hi.bin <native-library> --render-walk-only
+```
+
+### Scene packet order
+
+`nexus_v1_scene_bucket_sequence` reads the two worker bucket tables and
+returns high work RAM packet addresses in the order used by the retail
+linker at `0608D678`. It validates the packet counts and rejects cycles,
+duplicate indices and out-of-range links. It leaves the source links
+unchanged and does not submit VDP1 commands.
+
+The title platform test checks the sequence against the staged retail
+scene walk. The SH-2 verifier compares the order with the original linker
+for 26 controlled bucket layouts using the pinned retail program and Ymir
+snapshot. These layouts exercise the linker and do not represent captured
+game frames.
+
+```sh
+python3 -B scripts/verify_nexus_scene_bucket_sequence_sh2.py <DM.BIN> <wram-hi.bin> <native-library>
+```
+
+### Scene packet link stores
+
+`nexus_v1_scene_bucket_link` applies the full-range retail 0608D678 link
+stores to a verified high-work-RAM image. It clears bucket heads and writes
+VDP1 link words into the preceding source packets. The returned last packet
+retains its original link until the caller closes the command list. The
+implementation rejects overlapping pools and tables before changing RAM.
+It preserves the full SH-2 first-link register value and stores the low word
+in packet links. This operation does not transfer packets to
+VDP1 or establish pixel parity.
+
+The SH-2 verifier compares the resulting RAM, first link and last packet
+against the retail routine for 30 controlled layouts using pinned retail code
+and a Ymir RAM snapshot. The title platform test also exercises the linker on
+the bootstrapped scene.
+
+### Host command-list materialization
+
+`nexus_v1_scene_bucket_materialize` links the source pools and copies their
+32-byte packets into a separate host VDP1 VRAM image. The destination follows
+the published bus base and command count. It checks the link base against the
+bus offset and rejects out-of-range destinations before changing either image.
+The physical pool order is preserved and the link words select execution order.
+
+This is a host replay of the command layout. The hardware transfer mechanism,
+framebuffer scheduling and final list termination remain separate. The focused
+unit test checks placement and rejection without modifying either image.
+
+### Live packet origins
+
+`nexus_v1_scene_bounds_render_frame_recorded` runs the same frame walk while
+recording the scene node, processing node, face index and address, packet address
+and bucket for every submitted face. The ledger is published with the RAM
+image only on success. A capacity failure leaves the image and outputs intact.
+
+The retail title integration test compares the recorded and unrecorded RAM
+images and checks that every packet in the linked bucket sequence has exactly
+one origin. These addresses describe live work RAM. Resolving them to unique
+DGN face and material owners remains a separate verification step.
+
+### Resolve live packet faces to Structure3
+
+`nexus_v1_relocated_scene_face_bind` resolves a recorded scene node and live
+face address through the authenticated Structure3 directory. The directory
+binding checks mesh headers, vertices and face indices. The selected face is
+then checked against the complete source row and the supplied material
+relocation base. The result identifies the directory entry, face index and
+byte offset within the source payload. External meshes and changed rows are
+not assigned a Structure3 owner.
+
+The retail title integration test resolves recorded packet origins, rejects
+misaligned face addresses and checks that an incorrect material base fails
+for relocated faces. This establishes source-face identity for accepted rows.
+Texture bank ownership, remapped faces and final raster admission still need
+separate checks.
+
+### Rasterizing source-bound packet bytes
+
+The VDP1 packet decoder preserves the bus-order command words, corners, link,
+Gouraud address and reserved word. Its descriptor index is supplied separately
+because the packet does not contain that index. The bank-packet raster entry
+point derives the index from the authenticated static face and bank base, then
+checks the descriptor, texture bytes and active palette through the existing
+source-bound raster path. It rejects unsupported packet types and mismatched
+bank data.
+
+The retail projection test compares the packet entry point with the typed
+command path and checks rejection after a source-word mutation. This provides
+a checked route for individual recorded packets. A complete live frame still
+requires source ownership for every admitted command and ordered composition.
+
+### Ordered packet ownership plan
+
+`nexus_v1_scene_packet_plan` combines the recorded origins with the retail
+bucket order and resolves each packet to its Structure3 source row. It rejects
+missing or duplicate packet origins and publishes the plan only on success.
+External and invalid rows retain their explicit ownership status. The packet
+bytes are copied before link rewriting and do not authorize rasterization.
+
+The bootstrapped title test with provisional depth reports 119 bound packets
+and 24 external packets, with zero changed or invalid rows. The external
+meshes require their own source binding. The test also rejects duplicate
+origins. The frame remains subject to texture-bank and raster-state checks.
+
+### Procedural grid face ownership
+
+`nexus_v1_title_scene_grid_face_bind` resolves a live floor or ceiling face
+through the authenticated title grid layout. It regenerates the grid into
+private RAM from the current level and camera cell, compares the mesh header,
+vertices and selected face, and returns the generating cell and material words.
+Ceiling faces use the original cell's vertex group after compaction. A changed
+face, misaligned address or non-grid mesh is rejected.
+
+All 24 external packets in the provisional title walk bind to this grid in
+the platform test. Together with the 119 Structure3 rows this accounts for all
+143 packet origins in that test. Texture-bank binding and raster state remain
+separate requirements for drawing.
+
+### Rasterize the recorded title packet sequence
+
+`nexus_v1_title_rasterize_recorded_packets` consumes the recorded work-RAM
+origins in retail bucket order. It resolves Structure3 and generated grid
+faces, checks their source texture against the active bank, and draws into a
+private scratch surface. The indexed CLUT relocation checks the original
+command colour against the live renderer colour base before selecting the
+host bank's palette allocation. The source packet remains unchanged.
+
+The current path supports indexed textured packets with relocatable CLUTs.
+Unsupported command types, missing ownership and failed bank joins reject the
+frame without publishing the output or receipt. The caller supplies verified
+clip and raster state. The scratch surface and texture workspace may change
+on failure.
+
+The bootstrapped title test draws all 143 packets in its provisional-depth
+walk. Its 137,699 pixel writes match individual checked draws and the complete
+word and owner surfaces compare equal. A changed face address rejects the
+frame without publishing. This test does not establish parity with a specific
+retail display frame or advance the title session.
+
+### Owned title session packet preview
+
+`nexus_v1_title_session_render_recorded_packets` provides an opt-in preview
+of the current owned title RAM. It stages the depth and scene walk, records
+packet origins and invokes the checked ordered raster path. It leaves the
+session and caller output unchanged on failure. The caller initializes the
+VDP1 word surface before drawing.
+
+The platform integration test compares the preview with the independently
+assembled packet draws. The preview uses provisional depth bounds and the
+session's supplied raster state. The existing presentation path remains in
+place while frame timing, display composition and pixel parity are verified.
+
+### Recorded title preview
+
+The owned title session exposes an opt-in RGBA preview using the recorded
+packet walk and the title display inputs. It does not advance the session
+on its own. The preview has not established
+hardware frame parity. In particular, the startup seed precedes the normal
+layer enable operations, and the renderer's lighting context and the
+relationship between submitted and displayed command buffers still require
+verification. The platform handoff test checks deterministic output and
+atomic rejection of an undersized destination.
+
+The state-three color-control operation also clears the NBG0 ratio byte.
+Leaving it at the initial value of 31 makes the bitmap transparent in the
+compositor. The SH-2 comparison now covers both the initial ratio and the
+state-three zero-ratio transition using `verify_nexus_title_color_ratio_sh2.py
+--state3`. The platform session test advances the source fade and checks the
+recorded preview after the transition. The preview still lacks pixel-level
+comparison with a matching hardware frame.
+
+The recorded preview also applies the pending shade setup from SH-2
+`060894D0..06089514` before walking the scene. The selected pool word
+provides the command colour base and the two shade cursors. The helper
+rejects selectors outside the two known pools before modifying RAM.
+
+`verify_nexus_scene_prepare_shade_sh2.py` compares the complete work RAM
+with execution of the retail prefix for the idle case and both selected
+pools. The harness supplies controlled pending flags and cursor values to
+exercise the branches. This verifies the setup routine, and leaves the
+producer of the pending flag and display timing to be verified separately.
+
+The bounded pool switch at `06083572..060835D8` toggles the selector,
+publishes the selected record, marks shade setup pending and writes the
+command-buffer terminator. `nexus_v1_scene_select_render_pool` applies
+these stores to caller-owned work RAM and VDP1 VRAM after checking the
+selected bus address. It rejects invalid selectors and overlapping images.
+
+`verify_nexus_scene_select_pool_sh2.py` compares the complete work RAM
+(excluding the harness stack) and VDP1 VRAM against the retail routine for
+both selector values and three arguments. The harness supplies controlled
+pool records. The helper is independent of the title bootstrap until its
+call timing and ownership are established.
+
+The title bootstrap now fills both reserved Gouraud buffers from the
+retail luminance levels. Their addresses come from the two pool records
+at `06095234` and `06095244`. Both 256-byte tables match the Ymir title
+VRAM capture at address units `1814` and `3084`. The loader rejects
+overlapping ranges before writing either table. The platform session
+regression checks both tables after bank restoration.
+
+The composed diagnostic preview stages the frame-start pool switch and shade
+setup on private memory before recording packets. The source main loop calls
+`0601128E` from `06011076`, before the title update. The packet-only API
+retains its existing snapshot semantics. The preview does not advance the
+owned session. The owned scene presentation uses its output when the
+recorded composition succeeds, with the host rendering retained as a fallback.
+The menu presentation also attempts the recorded composition with the
+published menu sprites, retaining the host result on failure.
+
+The pinned bootstrap preview now has 48,710 nonblack pixels in the host
+regression. This count detects a regression in the diagnostic path. It
+does not establish pixel parity with an emulated display frame. In
+particular, frame timing and the displayed command-buffer selection still
+require a matched Ymir capture.
+
+The scene presentation retains the host render to publish the next camera
+and window state, then uses the recorded composition for the owned frame.
+The platform regression compares the presented scene with the recorded
+composition after the source fade. This path currently performs both renders.
+
+The owned menu renderer now composites the published source sprites over
+the recorded scene using their source palettes. The configuration page
+continues to use its existing renderer. The platform test optionally
+reads the pinned title capture from `FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR`
+and joins its authenticated menu descriptors to the bootstrapped scene.
+It checks both selection changes and equality with the presented menu.
+This mixed-state test verifies composition and ownership without claiming
+a matching hardware frame.
+
+## Source bootstrap title route
+
+The ordinary launcher can install the Japanese title scene from the
+hash-verified DM.BIN, RHIFIX.BIN, RLOWFIX.BIN and LEV00.DGN platform
+bootstrap. It keeps the capture verification flag separate. The source
+menu currently overlays authenticated TITLE.BIN sprites on the scene
+because the bootstrap does not publish the runtime menu descriptor table.
+This is a bounded presentation path and does not establish frame-by-frame
+Saturn parity. Other regions retain the existing route.
+
+The `m11_nexus_source_title_real` test starts M11 without a title capture
+and exercises the prompt, menu selection and configuration page with
+the real Japanese files. Set `FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR`
+to the extracted retail directory to run it. The launcher can still
+report blocked startup surfaces for other required assets.
+
+
+The platform integration test also executes state zero from the installed
+bootstrap. The first state-one camera word is 39 for this retail fixture,
+so the zoom transition remains pending until camera motion is published
+to work RAM. A controlled real-level test now applies northward movement
+through the collision and placement routines until the camera word reaches
+32, then verifies the state-one zoom and state-two map upload. The test
+supplies movement inputs. The launcher does not yet schedule the original
+title movement.
+
+The title map transfer table is embedded in the MAPD record of TITLE.BIN.
+The five longwords at record offset 0x28 are relative to the table itself.
+In the retained title frame, the loaded record begins at 060B7FF8, the
+table is at 060B8020, and 06082D08 points to the table. The complete loaded
+record differs from the source only in these five relocated pointers.
+
+`nexus_v1_title_mapd_load_transfer_table` copies the authenticated record
+to a caller-owned work-RAM allocation, relocates the pointers and publishes
+the table address. The platform session test checks the complete record
+against the retained frame's hash and resolves all five tilemaps.
+
+The source bootstrap applies this relocation inside its existing TITLE.BIN
+allocation. The retained MAPD address agrees with the record's offset within
+that allocation. The bootstrapped title test crosses the zoom gate, verifies
+all five map uploads and advances through the prompt acceptance. The owned
+session publishes each NBG1 upload with the corresponding work-RAM frame.
+
+The source scene compositor now copies the MAPD palette to CRAM bank two
+alongside the NBG0 palette. The 32 bytes match the retained Ymir title
+capture at CRAM offset 0x400. The platform test verifies this hash and
+checks that adjacent CRAM bytes remain unchanged.
+
+The source bootstrap regression also checks the state-four timeout after
+prompt acceptance. Once the outer handoff is requested, subsequent title
+steps preserve the work RAM until the outer owner handles the transition.
+
+
+The title normal-display operation accepts both NBG1 character formats seen
+in the retail platform setup and the title tile path. The native operation
+is checked against the original SH-2 instructions for all three normal
+backgrounds using the authenticated title HUD work-RAM capture. The
+verification also exercises enable and disable with different register seeds.
+
+The independent bootstrap test includes the bounds-context initialization
+after the depth setup. This publishes the live scene pointers and bounds
+records at 060969AC and 060969C0. The optional real-DGN test compares the
+composed bootstrap against the independently executed stages. The test
+passes with the Japanese DM.BIN, LEV00.DGN and retained title work RAM.
+
+
+The outer title frame prefix at 06040150 adds the caller's tick count to
+06082D58 using a wrapping long addition. The signed comparison uses the
+retail word 0x0528. At or above that threshold, a clear 06082D54 latch
+causes the 0601EC24 probe, an optional 0601EBCE call, and the latch store.
+A pending service at 06080C8C runs first. The projection leaves the
+subsequent title-state dispatch separate.
+
+The SH-2 verifier compares the original prefix with the native projection
+at the threshold, with a pending service, with a set latch and across
+signed overflow. It also checks rollback on callback failure.
+
+
+The owned title session can run the outer prefix and the state dispatcher
+as one frame through `nexus_v1_title_session_step_outer_frame`.
+The session retains its previous RAM and presentation state until both
+steps succeed. Tests exercise failure in the prefix and in the following
+state-zero transfer using the retail bootstrap. External callbacks remain
+responsible for their hardware effects. The main host idle loop still needs
+to schedule this source frame path with the original camera motion.
+
+The session also exposes `nexus_v1_title_session_step_outer_idle_frame`
+for frames whose sound service requires no hardware call. The source probe
+returns zero when its service flag is clear. The session handles the
+VRAM clear and TITL palette operation internally and rejects external
+services it cannot execute. Retail bootstrap tests cover the first frame
+and the timing threshold through this entry point.
+
+While state one remains above the source zoom gate, a frame with no service
+calls updates the timer in place. The scene and cached presentation stay
+valid. Frames that need a service or enter the zoom path use the full
+transactional dispatcher.
+
+The outer dispatcher at 0601107E selects 060319A0 for state four.
+States three, five and eight select 0601F3F8 with arguments two, three
+and one respectively. The return from 060319A0 replaces the state before
+the remaining tests. The session reports the state-eight call in
+`outer_call` when it reaches the handoff. The SH-2 verifier compares the
+branch sequence for nine states and checks the state-four return path.
+
+The reported 0601F3F8 call enters the outer loader. Its mode-two prefix
+copies the block at 00204000 to 0020C000, including the four-byte length
+header. The bounded `nexus_v1_title_outer_loader_copy` applies this
+overlapping copy to a supplied low RAM image. Other modes skip the copy.
+The following header check and hardware initialization remain separate.
+The SH-2 verifier compares the copy arguments and bytes against the
+retail instructions using a pinned low RAM capture and derived lengths,
+including wrapping addition.
+
+`nexus_v1_title_outer_loader_prepare` stages both work RAM images through
+the copy, header check and initializer. The caller handles the source
+error routine and hardware initialization through the callback. The
+pointer at 060792AC is reloaded after initialization, then the mode is
+stored at header offset eight. The function publishes the target
+00200010 for the host to handle. Callback rejection or an invalid pointer
+leaves both images and the target unchanged.
+
+The loader verifier uses pinned high and low RAM captures. It compares
+the header and mode stores with the source instructions while modeling
+the hardware callback, and checks rollback and pointer replacement.
+
+The 0601F2D8 initializer calls 28 system services in order. The
+`nexus_v1_title_outer_loader_system_calls` projection supplies their
+vector addresses and defined arguments from the live high RAM image.
+The host can use this plan inside the loader callback. It owns the
+interrupt mask, vector registration and final system operation.
+The verifier executes the retail instruction sequence with caller-saved
+registers clobbered after each service and compares every call.
+The [Saturn system manual](https://www.infochunk.com/saturn/segahtml_en/prgg/sysg/prog/hon/p02_11.htm)
+describes the interrupt vector registration service.
+
+`nexus_v1_title_outer_loader_prepare_system` executes the service sequence
+through a caller-supplied callback. Handler pointers and the final mask are
+reloaded before each corresponding call, matching the source instruction
+order. Rejection rolls back the staged work RAM and leaves the target
+unpublished. The callback must stage or roll back any external effects.
+The verifier exercises live handler replacement and failures at several
+positions in the sequence. Host interrupt dispatch remains to be connected.
+
+The bounded `nexus_v1_title_system_apply` callback records master interrupt
+handler registrations and the SCU mask in caller-owned state. It implements
+the loader's SYS_SETSINT, SYS_CHGSCUIM and SYS_SETSCUIM operations using
+the [system manual](https://www.infochunk.com/saturn/segahtml_en/prgg/sysg/prog/hon/p02_11.htm).
+Callers must stage this state alongside the RAM and publish it only after
+successful preparation. Register side effects, interrupt delivery and execution
+remain host responsibilities. The verifier checks the registrations, mask
+calculation and rejection of invalid calls.
+
+`nexus_v1_title_outer_loader_prepare_with_state` stages the registration
+state with both RAM images. It publishes the state only after the loader
+successfully validates the reloaded header pointer. Existing registrations
+outside the loader's writes are preserved. The verifier checks successful
+publication and rejection after the system calls have run.
+
+After the error handler's reporting calls, the source reloads the header
+pointer and writes the `Ld` signature and two zero longwords.
+`nexus_v1_title_outer_loader_reset_header` implements these final stores
+on bounded work RAM, preserving bytes six and seven. The caller can invoke
+it from the loader error callback after reporting. The verifier compares
+the stores with SH-2 execution at several derived pointer positions and
+checks rejection of an invalid pointer.
+
+The tail jump to 00200010 enters a second dispatcher in low work RAM.
+`nexus_v1_title_low_dispatch` models its index store, signed range check
+and live function table lookup. The captured dispatcher accepts indices
+0 through 25 and rejects empty entries. It returns the indirect target
+and the caller's R5 argument for host execution. A rejected index still
+updates 002007F4. The code identity check excludes the mutable table.
+
+The SH-2 verifier compares all indices and rejection paths against the
+captured dispatcher, including a changed table entry. The loader's final
+R5 value requires evidence from the system service return before a
+downstream routine that uses it can be executed.
+
+The index-three low routine initializes the descriptor at 002007F8 and
+calls through the trampoline at 002004B2. The captured master vector
+at 0020000C leads to 0602075C, whose live table selects 06020798 for
+command three. `nexus_v1_title_low_mode3_prepare` applies the descriptor
+stores. `nexus_v1_title_low_mode3_sound` builds the eight-byte packet
+from the descriptor's low bytes and inserts it into the first free
+060792EC queue slot. A full queue returns slot -1 for the caller to handle
+through the source error path at 06024084. The verifier compares packet
+construction with SH-2 execution and tests both free and full queues.
+
+Index one at 002000C2 makes two ordered command-six calls through
+002004B2. `nexus_v1_title_low_mode1_prepare` applies each descriptor
+phase separately, allowing the host to handle a failed first call before
+the second stores. The second phase replaces the first longword of the
+eight-byte packet at 002007FC and clears the following longword.
+`nexus_v1_title_low_mode1_sound` checks the live command-six handler and
+queues that packet using the source's free-slot convention. A full queue
+returns slot -1 for source error handling. The SH-2 verifier compares both
+descriptor phases and both packet contents with the retail instructions.
+
+`nexus_v1_title_low_mode1_execute` stages both work RAM images and executes
+the two descriptor and queue operations in source order. A full queue
+invokes the source error call before the next phase. The callback receives
+the live error target and arguments and can modify the staged images.
+Callback rejection or a later failure leaves the original images unchanged.
+The verifier exercises normal insertion, recovery that frees a slot between
+the calls, and rejection with rollback.
+
+The complete index-three path sends a second packet at 060207E2.
+Its first four bytes are replaced and its last four retain the first
+packet's values. `nexus_v1_title_low_mode3_execute` stages both packets,
+handles the first queue failure through the source error call, and applies
+the 06024248 event queue reset. The second enqueue's return is ignored by
+the source. An enabled sound service is delegated to the host after the
+reset. Callback rejection rolls back both work RAM images. The verifier
+checks the second packet against SH-2 instructions and exercises queue-full
+recovery and service rejection.
+
+`nexus_v1_title_outer_execute` connects loader preparation, master system
+state, the live low RAM dispatch table and the admitted mode-one and
+mode-three routines. It stages the work RAM and system state until the
+whole operation succeeds. Empty or out-of-range entries retain the source
+rejection behavior. Other target routines remain unavailable. The caller
+supplies the live low RAM image and handles external callbacks. The verifier
+covers both admitted modes, a changed table entry, rejection and rollback.
+The title session still needs a source-owned low RAM image and a connection
+to this entry point for automatic handoff.
+
+The authentic SLEV00.BIN contains the low RAM program beginning at
+00200010. Its 2,388 bytes match the captured image outside the writable
+descriptor area. `nexus_v1_title_low_load_slev00` installs the verified
+source bytes at that address and preserves the preceding 16 bytes and
+remaining RAM. It does not import the capture's runtime pointer changes.
+The caller owns initialization of the header and master vector at
+0020000C and any subsequent source writes.
+
+The loader verifier accepts `--slev00 <SLEV00.BIN>` to check the source
+identity, placement against the pinned capture, preservation of surrounding
+RAM and rejection of altered or truncated files. The source placement is
+established by the matching code and absolute addresses. The original
+disc-read timing remains to be traced.
+
+## Cold-start overlay and header
+
+The authentic 0DMSTRT.BIN initializes the low RAM header before entering
+the overlay at 00200010. Its instructions at 060100A2 through 060100BC
+write the Ld signature and mode one, preserving bytes six and seven and the
+vector at 0020000C. The boot image also stores 00200000 in its own global
+at 060135BC. `nexus_v1_title_low_boot_header` applies the low RAM writes.
+The boot image's filename literal selects SWTCHR.BIN. The SLEV00.BIN
+placement above describes a later overlay and must not be used as evidence
+of the cold-start entry sequence.
+
+`nexus_v1_title_low_load_swtchr` installs the verified SWTCHR.BIN bytes at
+00200010. The verifier accepts `--boot <0DMSTRT.BIN>` and
+`--swtchr <SWTCHR.BIN>` to check source identities, the filename, the header
+stores against SH-2 execution and overlay placement.
+`nexus_v1_title_swtchr_entry` executes the overlay's entry through the
+device selection and first nested call. The host executes 00203504 and
+any required error handler on staged RAM. The next call is 00200064.
+After that call returns its descriptor pointer,
+`nexus_v1_title_swtchr_resume` applies the mode store, checks the live
+descriptor and resolves the call to 06010000. When the error handler
+intervenes, the returned R4 is unspecified and represented as zero.
+The verifier compares both boundaries with retail SH-2 execution.
+The nested routines and the boot-image call still require host execution
+before startup parity can be claimed.
+
+`nexus_v1_title_swtchr_irq_check` models the 002001E6 check used by
+the descriptor code. It reads the supplied 25890008 status word and
+delegates an asserted bit-five error to the live vector at 0600026C.
+The verifier executes the retail routine with clear and asserted status
+bits and compares its return value and error transfer.
+
+The descriptor path at 00200064 initializes the owner and status globals
+after the interrupt check. `nexus_v1_title_swtchr_descriptor_begin`
+resolves the call to 002036BC. The resolver reads the live table at
+0020961C, checks the type and callback, and returns either the service
+call at 00205076 or the -8 error transfer to 00204660.
+After the service returns, the descriptor resume resolves the status
+call with -9 for a negative result or zero for success.
+
+`nexus_v1_title_swtchr_status` applies the source's status remapping,
+stores the status in the live descriptor and invokes its callback when
+present. Both RAM images are staged. The SH-2 verifier checks these
+boundaries with low and high RAM tables and different status values.
+The host still needs to execute the service at 00205076 and the rest of
+the descriptor routine before returning a descriptor to the overlay entry.
+`nexus_v1_title_swtchr_descriptor_finish` resolves the following
+0020385A call from the service and status returns. The verifier checks
+both signed return paths against the retail instructions.
+
+The following 0020385A routine validates the live descriptor index when
+its callback is present, then scans the record pool at base plus 0C60
+with a stride of 00A8. `nexus_v1_title_swtchr_record_prepare` claims
+the first free record and resolves the call to 00204774. An invalid
+index or full pool resolves the corresponding error call to 00204660.
+The verifier compares both RAM images and call arguments with SH-2
+execution for free, occupied, full and invalid cases.
+
+`nexus_v1_title_swtchr_record_init` initializes the allocated record
+using the stores at 002058EC, preserving the field at offset 48.
+It resolves the call to 0020621A with the record payload and the
+preceding offset and argument. `nexus_v1_title_swtchr_record_finish`
+clears the two callback fields on a successful return and returns the
+record address, or returns zero on failure. The verifier compares the
+initialization and return stores with retail SH-2 execution in both
+work RAM regions. Execution of 0020621A remains a separate requirement.
+
+`nexus_v1_title_swtchr_record_execute` connects validation, allocation,
+initialization and the 0020621A service call. The host supplies that
+service through a callback operating on staged work RAM. The function
+returns the next status call and the record address used by the
+enclosing routine. Rejected callbacks leave both original RAM images
+and output arguments unchanged. The verifier checks the combined
+sequence against the source instructions, including service failure,
+pool exhaustion and callback rejection.
+
+`nexus_v1_title_swtchr_service_execute` executes the nonzero descriptor
+path at 0020621A. It applies the source's alignment, format selection,
+page count and record stores, then invokes 002069E0 on staged RAM.
+The zero descriptor path reads low addresses outside work RAM and
+remains unavailable. The SH-2 verifier compares the supported path
+across format flags and service results.
+
+`nexus_v1_title_swtchr_record_execute_native` connects this service to
+record allocation and initialization. The remaining 002069E0 operation
+is supplied by the host. The verifier checks the combined sequence and
+rollback on callback rejection.
+
+`nexus_v1_title_swtchr_object_execute` models the 002069E0 object
+initialization and both 24-entry pools. It forwards the remaining calls
+to the host on staged RAM. The six-byte source stack packet is passed
+explicitly to the 00207320 callback. The verifier compares pool allocation,
+stores, call order and failure paths against the retail SH-2 code using
+both work RAM regions.
+
+`nexus_v1_title_swtchr_record_execute_objects` connects the record,
+descriptor service and object initialization. The hardware-facing calls
+at 00207320, 00207866, 00207C06 and 00206BCC still require host
+implementations. The descriptor service's zero-pointer path remains
+unavailable.
+
+`nexus_v1_title_swtchr_flush_execute` models 00207C06, including the
+temporary timer value, repeated 00207A5C calls and timer reset through the
+live global pointer. The caller supplies a call budget. Callback rejection
+or budget exhaustion leaves the original RAM unchanged. The verifier
+compares the loop against retail SH-2 execution with low and high RAM
+pointers. The 00207A5C work remains delegated.
+
+`nexus_v1_title_swtchr_tick_expire` executes the expiry branch at
+00207A5C when decrementing the live timer produces a signed value of zero
+or less. It stores the decremented value before calling 00208598 and returns
+three. Continuing timers and the zero-timer path remain outside this
+function. Retail SH-2 comparisons cover expiry and signed wraparound.
+
+`nexus_v1_title_swtchr_reset` implements the 00208598 work-area reset.
+It preserves the two bytes skipped by the source loop and resets the
+scattered fields at their source offsets. The verifier compares the
+entire work RAM images against retail SH-2 execution.
+`nexus_v1_title_swtchr_tick_expire_native` connects this reset to the
+supported timer-expiry branch and verifies the combined execution.
+
+`nexus_v1_title_swtchr_flush_native` connects the flush loop to native
+timer expiry and work-area reset. The host callback handles continuing
+and zero-timer paths. The combined verifier uses a controlled callback
+to reach expiry on a subsequent iteration and compares both RAM images
+with the retail instruction execution.
+
+`nexus_v1_title_swtchr_prepare_execute` models 0020763E, including
+the live guard flag, cleanup calls, status test and descriptor type errors.
+The host supplies the remaining subroutine results on staged RAM.
+The 002087AA callback receives the four-byte zero stack packet.
+The verifier compares call routing, status and both work RAM images
+against retail SH-2 execution across guard, type and status cases.
+
+`nexus_v1_title_swtchr_tick_error_native` connects the timer-expiry
+and preparation-error paths of 00207A5C. A successful preparation
+continues into the remaining tick routine and is rejected without
+publishing state. Retail SH-2 comparisons cover timer and error cases.
+
+`nexus_v1_title_swtchr_tick_execute` covers the complete 00207A5C
+control flow, including preparation, expiry, callback dispatch and the
+eight-entry loop. The host supplies the remaining subroutine results.
+The 00207BA0 callback receives a mutable stack counter and 002087AA
+receives the four-byte packet. The verifier compares the source's
+routing, counter updates, return values and work RAM across the tested
+paths. The host implementations of the delegated routines remain required.
+
+`nexus_v1_title_swtchr_slot_ready` reads the live slot fields selected
+by 00207B28. `nexus_v1_title_swtchr_tick_execute_native` uses that
+check and implements the 00208572 status-mask test around the delegated
+002032EA status read. The verifier compares all slot indices and the
+composed tick against retail SH-2 execution. Other tick services remain
+host callbacks.
+
+The native tick bridge also resolves the 00207BA0 dispatch to the
+selected handler at 00207C26 through 0020821C. The host receives the
+handler target and mutable source counter. The verifier checks the
+dispatch against the retail branch instructions.
+
+`nexus_v1_title_swtchr_slot_one` executes the 00207DA0 handler.
+The native tick bridge uses it for slot one and resolves its status-mask
+check through 002032EA. The verifier exercises both callback outcomes
+and compares the state transitions and counter with retail SH-2 execution.
+The native bridge also models 00208808 packet construction and 00208610
+status-byte storage. It delegates 00208FCC and the 00204D12 byte read.
+
+`nexus_v1_title_swtchr_slot_two` models the 00207E02 state machine,
+including the remaining-length calculation, transfer state and completion
+stores. The host supplies 00208B2E, 00208B72 and 00208BA0. For the first
+call the counter argument points to two writable source stack words.
+For the last call it points to the second word. The verifier compares
+the state paths and work RAM against retail SH-2 execution. The native
+tick bridge dispatches slot two through this implementation.
+
+`nexus_v1_title_swtchr_slot_three` models 00207F56 and is used by
+the native tick bridge for slot three. The host supplies the transfer
+and completion calls at 00208D0E and 00204F70. Retail SH-2 comparisons
+cover the state transitions, callback outcomes and source counter.
+
+`nexus_v1_title_swtchr_slot_four` models 00207FE4, including the
+transfer, status masks, error transfer and counter updates. The native
+tick bridge dispatches slot four through it. Retail SH-2 comparisons
+cover the tested state and callback outcomes.
+
+`nexus_v1_title_swtchr_slot_five` models 002080F8 and connects the
+native tick bridge to its state transitions. The verifier compares
+the state, counter, callback routing and both work RAM images against
+retail SH-2 execution. Transfer services remain delegated to the host.
+
+`nexus_v1_title_swtchr_command_execute` builds the five-byte
+00208A28 and eight-byte 00208AAA command packets for 00208FCC.
+The callback receives the packet for the duration of the call.
+Retail SH-2 comparisons cover byte truncation and the returned value.
+
+`nexus_v1_title_swtchr_slot_six` models the 002083F4 queue handler
+and connects it to native tick dispatch. It emits the source command
+packet, records the status byte, compacts the remaining records and
+updates the queue flag after the status check. The implementation rejects
+queues larger than 255 entries. Retail SH-2 comparisons cover empty queues,
+sentinel fields and stopping at each tested entry.
+
+The command helper also models 00208E70 and 00208E98, including the
+512 status selector and the three low bytes of the second argument.
+The verifier compares both packets with retail SH-2 execution.
+
+`nexus_v1_title_swtchr_slot_seven` models 0020821C and is connected
+to native tick dispatch. Retail SH-2 comparisons cover state transitions,
+status checks, command errors and preparation errors. The query at
+00208EC0 is implemented by `nexus_v1_title_swtchr_query_execute`.
+Its 00203392 callback receives the eight-byte command packet, two writable
+words containing the device response and R6 set to one for the source
+transfer mode. The helper decodes the three output values in source order.
+The device service remains a host callback.
+
+The composed native tick verifier also enables all eight dispatch entries
+in the same iteration, with the work area placed in each WRAM bank.
+It compares the return value, callback order and both RAM images with
+retail SH-2 execution. Individual state and error paths remain covered by
+the separate slot comparisons.
+
+`nexus_v1_title_swtchr_start_execute` composes the cold overlay entry,
+descriptor resolution, status updates and record initialization through the
+002001E6 interrupt check after the null-record initializer. The source overlay
+must be installed first. Host callbacks
+provide device services, including the low-RAM-only entry and status calls.
+The verifier compares the invalid-descriptor path with retail SH-2 execution
+and checks the successful object call sequence and rollback. The successful
+composition uses a controlled device response. Integration with the complete
+game startup and real device services remains unverified.
+
+The second interrupt sample can return through the 06010000 boot handoff.
+On the normal path the record result is discarded and the interrupt result
+becomes R4 at 00203AA6. The null-record initializer executes the two status
+updates at 00203AB6 and 00203AF2. Its verifier compares the resulting RAM,
+status and callback order with retail SH-2 execution, including rollback.
+
+`nexus_v1_title_swtchr_start_finish` continues from the third interrupt
+check through the return at 00200186. The caller supplies the two source
+stack words. The helper applies the source counter and address updates,
+checks the mapped copy spans and returns the address of the status word.
+The verifier executes the retail continuation with explicit stack values
+and compares both RAM banks, the frame and return address. The later boot
+handoff still needs the actual runtime stack and device services.
+
+`nexus_v1_title_swtchr_start_boot` composes the cold entry, interrupt checks,
+stack continuation and return to 06010000. It accepts four interrupt samples
+and the two live stack words. Retail SH-2 comparisons cover the composed
+handoff for both modes and the tested error path. Device callbacks and stack
+contents must come from the host runtime. The platform title bootstrap does
+not yet supply these inputs or execute this entry point.
+
+`nexus_v1_title_swtchr_work_initialize` implements the internal 002044C0
+work-table initialization and its 00204480 callback table setup. It writes
+the source function addresses and clears the source fields and record flags.
+The SH-2 verifier covers both WRAM banks, the cold descriptor address, and
+zero, positive and negative counts. Device initialization around this routine
+remains delegated to the host.
+
+`nexus_v1_title_swtchr_work_clear` executes the null-argument branch of
+00203678 and the following status service. The source branch delay slot
+also clears the word at table offset 009C. Retail SH-2 comparisons cover
+both WRAM banks, the cold table address and the occupied callback path.
+
+`nexus_v1_title_swtchr_device_enable` executes 00206190 around the
+00206F68 device transfer. It updates the live enable flag and translates
+the source response codes. Retail SH-2 comparisons cover the flag writes,
+transfer arguments and response mapping for both WRAM banks. The transfer
+itself remains a host service.
+
+`nexus_v1_title_swtchr_open` composes 00203504 with work-table initialization
+and device enable. `nexus_v1_title_swtchr_start_boot_native` uses it at the
+cold entry. The host supplies the interrupt-mask vector and device services.
+The verifier compares the open path with retail SH-2
+execution and checks the composed boot and rollback with controlled device
+responses. The platform title bootstrap still needs the remaining setup
+and live device inputs before this path can replace its current entry.
+
+`nexus_v1_title_swtchr_device_setup` executes the 002043E0 routing and
+both work-binding branches. The native open and boot paths call it
+internally. The remaining host calls include 00206F40, 0020510E, 00204914,
+and 002035EC. Retail SH-2 comparisons cover
+both values of the device-state flag and the tested probe outcomes.
+
+`nexus_v1_title_swtchr_work_bind` copies the three control fields into the
+live work table and scans the record flag through the source's 12-byte or
+24-byte accessor. It updates the count and executes the status service.
+Retail SH-2 comparisons cover both RAM banks, both record layouts, early
+termination, exhaustion and a negative count. The setup and boot comparisons
+use controlled host device responses. Live device integration remains open.
+
+`nexus_v1_title_swtchr_device_mark` implements the 00207BFE store through
+the live device pointer. `nexus_v1_title_swtchr_device_close` executes
+00207C06 with the initial marker, repeated 00207A5C service calls and the
+final marker. The host supplies the service result. The call budget bounds
+busy responses and failure preserves both RAM images. Retail SH-2 comparisons
+cover both RAM banks, immediate and repeated responses, and bounded rollback.
+The object path still delegates its close call to the host.
+
+`nexus_v1_title_swtchr_device_probe` executes the 00205112 routing used
+by the 0020510E entry and the device initialization path. It marks the device,
+submits the eight-byte source stack packet and handles the service results,
+including the native close path. The caller supplies the first stack word
+and the argument stored in the second word. The 0020510E entry supplies
+FFFFFFFF as its argument. Retail SH-2 comparisons cover error mapping,
+retry and close paths. The caller must provide the live stack word and
+device services before this can replace the setup host call. The budget
+limits retries and close polling.
+
+`nexus_v1_title_swtchr_device_setup_native` uses that probe for the
+0020510E setup call. `nexus_v1_title_swtchr_open_with_probe` and
+`nexus_v1_title_swtchr_start_boot_with_probe` carry the explicit stack word
+and call budget through the open and cold boot paths. The verifier compares
+these compositions with the separately executed probe, including both
+startup modes. The platform bootstrap still needs live device services and
+the source stack word before it can call the new boot entry.

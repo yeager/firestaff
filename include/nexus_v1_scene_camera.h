@@ -24,4 +24,10 @@ void nexus_v1_scene_initial_parent(int32_t output[12]);
 int nexus_v1_scene_camera_transform(const Nexus_V1_SceneCamera *camera,
                                     const uint8_t *dm_bin, size_t dm_size,
                                     const int32_t parent[12], int32_t output[12]);
+
+/* Publish the live camera matrix at 060969D4 for bounds traversal.
+ * The caller supplies the initial DMA parent used by the retail camera path.
+ * Failure leaves RAM unchanged. */
+int nexus_v1_scene_camera_publish_bounds(uint8_t *ram, size_t ram_size, int verified,
+    const uint8_t *dm, size_t dm_size, const int32_t parent[12]);
 #endif

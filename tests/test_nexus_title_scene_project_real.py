@@ -2,6 +2,7 @@
 """Authenticate the evidence before comparing title graph projections."""
 import csv
 import hashlib
+import json
 import struct
 import os
 from pathlib import Path
@@ -140,6 +141,31 @@ def main():
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError(f"Unexpected SHA-256: {path}")
     moved_capture = os.environ.get("FIRESTAFF_NEXUS_MOVED_CAPTURE_DIR")
+    procedural_capture = os.environ.get("FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR")
+    if procedural_capture:
+        if not new_game or not os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR"):
+            raise ValueError("Procedural capture requires New Game and frame 300 evidence")
+        hashes = {
+            "wram-hi.bin": "06ccf86adc2cbf1ac89d70f20a61c030fef51e90b97fe100bca63179aa81edf8",
+            "vdp1-vram.bin": "e5ecc531e4b5abf0747db3539ef91d930e9433dfdbd01e546c9b1def8f17322d",
+            "vdp1-command-trace.csv": "75f803d2d74b1955a20e540228fa3c221749907147d6aaabaf0b36f461b4f20f",
+            "vdp2-vram.bin": "4f80838441586898fc109bcd997adf5202b597cf3542d358e075d40478c51ce7",
+            "vdp2-cram.bin": "519311c6165a6661a552aa0d53625c3e98786862867aac984463477352258a1c",
+            "vdp2-registers.bin": "e853e43bfc7d73d3425c56bf9c5258217c6db63d12859d4cbf587662be0799cd",
+        }
+        for name, expected in hashes.items():
+            path = Path(procedural_capture) / name
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError(f"Unexpected procedural capture SHA-256: {path}")
+        finder = Path(__file__).resolve().parents[1] / "scripts" / "find_nexus_floor_texture_frames.py"
+        report = subprocess.run([sys.executable, "-B", str(finder), "--dgn", level01,
+                                 str(Path(procedural_capture) / "wram-hi.bin")],
+                                check=True, capture_output=True, text=True)
+        placement = json.loads(report.stdout)
+        inside = [slot for slot in placement["procedural"] if slot["in_window"]]
+        if inside != [{"record": 1, "x": 24, "z": 40, "kind": 0,
+                       "selector": 255, "in_window": True}]:
+            raise ValueError("Unexpected procedural placement in the retail capture")
     if moved_capture:
         if not new_game:
             raise ValueError("Moved capture requires the New Game capture")
@@ -202,6 +228,9 @@ def main():
             prefix.write_bytes(read_prefix(bundle, trace))
             env["FIRESTAFF_NEXUS_TITLE_RASTER_PREFIX"] = str(prefix)
         game_queue = str(Path(directory) / "new-game-queue.csv")
+        procedural_queue = str(Path(directory) / "procedural-queue.csv")
+        if procedural_capture:
+            env["FIRESTAFF_NEXUS_PROCEDURAL_QUEUE_CSV"] = procedural_queue
         if new_game:
             packets = []
             with (Path(new_game) / "vdp1-command-trace.csv").open(newline="") as trace_file:
@@ -224,6 +253,16 @@ def main():
         if result.returncode:
             return result.returncode
         comparison = Path(__file__).resolve().parents[1] / "scripts" / "compare_nexus_scene_queue_trace.py"
+        if procedural_capture:
+            result = subprocess.run([
+                sys.executable, "-B", str(comparison), procedural_queue,
+                str(Path(procedural_capture) / "vdp1-command-trace.csv"),
+                "--frame", "208", "--vdp1-vram", str(Path(procedural_capture) / "vdp1-vram.bin"),
+                "--require-matches", "77", "--require-ordered", "77",
+                "--require-shading", "77", "--require-packet", "77", "--require-bucket-order"
+            ], check=False)
+            if result.returncode:
+                return result.returncode
         if trace:
             result = subprocess.run([sys.executable, "-B", str(comparison), queue, trace,
                                      "--frame", "8037", "--require-matches", "132",

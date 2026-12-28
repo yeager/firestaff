@@ -80929,6 +80929,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_title_platform_session
         tests/test_nexus_title_platform_session.c)
     target_link_libraries(test_nexus_title_platform_session PRIVATE firestaff_nexus)
+    add_dependencies(test_nexus_title_platform_session test_nexus_v1_vdp2_shadow_real)
     add_test(NAME nexus_title_platform_session
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_nexus_title_platform_handoff.py
@@ -82092,6 +82093,11 @@ add_executable(test_m11_nexus_retail_start_real tests/test_m11_nexus_retail_star
 target_link_libraries(test_m11_nexus_retail_start_real PRIVATE firestaff_m12 firestaff_m11 firestaff_nexus firestaff_v2 firestaff_m10 SDL3::SDL3 m)
 add_test(NAME m11_nexus_retail_start_real COMMAND test_m11_nexus_retail_start_real)
 set_tests_properties(m11_nexus_retail_start_real PROPERTIES SKIP_RETURN_CODE 77 LABELS "nexus;real-data;startup")
+add_test(NAME m11_nexus_source_title_real
+    COMMAND ${CMAKE_COMMAND} -E env --unset=FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR
+        $<TARGET_FILE:test_m11_nexus_retail_start_real> --source-title-only)
+set_tests_properties(m11_nexus_source_title_real PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;real-data;startup")
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)

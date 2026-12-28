@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Locate live floor texture slots inside the captured Nexus scene window.
+"""Locate live floor texture and procedural slots in the Nexus scene window.
 
 The caller supplies the matching retail DGN and captured high work RAM.
 Reported slots establish placement only, not visibility or pixel parity.
@@ -40,6 +40,7 @@ def inspect(dgn, ram):
     counts = [w(start + table + 4 + 2 * i) for i in range(3)]
     cursor = table + 16
     floor_start = cursor + counts[0] * 8
+    procedural_start = floor_start + counts[1] * 12
     for group, stride in enumerate((8, 12, 16)):
         if cursor + counts[group] * stride > length:
             raise ValueError("Invalid DGN record span")
@@ -54,7 +55,7 @@ def inspect(dgn, ram):
     x, z, width, height = (r(p) for p in (0x64640, 0x64644, 0x64648, 0x6464c))
     if x >= 64 or z >= 64 or not 0 < width <= 64 - x or not 0 < height <= 64 - z:
         raise ValueError("Invalid scene window")
-    seen, textures = set(), []
+    seen, textures, procedural = set(), [], []
     for row in range(64):
         index = number(ram, rows + row * 2, 2)
         previous, previous_x = 0xffff, -1
@@ -76,6 +77,16 @@ def inspect(dgn, ram):
                 inside = x <= sx < x + width and z <= sz < z + height
                 textures.append({"record": record, "x": sx, "z": sz,
                                  "image": ram[p + 6], "in_window": inside})
+            if family == 0x12:
+                record = index - counts[0] - counts[1]
+                source = start + procedural_start + record * 16
+                if dgn[source] != 0x12:
+                    raise ValueError("Live procedural slot has no matching DGN record")
+                kind = (ram[p + 9] & 0x60) >> 5
+                selector = ram[p + (7 if ram[p + 9] & 8 else 6)]
+                procedural.append({"record": record, "x": sx, "z": sz, "kind": kind,
+                                   "selector": selector,
+                                   "in_window": x <= sx < x + width and z <= sz < z + height})
             previous, previous_x = index, sx
             index = number(ram, p + 16, 2)
     if len(seen) != sum(counts):
@@ -83,7 +94,9 @@ def inspect(dgn, ram):
     differences = sum(a != b for a, b in zip(dgn[start + grid:start + grid + 32768],
                                            ram[live_grid:live_grid + 32768]))
     return {"window": [x, z, width, height], "grid_byte_differences": differences,
-            "textures": textures, "in_window": sum(t["in_window"] for t in textures)}
+            "textures": textures, "in_window": sum(t["in_window"] for t in textures),
+            "procedural": procedural,
+            "procedural_in_window": sum(t["in_window"] for t in procedural)}
 
 
 def main():

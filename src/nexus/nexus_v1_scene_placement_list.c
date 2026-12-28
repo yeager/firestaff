@@ -88,11 +88,12 @@ static void append(Nexus_V1_ScenePlacement *out, size_t *count,
 static int placement_list(const uint8_t *d, size_t size,
     unsigned x0, unsigned z0, unsigned x1, unsigned z1,
     const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
-    int include_textures, Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
+    int include_families, Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
 {
     const uint8_t *floor;
     uint32_t floor_count, i, floor_offset = 0, slot_count = 0;
     uint32_t floor_heads[64 * 64], *floor_next = NULL;
+    uint32_t third_heads[64 * 64], *third_next = NULL;
     uint8_t referenced[64 * 64] = {0};
     uint8_t *seen = NULL;
     size_t n = 0;
@@ -105,11 +106,17 @@ static int placement_list(const uint8_t *d, size_t size,
         if (!floor_next) return 0;
     }
     for (i = 0; i < 64u * 64u; ++i) floor_heads[i] = UINT32_MAX;
+    if (include_families & 2) {
+        if (!slots || !rows || !grid) goto done;
+        for (i = 0; i < 64u * 64u; ++i) third_heads[i] = UINT32_MAX;
+    }
     if (slots) {
         if (!rows || !grid || !nexus_v1_scene_slot_layout(d, size,
                 &floor_offset, &slot_count) || floor_offset > slot_count ||
             floor_count > slot_count - floor_offset) goto done;
         if (slot_count && !(seen = calloc(slot_count, 1))) goto done;
+        if ((include_families & 2) && slot_count &&
+            !(third_next = malloc((size_t)slot_count * sizeof(*third_next)))) goto done;
         for (z = 0; z < 64u; ++z) {
             uint32_t previous = UINT32_MAX;
             i = word(rows + z * 2u);
@@ -135,6 +142,13 @@ static int placement_list(const uint8_t *d, size_t size,
                     while (*link != UINT32_MAX) link = &floor_next[*link];
                     *link = index;
                     floor_next[index] = UINT32_MAX;
+                }
+                if ((include_families & 2) && i >= floor_offset + floor_count &&
+                    x >= x0 && x <= x1 && z >= z0 && z <= z1) {
+                    uint32_t *link = &third_heads[z * 64u + x];
+                    while (*link != UINT32_MAX) link = &third_next[*link];
+                    *link = i;
+                    third_next[i] = UINT32_MAX;
                 }
                 previous = i; i = next;
             }
@@ -197,7 +211,7 @@ static int placement_list(const uint8_t *d, size_t size,
                     Nexus_V1_FloorTexturePlacement texture;
                     static const int32_t unresolved_position[3] = {0, 0, 0};
                     static const uint16_t unresolved_angles[3] = {0, 0, 0};
-                    if (include_textures && slots && slots[(i + floor_offset) * 20u + 1u] == 0x82u) {
+                    if ((include_families & 1) && slots && slots[(i + floor_offset) * 20u + 1u] == 0x82u) {
                         if (!nexus_v1_floor_texture_live(d, size, i,
                                 slots + (i + floor_offset) * 20u, &texture)) goto done;
                         append(dst, &n, NEXUS_V1_PLACEMENT_FLOOR_TEXTURE, i, texture.image_id,
@@ -207,6 +221,14 @@ static int placement_list(const uint8_t *d, size_t size,
                             nexus_v1_floor_decoration_placement(d, size, i, &p))
                         append(dst, &n, NEXUS_V1_PLACEMENT_FLOOR_DECORATION, p.record_index,
                             p.structure3_index, x, z, 0, p.position, p.angles);
+                }
+                if (include_families & 2) {
+                    static const int32_t position[3] = {0, 0, 0};
+                    static const uint16_t angles[3] = {0, 0, 0};
+                    for (i = third_heads[z * 64u + x]; i != UINT32_MAX; i = third_next[i])
+                        append(dst, &n, NEXUS_V1_PLACEMENT_STRUCTURE1F12,
+                            i - floor_offset - floor_count, (slots[i * 20u + 9u] >> 5) & 3u,
+                            x, z, 0, position, angles);
                 }
             }
         }
@@ -219,6 +241,7 @@ static int placement_list(const uint8_t *d, size_t size,
 done:
     free(seen);
     free(floor_next);
+    free(third_next);
     return ok;
 }
 
@@ -245,6 +268,15 @@ int nexus_v1_scene_placement_list_live_with_textures(const uint8_t *d, size_t si
 {
     if (!slots || !rows || !grid) return 0;
     return placement_list(d, size, x0, z0, x1, z1, slots, rows, grid, 1, out, capacity, count);
+}
+
+int nexus_v1_scene_placement_list_live_with_procedural(const uint8_t *d, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    const uint8_t *slots, const uint8_t *rows, const uint8_t *grid,
+    Nexus_V1_ScenePlacement *out, size_t capacity, size_t *count)
+{
+    if (!slots || !rows || !grid) return 0;
+    return placement_list(d, size, x0, z0, x1, z1, slots, rows, grid, 3, out, capacity, count);
 }
 
 int nexus_v1_scene_floor_texture_list_live(const uint8_t *d, size_t size,

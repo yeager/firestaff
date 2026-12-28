@@ -20,6 +20,13 @@ int nexus_v1_scene_vdp1_packet(const Nexus_V1_SceneTextureFace *face,
                                 const Nexus_V1_SceneVdp1PacketState *state,
                                 uint8_t *output, size_t output_size);
 
+/* Decode a bus-order distorted-sprite packet. The caller supplies the
+ * independently bound descriptor index, which is not stored in the packet.
+ * Output is unchanged on failure. */
+int nexus_v1_scene_vdp1_packet_decode(const uint8_t *packet, size_t size,
+    uint16_t descriptor_index, Nexus_V1_SceneTextureFace *face,
+    Nexus_V1_SceneVdp1PacketState *state);
+
 /* Encode a 32-byte-aligned VDP1 VRAM target for a jump or call link.
  * The caller determines command order and jump mode. Output is unchanged
  * when the address is outside VDP1 VRAM or unaligned. */

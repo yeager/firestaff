@@ -50,11 +50,19 @@ int nexus_v1_floor_texture_node_initialize(const uint8_t slot[20],
  * whose word at +20 is zero. Unsupported kinds leave the output unchanged. */
 int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24]);
+/* Initialize from an authenticated high work-RAM slot and its live offsets.
+ * The caller establishes the slot's scene ownership. */
+int nexus_v1_structure1f12_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24]);
 
 /* Resolve a kind-three type-0x12 record to its Structure3 directory index.
  * A selector of 255 follows a different path and is rejected. */
 int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_count,
     uint32_t *index);
+/* Decode the position and rotation fields of a kind-three node. The mesh
+ * pointer is represented by its directory index, not written into the node. */
+int nexus_v1_structure1f12_mesh_fields(const uint8_t slot[20], uint32_t mesh_count,
+    uint8_t temporary[24], uint32_t *index);
 /* Resolve the slot and resource offsets in an authenticated 1 MiB high
  * work-RAM snapshot. Addresses use the Saturn 06000000 base. */
 int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
@@ -124,6 +132,10 @@ int nexus_v1_floor_texture_position_from_work_ram(const uint8_t *dm, size_t dm_s
  * the header, auxiliary record and resource binding. */
 int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
     const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
+/* Encode the procedural node fields. Only kind two sets the texture marker
+ * in the node's kind word. Failure preserves the output. */
+int nexus_v1_structure1f12_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20]);
 
 typedef struct {
     int32_t vertices[4][3];
@@ -144,6 +156,11 @@ typedef struct {
 /* Reconstruct the local quad and normal for a kind-zero type-0x12 record.
  * Allocation and scene transforms remain the caller's responsibility. */
 int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache);
+
+/* Reconstruct the vertical quad and normal for a kind-one procedural record.
+ * The caller owns allocation and scene transformation. */
+int nexus_v1_structure1f12_vertical_cache(const uint8_t temporary[24],
     Nexus_V1_FloorTextureCache *cache);
 
 /* Reconstruct the type-two cache payload after allocation. Pointer fields

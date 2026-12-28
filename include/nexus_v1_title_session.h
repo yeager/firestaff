@@ -7,6 +7,7 @@
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include "nexus_v1_title_scene_graph.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 
 /* Own the render workspace, decoded binding, pose, menu and a copy of the
  * admitted work RAM. Hardware bank, raster, packet, display and grid flags
@@ -66,6 +67,8 @@ int nexus_v1_title_session_install_bootstrap_loaded(Nexus_TitleScreen *title,
 /* Install from a completed owned platform bootstrap. The platform supplies
  * RAM, VDP1 VRAM, VDP2 memory, shadow registers and the scene raster.
  * The caller supplies the remaining hardware facts and traversal depth bounds.
+ * A NULL depth derives bounds from a staged retail scene walk. This path
+ * requires the title callback to be idle. It does not establish pixel parity.
  * The installed session owns its copies and may outlive the bootstrap. */
 int nexus_v1_title_session_install_from_bootstrap(
     const Nexus_V1_PlatformBootstrap *boot, Nexus_TitleScreen *title,
@@ -183,6 +186,25 @@ int nexus_v1_title_session_step_zoom(Nexus_TitleScreen *title,
 int nexus_v1_title_session_render_scene(const Nexus_TitleScreen *title,
     uint8_t *rgba, size_t capacity);
 
+/* Render the session's recorded retail title walk into VDP1 words. This
+ * preview uses the current owned RAM and source resources without advancing
+ * the session. The caller initializes the destination framebuffer. The walk
+ * derives provisional depth bounds and currently requires an idle callback.
+ * Output and receipt remain unchanged on failure. */
+int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *title,
+    Nexus_V1_SceneVdp1WordSurface *output, Nexus_V1_SceneVdp1BatchReceipt *receipt);
+
+/* Compose a diagnostic preview from recorded VDP1 packets and the owned
+ * title display inputs. This does not advance the session or establish
+ * hardware frame parity. RGBA remains unchanged on failure. */
+int nexus_v1_title_session_render_recorded_preview(const Nexus_TitleScreen *title,
+    uint8_t *rgba, size_t capacity);
+
+/* Compose a recorded scene with the selected source menu sprites.
+ * This preview leaves the session and destination unchanged on failure. */
+int nexus_v1_title_session_render_recorded_menu_preview(const Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint8_t *rgba, size_t capacity);
+
 /* Execute state zero and publish after render validation. The session handles
  * the admitted NBG0 clear and TITL transfer, fade, normal layers and zoom.
  * The session resets the queue and skips its disabled sound service. The
@@ -193,20 +215,22 @@ int nexus_v1_title_session_step_state0(Nexus_TitleScreen *title,
     Nexus_V1_TitleState0ApplyCall call, void *context, int *processed);
 
 /* Advance the source state-two path in the owned session. The caller supplies
- * the current menu presentation and must deliver any returned sound command.
- * An existing fade advances once before the state handler. Do not separately
- * advance the fade during state two. The session publishes the updated RAM
- * only after render validation.
- * Other title states and the audio transport remain separate. */
+ * the current menu presentation. The session applies NBG1 map uploads and
+ * advances an existing fade once before the state handler. The updated RAM
+ * and map are published together after render validation. */
 int nexus_v1_title_session_step_state2(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
     Nexus_V1_TitleState2Result *result);
 
-/* Resolve a pending title sound command against the current owned work RAM.
+/* Copy the owned NBG1 map in Saturn bus byte order. */
+int nexus_v1_title_session_copy_nbg1_map(const Nexus_TitleScreen *title,
+    uint8_t *map, size_t map_size);
+
+/* Resolve a title map index against the current owned work RAM.
  * The returned bytes remain valid until the next session update or clear.
- * The caller owns delivery to the sound transport. */
-int nexus_v1_title_session_sound_transfer(const Nexus_TitleScreen *title,
-    int32_t command, Nexus_V1_TitleSoundTransfer *transfer);
+ * The destination is VDP2 VRAM at 25E5C000. */
+int nexus_v1_title_session_map_transfer(const Nexus_TitleScreen *title,
+    int32_t command, Nexus_V1_TitleMapTransfer *transfer);
 
 /* Advance the state-three wait and fade, or apply the TITL transfers and
  * publish RAM and bitmap after render validation. Remaining external effects
@@ -241,6 +265,7 @@ typedef struct {
     int processed, zoom_processed;
     /* The source requested outer state 8. The host owns the next route. */
     int outer_handoff;
+    Nexus_V1_TitleState0Event outer_call;
     Nexus_V1_TitleState2Result state2;
     Nexus_V1_TitleState3Plan state3;
     Nexus_V1_TitleState12Plan state12;
@@ -293,6 +318,21 @@ int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
     uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
     void *context, Nexus_V1_TitleFrameResult *result);
 
+/* Run the retail outer-frame prefix before the source state dispatcher.
+ * The callback handles external effects in source order. The session and
+ * outputs remain unchanged on failure. The caller supplies the probe result
+ * for 0601EC24 and the source tick count. */
+int nexus_v1_title_session_step_outer_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int probe_result, Nexus_V1_TitleState0ApplyCall call,
+    void *context, int *triggered, Nexus_V1_TitleFrameResult *result);
+
+/* Step the retail frame when the source sound service is disabled.
+ * Reject service calls that require hardware or other unmodeled effects. */
+int nexus_v1_title_session_step_outer_idle_frame(Nexus_TitleScreen *title,
+    const Nexus_V1_RetailTitleMenuState *state, uint32_t ticks, uint32_t mask,
+    uint16_t buttons, int *triggered, Nexus_V1_TitleFrameResult *result);
+
 /* Render the owned menu, reusing an unchanged frame when possible. The
  * source assets borrowed by the session must remain immutable. */
 int nexus_v1_title_session_render_menu(const Nexus_TitleScreen *title,
@@ -327,5 +367,8 @@ int nexus_v1_title_session_travel(Nexus_TitleScreen *title,
     int32_t remaining, int32_t rate, int32_t ticks, int32_t probe_scale,
     const uint16_t retained_secondary[5], uint16_t scratch,
     Nexus_V1_SaturnTravelStep *travel, uint32_t *response);
+
+/* Select source sprite overlays when the bootstrap has no menu descriptors. */
+int nexus_v1_title_session_use_source_menu(Nexus_TitleScreen *title);
 
 #endif
