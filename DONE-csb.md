@@ -21106,6 +21106,10 @@ backend under Xvfb. It does not negotiate an HDR swapchain or verify
 physical display output. The test skips when the SDL GPU format is
 unavailable.
 
+The native-request fallback test also selects SDL's dummy video
+driver, checks zero HDR headroom and confirms SDR presentation still
+works. This covers the unsupported-display path.
+
 ## CSB saved-route turn comparison
 
 Six paused F31J Tsugaru captures from a local saved game covered all
