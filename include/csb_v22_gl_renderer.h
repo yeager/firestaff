@@ -211,6 +211,14 @@ int csb_v22_gl_renderer_set_contact_occlusion(
 int csb_v22_gl_renderer_set_floor_normal_filter(
     CSB_V22_GLRenderer *renderer, int enabled);
 
+/* Linear HDR output for a capable compositor. Zero restores SDR; otherwise
+ * headroom is 1..16 times SDR white. Draw using shared output, then read
+ * RGBA floats in top-down, linear Rec.709 order. The current GL context must
+ * own the renderer. The compositor performs display gamut and PQ encoding. */
+int csb_v22_gl_renderer_set_hdr_output(CSB_V22_GLRenderer *renderer, float headroom);
+int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
+                                float *rgba, size_t count);
+
 /* Subtle depth-aware display blur around the nearest visible creature's
  * upper body. Zero disables it. Does not affect scene depth or HUD. */
 int csb_v22_gl_renderer_set_depth_of_field(

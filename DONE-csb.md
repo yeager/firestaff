@@ -16488,3 +16488,17 @@ The F31 handoff now uses the closed entrance composition until the delay
 ends. The registered English handoff fell from 28 to 23 failures, removing
 four C436 checks and one C011 check without adding failures. The scoped
 English and Japanese spell and FLIP checks pass. The full handoff remains open.
+
+## CSB Modern linear HDR display target
+
+The Modern GL renderer can now produce an optional linear Rec.709
+RGBA16F display target with SDR-white-relative highlight headroom.
+The compositor owns display gamut conversion and HDR transfer encoding.
+The standard SDR target remains the default and is restored when HDR
+is disabled. This target alone does not negotiate an HDR10 display mode.
+
+Original F31E/J bundled-PBR GL tests compared the one-white-point linear
+readback to the normal sRGB frame and found zero channel mismatches above
+the test tolerance. With four-times headroom, the test recorded peaks of
+1.188 on software GL and 1.208 on the local hardware. Physical HDR10
+display output remains unverified.

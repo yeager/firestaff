@@ -140,7 +140,9 @@ typedef struct CSB_V22_GLState {
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program;
-    int shared_output;
+    int shared_output, hdr_frame_valid;
+    float hdr_output_headroom;
+    GLuint hdr_display_color;
     GLuint vao, vbo, wall_ubo, index_buffer;
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
@@ -696,6 +698,7 @@ static const char display_fragment_source[] =
     "uniform sampler2D motion_map,scene_depth,bloom_scene,contact_scene,focus_scene;"
     "uniform float use_contact_map;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
+    "uniform float hdr_headroom;"
     "uniform float dof_strength,dof_has_focus;"
     "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv,display_extent;\n"
@@ -774,6 +777,16 @@ static const char display_fragment_source[] =
      * shades their decoded sRGB material in linear light and encodes the
      * tone-mapped display value with the matching sRGB transfer curve. */
     "mapped=clamp(mapped,0.0,1.0);"
+    /* SDL's linear HDR output accepts SDR-white-relative Rec.709 values.
+     * Preserve the SDR shoulder below white and recover bright highlights
+     * within the display's available headroom. The compositor owns PQ and
+     * the output gamut conversion. */
+    "if(hdr_headroom>0.0){float peak=max(max(radiance.r,radiance.g),radiance.b);"
+    "float room=hdr_headroom-1.0;float extra=room>0.0?"
+    "room*(1.0-exp(-max(peak-1.0,0.0)/room)):0.0;"
+    "float base=max(max(mapped.r,mapped.g),mapped.b);"
+    "if(base>0.00001)mapped*=min(hdr_headroom,base+extra)/base;"
+    "result=vec4(mapped,1.0);return;}"
     "vec3 low=12.92*mapped;"
     "vec3 high=1.055*pow(mapped,vec3(1.0/2.4))-0.055;"
     "result=vec4(mix(high,low,lessThanEqual(mapped,vec3(0.0031308))),1.0);}\n";
@@ -1022,6 +1035,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     for (int i = 0; i < 2; ++i)
         if (state->temporal_color[i])
             glDeleteTextures(1, &state->temporal_color[i]);
+    if (state->hdr_display_color) glDeleteTextures(1, &state->hdr_display_color);
     if (state->display_color) glDeleteTextures(1, &state->display_color);
     if (state->bloom_color) glDeleteTextures(1, &state->bloom_color);
     if (state->bloom_resolve_color) glDeleteTextures(1, &state->bloom_resolve_color);
@@ -1922,6 +1936,98 @@ int csb_v22_gl_renderer_set_contact_occlusion(
     return 1;
 }
 
+/* Allocate the linear display target only for an HDR presenter. The SDR
+ * attachment stays intact and is restored when HDR is disabled. */
+int csb_v22_gl_renderer_set_hdr_output(CSB_V22_GLRenderer *renderer, float headroom)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    GLint draw_fbo, read_fbo, texture, unpack;
+    GLuint previous, next;
+    int ok;
+    if (!state || !isfinite(headroom) ||
+        (headroom != 0.0f && (headroom < 1.0f || headroom > 16.0f))) return 0;
+    if (headroom == state->hdr_output_headroom) return 1;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack);
+    previous = state->hdr_output_headroom > 0.0f
+        ? state->hdr_display_color : state->display_color;
+    if (headroom > 0.0f && !state->hdr_display_color) {
+        glGenTextures(1, &state->hdr_display_color);
+        glBindTexture(GL_TEXTURE_2D, state->hdr_display_color);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, state->width, state->height,
+                     0, GL_RGBA, GL_FLOAT, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    next = headroom > 0.0f ? state->hdr_display_color : state->display_color;
+    glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, next, 0);
+    ok = next && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (glGetError() != GL_NO_ERROR) ok = 0;
+    if (!ok)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, previous, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)texture);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack);
+    if (!ok) {
+        if (state->hdr_display_color && previous != state->hdr_display_color) {
+            glDeleteTextures(1, &state->hdr_display_color);
+            state->hdr_display_color = 0;
+        }
+        return 0;
+    }
+    state->hdr_output_headroom = headroom;
+    state->hdr_frame_valid = 0;
+    return 1;
+}
+
+/* Read the last successful linear HDR display frame. The display shader
+ * flips the source vertically, so GL's first read row is the top image row. */
+int csb_v22_gl_renderer_read_hdr(CSB_V22_GLRenderer *renderer,
+                                float *rgba, size_t count)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    GLint fbo, buffer, alignment, row_length, skip_rows, skip_pixels, swap_bytes;
+    size_t needed;
+    int ok;
+    if (!state || !rgba || !state->hdr_frame_valid ||
+        state->hdr_output_headroom <= 0.0f) return 0;
+    needed = (size_t)state->width * (size_t)state->height * 4u;
+    if (count < needed) return 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &buffer);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &skip_pixels);
+    glGetIntegerv(GL_PACK_SWAP_BYTES, &swap_bytes);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, state->display_fbo);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_PACK_SWAP_BYTES, GL_FALSE);
+    glReadPixels(0, 0, state->width, state->height, GL_RGBA, GL_FLOAT, rgba);
+    ok = glGetError() == GL_NO_ERROR;
+    glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_PACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, skip_pixels);
+    glPixelStorei(GL_PACK_SWAP_BYTES, swap_bytes);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)buffer);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)fbo);
+    return ok;
+}
+
 int csb_v22_gl_renderer_set_floor_normal_filter(
     CSB_V22_GLRenderer *renderer, int enabled)
 {
@@ -2451,11 +2557,14 @@ static int draw_internal(
     GLint host_pack_row_length, host_pack_skip_rows, host_pack_skip_pixels;
     GLint host_unpack_row_length, host_unpack_skip_rows, host_unpack_skip_pixels;
     GLint host_pack_buffer, host_unpack_buffer;
+    if (renderer && renderer->state)
+        ((CSB_V22_GLState *)renderer->state)->hdr_frame_valid = 0;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || !packet->vertices || packet->vertex_count < 1 ||
         packet->vertex_count > packet->max_vertices || packet->wall_count < 0 ||
         packet->wall_count > packet->max_walls || (packet->wall_count && !packet->walls) ||
         !view_projection ||
+        (state->hdr_output_headroom > 0.0f && !state->shared_output) ||
         (!state->shared_output && (!output_rgba ||
          output_stride < state->width * 4 ||
          output_size < (size_t)output_stride * state->height)) ||
@@ -3467,6 +3576,8 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "bloom_strength"),
                 state->bloom_strength);
+    glUniform1f(glGetUniformLocation(state->display_program, "hdr_headroom"),
+                state->hdr_output_headroom);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     if (!(output_stride & 3))
         glPixelStorei(GL_PACK_ROW_LENGTH, output_stride / 4);
@@ -3541,6 +3652,7 @@ static int draw_internal(
         state->history_valid = 0;
         state->jitter_index = 0;
     }
+    state->hdr_frame_valid = !decal_failed && state->hdr_output_headroom > 0.0f;
     return !decal_failed;
 }
 
@@ -3672,7 +3784,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
         floors,floor_count,walls,clips,wall_count,fields,tele_rgba,flux_rgba,tick,
         projection,NULL,0,0);
     state->shared_output=previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
@@ -3690,7 +3802,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
     drawn=csb_v22_gl_renderer_draw_wide_with_fields(renderer,packet,actors,actor_count,
         floors,floor_count,walls,clips,wall_count,fields,field_rgba,tick,projection,NULL,0,0);
     state->shared_output=previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
@@ -3708,7 +3820,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
         actors, actor_count, floors, floor_count, walls, clips, wall_count,
         projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
@@ -3726,7 +3838,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_decals(
         actors, actor_count, floors, floor_count, walls, wall_count,
         projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
@@ -3744,7 +3856,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_floor_decals(
         renderer, packet, actors, actor_count, decals, decal_count,
         projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 unsigned int csb_v22_gl_renderer_draw_wide_shared(
@@ -3763,7 +3875,7 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared(
     drawn = csb_v22_gl_renderer_draw_wide_with_actors(
         renderer, packet, actors, actor_count, projection, NULL, 0, 0);
     state->shared_output = previous_shared;
-    return drawn ? state->display_color : 0;
+    return drawn ? (state->hdr_output_headroom > 0.0f ? state->hdr_display_color : state->display_color) : 0;
 }
 
 int csb_v22_gl_renderer_draw_wide(
@@ -3826,5 +3938,6 @@ unsigned int csb_v22_gl_renderer_shared_output(CSB_V22_GLRenderer *renderer, int
     CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
     if (!state) return 0;
     state->shared_output = !!enabled;
-    return state->display_color;
+    return state->hdr_output_headroom > 0.0f
+        ? state->hdr_display_color : state->display_color;
 }

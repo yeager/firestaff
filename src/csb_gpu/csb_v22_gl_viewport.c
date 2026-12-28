@@ -463,6 +463,20 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     viewport->state = NULL;
 }
 
+int csb_v22_gl_viewport_set_hdr_output(CSB_V22_GLViewport *viewport, float headroom)
+{
+    CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_hdr_output(&state->renderer, headroom);
+}
+
+int csb_v22_gl_viewport_read_hdr(CSB_V22_GLViewport *viewport, float *rgba, size_t count)
+{
+    CSB_V22_GLViewportState *state = viewport ? viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_read_hdr(&state->renderer, rgba, count);
+}
+
 int csb_v22_gl_viewport_set_floor_normal_filter(
     CSB_V22_GLViewport *viewport, int enabled)
 {
@@ -5292,7 +5306,7 @@ int csb_v22_gl_viewport_draw(
     state = viewport ? (CSB_V22_GLViewportState *)viewport->state : NULL;
     if (!state ||
         !state->healthy || !profile || !runtime || !active_palette_rgb6 ||
-        !view_projection || !output_rgba || !out_quads ||
+        !view_projection || (!state->shared_output && !output_rgba) || !out_quads ||
         !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
         !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
                                             &snapshot, &things) ||

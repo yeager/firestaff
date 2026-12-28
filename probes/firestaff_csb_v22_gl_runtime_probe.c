@@ -3008,6 +3008,50 @@ int main(int argc, char **argv)
             if (!samples || ceiling_curvature * 10u >= samples * 55u ||
                 !wall_samples || wall_curvature * 10u >= wall_samples * 75u)
                 drawn = 0;
+            /* Compare the linear HDR attachment at SDR white with the
+             * ordinary sRGB output. The HDR frame stays in linear light
+             * and readback preserves the top-down image orientation. */
+            if (drawn) {
+                float *linear = malloc(pixels * sizeof(float));
+                size_t different = 0;
+                float peak = 0.0f;
+                memcpy(restored, filtered, pixels);
+                drawn = linear &&
+                    !csb_v22_gl_viewport_set_hdr_output(&bundle, 0.5f) &&
+                    !csb_v22_gl_viewport_set_hdr_output(&bundle, 17.0f) &&
+                    csb_v22_gl_viewport_set_hdr_output(&bundle, 1.0f) &&
+                    !csb_v22_gl_viewport_read_hdr(&bundle, linear, pixels) &&
+                    csb_v22_gl_viewport_shared_output(&bundle, 1) &&
+                    csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                        initial_palette, view_projection, NULL, 0, 0, &viewport_quads) &&
+                    !csb_v22_gl_viewport_read_hdr(&bundle, linear, pixels - 1) &&
+                    csb_v22_gl_viewport_read_hdr(&bundle, linear, pixels);
+                for (size_t p = 0; drawn && p < pixels; p += 4u) {
+                    for (int c = 0; c < 3; ++c) {
+                        float v = linear[p+c];
+                        float srgb = v <= 0.0031308f ? 12.92f*v :
+                            1.055f*powf(v, 1.0f/2.4f)-0.055f;
+                        int error = abs((int)(srgb*255.0f+0.5f) - restored[p+c]);
+                        if (error > 2) ++different;
+                    }
+                }
+                drawn = drawn && different < pixels / 100u &&
+                    csb_v22_gl_viewport_set_hdr_output(&bundle, 4.0f) &&
+                    csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                        initial_palette, view_projection, NULL, 0, 0, &viewport_quads) &&
+                    csb_v22_gl_viewport_read_hdr(&bundle, linear, pixels);
+                for (size_t p = 0; drawn && p < pixels; ++p) {
+                    if (!isfinite(linear[p]) || linear[p] < 0.0f || linear[p] > 4.01f)
+                        drawn = 0;
+                    if (linear[p] > peak) peak = linear[p];
+                }
+                if (peak <= 1.01f) drawn = 0;
+                printf("CSB linear HDR: SDR mismatches=%zu peak=%.3f\n", different, peak);
+                if (!csb_v22_gl_viewport_set_hdr_output(&bundle, 0.0f) ||
+                    csb_v22_gl_viewport_read_hdr(&bundle, linear, pixels) ||
+                    !csb_v22_gl_viewport_shared_output(&bundle, 0)) drawn = 0;
+                free(linear);
+            }
             printf("CSB shared wall relief: curvature %.3f\n",
                    wall_samples ? (double)wall_curvature / wall_samples : 0.0);
             printf("CSB shared ceiling grazing: vertical curvature %.3f\n",
