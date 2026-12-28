@@ -46,7 +46,7 @@ enum { LATERAL_HALL_RECORD = -2, LATERAL_WALL_FITTING = -1 };
 static LateralTerrain sideTerrain[2];
 static int sideCropWidth;
 static int coinSubtype,coinCell;
-static int sidePair,sideHidden,sideClipped;
+static int sidePair,sideHidden,sideClipped,sideReflected;
 
 /* On the reviewed disjoint poses, render
  * each alone to prove that a wall can hide all of one and only a strip
@@ -116,8 +116,8 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
         int exactItem=sideFloor || lateralExpected==503 || lateralExpected==508;
         int creature=lateralExpected==613?10:lateralExpected==627?14:
                      lateralExpected==603?6:lateralExpected==605?7:lateralExpected==607?8:
-                     lateralExpected==658?22:0;
-        int exactCreature=(creature>=6 && creature<=8) || creature==22;
+                     lateralExpected==658?22:(lateralExpected==601 || lateralExpected==602)?5:0;
+        int exactCreature=(creature>=5 && creature<=8) || creature==22;
         const int unit=width/712;
         const int referenceScale=(exactItem || exactCreature) && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
@@ -225,6 +225,12 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 for(int i=0;i<scene->primitiveCount;i++,p++){
                     float x=sideX+(sidePair?(i?0.25f:0.75f):0.5f);
                     float z=sideZ+(sidePair?0.25f:0.5f);
+                    if(creature==5){
+                        float focal=112.0f/tanf(0.55f);
+                        if(fabsf(p->width*focal-(lateralExpected==601?80:48))>0.001f ||
+                           fabsf(p->height*focal-49)>0.001f ||
+                           p->sourceOituProfileMirror!=sideReflected)exit(1);
+                    }
                     if(creature==7 || creature==8 || creature==22){
                         float focal=112.0f/tanf(0.55f);
                         if(fabsf(p->width*focal-64)>0.001f ||
@@ -310,12 +316,30 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 gl.width=w;gl.height=h;gl.materialId=malloc(n*sizeof(*ids));
                 if(!gl.materialId || !dm1_modern_gl_adapter_render(user,scene,camera,revision,&gl))
                     exit(1);
-                for(size_t j=0;j<n;j++)
+                /* Both Rusters stand diagonally ahead and left.
+                 * Opposite walls meet the same 45-degree sightline. */
+                int corner=(int)lroundf((308-112/tanf(0.55f))*unit);
+                for(size_t j=0;j<n;j++){
                     mismatch+=(ids[j]==6)!=(gl.materialId[j]==6);
+                    if(creature==5 && (ids[j]==6 || gl.materialId[j]==6) &&
+                       (((int)j%w<corner)!=(sideX==15)))exit(1);
+                }
                 free(gl.materialId);
                 fprintf(stderr,"G%d CPU/GL coverage mismatch %u of %u\n",lateralExpected,mismatch,object);
                 if(1000*mismatch>object || (sideVisible && (object<500 || 10*changed<9*object)))
                     exit(1);
+            }
+            if(creature==5 && unit==3){
+                int x=sideX==15?16:22,z=sideX==15?30:10;
+                unsigned open=0;
+                empty=*scene;
+                if(!empty.solid[z][x])exit(1);
+                empty.solid[z][x]=0;
+                if(!dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                for(size_t j=0;j<n;j++)open+=ids[j]==6;
+                /* Removing just that wall exposes the other half. */
+                if(sideX==15 ? 2*object<=open || 3*object>=2*open :
+                               2*object>=open || 3*object<=open)exit(1);
             }
             if((creature==7 || creature==22) && unit==3){
                 /* Removing walls exposes the Rockpile and the distant
@@ -5624,13 +5648,20 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
     camera.fieldOfViewRadians=1.10f;
     if(!creature_approach(s,archive,frame,route->map,route->x,route->z,route->dir))return 0;
     const M11_AssetSlot *g=M11_AssetLoader_Load(&s->assetLoader,route->graphic);
-    if(!g || g->width!=64 || g->height!=route->height)return 0;
+    int sourceWidth=route->type==5?80:64;
+    if(!g || g->width!=sourceWidth || g->height!=route->height)return 0;
+    if(route->type==5){
+        const M11_AssetSlot *rear=M11_AssetLoader_Load(&s->assetLoader,602);
+        if(!rear || rear->width!=48 || rear->height!=49)return 0;
+    }
     /* Check every quantized walk pose against the admitted radius. */
     float focal=112.0f/tanf(0.55f);
     for(unsigned q=0;q<16;q++){
         const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(route->type,(q+0.5f)*6.28318530718f/16,0);
         if(!m || !m->vertexCount)return 0;
-        float scale=dm1_creature_pose_horizontal_scale(m,64.0f/focal,route->height/focal,route->type);
+        float scale=dm1_creature_pose_horizontal_scale(m,sourceWidth/focal,route->height/focal,route->type);
+        if(route->type==5 && fabsf(scale-
+           dm1_creature_pose_horizontal_scale(m,48.0f/focal,49.0f/focal,5))>0.00001f)return 0;
         if(!(scale>0))return 0;
         for(unsigned v=0;v<m->vertexCount;v++)
             if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<
@@ -5656,6 +5687,14 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
            s->world.pc34ActiveGroupDirections[ai]!=poses[k].facing ||
            (active->groupDirection&3)!=(poses[k].facing&3) || M11_GameView_GetDm1CreatureDrawCount() ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
+        int graphic=route->graphic,delta=(poses[k].facing+4-route->dir)&3;
+        if(route->type==5){
+            int mirror=0;
+            graphic=delta?601:602;
+            if(delta==2 ||
+               M11_GameView_GetCreatureSpriteForView(5,0,poses[k].facing,route->dir,0,&mirror)!=
+               (unsigned)graphic || mirror!=(delta==1))return 0;
+        }
         if(route->type==22){
             int mirror=0;
             if(poses[k].facing!=0 ||
@@ -5670,12 +5709,16 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         M11_Render_SetDm1ModernCanvasFit(1);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=lateralCalls,verified=lateralVerified;
-        lateralExpected=route->graphic;
+        lateralExpected=graphic;
         sideLeft=poses[k].side<0;
         sideX=poses[k].x;sideZ=poses[k].z;sideFacing=poses[k].facing;
         /* Both north-facing witnesses select the south-facing mesh
          * from opposite camera directions, with opposite G658 mirrors. */
         if(route->type==22)sideFacing=2;
+        if(route->type==5){
+            sideFacing=(route->dir+4-delta)&3;
+            sideReflected=delta==0 || delta==1;
+        }
         sideVisible=poses[k].side!=0;
         sidePair=pair;sideHidden=poses[k].hidden;sideClipped=poses[k].clipped;
 #endif
@@ -5724,11 +5767,11 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
                 active->groupCells=1;
             }
-            if(route->type==22){
-                /* A coherent axial direction selects G657 or G659,
-                 * neither of which is a verified side-band pose. */
+            if(route->type==5 || route->type==22){
+                /* Reject a coherent front view. Only the Ruster also
+                 * has a verified rear pose beside the centre. */
                 int saved=active->groupDirection;
-                for(int offset=0;offset<=2;offset+=2){
+                for(int offset=route->type==5?2:0;offset<=2;offset+=2){
                     active->groupDirection=(route->dir+offset)&3;
                     s->world.pc34ActiveGroupDirections[ai]=(uint8_t)active->groupDirection;
                     accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -5736,7 +5779,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 active->groupDirection=saved;
                 s->world.pc34ActiveGroupDirections[ai]=(uint8_t)poses[k].facing;
             }
-            if((route->type>=6 && route->type<=8) || route->type==22){
+            if((route->type>=5 && route->type<=8) || route->type==22){
                 unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*index;
                 raw[4]^=1;
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
@@ -5795,7 +5838,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
 #endif
         }
         printf("PC34 lateral G%d tick %d at (%d,%d) facing %d\n",
-               route->graphic,tick,poses[k].x,poses[k].z,poses[k].facing);
+               graphic,tick,poses[k].x,poses[k].z,poses[k].facing);
     }
     if(!route->rejectTick)return 1;
     /* The next step enters the central canvas or reaches zero depth.
@@ -7413,6 +7456,9 @@ int main(void)
         if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_outside_item_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
+            {8,16,31,0,0x1039,5,601,49,
+             {{1,15,30,0,-1,0,1},{2,15,30,1,-1,0,1},{23,15,30,0,-1,0,1}},0,0,0},
+            {8,22,11,1,0x104c,5,601,49,{{1,23,10,0,-1,0,1},{2,23,10,1,-1,0,1}},0,0,0},
             {12,12,18,1,0x105d,22,658,89,{{1,13,17,0,-1,0,0}},2,12,17},
             {12,17,13,3,0x105d,22,658,89,{{1,13,17,0,-1,0,1}},0,0,0},
             {3,28,26,3,0x101d,7,605,43,{{1,26,28,0,-1,0,0},{2,26,28,3,-1,0,0}},0,0,0},

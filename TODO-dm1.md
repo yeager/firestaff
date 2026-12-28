@@ -111,8 +111,9 @@ Verify a left-side Mummy approach and attacks for both Mummies and
 Vexirks. Find a side view with overlapping robes. Map 8 covers wall
 occlusion of the pair and independent motion in separate silhouettes.
 Verify Rockpile groups and shifted or attacking Ghosts. Check Demons
-from the front and rear and during attacks. Verify these side views
-against a native PC34 saved timeline as well as controlled host entries.
+from the front and rear and during attacks. Check G600 front and attack views
+and a right-band Ruster. Verify these side views against a native PC34
+saved timeline as well as controlled host entries.
 Check other species and multiple Things against native movement.
 
 ## Normal-resource campaign continuation

@@ -1,3 +1,9 @@
+## Modern ultrawide Ruster turns
+
+A lone Ruster keeps its size as it turns between profile and rear views.
+[Map 8 tests](docs/dm1/DM1_MODERN_ULTRAWIDE.md#ruster-turns-in-the-side-bands)
+check both profile orientations and two different wall corners.
+
 ## Modern ultrawide Demon profiles
 
 A lone Demon can appear in profile beside the central view. [Map 12

@@ -37,9 +37,9 @@ fake wall, up to four closed pits, up to two clear teleporter squares
 or unmarked floor sensors as described below. The Hall also allows
 up to four invisible champion records in plain corridors. Supported groups
 include a lone Rockpile, Ghost, Mummy or Vexirk, a lone Demon in profile,
-one or two Screamers, and the map 8 Vexirk pair. Additional Things,
-visible projectiles, doors and unsupported terrain retain the fitted
-central canvas.
+a lone Ruster in profile or from behind, one or two Screamers, and the
+map 8 Vexirk pair. Additional Things, visible projectiles, doors and
+unsupported terrain retain the fitted central canvas.
 
 ## Terrain outside a cropped view
 
@@ -592,6 +592,36 @@ the four fitted rectangles above, rejects clicks just outside the center,
 and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
 It does not measure sustained frame rate
 or the final physical display scaling.
+
+## Ruster turns in the side bands
+
+PC34 DUNVIEW.C G0219 line 1632 gives the Ruster an 80×49 profile
+and a 48×49 rear view. F0115 lines 5321–5331 and 5529–5533 select
+G601 for a direction difference of one or three, mirror it for one
+and select G602 for zero. The same 49-row height keeps the 3D body
+at one scale across a turn. As in the central view, the mesh reflects
+its fork and feet together for G602 and the mirrored G601. The side
+cache records the reflection. The largest horizontal radius across
+16 walk phases was 0.221 squares, within the 0.25-square clearance.
+
+Two controlled PC34 map 8 entries cover opposite sides of a wall corner.
+Group 0x1039 occupies (15,30) and 0x104c occupies (23,10). In the
+2136×600 comparison, neither CPU nor OpenGL drew a creature sample on
+the hidden side of the corner. The CPU control removed just the wall
+at (16,30) for the northward view or (22,10) for the eastward view.
+
+| Party entry | Host tick | Source view | Visible samples | Wall removed | CPU/GL mask differences |
+| --- | ---: | --- | ---: | ---: | ---: |
+| (16,31,N) | 1 | G602 rear | 12,321 | 21,587 | 0 |
+| (16,31,N) | 2 | G601 mirrored | 12,492 | 22,666 | 0 |
+| (16,31,N) | 23 | G602 rear | 12,404 | 21,587 | 0 |
+| (22,11,E) | 1 | G601 | 10,236 | 25,608 | 0 |
+| (22,11,E) | 2 | G602 rear | 9,094 | 21,400 | 1 |
+
+The central canvas stayed byte-identical to the fitted view. This test
+uses the original archive and host idle ticks. Both encounters are in
+the left band. G600 front views, attacks, shifts, extra members and
+stale ACTIVE records still fall back to the fitted canvas.
 
 ## Demon profiles in the side bands
 
