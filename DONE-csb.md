@@ -13799,15 +13799,26 @@ ReDMCSB DUNVIEW.C G0219:1651 selects M618+81 through M618+84, and
 DUNGEON.C G0243 identifies creature 24. The adapter follows the active
 direction and attack aspect and uses the F31 front's gold, tan, black and
 red colors. The red markings and scales are procedurally interpreted.
-The source front is 94 pixels tall, which sets the scene scale relative
-to the 82-pixel Mummy reference. Original mode is unchanged.
 
-The local test checks all directions and poses, normal lengths, UV bounds,
-texture capacity and the red markings. F31E/J GPU probes on hardware and
-Mesa substitute the Dragon into an original dungeon group and verify
-direction, attack and restoration. Natural encounter placement, the
-shared geometry's silhouette against a matched emulator frame and
-interactive performance remain open.
+G0243:731 and F0115:5242-5244 put one C24 in the middle of a full
+square. Applying the Mummy scale to the shared dragon had produced a
+body over two squares long. CSB Modern now fits the 120-column G668
+strike and the 144-column G666 profile within 0.98 of a square. The
+118-column G665 front and 115-column G667 rear use the same scale as
+G668. The side pose raises the muzzle, draws back the nearer forefoot
+and lifts the far paw. F0115:5321-5358,5529 selects the side or rear
+before attack and reflects the appropriate side, front and strike.
+DM1 assets, gameplay and Original mode are unchanged.
+
+Strict Bob evaluation and inspection found 4,038 vertices and 7,588
+triangles with closed surfaces in all four fits. GCC and Clang produced
+identical vertex packets. F31E/J orthographic silhouette intersections
+over unions were 5,583/8,162, 7,743/10,082, 6,032/8,112 and 6,023/8,207
+for G665 through G668, including the painted floor shadows. Default and
+software GL probes substituted one centred dragon for the two Rockpiles,
+checked seven views including the three reflections, and restored the
+original frame exactly. Natural encounter placement and occlusion still
+need comparison with a matched emulator frame.
 
 The same adapter now reuses the Bob Giant Scorpion. Its F31 M618+0
 front is 84 pixels tall and supplies the gold, brown, black and yellow

@@ -538,7 +538,7 @@ int main(void)
                         type != 4 && type != 6 && type != 8 && type != 11 &&
                         type != 13 && type != 16 && type != 17 && type != 20 &&
                         !(type == 21 && (direction & 1)) &&
-                        type != 22 && type != 23 && type != 26) {
+                        type != 22 && type != 23 && type != 24 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :
@@ -558,6 +558,45 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 24) {
+            /* F0115:5242,5321,5529. One centred dragon. Both sides
+             * share G666, and only the front can select G668. */
+            const float unit = 0.98f/120;
+            for (int delta = 0; delta < 4; ++delta)
+                for (int attack = 0; attack < 2; ++attack) {
+                    const int side = delta & 1;
+                    const float half = unit*(delta == 0 ? 115 :
+                        delta == 2 && attack ? 120 : 118)/2;
+                    const float width = side ? 0.49f : half;
+                    const float depth = side ? half : 0.49f;
+                    float left = 0, right = 0, low = 1, high = 0, front = 0, back = 0;
+                    assert(csb_v22_shared_creature_build(24, delta, attack,
+                        vertices, capacity, &count));
+                    assert(count == 22764);
+                    if (delta != 2) {
+                        assert(csb_v22_shared_creature_build(24, side ? 3 : 0, 0,
+                            reference, capacity, &reference_count));
+                        assert(count == reference_count &&
+                               !memcmp(vertices, reference, count*8u*sizeof(float)));
+                    }
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8;
+                        left = fminf(left, v[0]);
+                        right = fmaxf(right, v[0]);
+                        low = fminf(low, v[1]);
+                        high = fmaxf(high, v[1]);
+                        back = fminf(back, v[2]);
+                        front = fmaxf(front, v[2]);
+                        if (side && (int)(4*v[3]) == 3) /* raised eyes */
+                            assert(v[0] > 0.35f && v[1] > 0.56f);
+                    }
+                    assert(fabsf(left + width) < 0.0001f && fabsf(right - width) < 0.0001f);
+                    assert(fabsf(back + depth) < 0.0001f && fabsf(front - depth) < 0.0001f);
+                    assert(low == 0 && fabsf(high-(delta ? 94 : 93)*unit) < 0.0001f);
+                    assert(!csb_v22_shared_creature_build(24, delta, attack,
+                        vertices, count*8u-1u, &count));
+                }
+        }
         if (type == 21) {
             /* F0115:5321,5529 selects G654 even during an attack.
              * The viewport reflects this same pose for delta 1. */

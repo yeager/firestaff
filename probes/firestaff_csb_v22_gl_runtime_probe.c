@@ -1411,6 +1411,49 @@ done:
     return ok;
 }
 
+/* ReDMCSB G0219:1651 and M618+81..84. Sample at the fitted
+ * frontal scale, compressing the longer G666 profile along X only.
+ * Count the painted ground shadow as part of the source silhouette. */
+static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size)
+{
+    static const int widths[] = {118, 144, 115, 120};
+    static const int deltas[] = {2, 3, 0, 2};
+    static const int minimum[] = {67, 75, 73, 72};
+    static const int feet[] = {520, 940, 480, 640};
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[144*94];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int count, ok = 0;
+    for (int pose = 0; pose < 4; ++pose) {
+        const int width = widths[pose], height = pose == 2 ? 93 : 94;
+        const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
+        int hits = 0, combined = 0, lower = 0;
+        if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                665+pose, indexed, sizeof(indexed), &receipt) ||
+            receipt.width != width || receipt.height != height ||
+            !csb_v22_shared_creature_build(24, deltas[pose], pose == 3,
+                                           vertices, capacity, &count)) goto done;
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+            float sx = (x+0.5f - width*0.5f)*dx;
+            float sy = (height-y-0.5f)*dy;
+            int source = indexed[y*width+x] != 4;
+            int projected = projected_at(vertices, count, sx, sy);
+            combined += source || projected;
+            if (!source || !projected) continue;
+            ++hits;
+            lower += y >= height-18;
+        }
+        printf("CSB Red Dragon G%d overlap=%d/%d lower=%d\n",
+               665+pose, hits, combined, lower);
+        if (100*hits < minimum[pose]*combined || lower < feet[pose]) goto done;
+    }
+    ok = 1;
+done:
+    free(vertices);
+    return ok;
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5321-5352,5529. Compare
  * G619, both G620 profiles, G621 and the shorter G622 at G619 scale. */
 static int check_skeleton_projection(const uint8_t *graphics, size_t graphics_size,
@@ -5846,44 +5889,57 @@ int main(int argc, char **argv)
         CSB_V1_RuntimeActiveGroupState *dragon = NULL;
         uint16_t old_directions;
         uint8_t old_aspect;
-        size_t changes[4] = {0}, pose_changes[4] = {0};
+        size_t changes[7] = {0}, pose_changes[7] = {0};
         if (!record || record[4] != 7u) goto cleanup;
         for (int slot = 0; slot < runtime->active_group_state_count; ++slot)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) dragon = &runtime->active_group_state[slot];
-        if (!dragon) goto cleanup;
+        if (!dragon || !check_dragon_projection(graphics, graphics_size)) goto cleanup;
+        /* G0243:731 and F0115:5242-5244 centre one full-square C24. */
+        static const char *const captures[] = {
+            "FIRESTAFF_CSB_V22_DRAGON_CAPTURE", "FIRESTAFF_CSB_V22_DRAGON_FLIP_CAPTURE",
+            "FIRESTAFF_CSB_V22_DRAGON_PROFILE_CAPTURE", "FIRESTAFF_CSB_V22_DRAGON_SIDE_CAPTURE",
+            "FIRESTAFF_CSB_V22_DRAGON_BACK_CAPTURE", "FIRESTAFF_CSB_V22_DRAGON_ATTACK_CAPTURE",
+            "FIRESTAFF_CSB_V22_DRAGON_ATTACK_FLIP_CAPTURE"
+        };
+        static const int deltas[] = {2, 2, 3, 1, 0, 2, 2};
+        const uint8_t old_cells = dragon->cells, old_count = record[14];
         old_directions = dragon->directions;
         old_aspect = dragon->aspect[0];
         record[4] = 24u;
-        for (int pose = 0; pose < 4; ++pose) {
-            int direction = (runtime->party_dir + 2 + (pose == 3 ? 0 : pose)) & 3;
-            dragon->directions = (old_directions & ~3u) | direction;
-            dragon->aspect[0] = (old_aspect & 0x7fu) | (pose == 3 ? 0x80u : 0);
+        record[14] &= 0x9fu;
+        dragon->cells = 0xffu;
+        for (int pose = 0; pose < 7; ++pose) {
+            dragon->directions = (old_directions & ~3u) |
+                ((runtime->party_dir + 4 - deltas[pose]) & 3);
+            dragon->aspect[0] = (old_aspect & 0x3fu) |
+                (pose >= 5 ? 0x80u : 0u) | (pose == 1 || pose == 6 ? 0x40u : 0u);
             if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                     initial_palette, view_projection, first, pixels,
-                    WIDTH * 4, &viewport_quads)) goto cleanup;
+                    WIDTH * 4, &viewport_quads) ||
+                !write_capture(getenv(captures[pose]), first)) goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changes[pose] += memcmp(first + i, second + i, 3u) != 0;
-            if (pose == 0) memcpy(saved, first, pixels);
-            else for (i = 0; i < pixels; i += 4u)
-                pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
-            if (pose == 3 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_DRAGON_ATTACK_CAPTURE"), first))
-                goto cleanup;
+            /* Compare each reflection with its own unflipped capture. */
+            if (pose)
+                for (i = 0; i < pixels; i += 4u)
+                    pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
+            if (pose == 0 || pose == 2 || pose == 5) memcpy(saved, first, pixels);
         }
         dragon->directions = old_directions;
         dragon->aspect[0] = old_aspect;
+        dragon->cells = old_cells;
+        record[14] = old_count;
         record[4] = 7u;
-        if (changes[0] < 100 || changes[1] < 100 || changes[2] < 100 ||
-            changes[3] < 100 || pose_changes[1] < 100 ||
-            pose_changes[2] < 100 || pose_changes[3] < 100 ||
-            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+        for (int pose = 0; pose < 7; ++pose)
+            if (changes[pose] < 100 || (pose && pose_changes[pose] < 100)) goto cleanup;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                 initial_palette, view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) || memcmp(first, second, pixels) != 0)
             goto cleanup;
-        printf("CSB V2.2 shared Red Dragon on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes\n",
-               changes[0], changes[1], changes[2], changes[3]);
+        printf("CSB V2.2 shared Red Dragon on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu mirrors=yes restored=yes\n",
+               changes[0], changes[3], changes[4], changes[5]);
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
@@ -6717,49 +6773,6 @@ int main(int argc, char **argv)
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
         printf("CSB V2.2 original Lord Chaos: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
-               changed[0], changed[1], changed[2], changed[3]);
-    }
-    {
-        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
-            &dungeon, 0x100au, NULL, NULL, NULL);
-        CSB_V1_RuntimeActiveGroupState *dragon = NULL;
-        size_t changed[4] = {0};
-        unsigned old_directions;
-        int slot, pose;
-        if (!record || record[4] != 7u) goto cleanup;
-        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
-            if (runtime->active_group_state[slot].valid &&
-                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
-                    0x100au) dragon = &runtime->active_group_state[slot];
-        if (!dragon || dragon->aspect[0] & 0xc0u) goto cleanup;
-        old_directions = dragon->directions;
-        record[4] = 24u; /* ReDMCSB DUNVIEW.C G0219:1651 Red Dragon. */
-        for (pose = 0; pose < 4; ++pose) {
-            dragon->directions = (old_directions & ~3u) |
-                                 (unsigned)(pose == 0 || pose == 3 ? 3 :
-                                            pose == 1 ? 0 : 1);
-            dragon->aspect[0] = pose == 3 ? 0x80u : 0u;
-            if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
-                    view_projection, first, pixels, WIDTH * 4,
-                    &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_DRAGON_CAPTURE"), first))
-                goto cleanup;
-            for (i = 0; i < pixels; i += 4u)
-                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
-        }
-        dragon->aspect[0] = 0u;
-        dragon->directions = old_directions;
-        record[4] = 7u;
-        if (changed[0] < 100u || changed[1] < 100u ||
-            changed[2] < 100u || changed[3] < 100u ||
-            !csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
-                view_projection, first, pixels, WIDTH * 4,
-                &viewport_quads) ||
-            memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Red Dragon: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
                changed[0], changed[1], changed[2], changed[3]);
     }
     {

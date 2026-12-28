@@ -4296,11 +4296,11 @@ Modern GL probe and map 0 review both use substituted groups.
 
 ## V2.2 live Red Dragon size and occlusion verification
 
-The isolated 3D viewport draws original F31 Red Dragon front/side/
-back/attack images at native widths up to 144 pixels. Verify a live
-encounter after M11 integration and compare the same state in the
-original emulator. The constructed Rockpile pose places a large
-dragon against the left wall, so scale and occlusion remain unverified.
+Verify the centred Modern dragon in a natural encounter against a
+matched F31 emulator frame. Check side clearance next to a wall, the
+scale markings, attack reach and occlusion at a doorway. Measure frame
+times during the encounter. Current GL checks use a single full-square
+dragon substituted into a Rockpile encounter.
 
 ## V2.2 Lord Order source-image discrepancy
 
@@ -4591,8 +4591,6 @@ during a natural encounter with matched F31 frames. Check the rear
 silhouette, which still reuses the guard pose. Current measurements use
 orthographic projections and a substituted group in the GL probe.
 
-Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
-F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Oitu in a natural encounter. Check its active-map
 colors, scale and attack pose against matched source frames.
 Review the shared Rockpile, Couatl and Magenta Worm against matched

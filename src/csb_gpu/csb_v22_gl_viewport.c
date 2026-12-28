@@ -3852,7 +3852,7 @@ static int prepare_scene_actors(
                 }
                 pose = asset * 8 + delta * 2 + attack;
                 /* Preserve explicit front and attack flips. C00, C02, C04, C13, C16,
-                 * C17, C21, C22 and C23 also reflect the side at delta 1. */
+                 * C17, C21, C22, C23 and C24 also reflect the side at delta 1. */
                 reflect = !!mirror && (group->creature_type == 0 ||
                                        group->creature_type == 1 ||
                                        group->creature_type == 2 ||
@@ -3869,7 +3869,8 @@ static int prepare_scene_actors(
                                        group->creature_type == 20 ||
                                        (group->creature_type == 21 && (delta & 1)) ||
                                        group->creature_type == 22 ||
-                                       group->creature_type == 23);
+                                       group->creature_type == 23 ||
+                                       group->creature_type == 24);
                 /* G630 spans 64 pixels. Only the casting pose extends
                  * beyond a quarter square (DUNGEON.C G0243:708). */
                 const int packed_cast = group->creature_type == 14 && attack &&

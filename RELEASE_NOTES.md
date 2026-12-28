@@ -657,6 +657,9 @@
 
 - CSB Modern shows red Rockpile attack arcs and a white eye using
   the active dungeon palette.
+- The Red Dragon in CSB Modern now fits inside its square. Its head
+  and tail stay clear of corridor walls as it turns, and its profile
+  and attack follow the original game’s facing and flip cues.
 - CSB Modern shows the Oitu in a wider stride from the side. Its
   raised knees and lifted foot now follow the original pose in both
   directions.

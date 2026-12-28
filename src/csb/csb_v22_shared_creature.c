@@ -910,6 +910,72 @@ static int oitu_profile(DM1ModernCreatureMesh *mesh)
     return start == mesh->vertexCount;
 }
 
+/* ReDMCSB DUNGEON.C G0243:731 gives C24 a single full square.
+ * F31E/J G665/667/668 span 118/115/120 columns. Fit the widest
+ * frontal pose between the walls and keep one vertical scale when
+ * turning. The 144-column G666 spans the full depth of that square. */
+static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
+{
+    const float unit = 0.98f/120;
+    const float width = delta == 0 ? 115 : attack ? 120 : 118;
+    const float height = delta == 0 ? 93 : 94;
+    float left = INFINITY, right = -INFINITY, back = INFINITY, front = -INFINITY;
+    if (mesh->vertexCount != 4038) return 0;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        const DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        left = fminf(left, v->x);
+        right = fmaxf(right, v->x);
+        back = fminf(back, v->z);
+        front = fmaxf(front, v->z);
+    }
+    const float sx = unit*width/(right-left), sy = height/1.8f;
+    const float sz = 144/(front-back), depth = 0.98f/144;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        float y = v->y*sy, z = (v->z-back)*sz;
+        float dy = 1, dz = 1, slope = 0;
+        if (delta == 3) {
+            /* 24-red-dragon.pipe part order. Raise the muzzle over
+             * the far paw and draw the planted forefoot back below
+             * the shoulder. Keep teeth, eyes and tongue with the jaw. */
+            if (i < 90 || (i >= 1210 && i < 2634)) {
+                dy = 0.68f;
+                y = dy*y + 34;
+            } else if (i < 477) { /* chest and gorget */
+                dy = 1.17f;
+                dz = 1.06f;
+                y = dy*y - 11;
+                z = dz*z - 13;
+            } else if (i < 1057) { /* hindquarters and rear claws */
+                dz = 1.30f;
+                z = dz*z - 13;
+            } else if (i < 1210) {
+                y += 10;
+            } else if (i < 3762) {
+                const int far = v->x > 0;
+                slope = (far ? -6.0f : 32.0f)/65;
+                z += slope*(y-65);
+                if (far) {
+                    dy = 0.78f;
+                    y = dy*y + 15;
+                }
+            } else {
+                dz = 0.86f;
+                z *= dz;
+            }
+        }
+        v->x = (v->x - (left+right)*0.5f)*sx;
+        v->y = y*unit;
+        v->z = (z-72)*depth;
+        /* Inverse transpose of the fit and the foreleg shear. */
+        v->nx /= sx;
+        v->nz /= sz*dz;
+        v->ny = (v->ny/sy - slope*v->nz)/(unit*dy);
+        v->nz /= depth;
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -943,7 +1009,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
      * and honors the explicit flip on G664. */
     /* G0243:673 (0x623D) uses G585 and G586 before G587.
      * F0115:5465-5468 also allows front and attack flips. */
-    if ((type == 0 || type == 23) && delta != 2) attack = 0;
+    /* G0243:731 (0x97BD) likewise selects G666/667 before G668. */
+    if ((type == 0 || type == 23 || type == 24) && delta != 2) attack = 0;
     /* G0243:721 (0xA3BD) selects G654 before checking attack.
      * Both sides use one template, mirrored by the viewport at delta 1. */
     const int oitu_side = type == 21 && (delta & 1);
@@ -959,7 +1026,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         attack = 0;
         phase = delta == 2 ? 1.5707963f : -1.5707963f;
     }
-    if ((type == 0 || type == 2 || type == 13 || type == 23) && delta == 1) delta = 3;
+    if ((type == 0 || type == 2 || type == 13 || type == 23 || type == 24) && delta == 1) delta = 3;
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
@@ -1013,7 +1080,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    if (type == 0) scale = 1;
+    if (type == 24 && !dragon_pose(mesh, delta, attack)) { free(mesh); return 0; }
+    if (type == 0 || type == 24) scale = 1;
     if (oitu_side) {
         if (!oitu_profile(mesh)) { free(mesh); return 0; }
         /* The guide already places the profile in scene coordinates. */
