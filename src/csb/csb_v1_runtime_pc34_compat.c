@@ -44549,8 +44549,8 @@ static int csb_v1_runtime_apply_wall_collision_f0366(
 /* F0267 calls F0266 before moving the party. Bound the crossing to
  * ordinary adjacent corridors and owned kinetic or slime C14s. The
  * destination check uses the intermediary cells from MOVESENS.C F0266
- * (source scan first, then destination scan). Explosion-backed projectiles
- * retain the existing fallback until their C15 ownership is supported. */
+ * (source scan first, then destination scan). Fireballs also create a C15
+ * at the projectile's square. Other explosive subtypes remain bounded out. */
 static void csb_v1_runtime_party_crossing_projectile_f0266(
     CSB_V1_RuntimeProfile *profile, int nx, int ny)
 {
@@ -44606,11 +44606,11 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
                 continue;
             }
             if (profile->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
-                (p->flags & (PROJECTILE_FLAG_CREATES_EXPLOSION |
-                             PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) ||
+                (p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) ||
                 (p->projectileCategory != PROJECTILE_CATEGORY_KINETIC &&
                  !(p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
-                   p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME)) ||
+                   (p->projectileSubtype == PROJECTILE_SUBTYPE_SLIME ||
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL))) ||
                 !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                 return;
             if (!i) {
@@ -44664,8 +44664,7 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
         if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
                 p, &digest, PROJECTILE_RESULT_HIT_CHAMPION, profile->game_time,
                 1, &rng, &impact, csb_v1_runtime_resolve_projectile_impact_f0216,
-                &context) || !impact.despawn || !impact.emittedCombatAction ||
-            impact.emittedExplosion)
+                &context) || !impact.despawn || !impact.emittedCombatAction)
             goto rollback;
         impact.outAction.targetCell = targets[i];
         if (!csb_v1_runtime_apply_projectile_champion_action(
@@ -44676,13 +44675,41 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
         profile->csbwin_random_seed = rng.seed;
         impact.newMapIndex = level; impact.newMapX = p->mapX;
         impact.newMapY = p->mapY; impact.newCell = p->cell & 3;
+        if (impact.emittedExplosion) {
+            struct ExplosionCreateInput_Compat input;
+            struct TimelineEvent_Compat first;
+            int explosion_slot = -1;
+            if (p->projectileSubtype != PROJECTILE_SUBTYPE_FIREBALL) goto rollback;
+            memset(&input, 0, sizeof(input));
+            memset(&first, 0, sizeof(first));
+            input.explosionType = impact.outExplosion.explosionType;
+            input.attack = impact.outExplosion.attack;
+            input.mapIndex = level; input.mapX = p->mapX; input.mapY = p->mapY;
+            input.cell = p->cell & 3;
+            input.poisonAttack = impact.outExplosion.poisonAttack;
+            input.currentTick = (int)profile->game_time;
+            input.ownerKind = impact.outExplosion.ownerKind;
+            input.ownerIndex = impact.outExplosion.ownerIndex;
+            input.creatorProjectileSlot = slots[i];
+            if (!F0821_EXPLOSION_Create_Compat(&input, &profile->explosions,
+                    &explosion_slot, &first) ||
+                !csb_v1_runtime_projectile_c15_c25_publish_matches_c14(
+                    profile, p, slots[i], explosion_slot, &first)) goto rollback;
+            csb_v1_runtime_request_f0213_creation_sound(profile,
+                &profile->explosions.entries[explosion_slot]);
+            if (!csb_v1_runtime_apply_f0213_initial_burst(
+                    profile, &profile->explosions.entries[explosion_slot], &rng))
+                goto rollback;
+            profile->csbwin_random_seed = rng.seed;
+            csb_v1_runtime_schedule_explosion_advance_event(profile, &first);
+        }
         csb_v1_runtime_request_f0217_impact_sound(profile, p, &impact, -1);
         thing = (uint16_t)(((p->cell & 3) << 14) | (14 << 10) | slots[i]);
         if (!csb_v1_runtime_unlink_thing_from_square(
                 d, thing, level, p->mapX, p->mapY)) goto rollback;
         record = csb_v1_runtime_mutable_thing_record(d, thing, NULL, &size);
         if (!record || size < 2) goto rollback;
-        /* Slime is a pseudo-Thing. F0217 deletes it without placing a C05. */
+        /* Spell pseudo-Things are deleted without placing a C05. */
         if (p->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
             !csb_v1_runtime_materialize_projectile_associated_object(profile, p, &impact))
             goto rollback;

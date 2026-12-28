@@ -16551,7 +16551,7 @@ passes source and destination crossings for both arrow and slime. The local
 accumulator suite also passed. An additional fixture hits two champions with
 slime from the source and destination in the same move. Multiple projectiles
 in one square were subsequently covered by the ordered-list extension below.
-Explosive magic, non-corridor crossings and natural encounters remain open.
+Non-corridor crossings and natural encounters remain open.
 ## CSB G541 Vorpal Blade at C14
 
 Both original F31 editions decode G541 as 80 by 15 (pixel FNV-1a
@@ -16575,8 +16575,8 @@ adjacent destination list, matching MOVESENS.C F0266. It resolves multiple
 kinetic or slime owners and skips C48 grace events. A controlled F31E MINI
 fixture failed with two same-cell slimes before the change and passed after it.
 The fixture also checks a grace-owned fireball alongside an active slime.
-The local accumulator suite passed. Explosive impacts and natural combat remain
-open for this party-crossing path.
+The local accumulator suite passed. Other explosive impacts and natural combat
+remain open for this party-crossing path.
 ## CSB G563 Mirror of Dawn at C14
 
 Both original F31 editions agree on G563 (30 by 13, pixel FNV-1a
@@ -16591,3 +16591,13 @@ Controlled F31E/J X11 and software GL checks restored the near frames
 exactly after D2 on the floor and in fixed flight. A separate F31E trace
 confirmed 5,880 to 3,300 vertices and back on both paths. All 180 floor
 routes and wide projectile readback checks passed.
+
+## CSB F0266 fireball crossings
+
+Fireball impacts during a corridor move now create the source C15 at the
+projectile square, apply the F0213 initial burst and schedule its C25. The
+existing C14 identity check guards the new owner. The controlled F31E MINI
+fixture failed before this change and passes for both source and destination
+fireballs, including the explosion location, owner, initial-burst marker and
+scheduled event. The local accumulator suite passed. Other explosive subtypes,
+non-corridor movement and natural encounters remain open.
