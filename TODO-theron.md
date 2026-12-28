@@ -4348,3 +4348,9 @@ The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
 transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
 caller through the shared type routines. Native movement and persistent
 save and reload still require end-to-end verification.
+
+The strict JP replay reaches $C313 after the selected pose builder and
+pointer return. The US replay reaches the $D156 far handoff after the
+regional initializer. Both still have zero observed position changes.
+Continue the source-qualified paths and verify interactive movement and
+persistent save and reload.

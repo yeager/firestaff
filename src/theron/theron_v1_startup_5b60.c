@@ -44,6 +44,20 @@ static bool pose_scan_frame(TheronV1SceneColdMappedBus *b)
   second ? (eq(b,0xdc4fu,0x20u) && eq(b,0xdc50u,0x62u) && eq(b,0xdc51u,0x5bu)) :
   (eq(b,0xdc38u,0x20u) && eq(b,0xdc39u,0x60u) && eq(b,0xdc3au,0x5bu));
 }
+/* US pose scan has the same enclosing far frame with regional return words. */
+static bool pose_us_scan_frame(TheronV1SceneColdMappedBus *b)
+{
+ static const uint8_t outer[]={0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ static const uint8_t inner[]={0x7d,0x45,0x30,0xd9,0x27,0x46,0x6e,0xd9,0xc2};
+ bool first=eq(b,0x21e8,0x4d) && eq(b,0x21e9,0xdc);
+ bool second=eq(b,0x21e8,0x64) && eq(b,0x21e9,0xdc);
+ bool third=eq(b,0x21e8,0x7f) && eq(b,0x21e9,0xdc);
+ if(!first && !second && !third) return false;
+ for(unsigned i=0;i<sizeof inner;i++) if(!eq(b,(uint16_t)(0x21ea+i),inner[i])) return false;
+ for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21f3+i),outer[i])) return false;
+ uint16_t site=first?0xdc4bu:second?0xdc62u:0xdc7du;
+ return eq(b,site,0x20) && eq(b,site+1u,first?0x62:0x64) && eq(b,site+2u,0x5b);
+}
 /* $C67D calls $5B62 directly on the US low-bank path. */
 static bool us_low_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d)
 {
@@ -77,9 +91,9 @@ static bool ret(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
 bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
- bool scan=b && jp && b->mpr[6]==0x6au && pose_scan_frame(b);
+ bool scan=b && b->mpr[6]==0x6au && (jp ? pose_scan_frame(b) : pose_us_scan_frame(b));
  bool low=b && jp && b->mpr[6]==0x6au && !scan;
- bool us_low=b && !jp && b->mpr[6]==0x6au;
+ bool us_low=b && !jp && b->mpr[6]==0x6au && !scan;
  if(!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
   b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
   (scan ? (b->mpr[3]<0x68 || b->mpr[3]>0x87 || b->mpr[5]<0x68 || b->mpr[5]>0x8f) :
@@ -103,7 +117,7 @@ bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
   /* $5B8D helper's JSR and saved X sit above the startup frame. */
   d=3;
   if(c.sp!=(scan?0xe4:(low || us_low)?0xe7:0xea) ||
-    !(scan?pose_scan_frame(b):us_low?us_low_frame(b,c.sp,d):low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp)) ||
+    !(scan?(jp?pose_scan_frame(b):pose_us_scan_frame(b)):us_low?us_low_frame(b,c.sp,d):low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp)) ||
     !sw(b,c.sp,1,(uint16_t)(base+5))) return false;
   switch(off) {
   case 45: case 46: c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
@@ -127,7 +141,7 @@ bool theron_v1_startup_5b60_step(TheronV1SceneColdMappedBus *b,
   /* PHA at +31 adds a byte until PLA at +38 executes. */
   if(off==31) d=1;
   if(c.sp!=(uint8_t)((scan?0xe7u:(low || us_low)?0xeau:0xedu)-d) ||
-     !(scan?pose_scan_frame(b):us_low?us_low_frame(b,c.sp,d):low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp))) return false;
+     !(scan?(jp?pose_scan_frame(b):pose_us_scan_frame(b)):us_low?us_low_frame(b,c.sp,d):low?low_frame(b,c.sp,d):frame(b,c.sp,d,jp))) return false;
   switch(off) {
   case 0: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
   case 2: if(!push(b,&c,c.x)) return false; ++c.pc; n=3; break;

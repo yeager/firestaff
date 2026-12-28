@@ -148,8 +148,37 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
 
 /* The pose draw calls the same lookup with a different outer frame.
  * Its inline trampoline and far gateway remain below the wrapper. */
+static bool us_scan_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d)
+{
+ if(!sw(b,sp,d+1,0x5b80) ||
+    !(sw(b,sp,d+4,0xdc4d) || sw(b,sp,d+4,0xdc64) || sw(b,sp,d+4,0xdc7f))) return false;
+ bool third=sw(b,sp,d+4,0xdc7f), first=sw(b,sp,d+4,0xdc4d);
+ uint16_t site=third?0xdc7du:first?0xdc4bu:0xdc62u;
+ static const uint8_t outer[]={0x7d,0x45,0x30,0xd9,0x27,0x46,0x6e,0xd9,
+  0xc2,0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!eq(b,st(sp,d+6u+i),outer[i])) return false;
+ return eq(b,site,0x20) && eq(b,site+1,first?0x62:0x64) && eq(b,site+2,0x5b) &&
+  eq(b,0x5b7e,0x20) && eq(b,0x5b7f,0xe6) && eq(b,0x5b80,0x5b);
+}
+/* The US scan calls $DBF6 before the direct scan lookup. Its saved X
+ * separates the wrapper return from the enclosing $DC52 call. */
+static bool us_scan_draw_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d)
+{
+ static const uint8_t outer[]={0x7d,0x45,0x30,0xd9,0x27,0x46,0x6e,0xd9,
+  0xc2,0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ if(!sw(b,sp,d+1,0xdbf9)) return false;
+ bool third=sw(b,sp,d+4,0xdc88),second=sw(b,sp,d+4,0xdc6a);
+ if(!third && !second && !sw(b,sp,d+4,0xdc54)) return false;
+ uint16_t site=third?0xdc86u:second?0xdc68u:0xdc52u;
+ for(unsigned i=0;i<sizeof outer;i++)
+  if(!eq(b,st(sp,d+6u+i),outer[i])) return false;
+ return eq(b,site,0x20) && eq(b,site+1u,0xf6) && eq(b,site+2u,0xdb) &&
+  eq(b,0xdbf6,0xda) && eq(b,0xdbf7,0x20) && eq(b,0xdbf8,0xe6) && eq(b,0xdbf9,0x5b);
+}
 static bool pose_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
 {
+ if(!jp && (us_scan_frame(b,sp,d) || us_scan_draw_frame(b,sp,d))) return true;
  /* The draw's $DBE3 wrapper saves X before calling $5BE4.
   * Both scan-loop callers retain their own return below the saved X. */
  if(jp && sw(b,sp,d+1,0xdbe6) &&
@@ -222,10 +251,12 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  if(!pose && selected && cpu->pc>=(jp?0x5c1fu:0x5c21u) &&
     cpu->pc<=(jp?0x5c6fu:0x5c71u))
   return selected_type_tail(b,cpu,cycles,jp);
+ bool scan_us=!jp && pose && (us_scan_frame(b,cpu->sp,0) || us_scan_frame(b,cpu->sp,2));
  bool scan=jp && pose && (sw(b,cpu->sp,1,0x5b7e) || sw(b,cpu->sp,3,0x5b7e));
  uint16_t base=jp?0x5bc6:0x5bc8,
   callsite=jp && pose && (sw(b,cpu->sp,1,0xdbe6) || sw(b,cpu->sp,3,0xdbe6))?
-   0xdbe4:scan?0x5b7c:us_wait?0x5b7e:pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
+   0xdbe4:(!jp && pose && (us_scan_draw_frame(b,cpu->sp,0) ||
+    us_scan_draw_frame(b,cpu->sp,2)))?0xdbf7:scan_us?0x5b7e:scan?0x5b7c:us_wait?0x5b7e:pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
  if(pose && sw(b,cpu->sp,((uint16_t)(cpu->pc-base)<30u)?3u:1u,
                jp?0x5c78u:0x5c7au))
   callsite=jp?0x5c76u:0x5c78u;
@@ -430,10 +461,26 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
   for(unsigned i=(second || third)?2u:0u;i<sizeof scan_outer;i++)
    if(!eq(b,st(sp,5u+i),scan_outer[i])) return false;
  }
+ bool direct_scan_us=false;
+ if(!jp && sw(b,sp,1,(uint16_t)((project?0x5b85u:0x5b82u)+2u))) {
+  static const uint8_t outer[]={0x7d,0x45,0x30,0xd9,0x27,0x46,0x6e,0xd9,
+   0xc2,0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+  bool first=sw(b,sp,5,0xdc4d),second=sw(b,sp,5,0xdc64),third=sw(b,sp,5,0xdc7f);
+  uint16_t site=third?0xdc7du:first?0xdc4bu:0xdc62u;
+  direct_scan_us=(first || second || third) && eq(b,site,0x20) &&
+   eq(b,site+1,first?0x62:0x64) && eq(b,site+2,0x5b);
+  for(unsigned i=0;direct_scan_us && i<sizeof outer;i++)
+   if(!eq(b,st(sp,7u+i),outer[i])) direct_scan_us=false;
+  uint16_t scan_site=project?0x5b85u:0x5b82u;
+  direct_scan_us=direct_scan_us && eq(b,scan_site,0x20) &&
+   eq(b,scan_site+1,(uint8_t)dest) && eq(b,scan_site+2,(uint8_t)(dest>>8));
+ }
+ bool scan_us=!jp && sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
+  us_scan_frame(b,sp,4);
  bool wrapped=sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
   (low_us || pose_frame(b,sp,4,jp)) && eq(b,sub+site,0x20) &&
   eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8));
- return (direct_us || wrapped || scan) &&
+ return (direct_us || wrapped || scan || scan_us || direct_scan_us) &&
   eq(b,dec,0x20) && eq(b,dec+1u,(uint8_t)leaf) && eq(b,dec+2u,0x51) &&
   eq(b,dec+3u,0xaa) && eq(b,dec+4u,0xe0) && eq(b,dec+5u,7) &&
   eq(b,dec+6u,0xd0) && eq(b,dec+7u,3) && eq(b,dec+8u,0xa9) &&

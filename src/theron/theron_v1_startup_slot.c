@@ -12,6 +12,14 @@ static bool stackword(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint
  return byte(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),(uint8_t)v) &&
   byte(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),(uint8_t)(v>>8));
 }
+static bool scene_call(TheronV1SceneColdMappedBus *b,uint16_t site)
+{
+ uint8_t bank=b->mpr[6];
+ if(!theron_v1_scene_cold_bus_set_mpr(b,6,0x6a)) return false;
+ bool ok=byte(b,site,0x20) && byte(b,site+1u,0xe3) &&
+  byte(b,site+2u,0x45) && byte(b,site+3u,0x85) && byte(b,site+4u,0x6c);
+ return theron_v1_scene_cold_bus_set_mpr(b,6,bank) && ok;
+}
 bool theron_v1_startup_slot_frame(TheronV1SceneColdMappedBus *b,bool jp)
 {
  static const uint8_t scan[]={0x21,0x46,0x6a,0x4a,0xdc,0x77,0x45,0x1d,0xd9,0x21,0x46,
@@ -22,6 +30,17 @@ bool theron_v1_startup_slot_frame(TheronV1SceneColdMappedBus *b,bool jp)
  for(unsigned i=0;scan_frame && i<sizeof scan;i++)
   if(!third || (i!=3u && i!=4u)) scan_frame=byte(b,(uint16_t)(0x21e5u+i),scan[i]);
  if(scan_frame) return true;
+ /* US scan calls retain the source-owned pose and initializer frames. */
+ if(!jp && b && b->bound && b->mpr[6]==0x6bu && byte(b,0x4036,0x50)) {
+  static const uint8_t us[]={0x27,0x46,0x6a,0x5b,0xdc,0x7d,0x45,0x30,0xd9,0x27,0x46,
+   0x6e,0xd9,0xc2,0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+  bool ok=true, second=byte(b,0x21e8,0x97) && byte(b,0x21e9,0xdc);
+  for(unsigned i=0;ok && i<sizeof us;i++)
+   if(i!=3u && i!=4u) ok=byte(b,(uint16_t)(0x21e5u+i),us[i]);
+  if(ok && ((second && byte(b,0x21e9,0xdc)) ||
+     ((byte(b,0x21e8,0x5b) || byte(b,0x21e8,0x5d)) && byte(b,0x21e9,0xdc))) &&
+     scene_call(b,second?0xdc95u:0xdc59u)) return true;
+ }
  (void)v;
  return b && b->bound && b->mpr[6]==0x6b && byte(b,0x4036,jp?0x4a:0x50) &&
   stackword(b,0xf1,0,jp?0x4621:0x4627) && byte(b,0x21f4,0x6a) &&
@@ -60,8 +79,12 @@ bool theron_v1_startup_slot_step(TheronV1SceneColdMappedBus *b,
   0xa9,jp?0x93:0xa1,0x85,0x8a,0xa9,0x78,0x85,0x8b,0x62,0x20,jp?0xf9:0xff,0x46};
  for (unsigned i=0;i<sizeof code;i++) if (!byte(b,(uint16_t)(base+i),code[i])) return false;
  TheronV1ColdCpu c=*cpu;
- uint8_t base_sp=jp && stackword(b,0xe4,0,0x4621u) &&
-  byte(b,0x21e7u,0x6au) && (stackword(b,0xe4,3,0xdc4au) || stackword(b,0xe4,3,0xdc86u)) ? 0xe4u : 0xf1u;
+ uint8_t base_sp=((jp && stackword(b,0xe4,0,0x4621u) &&
+  (stackword(b,0xe4,3,0xdc4au) || stackword(b,0xe4,3,0xdc86u))) ||
+  (!jp && stackword(b,0xe4,0,0x4627u) &&
+   (stackword(b,0xe4,3,0xdc5bu) || stackword(b,0xe4,3,0xdc5du) ||
+    stackword(b,0xe4,3,0xdc97u)))) &&
+  byte(b,0x21e7u,0x6au) ? 0xe4u : 0xf1u;
  uint8_t delta=(uint8_t)(base_sp-0xf1u);
  unsigned n;
  if (c.pc>=helper && c.pc<=helper+61u) {

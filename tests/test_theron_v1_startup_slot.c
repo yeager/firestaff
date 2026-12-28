@@ -181,11 +181,170 @@ done:
  if(f) fclose(f);
  free(raw); free(ram); free(cd); return ok;
 }
+/* Captured US $DC3E pose scan retains the initializer frame below
+ * the draw and far gateway. Exercise the source-owned nested slot. */
+static bool run_scan_us(const char *path)
+{
+ bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
+ uint8_t backup[2048]={0};
+ CHECK(f && !fseek(f,0,SEEK_END)); long len=ftell(f);
+ CHECK(len>0 && !fseek(f,0,SEEK_SET)); raw=malloc((size_t)len);
+ ram=calloc(1,8192); cd=calloc(1,262144);
+ CHECK(raw && ram && cd && fread(raw,1,(size_t)len,f)==(size_t)len);
+ fclose(f); f=NULL;
+ CHECK(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,THERON_TRACK02_MD5_US_BIN));
+ for(unsigned i=0;i<16u*8192u;i++) {
+  size_t off=0x82000u+i,physical=(off/2048u)*2352u+16u+off%2048u;
+  CHECK(physical<(size_t)len); cd[i]=raw[physical];
+ }
+ uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x72,0x70,0x6a,0};
+ TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+ TheronV1SceneColdMappedBus bus;
+ CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ static const uint8_t frame[]={0x7d,0x45,0x30,0xd9,0x27,0x46,0x6e,0xd9,0xc2,
+  0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof frame;i++) ram[0x1ea+i]=frame[i];
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x2000,0x68));
+ TheronV1NativePoseFar far={.phase=2,.caller=0xc2d5,.entry_sp=0xf0,.saved_mpr6=0x6e};
+ TheronV1NativePoseFar nested={0};
+ TheronV1ColdCpu cpu={.pc=0xdc3e,.sp=0xe9,.p=3,.y=0x4e};
+ unsigned cycles=0;
+ ram[0x1ec]^=1;
+ CHECK(!theron_v1_native_pose_draw_step(&bus,&cpu,false,&far,&cycles) && cpu.pc==0xdc3e);
+ ram[0x1ec]^=1;
+ unsigned code=2u*8192u+(0xdc3eu&8191u); cd[code]^=1;
+ CHECK(!theron_v1_native_pose_draw_step(&bus,&cpu,false,&far,&cycles) && cpu.pc==0xdc3e);
+ cd[code]^=1;
+ CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,false,&far,&cycles));
+ CHECK(cpu.pc==0xdc3f && cpu.x==0 && cpu.p==3 && cycles==2);
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x20da,2));
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x20bb,2));
+ for(unsigned j=0;cpu.pc!=0xdc4b && j<20;j++)
+  CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,false,&far,&cycles) && cycles);
+ CHECK(cpu.pc==0xdc4b);
+ CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,false,&far,&cycles) && cpu.pc==0x5b62 && cpu.sp==0xe7);
+ for(unsigned j=0;cpu.pc!=0xdc4e && j<200;j++) {
+  bool step=(cpu.pc>=0x5b62 && cpu.pc<=0x5b98) ?
+   theron_v1_startup_5b60_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_owns(&bus,&cpu,false) ?
+   theron_v1_startup_5be4_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,false) &&
+   theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,false);
+  CHECK(step && cycles);
+ }
+ CHECK(cpu.pc==0xdc4e && cpu.sp==0xe9);
+ /* Captured third US scan call from $DC7D. */
+ for(unsigned i=0;i<sizeof frame;i++) ram[0x1ea+i]=frame[i];
+ ram[0x1e8]=0x7f; ram[0x1e9]=0xdc;
+ cpu=(TheronV1ColdCpu){.pc=0x5b64,.sp=0xe7,.x=0x0e,.y=0x4e,.p=3};
+ ram[0x1e8]^=1;
+ CHECK(!theron_v1_startup_5b60_step(&bus,&cpu,&cycles,false));
+ ram[0x1e8]^=1;
+ for(unsigned j=0;cpu.pc!=0xdc80 && j<200;j++) {
+  bool step=(cpu.pc>=0x5b62 && cpu.pc<=0x5b98) ?
+   theron_v1_startup_5b60_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_owns(&bus,&cpu,false) ?
+   theron_v1_startup_5be4_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,false) &&
+   theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,false);
+  CHECK(step && cycles);
+ }
+ CHECK(cpu.pc==0xdc80 && cpu.sp==0xe9);
+ cpu=(TheronV1ColdCpu){.pc=0xdc59,.sp=0xe9};
+ CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,false,&far,&cycles));
+ CHECK(cpu.pc==0x45e3 && cpu.sp==0xe7);
+ ram[0x1ec]^=1;
+ CHECK(!theron_v1_native_pose_nested_far_begin(&bus,&cpu,false,&far,&nested));
+ ram[0x1ec]^=1;
+ CHECK(theron_v1_native_pose_nested_far_begin(&bus,&cpu,false,&far,&nested));
+ for(unsigned j=0;nested.phase && j<2000;j++) {
+  bool slot=nested.phase==2 && ((cpu.pc>=0xcc85 && cpu.pc<=0xccae) ||
+     (cpu.pc>=0x4540 && cpu.pc<=0x45a4));
+  bool step=slot ? (cpu.pc>=0x457e && cpu.pc<=0x45a4 ?
+   theron_v1_native_game_command_reference_restore_step(&bus,&cpu,false,&cycles) :
+   theron_v1_startup_slot_step(&bus,&cpu,&cycles,false)) :
+   theron_v1_native_pose_far_step(&bus,&cpu,false,&nested,&cycles);
+  CHECK(step && cycles);
+ }
+ CHECK(!nested.phase && cpu.pc==0xdc5e && bus.mpr[6]==0x6a && cpu.sp==0xe9);
+ /* Captured third US scan path through $DBF6/$5BE6. */
+ static const uint8_t draw_frame[]={0xf9,0xdb,0x01,0x54,0xdc,0x7d,0x45,0x30,
+  0xd9,0x27,0x46,0x6e,0xd9,0xc2,0x4d,0xc1,0x7d,0x45,0x27,0x46,0x69,
+  0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof draw_frame;i++) ram[0x1e5+i]=draw_frame[i];
+ cpu=(TheronV1ColdCpu){.pc=0x5be6,.sp=0xe4,.x=1,.y=4};
+ CHECK(theron_v1_startup_5be4_pose_owns(&bus,&cpu,false));
+ ram[0x1e8]^=1;
+ CHECK(!theron_v1_startup_5be4_pose_owns(&bus,&cpu,false));
+ ram[0x1e8]^=1;
+ for(unsigned j=0;cpu.pc!=0xdbfa && j<200;j++) {
+  bool step=theron_v1_startup_5be4_pose_owns(&bus,&cpu,false) ?
+   theron_v1_startup_5be4_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,false) &&
+   theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,false);
+  CHECK(step && cycles);
+ }
+ CHECK(cpu.pc==0xdbfa && cpu.sp==0xe6);
+ /* The later $DC68 call shares $DBF6 with a different saved return. */
+ for(unsigned i=0;i<sizeof draw_frame;i++) ram[0x1e5+i]=draw_frame[i];
+ ram[0x1e8]=0x6a;
+ cpu=(TheronV1ColdCpu){.pc=0x5be6,.sp=0xe4,.x=0,.y=0};
+ CHECK(theron_v1_startup_5be4_pose_owns(&bus,&cpu,false));
+ ram[0x1e8]^=1;
+ CHECK(!theron_v1_startup_5be4_pose_owns(&bus,&cpu,false));
+ ram[0x1e8]^=1;
+ for(unsigned j=0;cpu.pc!=0xdbfa && j<200;j++) {
+  bool step=theron_v1_startup_5be4_pose_owns(&bus,&cpu,false) ?
+   theron_v1_startup_5be4_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,false) &&
+   theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,false);
+  CHECK(step && cycles);
+ }
+ CHECK(cpu.pc==0xdbfa && cpu.sp==0xe6);
+ /* The $DC86 scan call shares the $DBF6 wrapper. */
+ for(unsigned i=0;i<sizeof draw_frame;i++) ram[0x1e5+i]=draw_frame[i];
+ ram[0x1e8]=0x88;
+ cpu=(TheronV1ColdCpu){.pc=0x5be6,.sp=0xe4,.x=8,.y=0x0e};
+ CHECK(theron_v1_startup_5be4_pose_owns(&bus,&cpu,false));
+ ram[0x1e8]^=1;
+ CHECK(!theron_v1_startup_5be4_pose_owns(&bus,&cpu,false));
+ ram[0x1e8]^=1;
+ for(unsigned j=0;cpu.pc!=0xdbfa && j<200;j++) {
+  bool step=theron_v1_startup_5be4_pose_owns(&bus,&cpu,false) ?
+   theron_v1_startup_5be4_step(&bus,&cpu,&cycles,false) :
+   theron_v1_startup_5be4_pose_child_owns(&bus,&cpu,false) &&
+   theron_v1_startup_5be4_pose_child_step(&bus,&cpu,&cycles,false);
+  CHECK(step && cycles);
+ }
+ CHECK(cpu.pc==0xdbfa && cpu.sp==0xe6);
+ /* The US scene returns from the pose scan to the shared $C4DC test. */
+ CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6e));
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x20da,2));
+ cpu=(TheronV1ColdCpu){.pc=0xc4dc,.sp=0xf2,.p=0x10,.a=2,.x=0xb4};
+ unsigned testcode=6u*8192u+(0xc4dcu&8191u);
+ cd[testcode]^=1;
+ CHECK(!theron_v1_native_game_command_step(&bus,&cpu,false,&cycles));
+ cd[testcode]^=1;
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) && cpu.pc==0xc4de && cpu.a==2);
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) && cpu.pc==0xc4e0);
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) && cpu.pc==0xc4e2);
+ /* $C51A is the US inline call to $D156. */
+ cpu=(TheronV1ColdCpu){.pc=0xc51a,.sp=0xf2,.p=0x10};
+ TheronV1NativePoseFar postwait={0};
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0x45e3 && cpu.sp==0xf0);
+ CHECK(theron_v1_native_pose_far_begin(&bus,&cpu,false,&postwait));
+ CHECK(postwait.caller==0xc51a && postwait.saved_mpr6==0x6e);
+ ok=true;
+done:
+ if(f) fclose(f);
+ free(raw); free(ram); free(cd); return ok;
+}
 int main(void)
 {
  const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
  const char *us=getenv("FIRESTAFF_THERON_TRACK02_US_RAW");
  if(!jp || !us) return 77;
- if(!run_scan(jp) || !run(jp,THERON_TRACK02_MD5_JP_BIN,true) || !run(us,THERON_TRACK02_MD5_US_BIN,false)) return 1;
+ if(!run_scan_us(us) || !run_scan(jp) || !run(jp,THERON_TRACK02_MD5_JP_BIN,true) || !run(us,THERON_TRACK02_MD5_US_BIN,false)) return 1;
  puts("PASS: authentic JP/US $6B:CC77/$CC85 startup slot"); return 0;
 }

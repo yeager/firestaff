@@ -17545,3 +17545,9 @@ The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
 transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
 caller through the shared type routines. Native movement and persistent
 save and reload still require end-to-end verification.
+
+The JP selected pose return now follows the authenticated pointer reader,
+tile builder and mapper to $C313. The US scan retains its regional nested
+frames and reaches the $D156 far handoff. Focused source and stack tests,
+native Debug, and the strict partial replays passed on trv2. Both strict
+replays still report zero position changes.
