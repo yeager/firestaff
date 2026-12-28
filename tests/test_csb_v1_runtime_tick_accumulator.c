@@ -29094,8 +29094,9 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = destination_only ? 39 : 0; scenario < 45; ++scenario) {
+    for (int scenario = destination_only ? 39 : 0; scenario < 47; ++scenario) {
         int destination_barrier = scenario >= 39 && scenario < 44;
+        int source_stairs = scenario >= 45;
         int bomb = scenario >= 27 && scenario < 39;
         int bomb_ven = bomb && (scenario < 29 ||
             (scenario >= 31 && scenario < 33) || (scenario >= 35 && scenario < 37));
@@ -29109,7 +29110,7 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
-        int destination = scenario >= 39 ? 1 : bomb ? (scenario - 27) & 1 :
+        int destination = source_stairs ? scenario - 45 : scenario >= 39 ? 1 : bomb ? (scenario - 27) & 1 :
             source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
             teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
         int slime = scenario >= 2 && scenario < 39 && !explosive && !pit && !teleporter_case && !bomb;
@@ -29235,6 +29236,13 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u) |
                 (scenario >= 25 ? 0x80u : 0xc4u));
         }
+        if (source_stairs) {
+            /* F0366 takes the stairs immediately only on a backward
+             * command. Forward movement calls F0267 from the stair square. */
+            int offset=d.level_offsets[level]+x*d.level_heights[level]+y;
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x60u|
+                (scenario == 45 ? 4u : 0u));
+        }
         /* Scenario 44 leaves the destination a corridor, isolating the
          * empty-source scan from the destination geometry admission. */
         if (destination_barrier) {
@@ -29292,7 +29300,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
         }
         csb_v1_runtime_init(&p, NULL);
         p.dungeon_handle=&d; p.variant_id=japanese ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
-        p.current_level=level; p.party_x=x; p.party_y=y; p.party_dir=1;
+        p.current_level=level; p.party_x=x; p.party_y=y;
+        p.party_dir=scenario == 46 ? 0 : 1;
         p.party_state_valid=1; p.champion_count=p.party_state.ChampionCount=1;
         p.party_state.Champions[0].CurrentHealth=100;
         p.party_state.Champions[0].MaximumHealth=100;
@@ -29342,7 +29351,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
         }
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
         if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
-                &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
+                &queue,scenario == 46 ? DM1_V1_COMMAND_MOVE_RIGHT :
+                    DM1_V1_COMMAND_MOVE_FORWARD,0,0) ||
             csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result) != 1 ||
             !result.movement_step_applied ||
             (teleporter_case ? !result.teleporter_transition_applied || p.party_x != x || p.party_y != y :
@@ -29397,7 +29407,7 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 44 &&
+        if (scenario < 46 &&
             ((destination_only ? csb_v1_dungeon_load_from_file(&d, path) :
               csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes))) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
@@ -29408,7 +29418,7 @@ fail_profile:
         goto fail_current;
     }
     if (destination_only)
-        puts("Original CSB F31 dungeon records pass controlled F0266 door and fake-wall crossings.");
+        puts("Original CSB F31 dungeon records pass controlled F0266 door, fake-wall and stair crossings.");
     else
         puts("Original CSB corridors pass F0266 projectile and Ven/Ful Bomb crossings.");
     return 0;

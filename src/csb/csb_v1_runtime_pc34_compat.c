@@ -45095,6 +45095,9 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
          * F0267 processes destination geometry or transit. */
         if (d->square_bytes != 1 || a < 0 || b < 0 ||
             !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8)) ||
+              /* F0366 takes stairs immediately only for a backward
+               * command. Other exits call F0267 with this source. */
+              ((a >> 5) & 7) == 3 ||
               (((a >> 5) & 7) == 4 &&
                ((a & 7) == 0 || (a & 7) == 1 || (a & 7) == 5)) ||
               (((a >> 5) & 7) == 6 && (a & 5))) ||

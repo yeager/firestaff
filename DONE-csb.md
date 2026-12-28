@@ -21142,3 +21142,16 @@ with controlled door states, fake walls and an owned C14. Both editions
 failed with the previous runtime and passed with the change. The existing
 MINI crossing test also passed. Natural encounters and other unsupported
 projectile chains remain unverified.
+
+## CSB F0266 departures from stairs
+
+F0366 takes stairs immediately for a backward command. Forward and
+sideways exits instead call F0267 with the actual source square, so the
+F0266 scan must include projectiles on that stair. Destination stairs
+remain on the separate F0267 removal path.
+
+The controlled F31E/J dungeon tests cover a forward exit from an up
+stair with a source C14 and a sideways exit from a down stair with a
+destination C14. Both failed before the change and passed afterward.
+The original MINI crossing test also passed before the final test
+extension. Natural stair encounters remain unverified.
