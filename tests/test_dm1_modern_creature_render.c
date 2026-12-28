@@ -1251,10 +1251,10 @@ int main(void)
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
-        /* GL always integrates the split-sum BRDF. Exercise the Ruster and
-         * steel with the same CPU cache used by the game. Keep the
-         * fixture's uniform environment and all fallback cases intact. */
-        if ((type == 5 || type == 18) && view == 0) {
+        /* GL always integrates the split-sum BRDF. Exercise the Ruster,
+         * steel and Water Elemental with the same CPU cache used by
+         * the game. Keep the uniform environment in this fixture. */
+        if ((type == 5 || type == 18 || type == 20) && view == 0) {
             scene.environment = (Dm1ModernEnvironment){scene.environmentColor, 1, 1, 3};
             if (!dm1_modern_specular_environment_build(&specular, &scene.environment,
                                                          scene.environmentColor)) return 1;
@@ -1359,7 +1359,7 @@ int main(void)
             if (!armour_legs(gpuHdr,gpuMaterial,view == 2)) return 1;
 #endif
         }
-        if ((type == 5 || type == 18) && view == 3) {
+        if ((type == 5 || type == 18 || type == 20) && view == 3) {
             scene.specularEnvironment = NULL;
             scene.environment = (Dm1ModernEnvironment){0};
             dm1_modern_specular_environment_destroy(&specular);

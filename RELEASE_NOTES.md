@@ -1,7 +1,7 @@
 # Unreleased development notes
 - DM1 Modern keeps the map 3 Rockpile in 3D during attacks from the eastward and southward approaches.
 - DM1 PC 3.4 positions Rockpiles at the original height and shows the lightning strike even without a global attack cue.
-- DM1 PC 3.4 corrects the position and reflections of Water Elementals directly ahead. Original and Modern now agree when the pool rises into a wave.
+- DM1 PC 3.4 corrects the position and reflections of Water Elementals directly ahead. Modern shows a wider, deep blue pool. Original and Modern now agree when it rises into a wave.
 - DM1 PC 3.4 corrects the position and scale of lone Trolins ahead. Modern shows the distant Trolin on the map 10 approach.
 - DM1 Modern keeps the full Stone Golem visible at long range by using its original image when the model would clip the ceiling.
 - DM1 PC 3.4 corrects centred Animated Armour positions and reflections. Modern shows the distant armour on the map 11 approach.

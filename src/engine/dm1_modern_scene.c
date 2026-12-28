@@ -963,15 +963,18 @@ void dm1_modern_fit_materializer(Dm1ModernPrimitive *p,int partyFacing,
 }
 
 void dm1_modern_fit_water_elemental(Dm1ModernPrimitive *p,float sourceDepth){
- /* ReDMCSB DUNVIEW.C G0219:1647. G651 occupies columns 10..104
-  * and G652 occupies 16..100, both in 112 columns. The near rim
-  * projects at depth minus radius. Lift it to the bitmap baseline
-  * while leaving the crest at the original top of the rectangle. */
+ /* ReDMCSB DUNVIEW.C G0219:1687 (I34E), F0115:5321-5344.
+  * G651 occupies columns 10..104 and G652 occupies 16..100.
+  * The resting fan is shallower than it is wide. At D1 its
+  * visible front lip projects like a point 42% of the radius
+  * towards the viewer. The rising column has a round base.
+  * Keep the top droplet fixed when lifting the near edge. */
  if(!p||!p->sourceCreatureMesh||p->sourceCreatureType!=20||
     !isfinite(sourceDepth)||sourceDepth<=0.0f)return;
- float span=p->height>0.5f*p->width?85.0f:95.0f;
- float width=p->width*(span/112.0f);
- float lift=(0.5f*p->height-p->y)*(0.5f*width/sourceDepth);
+ int strike=p->height>0.5f*p->width;
+ float width=p->width*((strike?85.0f:95.0f)/112.0f);
+ float rimDepth=0.5f*width*(strike?1.0f:0.42f);
+ float lift=(0.5f*p->height-p->y)*(rimDepth/sourceDepth);
  if(lift<0.0f||lift>=p->height)return;
  p->width=width;
  p->height-=lift;

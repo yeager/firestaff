@@ -513,7 +513,7 @@ def color_scene(script, creature):
     if creature == 18:
         palette.update(light="ffda34", hilt="6e4222")
     if creature == 20:
-        palette.update(dark="1a1e8b", light="f2f8ff")
+        palette.update(dark="000082", light="f2f8ff")
     if creature == 21:
         palette.update(dark="100a0d", light="f5f8ff")
     if creature == 22:

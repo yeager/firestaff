@@ -849,18 +849,25 @@ int main(void){
    DM1ModernCreatureMaterial pool,blue,foam;
    CHECK(dm1_modern_creature_material(t,0,&pool)&&dm1_modern_creature_material(t,1,&blue)&&
          dm1_modern_creature_material(t,3,&foam));
-   CHECK(pool.baseColor[0]>pool.baseColor[1]*5&&pool.baseColor[2]>pool.baseColor[0]);
+   DM1ModernCreatureMaterial current;
+   CHECK(dm1_modern_creature_material(t,2,&current));
+   /* G651 has 465 and 431 samples of map 10 blue at 162 and 130. */
+   CHECK(!pool.baseColor[0]&&!pool.baseColor[1]&&!current.baseColor[0]&&!current.baseColor[1]);
+   CHECK(pool.baseColor[2]>0.36f&&pool.baseColor[2]<0.37f&&
+         current.baseColor[2]>0.22f&&current.baseColor[2]<0.23f);
    CHECK(blue.baseColor[2]>blue.baseColor[0]*10&&blue.roughness<pool.roughness);
    CHECK(foam.baseColor[0]>0.8f&&foam.baseColor[2]>0.9f&&!foam.emissive[0]);
-   float rest=0,strike=0;
+   float rest=0,strike=0,rimDepth=0;
    unsigned jets[2]={0};
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     rest=fmaxf(rest,fabsf(p->x));
+    rimDepth=fmaxf(rimDepth,fabsf(p->z));
     strike=fmaxf(strike,fabsf(q->x));
     if(q->y>1.28f&&fabsf(q->x)>0.18f)jets[q->x>0]++;
    }
    CHECK(rest>3.0f&&strike<1.0f&&jets[0]>150&&jets[1]>150);
+   CHECK(rimDepth>0.48f*rest&&rimDepth<0.58f*rest);
    /* At half a turn the Bob geometry returns to its starting pose.
     * The first current has moved half a wave and the second a full
     * wave. Both coordinates reset after one complete turn. */

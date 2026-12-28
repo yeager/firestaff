@@ -2297,8 +2297,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              * direction. Reflect Bob's stalks with the indexed image. */
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
             primitive.creatureAttack=(float)dm1_modern_wizard_eye_pose(draw.depthIndex,draw.graphicsId);
-        }else if(single && m11_dm1_pc34_front_only(draw.creatureType))
-            m11_dm1_pc34_front_pose(&primitive,&draw);
+        }else if(draw.creatureType==DM1_CREATURE_WATER_ELEMENTAL ||
+                 (single && m11_dm1_pc34_front_only(draw.creatureType)))
+            m11_dm1_pc34_front_pose(&primitive,&draw,direction);
         else if(single && draw.creatureType==DM1_CREATURE_PAIN_RAT)
             m11_dm1_pc34_pain_rat_pose(&primitive,&draw);
         else if(draw.creatureType==19)

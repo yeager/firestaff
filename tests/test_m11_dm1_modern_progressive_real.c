@@ -615,7 +615,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 /* G651 is a shallow pool with long radial ripples.
                  * The taller G652 spray has a separate silhouette. */
                 int d1=p->sprite.width==112;
-                minimum=p->creatureAttack>0.5f?(d1?72:75):(d1?51:69);
+                minimum=p->creatureAttack>0.5f?(d1?72:75):(d1?79:72);
             }
             else if(p->sourceCreatureType==23)
                 minimum=(p->sourceCreatureFacing&1)?74:p->sourceCreatureFacing==2?81:83;
@@ -5811,6 +5811,19 @@ static int front_pose_check(M11_GameViewState *s,const char *archive,
                                     rock?(attack?64:43):(attack?80:27),original,sprite,writers,w,h,palette,
                                     v->opaque[attack],v->lit[attack],
                                     attack?0:v->retail[mirror]))return 0;
+        if(!rock && !d && !attack){
+            /* G651 after map 10 replaces slots 9 and 10. */
+            unsigned navy=0,blue=0,rim=0;
+            for(unsigned j=0;j<w*h;j++){
+                const uint8_t *c=sprite+4*j;
+                if(c[3] && !c[0] && !c[1]){
+                    navy+=c[2]==130;
+                    blue+=c[2]==162;
+                    rim+=c[2]==255;
+                }
+            }
+            if(navy!=431 || blue!=465 || rim!=331)return 0;
+        }
         uint64_t meshes=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         silhouetteWriters=fallback?NULL:writers;
@@ -9318,7 +9331,7 @@ int main(void)
     {
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         uint64_t mask=0;
-        unsigned covered=0,violet=0,blue=0;
+        unsigned covered=0,violet=0,blue=0,navy=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
@@ -9349,11 +9362,15 @@ int main(void)
             if(pixel[2]>pixel[1]+25)bottom=y;
             if(writers[(y-33)*224+x]!=1)continue;
             if(pixel[2]>pixel[1]+25 && pixel[0]>pixel[1]+34)violet++;
-            if(pixel[2]>pixel[1]+27 && pixel[2]>pixel[0]+15)blue++;
+            if(pixel[2]>pixel[1]+27 && pixel[2]>pixel[0]+15){
+                blue++;
+                if(pixel[2]<160)navy++;
+            }
             covered++;
         }
-        printf("PC34 G651 verified %u violet and %u blue samples, rim row %d\n",violet,blue,bottom);
-        if(covered!=1288 || violet<180 || blue<100 || bottom<145 || bottom>152)goto done;
+        printf("PC34 G651 blue %u navy %u violet %u rim row %d\n",blue,navy,violet,bottom);
+        /* Check the two blues and the height of the resting rim. */
+        if(covered!=1288 || violet>12 || blue<660 || navy<120 || bottom<149 || bottom>152)goto done;
     }
     /* A single G603 Screamer in the westward corridor. Its head and
      * branching collar sit above the root fan in a 64 by 60 source draw. */

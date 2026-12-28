@@ -9,7 +9,9 @@ also show both attack orientations during ordinary host idle ticks.
 
 The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
 covers each pool reflection at D1–D3. Controlled host strikes
-select the surge consistently in Original and Modern.
+select the surge consistently in Original and Modern. The revised
+Bob model uses the map’s two deep blues. Its shallow fan raises
+the D1 silhouette overlap from 52% to 80%.
 
 ## PC34 centred Trolin
 

@@ -377,12 +377,27 @@ pixel of the 224×136 page must belong to the keyed creature or a
 static surface. Adding an ornament restores indexed fallback.
 
 The mesh presents its front even during a turn, so reflection
-stays horizontal on screen. The intersection over union of the
-source and mesh masks was 52% for the shallow pool and 73% for the
-surge at D1. At D2 it was 71% and 77%, respectively, and at D3
-71% and 79%. CPU and OpenGL material masks differed by one sample
-on the unreflected D1 strike and the reflected D3 strike. The other
-ten masks agreed exactly.
+stays horizontal on screen. The off-map GROUP control also keeps
+the long axis of the pool across the screen without an ACTIVE slot.
+Live groups still require the matching ACTIVE record.
+
+At full light, G651 on map 10 contains 465 pixels of #0000a2
+(index 9), 431 of #000082 (10), 331 of #0000ff (14) and 61 of
+white (15). The [Bob model](../../assets-v2/creatures/modern3d/bob/README.md#water-elemental-g651g652)
+uses the three blues as base colors. Lighting changes the result.
+
+The shallower fan and lower front lip improve the intersection
+over union of the mesh and source masks at all three distances.
+The surge keeps the same vertex positions at full extension.
+
+| Distance | Former pool | Revised pool | Surge |
+| --- | ---: | ---: | ---: |
+| D1 | 52% | 80% | 73% |
+| D2 | 71% | 77% | 77% |
+| D3 | 71% | 73% | 79% |
+
+CPU and OpenGL material masks agreed exactly in eleven of the twelve
+views. The reflected D3 strike differed by one sample.
 
 ## Centred Rockpile projection
 

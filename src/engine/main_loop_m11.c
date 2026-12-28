@@ -3994,8 +3994,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                             primitive.creatureAttack = (float)dm1_modern_wizard_eye_pose(
                                 draw->depthIndex, draw->graphicsId);
-                        } else if (single && m11_dm1_pc34_front_only(draw->creatureType)) {
-                            m11_dm1_pc34_front_pose(&primitive, draw);
+                        } else if (draw->creatureType == DM1_CREATURE_WATER_ELEMENTAL ||
+                                   (single && m11_dm1_pc34_front_only(draw->creatureType))) {
+                            m11_dm1_pc34_front_pose(&primitive, draw, facing);
                         } else if (single && draw->creatureType == DM1_CREATURE_TROLIN) {
                             m11_dm1_pc34_trolin_pose(&primitive, draw);
                         } else if (single && draw->creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {

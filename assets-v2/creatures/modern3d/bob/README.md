@@ -492,15 +492,20 @@ receipts keep the full model.
 [20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1
 study. The 112×27 pool pulls its rim inward as the central swell and twelve
 ridges rise into the 112×80 splash. The highest jet sits left of center.
-Map 10 supplies navy and violet for indices 9 and 10. Cobalt ridges and
-white spray follow indices 14 and 15. The native renderers vary the gloss
+On map 10 the two deep blues at indices 9 and 10 have blue channel
+values of 162 and 130 with no red or green. Cobalt ridges and white
+spray follow indices 14 and 15. The native renderers vary the gloss
 and color of the rising water together. Studio exports use fixed swatches.
 
-The rim spans 95 source columns at rest and 85 on attack. Both presenters
-account for the shorter camera distance to the near rim when fitting the
-height. Bob verified 62 closed components in the 2,809-vertex,
-5,370-triangle mesh at rest, strike and both gait extremes. The water is
-opaque. Its depth and motion between the two frames are inferred.
+The rim spans 95 source columns at rest and 85 on attack. At rest
+the fan is 54% as deep as it is wide. Ten lobes spread along the
+floor. The raised lip projects about 42% of a radius closer to the
+camera than the centre. Both presenters account for this difference
+when fitting the height. The surge returns to the round base.
+
+Bob verified 62 closed components in the 2,809-vertex, 5,370-triangle
+mesh at rest, strike and both gait extremes. The water is opaque.
+Its depth and motion between the two frames are inferred.
 
 Two crossing ripples move through the posed water. Their directions
 and spacing are inferred. One travels one wavelength per animation

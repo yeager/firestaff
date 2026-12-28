@@ -814,7 +814,7 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 20 &&
         !p->sourceItemMesh && point->material == 0) {
-        /* G651 and G652 break up the violet surface with narrow navy
+        /* G651 and G652 break up the blue surface with narrow navy
          * currents. Sweep the color and gloss together up the surge. */
         float wave = sinf(17.0f*point->y + 6.0f*point->x + 4.0f*point->z -
                           2.0f*p->creaturePhase);

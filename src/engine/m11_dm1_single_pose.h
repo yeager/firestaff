@@ -40,11 +40,14 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
 }
 
 /* DUNGEON.C:686 and F0115:5529–5533. G605 never flips, but the
- * raised stones in G606 and both Water Elemental poses can. */
+ * raised stones in G606 and both Water Elemental poses can.
+ * G0219:1687 provides no side view of the pool. Keep its long
+ * axis across the screen even on maps without an ACTIVE slot. */
 static inline void m11_dm1_pc34_front_pose(Dm1ModernPrimitive *p,
-    const M11_Dm1CreatureHostPresentationReceipt *draw)
+    const M11_Dm1CreatureHostPresentationReceipt *draw,int camera)
 {
     int g=draw->graphicsId;
+    p->sourceCreatureFacing=(uint8_t)((camera+2)&3);
     p->creatureAttack=(float)(g==606 || g==804 || g==805 || g==652 || g==896 || g==897);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;
 }

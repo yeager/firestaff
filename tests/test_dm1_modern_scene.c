@@ -49,7 +49,8 @@ static void check_water_elemental_projection(void){
   dm1_modern_fit_water_elemental(&shape,1.0f);
   float focal=112.0f/tanf(camera.fieldOfViewRadians*0.5f);
   float top=101.0f-(shape.y+shape.height*0.5f)*focal;
-  float bottom=101.0f-(shape.y-shape.height*0.5f)*focal/(1.0f-shape.width*0.5f);
+  float rim=0.5f*shape.width*(attack?1.0f:0.42f);
+  float bottom=101.0f-(shape.y-shape.height*0.5f)*focal/(1.0f-rim);
   REQUIRE(fabsf(top-(152-height))<0.001f&&fabsf(bottom-152.0f)<0.001f);
   REQUIRE(fabsf(shape.width*focal-(attack?85.0f:95.0f))<0.001f);
   REQUIRE(shape.previousY==shape.y);
