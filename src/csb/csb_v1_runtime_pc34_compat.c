@@ -9838,6 +9838,7 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
             creature_count = (int)((flags >> 5) & 0x03u) + 1;
             creature_profile = CREATURE_GetProfile_Compat((int)thing_record[4]);
             int c30_visible_distance = 0;
+            int c30_party_direction = 0;
             creature_size = creature_profile
                 ? (int)(creature_profile->attributes & 0x0003u)
                 : 0;
@@ -9852,14 +9853,14 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
             }
             if (record->eventType == DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) {
                 int visible_distance;
-                int primary_direction = 0, secondary_direction = 0;
+                int secondary_direction = 0;
                 /* GROUP.C F0209:2000 computes F0228 before the reaction
                  * switch, even when C29/C30 later choose a random escape.
                  * Its shared RNG draw precedes every reaction gate. */
                 (void)csb_v1_runtime_c7_f0228_directions(
                     profile, record->mapX, record->mapY,
                     profile->party_x, profile->party_y,
-                    &primary_direction, &secondary_direction);
+                    &c30_party_direction, &secondary_direction);
                 if (behavior == 6 || behavior == 5) return;
                 csb_v1_runtime_sync_active_group_state_from_record(
                     profile, group_thing, thing_record, record->mapIndex,
@@ -9915,8 +9916,39 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     prior_square = active_state &&
                         active_state->prior_map_x == candidate_x &&
                         active_state->prior_map_y == candidate_y;
-                    if ((!prior_square ||
-                         csb_v1_runtime_main_random2(profile) == 0) &&
+                    int prior_allowed = !prior_square ||
+                        csb_v1_runtime_main_random2(profile) == 0;
+                    /* GROUP.C F0209:2188-2196: F0202 reports a
+                     * party-blocked step separately. A C30 capable of attack
+                     * enters C6 immediately, even before its move cadence. */
+                    if (record->eventType ==
+                            DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE &&
+                        profile->current_level == record->mapIndex &&
+                        candidate_x == profile->party_x &&
+                        candidate_y == profile->party_y &&
+                        prior_allowed &&
+                        !csb_v1_runtime_f0202_destination_is_blocked(
+                            profile, dungeon, record->mapIndex,
+                            candidate_x, candidate_y, creature_profile, 0) &&
+                        (!csb_v1_runtime_variant_uses_media720_attack_ticks(
+                             profile->variant_id) ||
+                         csb_v1_runtime_creature_attack_ticks(
+                             profile, (int)thing_record[4]) != 255)) {
+                        csb_v1_runtime_delete_group_events_at_square(
+                            profile, record->mapIndex, record->mapX, record->mapY);
+                        flags = (uint16_t)((flags & 0xFFF0u) | 6u);
+                        csb_v1_runtime_write_u16(thing_record + 14, flags);
+                        csb_v1_runtime_set_active_group_target(
+                            profile, group_thing, record->mapIndex,
+                            record->mapX, record->mapY,
+                            profile->party_x, profile->party_y);
+                        csb_v1_runtime_f0209_attack_entry(
+                            profile, group_thing, thing_record, record->mapIndex,
+                            record->mapX, record->mapY, c30_party_direction,
+                            creature_count, creature_size, record->effect);
+                        return;
+                    }
+                    if (prior_allowed &&
                         !csb_v1_runtime_f0202_destination_is_blocked(
                             profile, dungeon, record->mapIndex,
                             candidate_x, candidate_y,

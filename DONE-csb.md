@@ -20094,3 +20094,11 @@ with 7,372,800 pixels. Both editions passed on the default and software GL
 drivers. This checks controlled world and movement-panel composition,
 pointer routing and lazy capture at a width beyond 4K. Physical display
 scaling, HDR signaling and sustained frame times remain unverified.
+
+## CSB C30 party collision
+
+A C30 escape candidate blocked by the party now enters source C6
+attack when the creature can attack, using the F0228 party direction.
+Controlled original F31E/J tests fail on baseline and pass after the
+fix. The focused runtime accumulator passes. Natural encounter
+timing remains open.

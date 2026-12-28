@@ -107,3 +107,19 @@ verify movement at the half-tick boundary. Both editions fail against
 baseline and pass with the fix. First-gate-zero, archenemy and
 blocked-direction cases remain outside this correction. Natural
 projectile encounters have not been compared.
+
+## C30 party-blocked escape
+
+ReDMCSB `GROUP.C` F0202:1536 and F0209:2188–2196 distinguish
+a party-blocked candidate from ordinary blocked terrain. A C30 group
+that can attack enters C6 immediately using the F0228 party direction,
+after deleting its prior group events. The CSB bridge now handles this
+case before considering movement cadence. C29 continues to scan past
+the party.
+
+The controlled original F31E/J regression places a single Mummy beside
+the party on an original group square and forces the source C30 escape
+direction toward the party. Both editions fail against baseline and
+pass after the correction, including the C6 state and one creature
+follow-up event. The focused runtime accumulator passes. Naturally
+timed impacts and unsupported terrain interactions remain unverified.
