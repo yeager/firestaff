@@ -15236,3 +15236,8 @@ Natural throws and close views remain open.
 
 Ten representative prefixes cover both editions. All 29 F31E captures
 matched Tsugaru across 883,456 indexed pixels. The route test passed.
+
+## CSB F31E fakewall and stair poses
+
+Five static poses match Tsugaru-validated indexed rasters. All eight
+sampled captures matched at 30,464 pixels each. The route test passed.

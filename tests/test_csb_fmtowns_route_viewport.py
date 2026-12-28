@@ -132,6 +132,26 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J saved capture pose {(x, y, direction)} changed")
+        # F31E Tsugaru captures cover closed fakewalls at different depths
+        # and a stair-facing view. RAM confirmed each camera pose; LIGHT0
+        # comparison matched all 30,464 pixels in each capture.
+        english_fakewall_poses = (
+            ((16, 3, 0), "cd6af0322430148c3515baddcf588156240be9708b83fbb6408584d10c61f81b"),
+            ((14, 4, 0), "eaaf66bf028ea31e52146c0cb1fd761d7bfc59e4d298895e5c59fda32a23ca23"),
+            ((14, 6, 0), "920ecbcc71cafec9c1a1fae5fbed0b63a8eaf49c6beb147c509f8fa82ccd5724"),
+            ((15, 6, 0), "8482f24c52c19667d294891580b4dcc80adc26824f498cbf5a68fea347c7830b"),
+            ((16, 3, 1), "653d2d4afe6979be03db579b09940f395ac3d4c51a1f4a69849d0d189a7f19d5"),
+        )
+        for i, ((x, y, direction), digest) in enumerate(english_fakewall_poses):
+            output = Path(directory) / f"english-fakewall-{i}.raw"
+            run = subprocess.run(
+                [probe, "en", data, "--new-game", str(output),
+                 str(x), str(y), str(direction)], capture_output=True, text=True, check=True)
+            raster = output.read_bytes()
+            if (run.stdout.strip() != f"level=0 x={x} y={y} direction={direction}" or
+                    len(raster) != 224 * 136 or max(raster) > 15 or
+                    hashlib.sha256(raster).hexdigest() != digest):
+                raise AssertionError(f"F31E fakewall capture pose {(x, y, direction)} changed")
         # Tsugaru reached (17,6) east via normal movement. Its complete
         # viewport matched this canonical raster, including the door button
         # whose native framebuffer uses palette registers 0x10..0x1f.
