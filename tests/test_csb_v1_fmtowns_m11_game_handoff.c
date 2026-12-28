@@ -9472,12 +9472,18 @@ int main(int argc, char **argv)
                     seed_before, seed_after, &draws);
                 CHECK(group_record && hp_after + 4u == hp_before,
                       "F31 PUNCH's authentic F0231 roll applies its four-point hit to the adjacent retail group");
+                /* Source sequence for this fixture: F0407 stamina (1),
+                 * F0228 direction (1), F0311 dexterity (3), F0231
+                 * dexterity/random-4 and F0308 luck (4), F0312 strength
+                 * (1), damage bonus/defense/attack (3), weak recovery
+                 * (3), damage spread/skill (5), F0325 stamina (1).
+                 * No level-up occurs in either F0304 award. */
                 CHECK(f31_f0027_advance(seed_before, 1u) == UINT32_C(0x00007ae3) &&
                           draw_count_valid &&
-                          draws == 18u &&
-                          f31_f0027_advance(seed_before, 17u) ==
-                              UINT32_C(0xfd81f133) &&
-                          seed_after == UINT32_C(0xdc4b3802) &&
+                          draws == 22u &&
+                          f31_f0027_advance(seed_before, 21u) ==
+                              UINT32_C(0xb60312e7) &&
+                          seed_after == UINT32_C(0x3845dca6) &&
                           seed_after == f31_f0027_advance(seed_before, draws),
                       "F31 F0231 commits the source hit, strength and conditional damage draws to BASE.C F0027");
             }
@@ -11938,7 +11944,11 @@ int main(int argc, char **argv)
                 runtime->party_state.Champions[0].Direction = damage_facing;
                 runtime->party_state.Champions[0].MaximumDamageReceived = 0;
                 view.world.party.champions[0].direction = damage_facing;
+                /* This isolated F0402 fixture models the C11 enable
+                 * event after FIREBALL. F0390 checks the native
+                 * DISABLE_ACTION bit, in addition to the host timer. */
                 view.actionDisabledTicks[0] = 0;
+                runtime->party_state.Champions[0].Attributes &= (uint16_t)~0x0008u;
                 if (M11_GameView_SetActingChampion(&view, 0) &&
                     M11_GameView_GetActingActionIndices(&view, rows)) {
                     for (i = 0; i < 3 && rows[i] != 0xffu; ++i) {
