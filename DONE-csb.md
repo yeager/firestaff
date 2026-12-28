@@ -14861,3 +14861,12 @@ The original-media route test now checks the forward-facing stair at
 map 1 (18,5,N). All 30,464 indexed pixels match the Tsugaru reference.
 This controlled camera verifies the native viewport, without establishing
 a natural stair traversal.
+
+## CSB Modern distant temporal history precision
+
+The RGBA16F motion target now stores the complement of predicted depth.
+This retains precision near the far plane when temporal resolve compares
+against the 24-bit history depth. The production-shader GL test now uses
+a real RGBA16F motion texture and checks matching and disoccluded far
+samples. It and F31E/J Modern GL passed on default and software GL.
+Natural camera motion and ghosting still need visual review.

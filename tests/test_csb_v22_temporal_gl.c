@@ -43,7 +43,8 @@ int main(void)
         float predicted,old,valid,expected;
     } cases[]={
         {0.5f,0.501f,1,0.65f}, {0.99f,0.991f,1,0.25f},
-        {0.99f,0.99003f,1,0.65f}, {0.5f,0.5f,0,0.25f}
+        {0.99f,0.99003f,1,0.65f}, {0.5f,0.5f,0,0.25f},
+        {0.9997f,0.9997f,1,0.65f}, {0.9997f,0.9994f,1,0.25f}
     };
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
@@ -94,12 +95,13 @@ int main(void)
     for (unsigned k=0;k<sizeof(cases)/sizeof(cases[0]);++k) {
         for (int i=0;i<9;++i) {
             motion[i*4]=motion[i*4+1]=0;
-            motion[i*4+2]=cases[k].predicted;
+            /* Match the production motion target's half-float encoding. */
+            motion[i*4+2]=1.0f-cases[k].predicted;
             motion[i*4+3]=cases[k].valid;
             depth[i]=cases[k].old;
         }
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D,tex[1]);
-        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,3,3,0,GL_RGBA,GL_FLOAT,motion);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,3,3,0,GL_RGBA,GL_FLOAT,motion);
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D,tex[3]);
         glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,3,3,0,GL_RED,GL_FLOAT,depth);
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,tex[0]);

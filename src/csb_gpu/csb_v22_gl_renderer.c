@@ -349,7 +349,7 @@ static const char scene_fragment_source[] =
     "result=vec4(field.rgb*1.35,field.a*0.42);"
     /* The whole field plane is reactive, including transparent texels
      * that may have been opaque in the previous animation frame. */
-    "motion=vec4(0.0,0.0,0.0,1.0);return;}"
+    "motion=vec4(0.0,0.0,1.0,1.0);return;}"
     "vec2 uv=decal_mode!=0?decal_uvq.xy/max(decal_uvq.z,1e-8):vertex_uv;"
     /* Source mortar gains shallow relief in Modern. Preserve the source
      * mask and avoid decals, actors, doors and reflected passes. */
@@ -612,8 +612,11 @@ static const char scene_fragment_source[] =
     /* Store displacement, not absolute UVs. Half-float absolute UVs
      * quantize to nearly two pixels at 4K, creating false motion on a
      * stationary camera. Small displacements retain subpixel precision. */
+    /* Store the complement of depth in the half-float motion target.
+     * Values close to one otherwise lose more precision than the
+     * temporal depth tolerance permits on distant surfaces. */
     "motion=vec4(old_uv-gl_FragCoord.xy/scene_extent,"
-    "ndc.z*0.5+0.5,old.w>0.0&&!ripple_pixel?1.0:0.0);}\n";
+    "(1.0-ndc.z)*0.5,old.w>0.0&&!ripple_pixel?1.0:0.0);}\n";
 static const char temporal_fragment_source[] =
 #include "csb_v22_temporal_glsl.inc"
     ;

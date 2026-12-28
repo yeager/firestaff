@@ -4724,3 +4724,8 @@ remain guarded and need separate source-backed evidence.
 ## CSB G511 sword review
 
 Inspect the shared sword mesh in natural throws and close views.
+
+## CSB Modern distant temporal history review
+
+Inspect distant edges during camera motion for ghosting and history loss
+on a physical 4K or ultrawide display.
