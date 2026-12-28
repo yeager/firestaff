@@ -8,7 +8,7 @@
 - DM1 Modern keeps the full Stone Golem visible at long range by using its original image when the model would clip the ceiling.
 - DM1 PC 3.4 corrects centred Animated Armour positions and reflections. Modern shows the distant armour on the map 11 approach.
 - DM1 PC 3.4 corrects centred Skeleton positions, distance scaling and sword swing reflections.
-- DM1 PC 3.4 corrects centred Stone Golem positions, distant views and swing reflections.
+- DM1 PC 3.4 corrects centred Stone Golem positions, distant views and swing reflections. Modern places the crown at the original height two squares away and keeps the feet braced through the swing.
 - DM1 PC 3.4 corrects the height, scale and reflections of centred Pain Rats.
 - DM1 PC 3.4 positions centred Rusters at the original height and removes excess cyan from distant views.
 - DM1 PC 3.4 corrects reversed creature profiles in Original and Modern, including ultrawide side views.

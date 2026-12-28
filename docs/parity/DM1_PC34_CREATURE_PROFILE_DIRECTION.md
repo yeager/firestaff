@@ -197,10 +197,20 @@ original D3 square. The full centred Golem therefore stays indexed
 at D3. The D2 projection can move just inside the square to allow
 for its highest shift. No source pixels or game coordinates move.
 
+At D2 the Bob crown lies about 4.9 source columns closer than
+the centre in G811 and 7.2 columns closer in G817. Using the full
+66 rows at centre depth put the top of the head up to seven
+quarter-pixel samples above the first source row. Both presenters
+now project the top at the crown depth while keeping the foot
+anchor and width. In all eight D2 cases the first source row
+contains crown samples and the rows above it are clear.
+
 The controlled test covers 22 poses, including the vertical shift
 extremes at D2 and D3. At D1 and D2, CPU and OpenGL mesh masks
-differed by at most two samples. Profile intersection over union
-with the source mask was about 72% at D1 and 73% at D2. At D3 the
+differed by at most one sample. Bracing the feet below the hips
+and raising the grip brought the swing silhouette from 72% to 78%
+intersection over union at D1 and from 71% to 78% at D2. Profile
+overlap remained about 72% at D1 and 73% at D2. At D3 the
 test compares final indexed EPX pixels wherever the Golem owns all
 four neighbours, including samples in the top seven source rows.
 

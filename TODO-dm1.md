@@ -240,6 +240,7 @@ requires all four item draws. Verify other wall fixtures separately.
 Follow the Stone Golem’s G612 swing through a natural turn on map 6.
 [Controlled checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-stone-golem-projection)
 cover the centred profiles at D1–D3 and both swing reflections.
+Check the new G612 foot placement through an uninterrupted step.
 D3 keeps the indexed Golem. Any 3D replacement must fit the complete
 head below the ceiling without leaving the source square.
 

@@ -591,7 +591,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 int d3=p->sprite.width==28 && p->sprite.height==44;
                 minimum=p->sourceGolemForm==DM1_GOLEM_PROFILE?(d3?64:70):
                         p->sourceGolemForm==DM1_GOLEM_REAR?(d3?67:71):
-                        p->creatureAttack>0.5f?(d3?68:70):(d3?65:73);
+                        p->creatureAttack>0.5f?(d3?68:77):(d3?65:73);
             }
             else if(p->sourceCreatureType==12)
                 minimum=p->sourceSkeletonForm==DM1_SKELETON_PROFILE?54:
@@ -657,6 +657,18 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             if(p->sourceCreatureType==9 && p->sprite.width==42){
                 float distance=camera->x-p->x; /* West from (16,29). */
                 if(distance<1.5f || distance>2.0f || p->y+0.5f*p->height>=0.5f)return 0;
+                /* G811/813/815/817 all touch the first source row.
+                 * The raised G817 brow previously reached seven samples
+                 * above it. Check the shifted top in both rasterizers. */
+                int top=4*(p->sourceMaskY-33),cpuCrown=0,glCrown=0;
+                if(top<88 || top>104)return 0;
+                for(int y=0;y<top+4;y++)for(int x=103*4;x<121*4;x++){
+                    int i=y*896+x;
+                    if(y<top && (ids[i]==6 || frame->materialId[i]==6))return 0;
+                    cpuCrown+=ids[i]==6;
+                    glCrown+=frame->materialId[i]==6;
+                }
+                if(cpuCrown<32 || glCrown<32)return 0;
             }
             if(p->sourceCreatureType==16 && !pair && p->sprite.width==28){
                 float distance=p->x-camera->x; /* East from (3,16). */

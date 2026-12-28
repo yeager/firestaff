@@ -321,16 +321,15 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
 }
 
 /* G609 and G612 shade the stone beneath the clasped arms. The
- * Bob fists descend from y=1.27 to 0.94 in the normalized poses.
+ * Bob fists descend from y=1.27 to 0.99 in the normalized poses.
  * G611 also shows a deep recess between the legs. Approximate
  * local occlusion in model space so the lighting follows the turn. */
 static inline float dm1_golem_stone_gain(const DM1ModernCreatureVertex *v,
-                                         unsigned index, float attack)
+                                         unsigned index, float clasp)
 {
     enum { THIGHS=952, FEET=1417, HEAD=1625, ARMS=2375 };
     float gain = 1.0f;
     if (index < THIGHS) {
-        float clasp = attack >= 0.5f ? 0.94f : 1.27f;
         float dy = (v->y - clasp + 0.13f)*3.9f;
         float front = fminf(1.0f, fmaxf(0.0f, (v->z+0.03f)*6.0f));
         gain -= 0.86f*front*fmaxf(0.0f, 1.0f-dy*dy-1.6f*v->x*v->x);
@@ -374,9 +373,10 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&
         !p->sourceItemMesh && point->material == 0) {
-        /* G610's low grip shades the waist as in G612. */
-        float low=p->sourceGolemForm==DM1_GOLEM_PROFILE?1.0f:p->creatureAttack;
-        float gain = dm1_golem_stone_gain(point,index,low);
+        /* G610 holds the shaft slightly below the G612 strike. */
+        float clasp=p->sourceGolemForm==DM1_GOLEM_PROFILE?0.94f:
+            p->creatureAttack>=0.5f?0.99f:1.27f;
+        float gain = dm1_golem_stone_gain(point,index,clasp);
         for (int c = 0; c < 3; c++) mat.baseColor[c] *= gain;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 9 &&

@@ -118,7 +118,7 @@ static inline void m11_dm1_pc34_pain_rat_pose(Dm1ModernPrimitive *p,
 /* G0219:1636, F0115:5321–5331. Both hands hold the club upright
  * in profile even if ACTIVE has a strike. G811 has a special D2 flip. */
 static inline void m11_dm1_pc34_golem_pose(Dm1ModernPrimitive *p,
-    const M11_Dm1CreatureHostPresentationReceipt *draw)
+    const M11_Dm1CreatureHostPresentationReceipt *draw,float depth)
 {
     int g=draw->graphicsId;
     p->creatureAttack=(float)(g==612 || g==816 || g==817);
@@ -130,6 +130,15 @@ static inline void m11_dm1_pc34_golem_pose(Dm1ModernPrimitive *p,
         float row=p->height/101.0f;
         p->height-=row*(g==612?9.0f:7.0f);
         if(g==610)p->previousY=p->y+=2.0f*row;
+    }else if((g==811 || g==817) && depth>0.0f && draw->destinationW==42 && draw->destinationH==66){
+        /* Bob's raised brow lies 5 of the 42 columns in front of
+         * the centre at rest and 7 on attack. Project both crowns
+         * to the first opaque row, including the G0223 shift. */
+        float top=p->y+0.5f*p->height;
+        float advance=(g==817?7.0f:5.0f)*(p->width/42.0f);
+        float correction=top*(advance/depth);
+        p->height-=correction;
+        p->previousY=p->y-=0.5f*correction;
     }
 }
 

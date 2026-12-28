@@ -111,7 +111,12 @@ Use `s=-1` for the lowered profile grip and `s=1` for G611's raised
 heel. G609 and G612 use `s=0` with `hit=0` and `hit=1` respectively.
 The G609 crown and the G612 lunge project toward the viewer. The D1
 fit allows seven rows for this perspective in G609 and G610, nine
-in G612. The limb depth and the grip between poses are inferred.
+in G612. At D2 the crown reaches toward the camera by about five
+source columns at rest and seven during the strike. Both renderers
+compensate above the feet. G612 braces both shins inward under the
+hips and swings the club above the left fist. The shadow beneath the
+clasp follows its height. Limb depth and motion between poses are
+inferred.
 
 The first 467 vertices carry the torso and raised details. The next
 306 carry the study's shoulders, upper arms and elbows. The lowest

@@ -460,6 +460,21 @@ int main(void){
    }
    CHECK(dropped>200&&advanced>120);
    CHECK(knee>=20&&rear>=20);
+   /* G612 projects the club above and to the left of the clasp.
+    * Both feet brace under the hips during the downswing. */
+   const DM1ModernCreatureVertex *tip=b.vertices+3099;
+   CHECK(tip->material==1&&tip->x< -0.27f&&tip->y>1.12f&&tip->z>1.2f);
+   float footX[2]={0};
+   unsigned footCount[2]={0};
+   for(unsigned i=1417;i<1625;i++){
+    float x=b.vertices[i].x;
+    footX[x>0]+=fabsf(x);
+    footCount[x>0]++;
+   }
+   for(int side=0;side<2;side++){
+    CHECK(footCount[side]>90);
+    CHECK(footX[side]>0.25f*footCount[side]&&footX[side]<0.35f*footCount[side]);
+   }
   }else if(t==12){
    /* G619 has a rounded skull, empty orbits, and vertebrae joining
     * the ribs to the pelvis. G622 raises the oak over the chest. */

@@ -4004,7 +4004,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         } else if (single && draw->creatureType == DM1_CREATURE_SKELETON) {
                             m11_dm1_pc34_skeleton_pose(&primitive, draw);
                         } else if (single && draw->creatureType == DM1_CREATURE_STONE_GOLEM) {
-                            m11_dm1_pc34_golem_pose(&primitive, draw);
+                            m11_dm1_pc34_golem_pose(&primitive, draw, sourceDepth);
                         } else if (single && draw->creatureType == DM1_CREATURE_PAIN_RAT) {
                             m11_dm1_pc34_pain_rat_pose(&primitive, draw);
                         } else if (draw->creatureType == 19) {

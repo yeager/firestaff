@@ -2311,7 +2311,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
         else if(draw.creatureType==DM1_CREATURE_STONE_GOLEM)
-            m11_dm1_pc34_golem_pose(&primitive,&draw);
+            m11_dm1_pc34_golem_pose(&primitive,&draw,single?depth:0.0f);
         else if(draw.creatureType==DM1_CREATURE_SKELETON)
             m11_dm1_pc34_skeleton_pose(&primitive,&draw);
         else if(draw.creatureType==13){
