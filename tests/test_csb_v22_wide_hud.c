@@ -9,8 +9,9 @@ static void check_hdr(void)
 {
     CSB_V22_WideHud layout;
     uint8_t indices[320 * 200] = {0}, palette[256][3] = {{0}};
-    float pixels[640 * 400 * 4];
-    size_t count = sizeof(pixels) / sizeof(pixels[0]);
+    size_t count = 640u * 400u * 4u;
+    float *pixels = malloc(count * sizeof(*pixels));
+    assert(pixels);
     assert(csb_v22_wide_hud_layout(640, 400, 31, &layout));
     for (size_t i = 0; i < count; ++i) pixels[i] = 2.0f;
     palette[0][0] = 63; palette[0][1] = 32;
@@ -42,6 +43,7 @@ static void check_hdr(void)
         }
         assert(p[3] == 1.0f);
     }
+    free(pixels);
 }
 
 static void check_layout(int vy)
