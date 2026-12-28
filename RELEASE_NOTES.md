@@ -1,4 +1,6 @@
 # Unreleased development notes
+- DM2 permits inert floor actuators and handles party-facing floor sensors.
+- Modern DM1 can present through SDL HDR output on supported displays. Physical HDR10 verification remains pending.
 - CSB Modern adds a sculpted shared ring for the Eye of Time and Stormring.
 - CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.
