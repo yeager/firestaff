@@ -405,7 +405,7 @@ int main(void)
     }
     /* F0115 switches to C14 for the farther half of D2 and all of D3. */
     static const struct { int subtype, vertices; } distant[] = {
-        {30,2112}, {32,2592}, {33,1824}, {34,2304}
+        {30,2112}, {32,2592}, {33,1824}, {34,2304}, {36,2640}
     };
     for (size_t j = 0; j < sizeof(distant)/sizeof(distant[0]); ++j) {
         int subtype = distant[j].subtype;

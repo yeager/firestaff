@@ -4970,3 +4970,7 @@ Review natural transitions and sustained frame times on 4K and 32:9.
 ## CSB G525 distance transition
 
 Review natural transitions and sustained frame times.
+
+## CSB G565 distance transition
+
+Review natural transitions and sustained frame times.

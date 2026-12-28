@@ -1,0 +1,27 @@
+# C175, G565. A reduced cut for the F31 C14 distance. Keep the fork
+# through the thick shoulder and the upturned strip at the narrow end.
+# Column, upper cut, lower edge, half-depth and seam in native pixels.
+_profile = [
+ (-0.43,6.35,6.94,0.44,6.13),(0,5.75,7.37,1.43,5.87),
+ (1,4.67,8.11,2.38,5.13),(2,3.83,8.32,2.89,4.57),
+ (4,2.63,8.47,3.79,3.6),(5,1.75,9.12,4.08,3.12),
+ (6,0.78,9.31,4.29,3.06),(7,0.31,9.43,4.4,2.94),(8,-0.23,9.5,4.43,2.8),
+ (9,-0.5,9.49,4.47,2.87),(10,-0.14,9.43,4.46,3.02),
+ (12,0.87,9.36,4.34,3.65),(14,1.49,9.26,4.04,4.16),(15,1.89,9.07,3.82,4.37),
+ (16,2.42,8.41,3.48,4.83),(17,2.84,8.13,3.17,5.13),
+ (19,3.9,7.43,2.28,5.62),(20,4.74,7.31,1.81,6.13),
+ (21,5.58,7.49,1.39,6.57),(22,5.87,8.04,1.18,7.24),
+ (23,6.71,8.35,0.87,7.76),(23.46,7.67,8.1,0.32,8.02)]
+# Concentrate sections around the recessed seam and the lower fat rim.
+# The 3.3 percent depth adjustment compensates for the coarser folds.
+def rim(x,a,b,s) = max(s+0.4*(b-s),min(7.46,5.95+0.19*x,11.02-0.29*x,b-0.2*(b-s)))
+def rows(a,b,s,r) = [a,a+0.16*(s-a),a+0.58*(s-a),s-min(0.55,(s-a)*0.25),s,
+    s+min(0.55,(r-s)*0.5),s+0.72*(r-s),r,r+0.52*(b-r),r+0.91*(b-r),b]
+def ring(x,a,b,d,seam) = [(x-12,-z*(1.033*d+z*z*min(1,d/3)*v),9.5-y)
+    for s in [max(a+0.23*(b-a),min(seam,b-0.25*(b-a)))]
+    for q in [rows(a,b,s,rim(x,a,b,s))]
+    for i in range(20) for y in [q[min(i,20-i)]]
+    for z in [(1 if i<10 else -1)*sqrt(max(0,1-((2*y-a-b)/(b-a))**2))]
+    for v in [-0.84*exp(-2.87*(y-s)**2)+0.29*exp(-1.32*(y-b+1.12)**2)]]
+steak_body = loft([ring(x,a,b,d,s) for (x,a,b,d,s) in _profile])
+    | mat("steak",color="#ba2821",roughness=0.39)

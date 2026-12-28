@@ -15734,3 +15734,10 @@ GPT-6.3 Astra authored a 864-triangle C14 mesh versus 4,184 near.
 The far mesh matched all 435 silhouette samples. Controlled GL verified
 the detail switch and exact near restoration. CSB and DM1 tests passed.
 Natural transitions and sustained frame times remain open.
+
+## CSB G565 distance detail
+
+GPT-6.3 Astra authored an 880-triangle C14 mesh versus 3,328 near.
+Both matched 250 silhouette samples per edition. Controlled GL verified
+the detail switch and exact near restoration. CSB and DM1 tests passed.
+Natural transitions and sustained frame times remain open.

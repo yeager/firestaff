@@ -20,11 +20,13 @@ def main():
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "bread", "worm_round", "worm_round_far", "screamer_slice",
-                                 "screamer_slice_far", "shank_bone", "dragon_steak", "gem", "round_potion"))
+                                 "screamer_slice_far", "shank_bone", "dragon_steak",
+                                 "dragon_steak_far", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     model = args.model
+    steak = model in ("dragon_steak", "dragon_steak_far")
     slice_sides = {"screamer_slice": 64, "screamer_slice_far": 16}.get(model)
     obj = args.work_dir / (model + ".obj")
     source = pathlib.Path(__file__).with_name(model + ".pipe")
@@ -111,7 +113,7 @@ def main():
         materials = {"core": 0, "rays": 4}
     elif model == "key":
         materials = {"blade": 0}
-    elif model == "dragon_steak":
+    elif steak:
         materials = {"steak_body": 0}
     elif model == "shank_bone":
         materials = {"bone": 2, "cut": 3}
@@ -160,8 +162,8 @@ def main():
             if len(indices) < 3 or min(indices) < 0 or max(indices) >= len(source_indices):
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
-            cap = len(indices) > 4 and (slice_sides or model in (
-                "bread", "dragon_steak", "gem", "round_potion", "corn_far", "cheese_far"))
+            cap = len(indices) > 4 and (slice_sides or steak or model in (
+                "bread", "gem", "round_potion", "corn_far", "cheese_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -176,7 +178,7 @@ def main():
                 v = [r[k]-p[k] for k in range(3)]
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
-                if cap and model == "dragon_steak" and cross[0]*p[0] <= 0:
+                if cap and steak and cross[0]*p[0] <= 0:
                     raise ValueError("Reversed steak cap")
                 if cap and model in ("bread", "gem") and cross[2]*p[2] <= 0:
                     raise ValueError(f"Reversed {model} cap")
@@ -241,7 +243,7 @@ def main():
                               (y < 0.48 or 1.03 < y < 1.47)) or
                               (y > 4.44 and x < 3.56)):
                             band = 1
-                    elif model == "dragon_steak":
+                    elif steak:
                         # G565 has two red lobes, a recessed seam, pale
                         # lower rim and a dark pit near the high shoulder.
                         x = (p[0]+q[0]+r[0])/3+12
@@ -648,7 +650,7 @@ def main():
             raise ValueError(f"{model} has an open or reversed edge in a capped loft")
     food_heights = {"cheese_far": 15, "corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
                     "screamer_slice": 23,
-                    "screamer_slice_far": 23, "dragon_steak": 10}
+                    "screamer_slice_far": 23, "dragon_steak": 10, "dragon_steak_far": 10}
     if model in food_heights and vertices:
         # G570 has 24 rows but its uppermost row contains only shadow.
         low, high = min(p[1] for p in vertices), max(p[1] for p in vertices)

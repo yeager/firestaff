@@ -17,6 +17,7 @@ typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_screamer_slice_far_mesh.inc"
 #include "csb_v22_shank_bone_mesh.inc"
 #include "csb_v22_dragon_steak_mesh.inc"
+#include "csb_v22_dragon_steak_far_mesh.inc"
 
 /* ReDMCSB DUNGEON.C G0237:243 and DUNVIEW.C G0209:1429,
  * F0115:4927-4933 select G504. F31E names C174 SHANK. The black
@@ -104,7 +105,8 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
  * row is shadow, leaving 23 rows of flesh, blue rim and green skin.
  * G0237:244 and G0209:1490 select G565 for C175. The fork visible
  * on G047 runs across the cut above the pale lower rim. */
-enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR, CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR };
+enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR,
+       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR };
 
 static int cut_food_build(int index, float *vertices, size_t capacity, int *vertex_count)
 {
@@ -126,7 +128,9 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
         {worm_round_far_points,worm_round_far_faces,
          sizeof(worm_round_far_faces)/sizeof(FoodFace),27,28,23,8},
         {corn_far_points,corn_far_faces,sizeof(corn_far_faces)/sizeof(FoodFace),27,6,10,4},
-        {cheese_far_points,cheese_far_faces,sizeof(cheese_far_faces)/sizeof(FoodFace),25,20,15,4}
+        {cheese_far_points,cheese_far_faces,sizeof(cheese_far_faces)/sizeof(FoodFace),25,20,15,4},
+        {dragon_steak_far_points,dragon_steak_far_faces,
+         sizeof(dragon_steak_far_faces)/sizeof(FoodFace),25,10,10,8}
     };
     const Point *points = food[index].points;
     const FoodFace *faces = food[index].faces;
@@ -370,25 +374,32 @@ static int corn_build(const DM1ModernCreatureMesh *mesh, float *vertices,
     return n == count;
 }
 
+static int distant_food_index(int subtype)
+{
+    switch (subtype) {
+    case 30: return CUT_CORN_FAR;
+    case 32: return CUT_CHEESE_FAR;
+    case 33: return CUT_SLICE_FAR;
+    case 34: return CUT_WORM_FAR;
+    case 36: return CUT_STEAK_FAR;
+    default: return -1;
+    }
+}
+
 int csb_v22_food_uses_distant_model(int subtype, int depth, int view_cell)
 {
     /* ReDMCSB DUNVIEW.C F0115:5001-5026, MEDIA671. Keep full detail at
      * native size and C21. Use the reduced cut only at C14 or beyond. */
-    return (subtype == 30 || (subtype >= 32 && subtype <= 34)) &&
-           view_cell >= 0 && view_cell < 4 &&
-           (depth >= 3 || (depth == 2 && view_cell < 2));
+    return view_cell >= 0 && view_cell < 4 &&
+           (depth >= 3 || (depth == 2 && view_cell < 2)) &&
+           distant_food_index(subtype) >= 0;
 }
 
 int csb_v22_distant_food_build(int subtype, float *vertices, size_t capacity, int *vertex_count)
 {
-    if (!vertices || !vertex_count) return 0;
-    switch (subtype) {
-    case 30: return cut_food_build(CUT_CORN_FAR, vertices, capacity, vertex_count);
-    case 32: return cut_food_build(CUT_CHEESE_FAR, vertices, capacity, vertex_count);
-    case 33: return cut_food_build(CUT_SLICE_FAR, vertices, capacity, vertex_count);
-    case 34: return cut_food_build(CUT_WORM_FAR, vertices, capacity, vertex_count);
-    default: return 0;
-    }
+    int index = distant_food_index(subtype);
+    if (!vertices || !vertex_count || index < 0) return 0;
+    return cut_food_build(index, vertices, capacity, vertex_count);
 }
 
 int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
