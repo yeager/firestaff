@@ -50282,7 +50282,21 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
         profile->runtime.party_state_valid = previous_party_valid;
         return 0;
     }
+    /* REVIVE.C F0280:277-283 calls F0394 for the first candidate
+     * immediately after F0368 sets the leader. F31's C013 spell area
+     * therefore has a caster even while the candidate menus are disabled. */
+    if (champion_index == 0 && m11_csb_is_fmtowns_profile(profile) &&
+        csb_v1_runtime_set_magic_caster(&profile->runtime, 0) < 0) {
+        (void)csb_v1_runtime_set_candidate_champion_ordinal(&profile->runtime, 0);
+        (void)csb_v1_runtime_set_party_state(&profile->runtime, &previous_party);
+        profile->runtime.party_state_valid = previous_party_valid;
+        return 0;
+    }
     m11_sync_csb_state_from_boot_profile(state, profile);
+    if (champion_index == 0 && m11_csb_is_fmtowns_profile(profile)) {
+        (void)m11_csb_spell_sync_runtime_to_legacy(state);
+        state->spellPanelOpen = 1;
+    }
     return state->world.party.championCount == champion_index + 1 &&
            state->world.party.champions[champion_index].present;
 }
@@ -106219,7 +106233,6 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                        (size_t)framebufferWidth *
                            (size_t)framebufferHeight);
             } else if (state->inventoryPanelActive &&
-                       !state->candidateMirrorPanelActive &&
                        m11_csb_is_fmtowns_profile(
                            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
                 /* PANEL.C F0355/F0347 replaces only C003 with C017.
@@ -106232,6 +106245,21 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                     framebufferWidth, framebufferHeight);
                 m11_draw_csb_fmtowns_movement(state, framebuffer,
                     framebufferWidth, framebufferHeight);
+                if (state->candidateMirrorPanelActive) {
+                    const CSB_V1_BootProfile *profile =
+                        (const CSB_V1_BootProfile *)state->csbBootProfile;
+                    const int japanese =
+                        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                    /* STARTUP2.C F0456 hatches C013 and C011 after F0280
+                     * opens the candidate panel. F0355 already hatches C009.
+                     * The Towns EGB checker is anchored to screen coordinates. */
+                    m11_hatch_rect(framebuffer, framebufferWidth,
+                        framebufferHeight, 233, japanese ? 50 : 42,
+                        87, 33, 0u, 1);
+                    m11_hatch_rect(framebuffer, framebufferWidth,
+                        framebufferHeight, 233, japanese ? 85 : 77,
+                        87, japanese ? 72 : 45, 0u, 1);
+                }
             } else if (!state->inventoryPanelActive) {
                 /* Preserve the exact profile aperture across HUD drawing.
                  * F31 C696 C007 is (0,33) EN / (0,31) JP; other CSB

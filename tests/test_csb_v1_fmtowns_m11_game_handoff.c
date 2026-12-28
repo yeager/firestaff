@@ -4169,6 +4169,34 @@ static int f31_check_candidate_body_slots(M11_GameViewState *view)
     return checked > 6 * 256;
 }
 
+/* F0456 hatches the two right-column source zones after F0280.
+ * The native EGB checker writes black at screen-anchored even parity. */
+static int f31_check_candidate_disabled_controls(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    uint8_t actual[320 * 200];
+    int japanese, tops[2], heights[2], visible[2] = {0, 0};
+    if (!view || !view->candidateMirrorPanelActive ||
+        !(profile = view->csbBootProfile) ||
+        profile->runtime.magic_caster_index != 0 || !view->spellPanelOpen)
+        return 0;
+    japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    tops[0] = japanese ? 50 : 42;
+    tops[1] = japanese ? 85 : 77;
+    heights[0] = 33;
+    heights[1] = japanese ? 72 : 45;
+    f31_draw_source_frame(view, actual, 320, 200);
+    for (int zone = 0; zone < 2; ++zone)
+        for (int y = tops[zone]; y < tops[zone] + heights[zone]; ++y)
+            for (int x = 233; x < 320; ++x) {
+                uint8_t pixel = actual[y * 320 + x];
+                if (((x ^ y) & 1) == 0) {
+                    if (pixel != 0) return 0;
+                } else if (pixel != 0) ++visible[zone];
+            }
+    return visible[0] > 0 && visible[1] > 0;
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4260,6 +4288,8 @@ static int test_f31_new_game_route(void)
     check_f31_inventory_values(view);
     CHECK(f31_check_candidate_body_slots(view),
           "F31 candidate F0291 draws original body frames and icons");
+    CHECK(f31_check_candidate_disabled_controls(view),
+          "F31 candidate F0394/F0456 draws and hatches the right controls");
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     ready = csb_v1_fmtowns_f0346_candidate_rectangles(
         profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size, boxes);

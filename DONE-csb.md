@@ -15571,3 +15571,11 @@ both original F31 dungeon records. Natural attacking teleports remain open.
 The Unix CI matrix now runs the self-contained runtime, render extent,
 shared item and depth-of-field checks. All four passed locally without
 configured game media. The GL check can skip when no context is available.
+
+## CSB F31 candidate controls
+
+The first candidate initializes the spell caster and the candidate panel
+hatches the original spell and action control zones. F31E/J focused routes
+passed the control checks. The F31J Tsugaru comparison matched the spell,
+action and movement regions. The original-media walk and route viewport
+tests also passed against the recorded emulator hashes.
