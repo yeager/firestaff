@@ -19655,3 +19655,17 @@ for the selected champion and insertion for an unselected champion.
 The previous runtime fails the selected case. The full local runtime
 accumulator passes. This tests redraw ownership with controlled slots,
 and does not establish a naturally timed UI or pixel comparison.
+
+## CSB F0345 poison label ownership
+
+PANEL.C F0345:1601 draws the poison label while PoisonEventCount is
+nonzero. The CSB party mirror now projects that count into M11's
+poison display field instead of the legacy accumulated PoisonDose,
+which can remain nonzero after the last C75 expires. The native
+runtime's poison state and event scheduling are unchanged.
+
+The focused original F31E MINI.DAT test checks two active chains,
+one remaining chain and no chains after terminal C75 dispatches.
+The previous mirror fails, and the full local runtime accumulator
+passes. This verifies the presentation receipt, not a naturally
+timed poisoning encounter or a pixel comparison.

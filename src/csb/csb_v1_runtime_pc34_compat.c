@@ -3354,7 +3354,10 @@ int csb_v1_runtime_party_mirror_receipt_from_profile_pc34(
         dst->cell = (unsigned char)(src->Cell & 3u);
         dst->direction = (unsigned char)(src->Direction & 3u);
         dst->wounds = src->Wounds;
-        dst->poisonDose = src->PoisonDose;
+        /* PANEL.C F0345:1601 draws the poison label while
+         * PoisonEventCount is nonzero. The M11 field is a display
+         * projection here, not the legacy accumulated PoisonDose. */
+        dst->poisonDose = src->PoisonEventCount;
         out_receipt->csbwin_poison_count[i] = src->PoisonEventCount;
         dst->food = src->Food;
         dst->water = src->Water;

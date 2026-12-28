@@ -21698,6 +21698,11 @@ if(BUILD_TESTING)
                 PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         endif()
         if(_edition STREQUAL "E")
+            add_test(NAME csb_f0345_poison_mirror_original_E
+                COMMAND test_csb_v1_runtime_tick_accumulator --original-f0345-poison-mirror
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_f0345_poison_mirror_original_E
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
             add_test(NAME csb_f0302_chest_viewport_original_E
                 COMMAND test_csb_v1_runtime_tick_accumulator --original-f0302-chest-viewport
                 "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")

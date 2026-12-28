@@ -23676,6 +23676,66 @@ done:
     return !ok;
 }
 
+/* PANEL.C F0345:1601 tests PoisonEventCount, including after C75 expires. */
+static int test_original_f0345_poison_mirror(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p));
+    CSB_V1_RuntimePartyMirrorReceipt_PC34 *mirror = calloc(1, sizeof(*mirror));
+    uint8_t bytes[32684];
+    unsigned checksum = 0;
+    int ok = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) { free(p); free(mirror); return 77; }
+    if (!p || !mirror || fseek(source, 10092, SEEK_SET) ||
+        fread(bytes, 1, sizeof(bytes), source) != sizeof(bytes)) {
+        fclose(source); free(p); free(mirror); return 1;
+    }
+    fclose(source);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes)) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_runtime_init(p, NULL);
+    p->dungeon_handle = &d;
+    p->variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p->party_state_valid = 1;
+    p->champion_count = p->party_state.ChampionCount = 1;
+    p->csbwin_party_sleeping = 1;
+    {
+        CSB_V1_Champion *c = &p->party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->PoisonDose = 77; /* legacy accumulated value is not the label owner */
+        c->PoisonEventCount = 2;
+        for (int count = 2; count >= 0; --count) {
+            if (!csb_v1_runtime_party_mirror_receipt_from_profile_pc34(p, mirror) ||
+                mirror->party.champions[0].poisonDose != count ||
+                mirror->csbwin_poison_count[0] != count) goto cleanup;
+            if (count) {
+                struct DM1_Event_V1 event = {0};
+                event.type = DM1_EVENT_POISON_CHAMPION;
+                event.map_time = DM1_MAP_TIME_MAKE(0, p->game_time);
+                event.b_mapX = 1; /* terminal C75 attack */
+                if (csb_v1_runtime_add_timeline_event(p, &event) < 0 ||
+                    csb_v1_runtime_tick_v1(p) != 1 ||
+                    c->PoisonEventCount != count - 1) goto cleanup;
+            }
+        }
+        ok = 1;
+    }
+cleanup:
+    p->dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(p);
+done:
+    csb_v1_dungeon_free(&d);
+    free(mirror);
+    free(p);
+    printf("F0345 original-map poison label ownership: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 /* CHAMPION.C F0300/F0301 mark the selected viewport for chest slots. */
 static int test_original_f0302_chest_viewport(const char *path)
 {
@@ -29422,6 +29482,8 @@ int main(int argc, char **argv)
         return test_original_f0349_floor_food(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0259-quiver-redraw") == 0)
         return test_original_f0259_quiver_redraw(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0345-poison-mirror") == 0)
+        return test_original_f0345_poison_mirror(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0302-chest-viewport") == 0)
         return test_original_f0302_chest_viewport(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0261-invisibility-status") == 0)
