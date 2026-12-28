@@ -7,7 +7,7 @@
 static inline bool gr_low_jp_scene_alt_root(TheronV1SceneColdMappedBus *b,
  uint16_t *root)
 {
- if(!b || !root || !gr_word(b,0x21e4u,0x4b6eu)) return false;
+ if(!b || !root || !gr_low_jp_scene_threshold_outer(b)) return false;
  static const uint16_t roots[]={0x4bf7u,0x4c50u,0x4bffu,0x4c18u,0x4c2cu,0x4c34u};
  for(unsigned i=0;i<sizeof roots/sizeof roots[0];i++)
   if(gr_word(b,0x21e1u,roots[i]) || gr_word(b,0x2001u,roots[i])) {
@@ -29,7 +29,7 @@ static inline bool gr_low_jp_scene_alt_draw_bitmap_frame(TheronV1SceneColdMapped
  if(!c || (c->p&0x28u) || !gr_low_jp_draw_mapper_frame(b) ||
     b->mpr[5]!=0x70u || !gr_code(b,0xb920u,code,sizeof code) ||
     !gr_word(b,0x21e6u,0x4621u) ||
-    !gr_word(b,0x21e4u,0x4b6eu)) return false;
+    !gr_low_jp_scene_threshold_outer(b)) return false;
  return (c->pc==0xb920u || c->pc==0xb927u) &&
    c->sp==0xe0u && gr_low_jp_scene_alt_word(b,0x21e1u);
 }

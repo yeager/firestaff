@@ -7,6 +7,10 @@ source-qualified stack frames. Focused tests and native debug checks pass
 on trv2. Strict original-media replay remains partial at JP $4B6F (frame
 3385) and US $C2EB (frame 3147), with zero position changes.
 
+## 2026-12-28 — verify regional scene handoffs
+
+The JP second scene and selected bitmap continuations and the US clip return and nested descriptor paths pass focused and native debug checks. Strict original-media replay reaches JP $4622 at frame 3385 and US $C364 at frame 3147. Both remain partial with zero position changes.
+
 ## 2026-12-21 — compare native facing selection and collision gate
 
 ## 2026-12-28 — verify regional bitmap and clip handoffs

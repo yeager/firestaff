@@ -9,7 +9,7 @@ static inline bool gr_low_jp_scene_threshold_frame(
   0xc9,0x20,0xb0,0x05,0xa9,0x0e,0x8d,0xf8,0x4b};
  if(!b || !c || (c->p&0x28u) || c->sp!=0xe2u ||
     b->mpr[3]!=0x6du || b->mpr[5]!=0x70u || b->mpr[6]!=0x69u ||
-    !gr_low_jp_scene_caller_root(b) || !gr_word(b,0x21e4u,0x4b6eu) ||
+    !gr_low_jp_scene_caller_root(b) || !gr_low_jp_scene_threshold_outer(b) ||
     !gr_code(b,0x4bdbu,code,sizeof code)) return false;
  switch(c->pc) {
  case 0x4bdb: case 0x4bde: case 0x4be1: case 0x4be3:

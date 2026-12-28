@@ -12,7 +12,7 @@ static inline bool gr_low_jp_scene_threshold_next_mapper_root(
  if(!b || !ret || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[3]!=0x6d || b->mpr[6]!=0x69 ||
     b->mpr[7]!=0 || !gr_low_jp_scene_caller_root(b) ||
-    !gr_word(b,0x21e4u,0x4b6eu) || !gr_word(b,0x21e1u,0x4bffu) ||
+    !gr_low_jp_scene_threshold_outer(b) || !gr_word(b,0x21e1u,0x4bffu) ||
     !gr_code(b,0x4bfdu,(const uint8_t[]){0x20,0xa8,0x48},3) ||
     !gr_code(b,0x48a8u,setup,sizeof setup) ||
     !gr_code(b,0x44fbu,map,sizeof map)) return false;
@@ -65,7 +65,7 @@ static inline bool gr_low_jp_scene_threshold_next_step(
  static const uint8_t end[]={0xfa,0x60};
  if(!b || !cpu || !cycles || (cpu->p&0x28u) ||
     b->mpr[3]!=0x6d || b->mpr[5]!=0x70 || b->mpr[6]!=0x69 ||
-    !gr_low_jp_scene_caller_root(b) || !gr_word(b,0x21e4u,0x4b6eu) ||
+    !gr_low_jp_scene_caller_root(b) || !gr_low_jp_scene_threshold_outer(b) ||
     !gr_code(b,0x4c56u,end,sizeof end) ||
     !gr_code(b,0x4bfdu,(const uint8_t[]){0x20,0xa8,0x48},3)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
@@ -77,9 +77,10 @@ static inline bool gr_low_jp_scene_threshold_next_step(
   if(c.sp!=0xe2u || !gr_pop(b,&c,&c.x)) return false;
   gr_nz(&c,c.x); ++c.pc; n=4; break;
  case 0x4c57:
-  if(c.sp!=0xe3u || !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
-     (lo|((unsigned)hi<<8))!=0x4b6eu) return false;
-  c.pc=0x4b6fu; n=7; break;
+  if(c.sp!=0xe3u || !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+  { uint16_t ret=(uint16_t)(lo|((unsigned)hi<<8));
+    if(ret!=0x4b6eu && ret!=0x4b7eu) return false;
+    c.pc=(uint16_t)(ret+1u); n=7; } break;
  default: return false;
  }
  *cpu=c; *cycles=n; return true;

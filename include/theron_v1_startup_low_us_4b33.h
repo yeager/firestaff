@@ -309,7 +309,29 @@ static inline bool theron_v1_startup_low_us_4b33_finish_clip_frame(
 {
  return b && b->bound && c && !(c->p&0x28u) && b->mpr[2]==0x68 &&
   b->mpr[5]==0x70 && b->mpr[6]==0x69 && c->pc>=0xc2d2 && c->pc<0xc39e &&
-  c->sp<=0xde && lub_word(b,0x21df,0xc3fa) && lub_word(b,0x21e1,0xc1e4) &&
+  c->sp<=0xde && (c->pc!=0xc2d2 || c->sp==0xde) && lub_word(b,0x21df,0xc3fa) && lub_word(b,0x21e1,0xc1e4) &&
+  lub_word(b,0x2003,0xc1e2) &&
+  (lub_word(b,0x2001,0x4b35) || lub_word(b,0x2001,0x4b3e));
+}
+/* $C407 calls the second clipping entry at $C2EB. The preceding
+ * $C2D2 call has returned, so this frame replaces $C3FA with $C409. */
+static inline bool theron_v1_startup_low_us_4b33_finish_second_clip_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && b->bound && c && !(c->p&0x28u) && b->mpr[2]==0x68 &&
+  b->mpr[5]==0x70 && b->mpr[6]==0x69 && c->pc>=0xc2eb && c->pc<0xc39e &&
+  c->sp<=0xde && (c->pc!=0xc2eb || c->sp==0xde) && lub_word(b,0x21df,0xc409) && lub_word(b,0x21e1,0xc1e4) &&
+  lub_word(b,0x2003,0xc1e2) &&
+  (lub_word(b,0x2001,0x4b35) || lub_word(b,0x2001,0x4b3e));
+}
+/* $C423 calls the nested clip entry at $C321. Its return word
+ * replaces the preceding $C409 frame and resumes at $C426. */
+static inline bool theron_v1_startup_low_us_4b33_finish_nested_clip_frame(
+ TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return b && b->bound && c && !(c->p&0x28u) && b->mpr[2]==0x68 &&
+  b->mpr[5]==0x70 && b->mpr[6]==0x69 && c->pc>=0xc321 && c->pc<0xc39e &&
+  c->sp==0xde && lub_word(b,0x21df,0xc425) && lub_word(b,0x21e1,0xc1e4) &&
   lub_word(b,0x2003,0xc1e2) &&
   (lub_word(b,0x2001,0x4b35) || lub_word(b,0x2001,0x4b3e));
 }

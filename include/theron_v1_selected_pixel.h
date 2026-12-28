@@ -21,4 +21,6 @@ bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *,
 bool theron_v1_selected_pixel_transfer_begin(TheronV1NativeLoadedTia *,
     const TheronV1SelectedPixelSource *,TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,unsigned master_per_cycle);
+bool theron_v1_selected_pixel_low_jp_scene_outer(TheronV1SceneColdMappedBus *);
+uint16_t theron_v1_selected_pixel_low_jp_direct_caller(TheronV1SceneColdMappedBus *);
 #endif

@@ -31,7 +31,7 @@ static bool valid(const TheronV1SelectedBitmapSource *s,
     uint8_t lo=0,hi=0;
     if (low && (!rd(b,0x2001,&lo) || !rd(b,0x2002,&hi))) return false;
     uint16_t threshold=draw ? theron_v1_selected_pixel_low_jp_threshold_caller(b) : 0;
-    uint16_t caller=threshold?threshold:draw?(draw==1u?0x4b16u:0x4b58u):scene?0x4b1cu:wait?0x4904u:sprite?sprite:low?(uint16_t)(lo|((unsigned)hi<<8)):glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
+    uint16_t caller=threshold?threshold:draw?(draw==1u?0x4b16u:theron_v1_selected_pixel_low_jp_direct_caller(b)):scene?0x4b1cu:wait?0x4904u:sprite?sprite:low?(uint16_t)(lo|((unsigned)hi<<8)):glyph?(eq(b,0x2001,0x42)?0xda42u:0xda3au):(b?theron_v1_selected_bitmap_caller(b,s?s->jp:false):0);
     static const uint8_t tables[]={0xff,0x7f,0x3f,0x1f,0x0f,0x07,0x03,0x01,
         0x80,0xc0,0xe0,0xf0,0xf8,0xfc,0xfe,0xff};
     if (!s || s->tag!=UINT32_C(0x53425031) || !b || !b->bound || !c ||

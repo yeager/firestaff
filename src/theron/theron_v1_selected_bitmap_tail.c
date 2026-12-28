@@ -45,7 +45,7 @@ static unsigned draw_shift(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *
     /* The $4BFF inline root becomes $4CFF after INC $02.
      * The saved pointer is $0000 on this frame. */
     if (b->mpr[3]==0x6d && b->mpr[6]==0x69 &&
-        eq(b,0x21e4,0x6e) && eq(b,0x21e5,0x4b) &&
+        theron_v1_selected_pixel_low_jp_scene_outer(b) &&
         eq(b,0x21e1,0x00) && eq(b,0x21e2,0x00) && eq(b,0x21e3,0xff) &&
         eq(b,0x4bfd,0x20) && eq(b,0x4bfe,0xa8) && eq(b,0x4bff,0x48)) {
         uint8_t expected_sp=c->pc<=0x59b0u?0xe0:
@@ -65,7 +65,7 @@ static unsigned draw_shift(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *
     if (c->pc<0x59b3u) return 0;
     /* $59A3 has saved the dispatch target in $03/$04. */
     if (b->mpr[3]==0x6d && b->mpr[6]==0x69 &&
-        eq(b,0x21e4,0x6e) && eq(b,0x21e5,0x4b) &&
+        theron_v1_selected_pixel_low_jp_scene_outer(b) &&
         c->sp==(c->pc==0x59b3u?0xe1u:0xe2u)) {
         static const uint16_t roots[]={0x4bf7,0x4c50,0x4bff,0x4c18,0x4c2c,0x4c34};
         for (unsigned i=0;i<sizeof roots/sizeof roots[0];i++) {
@@ -77,6 +77,10 @@ static unsigned draw_shift(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *
     }
     if (c->sp==(c->pc==0x59b3u?0xe1u:0xe2u) && eq(b,0x21e3,0x2a) && eq(b,0x21e4,0x4b) &&
         eq(b,0x2003,0x1c) && eq(b,0x2004,0x4b)) return 1;
+    if (c->sp==(c->pc==0x59b3u?0xe4u:0xe5u) &&
+        eq(b,0x2003,0x8a) && eq(b,0x2004,0x4b) &&
+        eq(b,0x4b82,0x20) && eq(b,0x4b83,0xa8) && eq(b,0x4b84,0x48))
+        return 4;
     if (c->sp==(c->pc==0x59b3u?0xe3u:0xe4u) && eq(b,0x2003,0x5e) && eq(b,0x2004,0x4b)) return 3;
     return 0;
 }
@@ -98,7 +102,10 @@ static uint16_t draw_caller(TheronV1SceneColdMappedBus *b,unsigned draw,
                 return roots[i];
         }
     }
-    return draw==1u?0x4b16u:0x4b58u;
+    if(draw==4u) return 0x4b84u;
+    if(draw==3u && c && c->pc>=0x59b3u && c->pc<=0x59b6u &&
+       eq(b,0x2003,0x8a) && eq(b,0x2004,0x4b)) return 0x4b84u;
+    return draw==1u?0x4b16u:theron_v1_selected_pixel_low_jp_direct_caller(b);
 }
 
 static bool valid(const TheronV1SelectedBitmapSource *s,
@@ -164,8 +171,9 @@ bool theron_v1_selected_bitmap_tail_owns(const TheronV1SelectedBitmapSource *s,
     if (theron_v1_selected_bitmap_second_frame(b,s->jp) &&
         c->pc==(uint16_t)((s->jp?0xc871u:0xc87fu)+6u)) return false;
     if (low && s->jp && (c->pc==0x4e47u || c->pc==0x4e55u)) return false;
-    if (c->pc==(uint16_t)(theron_v1_selected_bitmap_caller(b,s->jp)+6u))
-        return c->sp==0xe1u+shift && raw(b,c->sp,shift?
+    if ((draw==4u && c->pc==0x4b8au) ||
+        c->pc==(uint16_t)(theron_v1_selected_bitmap_caller(b,s->jp)+6u))
+        return c->sp==0xe1u+shift && raw(b,c->sp,(shift && draw!=4u)?
             theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u));
     if (q>=0xb95bu && q<=0xb98eu) return c->sp==0xdfu+shift;
     if (c->pc>=hp && c->pc<=hp+19u) return !low || s->jp || theron_v1_startup_4e44_outline_pixel_frame(b);
@@ -229,7 +237,7 @@ bool theron_v1_selected_bitmap_tail_step(const TheronV1SelectedRectAddressSource
     if (c.pc==(uint16_t)(caller+6u)) {
         uint16_t pc=c.pc;
         if (c.sp!=0xe1u+shift || (!shift && !eq(b,(uint16_t)(pc-1u),0x28u)) || !eq(b,pc,0x60u) ||
-            !raw(b,c.sp,shift?theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u)) ||
+            !raw(b,c.sp,(shift && draw!=4u)?theron_v1_selected_bitmap_ground_return(b,s->jp):(s->jp?0x4621u:0x4627u)) ||
             !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
         c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
         *cpu=c; *cycles=7; return true;

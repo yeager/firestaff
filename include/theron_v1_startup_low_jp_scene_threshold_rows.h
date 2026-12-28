@@ -13,7 +13,7 @@ static inline bool gr_low_jp_scene_threshold_rows_code(TheronV1SceneColdMappedBu
  static const uint8_t third[]={0x20,0xa8,0x48};
  static const uint8_t end[]={0xfa,0x60};
  return b && b->bound && b->mpr[3]==0x6d && b->mpr[6]==0x69 &&
-  gr_low_jp_scene_caller_root(b) && gr_word(b,0x21e4u,0x4b6eu) &&
+  gr_low_jp_scene_caller_root(b) && gr_low_jp_scene_threshold_outer(b) &&
   gr_code(b,0x4c05u,first,sizeof first) &&
   gr_code(b,0x4c1eu,second,sizeof second) &&
   gr_code(b,0x4c32u,third,sizeof third) &&
@@ -86,9 +86,10 @@ static inline bool gr_low_jp_scene_threshold_rows_step(
   if(c.sp!=0xe2u || !gr_pop(b,&c,&c.x)) return false;
   gr_nz(&c,c.x); ++c.pc; n=4;
  } else if(c.pc==0x4c3bu) {
-  if(c.sp!=0xe3u || !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi) ||
-     (lo|((unsigned)hi<<8))!=0x4b6eu) return false;
-  c.pc=0x4b6fu; n=7;
+  if(c.sp!=0xe3u || !gr_pop(b,&c,&lo) || !gr_pop(b,&c,&hi)) return false;
+  { uint16_t ret=(uint16_t)(lo|((unsigned)hi<<8));
+    if(ret!=0x4b6eu && ret!=0x4b7eu) return false;
+    c.pc=(uint16_t)(ret+1u); n=7; }
  } else {
   if(c.sp!=0xe2u) return false;
   switch(c.pc) {

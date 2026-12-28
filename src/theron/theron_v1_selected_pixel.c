@@ -69,11 +69,21 @@ static bool low_jp_draw_outer(TheronV1SceneColdMappedBus *b)
  for(unsigned i=0;i<sizeof outer;i++) if(!eq(b,(uint16_t)(0x21ef+i),outer[i])) return false;
  return true;
 }
+/* The second BSR uses the same bitmap body and retains $4B7E. */
+bool theron_v1_selected_pixel_low_jp_scene_outer(TheronV1SceneColdMappedBus *b)
+{
+ if(!b) return false;
+ if(stack_pair(b,0xe3,1,0x4b6e)) return true;
+ return stack_pair(b,0xe3,1,0x4b7e) &&
+  eq(b,0x4b7d,0x44) && eq(b,0x4b7e,0x22) &&
+  eq(b,0x4b7f,0x20) && eq(b,0x4b80,0xbf) && eq(b,0x4b81,0x43) &&
+  eq(b,0x4b82,0x20) && eq(b,0x4b83,0xa8) && eq(b,0x4b84,0x48);
+}
 uint16_t theron_v1_selected_pixel_low_jp_threshold_caller(
     TheronV1SceneColdMappedBus *b)
 {
  if(!low_jp_draw_outer(b) || b->mpr[3]!=0x6d || b->mpr[6]!=0x69 ||
-    !stack_pair(b,0xe3,1,0x4b6e)) return 0;
+    !theron_v1_selected_pixel_low_jp_scene_outer(b)) return 0;
  static const uint16_t roots[]={0x4bf7,0x4c50,0x4bff,0x4c18,0x4c2c,0x4c34};
  for(unsigned i=0;i<sizeof roots/sizeof roots[0];i++) {
   uint16_t r=roots[i];
@@ -82,6 +92,16 @@ uint16_t theron_v1_selected_pixel_low_jp_threshold_caller(
      eq(b,r,0x48)) return r;
  }
  return 0;
+}
+/* The second scene's direct bitmap follows the mapper latch call. */
+uint16_t theron_v1_selected_pixel_low_jp_direct_caller(TheronV1SceneColdMappedBus *b)
+{
+ if(eq(b,0x2001,0x84) && eq(b,0x2002,0x4b) &&
+    eq(b,0x4b7d,0x44) && eq(b,0x4b7e,0x22) &&
+    eq(b,0x4b7f,0x20) && eq(b,0x4b80,0xbf) && eq(b,0x4b81,0x43) &&
+    eq(b,0x4b82,0x20) && eq(b,0x4b83,0xa8) && eq(b,0x4b84,0x48))
+  return 0x4b84;
+ return 0x4b58;
 }
 /* The low draw has an extra BSR on the $4B0C path. The threshold
  * scene has the same pixel stack depth as that nested path. */
@@ -92,6 +112,7 @@ unsigned theron_v1_selected_pixel_low_jp_draw_shift(TheronV1SceneColdMappedBus *
  if(eq(b,0x2001,0x16) && eq(b,0x2002,0x4b) && stack_pair(b,0xe2,1,0x4b2a))
   return 1;
  if(eq(b,0x2001,0x58) && eq(b,0x2002,0x4b)) return 3;
+ if(theron_v1_selected_pixel_low_jp_direct_caller(b)==0x4b84) return 4;
  return 0;
 }
 bool theron_v1_selected_pixel_step(const TheronV1SelectedPixelSource *s,

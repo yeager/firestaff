@@ -7,14 +7,23 @@
 #include "theron_v1_selected_bitmap_mask.h"
 #include "theron_v1_selected_bitmap_tail.h"
 
+/* Both BSRs call the same bitmap setup. The second return is valid
+ * only when its adjacent coordinate loads and BSR still match the source. */
+static inline bool gr_low_jp_scene_threshold_outer(TheronV1SceneColdMappedBus *b)
+{
+ if(gr_word(b,0x21e4u,0x4b6eu)) return true;
+ return gr_word(b,0x21e4u,0x4b7eu) &&
+  gr_code(b,0x4b6fu,(const uint8_t[]){0xbd,0xb7,0x29,0x85,0x8a,
+   0xbd,0xbb,0x29,0x85,0x8b,0xa0,0x5e,0xa9,0x0d,0x44,0x22,0x20,0xbf,0x43,
+   0x20,0xa8,0x48},22);
+}
 /* The scene reaches the same direct $4B56 call as the low draw. The
  * $4B58 return and $4621 trampoline remain live on the hardware stack.
  * The inline helper consumes the JSR return and resumes at $B92A. */
 static inline bool gr_low_jp_scene_bitmap_frame(TheronV1SceneColdMappedBus *b,
  const TheronV1ColdCpu *c)
 {
- return c && c->sp==0xe2u && gr_low_jp_draw_bitmap_frame(b,c) &&
-     gr_word(b,0x21e3u,0x4b58u);
+ return c && gr_low_jp_draw_bitmap_frame(b,c);
 }
 static inline bool gr_low_jp_scene_bitmap_tii(TheronV1NativeLoadedTia *t,
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,unsigned ratio)
@@ -35,11 +44,7 @@ static inline bool gr_low_jp_scene_bitmap_inline_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  if(!c || !gr_low_jp_draw_inline_frame(b,c)) return false;
- unsigned off=c->pc-0x5981u;
- int delta=off==0?-2:off==1?-1:off<=14u?0:
-    off<=17u?1:off<=20u?2:off==21u?1:0;
- return c->sp==(uint8_t)(0xe2+delta) &&
-     (off>14u || gr_word(b,0x21e3u,0x4b58u));
+ return true;
 }
 static inline bool gr_low_jp_scene_bitmap_inline_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -50,8 +55,8 @@ static inline bool gr_low_jp_scene_bitmap_inline_step(
 static inline bool gr_low_jp_scene_bitmap_b92a_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
- return c && c->sp==0xe2u && gr_low_jp_draw_b92a_frame(b,c) &&
-     gr_word(b,0x2001u,0x4b58u);
+ return c && gr_low_jp_draw_b92a_frame(b,c) &&
+     gr_low_jp_draw_direct_word(b,0x2001u);
 }
 static inline bool gr_low_jp_scene_bitmap_b92a_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -67,7 +72,7 @@ static inline bool gr_low_jp_scene_bitmap_rect_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return c && gr_low_jp_draw_rect_frame(b,c) &&
-     gr_word(b,0x2001u,0x4b58u);
+     gr_low_jp_draw_direct_word(b,0x2001u);
 }
 static inline bool gr_low_jp_scene_bitmap_rect_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -86,7 +91,7 @@ static inline bool gr_low_jp_scene_bitmap_row_prefix_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return gr_low_jp_draw_row_prefix_frame(b,c) &&
-     gr_word(b,0x2001u,0x4b58u);
+     gr_low_jp_draw_direct_word(b,0x2001u);
 }
 static inline bool gr_low_jp_scene_bitmap_row_prefix_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -102,7 +107,7 @@ static inline bool gr_low_jp_scene_bitmap_row_loop_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return gr_low_jp_draw_row_loop_frame(b,c) &&
-     gr_word(b,0x2001u,0x4b58u);
+     gr_low_jp_draw_direct_word(b,0x2001u);
 }
 static inline bool gr_low_jp_scene_bitmap_row_loop_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -121,7 +126,7 @@ static inline bool gr_low_jp_scene_bitmap_row_return_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return gr_low_jp_draw_row_return_frame(b,c) &&
-     gr_word(b,0x2001u,0x4b58u);
+     gr_low_jp_draw_direct_word(b,0x2001u);
 }
 static inline bool gr_low_jp_scene_bitmap_row_return_step(
  TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -148,9 +153,9 @@ static inline bool gr_low_jp_scene_bitmap_pixel_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return b && c && c->pc>=0xb9a1u && c->pc<=0xba49u &&
-     theron_v1_selected_pixel_low_jp_draw_shift(b)==3u &&
-     ((c->pc<=0xb9ccu && c->sp==0xe0u) ||
-      (c->pc>=0xba05u && c->sp==0xdeu));
+     theron_v1_selected_pixel_low_jp_draw_shift(b)>=3u &&
+     ((c->pc<=0xb9ccu && c->sp==0xe0u+gr_low_jp_draw_direct_shift(b)) ||
+      (c->pc>=0xba05u && c->sp==0xdeu+gr_low_jp_draw_direct_shift(b)));
 }
 static inline bool gr_low_jp_scene_bitmap_pixel_step(
  const TheronV1SelectedPixelSource *s,TheronV1SceneColdMappedBus *b,
@@ -174,7 +179,7 @@ static inline bool gr_low_jp_scene_bitmap_mask_frame(
  TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return b && c && c->pc>=0xb9cdu && c->pc<=0xba04u &&
-     c->sp==0xe0u && theron_v1_selected_pixel_low_jp_draw_shift(b)==3u;
+     c->sp==0xe0u+gr_low_jp_draw_direct_shift(b) && theron_v1_selected_pixel_low_jp_draw_shift(b)>=3u;
 }
 static inline bool gr_low_jp_scene_bitmap_mask_step(
  const TheronV1SelectedBitmapSource *s,TheronV1SceneColdMappedBus *b,
@@ -209,14 +214,15 @@ static inline bool gr_low_jp_scene_bitmap_tail_frame(
  const TheronV1ColdCpu *c)
 {
  if (!s || !s->jp || !b || !c) return false;
- if (theron_v1_selected_pixel_low_jp_draw_shift(b)==3u)
+ if (theron_v1_selected_pixel_low_jp_draw_shift(b)>=3u)
      return theron_v1_selected_bitmap_tail_owns(s,b,c);
  /* $59B1 restores $01. At $59B3 the caller pointer is no longer
   * present, and the saved jump target in $03/$04 identifies this
   * direct $4B58 caller as $4B5E. The tail owner checks the retained
   * trampoline, source bytes and exact stack state. */
  return c->pc>=0x59b3u && c->pc<=0x59b6u &&
-     gr_word(b,0x2003u,0x4b5eu) &&
+     (gr_word(b,0x2003u,0x4b5eu) ||
+      (gr_word(b,0x2003u,0x4b8au) && gr_code(b,0x4b82u,(const uint8_t[]){0x20,0xa8,0x48},3))) &&
      theron_v1_selected_bitmap_tail_owns(s,b,c);
 }
 
@@ -277,7 +283,7 @@ static inline bool gr_low_jp_scene_bitmap_setup_frame(
  if(!b || !c || (c->p&0x28u) || b->mpr[3]!=0x6du ||
     b->mpr[5]!=0x70u || b->mpr[6]!=0x69u ||
     !gr_low_jp_scene_caller_root(b) ||
-    !gr_word(b,0x21e4u,0x4b6eu) ||
+    !gr_low_jp_scene_threshold_outer(b) ||
     !gr_code(b,0x4ba1u,code,sizeof code)) return false;
  if(c->pc==0x4ba1u) return c->sp==0xe3u;
  if(c->sp!=0xe2u) return false;

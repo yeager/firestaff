@@ -12,7 +12,7 @@ static inline bool gr_low_jp_scene_threshold_mapper_root(
  if(!b || !b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
     b->mpr[2]!=0x68 || b->mpr[3]!=0x6d || b->mpr[6]!=0x69 ||
     b->mpr[7]!=0 || !gr_low_jp_scene_caller_root(b) ||
-    !gr_word(b,0x21e4u,0x4b6eu) ||
+    !gr_low_jp_scene_threshold_outer(b) ||
     !gr_code(b,0x4bf5u,(const uint8_t[]){0x20,0xa8,0x48},3) ||
     !gr_code(b,0x4c4eu,(const uint8_t[]){0x20,0xa8,0x48},3) ||
     !gr_code(b,0x48a8u,setup,sizeof setup) ||
