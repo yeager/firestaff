@@ -20,16 +20,22 @@ def main():
         model, prefix, spans = "rive_burst", "rive_burst", (64, 93, 24)
     else:
         parts = {"bright": 1, "mist": 0}
-        model, prefix, spans = "rive_idle", "rive", (64, 13, 64)
+        model, prefix, spans = "rive_idle", "rive", (62, 12, 64)
     # The extended actor packet allows 24,300 vertices, six per quad.
     points, faces = export_model(model, 1, parts, args.work_dir, args.bob,
                                  max_faces=4050)
-    # Center each pose in its F31 envelope. The depth is authored.
+    # G607 has clear margins of one pixel at the bottom and sides.
+    # G608 at its native scale would rise to 1.0207 units, through
+    # the y=1 ceiling in csb_v22_scene_mesh.c emit_cell. Keep the
+    # width and reserve 0.01 world units above the upper strand.
     axes = list(zip(*points))
     lo = [min(axis) for axis in axes]
     scale = [span / (max(axis) - low) * 0.9 / 82
              for axis, low, span in zip(axes, lo, spans)]
-    points = [tuple((value - lo[k]) * scale[k] - (0 if k == 1 else spans[k] * 0.45 / 82)
+    if args.attack:
+        scale[1] = 0.99 / (max(axes[1]) - lo[1])
+    origin = (-spans[0] * 0.45 / 82, 0 if args.attack else 0.9 / 82, -spans[2] * 0.45 / 82)
+    points = [tuple((value - lo[k]) * scale[k] + origin[k]
                     for k, value in enumerate(point)) for point in points]
     normals = [[0.0] * 3 for _ in points]
     triangles = []

@@ -17123,3 +17123,25 @@ attaches a live C15. The destination opens the selected fakewall during
 the tick. The prior runtime leaves the C15 at its source. The full local
 accumulator suite also passed. Natural explosion and teleporter timing
 remain unverified.
+
+## CSB C08 Rive lights and attack
+
+F31E and F31J agree on G607 (64 by 13, pixel FNV-1a e5546287) and G608
+(64 by 93, 7b332497). The Bob model places 28 white and nine grey lights
+above the empty floor row. Its front projection matches the palette slots
+at all 832 G607 pixel centres before lighting, including 72 lit samples.
+
+The attack has four tapered eyes, a jagged white rim of varying width,
+unequal red strands, a shadow and scattered ash. Its front silhouette
+intersection over union rose from 42.7% to 57.6%. The mesh matches 215
+of 262 yellow and 655 of 762 black samples in G608. Retaining the
+original width and reducing the height from 1.0207 to 0.99 leaves
+clearance under the one-unit ceiling. The depth and overlapping strands
+remain interpretations of the front artwork.
+
+Strict Bob checks reported watertight parts. Repeat exports matched
+byte for byte. GCC and Clang passed the geometry checks. The F31E/J X11
+and software GL probes switched the C07 group to C08, checked the F0115
+mirror bit in both poses and restored the original frame exactly. The
+F31E idle and attack captures showed the lights and full upper strand.
+A natural encounter remains unverified.

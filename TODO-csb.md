@@ -4616,11 +4616,10 @@ occlusion and the source palette roles before enabling presentation.
 
 ## CSB Modern Rive attack
 
-The G607 idle and G608 attack models now follow the original light
-fields and attack palette. Verify natural encounters when a dungeon
-containing C08 is available. Review the upper attack strand against
-the ceiling in close views. The controlled F31E/J GPU probes cover
-transitions but do not prove a natural encounter.
+Verify a natural encounter when a dungeon containing C08 is available.
+Review the spacing of the red veil and the depth of the floor lights
+from several distances. The controlled F31E/J probes cover both poses
+and mirror states. The G608 upper strand now clears the ceiling.
 
 ## CSB Modern adaptive resolution performance
 

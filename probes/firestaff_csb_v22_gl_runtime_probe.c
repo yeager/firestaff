@@ -652,6 +652,66 @@ done:
     return ok;
 }
 
+/* Compare the visible atlas slots at native pixel centres, before lighting.
+ * G607 has isolated points. G608 has overlapping translucent-looking veils,
+ * so test its silhouette and yellow eyes rather than exact layer order. */
+static int check_rive_projection(const uint8_t *graphics, size_t graphics_size)
+{
+    static const uint8_t slots[] = {13, 15, 0, 8, 11, 12};
+    uint8_t indexed[64 * 93];
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    const float unit = 0.9f / 82.0f;
+    int ok = 0;
+    for (int attack = 0; attack <= 1; ++attack) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int height = attack ? 93 : 13, count;
+        int different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
+        if (!vertices ||
+            !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                607 + attack, indexed, sizeof(indexed), &receipt) ||
+            receipt.width != 64 || receipt.height != height ||
+            !csb_v22_shared_creature_build(8, 2, attack, vertices, capacity, &count))
+            goto done;
+        for (int y = 0; y < height; ++y) {
+            float sy = (height - y - 0.5f) * (attack ? 0.99f / height : unit);
+            for (int x = 0; x < 64; ++x) {
+                float sx = (x - 31.5f) * unit, nearest = -INFINITY;
+                uint8_t source = indexed[y*64 + x], projected = 4;
+                for (int i = 0; i < count; i += 3) {
+                    const float *a = vertices + i*8, *b = a+8, *c = b+8;
+                    float bx = b[0]-a[0], by = b[1]-a[1];
+                    float cx = c[0]-a[0], cy = c[1]-a[1];
+                    float dx = sx-a[0], dy = sy-a[1], det = bx*cy-by*cx;
+                    if (det <= 0) continue;
+                    float u = (dx*cy-dy*cx)/det, v = (bx*dy-by*dx)/det;
+                    if (u < 0 || v < 0 || u+v > 1) continue;
+                    float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
+                    if (z <= nearest) continue;
+                    int slot = (int)(4*a[3]) + 4*(int)(2*a[4]);
+                    if (slot < 0 || (size_t)slot >= sizeof(slots)) goto done;
+                    projected = slots[slot];
+                    nearest = z;
+                }
+                different += projected != source;
+                intersection += projected != 4 && source != 4;
+                combined += projected != 4 || source != 4;
+                eyes += projected == 11 && source == 11;
+                dark += projected == 0 && source == 0;
+            }
+        }
+        printf("CSB Rive G%d: differences=%d overlap=%d/%d yellow=%d black=%d\n",
+               607 + attack, different, intersection, combined, eyes, dark);
+        if ((!attack && different) ||
+            (attack && (100*intersection < 55*combined || eyes < 200 || dark < 600)))
+            goto done;
+    }
+    ok = 1;
+done:
+    free(vertices);
+    return ok;
+}
+
 static int check_rockpile_attack(CSB_V22_GLRenderer *renderer,
     const CSB_V22_DrawPacket *scene, const float projection[16],
     const uint8_t palette[16][3], const uint8_t *graphics, size_t graphics_size,
@@ -955,7 +1015,7 @@ int main(int argc, char **argv)
     size_t screamer_attack_changed = 0;
     size_t ghost_changed = 0;
     size_t ghost_attack_changed = 0;
-    size_t ghost_mirror_changed = 0;
+    size_t ghost_mirror_changed = 0, ghost_attack_mirror_changed = 0;
     size_t skeleton_changed = 0;
     size_t skeleton_side_changed = 0;
     size_t skeleton_back_changed = 0;
@@ -4135,7 +4195,8 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) ghost = &runtime->active_group_state[slot];
-        if (!ghost || ghost->aspect[0] & 0xc0u) goto cleanup;
+        if (!ghost || ghost->aspect[0] & 0xc0u ||
+            !check_rive_projection(graphics, graphics_size)) goto cleanup;
         record[4] = 8u; /* Source C08 art on the original C07 group pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -4183,17 +4244,29 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             ghost_mirror_changed += memcmp(saved + i, first + i, 3u) != 0;
+        ghost->aspect[0] |= 0x80u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
         ghost->aspect[0] &= 0xbfu;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            ghost_attack_mirror_changed += memcmp(saved + i, first + i, 3u) != 0;
+        ghost->aspect[0] &= 0x7fu;
         record[4] = 7u;
         if (ghost_changed < 100u || ghost_attack_changed < 100u ||
-            ghost_mirror_changed < 100u ||
+            ghost_mirror_changed < 100u || ghost_attack_mirror_changed < 100u ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 Modern Ghost: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
-               ghost_changed, ghost_attack_changed, ghost_mirror_changed);
+        printf("CSB V2.2 Modern Ghost: front_delta=%zu attack_delta=%zu mirror_delta=%zu attack_mirror_delta=%zu restored=yes\n",
+               ghost_changed, ghost_attack_changed, ghost_mirror_changed, ghost_attack_mirror_changed);
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(

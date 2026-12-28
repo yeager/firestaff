@@ -78,23 +78,27 @@ int main(void)
                 attack_height = fmaxf(attack_height, vertices[i*8+1]);
             float ratio = attack_height / front_height;
             float expected = type == 1 ? 67.0f/64.0f :
-                             type == 8 ? 93.0f/13.0f :
+                             type == 8 ? 0.99f/(13.0f*0.9f/82.0f) :
                              type == 11 ? 99.0f/80.0f : 80.0f/26.0f;
             if (type == 8) {
                 /* G607 is a sparse 64x13 field of lights, independent
                  * of the geometry and pose deformation of DM1 C08. */
                 assert(fabsf(front_height - 13.0f*0.9f/82.0f) < 0.0001f);
-                assert(fabsf(attack_height - 93.0f*0.9f/82.0f) < 0.0001f);
+                /* G608 leaves a small gap below the y=1 ceiling. */
+                assert(fabsf(attack_height - 0.99f) < 0.0001f);
                 int bright = 0, dim = 0;
-                float left = 0, right = 0;
+                float left = 0, right = 0, bottom = front_height;
                 for (int i = 0; i < reference_count; ++i) {
                     const float *v = reference + i*8;
                     left = fminf(left, v[0]);
                     right = fmaxf(right, v[0]);
+                    bottom = fminf(bottom, v[1]);
                     bright += v[3] == 0.375f;
                     dim += v[3] == 0.125f;
                 }
-                assert(fabsf(right - left - 64.0f*0.9f/82.0f) < 0.0001f);
+                /* Both outer columns and the bottom row of G607 are clear. */
+                assert(fabsf(bottom - 0.9f/82.0f) < 0.0001f);
+                assert(fabsf(right - left - 62.0f*0.9f/82.0f) < 0.0001f);
                 assert(bright + dim == reference_count && dim > 0 && bright > dim);
                 assert(!csb_v22_shared_creature_build(type, 2, 0, reference,
                     (size_t)reference_count*8u - 1u, &count));
