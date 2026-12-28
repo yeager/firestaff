@@ -711,10 +711,13 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 }
                 if(!cpuCrown || !glCrown)return 0;
             }
-            /* G648 has 323 opaque samples. A full coil fills the
-             * gaps even if a few sparks overlap the right pixels. */
-            if(p->sourceCreatureType==19 && p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS &&
-               (creaturePixels<290*16 || creaturePixels>365*16))return 0;
+            /* The three source depths have 323, 138 and 54 opaque
+             * spark samples. Reject a full coil at each depth. */
+            if(p->sourceCreatureType==19 && p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS){
+                unsigned low=p->sprite.width==28?51:p->sprite.width==42?128:290;
+                unsigned high=p->sprite.width==28?76:p->sprite.width==42?161:365;
+                if(creaturePixels<low*16 || creaturePixels>high*16)return 0;
+            }
             return both && 100*both>=minimum*either && different<=8;
         }
         if(checkFloorObject){
