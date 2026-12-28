@@ -25,3 +25,8 @@
 "return 0.80*(1.0-smoothstep(0.15,0.65,max(normal_light,0.0)))*source_light;}\n"
 "float source_masonry_ceiling_bounce(float normal_light,float source_light){"
 "return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
+/* Broaden the indirect ceiling lobe at intermediate torch distances.
+ * The falloff leaves nearby surfaces and the dark horizon unchanged. */
+"float source_ceiling_bounce_spread(float distance_to_light){"
+"return 1.0+0.8*smoothstep(0.7,1.5,distance_to_light)*"
+"(1.0-smoothstep(1.5,2.4,distance_to_light));}\n"

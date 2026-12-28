@@ -17238,6 +17238,15 @@ The normal-filter GLSL test, shared creature and Bob checks, and F31E/J
 wide shared-output GL tests passed. Natural motion and physical HDR
 display output remain unverified.
 
+The ceiling's indirect lobe now broadens at intermediate distance from
+the source key. At the same entrance, mean brightness at y=30..34
+rose from 80.7 to 92.0 against the original 131.9. At y=40..44 it rose
+from 69.7 to 84.6 against 97.8. The near and far crops were unchanged.
+A constant far boost was rejected because it overlit y=50..54.
+The production GLSL transition test and F31E/J floor-type and shared
+output tests passed. The lobe is an approximation and needs review in
+other scenes and during movement.
+
 
 ## CSB audible teleported explosion sensor
 

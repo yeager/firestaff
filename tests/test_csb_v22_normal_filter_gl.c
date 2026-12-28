@@ -14,7 +14,7 @@ static const char fragment[] =
     "uniform vec3 stone,source,footprint_dx,footprint_dy; uniform sampler2D details; out vec4 color;\n"
 #include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
 #include "../src/csb_gpu/csb_v22_material_tint_glsl.inc"
-    "void main(){if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
+    "void main(){if(mode==7){color=vec4(vec3(source_ceiling_bounce_spread(l)*0.5),1);return;}if(mode==6){color=vec4(vec3(source_masonry_ceiling_bounce(l,r)),1);return;}if(mode==5){color=vec4(vec3(source_masonry_grazing_bounce(l,r)),1);return;}if(mode==4){color=vec4(source_masonry_indirect(source,stone),1);return;}"
     "if(mode==3){color=vec4(vec3(100.0*ceiling_pixel_footprint("
     "footprint_dx,footprint_dy,footprint)),1);return;}"
     "if(mode==2){color=vec4(shared_material_tint(stone,source,layer,masked),1);return;}"
@@ -224,6 +224,20 @@ int main(void)
                 if (glGetError()!=GL_NO_ERROR ||
                     abs((int)pixel[c]-(int)lroundf(255*expected))>1) goto cleanup;
             }
+        }
+    }
+    /* The ceiling's indirect lobe peaks at intermediate light distance. */
+    {
+        static const float cases[][2]={{0,1},{0.7f,1},{1.1f,1.4f},
+            {1.5f,1.8f},{1.95f,1.4f},{2.4f,1},{10,1}};
+        glUniform1i(glGetUniformLocation(program,"mode"),7);
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            unsigned char pixel[4]={0};
+            glUniform1f(glGetUniformLocation(program,"l"),cases[i][0]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
+            if (glGetError()!=GL_NO_ERROR ||
+                abs((int)pixel[0]-(int)lroundf(127.5f*cases[i][1]))>1) goto cleanup;
         }
     }
     /* Grazing walls gain bounce while key-lit faces and a dark source
