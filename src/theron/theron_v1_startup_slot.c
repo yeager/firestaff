@@ -14,6 +14,13 @@ static bool stackword(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint
 }
 bool theron_v1_startup_slot_frame(TheronV1SceneColdMappedBus *b,bool jp)
 {
+ static const uint8_t scan[]={0x21,0x46,0x6a,0x4a,0xdc,0x77,0x45,0x1d,0xd9,0x21,0x46,
+  0x6e,0xd9,0xc2,0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40};
+ uint8_t v;
+ bool scan_frame=jp && b && b->bound && b->mpr[6]==0x6b && byte(b,0x4036,0x4a);
+ for(unsigned i=0;scan_frame && i<sizeof scan;i++) scan_frame=byte(b,(uint16_t)(0x21e5u+i),scan[i]);
+ if(scan_frame) return true;
+ (void)v;
  return b && b->bound && b->mpr[6]==0x6b && byte(b,0x4036,jp?0x4a:0x50) &&
   stackword(b,0xf1,0,jp?0x4621:0x4627) && byte(b,0x21f4,0x6a) &&
   stackword(b,0xf1,3,jp?0xcc1c:0xcc2f) &&
@@ -51,20 +58,24 @@ bool theron_v1_startup_slot_step(TheronV1SceneColdMappedBus *b,
   0xa9,jp?0x93:0xa1,0x85,0x8a,0xa9,0x78,0x85,0x8b,0x62,0x20,jp?0xf9:0xff,0x46};
  for (unsigned i=0;i<sizeof code;i++) if (!byte(b,(uint16_t)(base+i),code[i])) return false;
  TheronV1ColdCpu c=*cpu;
+ uint8_t base_sp=jp && stackword(b,0xe4,0,0x4621u) &&
+  byte(b,0x21e7u,0x6au) && stackword(b,0xe4,3,0xdc4au) ? 0xe4u : 0xf1u;
+ uint8_t delta=(uint8_t)(base_sp-0xf1u);
  unsigned n;
  if (c.pc>=helper && c.pc<=helper+61u) {
   unsigned off=(uint16_t)(c.pc-helper);
   uint8_t sp=off<=4u?0xefu:off<=10u?0xf0u:off<=17u?0xf1u:
     off<=20u?0xf0u:off<=23u?0xefu:off<=26u?0xeeu:0xedu;
+  sp=(uint8_t)(sp+delta);
   if (c.sp!=sp || (off<=4u && !stackword(b,c.sp,0,(uint16_t)(base+2u))) ||
-      (off>=21u && !stackword(b,0xef,0,jp?0x4577:0x457d)) ||
+      (off>=21u && !stackword(b,(uint8_t)(0xefu+delta),0,jp?0x4577:0x457d)) ||
       !theron_v1_native_game_command_helper_step(b,&c,jp,&n)) return false;
  } else if (c.pc==base) {
   uint16_t ret=(uint16_t)(base+2u);
-  if (c.sp!=0xf1 || !push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
+  if (c.sp!=base_sp || !push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret)) return false;
   c.pc=helper; n=7;
  } else {
-  if ((!cc85_tail && c.sp!=0xef) || !stackword(b,c.sp,0,jp?0x4577:0x457d)) return false;
+  if ((!cc85_tail && c.sp!=(uint8_t)(0xefu+delta)) || !stackword(b,c.sp,0,jp?0x4577:0x457d)) return false;
   unsigned off=(uint16_t)(c.pc-base); uint8_t v;
   switch(off) {
   case 4: if (!wr(b,0x20bb,c.x)) return false; c.pc+=2; n=4; break;

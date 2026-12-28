@@ -1,3 +1,5 @@
+#include "theron_v1_startup_low_us_4b75.h"
+#include "theron_v1_startup_low_us_4ba7_bitmap.h"
 #include "theron_v1_startup_low_us_4ba7.h"
 #include "theron_v1_startup_low_us_4b64.h"
 #include "theron_v1_startup_low_us_4b45_bitmap.h"
@@ -3394,6 +3396,59 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     assert(steps<100 && cpu.sp==0xe2);
     uint8_t patched=0;
     assert(theron_v1_scene_cold_bus_read(&bus,0x4c00,&patched) && patched==0x4a);
+    /* The sprite helper retains its own return below the bitmap caller. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0x1e1]=0xfd; ram[0x1e2]=0x4b; ram[0x1e3]=0xff;
+    ram[0x1e4]=0x74; ram[0x1e5]=0x4b;
+    cpu=(TheronV1ColdCpu){.pc=0xb9a3,.sp=0xe0,.p=0};
+    tia=(TheronV1NativeLoadedTia){0};
+    ram[0x1e4]^=1;
+    assert(!theron_v1_startup_low_us_4ba7_bitmap_begin(&tia,&bus,&cpu,3));
+    ram[0x1e4]^=1;
+    assert(theron_v1_startup_low_us_4ba7_bitmap_begin(&tia,&bus,&cpu,3));
+    cpu.pc=0xb9aa;
+    assert(theron_v1_startup_low_us_4ba7_bitmap_call(&bus,&cpu,&cycles));
+    steps=0;
+    while(cpu.pc!=0xb9ad && steps++<40)
+        assert(theron_v1_startup_low_us_4ba7_bitmap_helper(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xb9ad && cpu.sp==0xe0 && ram[1]==0xfd && ram[2]==0x4b);
+    /* $59AC carries $4BFD into the high byte before $59AE. */
+    ram[0x1e1]=0; ram[0x1e2]=0;
+    ram[1]=0xfd; ram[2]=0x4c; ram[3]=3; ram[4]=0xb9;
+    cpu=(TheronV1ColdCpu){.pc=0x59ae,.sp=0xe0,.p=0};
+    assert(theron_v1_startup_low_us_4ba7_bitmap_zero_pointer(&bus,cpu.pc));
+    steps=0;
+    while(cpu.pc!=0x4c03 && steps++<20)
+        assert(theron_v1_startup_low_us_4ba7_bitmap_zero_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x4c03 && cpu.sp==0xe2);
+    /* The next inline bitmap retains a different return address. */
+    ram[0]=0x68; /* $4504 maps MPR5 from the live zero-page bank. */
+    cpu=(TheronV1ColdCpu){.pc=0x4c03,.sp=0xe2,.p=0};
+    assert(theron_v1_startup_low_us_4ba7_inline_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x48ae && cpu.sp==0xe0 && ram[0x1e1]==5 && ram[0x1e2]==0x4c);
+    steps=0;
+    while(cpu.pc!=0xb9a3 && steps++<20)
+        assert(theron_v1_startup_low_us_4ba7_bitmap_wrapper_step(&bus,&cpu,&cycles));
+    tia=(TheronV1NativeLoadedTia){0};
+    assert(theron_v1_startup_low_us_4ba7_bitmap_begin(&tia,&bus,&cpu,3));
+    assert(theron_v1_startup_low_us_4ba7_bitmap_pointer_at(&bus,0x21e1)==0x4c05);
+    /* The second sprite setup retains the outer $4627 frame. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0x4b75,.sp=0xe5,.p=0,.x=0xff};
+    ram[0x1e6]^=1;
+    assert(!theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    steps=0;
+    while(cpu.pc!=0x4ba7 && steps++<20)
+        assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    assert(cpu.sp==0xe3 && ram[0x1e4]==0x84 && ram[0x1e5]==0x4b);
+    cpu.pc=0x4b85; cpu.sp=0xe5;
+    steps=0;
+    while(cpu.pc!=0x48ae && steps++<20)
+        assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    assert(cpu.sp==0xe3 && ram[0x1e4]==0x8a && ram[0x1e5]==0x4b);
     /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
     memset(ram,0,sizeof ram);
     memcpy(ram+0x1e2,outer,sizeof outer);

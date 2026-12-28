@@ -1,5 +1,12 @@
 ## 2026-12-28 — verify Modern input and regional continuations
 
+## 2026-12-28 — verify nested scan and second sprite pass
+
+The JP nested scan and US inline bitmap and second sprite setup pass
+focused source-backed tests and native debug checks. Strict original-media
+replay remains partial at JP $DC5D (frame 3385) and US $43C2 (frame 3148),
+with zero position changes.
+
 ## 2026-12-28 — verify nested bitmap and sprite frames
 
 Regional pose return, initializer exit and US sprite descriptor helpers

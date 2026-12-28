@@ -150,6 +150,32 @@ static bool selected_type_tail(TheronV1SceneColdMappedBus *b,
  * Its inline trampoline and far gateway remain below the wrapper. */
 static bool pose_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned d,bool jp)
 {
+ /* The draw's $DBE3 wrapper saves X before calling $5BE4.
+  * Both scan-loop callers retain their own return below the saved X. */
+ if(jp && sw(b,sp,d+1,0xdbe6) &&
+    (sw(b,sp,d+4,0xdc41) || sw(b,sp,d+4,0xdc57))) {
+  static const uint8_t outer[]={0x77,0x45,0x1d,0xd9,0x21,0x46,0x6e,0xd9,0xc2,
+    0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40};
+  for(unsigned i=0;i<sizeof outer;i++)
+   if(!eq(b,st(sp,d+6u+i),outer[i])) return false;
+  return eq(b,0xdbe3,0xda) && eq(b,0xdbe4,0x20) &&
+   eq(b,0xdbe5,0xe4) && eq(b,0xdbe6,0x5b) &&
+   eq(b,sw(b,sp,d+4,0xdc41)?0xdc3f:0xdc55,0x20) &&
+   eq(b,sw(b,sp,d+4,0xdc41)?0xdc40:0xdc56,0xe3) &&
+   eq(b,sw(b,sp,d+4,0xdc41)?0xdc41:0xdc57,0xdb);
+ }
+ /* The JP scan loop calls $5B60, whose $5B7C calls $5BE4.
+  * The saved X separates the wrapper return from the draw scan frame. */
+ if(jp && sw(b,sp,d+1,0x5b7e) && (sw(b,sp,d+4,0xdc3a) || sw(b,sp,d+4,0xdc51))) {
+  static const uint8_t outer[]={0x77,0x45,0x1d,0xd9,0x21,0x46,0x6e,0xd9,0xc2,
+    0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40};
+  for(unsigned i=0;i<sizeof outer;i++)
+   if(!eq(b,st(sp,d+6u+i),outer[i])) return false;
+  bool second=sw(b,sp,d+4,0xdc51);
+  return (second ? (eq(b,0xdc4f,0x20) && eq(b,0xdc50,0x62) && eq(b,0xdc51,0x5b)) :
+    (eq(b,0xdc38,0x20) && eq(b,0xdc39,0x60) && eq(b,0xdc3a,0x5b))) &&
+   eq(b,0x5b7c,0x20) && eq(b,0x5b7d,0xe4) && eq(b,0x5b7e,0x5b);
+ }
  uint16_t draw=jp?0xdbfa:0xdc0d, target=jp?0xd8ec:0xd8ff;
  uint16_t sub=jp?0x5c73:0x5c75, wrap=jp?0x5be4:0x5be6;
  bool direct=sw(b,sp,d+1,draw+35u);
@@ -194,8 +220,10 @@ bool theron_v1_startup_5be4_step(TheronV1SceneColdMappedBus *b,
  if(!pose && selected && cpu->pc>=(jp?0x5c1fu:0x5c21u) &&
     cpu->pc<=(jp?0x5c6fu:0x5c71u))
   return selected_type_tail(b,cpu,cycles,jp);
+ bool scan=jp && pose && (sw(b,cpu->sp,1,0x5b7e) || sw(b,cpu->sp,3,0x5b7e));
  uint16_t base=jp?0x5bc6:0x5bc8,
-  callsite=us_wait?0x5b7e:pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
+  callsite=jp && pose && (sw(b,cpu->sp,1,0xdbe6) || sw(b,cpu->sp,3,0xdbe6))?
+   0xdbe4:scan?0x5b7c:us_wait?0x5b7e:pose?(jp?0xdc1b:0xdc2e):selected?(jp?0xd81e:0xd831):(jp?0x5b7c:0x5b7e);
  if(pose && sw(b,cpu->sp,((uint16_t)(cpu->pc-base)<30u)?3u:1u,
                jp?0x5c78u:0x5c7au))
   callsite=jp?0x5c76u:0x5c78u;
@@ -385,10 +413,17 @@ bool theron_v1_startup_5be4_pose_child_owns(TheronV1SceneColdMappedBus *b,
  bool direct_us=!jp && b->mpr[5]==0x70 && sw(b,sp,1,direct_site+2u) &&
   frame(b,sp,4,false) && eq(b,direct_site,0x20) &&
   eq(b,direct_site+1u,(uint8_t)dest) && eq(b,direct_site+2u,(uint8_t)(dest>>8));
+ static const uint8_t scan_outer[]={0x3a,0xdc,0x77,0x45,0x1d,0xd9,0x21,0x46,
+  0x6e,0xd9,0xc2,0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40};
+ uint16_t scan_site=project?0x5b83u:0x5b80u;
+ bool scan=jp && sw(b,sp,1,scan_site+2u) && eq(b,scan_site,0x20) &&
+  eq(b,scan_site+1u,(uint8_t)dest) && eq(b,scan_site+2u,(uint8_t)(dest>>8));
+ if(scan) for(unsigned i=0;i<sizeof scan_outer;i++)
+  if(!eq(b,st(sp,5u+i),scan_outer[i])) return false;
  bool wrapped=sw(b,sp,1,sub+site+2u) && sw(b,sp,3,wrap+2u) &&
   (low_us || pose_frame(b,sp,4,jp)) && eq(b,sub+site,0x20) &&
   eq(b,sub+site+1u,(uint8_t)dest) && eq(b,sub+site+2u,(uint8_t)(dest>>8));
- return (direct_us || wrapped) &&
+ return (direct_us || wrapped || scan) &&
   eq(b,dec,0x20) && eq(b,dec+1u,(uint8_t)leaf) && eq(b,dec+2u,0x51) &&
   eq(b,dec+3u,0xaa) && eq(b,dec+4u,0xe0) && eq(b,dec+5u,7) &&
   eq(b,dec+6u,0xd0) && eq(b,dec+7u,3) && eq(b,dec+8u,0xa9) &&

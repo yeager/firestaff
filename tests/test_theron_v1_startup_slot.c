@@ -1,4 +1,6 @@
 #include "theron_v1_startup_slot.h"
+#include "theron_v1_native_game_command.h"
+#include "theron_v1_startup_5b60.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <stdio.h>
@@ -65,11 +67,64 @@ done:
  if(f) fclose(f);
  free(raw); free(ram); free(cd); return ok;
 }
+/* The JP pose scan enters the same slot through a different far frame.
+ * Preserve the enclosing pose return while the nested gateway restores it. */
+static bool run_scan(const char *path)
+{
+ bool ok=false; FILE *f=fopen(path,"rb"); uint8_t *raw=NULL,*ram=NULL,*cd=NULL;
+ uint8_t backup[2048]={0};
+ CHECK(f && !fseek(f,0,SEEK_END)); long len=ftell(f);
+ CHECK(len>0 && !fseek(f,0,SEEK_SET)); raw=malloc((size_t)len);
+ ram=calloc(1,8192); cd=calloc(1,262144);
+ CHECK(raw && ram && cd && fread(raw,1,(size_t)len,f)==(size_t)len);
+ fclose(f); f=NULL;
+ CHECK(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,THERON_TRACK02_MD5_JP_BIN));
+ for(unsigned i=0;i<5u*8192u;i++) {
+  size_t off=0x81800u+i,physical=(off/2048u)*2352u+16u+off%2048u;
+  CHECK(physical<(size_t)len); cd[i]=raw[physical];
+ }
+ uint8_t mpr[]={0xff,0xf8,0x68,0x6d,0x6e,0x70,0x6a,0};
+ TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,2048,NULL,0,NULL,NULL,NULL};
+ TheronV1SceneColdMappedBus bus;
+ CHECK(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ static const uint8_t frame[]={0x77,0x45,0x1d,0xd9,0x21,0x46,0x6e,0xd9,0xc2,
+  0x4d,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof frame;i++) ram[0x1ea+i]=frame[i];
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x2000,0x68));
+ TheronV1NativePoseFar far={.phase=2,.caller=0xc2d5,.entry_sp=0xf0,.saved_mpr6=0x6e};
+ TheronV1NativePoseFar nested={0};
+ TheronV1ColdCpu cpu={.pc=0xdc4f,.sp=0xe9,.x=1};
+ unsigned cycles=0;
+ CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles));
+ CHECK(cpu.pc==0x5b62 && cpu.sp==0xe7);
+ CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,true) && cpu.pc==0x5b63);
+ cpu=(TheronV1ColdCpu){.pc=0xdc46,.sp=0xe9};
+ CHECK(theron_v1_native_pose_draw_step(&bus,&cpu,true,&far,&cycles));
+ CHECK(cpu.pc==0x45dd && cpu.sp==0xe7);
+ ram[0x1ec]^=1;
+ CHECK(!theron_v1_native_pose_nested_far_begin(&bus,&cpu,true,&far,&nested));
+ ram[0x1ec]^=1;
+ CHECK(theron_v1_native_pose_nested_far_begin(&bus,&cpu,true,&far,&nested));
+ for(unsigned i=0;nested.phase && i<2000;i++) {
+  bool slot=nested.phase==2 && ((cpu.pc>=0xcc77 && cpu.pc<=0xcca0) ||
+    (cpu.pc>=0x453a && cpu.pc<=0x459e));
+  bool stepped=slot ? (cpu.pc>=0x4578 && cpu.pc<=0x459e ?
+    theron_v1_native_game_command_reference_restore_step(&bus,&cpu,true,&cycles) :
+    theron_v1_startup_slot_step(&bus,&cpu,&cycles,true)) :
+    theron_v1_native_pose_far_step(&bus,&cpu,true,&nested,&cycles);
+  CHECK(stepped && cycles);
+ }
+ CHECK(!nested.phase && cpu.pc==0xdc4b && bus.mpr[6]==0x6a && cpu.sp==0xe9);
+ ok=true;
+done:
+ if(f) fclose(f);
+ free(raw); free(ram); free(cd); return ok;
+}
 int main(void)
 {
  const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
  const char *us=getenv("FIRESTAFF_THERON_TRACK02_US_RAW");
  if(!jp || !us) return 77;
- if(!run(jp,THERON_TRACK02_MD5_JP_BIN,true) || !run(us,THERON_TRACK02_MD5_US_BIN,false)) return 1;
+ if(!run_scan(jp) || !run(jp,THERON_TRACK02_MD5_JP_BIN,true) || !run(us,THERON_TRACK02_MD5_US_BIN,false)) return 1;
  puts("PASS: authentic JP/US $6B:CC77/$CC85 startup slot"); return 0;
 }
