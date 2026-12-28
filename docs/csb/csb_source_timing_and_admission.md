@@ -183,3 +183,20 @@ unchanged linkage and LastMoveTime, the F0205 quarter-turn result,
 and shared random state. Both editions fail against baseline and
 pass after the correction. The focused runtime accumulator passes.
 Scent-directed and archenemy deferrals remain outside this fix.
+
+## C37 deferred scent-directed facing
+
+ReDMCSB `GROUP.C` F0209:2150–2184,2217–2221 applies the same
+facing fallback to a legal scent-directed move deferred by cadence.
+The non-archenemy CSB bridge now consumes the M004 gate and calls
+F0206 with the selected direction before scheduling the remaining
+cadence.
+
+The controlled original F31E/J regression uses a Mummy on a real
+group square, facing away from the adjacent party. F0201 selects
+a legal secondary step after the party blocks the direct step.
+The test checks the requested facing, F0205 quarter-turn and
+unchanged linkage and LastMoveTime. Both editions fail against
+baseline and pass after the correction. The focused runtime
+accumulator passes. Historical scent and archenemy paths remain
+outside this verification.

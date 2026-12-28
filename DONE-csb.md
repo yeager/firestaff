@@ -20234,3 +20234,10 @@ A premature random wander now turns toward its candidate using
 the source facing gate and F0206. Controlled original F31E/J tests
 fail on baseline and pass after the correction. The focused runtime
 accumulator passes. Scent-directed deferrals remain open.
+
+## CSB deferred scent-directed facing
+
+A premature C37 scent-directed move now turns toward its selected
+candidate using the source facing gate and F0206. Controlled
+original F31E/J tests fail on baseline and pass after the fix.
+The focused runtime accumulator passes.

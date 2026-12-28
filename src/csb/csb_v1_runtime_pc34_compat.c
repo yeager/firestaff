@@ -10307,6 +10307,18 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                                 profile, active_state, movement_ticks);
                         if (cadence_remaining > 0) {
                             movement_ticks = cadence_remaining;
+                            /* F0209:2180–2184,2217–2221 applies the
+                             * same facing fallback to a scent-selected
+                             * candidate deferred by the movement cadence.
+                             * F0200 returned zero before the F0201 route. */
+                            if (behavior == 0 && creature_profile &&
+                                !(creature_profile->attributes & DM1_ATTR_ARCHENEMY)) {
+                                (void)csb_v1_runtime_main_random2(profile);
+                                csb_v1_runtime_set_active_group_direction_group(
+                                    profile, group_thing, thing_record,
+                                    record->mapIndex, record->mapX, record->mapY,
+                                    scent_direction, creature_count, creature_size);
+                            }
                         } else {
                             wandered = csb_v1_runtime_move_group_thing_to_square(
                                 profile, dungeon, group_thing,
