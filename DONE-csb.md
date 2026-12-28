@@ -16688,3 +16688,14 @@ near frames exactly after D2 on the floor and in fixed flight. A separate
 F31E trace confirmed 4,428 to 2,976 vertices and back on both paths.
 All 180 floor routes and wide projectile readback checks passed.
 The depth and finish remain inferred.
+
+## CSB F0266 departures from doors and fake walls
+
+F0267 checks projectiles before resolving a move, regardless of the
+source square type. F0366 permits departure from open, one-quarter-closed
+and destroyed doors, and from open or imaginary fake walls. The bounded
+party crossing now admits these source squares. The F31E MINI fixture
+moves an original C00 onto the source door and checks source and destination
+projectile hits for both geometries. The first new case failed before the
+change. The accumulator suite and original-media fixture pass. Natural
+encounters and potion impacts remain unverified on this path.

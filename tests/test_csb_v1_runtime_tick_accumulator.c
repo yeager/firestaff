@@ -25785,15 +25785,16 @@ static int test_original_f0266_party_crossing(const char *path)
     if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
         csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)
         goto fail;
-    for (int scenario = 0; scenario < 23; ++scenario) {
-        int teleporter_case = scenario >= 21;
-        int pit = scenario >= 15 && !teleporter_case, open_pit = scenario >= 19 && pit;
-        int explosive = scenario >= 7 && !pit && !teleporter_case;
+    for (int scenario = 0; scenario < 27; ++scenario) {
+        int source_barrier = scenario >= 23;
+        int teleporter_case = scenario == 21 || scenario == 22;
+        int pit = scenario >= 15 && scenario <= 20, open_pit = scenario >= 19 && pit;
+        int explosive = scenario >= 7 && scenario <= 14;
         int spell = explosive ? (scenario - 7) / 2 : 0;
         int subtype = spell == 1 ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT :
             spell == 2 ? PROJECTILE_SUBTYPE_POISON_BOLT :
             spell == 3 ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_FIREBALL;
-        int destination = explosive ? (scenario - 7) & 1 :
+        int destination = source_barrier ? (scenario - 23) & 1 : explosive ? (scenario - 7) & 1 :
             teleporter_case ? (scenario - 21) & 1 : pit ? (scenario - 15) & 1 : scenario & 1;
         int slime = scenario >= 2 && !explosive && !pit && !teleporter_case;
         int pair = scenario >= 4 && scenario <= 6, same_square = scenario >= 5, grace = scenario == 6;
@@ -25805,6 +25806,7 @@ static int test_original_f0266_party_crossing(const char *path)
         struct TimelineEvent_Compat first;
         int level = -1, x = -1, y = -1, wx = -1, wy = -1, weapon = -1, wl = -1;
         int teleporter=-1, tl=-1, tx=-1, ty=-1;
+        int door=-1, dl=-1, dx=-1, dy=-1;
         int slot = -1, c14;
         /* Use an original corridor pair with allocated square-list entries,
          * and an original C05 removed from its old square. */
@@ -25819,6 +25821,10 @@ static int test_original_f0266_party_crossing(const char *path)
                         }
                         if (((t >> 10) & 15) == 1 && teleporter < 0) {
                             teleporter=t; tl=l; tx=xx; ty=yy;
+                        }
+                        if (((t >> 10) & 15) == 0 && door < 0 &&
+                            (csb_v1_dungeon_get_raw_square(&d,l,xx,yy) & 0xe0) == 0x80) {
+                            door=t; dl=l; dx=xx; dy=yy;
                         }
                         t = csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)t);
                     }
@@ -25854,6 +25860,25 @@ static int test_original_f0266_party_crossing(const char *path)
             int pit_x=x+(scenario < 17 || open_pit);
             int offset=d.level_offsets[level]+pit_x*d.level_heights[level]+y;
             d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u)|0x40u|(open_pit ? 8u : 0u));
+        }
+        if (source_barrier) {
+            int offset=d.level_offsets[level]+x*d.level_heights[level]+y;
+            if (scenario >= 25) {
+                for (int guard=0;guard<128;++guard) {
+                    int t=csb_v1_dungeon_get_first_thing(&d,level,x,y);
+                    if (t<0 || t==THING_ENDOFLIST) break;
+                    if (csb_dungeon_move_thing_between_levels_default(
+                            (uint16_t)t,level,x,y,level,-1,0) != 0) goto fail_current;
+                }
+                if (door<0 ||
+                    csb_dungeon_move_thing_between_levels_default(
+                        (uint16_t)door,dl,dx,dy,level,x,y) != 0) goto fail_current;
+                if (((csb_v1_dungeon_get_first_thing(&d,level,x,y) >> 10) & 15) != 0)
+                    goto fail_current;
+            }
+            /* F0366 permits an open door, or an open fake wall. */
+            d.raw_data[offset]=(uint8_t)((d.raw_data[offset]&0x10u) |
+                (scenario >= 25 ? 0x80u : 0xc4u));
         }
         if (teleporter_case) {
             int size, offset;
@@ -25972,7 +25997,7 @@ static int test_original_f0266_party_crossing(const char *path)
         /* Reload for the next independent crossing. */
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
         memset(&d,0,sizeof(d));
-        if (scenario < 22 &&
+        if (scenario < 26 &&
             (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) != 0 ||
              csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
              csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0)) goto fail;

@@ -44569,10 +44569,14 @@ static void csb_v1_runtime_party_crossing_projectile_f0266(
     {
         int a = csb_v1_dungeon_get_raw_square(d, level, x, y);
         int b = csb_v1_dungeon_get_raw_square(d, level, nx, ny);
-        /* F0267 checks F0266 before resolving destination pits or teleporters.
-         * A source pit is admitted only when closed. */
+        /* MOVESENS.C F0267:433-435 calls F0266 before resolving the
+         * destination. F0366 can leave an open door or fake wall as well
+         * as a corridor or closed pit. */
         if (d->square_bytes != 1 || a < 0 || b < 0 ||
-            !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8))) ||
+            !(((a >> 5) & 7) == 1 || (((a >> 5) & 7) == 2 && !(a & 8)) ||
+              (((a >> 5) & 7) == 4 &&
+               ((a & 7) == 0 || (a & 7) == 1 || (a & 7) == 5)) ||
+              (((a >> 5) & 7) == 6 && (a & 5))) ||
             !(((b >> 5) & 7) == 1 || ((b >> 5) & 7) == 2 ||
               ((b >> 5) & 7) == 5)) return;
     }
