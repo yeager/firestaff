@@ -2336,7 +2336,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         else if(draw.creatureType==19)
             primitive.creatureAttack=(float)dm1_modern_materializer_cast(draw.graphicsId);
         else if(draw.creatureType==23)
-            m11_dm1_pc34_chaos_pose(&primitive,&draw,depth);
+            m11_dm1_pc34_chaos_pose(view,&primitive,&draw,depth);
         else if(single && draw.creatureType==24)
             m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
         else if((single || vexirkPair) && draw.creatureType==14)

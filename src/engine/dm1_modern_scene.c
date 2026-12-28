@@ -941,24 +941,32 @@ int dm1_modern_source_creature_from_pc34_rect(
 
 void dm1_modern_fit_materializer(Dm1ModernPrimitive *p,int partyFacing,
  int depthIndex,int graphicsId,int mirrored,int width,int height){
- /* ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321-5344. G648
-  * and G649 progressively lose the coils. Keep the full source
-  * rectangle for visibility and ownership in both dissolving views. */
+ /* ReDMCSB DUNVIEW.C G0219:1681 and F0115:5321-5344,5560-5606.
+  * Side and back take precedence over attack. Shrinking changes the
+  * bounds of the surviving core, so fit each PC34 owner mask separately.
+  * Keep the full source rectangle for visibility and ownership. */
+ static const struct {int side,back,w,h,x,y,coreW,coreH;} views[]={
+  {648,649,64,84,24,3,15,13},
+  {889,891,42,55,16,2,10,9},
+  {888,890,28,36,12,1,5,5}
+ };
  if(!p||p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||
     p->sourceCreatureType!=19||partyFacing<0||partyFacing>3||
-    depthIndex!=0||width!=64||height!=84||p->sourceMaterializerForm)return;
- if(graphicsId==648 && p->sourceCreatureFacing==((partyFacing+(mirrored?3:1))&3)){
+    depthIndex<0||depthIndex>2||width!=views[depthIndex].w||
+    height!=views[depthIndex].h||p->sourceMaterializerForm)return;
+ if(graphicsId==views[depthIndex].side && p->sourceCreatureFacing==((partyFacing+(mirrored?3:1))&3)){
   p->sourceMaterializerForm=DM1_MATERIALIZER_SPARKS;
   return;
  }
- /* G649 has 58 opaque samples in x=24..38, y=3..15. */
- if(p->sourceCreatureFacing!=partyFacing||graphicsId!=649||mirrored)return;
+ if(p->sourceCreatureFacing!=partyFacing||graphicsId!=views[depthIndex].back||mirrored)return;
  static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
- p->previousX=p->x-=rightX[partyFacing]*p->width*(0.5f/64.0f);
- p->previousZ=p->z-=rightZ[partyFacing]*p->width*(0.5f/64.0f);
- p->previousY=p->y+=p->height*(32.5f/84.0f);
- p->width*=15.0f/64.0f;
- p->height*=13.0f/84.0f;
+ int w=views[depthIndex].coreW,h=views[depthIndex].coreH;
+ float shift=p->width*((views[depthIndex].x+0.5f*(w-width))/width);
+ p->previousX=p->x+=rightX[partyFacing]*shift;
+ p->previousZ=p->z+=rightZ[partyFacing]*shift;
+ p->previousY=p->y+=p->height*((0.5f*(height-h)-views[depthIndex].y)/height);
+ p->width*=(float)w/width;
+ p->height*=(float)h/height;
  p->sourceMaterializerForm=DM1_MATERIALIZER_CORE;
 }
 

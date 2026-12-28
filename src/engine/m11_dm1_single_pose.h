@@ -36,6 +36,7 @@ static inline int m11_dm1_pc34_center_pose(const M11_GameViewState *s,
 {
     return (type==DM1_CREATURE_PAIN_RAT || type==DM1_CREATURE_STONE_GOLEM ||
             type==DM1_CREATURE_SKELETON || type==DM1_CREATURE_ANIMATED_ARMOUR ||
+            type==DM1_CREATURE_MATERIALIZER || type==DM1_CREATURE_LORD_CHAOS ||
             type==DM1_CREATURE_TROLIN || m11_dm1_pc34_front_only(type)) &&
         m11_dm1_pc34_center_lane(s,x,y,depth);
 }
@@ -163,6 +164,8 @@ static inline const struct CreatureAIState_Compat *m11_dm1_pc34_single_active(
         things->groups[group].creatureType!=DM1_CREATURE_STONE_GOLEM &&
         things->groups[group].creatureType!=DM1_CREATURE_SKELETON &&
         things->groups[group].creatureType!=DM1_CREATURE_ANIMATED_ARMOUR &&
+        things->groups[group].creatureType!=DM1_CREATURE_MATERIALIZER &&
+        things->groups[group].creatureType!=DM1_CREATURE_LORD_CHAOS &&
         things->groups[group].creatureType!=DM1_CREATURE_TROLIN &&
         !m11_dm1_pc34_front_only(things->groups[group].creatureType) &&
         things->groups[group].creatureType!=DM1_CREATURE_PAIN_RAT) ||
@@ -415,18 +418,22 @@ static inline float m11_dm1_pc34_ceiling_depth(const M11_GameViewState *view,
 {
     int golem=draw->creatureType==DM1_CREATURE_STONE_GOLEM;
     int d3=draw->depthIndex==2;
+    /* I34E DUNVIEW.C G0219:1698, F0115:5616-5627. C696 set 1
+     * puts the G914 crown 36 rows above the horizon at D3. */
+    int chaos=draw->creatureType==DM1_CREATURE_LORD_CHAOS;
     int trolin=draw->creatureType==DM1_CREATURE_TROLIN;
     int ghost=draw->creatureType==DM1_CREATURE_GHOST;
-    /* Before a party map transition the Ghost still uses the stored
+    /* Before a party map transition Ghost and Chaos still use the stored
      * GROUP projection. Only ACTIVE owns a corrected centre rectangle. */
-    if(ghost && draw->sourceMapIndex!=view->world.partyMapIndex)return depth;
+    if((ghost || chaos) && draw->sourceMapIndex!=view->world.partyMapIndex)return depth;
     if(!(golem && (d3 || draw->depthIndex==1)) &&
-       !((draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR || trolin || ghost) && d3))return depth;
+       !((draw->creatureType==DM1_CREATURE_ANIMATED_ARMOUR || trolin || ghost || chaos) && d3))return depth;
     if(!m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,
                                  draw->depthIndex))return depth;
     const struct CreatureAIState_Compat *actor=m11_dm1_pc34_single_active(view,
         draw->groupThing,draw->sourceMapIndex,draw->sourceMapX,draw->sourceMapY);
     int height=golem?(d3?44:66):39;
+    if(chaos)height=draw->graphicsId==916?41:42;
     if(ghost)height=draw->graphicsId==808?40:36;
     if(trolin)height=draw->graphicsId==864 || draw->graphicsId==868?32:36;
     if(!actor || m11_dm1_pc34_single_facing(actor,draw,view->world.party.direction)<0 ||
@@ -442,7 +449,7 @@ static inline float m11_dm1_pc34_ceiling_depth(const M11_GameViewState *view,
 /* ReDMCSB DUNVIEW.C G0219:1650, F0115:5314-5344 and STARTUP2.C
  * F0460:907-926. Only G664 and its derivatives lift the casting hand.
  * A latched attack must not change the side or rear silhouette. */
-static inline void m11_dm1_pc34_chaos_pose(Dm1ModernPrimitive *p,
+static inline void m11_dm1_pc34_chaos_pose(const M11_GameViewState *view,Dm1ModernPrimitive *p,
     const M11_Dm1CreatureHostPresentationReceipt *draw, float depth)
 {
     /* The hem extends about 80% of the fitted radius towards the
@@ -456,6 +463,11 @@ static inline void m11_dm1_pc34_chaos_pose(Dm1ModernPrimitive *p,
     /* The ragged edges are behind the projection plane from the
      * front and in front of it from the back. */
     p->width*=1.0f+(rear?-0.33f:0.36f)*scale;
+    /* At 4x the centred G917 and G916 mantles spanned only 146
+     * and 96 samples against the derived silhouettes' 168 and 112.
+     * Keep the D1 perspective and the side lanes unchanged. */
+    if((draw->graphicsId==917 || draw->graphicsId==916) &&
+       m11_dm1_pc34_center_lane(view,draw->sourceMapX,draw->sourceMapY,draw->depthIndex))p->width*=1.15f;
     p->height=top-bottom;
     p->previousY=p->y=0.5f*(top+bottom);
     p->sourceOituProfileMirror=(uint8_t)draw->mirrored;

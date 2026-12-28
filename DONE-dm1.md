@@ -8,6 +8,14 @@ scales with simulated headroom. CPU and GL side bands now preserve
 linear highlights on the map 0 test. Physical display validation
 remains open.
 
+## PC34 centred Lord Chaos
+
+The [map 12 checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-lord-chaos-projection)
+cover 18 controlled D1–D3 views, including both casting hands. Original
+and Modern use the individual direction and aspect, the inclusive
+set 1 anchor and the native bitmap samples. Modern fits the D3 crown
+under the ceiling and widens the two distant profiles.
+
 ## PC34 centred Black Flame
 
 The [map 12 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-black-flame-projection)
@@ -584,8 +592,8 @@ follows G662 to the right before mirroring. G664 raises the cuff and
 claws across the chest. In controlled D1 views of map 12 group 0x105f,
 the modern and PC34 silhouettes overlapped by 85% from the front,
 83% during the attack, 77% from either side and 85% from the rear
-(intersection over union). CPU and OpenGL differed by at most one
-material-mask pixel at 896×544. The other Lords keep their shared robe.
+(intersection over union). CPU and OpenGL differed by at most two
+material-mask pixels at 896×544 in the updated D1 check. The other Lords keep their shared robe.
 
 ## Modern Lord Chaos materials
 
@@ -1063,6 +1071,18 @@ Both Modern renderers follow the green streaks above the feet in
 PC34 G635–G638. Ten map 2 views and a controlled front and strike
 comparison at (1,15) facing south retained the same native ownership
 masks. Only the legs changed in the two controlled views.
+
+## PC34 Materializer at three distances
+
+On map 11, group 0x1084 at (16,22) presented five controlled views
+from (15,22) facing east and (16,24) and (16,25) facing north. The
+centred single member now follows its active direction and attack
+aspect even when the group record and global cue disagree. F0675
+scaling gives 42×55 at D2 and 28×36 at D3. The source profiles
+retain 138 and 54 samples, the rear cores 29 and 10. Modern fits
+the existing spark and core meshes to these views. The focused
+native PC34 replay passed all 15 poses on CPU and OpenGL, with
+at most one differing material pixel per 896×544 frame.
 
 ## Modern Materializer coils and sparks
 

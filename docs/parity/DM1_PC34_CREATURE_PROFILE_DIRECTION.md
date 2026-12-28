@@ -584,3 +584,38 @@ comparisons cover the centred Ruster, the visible Pain Rat poses
 and the illuminated Stone Golem, Skeleton, Animated Armour and Trolin
 views above, plus the Water Elemental pool and resting Rockpile, Ghost
 and Black Flame. The ultrawide extensions are host-only.
+
+## Centred Lord Chaos projection
+
+The controlled native check uses the English PC 3.4 archive and the
+original map 12 group 0x105f at (15,0). Face north from (15,1),
+(15,2) and (15,3). Set the individual attack and reflection bits in
+turn, then hold the attack bit through the profiles and rear. The
+global cue deliberately disagrees with the individual attack.
+
+I34E DUNVIEW.C G0219:1698 selects coordinate set 1. F0115:5242,
+5321–5344,5529–5533,5616–5627 and COORD.C F0635:2355–2358 give
+the facing, reflection and inclusive bottom. The last occupied
+rectangle rows are 152, 122 and 106 in the 320×200 frame.
+The test independently samples the mounted G661–664 bitmaps with
+the half-step rule in BLTSHRNK.C F0129:1136–1145 and checks each
+projected texel against the indexed image and ownership mask.
+
+The table gives silhouette intersection over union in percent at
+896×544. Both measurements use the corrected indexed projection.
+Only the ceiling fit and profile width change between columns.
+The cast row uses the unreflected hand.
+
+| View | D2 before | D2 after | D3 before | D3 after |
+| --- | ---: | ---: | ---: | ---: |
+| Front | 85.5 | 85.5 | 82.0 | 87.0 |
+| Cast | 83.4 | 83.4 | 79.3 | 83.8 |
+| Either profile | 74.6 | 78.7 | 74.1 | 78.4 |
+| Rear | 85.8 | 85.8 | 79.9 | 84.4 |
+
+The first D3 front sample moved from row 144 to 130 in the 4×
+viewport, against source row 128. The CPU and OpenGL checks require
+crown coverage within the first two source rows. The model and its
+Bob source are unchanged. The comparison covers controlled host
+draws without a projectile. Retail timing and a natural turn into
+a cast remain unverified.

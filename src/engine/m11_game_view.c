@@ -77028,7 +77028,7 @@ static int m11_draw_creature_sprite_source_anchored(
         placement->source_depth_index > 2) {
         return 0;
     }
-    /* G0219:1631–1632,1636,1639,1643,1645, F0115:5242–5255. Restrict the
+    /* G0219:1631–1632,1636,1639,1643,1645,1681, F0115:5242–5255. Restrict the
      * verified C696 centre cells to D1C–D3C. */
     int centerPose =
         (creatureType == DM1_CREATURE_RUSTER && m11_dm1_pc34_center_lane(
@@ -77057,7 +77057,9 @@ static int m11_draw_creature_sprite_source_anchored(
             useAttackPose = (active->aspect[0] & 0x80u) != 0;
         }
         else if ((creatureType == 14 || creatureType == 13 || creatureType == 24 ||
-                  creatureType == DM1_CREATURE_TROLIN || m11_dm1_pc34_front_only(creatureType)) &&
+                  creatureType == DM1_CREATURE_MATERIALIZER ||
+                  creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_LORD_CHAOS ||
+                  m11_dm1_pc34_front_only(creatureType)) &&
                  state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
     } else if (state->attackCueTimer > 0 &&
@@ -77115,6 +77117,11 @@ static int m11_draw_creature_sprite_source_anchored(
             expectedHeight = graphic == 652 ? 80 : 27;
         } else if (creatureType == DM1_CREATURE_TROLIN) {
             expectedHeight = (graphic == 636 || graphic == 638) ? 74 : 83;
+        } else if (creatureType == DM1_CREATURE_MATERIALIZER) {
+            expectedHeight = 84;
+        } else if (creatureType == DM1_CREATURE_LORD_CHAOS) {
+            /* DUNVIEW.C G0219:1650,1698. G662 is two rows shorter. */
+            expectedHeight = graphic == 662 ? 94 : 96;
         } else if (creatureType == DM1_CREATURE_ANIMATED_ARMOUR) {
             expectedHeight = 89;
         }
@@ -77168,7 +77175,7 @@ static int m11_draw_creature_sprite_source_anchored(
                            creatureType == DM1_CREATURE_PAIN_RAT) &&
             ((creatureDir ^ state->world.party.direction) & 1);
         int bottom = (creatureType == DM1_CREATURE_ROCKPILE || creatureType == DM1_CREATURE_GHOST ||
-                      creatureType == DM1_CREATURE_TROLIN ||
+                      creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_MATERIALIZER ||
                       creatureType == DM1_CREATURE_SKELETON || creatureType == DM1_CREATURE_ANIMATED_ARMOUR) ?
             set0[depth] : set1[depth][halfProfile];
         unsigned char aspect = active->aspect[0];

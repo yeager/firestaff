@@ -7,10 +7,9 @@ the 2848×800 HDR side limit.
 
 ## PC34 Lord Chaos
 
-Compare the derived D2 and D3 silhouettes on map 12 and follow a
-natural turn into a cast through the encounter. The controlled D1
-checks cover all five views, with the largest differences along the
-ragged profile of the cloak.
+Follow a natural turn into a cast through the encounter on map 12.
+Compare the moving cloak and casting hand with a retail capture.
+The controlled D1–D3 checks isolate each pose without a projectile.
 
 ## PC34 Dragon palette and projectile
 
@@ -22,10 +21,10 @@ D2/D3 silhouettes against the derived source views.
 
 ## PC34 Materializer
 
-Capture the D2/D3 derived views on map 11 before applying the sparse
-forms at those distances. Compare a natural charge and disappearance
-against the controlled D1 cases. The Modern core stays solid while
-the original scatters some samples inside it.
+Compare a natural charge and disappearance on map 11 against the
+controlled D1–D3 cases. The Modern core stays solid while the
+original scatters some samples inside it. Check off-centre views
+and overlapping group members separately.
 
 ## PC34 Couatl
 
