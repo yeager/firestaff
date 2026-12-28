@@ -506,6 +506,43 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR service execution budget exceeded")
 
+    def prepare_service(self, argument, responses):
+        self.r[4], self.pr = argument, 0xffffffff
+        pc = 0x0020763e
+        for _ in range(256):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11):
+                dest = pc + 4 + signed(op & 4095, 12)*2
+                self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x400b:
+                dest = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                packet = bytes(self.read(self.r[4] + i, 1) for i in range(4)) if dest == 0x002087aa else None
+                arg = self.r[4] if dest in (0x00204d18, 0x00204cd8) else 0
+                self.calls.append((dest, arg, packet))
+                self.r[0] = responses.get(dest, 0)
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR prepare budget exceeded")
+
     def reset_work_area(self):
         self.pr = 0xffffffff
         pc = 0x00208598
@@ -667,6 +704,9 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
 
     def plain(self, pc):
         op = self.read(pc, 2)
+        if op >> 8 == 0xc9:  # AND #imm,R0
+            self.r[0] &= op & 255
+            return
         if op & 0xf0ff == 0x4015:  # CMP/PL Rn
             self.t = signed(self.r[(op >> 8) & 15], 32) > 0
             return
@@ -874,6 +914,10 @@ def main():
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrRamInvoke cb,'
             'void *ctx,Nexus_V1_SwtchrCall *next,uint32_t *r) {'
             'return nexus_v1_title_swtchr_record_execute_native(s,n,h,hs,l,ls,a,cb,ctx,next,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_prepare(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t a,Nexus_V1_SwtchrPrepareInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_prepare_execute(s,n,h,hs,l,ls,a,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_flush_native(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,unsigned budget,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -1890,6 +1934,40 @@ def main():
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(ram, machine.low)) if a != b][:30]}; high="
                             f"{[(i, a, b) for i, (a, b) in enumerate(zip(hr, machine.high)) if a != b][:30]}")
             print("PASS: SWTCHR object pools and service routing against retail SH-2")
+            prepare = lib.swtchr_prepare
+            prepare.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, object_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for flag in (0, 1):
+                for kind in (0, 6, 7, 10):
+                    for status in (0, 32):
+                        for initial in (0, 1):
+                            seed = bytearray(before)
+                            seed[0x10:0x10+len(swtchr)] = swtchr
+                            seed[0x9644:0x9648] = flag.to_bytes(4, "big")
+                            seed[0x90000] = kind
+                            high_case = bytearray(high_seed)
+                            responses = {0x00204d18: initial, 0x002032ea: status}
+                            machine = SwtchrStatusMachine(seed, high_case)
+                            expected = machine.prepare_service(0x00290000, responses)
+                            ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                            hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                            calls = []
+                            @object_invoke_type
+                            def prepare_call(_ctx, event, packet, _hp, _lp, result):
+                                call = event.contents
+                                calls.append((call.target, call.r4, ctypes.string_at(packet, 4) if packet else None))
+                                result[0] = responses.get(call.target, 0)
+                                return 1
+                            result = ctypes.c_uint32()
+                            if (not prepare(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 0x00290000,
+                                prepare_call, None, ctypes.byref(result)) or result.value != expected or
+                                bytes(ram) != machine.low or bytes(hr) != machine.high or calls != machine.calls):
+                                diff = [(i, ram[i], machine.low[i]) for i in range(len(ram))
+                                        if ram[i] != machine.low[i]][:10]
+                                raise ValueError(f"SWTCHR prepare differs: {flag, kind, status, initial} "
+                                    f"{result.value}/{expected} {calls}/{machine.calls} {diff}")
+            print("PASS: SWTCHR prepare service and error paths against retail SH-2")
             reset = lib.swtchr_reset
             reset.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                               ctypes.c_void_p, ctypes.c_size_t]

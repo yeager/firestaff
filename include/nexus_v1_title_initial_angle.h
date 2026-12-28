@@ -151,6 +151,14 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 0020763E. The 002087AA call receives a four-byte zero
+ * packet in place of its stack pointer. Other callbacks receive null. */
+typedef int (*Nexus_V1_SwtchrPrepareInvoke)(void *context, const Nexus_V1_SwtchrCall *call,
+    const uint8_t *packet, uint8_t *high_ram, uint8_t *low_ram, uint32_t *result);
+int nexus_v1_title_swtchr_prepare_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t argument, Nexus_V1_SwtchrPrepareInvoke invoke, void *context, uint32_t *result);
+
 /* Execute the 00208598 work-area reset through the live SWTCHR pointer. */
 int nexus_v1_title_swtchr_reset(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size);

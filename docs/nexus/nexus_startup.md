@@ -6707,3 +6707,10 @@ timer expiry and work-area reset. The host callback handles continuing
 and zero-timer paths. The combined verifier uses a controlled callback
 to reach expiry on a subsequent iteration and compares both RAM images
 with the retail instruction execution.
+
+`nexus_v1_title_swtchr_prepare_execute` models 0020763E, including
+the live guard flag, cleanup calls, status test and descriptor type errors.
+The host supplies the remaining subroutine results on staged RAM.
+The 002087AA callback receives the four-byte zero stack packet.
+The verifier compares call routing, status and both work RAM images
+against retail SH-2 execution across guard, type and status cases.
