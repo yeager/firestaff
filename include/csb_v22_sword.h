@@ -112,6 +112,13 @@ int csb_v22_moonstone_textures(const uint8_t palette[16][3], uint8_t *color,
 int csb_v22_pendant_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_pendant_textures(const uint8_t palette[16][3], uint8_t *color,
                                    uint8_t *detail, size_t capacity);
+int csb_v22_green_box_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_blue_box_build(float *vertices, size_t capacity, int *vertex_count);
+void csb_v22_magical_box_mirror(float *vertices, int count, float center_x);
+int csb_v22_green_box_textures(const uint8_t palette[16][3], uint8_t *color,
+                               uint8_t *detail, size_t capacity);
+int csb_v22_blue_box_textures(const uint8_t palette[16][3], uint8_t *color,
+                              uint8_t *detail, size_t capacity);
 int csb_v22_morningstar_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_morningstar_textures(const uint8_t palette[16][3], uint8_t *color,
                                  uint8_t *detail, size_t capacity);

@@ -1298,6 +1298,90 @@ int csb_v22_pendant_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB G0237:250-251 maps junk 42/43 to aspects 79/63 and F0142:1226
+ * keeps those aspects in flight. G0209:1503,1487 selects G578/G562.
+ * Both boxes have the same case and handle but different front clasps. */
+#include "csb_v22_magical_box_mesh.inc"
+
+static SwordPoint box_point(SwordPoint p)
+{
+    /* The 10-pixel front exposes three pixels of the right side.
+     * Leave the cast shadow at the lower right to the renderer. */
+    return (SwordPoint){0.9578263f*p.x - 0.2873479f*p.z - 1.0f,
+                        p.y, 0.2873479f*p.x + 0.9578263f*p.z};
+}
+
+static int box_band_visible(int band, int blue)
+{
+    return band < 4 || (band >= 6) == blue;
+}
+
+static int magical_box_build(float *vertices, size_t capacity, int *vertex_count,
+                             int blue)
+{
+    size_t faces = sizeof(magical_box_faces)/sizeof(magical_box_faces[0]);
+    size_t used = 0;
+    for (size_t i = 0; i < faces; ++i)
+        used += box_band_visible(magical_box_faces[i].material, blue);
+    if (!vertices || !vertex_count || capacity < used*24u) return 0;
+    float *out = vertices;
+    for (size_t i = 0; i < faces; ++i) {
+        int band = magical_box_faces[i].material;
+        if (!box_band_visible(band, blue)) continue;
+        sword_triangle(out, box_point(magical_box_points[magical_box_faces[i].a]),
+                            box_point(magical_box_points[magical_box_faces[i].b]),
+                            box_point(magical_box_points[magical_box_faces[i].c]), 0);
+        for (int j = 0; j < 3; ++j)
+            out[j*8+3] = 0.125f*band + 0.5f*out[j*8+3];
+        out += 24;
+    }
+    *vertex_count = (int)(used*3u);
+    return 1;
+}
+
+int csb_v22_green_box_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    return magical_box_build(vertices, capacity, vertex_count, 0);
+}
+
+int csb_v22_blue_box_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    return magical_box_build(vertices, capacity, vertex_count, 1);
+}
+
+void csb_v22_magical_box_mirror(float *vertices, int count, float center_x)
+{
+    /* Reverse winding after reflection and keep each UV with its vertex. */
+    for (int i = 0; i + 2 < count; i += 3) {
+        float *p = vertices + i*8;
+        for (int j = 0; j < 3; ++j) {
+            p[j*8] = 2*center_x - p[j*8];
+            p[j*8+5] = -p[j*8+5];
+        }
+        for (int j = 0; j < 8; ++j) {
+            float swap = p[8+j];
+            p[8+j] = p[16+j];
+            p[16+j] = swap;
+        }
+    }
+}
+
+int csb_v22_green_box_textures(const uint8_t palette[16][3], uint8_t *color,
+                               uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {7,6,12,8,11,15,15,15};
+    static const uint8_t roughness[8] = {100,135,180,112,70,42,70,70};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
+int csb_v22_blue_box_textures(const uint8_t palette[16][3], uint8_t *color,
+                              uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {4,14,12,0,15,15,15,15};
+    static const uint8_t roughness[8] = {100,135,180,112,70,70,49,49};
+    return blade_palette(palette, color, detail, capacity, indices, roughness);
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

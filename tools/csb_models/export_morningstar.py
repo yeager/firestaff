@@ -16,7 +16,8 @@ def main():
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
-                                 "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant"))
+                                 "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
+                                 "magical_box"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -89,6 +90,9 @@ def main():
         materials = {"chain": 0, "bezel": 2, "stone": 4}
     elif model == "pendant":
         materials = {"cord": 0, "mount": 2, "stone": 4}
+    elif model == "magical_box":
+        materials = {"casebody": 0, "lid": 0, "joint": 2, "handle": 3,
+                     "green": 4, "blue": 6}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -191,6 +195,14 @@ def main():
                                        (y < 2.8 and z < 1.4) or x > -0.02)
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
+                    elif model == "magical_box":
+                        # Frontal colour continues over the right lid edge.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            band = int(abs(cross[2]) < max(abs(cross[0]), abs(cross[1]))
+                                       and not (y > 9.93 and x > 4.65))
+                        elif material == 4 and (y < 5.84 or (x < -0.62 and y > 8.6)):
+                            band = 5
                     elif model == "pendant":
                         # Black G558 cord and mount surround the red stone.
                         y = (p[1]+q[1]+r[1])/3

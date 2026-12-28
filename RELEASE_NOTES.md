@@ -10997,3 +10997,5 @@ through $D1F6. Interactive native movement remains under verification.
 
 - CSB Modern uses granular rock relief on dungeon ceilings and filters
   magnified source stippling while retaining the original ceiling tint.
+
+- CSB Modern adds shared 3D Magical Box geometry with distinct green and blue settings.

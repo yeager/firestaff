@@ -1261,6 +1261,40 @@ int main(void)
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[pendant_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[4*64+3] < detail[2*64+3] && detail[2*64+3] < detail[3]);
+    for (int blue = 0; blue <= 1; ++blue) {
+        int (*build)(float *, size_t, int *) =
+            blue ? csb_v22_blue_box_build : csb_v22_green_box_build;
+        int (*textures)(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) =
+            blue ? csb_v22_blue_box_textures : csb_v22_green_box_textures;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (blue ? 3672 : 4200));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        csb_v22_magical_box_mirror(mirror, n, 0.25f);
+        unsigned bands = 0, parts = 0;
+        for (int i = 0; i < n; ++i) {
+            int j = i % 3 == 0 ? i : i % 3 == 1 ? i+1 : i-1;
+            const float *v = front+i*8, *w = mirror+j*8;
+            for (int c = 0; c < 8; ++c) {
+                float expected = c == 0 ? 0.5f-v[c] : c == 5 ? -v[c] : v[c];
+                assert(isfinite(v[c]) && fabsf(w[c]-expected) < 0.000001f);
+            }
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            unsigned band = (unsigned)(8*v[3]);
+            bands |= 1u << band;
+            if (band == 3 && v[1] > 0.125f) parts |= 1u;
+            if (band == 2 && v[1] > 0.08f) parts |= 2u;
+            if (band >= 4 && v[2] > 0.06f) parts |= 4u;
+        }
+        assert(bands == (blue ? 0x4f : 0x3f) && parts == 7);
+        assert(!textures(palette, color, detail, 1));
+        assert(textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+        const int indices[][8] = {{7,6,12,8,11,15,15,15},{4,14,12,0,15,15,15,15}};
+        for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+            assert(color[i*64+c] == (uint8_t)(palette[indices[blue][i]][c]*255.0f/63.0f+0.5f));
+        assert(detail[(blue ? 6 : 4)*64+3] < detail[3] && detail[3] < detail[2*64+3]);
+    }
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

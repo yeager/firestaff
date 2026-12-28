@@ -4836,3 +4836,7 @@ Inspect the stone in close views and natural throws.
 ## CSB G558 pendant review
 
 Inspect both pendants in close views and natural throws.
+
+## CSB Magical Box visual review
+
+Inspect both settings and handles in close views and natural throws.

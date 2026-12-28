@@ -381,6 +381,16 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
+                if (type == 10 && (subtype == 42 || subtype == 43)) {
+                    int box = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        type, subtype);
+                    if (width != 15 || height != 13 || box != (subtype == 42 ? 578 : 562) ||
+                        csb_v1_viewport_f0115_native_floor_mirror_pc34(box, 2500, 0, 0) != 0 ||
+                        csb_v1_viewport_f0115_native_floor_mirror_pc34(box, 2500, 0, 1) != 1) {
+                        free(mesh);
+                        goto cleanup;
+                    }
+                }
                 if (type == 5 && subtype == 16 &&
                     (width != 80 || height != 15 ||
                      csb_v1_viewport_f0115_first_object_native_graphic_pc34(

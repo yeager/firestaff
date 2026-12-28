@@ -15344,3 +15344,10 @@ The smaller one-sided slope prevents a silhouette depth jump from being
 treated as a surface slope. GPU tests covered positive and negative slopes
 and depth discontinuities. The focused Modern original-media tests passed
 for F31E and F31J. Moving-camera visual review remains open.
+
+## CSB G562 and G578 Magical Boxes
+
+GPT-6.3 Astra authored a shared Bob case with separate colored settings.
+The original contours match after excluding the cast shadow. Geometry,
+mirrored floor poses and staged flight passed on default and software GL.
+Depth and finish are inferred. Close views and natural throws remain open.
