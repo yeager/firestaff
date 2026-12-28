@@ -35,9 +35,10 @@ A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
 fake wall, up to four closed pits, up to two clear teleporter squares
 or unmarked floor sensors as described below. The Hall also allows
-up to four invisible champion records in plain corridors. Supported groups are a lone walking
-Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
-projectiles, doors and unsupported terrain retain the fitted central canvas.
+up to four invisible champion records in plain corridors. Supported groups
+include a lone walking Mummy, one or two Screamers, a lone Vexirk and the
+map 8 Vexirk pair. Additional Things, visible projectiles, doors and
+unsupported terrain retain the fitted central canvas.
 
 ## Terrain outside a cropped view
 
@@ -590,6 +591,44 @@ the four fitted rectangles above, rejects clicks just outside the center,
 and forces both an 8× to 6× GPU retry and a complete 11× to CPU fallback.
 It does not measure sustained frame rate
 or the final physical display scaling.
+
+## Standing Screamers in the side bands
+
+The renderer accepts a centred Screamer or a pair with member zero in
+the northeast quarter and member one in the northwest. GROUP.C F0176
+lines 86–105 locate the members. DUNGEON.C F0145 and F0147 lines
+1264–1310 select active cells and packed directions on the party map.
+Each member faces independently. DUNVIEW.C G0219 line 1633 gives the
+64×60 standing image G603. The side view uses this size at one square
+to scale the existing mesh. There is no retail side-band sprite or
+additional hit target.
+
+The source gate checks the raw GROUP type and count, one live owner
+with a unique slot, the original image size and an unmarked corridor.
+Attacks, aspect shifts, other formations, extra Things on the square,
+central creature draws and meshes reaching the central canvas retain
+the fitted view. All 16 walk phases fit the horizontal radius used
+for this clearance test.
+
+### Original-media regression
+
+The test recruits Tiggy and controls the party entry to PC34 map 1.
+Host idle ticks update the original groups. The table compares CPU and
+offscreen OpenGL material masks at 2136×600, excluding contact shadows.
+
+| Party entry | Tick | Group and pose | CPU samples | Mask differences |
+| --- | --- | --- | ---: | ---: |
+| (6,24,N) | 2 | 0x109a moves to (5,23), left | 30,337 | 1 |
+| (10,27,N) | 1 | 0x109a at (5,24), behind wall | 0 | 0 |
+| (19,13,W) | 1 | 0x10a0 at (16,16), both north | 6,128 | 0 |
+| (19,13,W) | 2 | 0x10a0, only member zero turns east | 6,193 | 0 |
+| (20,14,S) | 1 | 0x10a0 at the right edge | 10,864 | 0 |
+
+In the last view member one alone covers 14 CPU samples. Behind member
+zero it adds no coverage and the GPU image matches member zero alone.
+The central 1280×800 canvas stays byte-identical with side rendering
+on and off. These controlled entries exercise the host timeline. The
+native save timeline's slot check has no separate visual witness here.
 
 ## A single Mummy in the side bands
 

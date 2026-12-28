@@ -1,3 +1,10 @@
+## Modern ultrawide Screamers
+
+One standing Screamer or a northeast/northwest pair can appear in the
+side bands. Original PC34 map 1 tests cover independent facing, movement,
+wall and member occlusion, stale owners and the unchanged centre.
+See [side-band coverage](docs/dm1/DM1_MODERN_ULTRAWIDE.md#standing-screamers-in-the-side-bands).
+
 ## Launcher resolution choices for 32:9 displays
 
 The per-game selector now includes 3840×1080, 5120×1440 and 7680×2160.

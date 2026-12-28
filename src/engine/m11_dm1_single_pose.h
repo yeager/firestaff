@@ -75,20 +75,20 @@ typedef struct M11_Dm1VexirkMember {
 } M11_Dm1VexirkMember;
 
 /* F0145/F0147 (DUNGEON.C:1264-1310). Both the source viewport
- * and the lateral scene require the same live pair. Positive results
+ * and the lateral scene require a unique live owner. Positive results
  * are one-based ACTIVE slots, zero is unrelated, negative is stale. */
-static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
-    unsigned short thing,int map,int x,int y)
+static inline int m11_dm1_pc34_active_slot(const M11_GameViewState *s,
+    unsigned short thing,int map,int x,int y,int type,int members)
 {
     const struct DungeonThings_Compat *things=s->world.things;
     int index=THING_GET_INDEX(thing),owner=-1;
-    if(thing!=0x1049 || map!=8 || s->world.partyMapIndex!=map ||
-       s->world.party.mapIndex!=map ||
+    if(THING_GET_TYPE(thing)!=THING_TYPE_GROUP || (members!=1 && members!=2) ||
+       s->world.partyMapIndex!=map || s->world.party.mapIndex!=map ||
        !things || !things->groups || index>=things->groupCount ||
-       things->groups[index].creatureType!=14 || things->groups[index].count!=1)
+       things->groups[index].creatureType!=type || things->groups[index].count!=members-1)
         return 0;
     if(!things->groups[index].health[0] ||
-       !things->groups[index].health[1] ||
+       (members==2 && !things->groups[index].health[1]) ||
        s->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return -1;
     for(int i=0;i<s->world.creatureAICount;i++){
         if(s->world.creatureAI[i].reserved0!=index)continue;
@@ -99,13 +99,21 @@ static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
        s->world.pc34ActiveGroupSourceSlotValid[owner]!=1)return -1;
     const struct CreatureAIState_Compat *active=&s->world.creatureAI[owner];
     int packed=s->world.pc34ActiveGroupDirections[owner];
-    if(active->creatureType!=14 || active->groupMapIndex!=map ||
+    if(active->creatureType!=type || active->groupMapIndex!=map ||
        active->groupMapX!=x || active->groupMapY!=y ||
        (unsigned)active->groupCells>255u ||
        (active->groupDirection!=packed && active->groupDirection!=(packed&3)))return -1;
+    if(members==1)return active->groupCells==0xff && !active->aspect[0] ? owner+1 : -1;
     if((active->groupCells&3)==((active->groupCells>>2)&3) ||
        ((active->aspect[0]|active->aspect[1])&0x3f))return -1;
     return owner+1;
+}
+
+static inline int m11_dm1_pc34_vexirk_pair_slot(const M11_GameViewState *s,
+    unsigned short thing,int map,int x,int y)
+{
+    if(thing!=0x1049 || map!=8)return 0;
+    return m11_dm1_pc34_active_slot(s,thing,map,x,y,14,2);
 }
 
 /* Zero leaves unrelated poses on their previous path. Negative rejects

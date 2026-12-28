@@ -37,7 +37,7 @@ enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
 
 /* GROUP.C F0176:86 and DUNVIEW.C F0115:5244 identify a single
  * centred creature. No source sprite exists beyond the PC34 viewport.
- * Use G0219:1637,1641 (G613, 64x82 and G627, 64x49) at one cell
+ * Use G0219:1633,1637,1641 (G603, G613 and G627) at one cell
  * and rest the feet on the world floor. The side pass has no attack
  * or aspect-shift evidence. */
 static int lateral_creature_pose(const M11_GameViewState *view,const Dm1ModernCamera *camera,
@@ -48,7 +48,8 @@ static int lateral_creature_pose(const M11_GameViewState *view,const Dm1ModernCa
     float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
     if(depth<0.99f)return 0;
     /* Signed perpendicular distance to the nearer canvas edge ray.
-     * All walk phases fit a quarter square. Each paired robe fits an eighth.
+     * Each robe fits an eighth of a square. The G603 transform fits
+     * every walk phase inside its horizontal radius of 32/focal.
      * The scene depth buffer clips the outer edge and foreground walls. */
     float edge=side<0 ? LATERAL_VIEW_CENTER-LATERAL_CENTER_X :
                         LATERAL_CENTER_X+320-LATERAL_VIEW_CENTER;
@@ -57,7 +58,7 @@ static int lateral_creature_pose(const M11_GameViewState *view,const Dm1ModernCa
     p->sourceCreatureMesh=1;p->sourceCreatureType=(uint8_t)type;
     p->sourceCreatureFacing=(uint8_t)facing;
     p->x=p->previousX=x;p->z=p->previousZ=z;
-    p->width=64.0f/focal;p->height=(type==14?49.0f:82.0f)/focal;
+    p->width=64.0f/focal;p->height=(type==14?49.0f:type==6?60.0f:82.0f)/focal;
     p->y=p->previousY=-0.5f+p->height*0.5f;
     p->creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f+(float)member;
     return 1;
@@ -72,7 +73,37 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
        !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
        things->groups[index].next!=THING_ENDOFLIST ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
-    int slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
+    int type=things->groups[index].creatureType;
+    int slot;
+    if(type==6){
+        /* PC34 DUNVIEW.C G0219:1633 has only the G603 standing
+         * and G604 attack images. Keep the standing shape, with the
+         * independent F0147 directions used by the central meshes. */
+        const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
+        unsigned short width,height;
+        int members=1+things->groups[index].count;
+        if(!raw || raw[4]!=6 || ((raw[14]>>5)&3)!=members-1 ||
+           !M11_AssetLoader_QuerySize(&view->assetLoader,603,&width,&height) ||
+           width!=64 || height!=60)return 0;
+        slot=m11_dm1_pc34_active_slot(view,thing,view->world.party.mapIndex,x,z,6,members);
+        if(slot<=0 || view->world.creatureAICount>DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+           view->world.pc34ActiveGroupSourceCount>DM1_PC34_ACTIVE_GROUP_CAPACITY)return 0;
+        /* Native GROUP byte 5 indexes ACTIVE_GROUP. The host timeline
+         * retains the GROUP cells in byte 5 and tracks slots separately. */
+        int sourceSlot=view->world.pc34ActiveGroupSourceSlot[slot-1];
+        if((unsigned)sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+           raw[5]!=(F0729_TIMELINE_IsNativePC34_Compat(&view->world.timeline)?
+                    sourceSlot:things->groups[index].cells))return 0;
+        for(int i=0;i<view->world.creatureAICount;i++)
+            if(i!=slot-1 && view->world.pc34ActiveGroupSourceSlotValid[i] &&
+               view->world.pc34ActiveGroupSourceSlot[i]==sourceSlot)return 0;
+        if(members==1){
+            int facing=view->world.pc34ActiveGroupDirections[slot-1];
+            if(facing&~3)return 0;
+            return lateral_creature_pose(view,camera,thing,x+0.5f,z+0.5f,
+                fx,fz,focal,6,facing,0,32.0f/focal+0.0001f,p);
+        }
+    }else slot=m11_dm1_pc34_vexirk_pair_slot(view,thing,view->world.party.mapIndex,x,z);
     if(slot<0)return 0;
     if(slot){
         /* F0176 (GROUP.C:86-105) uses absolute cells. The only
@@ -81,9 +112,10 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
         const struct CreatureAIState_Compat *pair=&view->world.creatureAI[slot-1];
         int packed=view->world.pc34ActiveGroupDirections[slot-1];
         if(pair->groupCells!=0x01 || pair->aspect[0] || pair->aspect[1] || (packed&~15))return 0;
+        float radius=type==6?32.0f/focal+0.0001f:0.125f;
         for(int i=0;i<2;i++)
             if(!lateral_creature_pose(view,camera,thing,x+(i?0.25f:0.75f),z+0.25f,
-                 fx,fz,focal,14,(packed>>(2*i))&3,i,0.125f,p+i))return 0;
+                 fx,fz,focal,type,(packed>>(2*i))&3,i,radius,p+i))return 0;
         return 1;
     }
     const struct CreatureAIState_Compat *active=m11_dm1_pc34_single_active(
@@ -91,7 +123,6 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
     if(!active || active->aspect[0])return 0;
     /* The Mummy uses its imported rest mesh. The Vexirk uses the Bob
      * rig with horizontal scale fixed by the standing height. */
-    int type=active->creatureType;
     if(type==10){
         if(!dm1_modern_creature_import(type))return 0;
     }else if(type!=14)return 0;
@@ -533,7 +564,10 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
                        F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)return 0;
                     int result=lateral_mesh(view,camera,thing,x,z,fx,fz,focal,mesh);
                     if(!result)return 0;
-                    if(result==LATERAL_ITEM_OUTSIDE){
+                    /* A group on the floor does not suppress F0172's
+                     * ornament or footprints. Keep unmodelled marks fitted. */
+                    if(result==LATERAL_ITEM_OUTSIDE ||
+                       (mesh->sourceCreatureMesh && mesh->sourceCreatureType==6)){
                         int mx,mz,elementType,ordinal;
                         float dx=x-view->world.party.mapX,dz=z-view->world.party.mapY;
                         int forward=(int)lroundf(dx*fx+dz*fz),side=(int)lroundf(dz*fx-dx*fz);

@@ -6,6 +6,7 @@
 - CSB Modern checks creature visibility before selecting depth-of-field focus.
 - CSB Modern renders the sculpted Dragon Spit on the floor and in flight.
 - CSB Modern maps masonry detail onto the sides and lintels of wall frames.
+- DM1 Modern can show a lone Screamer or a standing pair beside the original view on ultrawide displays.
 - CSB preserves absolute rotation through bounded two-hop silent teleporters.
 - CSB Modern renders the sculpted Sceptre of Lyf on the floor and in flight.
 - CSB follows two silent relative teleporters for levitating Chaos groups in bounded corridor cases.

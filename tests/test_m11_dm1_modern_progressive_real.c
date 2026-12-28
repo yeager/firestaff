@@ -48,7 +48,7 @@ static int sideCropWidth;
 static int coinSubtype,coinCell;
 static int sidePair,sideHidden,sideClipped;
 
-/* On the reviewed poses the two projected robes are disjoint. Render
+/* On the reviewed disjoint poses, render
  * each alone to prove that a wall can hide all of one and only a strip
  * of the other. The counterfactual open grid is a CPU control only. */
 static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
@@ -81,7 +81,7 @@ static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
         memset(solo.solid,0,sizeof(solo.solid));
         if(!dm1_modern_scene_render(&solo,reference,frame))exit(1);
         for(int p=0;p<frame->width*frame->height;p++)unblocked+=frame->materialId[p]==6;
-        fprintf(stderr,"G627 member %d CPU %u/%u GPU %u\n",i,hit,unblocked,delta);
+        fprintf(stderr,"G%d member %d CPU %u/%u GPU %u\n",lateralExpected,i,hit,unblocked,delta);
         int hidden=(sideHidden>>i)&1,clipped=(sideClipped>>i)&1;
         if(!unblocked || hit>unblocked || (hit<unblocked)!=clipped ||
            (!hit)!=hidden || (!delta)!=hidden)exit(1);
@@ -89,7 +89,7 @@ static void lateral_pair_layers(void *user,const Dm1ModernScene *scene,
         samples+=hit;
     }
     free(one);
-    if(total!=differences || samples*(width/712)*(width/712)!=object)exit(1);
+    if(total!=differences || samples*(width/frame->width)*(width/frame->width)!=object)exit(1);
 }
 
 static int lateral_gpu(void *user,const Dm1ModernScene *scene,
@@ -115,7 +115,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
          * helmet silhouette near the edge of a wall. */
         int exactItem=sideFloor || lateralExpected==503 || lateralExpected==508;
         const int unit=width/712;
-        const int referenceScale=exactItem && unit==3 ? 3 : 1;
+        const int referenceScale=(exactItem || lateralExpected==603) && unit==3 ? 3 : 1;
         const int scale=unit/referenceScale,w=712*referenceScale,h=200*referenceScale;
         size_t n=(size_t)w*h;
         float *buf=calloc(n*9u,sizeof(*buf));
@@ -216,7 +216,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             const Dm1ModernPrimitive *p=scene->primitives;
             uint8_t *base=malloc((size_t)width*height*4u);
             unsigned object=0,changed=0,differences=0,itemError=0;
-            int creature=lateralExpected==613?10:lateralExpected==627?14:0;
+            int creature=lateralExpected==613?10:lateralExpected==627?14:lateralExpected==603?6:0;
             empty=*scene;empty.primitiveCount=0;
             if(creature){
                 for(int i=0;i<scene->primitiveCount;i++,p++){
@@ -294,7 +294,45 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 if(object<(lateralExpected==508?250u:40u) || changed*10<9*object ||
                    itemError>3*limit*object)exit(1);
             }
-            if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
+            if(creature==6 && unit==3){
+                /* Floor contact shadows also change RGB outside the crown.
+                 * Compare the two material masks before post-processing. */
+                Dm1ModernFrame gl={0};
+                unsigned mismatch=0;
+                gl.width=w;gl.height=h;gl.materialId=malloc(n*sizeof(*ids));
+                if(!gl.materialId || !dm1_modern_gl_adapter_render(user,scene,camera,revision,&gl))
+                    exit(1);
+                for(size_t j=0;j<n;j++)
+                    mismatch+=(ids[j]==6)!=(gl.materialId[j]==6);
+                free(gl.materialId);
+                fprintf(stderr,"G603 CPU/GL coverage mismatch %u of %u\n",mismatch,object);
+                if(1000*mismatch>object || (sideVisible && (object<500 || 10*changed<9*object)))
+                    exit(1);
+            }
+            if(creature==6 && sidePair && !sideLeft){
+                /* At (20,14,S), the second crown just enters the outer
+                 * edge. Its entire visible tip falls behind the first.
+                 * The pair must match member zero alone in both passes. */
+                uint8_t *one=malloc((size_t)width*height*4);
+                if(!one || scale!=1)exit(1);
+                for(int i=0;i<2;i++){
+                    unsigned hit=0,delta=0;
+                    empty.primitiveCount=1;
+                    empty.primitives[0]=scene->primitives[i];
+                    if(!dm1_modern_gl_adapter_lateral(user,&empty,camera,revision,width,height,
+                                                      one,exposure) ||
+                       !dm1_modern_scene_render(&empty,&reference,&frame))exit(1);
+                    for(size_t j=0;j<n;j++){
+                        hit+=ids[j]==6;
+                        delta+=memcmp(one+4*j,base+4*j,3)!=0;
+                        if(!i && memcmp(one+4*j,rgba+4*j,3))exit(1);
+                    }
+                    fprintf(stderr,"G603 overlap member %d CPU %u GPU %u\n",i,hit,delta);
+                    if(!i && (hit!=object || delta!=differences))exit(1);
+                    if(i && (!hit || !delta || hit>=object || delta>=differences))exit(1);
+                }
+                free(one);
+            }else if(sidePair)lateral_pair_layers(user,scene,camera,revision,width,height,
                 exposure,&reference,&frame,base,rgba,differences,object);
             free(base);
             if((creature || lateralExpected==508) && !sideVisible){
@@ -5502,7 +5540,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                                   uint8_t *frame,uint8_t *rgba,const LateralRoute *route)
 {
     const LateralPose *poses=route->poses;
-    int index=THING_GET_INDEX(route->thing),pair=route->thing==0x1049;
+    int index=THING_GET_INDEX(route->thing),pair=route->thing==0x1049 || route->thing==0x10a0;
     static uint8_t center[1280*800*4];
     Dm1ModernCamera camera={0};
     camera.x=route->x+0.5f;camera.z=route->z+0.5f;
@@ -5519,7 +5557,8 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
         float scale=dm1_creature_pose_horizontal_scale(m,64.0f/focal,route->height/focal,route->type);
         if(!(scale>0))return 0;
         for(unsigned v=0;v<m->vertexCount;v++)
-            if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<(pair?0.125f:0.25f)))return 0;
+            if(!(scale*hypotf(m->vertices[v].x,m->vertices[v].z)<
+                 (route->type==6?32.0f/focal+0.0001f:pair?0.125f:0.25f)))return 0;
     }
     int ai=0,tick=1;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=index)ai++;
@@ -5600,6 +5639,29 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
                 accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
                 active->groupCells=1;
             }
+            if(route->type==6){
+                unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+16*index;
+                raw[4]^=1;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                raw[4]^=1;
+                raw[5]^=1;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                raw[5]^=1;
+                raw[14]^=32;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                raw[14]^=32;
+                int saved=s->world.pc34ActiveGroupSourceSlot[ai];
+                s->world.pc34ActiveGroupSourceSlot[ai]=-1;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                s->world.pc34ActiveGroupSourceSlot[ai]=saved;
+                int other=ai?0:1;
+                if(other>=s->world.creatureAICount || !s->world.pc34ActiveGroupSourceSlotValid[other])
+                    return 0;
+                int otherSlot=s->world.pc34ActiveGroupSourceSlot[other];
+                s->world.pc34ActiveGroupSourceSlot[other]=saved;
+                accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
+                s->world.pc34ActiveGroupSourceSlot[other]=otherSlot;
+            }
             group->count++;
             accepted|=M11_Dm1ModernLateralSourceVisible(s,&camera);
             group->count--;
@@ -5614,6 +5676,7 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
             const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[route->map];
             for(int z=0;z<map->height;z++)for(int x=0;x<map->width;x++){
                 int cell=s->world.dungeon->tiles[route->map].squareData[x*map->height+z];
+                grid.sourceClass[z][x]=(cell>>5)==DUNGEON_ELEMENT_CORRIDOR;
                 if(!dm1_modern_scene_set_cell(&grid,x,z,(cell>>5)!=DUNGEON_ELEMENT_CORRIDOR,0))
                     return 0;
             }
@@ -7241,6 +7304,12 @@ int main(void)
         if(!lateral_catalog_check(&view,archive,indexed,rgba))goto done;
         if(!lateral_outside_item_check(&view,archive,indexed,rgba))goto done;
         static const LateralRoute routes[]={
+            /* The singleton moves north into the left band. The NE
+             * member of the pair turns east while the NW one stays north. */
+            {1,6,24,0,0x109a,6,603,60,{{2,5,23,0,-1,0,0}},0,0,0},
+            {1,10,27,0,0x109a,6,603,60,{{1,5,24,0,0,0,0}},2,5,23},
+            {1,19,13,3,0x10a0,6,603,60,{{1,16,16,0,-1,0,0},{2,16,16,1,-1,0,0}},0,0,0},
+            {1,20,14,2,0x10a0,6,603,60,{{1,16,16,0,1,0,0}},0,0,0},
             {1,26,17,3,0x1005,10,613,82,
              {{1,24,13,0,1,0,0},{2,24,14,3,0,0,0},{20,24,14,0,0,0,0},
               {52,25,15,2,1,0,0},{53,25,15,2,1,0,0}},
