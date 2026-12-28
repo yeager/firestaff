@@ -17009,3 +17009,16 @@ also checks the group is at the list tail. The previous runtime fails
 the nonlevitating case. The full local accumulator suite passed after
 updating its list-order expectations to match F0163. This does not
 establish natural encounter timing or all floor-sensor interactions.
+
+## CSB Modern ambient haze follows dungeon light
+
+PANEL.C F0337 selects the F31 dungeon palette from the party light.
+Modern now scales ambient light scattered by the medium with the same
+source-light estimate used for specular illumination. Local torch scattering
+remains independent. The palette thresholds are not physical intensities,
+so this is an interpretation of the original lighting state.
+
+The F31E/J wide GL tests passed with ambient haze enabled and disabled,
+including invalid setter values and restoration. The original palette
+0/5 material refresh test also passed for both editions. Natural
+torch-depletion transitions and physical display appearance remain open.

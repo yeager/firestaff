@@ -157,6 +157,11 @@ int csb_v22_gl_renderer_set_environment_quarter_turn(
 int csb_v22_gl_renderer_set_source_specular_light(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Scale ambient light scattered by the dungeon medium. Local torch
+ * scattering remains independent. Defaults to one. */
+int csb_v22_gl_renderer_set_source_fog_light(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Linear exposure multiplier before the filmic display curve. */
 int csb_v22_gl_renderer_set_exposure(
     CSB_V22_GLRenderer *renderer, float exposure);

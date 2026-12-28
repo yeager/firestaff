@@ -383,6 +383,21 @@ int main(int argc, char **argv)
         csb_v22_gl_renderer_set_source_specular_light(&renderer, 1.1f) ||
         !csb_v22_gl_renderer_set_source_specular_light(&renderer, 1.0f))
         goto done;
+    /* Ambient scattering follows source illumination independently of
+     * specular and local torch scattering. */
+    if (!csb_v22_gl_renderer_set_atmosphere(&renderer,0.045f) ||
+        !csb_v22_gl_renderer_set_source_fog_light(&renderer,1.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&source,projection,a,sizeof(a),W*4) ||
+        !csb_v22_gl_renderer_set_source_fog_light(&renderer,0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&source,projection,b,sizeof(b),W*4))
+        goto done;
+    changed=0;
+    for (size_t i=0;i<sizeof(a);++i) changed |= a[i]!=b[i];
+    if (!changed || csb_v22_gl_renderer_set_source_fog_light(&renderer,-0.1f) ||
+        csb_v22_gl_renderer_set_source_fog_light(&renderer,1.1f) ||
+        !csb_v22_gl_renderer_set_source_fog_light(&renderer,1.0f) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer,0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer,&source,projection,a,sizeof(a),W*4)) goto done;
     changed = 0;
     /* Identical source geometry through the wide API must be byte-exact. */
     memcpy(wide.vertices, source.vertices, (size_t)source.vertex_count *

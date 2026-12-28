@@ -5232,6 +5232,8 @@ static int draw_wide_contents_internal(
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
                 light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
+            !csb_v22_gl_renderer_set_source_fog_light(&state->renderer,
+                light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||
             !csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
                 csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
                                                runtime->party_dir)) ||
@@ -6131,6 +6133,8 @@ int csb_v22_gl_viewport_draw(
         int row = runtime->dungeon_view_palette_index;
         if (row < 0 || row >= 6 ||
             !csb_v22_gl_renderer_set_source_specular_light(
+                &state->renderer, light_floor[row] / light_floor[0]) ||
+            !csb_v22_gl_renderer_set_source_fog_light(
                 &state->renderer, light_floor[row] / light_floor[0]))
             return reject_frame(state);
     }

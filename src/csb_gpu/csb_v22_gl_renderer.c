@@ -117,7 +117,7 @@ typedef struct CSB_V22_GLState {
     float ceiling_source_mean[3], floor_source_mean[3];
     int hdr_lighting;
     float exposure;
-    float source_specular_light;
+    float source_specular_light, source_fog_light;
     float bloom_strength;
     float reflection_blur;
     float diffuse_ibl_strength;
@@ -207,7 +207,7 @@ static const char scene_fragment_source[] =
     "uniform int floor_normal_filter;\n"
     "uniform float material_metallic,emissive_strength; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
-    "uniform float volumetric_scattering,source_specular_light;\n"
+    "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
@@ -631,7 +631,7 @@ static const char scene_fragment_source[] =
     "float luminance=dot(radiance,vec3(0.2126,0.7152,0.0722));"
     "radiance=mix(radiance,vec3(luminance),0.35*haze);"
     "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
-    "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7);"
+    "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7)*source_fog_light;"
     "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
     "bool ripple_pixel=false;"
@@ -1182,6 +1182,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->scene_height = csb_v22_scaled_dimension(height, scene_scale);
     state->exposure = 0.45f;
     state->source_specular_light = 1.0f;
+    state->source_fog_light = 1.0f;
     state->bloom_strength = 0.04f;
     state->reflection_blur = 1.0f;
     state->diffuse_ibl_strength = 1.0f;
@@ -1805,6 +1806,20 @@ int csb_v22_gl_renderer_set_source_specular_light(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f) return 0;
     if (state->source_specular_light != strength) {
         state->source_specular_light = strength;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_source_fog_light(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f) return 0;
+    if (state->source_fog_light != strength) {
+        state->source_fog_light = strength;
         state->history_valid = 0;
         state->jitter_index = 0;
     }
@@ -3182,6 +3197,8 @@ static int draw_internal(
                 (float)state->environment_quarter_turn * 0.25f);
     glUniform1f(glGetUniformLocation(state->scene_program, "source_specular_light"),
                 state->source_specular_light);
+    glUniform1f(glGetUniformLocation(state->scene_program, "source_fog_light"),
+                state->source_fog_light);
     glUniform1i(glGetUniformLocation(state->scene_program, "hdr_lighting"),
                 state->hdr_lighting);
     glUniform1f(glGetUniformLocation(state->scene_program,

@@ -9,6 +9,7 @@
 #include "csb_v22_wide_cells.h"
 #include "csb_v22_door_source.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_horizontal_source_mean.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -146,6 +147,11 @@ int main(int argc, char **argv)
     csb_v22_gl_renderer_shared_output(&renderer,0);
     if (argc==4) {
         unsigned long bright=0, dark=0;
+        float bright_floor[3], dark_floor[3];
+        csb_v22_floor_source_mean(atlas,bright_floor);
+        csb_v22_floor_source_mean(dark_atlas,dark_floor);
+        printf("Original floor linear mean 0/5 %.6f/%.6f\n",bright_floor[0],dark_floor[0]);
+        if (!(dark_floor[0]>0 && dark_floor[0]<bright_floor[0])) goto done;
         if (!csb_v22_gl_renderer_draw_wide(&renderer,&packet,projection,
                 cpu,sizeof(cpu),W*4)) goto done;
         memcpy(gpu,cpu,sizeof(cpu));
