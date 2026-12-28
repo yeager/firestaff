@@ -105,8 +105,8 @@ def main():
                     len(raster) != 224 * 136 or max(raster) > 15 or
                     hashlib.sha256(raster).hexdigest() != digest):
                 raise AssertionError(f"F31J stair pose {(x, y, direction)} changed")
-        # Separate saved-game captures follow the northern corridor and
-        # the southern turn. At these poses the original new-game map
+        # Separate saved-game captures follow the northern corridor,
+        # southern turn and ornament wall. At these poses the original new-game map
         # matches the captures with the live page-1 palette. This checks
         # static viewport composition without claiming saved-state replay.
         japanese_saved_poses = (
@@ -121,6 +121,9 @@ def main():
             ((13, 13, 2), "a5b37028236b7c5767e1543abc8f5cfd9150cbf499d986b17db1a517eb3a9e73"),
             ((13, 14, 2), "4d4b5ade3209c12bf92308b410f4c9d9b5a0d9539e82f16d93baddd48420c960"),
             ((12, 14, 2), "a915d288b86916ef5af69d89ec39d456cdffd6653ccf57a49ac8bc2afbebe160"),
+            ((15, 13, 0), "9be797029e90b101569544bb42ae8a3e56f3b7a8abefad3528a0860caae57759"),
+            ((15, 12, 0), "daa32eeee013ac5c7e8d0def0415c51e5c8531c8faa4647e6ec5a499f96e2efa"),
+            ((15, 12, 1), "acde088261bc20f7c44013e5b96978c5982ee440ab8df54ceee2785640c927ac"),
         )
         for i, ((x, y, direction), digest) in enumerate(japanese_saved_poses):
             output = Path(directory) / f"japanese-saved-{i}.raw"

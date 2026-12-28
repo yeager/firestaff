@@ -15255,3 +15255,8 @@ GPT-6.3 Astra authored the black band and blue setting in Bob. Both
 original contours match before lighting. Geometry, export, original floor
 and staged flight passed on default and software GL. Depth and finish are
 inferred. Natural throws and close views remain open.
+
+## CSB F31J ornament poses
+
+Three additional wall poses match live-palette Tsugaru captures. All 11
+sampled frames matched across 335,104 pixels. The route test passed.
