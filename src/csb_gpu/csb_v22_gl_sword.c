@@ -1058,8 +1058,10 @@ int csb_v22_distant_vorpal_blade_build(float *vertices, size_t capacity, int *ve
 int csb_v22_vorpal_blade_textures(const uint8_t palette[16][3], uint8_t *color,
                                  uint8_t *detail, size_t capacity)
 {
-    static const int indices[8] = {5,3,0,12,0,12,13,2};
-    static const int roughness[8] = {174,196,104,75,135,94,83,121};
+    /* The guard and ridge share index 12. The silver grip wrap has
+     * three shades in F31 G541, including the dark return at (10,8). */
+    static const int indices[8] = {5,3,0,12,0,1,13,2};
+    static const int roughness[8] = {174,196,104,75,135,139,83,121};
     return weapon_wood_palette(palette, color, detail, capacity, indices, roughness);
 }
 

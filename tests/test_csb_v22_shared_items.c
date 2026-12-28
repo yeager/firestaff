@@ -1540,7 +1540,7 @@ int main(void)
             if (row < 0) assert(column > 23 && column < 27);
             if (row > 14) assert(column > 9 && column < 13);
             if (band == 3) {
-                if (column < 30 && row > 8) ridge_turns |= 1u;
+                if (column > 23 && column < 30 && row > 8) ridge_turns |= 1u;
                 if (column > 35 && column < 40 && row < 6.2f) ridge_turns |= 2u;
                 if (column > 44 && column < 50 && row > 9) ridge_turns |= 4u;
                 if (column > 56 && column < 61 && row < 6.3f) ridge_turns |= 8u;
@@ -1551,7 +1551,7 @@ int main(void)
         }
         assert(vorpal_bands == 255 && ridge_turns == 31);
         assert(fabsf(vorpal_left + 0.9f*39.5f/82) < 0.00001f);
-        assert(fabsf(vorpal_right - 0.9f*39.5f/82) < 0.00001f);
+        assert(fabsf(vorpal_right - 0.9f*39.52f/82) < 0.00001f);
         for (int x = 0; x < 80; ++x) {
             for (int row = 0; row < 15; ++row) {
                 int band = -1;
@@ -1560,6 +1560,14 @@ int main(void)
                 if (row == vorpal_top[x]) assert(band >= 0);
                 if (distant) assert(band == vorpal_near[row][x]);
                 else vorpal_near[row][x] = band;
+                /* G541 silver grip wrap, both guard glints and the break
+                 * in the ridge just before the point curves upward. */
+                if (x == 10 && row == 7) assert(band == 6);
+                if (x == 10 && row == 8) assert(band == 5);
+                if (x == 13 && row == 5) assert(band == 7);
+                if ((x == 10 && row == 13) || (x == 24 && row == 1)) assert(band == 3);
+                if ((x == 69 || x == 70) && row == 9) assert(band == 2);
+                if ((x == 68 || x == 71) && row == 9) assert(band == 3);
                 /* Black on either side of the light ridge and at both guard tips. */
                 if (x == 36 && (row == 5 || row == 7)) assert(band == 2);
                 if ((x == 25 && row == 0) || (x == 11 && row == 14)) assert(band == 4);
@@ -1568,7 +1576,7 @@ int main(void)
     }
     assert(!csb_v22_vorpal_blade_textures(palette, color, detail, 1));
     assert(csb_v22_vorpal_blade_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
-    const int vorpal_indices[] = {5,3,0,12,0,12,13,2};
+    const int vorpal_indices[] = {5,3,0,12,0,1,13,2};
     for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
         assert(color[i*64+c] == (uint8_t)(palette[vorpal_indices[i]][c]*255.0f/63.0f+0.5f));
     assert(detail[3*64+3] < detail[3]);

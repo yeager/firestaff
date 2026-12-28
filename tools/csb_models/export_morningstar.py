@@ -680,20 +680,34 @@ def main():
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         if material == 0:
                             # G541 has a black pommel, then two brown tones.
-                            band = 4 if x < -35 else int(abs(z+0.5) > 1)
+                            sides = 10 if model == "vorpal_blade_far" else 14
+                            station = (a-part_start)//sides
+                            band = 4 if station < 5 or station >= 12 else int(abs(z+0.5) > 1)
                         elif material == 2:
-                            # Follow both faces of the raised ridge down the
-                            # blade. The final hook is black at the tip.
+                            # The raised ridge is polished on both faces.
+                            # Leave a gap at station 30 before the last glint.
                             sides = 8 if model == "vorpal_blade_far" else 12
-                            section = {index % sides for index in (a, b, c)}
-                            if x < 33 and len(section) == 2 and section & {sides//4, 3*sides//4}:
+                            station = (a-part_start)//sides
+                            section = {(index-part_start) % sides for index in (a, b, c)}
+                            if ((station < 30 or station == 31) and len(section) == 2 and
+                                    section & {sides//4, 3*sides//4}):
                                 band = 3
                         elif material == 4:
-                            if y > 1.8 and ((abs(z) < 3.2 and abs(x+20.05+0.98*z) < 1.01) or
-                                            (z < -5.3 and x < -15) or (z > 4.65 and z < 6.42 and x < -27.8)):
-                                band = 5
+                            # Polished facets on the two hooks and along the
+                            # diagonal guard. Both cuts keep the six upper edges.
+                            sides = 10 if model == "vorpal_blade_far" else 12
+                            station, edge = divmod(a-part_start, sides)
+                            if len(indices) == 4 and (
+                                    (station == 2 and edge < 2) or (station == 3 and edge < 3) or
+                                    (station in (6, 10) and edge in (3, 4)) or
+                                    (station == 7 and edge == 2 and z > 2.3) or
+                                    (station in (8, 9) and edge == 3) or
+                                    (station == 9 and edge == 4 and z < -0.5) or
+                                    (station == 16 and edge == 1)):
+                                band = 3
                         else:
-                            band = 6 if y > 2.45 and z < 0.9 else 7
+                            # Silver wrap, dark return and flared right edge.
+                            band = 4 if z > 1.35 else 5 if z > 0.6 else 7 if x > -26.8 else 6
                     elif model == "mace":
                         # G520. The Bob profile separates polished bevels
                         # and the inlaid rib from the dark iron cheeks.

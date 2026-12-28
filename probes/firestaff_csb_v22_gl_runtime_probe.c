@@ -1291,6 +1291,8 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
         {529, 73, 9, 4, {11,8,14,4}, {csb_v22_sceptre_build, csb_v22_distant_sceptre_build}},
         {531, 49, 4, 4, {12,12,8,5}, {csb_v22_dragon_spit_build, csb_v22_distant_dragon_spit_build}},
         {536, 24, 8, 4, {8,0,12,1}, {csb_v22_flamitt_build, csb_v22_distant_flamitt_build}},
+        {541, 80, 15, 8, {5,3,0,12,0,1,13,2},
+         {csb_v22_vorpal_blade_build, csb_v22_distant_vorpal_blade_build}},
         {546, 13, 7, 4, {13,12,2,1}, {csb_v22_rock_build, csb_v22_distant_rock_build}},
         {550, 62, 14, 8, {7,6,13,1,2,2,8,8},
          {csb_v22_serpent_staff_build, csb_v22_distant_serpent_staff_build}},
@@ -1301,11 +1303,28 @@ static int check_fixed_item_projection(const uint8_t *graphics, size_t graphics_
     while (model < count && models[model].graphic != graphic) ++model;
     if (model == count) return 0;
     const int w = models[model].width, h = models[model].height;
-    uint8_t source[64*14];
+    uint8_t source[80*15];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, graphic,
             source, sizeof(source), &receipt) ||
         receipt.width != w || receipt.height != h) return 0;
+    if (graphic == 541) {
+        /* G541 uses black for both steel and shadow. Keep the established
+         * lower contour by excluding just these shadow runs (row, x1, x2). */
+        static const uint8_t shadow[][3] = {
+            {5,24,24}, {8,21,21}, {8,35,37}, {8,56,60},
+            {9,3,8}, {9,10,14}, {9,20,23}, {9,31,40}, {9,54,56}, {9,62,62},
+            {10,4,14}, {10,20,24}, {10,29,32}, {10,39,41}, {10,51,52},
+            {11,23,28}, {11,42,49}
+        };
+        for (size_t i = 0; i < sizeof(shadow)/sizeof(shadow[0]); ++i) {
+            for (int x = shadow[i][1]; x <= shadow[i][2]; ++x) {
+                int offset = shadow[i][0]*w+x;
+                if (source[offset] != 0) return 0;
+                source[offset] = 10;
+            }
+        }
+    }
     if (graphic == 564) {
         /* Only the black runs beyond the horn are cast shadow. Preserve
          * every black sample enclosed by the rolled lip. */
@@ -10679,7 +10698,9 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 16) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 541 || changed < 20u) goto cleanup;
+                            type, subtype) != 541 || changed < 20u ||
+                        !check_fixed_item_projection(graphics, graphics_size, 541, actor_packet))
+                        goto cleanup;
                     if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                             view_projection, first, second, saved, group_record, old_next,
                             541)) goto cleanup;
