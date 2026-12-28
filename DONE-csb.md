@@ -15177,3 +15177,9 @@ GPT-6.3 Astra authored the charged Firestaff in Bob from the original
 G581 contour. Its bright core and flames are static. Geometry, export,
 original floor and staged flight passed on default and software GL.
 Natural throws and close views remain open.
+
+## CSB later F31J route coverage
+
+Ten further runtime command prefixes match Tsugaru-validated indexed
+rasters. The private 30-frame comparison found zero differences across
+913,920 pixels. The extracted-media route regression passed.
