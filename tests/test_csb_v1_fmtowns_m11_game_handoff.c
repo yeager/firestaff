@@ -4410,6 +4410,39 @@ static void f31_check_candidate_action_hand(M11_GameViewState *view,
     free(copy);
 }
 
+/* F0282 draws source statistics in DEFS.H order, with Luck first.
+ * This uses the original F31 candidate as the starting state and a fixed
+ * G0349 seed to make the twelve increments independently reproducible. */
+static void f31_check_reincarnation_stat_order(CSB_V1_BootProfile *profile)
+{
+    static const unsigned increments[CSB_V1_STAT_COUNT] = {3, 2, 2, 1, 1, 1, 2};
+    CSB_V1_RuntimeProfile *copy = malloc(sizeof(*copy));
+    CSB_V1_Champion expected;
+    if (!copy) { CHECK(0, "F31 reincarnation fixture allocation"); return; }
+    *copy = profile->runtime;
+    expected = copy->party_state.Champions[0];
+    copy->csbwin_random_seed = UINT32_C(0x12345678);
+    copy->csbwin_random_seed_valid = 1;
+    for (int i = CSB_V1_STAT_STR; i <= CSB_V1_STAT_ANTIFIRE; ++i) {
+        unsigned current = expected.Statistics[i][CSB_V1_STAT_CUR];
+        unsigned minimum = expected.Statistics[i][CSB_V1_STAT_MIN];
+        current -= current >> 3;
+        if (current < minimum) current = minimum;
+        expected.Statistics[i][CSB_V1_STAT_CUR] = current;
+        expected.Statistics[i][CSB_V1_STAT_MAX] = current;
+    }
+    for (int i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+        expected.Statistics[i][CSB_V1_STAT_CUR] += increments[i];
+        expected.Statistics[i][CSB_V1_STAT_MAX] += increments[i];
+    }
+    CHECK(csb_v1_runtime_reincarnate_pending_mirror_candidate_source_compat(copy, 0) &&
+          copy->csbwin_random_seed == UINT32_C(0xe722cb44) &&
+          memcmp(expected.Statistics, copy->party_state.Champions[0].Statistics,
+                 sizeof(expected.Statistics)) == 0,
+          "F31 F0282 distributes random boosts in source statistic order");
+    free(copy);
+}
+
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 static int test_f31_new_game_route(void)
@@ -4497,6 +4530,7 @@ static int test_f31_new_game_route(void)
     CHECK(ready, "F31 original DEMA candidate opens");
     if (!ready) goto done;
     f31_check_candidate_action_hand(view, profile);
+    f31_check_reincarnation_stat_order(profile);
     f31_check_original_equipment_staging(profile);
     CHECK(f31_check_inventory_identity(view),
           "F31 candidate F0292 draws the original C553 identity");

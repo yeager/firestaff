@@ -18577,15 +18577,21 @@ int csb_v1_runtime_reincarnate_pending_mirror_candidate_source_compat(
            sizeof(champion->SkillTemporaryExperience));
     champion->SkillExperienceValid = 1u;
 
-    /* REVIVE.C:831-835: exactly twelve M002_RANDOM(7) increments. BASE.C
-     * F0027 advances G0349 then returns its high 16 bits; do not use the
-     * legacy character-layer LCG, game tick, or a synthetic fixed seed. */
+    /* REVIVE.C:831-835 indexes the source Statistics array in DEFS.H
+     * order (Luck, Strength, Dexterity, Wisdom, Vitality, AntiMagic,
+     * AntiFire). Firestaff stores Luck last. Translate the draw before
+     * modifying the native row. BASE.C F0027 advances G0349 first. */
+    static const int source_to_native[CSB_V1_STAT_COUNT] = {
+        CSB_V1_STAT_LUCK, CSB_V1_STAT_STR, CSB_V1_STAT_DEX,
+        CSB_V1_STAT_WIS, CSB_V1_STAT_VIT, CSB_V1_STAT_ANTIMAGIC,
+        CSB_V1_STAT_ANTIFIRE
+    };
     random_state = profile->csbwin_random_seed;
     for (counter = 0; counter < 12; ++counter) {
         uint16_t raw;
         random_state = random_state * UINT32_C(0xbb40e62d) + UINT32_C(11);
         raw = (uint16_t)(random_state >> 8);
-        statistic_index = (int)(raw % CSB_V1_STAT_COUNT);
+        statistic_index = source_to_native[raw % CSB_V1_STAT_COUNT];
         champion->Statistics[statistic_index][CSB_V1_STAT_CUR]++;
         champion->Statistics[statistic_index][CSB_V1_STAT_MAX]++;
     }

@@ -15741,3 +15741,4 @@ GPT-6.3 Astra authored an 880-triangle C14 mesh versus 3,328 near.
 Both matched 250 silhouette samples per edition. Controlled GL verified
 the detail switch and exact near restoration. CSB and DM1 tests passed.
 Natural transitions and sustained frame times remain open.
+F0282 reincarnation now maps source RNG stat indices to runtime storage. A fixed-seed F31E/J regression passed after failing on the baseline.
