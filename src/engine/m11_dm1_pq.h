@@ -67,4 +67,36 @@ static inline uint32_t m11_pq_pixel(const M11_PQTable *table,const uint16_t *src
     return 0xc0000000u | red | (green<<10) | (blue<<20);
 }
 
+/* The upload can be write-combined. Encode a repeated row into
+ * ordinary CPU memory, then copy only the visible columns to each
+ * destination row. Distinct rows go straight to the upload. */
+static inline void m11_pq_pack(const M11_PQTable *table,const uint16_t *src,
+                               uint32_t *dst,int w,int h,int pitch)
+{
+    uint32_t repeated[3840];
+    if (w<1 || w>3840 || pitch<w) return;
+    for (int y=0;y<h;) {
+        int count=1;
+        while (count<h-y && !memcmp(src,src+count*w*4,(size_t)w*8)) count++;
+        uint32_t *row=count>1?repeated:dst;
+        uint64_t previous=0;
+        uint32_t packed=0xc0000000u;
+        for (int x=0;x<w;x++,src+=4) {
+            uint64_t sample;
+            memcpy(&sample,src,sizeof(sample));
+            if (sample!=previous) {
+                packed=m11_pq_pixel(table,src);
+                previous=sample;
+            }
+            row[x]=packed;
+        }
+        if (count>1) {
+            for (int i=0;i<count;i++) memcpy(dst+i*pitch,row,(size_t)w*4);
+            src+=(count-1)*w*4;
+        }
+        dst+=count*pitch;
+        y+=count;
+    }
+}
+
 #endif

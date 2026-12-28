@@ -1402,7 +1402,7 @@ static float m11_dm1_hdr_headroom(void)
      * submission as well as composition, even without a window resize. */
     if (!g_state.initialised || !g_state.dm1_modern_canvas_fit || !g_state.dm1HdrEnabled) return 0;
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-    if (g_state.pq.device) return m11_pq_headroom(SDL_GetWindowProperties(g_state.window));
+    if (g_state.pq.device) return m11_pq_display_range(&g_state.pq,g_state.window);
 #endif
     return m11_hdr_headroom(SDL_GetWindowProperties(g_state.window),
                             SDL_GetRendererProperties(g_state.renderer));
@@ -2312,8 +2312,8 @@ int M11_Render_QueueDm1LateralForTarget(const uint8_t *rgba,int width,int height
         g_state.dm1LateralBrightness!=g_state.globalBrightness) {
       int defer=0;
 #if SDL_VERSION_ATLEAST(3, 4, 0)
-      defer=g_state.pq.device && g_state.dm1HdrEnabled &&
-          width<=712*DM1_LATERAL_CPU_MAX_SCALE && height<=200*DM1_LATERAL_CPU_MAX_SCALE;
+      defer=g_state.pq.device && width<=712*DM1_LATERAL_CPU_MAX_SCALE &&
+          height<=200*DM1_LATERAL_CPU_MAX_SCALE && m11_dm1_hdr_headroom()>1;
 #endif
       if (defer || g_state.globalBrightness != 100) {
         size_t bytes=(size_t)width*(size_t)height*4u;

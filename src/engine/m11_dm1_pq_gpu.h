@@ -17,6 +17,9 @@ typedef struct M11_PQDisplay {
     M11_PQTable table;
     M11_PQImage center,sides;
     int active;
+    SDL_DisplayID display;
+    Uint64 nextProbe;
+    int supported;
 } M11_PQDisplay;
 
 static inline void m11_pq_release(SDL_GPUDevice *device,M11_PQImage *image)
@@ -47,12 +50,37 @@ static inline float m11_pq_headroom(SDL_PropertiesID props)
     return white>0 && isfinite(range) && range>1 ? fminf(range,10000.0f/white) : 0;
 }
 
+/* Vulkan queries the current surface formats and D3D12 checks the
+ * swapchain colour space (SDL 3.4.14 SDL_gpu_vulkan.c:9853-9899 and
+ * SDL_gpu_d3d12.c:6609-6657). Avoid repeating those calls for each
+ * layer. Recheck immediately on HDR activation or a monitor change.
+ * A transient unsupported result must not disable later HDR frames. */
+static inline float m11_pq_display_range(M11_PQDisplay *pq,SDL_Window *window)
+{
+    float range=m11_pq_headroom(SDL_GetWindowProperties(window));
+    SDL_DisplayID display=range?SDL_GetDisplayForWindow(window):0;
+    if (!display) {
+        pq->display=0;
+        return 0;
+    }
+    Uint64 now=SDL_GetTicks();
+    if (display!=pq->display || now>=pq->nextProbe) {
+        pq->display=display;
+        pq->supported=SDL_WindowSupportsGPUSwapchainComposition(pq->device,window,
+            SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084);
+        pq->nextProbe=now+1000;
+    }
+    return pq->supported?range:0;
+}
+
 /* SDL 3.4.14 SDL_render_gpu.c:1786-1814. The renderer claims the
  * window itself. Do not claim it a second time or destroy its device. */
 static inline SDL_Renderer *m11_pq_create(M11_PQDisplay *pq,SDL_Window *window)
 {
     pq->device=NULL;
-    if (!m11_pq_headroom(SDL_GetWindowProperties(window))) return NULL;
+    /* The GPU renderer starts with an SDR backbuffer. Keep it when
+     * the surface advertises PQ even if the current monitor is SDR. */
+    pq->display=0;
     SDL_Renderer *renderer=SDL_CreateGPURenderer(NULL,window);
     if (!renderer) return NULL;
     SDL_GPUDevice *device=SDL_GetGPURendererDevice(renderer);
@@ -70,6 +98,8 @@ static inline SDL_Renderer *m11_pq_create(M11_PQDisplay *pq,SDL_Window *window)
 /* Match SDL_render_gpu.c ChoosePresentMode for the ordinary renderer. */
 static inline int m11_pq_switch(M11_PQDisplay *pq,SDL_Window *window,int vsync,int active)
 {
+    if (active && !pq->active) pq->display=0;
+    if (active && !m11_pq_display_range(pq,window)) return 0;
     if (active==pq->active)
         return !active || SDL_GetGPUSwapchainTextureFormat(pq->device,window)==
                           SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
@@ -120,21 +150,7 @@ static inline int m11_pq_stage(M11_PQDisplay *pq,M11_PQImage *image,
     }
     uint32_t *dst=SDL_MapGPUTransferBuffer(device,image->upload,true);
     if (!dst) return 0;
-    for (int y=0;y<h;y++) {
-        /* EPX and adaptive scene sampling often repeat adjacent pixels. */
-        uint64_t previous=0;
-        uint32_t packed=0xc0000000u;
-        for (int x=0;x<w;x++,src+=4) {
-            uint64_t sample;
-            memcpy(&sample,src,sizeof(sample));
-            if (sample!=previous) {
-                packed=m11_pq_pixel(&pq->table,src);
-                previous=sample;
-            }
-            dst[x]=packed;
-        }
-        dst+=pitch;
-    }
+    m11_pq_pack(&pq->table,src,dst,w,h,pitch);
     SDL_UnmapGPUTransferBuffer(device,image->upload);
     return 1;
 }
@@ -178,7 +194,9 @@ static inline int m11_pq_present(M11_PQDisplay *pq,SDL_Window *window,int vsync,
                                  int dw,int dh,SDL_Rect rect,const Dm1LateralLayout *sides,
                                  int uploadSides)
 {
-    if (!m11_pq_switch(pq,window,vsync,1)) return 0;
+    /* Display changes can race the upload. Send this frame to the
+     * SDR presenter and let the next valid display retry. */
+    if (!m11_pq_switch(pq,window,vsync,1)) return -1;
     SDL_GPUCommandBuffer *cmd=SDL_AcquireGPUCommandBuffer(pq->device);
     if (!cmd) return 0;
     SDL_GPUCopyPass *pass=SDL_BeginGPUCopyPass(cmd);

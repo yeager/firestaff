@@ -12,11 +12,18 @@ before launch.
 
 ## Direct PQ output
 
-Start on an HDR monitor. The PQ path requires SDL 3.4 or newer, a
-window with HDR enabled and usable headroom, a GPU device that supports
+The PQ path requires SDL 3.4 or newer and a GPU device that supports
 [HDR10 composition](https://wiki.libsdl.org/SDL3/SDL_GPUSwapchainComposition)
 on that window and a sampleable R10G10B10A2 texture. Software rendering
-uses SDR. A failed capability check at launch tries the linear path.
+uses SDR. When the driver advertises both capabilities on SDR, the
+renderer can start there and activate PQ after moving to an HDR monitor.
+If the driver withholds support at launch, Firestaff tries the linear
+path. In that case restart on the HDR display to request PQ again.
+
+Each frame requires live window HDR and usable headroom. The surface
+capability is queried again on activation, after a monitor change and
+once per second while HDR is enabled. A temporary loss of support
+returns to SDR and permits a later retry.
 
 The [SDL GPU renderer](https://wiki.libsdl.org/SDL3/SDL_CreateGPURenderer)
 owns the window throughout. Firestaff borrows its device and requests
@@ -36,7 +43,10 @@ cd/m². Other systems use the 203 cd/m² reference white from
 The display range is capped at 10,000 cd/m². The CPU applies the
 [BT.709 to BT.2020 matrix](https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I%21%21PDF-E.pdf#page=6)
 before encoding each channel to full-range PQ. Half-code thresholds
-are precomputed, so each pixel needs no power functions. SDL's built-in
+are precomputed, so each pixel needs no power functions. Identical
+consecutive FP16 rows share one encoded row. The encoder uses 15 KiB
+of CPU scratch storage to avoid reading back mapped upload data.
+SDL's built-in
 GPU blit scales the packed values in PQ space. Side crops round to
 whole source columns at the outer edges. SDL's swapchain API does not
 expose HDR10 mastering or content-light metadata. Firestaff submits
@@ -123,6 +133,12 @@ display headroom and global brightness as well as scene and exposure.
 
 ## Verification
 
+The transfer test checks repeated and distinct rows with pitch padding.
+In a synthetic 3840×2400 CPU comparison, packing 4×4 repeated samples
+took 11.6 ms after row reuse and 17.6 ms before. Fully varying samples
+took 67.1 and 67.4 ms respectively. These local means over five runs
+exclude GPU upload and presentation. All compared output bytes matched.
+
 The transfer test compares 36,001 luminance levels to the forward PQ
 equation and checks reference RGB vectors. At 203 cd/m², white is
 code 594. The GPU test read back all three primary colours, white,
@@ -133,7 +149,10 @@ used the SDR fallback.
 
 A separate local probe simulated display properties, swapchain
 negotiation and acquisition. It substituted a real Vulkan 10-bit
-texture for the display target. At 1280×800 with headroom of four
+texture for the display target. The original PC34 torch encounter
+began in SDR. Both sidestep routes ran with simulated HDR enabled.
+The presenter returned to SDR before switching to PQ a second time.
+At 1280×800 with headroom of four
 times reference white, the map 8 G630 cast
 after three idle ticks at (22,25,E) reached code 699. All 1,685
 pixels above reference white were in the dungeon viewport. A

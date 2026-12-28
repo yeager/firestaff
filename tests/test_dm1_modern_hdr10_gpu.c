@@ -1,10 +1,65 @@
 /* Exercise the native 10-bit upload and GPU blits without an HDR monitor. */
-#include "../src/engine/m11_dm1_pq_gpu.h"
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
 #include <assert.h>
+
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+/* Exercise a real SDL GPU renderer on SDR. Only display properties
+ * and advertised composition support are simulated for this test. */
+static SDL_PropertiesID simulatedWindow;
+static int supportsPQ,probes;
+static SDL_PropertiesID window_properties(SDL_Window *window)
+{
+    return simulatedWindow?simulatedWindow:SDL_GetWindowProperties(window);
+}
+static bool supports_composition(SDL_GPUDevice *device,SDL_Window *window,
+                                  SDL_GPUSwapchainComposition composition)
+{
+    if (!simulatedWindow) return SDL_WindowSupportsGPUSwapchainComposition(device,window,composition);
+    assert(composition==SDL_GPU_SWAPCHAINCOMPOSITION_HDR10_ST2084);
+    probes++;
+    return supportsPQ;
+}
+#define SDL_GetWindowProperties window_properties
+#define SDL_WindowSupportsGPUSwapchainComposition supports_composition
+#include "../src/engine/m11_dm1_pq_gpu.h"
+#undef SDL_WindowSupportsGPUSwapchainComposition
+#undef SDL_GetWindowProperties
+
+static void verify_standby(M11_PQDisplay *pq,SDL_Window *window)
+{
+    simulatedWindow=SDL_CreateProperties();
+    assert(simulatedWindow);
+    assert(SDL_SetFloatProperty(simulatedWindow,SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT,1));
+    assert(SDL_SetFloatProperty(simulatedWindow,SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT,4));
+    supportsPQ=1;
+    SDL_Renderer *renderer=m11_pq_create(pq,window);
+    assert(renderer && pq->device && !pq->active && probes==1);
+    assert(!m11_pq_display_range(pq,window));
+    assert(SDL_RenderClear(renderer) && SDL_RenderPresent(renderer));
+    assert(SDL_SetBooleanProperty(simulatedWindow,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,true));
+    assert(m11_pq_display_range(pq,window)==4 && probes==2);
+    /* Lose support between staging and presentation. Recheck before
+     * touching the swapchain, then retry after returning to HDR. */
+    supportsPQ=0;
+    assert(!m11_pq_switch(pq,window,1,1) && !pq->active && probes==3);
+    assert(!m11_pq_display_range(pq,window));
+    assert(SDL_SetBooleanProperty(simulatedWindow,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,false));
+    assert(!m11_pq_display_range(pq,window));
+    supportsPQ=1;
+    assert(SDL_SetBooleanProperty(simulatedWindow,SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN,true));
+    assert(m11_pq_display_range(pq,window)==4);
+    assert(SDL_RenderClear(renderer) && SDL_RenderPresent(renderer));
+    SDL_DestroyRenderer(renderer);
+    supportsPQ=0;
+    assert(!m11_pq_create(pq,window) && !pq->device);
+    SDL_DestroyProperties(simulatedWindow);
+    simulatedWindow=0;
+}
+#endif
 
 #if SDL_VERSION_ATLEAST(3, 4, 0)
 #define RGB10(r,g,b) (0xc0000000u | (r) | ((g)<<10) | ((b)<<20))
@@ -91,6 +146,7 @@ int main(void)
             result=0;
         }
         SDL_DestroyRenderer(renderer);
+        if (!result) verify_standby(&pq,window);
     }
     if (result==77) fprintf(stderr,"GPU readback unavailable: %s\n",SDL_GetError());
     if (window) SDL_DestroyWindow(window);

@@ -42,6 +42,19 @@ int main(void)
     for (unsigned i=0;i<sizeof(gamut)/sizeof(*gamut);i++)
         assert(m11_pq_pixel(&table,gamut[i].src)==
             (0xc0000000u | gamut[i].red | gamut[i].green<<10 | gamut[i].blue<<20));
+    /* Two four-row runs differ only in the last blue sample. Include
+     * an isolated row and guard the padding in a non-tight upload. */
+    uint16_t source[9][3][4]={0};
+    uint32_t packed[9][5]={0};
+    for (int y=0;y<9;y++) {
+        source[y][0][0]=source[y][1][0]=0x3c00;
+        source[y][2][2]=y<4?0x3c00:y==4?0x4000:0x4400;
+    }
+    m11_pq_pack(&table,&source[0][0][0],&packed[0][0],3,9,5);
+    for (int y=0;y<9;y++) {
+        for (int x=0;x<3;x++) assert(packed[y][x]==m11_pq_pixel(&table,source[y][x]));
+        assert(!packed[y][3] && !packed[y][4]);
+    }
     m11_pq_prepare(&table,80);
     assert(m11_pq_pixel(&table,gamut[4].src)==(0xc0000000u | 497u | 497u<<10 | 497u<<20));
     return 0;
