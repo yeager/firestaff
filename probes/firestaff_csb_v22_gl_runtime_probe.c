@@ -912,7 +912,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
-    static const uint8_t couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
+    static const uint8_t couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 12};
     static const uint8_t vexirk[] = {1, 8, 0, 11};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
@@ -947,7 +947,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
-        {13, 623, 64, 96, 2, 0, 57}, {13, 624, 111, 93, 3, 0, 69},
+        {13, 623, 64, 96, 2, 0, 75}, {13, 624, 111, 93, 3, 0, 69},
         {13, 625, 64, 96, 0, 0, 63}, {13, 626, 64, 90, 2, 1, 65},
         {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
@@ -990,7 +990,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
         int body_hits = 0, body_union = 0;
-        int wing_tips = 0, wing_gap = 0, fin = 0;
+        int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
@@ -1050,6 +1050,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     body_hits += body && projected != clear;
                     body_union += body || projected != clear;
                 }
+                if (item == 623) {
+                    /* Only the high wing reaches the first 23 rows.
+                     * G623 has two brown lip marks and a red fork. */
+                    wing_tips += y < 23 && source != clear && projected != clear;
+                    cyan += projected == 4 && source == 4;
+                    lip += projected == 3 && source == 3;
+                }
                 if (item == 624) {
                     /* The blue and cyan primaries meet below row five.
                      * The forked tail reaches up to row 52. */
@@ -1089,12 +1096,18 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             }
         }
         if (type == 13) {
-            /* The shared mesh samples a subset of the native inks. Both
-             * wing tones must be visible, plus white teeth in the bite. */
+            /* G623 uses every original ink. Other poses need both
+             * wing tones and the bite must show white teeth. */
             printf("CSB Couatl G%d: overlap=%d/%d colors=%04x/%04x white=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, white);
             if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
+            if (item == 623) {
+                printf("CSB G623 high wing=%d cyan=%d blue=%d lip=%d tongue=%d\n",
+                       wing_tips, cyan, blue, lip, red);
+                if (mesh_colors != source_colors || wing_tips < 225 ||
+                    cyan < 220 || blue < 175 || lip != 2 || red < 4) goto done;
+            }
             if (item == 624) {
                 printf("CSB G624 tips=%d gap=%d cyan_fin=%d blue=%d\n",
                        wing_tips, wing_gap, fin, blue);

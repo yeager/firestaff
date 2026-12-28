@@ -10805,6 +10805,39 @@ original Rockpile group pose: front/attack/mirror differ by
 exactly. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live encounter or matched emulator parity.
 
+## CSB Modern Couatl G623 resting front
+
+ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5313-5331,5387-5394,5465-5468
+with `DUNGEON.C` G0243:706 select G623 at delta two without the attack
+bit. The front can reflect. Both F31 editions decode 64 by 96 pixels
+with FNV-1a `389456d4`. The CSB adapter now banks each wing separately,
+turns the head and extends the forked tongue. The 17 front controls in
+`tools/csb_models/couatl_profile.pipe` taper the two tight bends of the
+shared coil. The unused final palette tile now supplies index C.
+
+Unlit silhouette intersection over union rose from 1835/3102 to 2087/2714.
+Omitting only the nine bottom shadow rows gives 1835/2740 and 2087/2352.
+The raised wing in the first 23 rows improved from 129/443 to 232/261.
+Exact visible ink matches rose from 626 to 888, including both brown
+lip marks and four of five red tongue samples. Both masks are `fdf9`.
+The grey pattern matches only four of 58 source samples.
+
+Repeated runs of `python3 tools/csb_models/export_couatl_profile.py`
+matched byte for byte. GCC and Clang positions matched Bob within
+0.00002 native units. The 3,258 vertices and 6,292 triangles have no
+boundary or nonmanifold edges. Offline checks found all 56 pieces in
+contact and no self-intersections within individual pieces. The old
+coil had 41 intersecting triangle pairs without shared vertices. All
+2,048 triangles along the new coil face outwards.
+
+The shared geometry and F31 scene Things checks passed. G624 through
+G626 packets stayed byte identical. Both editions passed default and
+software GL probes with exact Rockpile restoration. The substituted
+C07 group puts two Couatls in one square. On MINI map 5 the placed
+group `108c` at (26,22) changed only when viewed from (26,21) facing
+south. A controlled attack also changed only that view. All four fixed
+views matched across editions. Live flight remains unchecked.
+
 ## CSB Modern Couatl G624 side profile
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5324,5465-5468

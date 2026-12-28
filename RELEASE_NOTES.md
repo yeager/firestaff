@@ -82,7 +82,7 @@
 - In CSB Modern the Grey Lord faces the party with open hands, blue eyes, a white beard and a gold-trimmed grey robe.
 - CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. Facing the party, they raise one hand and tuck a knee under their chin. The side view shows the raised elbow clear of the mouth and a longer stride. From behind, you can see the fingers of the hanging hand spread apart as one foot lifts.
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.
-- CSB Modern Couatls bank their wings as they turn. In profile the wingtips separate and the forked tail follows the coil. Their wings clear the ceiling and their jaws stay inside the corridor.
+- CSB Modern Couatls raise one wing and lower the other when facing the party. Their forked tongues extend past the closed jaws. In profile the wingtips separate and the forked tail follows the coil. Their wings clear the ceiling and their jaws stay inside the corridor.
 - CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.
 - CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.

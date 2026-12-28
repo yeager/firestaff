@@ -1,15 +1,24 @@
-# CSB G624. Apply to the shared Bob 13-couatl.pipe profile (s = -1).
+# CSB G623 (s = 0) and G624 (s = -1) on the shared Bob 13-couatl.pipe.
 # Units are original columns, rows down from the top, and depth in rows.
 # The shared spine has four segments per interval between its 17 knots.
 # Each knot moves the section centre and scales its cross section.
-coil_guide = [
+side_guide = [
     (4.06,2.06,1), (2.182,-1.7,1.07), (0.346,-3.5,0.95),
     (-0.39963,-2.8472,0.915), (-0.39963,-0.9944,0.83),
     (-0.0539,0.75842,0.83), (-0.018,0.0056,1), (-0.3,-0.4472,1.01),
     (0.1,0.4,1.105), (-0.1,1.8,0.8), (-0.4,0.7,0.77),
     (-0.2,-0.2,0.85), (0.05,-0.8,0.92), (0.15,-1.2,0.825),
     (0.45,-1.35,0.8), (0.9,-2.5,0.8), (1.35,-2.85,0.805)]
-sections = spline(coil_guide,n=4)
+# On the front view the inside of the two tight bends folds inwards
+# at full thickness. Taper those rings before moving the high arch.
+front_guide = [
+    (3.8,0.7,1.048), (3.15,0.1,1.036), (2.2,-1.0917,0.954),
+    (1.401,0.1848,0.9491), (0.8005,1.3209,0.7176), (0.7979,1.887,0.7069),
+    (2,1.0985,0.8783), (1.3,0.2991,0.8327), (1.2933,0.409,0.8769),
+    (1.4039,-0.3053,0.6274), (-1,-1.7028,0.876), (-0.8,-1.8,0.776),
+    (1,-1,0.898), (2.5,-0.1,0.95), (3.45,-0.2,0.978),
+    (3.95,0,1.108), (4,1.8,0.892)]
+sections = spline(side_guide if s<0 else front_guide,n=4)
 def coil_point(q,c,k) = (c[0]+k[0]+(q[0]-c[0])*k[2],c[1]+k[1]+(q[1]-c[1])*k[2],c[2]+(q[2]-c[2])*k[2])
 
 # Sweep the two wings about their own roots, keeping the spars,
@@ -22,5 +31,20 @@ far_wing = hinge((77.5,31,-1.67),(-0.25,-0.08,0.09),(0.074758,-0.169354,0.145363
 tail_fin = hinge((20.7,64,-9.2),(0,0.07,0.535),(0.02,0.05,-0.555),sections[0][0],sections[0][1])
 def shift(q,w) = w[0]*q[0]+w[1]*q[1]+w[2]*q[2]+w[3]
 def feather(q,m) = (q[0]+shift(q,m[0]),q[1]+shift(q,m[1]),q[2])
+
+# G623 banks the wings in opposite directions. The tips reach
+# opposite edges of the frame. The fork follows the tongue as the
+# head turns. Lower the tongue base to keep both branches attached.
+low_wing = hinge((25.41,28.03,10.6),(-0.140851,0.005414,0.107494),
+    (0.187087,-0.017792,-0.345932),-3.959633,-0.967279)
+high_wing = hinge((28.55,28.03,10.6),(-0.183365,-0.207779,0.260539),
+    (-0.168625,-0.214008,0.219921),5.977292,3.847757)
+front_fin = hinge((23.64,66.94,-8.92),(-0.12864,-0.368912,-0.321406),
+    (-0.370291,0.030115,-0.042414),sections[0][0],sections[0][1])
+muzzle = hinge((31.25,37.48,24.09),(0.146663,-0.096222,-0.168919),
+    (0.022058,-0.077396,-0.065211),sections[64][0],sections[64][1])
+def tongue_joint(d) = ((muzzle[0][0],muzzle[0][1],muzzle[0][2]+0.205,muzzle[0][3]-29*0.205),
+    (muzzle[1][0],muzzle[1][1],muzzle[1][2]+0.09,muzzle[1][3]-29*0.09+d))
 print(sections)
-print([near_wing,far_wing,tail_fin])
+print([near_wing,far_wing,tail_fin] if s<0 else
+    [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)])

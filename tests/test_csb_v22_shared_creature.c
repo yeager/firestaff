@@ -24,6 +24,25 @@ static int giggler_band(const float *vertex)
     return slot == 7 ? 6 : slot;
 }
 
+/* The first 64 spans of 13-couatl.pipe join 16-point rings. A fold
+ * on the inside of a tight bend can turn a triangle against its smooth
+ * normals even though every individual vector remains normalized. */
+static void check_couatl_coil(const float *vertices, int count)
+{
+    const int triangles = 2 * (DM1_MODERN_COUATL_COIL - 16);
+    assert(count >= 3 * triangles);
+    for (int i = 0; i < triangles; ++i) {
+        const float *a = vertices + i*24, *b = a+8, *c = b+8;
+        float dot = 0;
+        for (int axis = 0; axis < 3; ++axis) {
+            int u = (axis+1)%3, v = (axis+2)%3;
+            float face = (b[u]-a[u])*(c[v]-a[v]) - (c[u]-a[u])*(b[v]-a[v]);
+            dot += face * (a[axis+5]+b[axis+5]+c[axis+5]);
+        }
+        assert(dot > 0);
+    }
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -111,11 +130,20 @@ int main(void)
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
                     int near_tip = 0, far_tip = 0, fin = 0;
+                    int high_wing = 0, low_wing = 0, tongue = 0;
                     int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
                         top = fmaxf(top, v[1]);
                         if (!fitted) continue;
+                        if (type == 13 && direction == 2 && !attack) {
+                            /* DUNVIEW.C G0219:1640, F0115:5313-5331.
+                             * G623 banks the wings and extends the fork. */
+                            float x = 32 + v[0]/unit, row = 96 - v[1]/unit;
+                            high_wing += x > 60 && row < 12;
+                            low_wing += x < 3 && row > 54 && row < 65;
+                            tongue += x > 40 && row > 45 && row < 50 && v[2] > 43*unit;
+                        }
                         if (type == 13 && (direction & 1)) {
                             float x = 55.5f + v[0]*111/0.98f, row = 93 - v[1]/unit;
                             near_tip += row < 4 && x < 46 && v[2] > 0;
@@ -146,6 +174,10 @@ int main(void)
                     if (type == 0 && (direction & 1))
                         assert(upper_fixed > 80 && upper_finger > 75 &&
                                lower_fixed > 80 && lower_finger > 100);
+                    if (type == 13 && direction == 2 && !attack) {
+                        assert(high_wing > 280 && low_wing > 120 && tongue > 75);
+                        check_couatl_coil(vertices, count);
+                    }
                     if (type == 13 && (direction & 1))
                         assert(near_tip > 100 && far_tip > 100 && fin > 30);
                     if (fitted) {
@@ -680,7 +712,7 @@ int main(void)
             type == 22 || type == 23) {
             const int eye[] = {9, 10, 0, 8, 11, 15, 7, 6, 13, 12, 5, 3};
             const int hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
-            const int couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 0};
+            const int couatl[] = {6, 14, 0, 4, 15, 3, 8, 11, 7, 10, 5, 12};
             const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
             const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
             const int viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
