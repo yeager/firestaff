@@ -11,7 +11,7 @@ def main():
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--model", default="morningstar",
-                        choices=("morningstar", "axe_far", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
+                        choices=("morningstar", "axe_far", "stone_club", "stone_club_far", "rock", "rock_far", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
                                  "dart", "dart_far", "flamitt", "crossbow", "crossbow_far",
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
@@ -58,6 +58,7 @@ def main():
         "arrow_far": ("arrow", ["--set", "_distant=1"]),
         "dart_far": ("dart", ["--set", "_distant=1"]),
         "throwing_star_far": ("throwing_star", ["--set", "_distant=1"]),
+        "rock_far": ("rock", ["--set", "_distant=1"]),
         "stone_club_far": ("stone_club", ["--set", "_distant=1"]),
         "wood_club_far": ("wood_club", ["--set", "_distant=1"]),
         "bones_far": ("bones", ["--set", "_distant=1"]),
@@ -74,7 +75,7 @@ def main():
     source_indices = []
     material = None
     materials = {"wood": 0, "iron": 1, "head": 2}
-    if model in ("stone_club", "stone_club_far", "rock"):
+    if model in ("stone_club", "stone_club_far", "rock", "rock_far"):
         materials = {"stone": 2, "pale": 0}
     elif model in ("throwing_star", "throwing_star_far"):
         materials = {"steel": 1, "boss": 2}
@@ -203,7 +204,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
-                "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
+                "gem", "rock", "rock_far", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
                 "horn_far", "dragon_spit_far", "sceptre_far", "ashes_far", "corbum_far", "pendant_far", "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
                 "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
@@ -221,8 +222,8 @@ def main():
                 v = [r[k]-p[k] for k in range(3)]
                 cross = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2],
                          u[0]*v[1]-u[1]*v[0])
-                if cap and steak and cross[0]*p[0] <= 0:
-                    raise ValueError("Reversed steak cap")
+                if cap and (steak or model in ("rock", "rock_far")) and cross[0]*p[0] <= 0:
+                    raise ValueError(f"Reversed {model} cap")
                 if cap and (bread or model == "gem") and cross[2]*p[2] <= 0:
                     raise ValueError(f"Reversed {model} cap")
                 if cap and slice_sides and cross[1]*(p[1]-11.5) <= 0:
@@ -370,10 +371,24 @@ def main():
                                 x = (p[0]+q[0]+r[0])/3+12-15*t
                                 d = min(abs(t-c0+0.013*(x-6)) for c0 in (0.24, 0.52, 0.79))
                                 band = 2 if d < 0.023 else 1 if d < 0.055 else 0
-                    elif model in ("stone_club", "stone_club_far", "rock") and material == 2:
+                    elif model in ("stone_club", "stone_club_far", "rock", "rock_far") and material == 2:
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                        if model in ("rock", "rock_far") and ny > 0:
+                            # G546: a dark seam runs out to the point. The
+                            # lower lip has two split, pale fracture edges.
+                            x = (p[0]+q[0]+r[0])/3 + 6
+                            row = (p[2]+q[2]+r[2])/3 + 3
+                            if row < 2.4:
+                                seam = x > 6.5 and row > min(1.45, 0.9 + 0.55*(x-7))
+                                band = 3 if seam else 2
+                            elif row < 3.42:
+                                lip = x > 7.5 or abs(x-2) < 0.55 or abs(x-5) < 0.55
+                                band = 1 if lip else 3 if 2.55 < x < 4.45 else 2
+                            elif x > 0.65:
+                                lip = row > 4.55 or x > 6.55 or abs(x-1) < 0.55 or abs(x-3) < 0.55
+                                band = 1 if lip else 3
                     elif model in ("throwing_star", "throwing_star_far"):
                         # Only the honed edges catch the bright G548 highlights.
                         ny = abs(cross[1]) / math.sqrt(sum(t*t for t in cross))

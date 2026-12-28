@@ -48,6 +48,7 @@ int csb_v22_stick_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_distant_stick_build(float *vertices, size_t capacity, int *vertex_count);
 /* F31 G546 Rock, sharing the Stone Club material. */
 int csb_v22_rock_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_rock_build(float *vertices, size_t capacity, int *vertex_count);
 /* F31 G548 throwing star and its directional projectile pose. */
 int csb_v22_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_distant_throwing_star_build(float *vertices, size_t capacity, int *vertex_count);

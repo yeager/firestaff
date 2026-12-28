@@ -9,6 +9,7 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_actor_packet.h"
+#include "csb_v22_sword.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -1217,6 +1218,52 @@ static int bench_readback(const CSB_V22_DrawPacket *packet,
         csb_v22_gl_renderer_destroy(&renderer);
         free(tight); free(padded);
         if (!ok) return 0;
+    }
+    return 1;
+}
+
+/* Compare the topmost material at each G546 pixel centre before lighting.
+ * Index 10 is transparent. Treat the exterior black as a cast shadow and
+ * the enclosed black notch at (2,4) as the darkest stone band. */
+static int check_rock_projection(const uint8_t *graphics, size_t graphics_size,
+                                 CSB_V22_ActorPacket *scratch)
+{
+    static const int stone[] = {13, 12, 2, 1};
+    uint8_t source[13*7];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 546,
+            source, sizeof(source), &receipt) ||
+        receipt.width != 13 || receipt.height != 7) return 0;
+    for (int distant = 0; distant <= 1; ++distant) {
+        int n, samples = 0;
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_rock_build : csb_v22_rock_build;
+        if (!build(scratch->vertices, sizeof(scratch->vertices)/sizeof(float), &n)) return 0;
+        for (int y = 0; y < 7; ++y) for (int x = 0; x < 13; ++x) {
+            int expected = source[y*13+x], actual = 10;
+            if (expected == 0) expected = (x == 2 && y == 4) ? 1 : 10;
+            float top = -INFINITY;
+            for (int i = 0; i < n; i += 3) {
+                const float *a = scratch->vertices + 8*i, *b = a+8, *c = b+8;
+                float bx = b[0]-a[0], bz = b[2]-a[2];
+                float cx = c[0]-a[0], cz = c[2]-a[2];
+                float dx = (x-6)*0.9f/82-a[0], dz = (y-3)*0.9f/82-a[2];
+                float det = bz*cx-bx*cz, u = dz*cx-dx*cz, v = bz*dx-bx*dz;
+                if (det <= 0 || u < 0 || v < 0 || u+v > det) continue;
+                float height = a[1]+(u*(b[1]-a[1])+v*(c[1]-a[1]))/det;
+                if (height <= top) continue;
+                if (!(a[3] >= 0 && a[3] < 1)) return 0;
+                actual = stone[(int)(4*a[3])];
+                top = height;
+            }
+            if (actual != expected) {
+                fprintf(stderr, "G546 distant=%d (%d,%d) got=%d expected=%d\n",
+                        distant, x, y, actual, expected);
+                return 0;
+            }
+            samples += actual != 10;
+        }
+        printf("CSB G546 distant=%d: %d stone samples, %d triangles\n", distant, samples, n/3);
     }
     return 1;
 }
@@ -9521,7 +9568,16 @@ int main(int argc, char **argv)
                         printf("CSB fixed flight %d primitives=%u\n",
                                subtypes[fixed], flight_count - empty_count);
                     }
-                    if ((graphics[fixed] == 549 || graphics[fixed] == 541 ||
+                    if (graphics[fixed] == 546) {
+                        /* Cell 1 above remains at C21 in D2. Switch to cell
+                         * zero for the C14 flight and D1 restoration. */
+                        group[1] = 0x38u;
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, first, pixels,
+                                WIDTH * 4, &viewport_quads)) goto cleanup;
+                    }
+                    if ((graphics[fixed] == 546 || graphics[fixed] == 549 ||
+                         graphics[fixed] == 541 ||
                          graphics[fixed] == 529 || graphics[fixed] == 531 ||
                          graphics[fixed] == 564) &&
                         !check_floor_distance(&viewport, profile, runtime, initial_palette,
@@ -10268,7 +10324,11 @@ int main(int argc, char **argv)
                 }
                 if (type == 5 && subtype == 30) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-                            type, subtype) != 546 || changed < 5u) goto cleanup;
+                            type, subtype) != 546 || changed < 5u ||
+                        !check_rock_projection(graphics, graphics_size, actor_packet)) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            546)) goto cleanup;
                     printf("CSB V2.2 F31 Rock viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 32) {

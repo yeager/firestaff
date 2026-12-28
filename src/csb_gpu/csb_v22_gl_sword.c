@@ -665,6 +665,23 @@ int csb_v22_rock_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+#include "csb_v22_rock_far_mesh.inc"
+
+int csb_v22_distant_rock_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(rock_far_faces)/sizeof(rock_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        sword_triangle(vertices+i*24u,
+            rock_far_points[rock_far_faces[i].a],
+            rock_far_points[rock_far_faces[i].b],
+            rock_far_points[rock_far_faces[i].c],
+            rock_far_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
 /* ReDMCSB DUNGEON.C G0237:136 maps weapon 32 to aspect 49.
  * DUNVIEW.C G0209:1473 and F0115:4927-4933 add 50 to DEFS.H M612:2391.
  * G0238:295 selects G0210:1521, relative 26 from M613:2388 in flight. */

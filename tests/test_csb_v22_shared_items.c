@@ -1134,26 +1134,50 @@ int main(void)
             }
         }
     }
-    assert(!csb_v22_rock_build(front, 1, &n));
-    assert(csb_v22_rock_build(front, capacity, &n) && n == 4620);
-    assert(!csb_v22_rock_build(front, (size_t)n*8u-1, &n));
-    unsigned rock_bands = 0;
-    float rock_left = 0, rock_right = 0, crown = 0, tip = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && fabsf(v[2]) < 3.6f*0.9f/82);
-        assert(v[3] > 0 && v[3] < 1);
-        rock_bands |= 1u << (unsigned)(4*v[3]);
-        rock_left = fminf(rock_left, v[0]);
-        rock_right = fmaxf(rock_right, v[0]);
-        crown = fmaxf(crown, v[1]);
-        if (v[0] > 4.0f*0.9f/82) tip = fmaxf(tip, v[1]);
+    /* The G546 projection uses the same four bands as the Stone Club. */
+    const int rock_indices[] = {13, 12, 2, 1};
+    assert(csb_v22_stone_club_textures(gem_palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    for (int i = 0; i < 4; ++i)
+        assert(color[i*128] == (uint8_t)(gem_palette[rock_indices[i]][0]*255.0f/63.0f+0.5f));
+    int rock_outline[7][13];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_rock_build : csb_v22_rock_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 2184 : 4632));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned rock_bands = 0;
+        int cap_faces = 0;
+        float rock_left = 0, rock_right = 0, crown = 0, tip = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && fabsf(v[2]) < 3.6f*0.9f/82);
+            assert(v[3] > 0 && v[3] < 1);
+            /* The two fracture caps are perpendicular to the long axis.
+             * A fan rooted on the irregular rim can turn back on itself. */
+            if (i%3 == 0 && v[0] == v[8] && v[0] == v[16]) {
+                assert(v[0]*v[5] > 0);
+                ++cap_faces;
+            }
+            rock_bands |= 1u << (unsigned)(4*v[3]);
+            rock_left = fminf(rock_left, v[0]);
+            rock_right = fmaxf(rock_right, v[0]);
+            crown = fmaxf(crown, v[1]);
+            if (v[0] > 4.0f*0.9f/82) tip = fmaxf(tip, v[1]);
+        }
+        assert(rock_bands == 15 && tip > 0 && crown > 2*tip);
+        assert(fabsf(rock_left + 6.3f*0.9f/82) < 0.00001f);
+        assert(fabsf(rock_right - 4.4f*0.9f/82) < 0.00001f);
+        assert(cap_faces == (distant ? 32 : 56));
+        for (int y = 0; y < 7; ++y) for (int x = 0; x < 13; ++x) {
+            int band = -1;
+            item_surface(front, n, x-6, y-3, 4, &band);
+            if (distant) assert(band == rock_outline[y][x]);
+            else rock_outline[y][x] = band;
+        }
     }
-    assert(rock_bands == 15 && tip > 0 && crown > 2*tip);
-    assert(fabsf(rock_left + 6.3f*0.9f/82) < 0.00001f);
-    assert(fabsf(rock_right - 4.4f*0.9f/82) < 0.00001f);
     int star_outline[13][14];
     for (int distant = 0; distant <= 1; ++distant) {
         int (*build)(float *, size_t, int *) =
