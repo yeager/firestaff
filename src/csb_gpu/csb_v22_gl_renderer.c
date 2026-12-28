@@ -134,7 +134,7 @@ typedef struct CSB_V22_GLState {
     float depth_of_field_strength;
     float planar_height, planar_strength, planar_ripple_amplitude, planar_ripple_phase;
     GLuint planar_fbo, planar_color, planar_depth;
-    float torch_shadow_radius, torch_floor_bounce;
+    float torch_shadow_radius, torch_floor_bounce, torch_specular_radius;
     int torch_actor_shadows, key_actor_shadows;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
@@ -249,7 +249,7 @@ static const char scene_fragment_source[] =
     "vec4 wall_info[372]; vec4 wall_masks[186];};\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
-    "uniform float torch_shadow_radius,torch_floor_bounce;\n"
+    "uniform float torch_shadow_radius,torch_floor_bounce,torch_specular_radius;\n"
 #include "csb_v22_grate_mask_glsl.inc"
 #include "csb_v22_rock_projection_glsl.inc"
     "float torch_visibility(int light_index,vec3 point){"
@@ -343,10 +343,14 @@ static const char scene_fragment_source[] =
     "0.65*volumetric_scattering;}\n"
 #include "csb_v22_ggx_glsl.inc"
     /* GGX direct lighting for the bounded, world-space flame sources. */
-    "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough){"
+    "vec3 torch_brdf(vec3 n,vec3 v,vec3 l,vec3 albedo,float metal,float rough,float angular_radius){"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);"
     "vec3 h=normalize(l+v);float nh=max(dot(n,h),0.0),vh=clamp(dot(v,h),0.0,1.0);"
-    "float a=rough*rough,a2=a*a,denom=nh*nh*(a2-1.0)+1.0;"
+    /* Approximate the finite flame's angular extent in the GGX lobe.
+     * Broaden the distribution and masking together, preserving its
+     * normalization as the highlight grows. Diffuse remains unchanged. */
+    "float a=rough*rough,a2=min(1.0,a*a+0.5*angular_radius*angular_radius);"
+    "float denom=nh*nh*(a2-1.0)+1.0;"
     "float d=a2/(pi*denom*denom);"
     "float g=ggx_smith_g(nl,nv,a2);"
     "vec3 f0=mix(vec3(0.04),albedo,metal);"
@@ -694,7 +698,8 @@ static const char scene_fragment_source[] =
     "float fade=1.0-smoothstep(0.81,2.25,d2);"
     "float power=torch_lights[i].w*fade*visibility/max(d2,0.04)*"
     "atmospheric_transmission(atmosphere_density,sqrt(d2));"
-    "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough)"
+    "float angular_radius=min(1.0,torch_specular_radius*inversesqrt(max(d2,0.04)));"
+    "radiance+=torch_brdf(n,v,delta*inversesqrt(d2),albedo,metal,rough,angular_radius)"
     "*torch_colors[i]*power;"
     /* Approximate diffuse floor bounce with a virtual source below the
      * floor. Reuse the direct visibility conservatively at wall openings.
@@ -1337,6 +1342,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->volumetric_scattering = 1.0f;
     state->torch_shadow_radius = 0.04f;
     state->torch_floor_bounce = 0.18f;
+    state->torch_specular_radius = 0.04f;
     state->torch_actor_shadows = 1;
     state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
@@ -2108,6 +2114,18 @@ int csb_v22_gl_renderer_set_depth_of_field(
     if (!state || !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->depth_of_field_strength = strength;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_torch_specular_radius(
+    CSB_V22_GLRenderer *renderer, float radius)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !isfinite(radius) || radius < 0.0f || radius > 0.1f)
+        return 0;
+    state->torch_specular_radius = radius;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -3555,6 +3573,8 @@ static int draw_internal(
                 state->torch_shadow_radius);
     glUniform1f(glGetUniformLocation(state->scene_program, "torch_floor_bounce"),
                 state->torch_floor_bounce);
+    glUniform1f(glGetUniformLocation(state->scene_program, "torch_specular_radius"),
+                state->torch_specular_radius);
     glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
                 torch_light_count);
     if (torch_light_count)

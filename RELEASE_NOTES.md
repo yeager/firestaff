@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern broadens glossy highlights from nearby flames.
+
 - CSB Modern adds diffuse floor bounce from local flames.
 
 - CSB Modern uses an optional AVX2 path for faster HDR10 pixel packing.

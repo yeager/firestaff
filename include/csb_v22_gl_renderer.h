@@ -220,6 +220,11 @@ int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Approximate flame radius for GGX highlights, in dungeon cells.
+ * Zero selects point-source specular lighting. */
+int csb_v22_gl_renderer_set_torch_specular_radius(
+    CSB_V22_GLRenderer *renderer, float radius);
+
 /* Diffuse floor bounce from local flames, in the range 0 to 1. */
 int csb_v22_gl_renderer_set_torch_floor_bounce(
     CSB_V22_GLRenderer *renderer, float strength);

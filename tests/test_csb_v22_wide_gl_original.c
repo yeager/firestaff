@@ -214,6 +214,33 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     printf("F31 torch floor bounce ceiling: bright=%zu dark=%zu\n",
            bounce_bright, bounce_dark);
     if (bounce_bright < 100 || bounce_dark) return 0;
+    /* Give the original actor texture a controlled glossy metal response
+     * to isolate the finite-source specular lobe from diffuse lighting. */
+    CSB_V22_GLActorDraw original_draw = draw;
+    static uint8_t gloss[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    if (draw.width * draw.height * 4 > (int)sizeof(gloss)) return 0;
+    for (int i = 0; i < draw.width * draw.height * 4; i += 4) {
+        gloss[i] = 128; gloss[i+1] = 128; gloss[i+2] = 255; gloss[i+3] = 28;
+    }
+    draw.detail_rgba = gloss;
+    draw.detail_size = (size_t)draw.width * draw.height * 4u;
+    draw.metallic = 1.0f;
+    draw.torch_light_position[0] = bounds[0];
+    draw.torch_light_position[1] = bounds[4] + bounds[3]*0.5f;
+    draw.torch_light_position[2] = bounds[1] + 0.18f;
+    if (!csb_v22_gl_renderer_set_torch_specular_radius(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_torch_specular_radius(renderer, 0.1f) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer, &ceiling,
+            &draw, 1, projection, shadow, size, w*4)) return 0;
+    size_t spec_changed = 0;
+    for (size_t i = 0; i < size; i += 4)
+        spec_changed += abs((int)lit[i] - (int)shadow[i]) > 2;
+    printf("F31 finite torch specular: %zu changed pixels\n", spec_changed);
+    if (!csb_v22_gl_renderer_set_torch_specular_radius(renderer, 0.04f) ||
+        spec_changed < 20) return 0;
+    draw = original_draw;
     draw.torch_light_intensity = 0.65f;
     if (!check_actor_contact_height(renderer, scene, draw, projection,
                                     lit, shadow, w, h)) return 0;

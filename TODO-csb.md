@@ -1,3 +1,9 @@
+## CSB Modern finite flame highlight review
+
+Review highlight width during natural torch motion on glossy objects.
+Profile crowded scenes and sustained GPU cost. The angular GGX broadening
+approximates an extended source without integrating its full shape.
+
 ## CSB Modern torch bounce review
 
 Review local flame bounce at wall openings and during natural motion.

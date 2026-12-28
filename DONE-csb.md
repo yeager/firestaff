@@ -1,3 +1,16 @@
+## CSB Modern finite flame highlights
+
+Local flame highlights now broaden the GGX distribution and masking
+according to the flame's angular radius. Diffuse lighting is unchanged.
+The radius defaults to 0.04 cells and can be set independently of shadows.
+
+F31E/J wide GL tests passed on default and software GL. A controlled
+glossy material on the original actor texture changed 72 and 70 pixels
+respectively when comparing point and enlarged flame highlights.
+A 20-frame readback-inclusive sample measured 0.559 to 0.774 ms on default
+GL and 0.954 to 1.020 ms on software GL. This short sample does not
+establish sustained performance.
+
 ## CSB Modern torch floor bounce
 
 Local flames now add a diffuse floor bounce to walls, ceilings and
