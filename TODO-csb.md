@@ -4775,3 +4775,7 @@ cross-map destinations remain guarded.
 
 Inspect the forked setting and reflections at close range and during a
 natural throw. The flight test uses a staged projectile.
+
+## CSB Modern masonry frame review
+
+Inspect side returns and lintels at close range in natural wall encounters.

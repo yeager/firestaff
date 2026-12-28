@@ -15059,3 +15059,13 @@ The second absolute C01 now supersedes the first rotation. The local
 suite passed 5,258 checks and 96 additional controlled F31E/J probes
 covered absolute and relative combinations. Audible and longer chains
 remain guarded.
+
+## CSB Modern masonry frame surface mapping
+
+The source-backed front frame mesh includes returns and lintels.
+Their front-projected XY material coordinates collapse on side faces.
+Modern now projects shared masonry on the dominant geometric plane and
+uses the same derivatives for the normal-map tangent frame. The GPU
+projection test covers both orientations of all three planes. It and
+the F31E/J wall and Modern GL tests passed with default and software GL.
+The appearance of individual returns in natural encounters remains open.
