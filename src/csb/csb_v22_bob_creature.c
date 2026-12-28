@@ -26,7 +26,8 @@ typedef struct CSB_BobModel {
 static const CSB_BobModel models[] = {
     BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order),
     BOB_MODEL(mummy), BOB_MODEL(mummy_attack),
-    BOB_MODEL(animated_armour), BOB_MODEL(animated_armour_attack)
+    BOB_MODEL(animated_armour), BOB_MODEL(animated_armour_attack),
+    BOB_MODEL(animated_armour_walk)
 };
 
 static int nearest_color(const unsigned char color[3],
@@ -278,7 +279,7 @@ int csb_v22_bob_creature_build(
                          source_height < 1 || source_height > 112))) return 0;
     index = creature_type == 5 ? 0 : creature_type == 19 ? 1 :
             creature_type == 25 ? 2 : creature_type == 10 ? (attacking ? 4 : 3) :
-            creature_type == 18 ? (attacking ? 6 : 5) : -1;
+            creature_type == 18 ? ((direction_delta & 1) ? 7 : attacking ? 6 : 5) : -1;
     if (index < 0) return 0;
     model = &models[index];
     if (model->face_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||
@@ -302,7 +303,9 @@ int csb_v22_bob_creature_build(
             }
         }
     cs = cosine[direction_delta];
-    sn = sine[direction_delta];
+    /* ReDMCSB DUNVIEW.C F0115:5321-5334,5465-5468 draws the G644
+     * stride at either side, facing left at delta 1 and right at 3. */
+    sn = creature_type == 18 ? -sine[direction_delta] : sine[direction_delta];
     spread = creature_type == 19 && attacking ? 1.18f : 1.0f;
     for (size_t f = 0; f < model->face_count; ++f)
         for (int k = 0; k < 4; ++k) {
@@ -312,7 +315,8 @@ int csb_v22_bob_creature_build(
             view_max = fmaxf(view_max, x);
         }
     memset(&candidate, 0, sizeof(candidate));
-    if (creature_type == 10) {
+    int smooth_surface = creature_type == 10 || creature_type == 18;
+    if (smooth_surface) {
         /* Accumulate area-weighted normals at shared Bob vertices. Separate
          * objects keep their own indices, so band edges remain separate. */
         for (size_t f = 0; f < model->face_count; ++f) {
@@ -356,7 +360,7 @@ int csb_v22_bob_creature_build(
         length = sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
         if (length < 0.0000001f) continue;
         for (int c = 0; c < 3; ++c) q.normal[c] = n[c]/length;
-        if (creature_type == 10) {
+        if (smooth_surface) {
             candidate.smooth_normals = 1;
             for (int k = 0; k < 4; ++k) {
                 const float *s = smooth[face->vertex[k]];
@@ -368,7 +372,9 @@ int csb_v22_bob_creature_build(
                     ? (nx*q.normal[0] + ny*q.normal[1] + nz*q.normal[2])/magnitude : 0;
                 for (int c = 0; c < 3; ++c)
                     q.corner_normals[k][c] = q.normal[c];
-                if (dot > 0.35f) {
+                /* Smooth the curved plates, keeping the sword edges,
+                 * trim and visor slots sharp. */
+                if (creature_type == 18 ? face->color == 0 && dot > 0.7f : dot > 0.35f) {
                     q.corner_normals[k][0] = nx/magnitude;
                     q.corner_normals[k][1] = ny/magnitude;
                     q.corner_normals[k][2] = nz/magnitude;
@@ -401,13 +407,28 @@ int csb_v22_bob_creature_build(
                         ? (q.vertices[k].x-view_min)/(view_max-view_min)
                         : (v->x-low[0])/(high[0]-low[0]);
                     float front_v = (high[1]-v->y)/(high[1]-low[1]);
-                    if (source_mirror) front_u = 1.0f-front_u;
+                    if (source_mirror && creature_type != 18) front_u = 1.0f-front_u;
                     q.vertices[k].u = (1.5f + 69.0f*front_u)/144.0f;
                     q.vertices[k].v = (1.5f + 93.0f*front_v)/96.0f;
                 } else {
                     q.vertices[k].u = (73.5f + (face->color % 2)*36 + 33.0f*u)/144.0f;
                     q.vertices[k].v = (1.5f + (face->color / 2)*48 + 45.0f*t)/96.0f;
                 }
+            }
+        }
+        /* G643/G646 can also flip independently. Preserve winding and
+         * keep each UV attached to its original vertex. */
+        if (creature_type == 18 && direction_delta == 2 && source_mirror) {
+            static const int quad[4] = {0, 3, 2, 1}, triangle[4] = {0, 2, 1, 1};
+            const int *order = face->vertex[2] == face->vertex[3] ? triangle : quad;
+            CSB_V22_MummyMeshQuad original = q;
+            q.normal[0] *= -1;
+            for (int k = 0; k < 4; ++k) {
+                q.vertices[k] = original.vertices[order[k]];
+                q.vertices[k].x *= -1;
+                memcpy(q.corner_normals[k], original.corner_normals[order[k]],
+                       sizeof(q.corner_normals[k]));
+                q.corner_normals[k][0] *= -1;
             }
         }
         candidate.quads[candidate.quad_count++] = q;

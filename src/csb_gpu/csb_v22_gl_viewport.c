@@ -4042,7 +4042,7 @@ static int prepare_scene_actors(
                             runtime->party_dir, member, &armour_aspect, &mirror))
                         return -1;
                     attack = armour_aspect == CSB_V22_F31_ANIMATED_ARMOUR_ATTACK;
-                    slot = 276 + delta * 2 + attack;
+                    slot = 276 + (int)armour_aspect * 2 + !!mirror;
                 } else if (group->creature_type == 10) {
                     if (!csb_v22_mummy_aspect_for_group_pc34(group,
                             runtime->party_dir, member, &aspect, &mirror))
@@ -4078,8 +4078,8 @@ static int prepare_scene_actors(
                             delta, attack, active_palette_rgb6, cached->rgba,
                             sizeof(cached->rgba), source_pixels,
                             source_width, source_height,
-                            group->creature_type == 10 ? !!mirror : 0,
-                            &cached->mesh)) return -1;
+                            (group->creature_type == 10 || group->creature_type == 18)
+                                ? !!mirror : 0, &cached->mesh)) return -1;
                     cached->width = CSB_V22_BOB_TEXTURE_WIDTH;
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;

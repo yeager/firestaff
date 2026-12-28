@@ -21,7 +21,7 @@ int main(void)
                 palette, rgba, sizeof(rgba), NULL, 0, 0, 0, mesh));
             assert(mesh->quad_count > 100 &&
                    mesh->quad_count <= CSB_V22_MUMMY_MESH_MAX_QUADS);
-            assert(mesh->smooth_normals == (types[t] == 10));
+            assert(mesh->smooth_normals == (types[t] == 10 || types[t] == 18));
             for (int i = 0; i < CSB_V22_BOB_TEXTURE_WIDTH *
                                 CSB_V22_BOB_TEXTURE_HEIGHT; ++i)
                 assert(rgba[4*i+3] == 255);
@@ -64,6 +64,38 @@ int main(void)
     assert(csb_v22_bob_creature_build(18, 2, 1, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
+    for (int attack = 0; attack < 2; ++attack) {
+        assert(csb_v22_bob_creature_build(18, 2, attack, palette, rgba,
+                                          sizeof(rgba), NULL, 0, 0, 0, previous));
+        assert(csb_v22_bob_creature_build(18, 2, attack, palette, rgba,
+                                          sizeof(rgba), NULL, 0, 0, 1, mesh));
+        assert(mesh->quad_count == previous->quad_count);
+        for (int i = 0; i < mesh->quad_count; ++i) {
+            const CSB_V22_MummyMeshQuad *p = &previous->quads[i], *q = &mesh->quads[i];
+            const CSB_V22_MummyMeshVertex *v = q->vertices;
+            assert(q->normal[0] == -p->normal[0]);
+            assert(q->normal[1] == p->normal[1] && q->normal[2] == p->normal[2]);
+            /* A reflection reverses winding. Check the first triangle
+             * remains front-facing, including packed triangle records. */
+            float ax = v[1].x-v[0].x, ay = v[1].y-v[0].y, az = v[1].z-v[0].z;
+            float bx = v[2].x-v[0].x, by = v[2].y-v[0].y, bz = v[2].z-v[0].z;
+            assert((ay*bz-az*by)*q->normal[0] + (az*bx-ax*bz)*q->normal[1] +
+                   (ax*by-ay*bx)*q->normal[2] > 0);
+            for (int k = 0; k < 4; ++k) {
+                int match = 0;
+                for (int j = 0; j < 4; ++j) {
+                    const CSB_V22_MummyMeshVertex *u = &p->vertices[j];
+                    if (v[k].x != -u->x || v[k].y != u->y || v[k].z != u->z) continue;
+                    assert(v[k].u == u->u && v[k].v == u->v);
+                    assert(q->corner_normals[k][0] == -p->corner_normals[j][0]);
+                    assert(q->corner_normals[k][1] == p->corner_normals[j][1]);
+                    assert(q->corner_normals[k][2] == p->corner_normals[j][2]);
+                    match = 1;
+                }
+                assert(match);
+            }
+        }
+    }
     *previous = *mesh;
     assert(!csb_v22_bob_creature_build(6, 2, 0, palette, rgba,
                                        sizeof(rgba), NULL, 0, 0, 0, mesh));

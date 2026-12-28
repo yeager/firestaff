@@ -27,6 +27,45 @@ static unsigned char *read_file(const char *path, size_t *size)
     fclose(f); *size = (size_t)n; return p;
 }
 
+/* Compare an orthographic projection of the 0.9-unit figure against
+ * G643-646 alpha. Include overhang outside the original source width. */
+static int armour_silhouette(const CSB_V22_MummyMesh *mesh,
+                             const unsigned char *source, int w, int h, int aspect)
+{
+    enum { W = 128, H = 96 };
+    unsigned char mask[H][W] = {{0}};
+    int overlap = 0, combined = 0;
+    if (w > W || h > H) return 0;
+    float scale = h / 0.9f;
+    for (int i = 0; i < mesh->quad_count; ++i) {
+        const CSB_V22_MummyMeshVertex *v = mesh->quads[i].vertices;
+        for (int k = 1; k <= 2; ++k) {
+            float ax = scale*(v[k].x-v[0].x), ay = scale*(v[0].y-v[k].y);
+            float bx = scale*(v[k+1].x-v[0].x), by = scale*(v[0].y-v[k+1].y);
+            float det = ax*by-ay*bx;
+            if (det == 0) continue;
+            for (int y = 0; y < h; ++y) {
+                float dy = y+0.5f-h+scale*v[0].y;
+                for (int x = 0; x < W; ++x) {
+                    float dx = x+0.5f-W/2-scale*v[0].x;
+                    float a = (dx*by-dy*bx)/det, b = (dy*ax-dx*ay)/det;
+                    if (a >= 0 && b >= 0 && a+b <= 1) mask[y][x] = 1;
+                }
+            }
+        }
+    }
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < W; ++x) {
+            int sx = x-(W-w)/2;
+            int solid = sx >= 0 && sx < w && source[(y*w+sx)*4+3];
+            overlap += solid && mask[y][x];
+            combined += solid || mask[y][x];
+        }
+    }
+    printf("CSB G%d silhouette overlap=%d union=%d\n", 643+aspect, overlap, combined);
+    return combined > 0 && overlap*100 >= combined*65;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 160, H = 160 };
@@ -64,10 +103,14 @@ int main(int argc, char **argv)
         !(exe = read_file(argv[2], &es)) ||
         !csb_v22_fmtowns_base_palette_rgb6(exe, es, 0, palette)) goto done;
     for (int a = 0; a < 4; ++a) {
+        static const int direction[] = {2, 3, 0, 2};
         if (!csb_v22_fmtowns_animated_armour_aspect_build(
                 graphics, gs, palette, (CSB_V22_F31_AnimatedArmourAspect)a,
                 source, sizeof(source), &width, &height) ||
-            width < 1 || height < 1) goto done;
+            width < 1 || height < 1 ||
+            !csb_v22_bob_creature_build(18, direction[a], a == 3, palette,
+                albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||
+            !armour_silhouette(mesh, source, width, height, a)) goto done;
     }
     if (!csb_v22_bob_creature_build(18, 2, 0, (const uint8_t (*)[3])palette,
             albedo, sizeof(albedo), NULL, 0, 0, 0, mesh) ||

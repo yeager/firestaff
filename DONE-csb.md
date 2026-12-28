@@ -16971,3 +16971,27 @@ pixels in each edition. Of 8,863 visible floor-decal samples, four differed
 with reflection enabled in the controlled scene. The previous shader
 altered all 8,745 comparable samples in the English test. Physical GPU
 rasterization and any future water material remain unverified.
+## CSB Animated Armour guard, stride and strike
+
+The original F31E and F31J archives agree on G643 through G646. Their
+pixel FNV-1a hashes are ee211cae, 7a9389c4, 04d56d60 and af275d43.
+The CSB Bob model adapts the existing shared Animated Armour study's
+grip angles, visor and overlapping waist plates. A raised rear foot and
+opposing blade slopes distinguish the side view. The guard and attack
+poses follow the separate sword grips in G643 and G646. Normals smooth
+the curved steel while retaining the edges of the blades, trim and vents.
+The three poses each use 984 of 1,024 available mesh records.
+
+The original-media armour test compares an orthographic projection
+with each original image's alpha mask. Intersection over union improved
+from 53.2% to 76.8% in front, 38.6% to 72.5% in profile, 60.4% to 69.8%
+from behind and 42.7% to 78.4% in attack. The rear reuses the guard.
+Depth and finish are inferred.
+
+Strict Bob checks reported watertight parts and the repeat export matched
+byte for byte. GCC and Clang verified normals, mirrored winding and UVs.
+F31E/J X11 and software GL checks passed for material, shadows and the
+four poses. The controlled probe exercised both side directions and the
+independent front and attack flip bits, then restored the previous frames
+exactly. Front and attack captures from the substituted F31E group were
+reviewed. A natural encounter remains open.

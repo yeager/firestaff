@@ -4403,6 +4403,28 @@ int main(int argc, char **argv)
                     getenv("FIRESTAFF_CSB_V22_ARMOUR_ATTACK_CAPTURE"), first))
                 goto cleanup;
         }
+        /* F0115:5465-5468 flips the side by direction and the front
+         * and attack independently by aspect bit 6. Revisit each slot. */
+        for (int pose = 0; pose < 3; ++pose) {
+            uint8_t aspect = (old_aspect & 0x3fu) | (pose == 2 ? 0x80u : 0);
+            for (int pass = 0; pass < 3; ++pass) {
+                int flip = pass == 1;
+                int delta = pose == 1 ? (flip ? 1 : 3) : 2;
+                int direction = (runtime->party_dir - delta + 4) & 3;
+                armour->directions = (old_directions & ~3u) | direction;
+                armour->aspect[0] = aspect | (flip && pose != 1 ? 0x40u : 0);
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, pass ? saved : first,
+                        pixels, WIDTH * 4, &viewport_quads)) goto cleanup;
+                if (pass == 1) {
+                    size_t changed = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        changed += memcmp(first + i, saved + i, 3u) != 0;
+                    if (changed < 100) goto cleanup;
+                }
+                if (pass == 2 && memcmp(first, saved, pixels)) goto cleanup;
+            }
+        }
         armour->directions = old_directions;
         armour->aspect[0] = old_aspect;
         record[4] = 7u;
@@ -4413,7 +4435,7 @@ int main(int argc, char **argv)
                 initial_palette, view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) || memcmp(first, second, pixels) != 0)
             goto cleanup;
-        printf("CSB V2.2 Bob Animated Armour on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes\n",
+        printf("CSB V2.2 Bob Animated Armour on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes mirrors=yes\n",
                changes[0], changes[1], changes[2], changes[3]);
     }
     {

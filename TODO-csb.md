@@ -4386,9 +4386,10 @@ front, side, rear and attack poses with matched original frames. The
 original-media GL probe uses a synthetic group substitution. Refine the
 club swing and material detail if the encounter review exposes differences.
 
-Review the Bob-authored Animated Armour during a natural Modern encounter.
-Compare its helmet, paired swords and attack pose with matched original
-frames. The controlled original-media probe uses a substituted group.
+Compare the Animated Armour's stride, sword clearance and attack flip
+during a natural encounter with matched F31 frames. Check the rear
+silhouette, which still reuses the guard pose. Current measurements use
+orthographic projections and a substituted group in the GL probe.
 
 Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.

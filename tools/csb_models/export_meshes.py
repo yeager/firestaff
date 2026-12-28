@@ -21,6 +21,9 @@ MODELS = {
     "animated_armour": (0.90, {
         "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
         "visor": "#29272a"}),
+    "animated_armour_walk": (0.90, {
+        "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
+        "visor": "#29272a"}),
     "animated_armour_attack": (0.90, {
         "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
         "visor": "#29272a"}),
@@ -28,10 +31,12 @@ MODELS = {
 
 
 def export_model(name, height, colors, directory, bob, *, max_faces=1024):
-    source_name = name.removesuffix("_attack")
+    source_name = name.removesuffix("_attack").removesuffix("_walk")
     source = pathlib.Path(__file__).parent / (source_name + ".pipe")
     obj = directory / (name + ".obj")
     options = ["--set", "attack=1"] if name.endswith("_attack") else []
+    if name.endswith("_walk"):
+        options = ["--set", "walk=1"]
     subprocess.run([bob, "eval", "-q", "--scene", *options, "--out",
                     str(obj), str(source)], check=True)
     vertices, faces = [], []
