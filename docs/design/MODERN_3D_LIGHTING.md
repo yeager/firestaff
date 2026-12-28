@@ -35,10 +35,12 @@ distortion are applied before the interface. This is currently an opt-in
 renderer capability. Gameplay does not yet assign water ownership.
 
 The OpenGL world pass supports depth-aware depth of field before the HUD.
-The nearest visible creature supplies the focus distance. The Wasp mesh
-has classified eye geometry, while other creatures use their source center.
-Set `FIRESTAFF_DM1_MODERN_DOF=0` to disable the effect. Focus changes are
-smoothed over time and reset at camera cuts.
+The visible creature nearest the camera centre supplies the focus distance.
+Wasp, Vexirk, Trolin, Demon and the three Lords use posed eye geometry.
+Other creatures use their source center. Set `FIRESTAFF_DM1_MODERN_DOF=0`
+to disable the effect. Focus changes are smoothed over time and reset at
+camera cuts. See [depth of field](../dm1/modern_depth_of_field.md) for
+the visibility and lens approximation limits.
 
 CSB Modern applies distance attenuation and four-sample, shadow-aware
 scattering to its torch lighting. This does not establish outdoor sunlight
@@ -53,8 +55,10 @@ behavior, not a complete visual match in a playable dungeon.
 
 Connect water ownership to verified source geometry before enabling planar
 reflections during play. Extend eye classification to other models and
-verify focus in live scenes. Author canopy grids in matched outdoor scenes and verify sunlight and
-atmospheric city views where applicable. Measure GPU and CPU cost at
-4K and 32:9 on target hardware. CSB planar water and camera focus remain
-open. DM2 Modern still falls back to the existing presentation, and its
+verify focus in live scenes. Author canopy grids in matched outdoor scenes
+and verify sunlight and atmospheric city views where applicable. See the
+[display measurements](../dm1/modern_display_scaling.md) for measured 4K
+and 32:9 costs. Sustained performance on target hardware remains open.
+CSB planar water and camera focus remain open. DM2 Modern still falls
+back to the existing presentation, and its
 experimental GPU preview does not provide these Modern features.
