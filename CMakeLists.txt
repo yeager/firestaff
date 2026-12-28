@@ -21442,6 +21442,13 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_runtime_tick_accumulator
     )
 
+    add_test(NAME csb_cross_map_scent_original_E
+        COMMAND test_csb_v1_runtime_tick_accumulator --original-cross-map-scent
+        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+    set_tests_properties(csb_cross_map_scent_original_E
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
+    add_test(NAME csb_cross_map_scent
+        COMMAND test_csb_v1_runtime_tick_accumulator --cross-map-scent)
     foreach(_edition IN ITEMS E J)
         if(_edition STREQUAL "E")
             set(_data_dir CDATA)

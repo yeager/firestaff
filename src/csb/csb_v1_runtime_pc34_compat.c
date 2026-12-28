@@ -625,7 +625,7 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_InputCommandRuntimeResult *result);
 static void csb_v1_runtime_record_party_scent(
-    CSB_V1_RuntimeProfile *profile, int source_x, int source_y,
+    CSB_V1_RuntimeProfile *profile, int source_level, int source_x, int source_y,
     int destination_level, int destination_x, int destination_y);
 static int csb_v1_runtime_party_at_move_source(
     const CSB_V1_RuntimeProfile *profile,
@@ -27311,7 +27311,7 @@ static int csb_v1_runtime_complete_party_map_handoff(
      * then calls F0267 from outside the square, adding a second scent
      * for a cross-map pit/teleporter arrival. */
     csb_v1_runtime_f0337_refresh_torch_palette(profile);
-    csb_v1_runtime_record_party_scent(profile, -1, 0,
+    csb_v1_runtime_record_party_scent(profile, profile->current_level, -1, 0,
         profile->current_level, profile->party_x, profile->party_y);
     return 1;
 }
@@ -27345,7 +27345,7 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
          * arrival even though F0364's stair departure had no destination. */
         if (result->stair_transition_applied &&
             profile->current_level != result->old_party_level)
-            csb_v1_runtime_record_party_scent(profile, -1, 0,
+            csb_v1_runtime_record_party_scent(profile, profile->current_level, -1, 0,
                 profile->current_level, profile->party_x, profile->party_y);
         csb_v1_runtime_process_party_floor_sensors_at(
             profile, profile->party_x, profile->party_y, 1, same, result);
@@ -29917,7 +29917,7 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
      * processes source/final F0276 sensors, including a same-square turn. */
     csb_v1_runtime_apply_destination_chain(profile, &result, 0);
     if (!csb_v1_runtime_party_at_move_source(profile, &result)) {
-        csb_v1_runtime_record_party_scent(profile, result.old_party_x,
+        csb_v1_runtime_record_party_scent(profile, result.old_party_level, result.old_party_x,
             result.old_party_y, profile->current_level, profile->party_x,
             profile->party_y);
     }
@@ -44264,6 +44264,7 @@ static void csb_v1_runtime_add_scent_strength_f0317(
  * tail: F0201 monster perception reads scent location and strength. */
 static void csb_v1_runtime_record_party_scent(
     CSB_V1_RuntimeProfile *profile,
+    int source_level,
     int source_x,
     int source_y,
     int destination_level,
@@ -44275,6 +44276,7 @@ static void csb_v1_runtime_record_party_scent(
     uint16_t elapsed;
 
     if (!profile || profile->champion_count <= 0 ||
+        source_level < 0 || source_level > UINT16_MAX ||
         destination_level < 0 || destination_level > UINT16_MAX ||
         destination_x < 0 || destination_x > UINT16_MAX ||
         destination_y < 0 || destination_y > UINT16_MAX) {
@@ -44289,11 +44291,13 @@ static void csb_v1_runtime_record_party_scent(
     while (scents->count >= DM1_V1_NEEDS_SCENT_CAPACITY) {
         if (!DM1_V1_Needs_DeleteScentPc34Compat(scents, 0u)) return;
     }
+    /* MOVESENS.C F0267:659, 772-783 restores the source current map
+     * before both F0317 calls. The new entry itself stores the destination. */
     if (scents->count != 0u) {
         elapsed = (uint16_t)(profile->game_time -
                             profile->csbwin_last_party_move_time);
         csb_v1_runtime_add_scent_strength_f0317(
-            scents, (uint16_t)destination_level, (uint16_t)(source_x & 31),
+            scents, (uint16_t)source_level, (uint16_t)(source_x & 31),
             (uint16_t)(source_y & 31), elapsed);
     }
     profile->csbwin_last_party_move_time = profile->game_time;
@@ -44306,7 +44310,7 @@ static void csb_v1_runtime_record_party_scent(
         scents->lastScentIndex = scents->count;
     }
     csb_v1_runtime_add_scent_strength_f0317(
-        scents, (uint16_t)destination_level, (uint16_t)destination_x,
+        scents, (uint16_t)source_level, (uint16_t)destination_x,
         (uint16_t)destination_y,
         DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);
 }
@@ -44736,7 +44740,7 @@ int csb_v1_runtime_process_input_queue(
                     profile->current_level != local_result.old_party_level) {
                     int outside = csb_v1_runtime_stair_departure_has_no_source(
                         profile, &local_result);
-                    csb_v1_runtime_record_party_scent(profile,
+                    csb_v1_runtime_record_party_scent(profile, local_result.old_party_level,
                         outside ? -1 : local_result.old_party_x,
                         outside ? 0 : local_result.old_party_y,
                         profile->current_level, profile->party_x, profile->party_y);
@@ -44795,7 +44799,7 @@ int csb_v1_runtime_process_input_queue(
          local_result.teleporter_transition_applied ||
          local_result.pit_fall_applied)) {
         csb_v1_runtime_record_party_scent(
-            profile, local_result.old_party_x, local_result.old_party_y,
+            profile, local_result.old_party_level, local_result.old_party_x, local_result.old_party_y,
             profile->current_level, profile->party_x, profile->party_y);
     }
 
@@ -44885,7 +44889,7 @@ int csb_v1_runtime_perform_climb_down_action(
     csb_v1_runtime_apply_destination_chain(profile, &local_result, 1);
     csb_v1_runtime_mark_deferred_new_party_map_index(&local_result);
     csb_v1_runtime_record_party_scent(
-        profile, local_result.old_party_x, local_result.old_party_y,
+        profile, local_result.old_party_level, local_result.old_party_x, local_result.old_party_y,
         profile->current_level, profile->party_x, profile->party_y);
     csb_v1_runtime_apply_party_floor_sensor_consequences(profile,
                                                           &local_result);

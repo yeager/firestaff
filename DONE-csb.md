@@ -15824,3 +15824,15 @@ The source silhouette test matched 520 far samples excluding the shadow.
 Controlled GL verified D1/D2/D1 restoration. CSB original-media GL,
 shared-item and DM1 waterskin CPU/GL tests passed. Natural throws and
 sustained performance remain open.
+
+## CSB cross-map party scent
+
+ReDMCSB MOVESENS.C F0267 restores the source current map before its
+F0317 strength updates, while the appended scent stores the destination
+map. Runtime updates now use the source map for both lookups. A synthetic
+cross-map teleporter and the original F31E MINI pit from map 0 (4,20) to
+map 1 (14,27) passed. The original fixture produced 30/30 strength on
+the matching source entries. Both tests failed on the previous code.
+The full runtime accumulator regression also passed. F31J MINI is too small
+for this original-media pit fixture. Natural monster tracking across maps
+remains unverified.

@@ -5009,3 +5009,8 @@ Review natural throws and closure detail, and measure sustained frame times.
 ## CSB G505 distance transition
 
 Review strap and closure during natural throws and measure sustained frame times.
+
+## CSB cross-map scent tracking
+
+Verify natural monster tracking after a party crosses a pit or teleporter.
+The controlled F31E fixture covers scent updates only.

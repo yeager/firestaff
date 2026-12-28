@@ -3979,6 +3979,142 @@ static void test_csb_open_pit_moves_empty_party(void)
 /* GAMELOOP.C:65-72 checks G0327 only after F0261 drains all
  * expired events. A source-map fakewall therefore still sees the party
  * coordinates at the teleporter target before the map handoff. */
+/* F0267 restores the source current map before both F0317 searches,
+ * even though the newly appended scent names the destination map. */
+static void test_csb_cross_map_scent_lookup(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    CSB_V1_InputCommandRuntimeResult result;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    uint8_t raw[256];
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.level_count = 2;
+    d.level_widths[1] = d.level_heights[1] = 3;
+    d.level_offsets[1] = 9;
+    d.map_levels[0] = 0;
+    d.map_levels[1] = 1;
+    d.square_first_thing_base = 120;
+    d.square_first_thing_count = 1;
+    d.thing_data_bases[1] = 136;
+    d.thing_type_counts[1] = 1;
+    raw[real_format_square_offset(1, 1)] = (5u << 5) | 0x18u;
+    for (int i = 0; i < 6; ++i)
+        test_put_le16(raw, 76 + i * 2, (uint16_t)(i >= 2));
+    test_put_le16(raw, 120, 1u << 10);
+    test_put_le16(raw, 136, THING_ENDOFLIST);
+    test_put_le16(raw, 138, 2u | (1u << 5) | (2u << 13));
+    test_put_le16(raw, 140, 1u << 8);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.current_level = 0;
+    p.party_x = 0;
+    p.party_y = 1;
+    p.party_dir = CSB_V1_DIR_EAST;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.game_time = 10;
+    p.csbwin_last_party_move_time = 0;
+    p.pc34_party_scents.count = 2;
+    p.pc34_party_scents.entries[0] = (DM1_V1_NeedsScentPc34Compat){0, 1, 0, 60};
+    p.pc34_party_scents.entries[1] = (DM1_V1_NeedsScentPc34Compat){0, 1, 1, 20};
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    int consumed = csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result);
+    CHECK(consumed == 1 && result.teleporter_transition_applied && p.current_level == 1,
+          "cross-map scent fixture traverses the teleporter");
+    CHECK(p.pc34_party_scents.count >= 3 &&
+          p.pc34_party_scents.entries[0].strength == 30 &&
+          p.pc34_party_scents.entries[1].strength == 30 &&
+          p.pc34_party_scents.entries[2].mapIndex == 1,
+          "F0317 searches the source map before the destination scent is appended");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* Use an actual F31 dungeon pit with a walkable approach. No dungeon
+ * bytes are patched. Seed only the party and scent history. */
+static int test_original_cross_map_scent(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    int found = 0, tested = 0;
+    const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+    /* F31E MINI.DAT's authenticated dungeon tail begins at 10092
+     * (the boot receipt verifies this offset and checksum). */
+    FILE *f = fopen(path, "rb");
+    uint8_t *bytes;
+    long size;
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 0, SEEK_END) || (size = ftell(f)) != 42776 ||
+        fseek(f, 10092, SEEK_SET)) { if (f) fclose(f); return 1; }
+    size -= 10092;
+    bytes = malloc((size_t)size);
+    if (!bytes || fread(bytes, 1, (size_t)size, f) != (size_t)size) {
+        free(bytes); fclose(f); return 1;
+    }
+    fclose(f);
+    for (long i = 0; i < size - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, (int)size - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, (int)size) != 0) {
+        free(bytes); return 1;
+    }
+    free(bytes);
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d) != 0) {
+        csb_v1_dungeon_free(&d); return 1;
+    }
+    csb_v1_dungeon_set_current(&d);
+    for (int l = 0; l < d.level_count && !tested; ++l)
+        for (int x = 1; x < d.level_widths[l] - 1 && !tested; ++x)
+            for (int y = 1; y < d.level_heights[l] - 1 && !tested; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(&d, l, x, y);
+                if (square < 0 || (square & 0xe9) != 0x48) continue;
+                for (int dir = 0; dir < 4 && !tested; ++dir) {
+                    int sx = x - dx[dir], sy = y - dy[dir];
+                    int src = csb_v1_dungeon_get_raw_square(&d, l, sx, sy);
+                    CSB_V1_RuntimeProfile p;
+                    CSB_V1_InputCommandRuntimeResult result;
+                    struct Dm1V1InputCommandQueuePc34Compat queue;
+                    if (src < 0 || (src & 0xe0) != 0x20) continue;
+                    csb_v1_runtime_init(&p, NULL);
+                    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+                    p.dungeon_handle = &d;
+                    p.current_level = l; p.party_x = sx; p.party_y = sy;
+                    p.party_dir = dir; p.party_state_valid = 1;
+                    p.champion_count = p.party_state.ChampionCount = 1;
+                    p.party_state.Champions[0].CurrentHealth = 100;
+                    p.game_time = 10; p.csbwin_last_party_move_time = 0;
+                    p.pc34_party_scents.count = 2;
+                    p.pc34_party_scents.entries[0] = (DM1_V1_NeedsScentPc34Compat){sx, sy, l, 60};
+                    p.pc34_party_scents.entries[1] = (DM1_V1_NeedsScentPc34Compat){sx, sy, (l + 1) % d.level_count, 20};
+                    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(&queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+                    (void)csb_v1_runtime_process_input_queue(&p, &queue, 0, 0, 0, &result);
+                    if (result.pit_fall_applied && p.current_level != l &&
+                        !(p.party_x == sx && p.party_y == sy)) {
+                        tested = 1;
+                        found = p.pc34_party_scents.count >= 3 &&
+                            p.pc34_party_scents.entries[0].strength == 30 &&
+                            p.pc34_party_scents.entries[1].strength == 30 &&
+                            p.pc34_party_scents.entries[2].mapIndex == p.current_level;
+                        printf("original pit %d:(%d,%d) -> %d:(%d,%d), strengths %u,%u, verified %d\n",
+                            l, x, y, p.current_level, p.party_x, p.party_y,
+                            p.pc34_party_scents.entries[0].strength,
+                            p.pc34_party_scents.entries[1].strength, found);
+                    }
+                    p.dungeon_handle = NULL;
+                    csb_v1_runtime_cleanup(&p);
+                }
+            }
+    csb_v1_dungeon_set_current(NULL);
+    csb_v1_dungeon_free(&d);
+    return found ? 0 : 1;
+}
+
 static void test_csb_timeline_map_handoff_after_drain(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -25485,6 +25621,12 @@ static int test_original_f0373_alcove_group_guard(const char *path)
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)
+        return test_original_cross_map_scent(argv[2]);
+    if (argc == 2 && strcmp(argv[1], "--cross-map-scent") == 0) {
+        test_csb_cross_map_scent_lookup();
+        return failed ? 1 : 0;
+    }
     if (argc == 3 && strcmp(argv[1], "--original-f0373-alcove") == 0)
         return test_original_f0373_alcove_group_guard(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
@@ -25658,6 +25800,7 @@ int main(int argc, char **argv)
     test_csb_open_pit_triggers_destination_sensor();
     test_f0249_explosion_teleporter_is_silent();
     test_csb_open_pit_moves_empty_party();
+    test_csb_cross_map_scent_lookup();
     test_csb_timeline_map_handoff_after_drain();
     test_csb_fakewall_empty_party_overdue();
     test_csb_door_command_hands_off_to_animation();
