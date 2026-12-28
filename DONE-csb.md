@@ -16392,3 +16392,19 @@ The fixed flight aspect and floor object restored their near frames on
 X11 and software GL in both editions. All 180 floor routes, shared item
 geometry and DM1 item checks passed. The local harness checked both
 shape IDs and the shared flight texture across the distance transition.
+
+
+## CSB G544 Crossbow and Speedbow at C14
+
+Both original F31 editions decode G544 as 73 by 25 (da6c53c5).
+The distant Bob mesh uses 1,140 triangles instead of 1,700. It retains
+the curved limbs and string, simplifies the pins and rails and uses
+17 sections for the stock. Both meshes agree at all 1,825 native sample
+centres. They match 1,740 source samples when black shadow pixels are
+excluded from the object. The near packet and 75 previous exports
+remained byte-identical.
+
+A local GL harness checked weapons 26 and 44 on the floor and in fixed
+flight on X11 and software GL for both editions. Both weapons restored
+the near frame after D2. All 180 floor routes, shared geometry and DM1
+item checks passed.

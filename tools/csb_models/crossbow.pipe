@@ -5,15 +5,20 @@ def axis(x) = 3.2-0.216*(x+26)
 _profile = [(1,0.84),(0.85,0.98),(0.58,1),(0.26,1),(0.15,0.93),
     (-0.15,0.93),(-0.26,1),(-0.58,1),(-0.85,0.98),(-1,0.84),
     (-1,0.24),(-0.84,0.08),(-0.53,0),(0.53,0),(0.84,0.08),(1,0.24)]
-def stock(x,w,h,b) = [(x,axis(x)+w*u,b+h*v) for (u,v) in _profile]
-_till = loft([stock(x,w,h,b) for (x,w,h,b) in [
+# At C14 keep the groove lips and floor, and the changing stock taper.
+_distant = 0
+_section = [_profile[i] for i in [0,1,3,4,5,6,8,9,10,11,12,13,14,15]] if _distant else _profile
+def stock(x,w,h,b) = [(x,axis(x)+w*u,b+h*v) for (u,v) in _section]
+_stations = [
     (-30,1.27,3.8,0.71),(-28.5,2.7,4.52,0.44),(-25,3.89,4.88,0.26),
     (-23,4.39,4.99,0.15),(-20,4.42,5,0.14),(-17,4.04,5,0.14),
     (-15,3.94,4.78,0.36),(-13,4.17,4.67,0.47),(-10,4.14,4.62,0.52),
     (-6,3.99,4.51,0.63),(2,3.86,4.47,0.67),(7,3.74,4.5,0.64),
     (11,3.62,4.55,0.59),(14,3.67,4.35,0.64),(18,3.8,4.12,0.51),
     (26,3.26,4.21,0.25),(30,3.23,4.22,0.16),(32,2.68,4.17,0.21),
-    (34,1.71,3.89,0.39),(35,1.2,3.16,0.75)]])
+    (34,1.71,3.89,0.39),(35,1.2,3.16,0.75)]
+_shape = [_stations[i] for i in [0,1,2,3,4,6,7,9,10,12,13,14,15,16,17,18,19]] if _distant else _stations
+_till = loft([stock(x,w,h,b) for (x,w,h,b) in _shape])
 wood = _till | mat("wood",color="#966338",roughness=0.64)
 # Curved limbs widen at the mortise and narrow into the tips.
 _limb = tube([(-35.54,-10.63,5.97),(-34.43,-7,5.47),(-32.87,-4.9,5.08),
@@ -22,15 +27,16 @@ _limb = tube([(-35.54,-10.63,5.97),(-34.43,-7,5.47),(-32.87,-4.9,5.08),
     (-7,10.48,4.93),(-3.2,11.38,5.62),(0,11.57,5.97)],
     [0.54,0.94,1.25,1.52,1.76,1.93,2.03,1.92,1.68,1.49,1.25,0.92,0.52],segs=12)
 # Twin bright rails and a raised catch.
-def rail(s) = tube([(x,axis(x)+s*0.81,5.13) for x in [-25,-21,-14,8,11]],0.28,segs=8)
+_rail = [-25,11] if _distant else [-25,-21,-14,8,11]
+def rail(s) = tube([(x,axis(x)+s*0.81,5.13) for x in _rail],0.28,segs=6 if _distant else 8)
 _latch = tube([(9.41,-5.66,5.02),(10,-5.21,5.86),(11.65,-3.69,5.95),
-    (12.27,-3.11,5.18)],0.72,segs=10)
-def pin(x,s) = icosphere(1,1) | scale(0.54,0.54,0.34) | move(x,axis(x)+s*2.15,5.1)
+    (12.27,-3.11,5.18)],0.72,segs=6 if _distant else 10)
+def pin(x,s) = icosphere(1,0 if _distant else 1) | scale(0.54,0.54,0.34) | move(x,axis(x)+s*2.15,5.1)
 iron = join(_limb,rail(-1),rail(1),_latch,[pin(x,s) for x in [-24,10] for s in [-1,1]])
     | mat("iron",color="#919191",metallic=0.86)
 # Paired forged straps sit across the nose. The string clears the rail.
 def strap(x) = tube([(x,axis(x)-4.04,1.1),(x,axis(x)-4.04,4.22),
-    (x,axis(x)-3.26,5.18),(x,axis(x)-2.5,5.19)],0.42,segs=8)
+    (x,axis(x)-3.26,5.18),(x,axis(x)-2.5,5.19)],0.42,segs=6 if _distant else 8)
 bindings = join([strap(x) for x in [-25.5,-24,-22]])
     | mat("bindings",color="#404040",metallic=0.75)
 cord = tube([(-35.54,-10.63,5.97),(0,11.57,5.97)],0.44,segs=8)

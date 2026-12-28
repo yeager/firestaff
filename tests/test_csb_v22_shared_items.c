@@ -951,31 +951,44 @@ int main(void)
         for (int c = 0; c < 3; ++c)
             assert(color[strip*64+c] == (uint8_t)(palette[index][c]*255.0f/63.0f+0.5f));
     }
-    assert(!csb_v22_crossbow_build(front, 1, &n));
-    assert(csb_v22_crossbow_build(front, capacity, &n) && n == 5100);
-    assert(!csb_v22_crossbow_build(front, (size_t)n*8u-1, &n));
-    unsigned crossbow_strips = 0;
-    float cord_near = 0, cord_far = 0;
-    float crossbow_left = 0, crossbow_right = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        assert(v[1] > 0 && v[1] < 0.074f && fabsf(v[2]) < 0.136f);
-        assert(v[3] > 0 && v[3] < 1);
-        unsigned strip = (unsigned)(8*v[3]);
-        crossbow_strips |= 1u << strip;
-        if (strip == 6) {
-            assert(v[1] > 0.06f);
-            cord_near = fmaxf(cord_near, v[2]);
-            cord_far = fminf(cord_far, v[2]);
+    int crossbow_outline[25][73];
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_crossbow_build : csb_v22_crossbow_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3420 : 5100));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned crossbow_strips = 0;
+        float cord_near = 0, cord_far = 0;
+        float crossbow_left = 0, crossbow_right = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            assert(v[1] > 0 && v[1] < 0.074f && fabsf(v[2]) < 0.136f);
+            assert(v[3] > 0 && v[3] < 1);
+            unsigned strip = (unsigned)(8*v[3]);
+            crossbow_strips |= 1u << strip;
+            if (strip == 6) {
+                assert(v[1] > 0.06f);
+                cord_near = fmaxf(cord_near, v[2]);
+                cord_far = fminf(cord_far, v[2]);
+            }
+            crossbow_left = fminf(crossbow_left, v[0]);
+            crossbow_right = fmaxf(crossbow_right, v[0]);
         }
-        crossbow_left = fminf(crossbow_left, v[0]);
-        crossbow_right = fmaxf(crossbow_right, v[0]);
+        assert(crossbow_strips == 0x5f && cord_near > 0.115f && cord_far < -0.125f);
+        assert(crossbow_left < -0.39f && crossbow_left > -0.40f);
+        assert(fabsf(crossbow_right - 0.9f*35/82) < 0.0001f);
+        /* Crossbow and Speedbow share the G544 floor and flight outline. */
+        for (int row = 0; row < 25; ++row) {
+            for (int x = 0; x < 73; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-36, row-12, 8, NULL));
+                if (distant) assert(solid == crossbow_outline[row][x]);
+                else crossbow_outline[row][x] = solid;
+            }
+        }
     }
-    assert(crossbow_strips == 0x5f && cord_near > 0.115f && cord_far < -0.125f);
-    assert(crossbow_left < -0.39f && crossbow_left > -0.40f);
-    assert(fabsf(crossbow_right - 0.9f*35/82) < 0.0001f);
     assert(!csb_v22_crossbow_textures(palette, color, detail, 1));
     assert(csb_v22_crossbow_textures(palette, color, detail,
                                       CSB_V22_CHEST_TEXTURE_BYTES));

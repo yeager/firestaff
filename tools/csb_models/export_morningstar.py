@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--model", default="morningstar",
                         choices=("morningstar", "axe_far", "stone_club", "stone_club_far", "rock", "wood_club", "wood_club_far",
                                  "stick", "stick_far", "throwing_star", "throwing_star_far",
-                                 "dart", "dart_far", "flamitt", "crossbow",
+                                 "dart", "dart_far", "flamitt", "crossbow", "crossbow_far",
                                  "bow", "bow_far", "dagger", "dagger_far", "axe", "slayer", "slayer_far",
                                  "arrow", "arrow_far", "staff", "sword", "sword_far", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "crossbow_far": ("crossbow", ["--set", "_distant=1"]),
         "bow_far": ("bow", ["--set", "_distant=1"]),
         "dagger_far": ("dagger", ["--set", "_distant=1"]),
         "axe_far": ("axe", ["--set", "_distant=1"]),
@@ -67,7 +68,7 @@ def main():
         materials = {"shaft": 0, "tip": 2, "vanes": 4, "needle": 5, "collars": 6}
     elif model == "flamitt":
         materials = {"embers": 0, "hide": 1, "trim": 2, "welt": 3}
-    elif model == "crossbow":
+    elif model in ("crossbow", "crossbow_far"):
         materials = {"wood": 0, "iron": 2, "bindings": 3, "cord": 6}
     elif model in ("bow", "bow_far"):
         materials = {"limb": 0, "grip": 4, "cord": 6, "binding": 3}
@@ -188,7 +189,7 @@ def main():
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
-                "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
+                "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
                 "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
@@ -644,7 +645,7 @@ def main():
                             band = 1
                         elif x < -10 and ny < 0.8:
                             band = 2
-                    elif model == "crossbow":
+                    elif model in ("crossbow", "crossbow_far"):
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         if material == 0:
                             band = 1 if abs(ny) > 0.6 else 0

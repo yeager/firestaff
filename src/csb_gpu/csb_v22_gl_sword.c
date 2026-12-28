@@ -404,18 +404,27 @@ int csb_v22_bow_textures(const uint8_t palette[16][3], uint8_t *color,
  * to DEFS.H M612:2391. Both F31 G544 decodes show the straight string
  * crossing the stock ahead of the catch. */
 #include "csb_v22_crossbow_mesh.inc"
+#include "csb_v22_crossbow_far_mesh.inc"
 
 int csb_v22_crossbow_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(crossbow_faces)/sizeof(crossbow_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, crossbow_points[crossbow_faces[i].a],
-                       crossbow_points[crossbow_faces[i].b], crossbow_points[crossbow_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*crossbow_faces[i].material + 0.5f*triangle[j*8+3];
+        bow_triangle(vertices+i*24u, crossbow_points, crossbow_faces[i].a,
+            crossbow_faces[i].b, crossbow_faces[i].c, crossbow_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_crossbow_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(crossbow_far_faces)/sizeof(crossbow_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        bow_triangle(vertices+i*24u, crossbow_far_points, crossbow_far_faces[i].a,
+            crossbow_far_faces[i].b, crossbow_far_faces[i].c, crossbow_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

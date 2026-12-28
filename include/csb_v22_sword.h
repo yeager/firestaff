@@ -26,6 +26,7 @@ int csb_v22_distant_bow_build(float *vertices, size_t capacity, int *vertex_coun
 int csb_v22_bow_textures(const uint8_t palette[16][3], uint8_t *color,
                         uint8_t *detail, size_t capacity);
 int csb_v22_crossbow_build(float *vertices, size_t capacity, int *vertex_count);
+int csb_v22_distant_crossbow_build(float *vertices, size_t capacity, int *vertex_count);
 int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
                              uint8_t *detail, size_t capacity);
 int csb_v22_slayer_build(float *vertices, size_t capacity, int *vertex_count);
