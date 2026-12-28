@@ -10999,3 +10999,5 @@ through $D1F6. Interactive native movement remains under verification.
   magnified source stippling while retaining the original ceiling tint.
 
 - CSB Modern adds shared 3D Magical Box geometry with distinct green and blue settings.
+
+- CSB Modern adds a 3D Ashes pile for floor and flight presentation.

@@ -17,7 +17,7 @@ def main():
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
-                                 "magical_box"))
+                                 "magical_box", "ashes"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -93,6 +93,8 @@ def main():
     elif model == "magical_box":
         materials = {"casebody": 0, "lid": 0, "joint": 2, "handle": 3,
                      "green": 4, "blue": 6}
+    elif model == "ashes":
+        materials = {"pile": 0, "scattered": 1}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -195,6 +197,16 @@ def main():
                                        (y < 2.8 and z < 1.4) or x > -0.02)
                         elif material == 4 and x < 1 and z > -1.42:
                             band = 1
+                    elif model == "ashes":
+                        # G539 has a dark rear slope and pale ridges.
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        grain = math.sin(2.6*x + 1.7*z) + math.sin(1.9*y - 2.8*z)
+                        if z < -3.4 or material:
+                            band = 3 if grain > 1.02 else 2 if grain > -0.8 else 1
+                        elif y > 1.62 and grain < 0.87:
+                            band = 0
+                        else:
+                            band = 2 if grain > 1.32 else 1
                     elif model == "magical_box":
                         # Frontal colour continues over the right lid edge.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))

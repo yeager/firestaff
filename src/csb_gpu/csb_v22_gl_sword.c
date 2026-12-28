@@ -1382,6 +1382,50 @@ int csb_v22_blue_box_textures(const uint8_t palette[16][3], uint8_t *color,
     return blade_palette(palette, color, detail, capacity, indices, roughness);
 }
 
+/* ReDMCSB DUNGEON.C G0237:212 maps junk 4 to aspect 40.
+ * DUNVIEW.C G0209:1464 adds 41 to M612 for G539. F0142:1226
+ * retains this aspect in flight. M564 entry 146 names the Ashes. */
+#include "csb_v22_ashes_mesh.inc"
+
+int csb_v22_ashes_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(ashes_faces)/sizeof(ashes_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        float *triangle = vertices+i*24u;
+        sword_triangle(triangle, ashes_points[ashes_faces[i].a],
+                       ashes_points[ashes_faces[i].b],
+                       ashes_points[ashes_faces[i].c], 0);
+        /* Span each 16-texel strip without sampling neighbouring colours. */
+        for (int j = 0; j < 3; ++j) {
+            float *v = triangle + j*8;
+            v[3] = 0.125f*ashes_faces[i].material + 0.0625f + v[0]*0.2f;
+            v[4] = 0.5f + v[2]*5.5f;
+        }
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_ashes_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[8] = {13,2,1,12,13,2,1,12};
+    static const uint8_t roughness[8] = {229,242,235,248,229,242,235,248};
+    if (!blade_palette(palette, color, detail, capacity, indices, roughness)) return 0;
+    /* Scatter small irregular grains over the broad slopes. */
+    uint32_t seed = 539;
+    for (size_t i = 0; i < CSB_V22_CHEST_TEXTURE_BYTES; i += 4) {
+        seed = seed*1664525u + 1013904223u;
+        int dx = (int)(seed >> 26)-32;
+        int dy = (int)((seed >> 20) & 63)-32;
+        detail[i] = (uint8_t)(128+dx);
+        detail[i+1] = (uint8_t)(128+dy);
+        detail[i+2] = (uint8_t)(255-(dx*dx+dy*dy)/254);
+    }
+    return 1;
+}
+
 /* Bob-authored geometry follows F31 bitmap 532. The editable source and
  * deterministic export live in tools/csb_models. */
 #include "csb_v22_morningstar_mesh.inc"

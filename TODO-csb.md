@@ -4840,3 +4840,7 @@ Inspect both pendants in close views and natural throws.
 ## CSB Magical Box visual review
 
 Inspect both settings and handles in close views and natural throws.
+
+## CSB Ashes visual review
+
+Inspect the pile in close views and natural throws.

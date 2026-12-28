@@ -15377,3 +15377,10 @@ Volumetric scattering includes both the flame-to-sample and sample-to-eye
 paths. GPU tests verified exponential transmission and multiplication across
 split paths. F31E/J armour and wide-scene tests passed. Natural scene
 appearance and the cost with many torches remain open.
+
+## CSB G539 Ashes
+
+GPT-6.3 Astra authored a Bob ash pile from the original contour, distinct
+from the intact creature skeleton. Geometry, export, original floor and
+staged flight passed on default and software GL. Height and grain are
+inferred. Close views and natural throws remain open.
