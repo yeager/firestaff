@@ -6759,3 +6759,8 @@ tick bridge dispatches slot two through this implementation.
 the native tick bridge for slot three. The host supplies the transfer
 and completion calls at 00208D0E and 00204F70. Retail SH-2 comparisons
 cover the state transitions, callback outcomes and source counter.
+
+`nexus_v1_title_swtchr_slot_four` models 00207FE4, including the
+transfer, status masks, error transfer and counter updates. The native
+tick bridge dispatches slot four through it. Retail SH-2 comparisons
+cover the tested state and callback outcomes.
