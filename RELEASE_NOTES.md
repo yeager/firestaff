@@ -109,6 +109,9 @@
 - CSB projectile and explosion impacts now check the door's destruction
   flags, state and defense. Open Door impacts toggle only doors with buttons.
 
+- The launcher now offers 3840×1080, 5120×1440 and 7680×2160. Existing
+  per-game resolution choices keep their previous values.
+
 - Modern DM1 can fill intermediate widescreen and ultrawide displays
   when the 32:9 aspect is selected. Stairs and open pits beyond the
   visible edges can now stay outside the crop without hiding the sides.

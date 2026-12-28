@@ -1655,6 +1655,37 @@ static void check_sdl3_close_request_after_poll_uses_queue_drain(void) {
 #endif
 }
 
+static void check_ultrawide_indexed_targets(void) {
+    static const int sizes[][2] = {{3840, 1080}, {5120, 1440}, {7680, 2160}};
+    static const unsigned char frame[M11_FB_BYTES] = {0};
+    int w = 0, h = 0;
+    if (M11_Render_InitWithWindowMode(640, 400, M11_SCALE_FIT,
+                                      M11_WINDOW_MODE_WINDOWED) != M11_RENDER_OK) {
+        puts("SKIP ultrawide targets: no SDL presentation driver");
+        return;
+    }
+    /* Nearest maps to the drawable for this small window. Exercise the
+     * target guards without requiring an 8K texture in headless CI. */
+    CHECK(M11_Render_SetScaleFilter(M11_SCALE_FILTER_NEAREST) == M11_RENDER_OK);
+    M11_Render_SetModernPresentationActive(0);
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
+        const int tw = sizes[i][0], th = sizes[i][1];
+        CHECK(M11_Render_PresentIndexedToResolution(frame, 320, 200, tw, th)
+              == M11_RENDER_OK);
+        CHECK(M11_Render_GetContentSize(&w, &h) && w == tw && h == th);
+        CHECK(M11_Render_PresentIndexedToResolutionWithSpecialPalette(
+                  frame, 320, 200, tw, th, 0) == M11_RENDER_OK);
+        CHECK(M11_Render_GetContentSize(&w, &h) && w == tw && h == th);
+    }
+    CHECK(M11_Render_PresentIndexedToResolution(frame, 320, 200, 8192, 2049)
+          == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_PresentIndexedToResolutionWithSpecialPalette(
+              frame, 320, 200, 8193, 1080, 0) == M11_RENDER_ERR_INVALID_ARG);
+    CHECK(M11_Render_PresentIndexedToResolution(frame, 320, 200, 7680, 0)
+          == M11_RENDER_ERR_INVALID_ARG);
+    M11_Render_Shutdown();
+}
+
 static void check_renderer_bootstrap_honors_requested_windowed_geometry(void) {
     int initResult = M11_Render_InitWithWindowMode(
         1200, 800, M11_SCALE_FIT, M11_WINDOW_MODE_WINDOWED);
@@ -2174,6 +2205,7 @@ int main(void) {
     check_sdl3_stale_pixel_resize_event_preserves_live_retina_pair();
     check_sdl3_window_close_request_quits_renderer();
     check_sdl3_close_request_after_poll_uses_queue_drain();
+    check_ultrawide_indexed_targets();
     check_renderer_bootstrap_honors_requested_windowed_geometry();
 
     /* Wire the dead-code check_integer_scaled_movement_arrows_at_resolution

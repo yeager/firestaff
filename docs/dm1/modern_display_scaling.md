@@ -4,7 +4,19 @@
 
 Select Modern for DM1 in the launcher. Select `32:9` as the display aspect
 to enable the extended world view on widescreen and ultrawide displays,
-including 16:9 and 21:9. Windowed sizes can be requested with
+including 16:9 and 21:9. The launcher's **Resolution** row offers
+`3840x2160` followed by `3840x1080`, `5120x1440` and `7680x2160`.
+Resolution is saved separately for each game. Earlier saved selections
+retain their original indices.
+
+Resolution sets the presentation target. The **Aspect** setting enables
+the side views, and the window or desktop determines the actual drawable.
+Changing resolution leaves the window size unchanged. The shared indexed
+presenter accepts up to 8192 pixels across with a 16,777,216-pixel budget.
+The largest target needs support for a 7680-pixel-wide texture when
+uploaded at full size. The Modern scene still scales independently.
+
+Windowed sizes can be requested with
 `firestaff --width 3840 --height 2160` or, for a 4K-height ultrawide,
 `firestaff --width 7680 --height 2160`. The latter requires a display and
 GPU that support that drawable size. Window and drawable sizes can differ

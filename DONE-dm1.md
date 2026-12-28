@@ -1,3 +1,10 @@
+## Launcher resolution choices for 32:9 displays
+
+The per-game selector now includes 3840×1080, 5120×1440 and 7680×2160.
+Original and upscaled pointer mappings and the shared indexed presenters
+cover the new targets. The PC34 Modern launcher retained each selection
+in a local original-media check. See [display setup](docs/dm1/modern_display_scaling.md#display-setup).
+
 ## Modern intermediate ultrawide layouts
 
 With 32:9 selected, the side presenter crops its 32:9 world view to fit

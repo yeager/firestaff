@@ -2246,6 +2246,14 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
     return M11_RENDER_OK;
 }
 
+/* Keep the previous 4096-square pixel budget while allowing 32:9 targets.
+ * Both normal and special-palette frames must accept the same sizes. */
+static int m11_indexed_target_valid(int width, int height) {
+    return width > 0 && width <= M11_MAX_WINDOW_WIDTH &&
+           height > 0 && height <= M11_MAX_WINDOW_HEIGHT &&
+           width <= (4096 * 4096) / height;
+}
+
 int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
                                           int logicalWidth,
                                           int logicalHeight,
@@ -2272,8 +2280,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     }
     if (!framebuffer ||
         logicalWidth <= 0 || logicalHeight <= 0 ||
-        targetWidth <= 0 || targetHeight <= 0 ||
-        targetWidth > 4096 || targetHeight > 4096) {
+        !m11_indexed_target_valid(targetWidth, targetHeight)) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     if (g_present_timing_enabled) {
@@ -2452,8 +2459,7 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     }
     if (!framebuffer ||
         logicalWidth <= 0 || logicalHeight <= 0 ||
-        targetWidth <= 0 || targetHeight <= 0 ||
-        targetWidth > 4096 || targetHeight > 4096 ||
+        !m11_indexed_target_valid(targetWidth, targetHeight) ||
         specialPalette < 0 ||
         specialPalette >= VGA_PALETTE_PC34_SPECIAL_PALETTE_COUNT) {
         return M11_RENDER_ERR_INVALID_ARG;
