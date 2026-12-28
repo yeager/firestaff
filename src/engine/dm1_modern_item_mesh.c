@@ -114,6 +114,9 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
         return dm1_modern_item_import_checked(type,2);
     if(type==THING_TYPE_JUNK&&(subtype==42||subtype==43))return dm1_modern_floor_box_import(subtype);
     if(type==THING_TYPE_JUNK&&subtype==45)return dm1_modern_floor_rope_import();
+    /* DUNGEON.C G0237:255,259. Zokathra shares G573 only on the floor.
+     * Its white and yellow F0033 icon 197 must retain its own artwork. */
+    if(type==THING_TYPE_JUNK&&subtype==51)return dm1_modern_item_import_checked(type,47);
     if(type==THING_TYPE_JUNK&&subtype==46)return dm1_modern_rabbit_foot_import();
     if(type==THING_TYPE_JUNK&&subtype==50)return dm1_modern_magnifier_import();
     if(type==THING_TYPE_JUNK&&subtype>=9&&subtype<=24)

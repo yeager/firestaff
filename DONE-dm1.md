@@ -147,6 +147,13 @@ CPU and OpenGL checks cover [stairs and a pit beyond the crop](docs/dm1/DM1_MODE
 Objects and creatures still require full-width validation. A drawable
 resize drops the old crop before it can expose unverified columns.
 
+## Modern Corbamite
+
+The [map 8 Corbamite](docs/dm1/tripo-item-import.md#corbamite) now
+has a faceted body and nine separate cyan sparks. Native PC34 CPU
+and OpenGL checks covered the floor, pickup, leader cursor and backpack.
+The shared G573 floor model leaves Zokathra's icon 197 intact.
+
 ## Modern Mummy attack step
 
 The [PC34 sole comparison](docs/dm1/tripo-creature-import.md#mummy-foot-placement)

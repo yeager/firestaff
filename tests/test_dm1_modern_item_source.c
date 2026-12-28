@@ -89,6 +89,40 @@ int main(void)
   }
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
+ /* G573 is shared by the stone and spell. Only icon 138 depicts
+  * the same red crystal. Icon 197 is a yellow-white burst. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short thing=(unsigned short)(THING_TYPE_JUNK<<10);
+  const DM1ModernItemImport *stone=dm1_modern_item_import_checked(THING_TYPE_JUNK,47);
+  if(!stone||stone->materialCount!=4||dm1_modern_item_import_checked(THING_TYPE_JUNK,51))return 1;
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;
+  for(unsigned v=47;v<=51;v+=4){
+   junk[0].type=raw[2]=(unsigned char)v;
+   if(dm1_item_sprite_index(THING_TYPE_JUNK,v)!=573||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,thing,0)!=(v==47?138:197)||
+      !dm1_modern_item_identity(&things,thing,573,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=v||dm1_modern_floor_item_import_checked(type,sub)!=stone||
+      dm1_modern_item_identity(&things,thing,574,&type,&sub))return 1;
+   raw[2]=(unsigned char)(v==47?51:47);
+   if(dm1_modern_item_identity(&things,thing,573,&type,&sub))return 1;
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.sourceZone=2500;r.graphicsId=573;r.assetWidth=16;r.assetHeight=15;r.sourceMirrored=1;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,1);
+   if(!p.sourceItemMesh||!p.sourceItemMirror||dm1_modern_item_pose(&p)!=stone)return 1;
+   r.assetHeight=14;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,1);
+   if(p.sourceItemMesh)return 1;
+   r.assetHeight=15;r.sourceZone=2548;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,1);
+   if(p.sourceItemMesh)return 1;
+  }
+  things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
+ }
  /* G575 is the boulder, C25 and icon 128. Reject a stale raw Thing
   * before using the shared rock mesh. */
  {

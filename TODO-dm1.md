@@ -47,6 +47,13 @@ ticks 464 and 480 while Modern shows an attack. Compare the ACTIVE
 aspect and the GROUP direction against F0115 before changing the
 indexed attack selection.
 
+## Modern Corbamite
+
+Check a normal walk to the map 8 stone, the Door100 alcove and a
+dropped Zokathra spell. The current Corbamite pickup starts at (2,1,E)
+and covers one D1C floor view. Review the shared pose against the
+different spark positions in inventory icon 138.
+
 ## Modern floor magical boxes
 
 Check close drops of G562 and G578, including a mirrored green box,

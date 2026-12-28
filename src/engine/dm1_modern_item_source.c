@@ -192,6 +192,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&sub==50u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=50||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=193))return 0;
+    /* PC34 DUNGEON.C G0237:255,259 and OBJECT.C F0033:147-213. */
+    if(type==THING_TYPE_JUNK&&(sub==47u||sub==51u)&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=(sub==47u?138:197)))return 0;
     /* F0033 selects rope icon 136. Its raw subtype must agree with the
      * decoded Thing before replacing the G571 floor graphic. */
     if(type==THING_TYPE_JUNK&&sub==45u&&
@@ -264,6 +268,17 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    /* DUNVIEW.C G0209:1497 and F0115:4922-4933. G573 is 16 by 15
+     * including the isolated sparks. Preserve the full draw rectangle. */
+    if(type==THING_TYPE_JUNK&&(subtype==47u||subtype==51u)){
+        if(item->sourceZone!=2500||item->graphicsId!=573||
+           item->assetWidth!=16||item->assetHeight!=15){
+            p->sourceItemMesh=0;
+            return;
+        }
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        return;
+    }
     /* F0115 C2500. G517 and G561 differ in color and native height. */
     if(type==THING_TYPE_JUNK&&subtype>=9u&&subtype<=24u){
         int gold=subtype>=17u;

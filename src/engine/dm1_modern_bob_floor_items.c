@@ -8,6 +8,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_floor_rope_mesh.inc"
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
+#include "dm1_modern_corbamite_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
@@ -131,6 +132,46 @@ const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void)
         float gain=0.84f+0.10f*v->n[1]+0.06f*fibre;
         for(int c=0;c<3;c++)surfaces[i].baseColor[c]*=gain;
         surfaces[i].roughness=mesh.vertices[i].roughness=0.93f+0.05f*fibre;
+    }
+    return &asset;
+}
+
+/* PC34 G573 and F0033 icon 138. The cyan sparks are separate solids.
+ * Use flat normals for the broken surface and a brown rim along
+ * the base. Both red and yellow facets catch the torchlight. */
+const DM1ModernItemImport *dm1_modern_corbamite_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.93f,0.008f,0.002f},0.38f,0.02f,{0.25f,0,0}},
+        {{0.005f,0.69f,0.69f},0.18f,0,{0,0.55f,0.55f}},
+        {{0.98f,0.86f,0.002f},0.24f,0.02f,{0.48f,0.35f,0}},
+        {{0.29f,0.067f,0.002f},0.61f,0,{0.04f,0.007f,0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(corbamite_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(corbamite_vertices,COUNT(corbamite_vertices),
+        corbamite_indices,COUNT(corbamite_indices),finishes,COUNT(finishes),
+        0,0,15.25f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.indexCount;i+=3){
+        const uint16_t *tri=mesh.indices+i;
+        const BobItemPoint *a=corbamite_vertices+tri[0];
+        if(a->mat)continue;
+        float y=(a->p[1]+corbamite_vertices[tri[1]].p[1]+corbamite_vertices[tri[2]].p[1])/3;
+        /* A face keeps one color across all three corners. Vary the
+         * inclusions along the loft without changing the gameplay RNG. */
+        uint32_t h=(i/3u+1u)*2654435761u;
+        unsigned band=((h^(h>>16))*2246822519u)>>28;
+        unsigned mat=y<2.6f || a->n[1]<-0.64f ? 3u : band<6u ? 2u : 0u;
+        for(int j=0;j<3;j++){
+            DM1ModernCreatureSurface *s=surfaces+tri[j];
+            mesh.vertices[tri[j]].material=(uint8_t)mat;
+            mesh.vertices[tri[j]].roughness=s->roughness=finishes[mat].roughness;
+            s->metallic=finishes[mat].metallic;
+            memcpy(s->baseColor,finishes[mat].baseColor,sizeof(s->baseColor));
+            if(!mat && band<9u)s->baseColor[1]=0.27f;
+        }
     }
     return &asset;
 }
