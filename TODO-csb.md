@@ -5345,6 +5345,13 @@ torch depletion and visual comparison during play remain open.
 
 ## CSB Make New Adventure follow-up
 
-Implement F7020 modifier removal for equipped source champions and
-verify the complete utility interaction. DM source imports remain
-outside the bounded CSB-prison transfer.
+Verify the complete F7020 utility interaction before admitting equipped
+source champions. DM source imports remain outside the bounded CSB-prison
+transfer.
+
+CEDTINCI.C F7090 copies champions with F7088, then passes the source
+GAME to F7020 while clearing destination slots. CEDT007.C F7067/F7068
+access the passed GAME's champions. The literal call appears to update
+source statistics after the copy, unlike the intent in the F7090
+comment. Preserve the empty-slot gate until the F31 utility behavior and
+subsequent source ownership are established.
