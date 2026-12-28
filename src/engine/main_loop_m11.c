@@ -2515,7 +2515,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, materialIds };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1, NULL, 0.0f, 0.0f };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1, NULL, 0.0f, 0.0f, NULL };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
     };
@@ -5145,7 +5145,6 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
      * internal scale. Keep the established presenter as the failure fallback. */
     if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
         !strcmp(gameView->sourceId, "dm1") &&
-        !M11_Render_Dm1HDRAvailable() &&
         dm1_modern_gpu_requested(gameView->presentationMode,
             getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
         dm1_modern_backend_can_present()) {
