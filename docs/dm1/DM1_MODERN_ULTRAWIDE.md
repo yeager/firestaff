@@ -597,8 +597,10 @@ or the final physical display scaling.
 
 PC34 DUNVIEW.C G0219 line 1632 gives the Ruster an 80×49 profile
 and a 48×49 rear view. F0115 lines 5321–5331 and 5529–5533 select
-G601 for a direction difference of one or three, mirror it for one
-and select G602 for zero. The same 49-row height keeps the 3D body
+G601 when the party direction minus the member direction is one or
+three modulo four. They mirror it for one and select G602 for zero.
+[Retail DOSBox-X measurements](../parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md)
+confirm the direction for G601. The same 49-row height keeps the 3D body
 at one scale across a turn. As in the central view, the mesh reflects
 its fork and feet together for G602 and the mirrored G601. The side
 cache records the reflection. The largest horizontal radius across
@@ -613,9 +615,9 @@ at (16,30) for the northward view or (22,10) for the eastward view.
 | Party entry | Host tick | Source view | Visible samples | Wall removed | CPU/GL mask differences |
 | --- | ---: | --- | ---: | ---: | ---: |
 | (16,31,N) | 1 | G602 rear | 12,321 | 21,587 | 0 |
-| (16,31,N) | 2 | G601 mirrored | 12,492 | 22,666 | 0 |
+| (16,31,N) | 2 | G601 | 15,388 | 25,624 | 0 |
 | (16,31,N) | 23 | G602 rear | 12,404 | 21,587 | 0 |
-| (22,11,E) | 1 | G601 | 10,236 | 25,608 | 0 |
+| (22,11,E) | 1 | G601 mirrored | 10,153 | 22,707 | 0 |
 | (22,11,E) | 2 | G602 rear | 9,094 | 21,400 | 1 |
 
 The central canvas stayed byte-identical to the fitted view. This test
@@ -627,7 +629,8 @@ stale ACTIVE records still fall back to the fitted canvas.
 
 PC34 DUNVIEW.C G0219 line 1649 gives the Demon profile G658 a size
 of 64×89. F0115 lines 5321–5329 and 5529–5533 select it for an odd
-direction difference and mirror it for a difference of one. The side
+direction difference. They mirror it when party minus member direction
+is one modulo four. The side
 pass uses the same profile orientation as the central renderer. It
 requires a single centred member with a unique live ACTIVE owner,
 zero aspect and an unmarked corridor. Front, rear, shifted and attacking
@@ -641,8 +644,8 @@ post-processing. A separate CPU control removes walls from a scene copy.
 
 | Party entry | G658 mirror | Visible samples | Without walls | CPU/GL differences |
 | --- | --- | ---: | ---: | ---: |
-| (12,18,E) | No | 34,513 | 34,513 | 0 |
-| (17,13,W) | Yes | 889 | 2,153 | 0 |
+| (12,18,E) | Yes | 35,704 | 35,704 | 0 |
+| (17,13,W) | No | 1,150 | 2,126 | 0 |
 
 At tick 2 of the eastward view the Demon moves to (12,17), level with
 the camera. The side pass rejects that position. The central output

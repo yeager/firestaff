@@ -111,7 +111,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 2:{
    /* G0219:1629, F0115:5314-5350. The white eye in G591 looks
     * right. During the map 9 turn F0147 already reports south while
-    * the GROUP image still shows the left-facing profile. Follow
+    * the GROUP image still shows the east-facing profile. Follow
     * the selected image through that turn, including its mirror. */
    static const int front[3]={590,775,774},side[3]={591,777,776},back[3]={592,779,778};
    if((unsigned)depthIndex>=3u)return -1;
@@ -140,7 +140,9 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 23:profile=chaos;break;
   default:return facing;
  }
- int relative=(facing+4-partyFacing)&3;
+ /* F0115:5242,5529 subtracts the member from the camera direction.
+  * A northbound creature is on its left-facing profile viewed east. */
+ int relative=(partyFacing+4-facing)&3;
  if(!(relative&1))
   return graphicsId==profile[0]||graphicsId==profile[1]||graphicsId==profile[2]?-1:facing;
  if(depthIndex<0||depthIndex>2||graphicsId!=profile[depthIndex]||
@@ -617,10 +619,10 @@ static int build_pose(int t,float phase,float attack,int form,
     p->y+=wingBeat*fabsf(p->x-hinge);
    }
    if(t==19&&form==DM1_MATERIALIZER_SPARKS&&part->material==1){
-    /* Both G648 profiles show the front coil paths as sparks.
-     * Turn only the sparks into the side plane. The orb loses its
-     * front glint, and F0115 mirrors the opposite view by heading. */
-    float x=p->x;p->x=p->z;p->z=-x;
+    /* G648 shows the front coil paths as sparks. A quarter turn
+     * places those paths in the side plane. F0115:5242,5529 mirrors
+     * a westward profile seen from north. Keep the orb centred. */
+    float x=p->x;p->x=-p->z;p->z=x;
    }
    if(t==6){
     if(first+j>=SCREAMER_POINTS)goto fail;

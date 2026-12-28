@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM1 PC 3.4 corrects reversed creature profiles in Original and Modern, including ultrawide side views.
 - CSB Modern adds a sculpted shared ring for the Eye of Time and Stormring.
 - CSB Modern shares a sculpted model between the Wand and Teowand.
 - CSB requests both sounds for bounded two-hop creature teleporter routes.

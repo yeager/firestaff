@@ -1,3 +1,10 @@
+## PC34 creature profile direction
+
+The indexed viewport and Modern meshes now agree on which way a
+creature faces when viewed from the side. [A DOSBox-X comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md)
+checks the Ruster’s cyan fork against both original profile directions.
+CPU and OpenGL tests cover wall, floor, item and field occlusion.
+
 ## Modern ultrawide Ruster turns
 
 A lone Ruster keeps its size as it turns between profile and rear views.

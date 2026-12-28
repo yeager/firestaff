@@ -947,7 +947,7 @@ void dm1_modern_fit_materializer(Dm1ModernPrimitive *p,int partyFacing,
  if(!p||p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||
     p->sourceCreatureType!=19||partyFacing<0||partyFacing>3||
     depthIndex!=0||width!=64||height!=84||p->sourceMaterializerForm)return;
- if(graphicsId==648 && p->sourceCreatureFacing==((partyFacing+(mirrored?1:3))&3)){
+ if(graphicsId==648 && p->sourceCreatureFacing==((partyFacing+(mirrored?3:1))&3)){
   p->sourceMaterializerForm=DM1_MATERIALIZER_SPARKS;
   return;
  }

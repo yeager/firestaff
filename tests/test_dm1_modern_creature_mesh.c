@@ -44,9 +44,9 @@ int main(void){
    int type=profiles[i].type;
    const int *ids=profiles[i].ids;
    if(relative&1){
-    int mirror=relative==1;
+    int mirror=relative==3;
     for(int depth=0;depth<3;depth++){
-     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],mirror)==((dir+2)&3));
+     CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],mirror)==dir);
      CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[depth],!mirror)<0);
      CHECK(dm1_modern_creature_draw_facing(type,dir,camera,depth,ids[(depth+1)%3],mirror)<0);
     }

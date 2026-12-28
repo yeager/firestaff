@@ -362,7 +362,26 @@ static void test_m11_query_surface(void) {
     ASSERT_EQ(mirror, 0, "query view back mirror off");
     ASSERT_EQ(dm1_creature_sprite_for_view(14, 0, 1, 0, 0, &mirror), 628,
               "query view Vexirk side native");
-    ASSERT_EQ(mirror, 1, "query view side mirror on");
+    ASSERT_EQ(mirror, 0, "east-facing profile seen from north");
+    /* F0115:5242,5529. A side image looks right by default.
+     * Deriving D2 or D3 and requesting an attack must preserve it. */
+    for (int type = 0; type < DM1_CREATURE_TYPE_COUNT; ++type) {
+        if (!dm1_creature_has_side_bitmap(type)) continue;
+        for (int camera = 0; camera < 4; ++camera) {
+            for (int depth = 0; depth < 3; ++depth) {
+                for (int attack = 0; attack < 2; ++attack) {
+                    int right = (camera + 1) & 3, left = (camera + 3) & 3;
+                    unsigned int side = dm1_creature_sprite_for_view(
+                        type, depth, right, camera, attack, &mirror);
+                    ASSERT_EQ(mirror, 0, "F0115 right profile");
+                    ASSERT_EQ(dm1_creature_sprite_for_view(
+                        type, depth, left, camera, attack, &mirror), side,
+                        "F0115 profile graphic unchanged");
+                    ASSERT_EQ(mirror, 1, "F0115 left profile");
+                }
+            }
+        }
+    }
     ASSERT_EQ(dm1_creature_sprite_for_view(14, 0, 2, 0, 1, &mirror), 630,
               "query view Vexirk attack native");
 

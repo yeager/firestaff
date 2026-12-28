@@ -76808,6 +76808,21 @@ static unsigned int m11_creature_palette_checksum_pc34(const uint8_t palette[16]
     return hash;
 }
 
+/* Keep the existing side-image convention outside the authenticated
+ * PC34 viewport. The CSB FM Towns plan can still override it below. */
+static unsigned int m11_host_creature_sprite_for_view(
+    const M11_GameViewState *state, int type, int depth, int facing,
+    int party, int attacking, int *mirror)
+{
+    unsigned int graphic = dm1_creature_sprite_for_view(
+        type, depth, facing, party, attacking, mirror);
+    if (facing >= 0 && party >= 0 && ((facing ^ party) & 1) &&
+        dm1_creature_has_side_bitmap(type) && !m11_dm1_pc34_layout_active(state)) {
+        *mirror = ((facing - party) & 3) == 1;
+    }
+    return graphic;
+}
+
 static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                                 unsigned char* framebuffer,
                                                 int fbW,
@@ -76853,12 +76868,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         partyDirection = profile->runtime.party_dir;
     }
-    spriteIdx = dm1_creature_sprite_for_view(creatureType,
-                                             depthIndex,
-                                             creatureDir,
-                                             partyDirection,
-                                             useAttackPose,
-                                             &useMirror);
+    spriteIdx = m11_host_creature_sprite_for_view(
+        state, creatureType, depthIndex, creatureDir, partyDirection, useAttackPose, &useMirror);
     if (spriteIdx == 0) return 0;
 
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
@@ -77046,10 +77057,9 @@ static int m11_draw_creature_sprite_source_anchored(
     }
     {
         int depthIndex = placement->source_depth_index;
-        spriteIdx = dm1_creature_sprite_for_view(creatureType, depthIndex,
-                                                 creatureDir,
-                                                 state->world.party.direction,
-                                                 useAttackPose, &useMirror);
+        spriteIdx = m11_host_creature_sprite_for_view(
+            state, creatureType, depthIndex, creatureDir, state->world.party.direction,
+            useAttackPose, &useMirror);
         if (pairMember) useMirror = pair.mirror;
         else if (active) {
             useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);

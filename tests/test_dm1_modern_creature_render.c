@@ -299,7 +299,7 @@ static int materializer_receipts(void)
     if (p.sourceMaterializerForm || p.width!=64 || p.height!=84) return 0;
     p.sourceCreatureType=19;
     for (int mirror=0;mirror<2;mirror++) {
-        p.sourceCreatureFacing=mirror?2:0;
+        p.sourceCreatureFacing=mirror?0:2;
         dm1_modern_fit_materializer(&p,1,0,648,!mirror,64,84);
         dm1_modern_fit_materializer(&p,1,1,648,mirror,64,84);
         dm1_modern_fit_materializer(&p,1,0,648,mirror,64,83);
@@ -1658,17 +1658,17 @@ int main(void)
     scene.creatureMeshDetailStrength = 0.0f;
     /* Check G624, G636, G654 and G658 profile orientations under the east-facing camera. */
     for (int mirror = 0; mirror <= 1; mirror++) {
-        int dir = dm1_modern_creature_draw_facing(13, mirror ? 2 : 0, 1, 0, 624, mirror);
+        int dir = dm1_modern_creature_draw_facing(13, mirror ? 0 : 2, 1, 0, 624, mirror);
         if (dir != (mirror ? 0 : 2) || !render(13, (unsigned)dir, 0)) return 1;
-        dir = dm1_modern_creature_draw_facing(16, mirror ? 2 : 0, 1, 0, 636, mirror);
+        dir = dm1_modern_creature_draw_facing(16, mirror ? 0 : 2, 1, 0, 636, mirror);
         if (dir < 0 || !render(16, (unsigned)dir, 0) ||
             !trolin_club(hdr, material, !mirror)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
         if (!trolin_club(gpuHdr, gpuMaterial, !mirror)) return 1;
 #endif
-        dir = dm1_modern_creature_draw_facing(21, mirror ? 2 : 0, 1, 0, 654, mirror);
+        dir = dm1_modern_creature_draw_facing(21, mirror ? 0 : 2, 1, 0, 654, mirror);
         if (dir != (mirror ? 0 : 2) || !render(21, (unsigned)dir, 0)) return 1;
-        dir = dm1_modern_creature_draw_facing(22, mirror ? 2 : 0, 1, 0, 658, mirror);
+        dir = dm1_modern_creature_draw_facing(22, mirror ? 0 : 2, 1, 0, 658, mirror);
         if (dir < 0 || !render(22, (unsigned)dir, 0) ||
             !demon_eyes(hdr, material, !mirror) || demon_eyes(hdr, material, mirror)) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
