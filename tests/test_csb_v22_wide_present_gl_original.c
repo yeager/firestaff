@@ -13,7 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(CSB_TEST_UHD)
+#if defined(CSB_TEST_DUAL_QHD)
+enum { W=5120, H=1440, BYTES=W*H*4 };
+#elif defined(CSB_TEST_UHD)
 enum { W=3840, H=2160, BYTES=W*H*4 };
 #elif defined(CSB_TEST_WIDE_4K)
 enum { W=3840, H=1080, BYTES=W*H*4 };

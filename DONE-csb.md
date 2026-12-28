@@ -20055,3 +20055,11 @@ facing change on deferral. Controlled original F31E/J regressions
 fail on baseline and pass after the change. The focused runtime
 accumulator passes. Other C30 branches and natural encounters remain
 outside this verification.
+
+## CSB Modern dual-QHD presentation check
+
+The original-media SDL comparison also runs at 5120×1440, a 32:9 output
+with 7,372,800 pixels. Both editions passed on the default and software GL
+drivers. This checks controlled world and movement-panel composition,
+pointer routing and lazy capture at a width beyond 4K. Physical display
+scaling, HDR signaling and sustained frame times remain unverified.
