@@ -19,7 +19,7 @@ def main():
                                  "vorpal_blade", "vorpal_blade_far", "serpent_staff", "serpent_staff_far", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "lock_picks_far", "choker", "choker_far",
                                  "rabbit_foot", "rope", "rope_far", "dawn_mirror", "dawn_mirror_far", "moonstone", "moonstone_far", "pendant", "pendant_far",
-                                 "magical_box", "ashes", "bones", "bones_far", "corbum", "corbum_far", "amulet", "key",
+                                 "magical_box", "ashes", "ashes_far", "bones", "bones_far", "corbum", "corbum_far", "amulet", "key",
                                  "coin_stamp", "waterskin_far", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "bread_far", "worm_round", "worm_round_far", "screamer_slice",
                                  "screamer_slice_far", "shank_bone", "shank_far", "dragon_steak",
@@ -34,6 +34,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "ashes_far": ("ashes", ["--set", "_distant=1"]),
         "corbum_far": ("corbum", ["--set", "_distant=1"]),
         "pendant_far": ("pendant", ["--set", "_distant=1"]),
         "moonstone_far": ("moonstone", ["--set", "_distant=1"]),
@@ -135,7 +136,7 @@ def main():
     elif model == "magical_box":
         materials = {"casebody": 0, "lid": 0, "joint": 2, "handle": 3,
                      "green": 4, "blue": 6}
-    elif model == "ashes":
+    elif model in ("ashes", "ashes_far"):
         materials = {"pile": 0, "scattered": 1}
     elif model in ("bones", "bones_far"):
         materials = {"ribs": 0, "spine": 0, "pelvis": 0, "limbs": 0,
@@ -200,7 +201,7 @@ def main():
             cap = len(indices) > 4 and (slice_sides or steak or bread or round_bottle or model in (
                 "gem", "slayer_far", "arrow_far", "dart_far", "throwing_star_far", "stone_club_far", "wood_club_far",
                 "crossbow_far", "bow_far", "stick_far", "sword_far", "dagger_far", "corn_far", "cheese_far", "chest_far",
-                "corbum_far", "pendant_far", "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
+                "ashes_far", "corbum_far", "pendant_far", "moonstone_far", "choker_far", "lock_picks_far", "dawn_mirror_far", "vorpal_blade_far",
                 "serpent_staff_far", "staff_far", "shank_far", "apple_far", "waterskin_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
@@ -461,7 +462,7 @@ def main():
                                 band = 4
                             elif x < 23 and abs(z) < 1.65:
                                 band = 3
-                    elif model == "ashes":
+                    elif model in ("ashes", "ashes_far"):
                         # G539 has a dark rear slope and pale ridges.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         grain = math.sin(2.6*x + 1.7*z) + math.sin(1.9*y - 2.8*z)

@@ -4852,7 +4852,8 @@ Inspect both settings and handles in close views and natural throws.
 
 ## CSB Ashes visual review
 
-Inspect the pile in close views and natural throws.
+Inspect the pile and grain in close views and natural throws. Check
+whether the 53 palette changes at C14 are visible during movement.
 
 ## CSB Bones visual review
 

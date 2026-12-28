@@ -16775,3 +16775,18 @@ Modern camera at (9,1), facing south. The source and Modern wall edges
 occupy corresponding positions in this view. The distant texture and
 lighting still differ. The Modern probe places the camera directly and
 does not verify the animation or input timing of the move.
+## CSB G539 Ashes at C14
+
+Both original F31 editions agree on G539 (48 by 14, pixel FNV-1a
+36e2ff48) and G046 (383cbce1, icon 146). The Bob distance mesh uses
+1,052 triangles versus 1,456. GCC and Clang checks matched the original
+silhouette across 672 samples, retaining both ridges and the three smaller
+pieces. The grain is inferred. Of the 503 covered samples, 53 changed
+palette band between meshes. Compared with G539, 280 near and 262 distant
+samples differed in shade. The near packet and repeat exports remained
+byte-identical.
+
+Controlled F31E/J X11 and software GL checks restored the near frames
+exactly after D2 on the floor and in fixed flight. A separate F31E trace
+confirmed 4,368 to 3,156 vertices and back on both paths. All 180 floor
+routes and wide projectile readback checks passed.

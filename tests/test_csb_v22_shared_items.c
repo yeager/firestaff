@@ -2177,25 +2177,48 @@ int main(void)
             assert(color[i*64+c] == (uint8_t)(palette[indices[blue][i]][c]*255.0f/63.0f+0.5f));
         assert(detail[(blue ? 6 : 4)*64+3] < detail[3] && detail[3] < detail[2*64+3]);
     }
-    assert(!csb_v22_ashes_build(front, 1, &n));
-    assert(csb_v22_ashes_build(front, capacity, &n) && n == 4368);
-    assert(!csb_v22_ashes_build(front, (size_t)n*8u-1, &n));
-    unsigned ash_bands = 0, ash_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 0.5f && v[4] > 0 && v[4] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 23.5f + v[0]*82/0.9f;
-        float row = 6.5f + v[2]*82/0.9f;
-        ash_bands |= 1u << (unsigned)(8*v[3]);
-        if (column < 0 && row < 5) ash_parts |= 1u;
-        if (column > 47 && row > 7) ash_parts |= 2u;
-        if (column > 15 && column < 19 && v[1] > 0.062f) ash_parts |= 4u;
-        if (column > 28 && column < 31 && v[1] > 0.052f) ash_parts |= 8u;
-        if (column > 39 && row < 1) ash_parts |= 16u;
+    /* F31E/J G539 (36e2ff48). Retain the gaps between the ridges
+     * and the scattered ash along the back and left edges. */
+    static const int ash_spans[14][4] = {
+        {15,20,33,39},{11,27,29,41},{6,38,-1,-1},{3,39,-1,-1},
+        {0,41,-1,-1},{1,40,-1,-1},{2,44,-1,-1},{1,46,-1,-1},
+        {0,47,-1,-1},{0,46,-1,-1},{2,44,-1,-1},{3,41,-1,-1},
+        {7,18,24,39},{9,17,29,33}
+    };
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_ashes_build : csb_v22_ashes_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 3156 : 4368));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned ash_bands = 0, ash_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 0.5f && v[4] > 0 && v[4] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 23.5f + v[0]*82/0.9f;
+            float row = 6.5f + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            ash_bands |= 1u << band;
+            assert(fabsf(v[3] - (0.125f*band + 0.0625f + v[0]*0.2f)) < 0.000001f);
+            assert(fabsf(v[4] - (0.5f + v[2]*5.5f)) < 0.000001f);
+            if (column < 0 && row < 5) ash_parts |= 1u;
+            if (column > 47 && row > 7) ash_parts |= 2u;
+            if (column > 15 && column < 19 && v[1] > 0.062f) ash_parts |= 4u;
+            if (column > 28 && column < 31 && v[1] > 0.052f) ash_parts |= 8u;
+            if (column > 39 && row < 1) ash_parts |= 16u;
+        }
+        assert(ash_bands == 15 && ash_parts == 31);
+        for (int row = 0; row < 14; ++row) {
+            const int *span = ash_spans[row];
+            for (int x = 0; x < 48; ++x) {
+                int solid = !!isfinite(item_surface(front, n, x-23.5f, row-6.5f, 8, NULL));
+                assert(solid == ((x >= span[0] && x <= span[1]) ||
+                                 (x >= span[2] && x <= span[3])));
+            }
+        }
     }
-    assert(ash_bands == 15 && ash_parts == 31);
     assert(!csb_v22_ashes_textures(palette, color, detail, 1));
     assert(csb_v22_ashes_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int ash_indices[] = {13,2,1,12};

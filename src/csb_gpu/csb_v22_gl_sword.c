@@ -1650,22 +1650,39 @@ int csb_v22_blue_box_textures(const uint8_t palette[16][3], uint8_t *color,
  * DUNVIEW.C G0209:1464 adds 41 to M612 for G539. F0142:1226
  * retains this aspect in flight. M564 entry 146 names the Ashes. */
 #include "csb_v22_ashes_mesh.inc"
+#include "csb_v22_ashes_far_mesh.inc"
+
+static void ashes_triangle(float *triangle, const SwordPoint *points,
+                           int a, int b, int c, int material)
+{
+    sword_triangle(triangle, points[a], points[b], points[c], 0);
+    /* Span each 16-texel strip without sampling neighbouring colours. */
+    for (int j = 0; j < 3; ++j) {
+        float *v = triangle + j*8;
+        v[3] = 0.125f*material + 0.0625f + v[0]*0.2f;
+        v[4] = 0.5f + v[2]*5.5f;
+    }
+}
 
 int csb_v22_ashes_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(ashes_faces)/sizeof(ashes_faces[0]);
     if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
     for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, ashes_points[ashes_faces[i].a],
-                       ashes_points[ashes_faces[i].b],
-                       ashes_points[ashes_faces[i].c], 0);
-        /* Span each 16-texel strip without sampling neighbouring colours. */
-        for (int j = 0; j < 3; ++j) {
-            float *v = triangle + j*8;
-            v[3] = 0.125f*ashes_faces[i].material + 0.0625f + v[0]*0.2f;
-            v[4] = 0.5f + v[2]*5.5f;
-        }
+        ashes_triangle(vertices+i*24u, ashes_points, ashes_faces[i].a,
+            ashes_faces[i].b, ashes_faces[i].c, ashes_faces[i].material);
+    }
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_ashes_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(ashes_far_faces)/sizeof(ashes_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
+    for (size_t i = 0; i < faces; ++i) {
+        ashes_triangle(vertices+i*24u, ashes_far_points, ashes_far_faces[i].a,
+            ashes_far_faces[i].b, ashes_far_faces[i].c, ashes_far_faces[i].material);
     }
     *vertex_count = (int)(faces*3u);
     return 1;

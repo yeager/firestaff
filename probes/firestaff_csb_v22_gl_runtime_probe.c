@@ -9049,7 +9049,7 @@ int main(int argc, char **argv)
                         goto cleanup;
                     }
                     if (object.thing_type == 10 &&
-                        ((subtype >= 39 && subtype <= 41) || subtype == 44 ||
+                        (subtype == 4 || (subtype >= 39 && subtype <= 41) || subtype == 44 ||
                          (subtype >= 47 && subtype <= 49) || subtype == 51)) {
                         int graphic = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             object.thing_type, subtype);
@@ -9717,6 +9717,9 @@ int main(int argc, char **argv)
                 if (type == 10 && subtype == 4) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 539 || changed < 20u) goto cleanup;
+                    if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
+                            view_projection, first, second, saved, group_record, old_next,
+                            539)) goto cleanup;
                     printf("CSB V2.2 F31 Ashes viewport: changed=%zu\n", changed);
                 }
                 if (type == 10 && (subtype == 5 || subtype == 52)) {
