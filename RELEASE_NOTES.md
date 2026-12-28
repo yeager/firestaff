@@ -1,4 +1,7 @@
 # Unreleased development notes
+- CSB Modern adds restrained floor bounce and keeps neutral stone lighting closer to the original palette.
+- CSB panoramic HDR adapts scene scale and prefers packed half-float transfer, with a float fallback.
+- CSB party crossings now resolve supported champion-thrown Ven and Ful Bombs.
 - CSB Modern preserves the Horn of Fear’s recessed opening and raised bands with 27% fewer triangles at distance.
 - CSB Modern preserves Dragon Spit’s turned grip and flared tip with 39% fewer triangles at distance.
 - CSB Modern preserves the forked setting and stone of the Sceptre of Lyf with 31% fewer triangles at distance.
