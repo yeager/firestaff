@@ -4845,8 +4845,7 @@ Inspect side returns and lintels at close range in natural wall encounters.
 ## CSB G531 Dragon Spit review
 
 Inspect the flared head in close views and through the C21 to C14 transition
-during natural throws. Review the red tip at column 46 on row 1, which
-G531 shades brown.
+during natural throws. The controlled projection now matches the brown tip.
 
 ## CSB Modern autofocus review
 

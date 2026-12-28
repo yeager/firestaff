@@ -18984,3 +18984,13 @@ The F31 entrance clock regression now starts each language with a fresh
 synthetic session and reactivates the host for the isolated credits
 checks after the terminal startup handoff. The focused clock test passes
 for both editions. This test does not establish a complete media boot.
+
+## CSB Modern G531 bevel follow-up
+
+GPT-6.3 Astra and Bob adjusted the Dragon Spit bevel at both distances.
+The original brown samples at column 46 now sit below the red tip.
+Both projections match all 196 samples under the cast-shadow interpretation.
+Strict geometry checks retained five closed solids and the previous
+triangle counts. F31E/J floor and fixed-flight probes passed on default
+and software GL, including exact restoration of the near model.
+Natural throws remain open for matched emulator comparison.
