@@ -15,7 +15,7 @@ def main():
                                  "stick", "throwing_star", "dart", "flamitt", "crossbow",
                                  "bow", "dagger", "axe", "slayer", "arrow", "staff", "sword", "mace",
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
-                                 "complete_staff"))
+                                 "complete_staff", "magnifier"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -72,6 +72,8 @@ def main():
     elif model == "complete_staff":
         materials = {"shaft": 0, "wings": 1, "fork": 3,
                      "fire": 4, "sparks": 4, "core": 6}
+    elif model == "magnifier":
+        materials = {"handle": 0, "rim": 2, "lens": 4}
     for line in obj.read_text().splitlines():
         fields = line.split()
         if not fields:
@@ -133,6 +135,16 @@ def main():
                             band = 5 if y > 4.95 and z > 0.9 else 4
                         elif material == 6:
                             band = 7 if y > 5.52 and abs(z-2) < 1.5 else 6
+                    elif model == "magnifier":
+                        x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        if material == 0:
+                            band = 0 if x < -7.7 else 2 if z+0.5*x < -0.39 else 1
+                        elif material == 2:
+                            band = 3 if z > 0.9 else 2 if abs(x-3.24) < 1.7 else 1 if y > 1.56 else 0
+                        elif z > -0.46:
+                            band = 2 if 1.6 < x < 3.8 else 1
+                        elif y > 1.9 and ((x-4.75)/1.21)**2 + ((z+1.6)/0.77)**2 < 1:
+                            band = 5
                     elif model == "wand":
                         # Black tips, dark wood and the two bright G530 collars.
                         column = 10.5+(p[0]+q[0]+r[0])/3

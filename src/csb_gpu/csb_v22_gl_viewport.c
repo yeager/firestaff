@@ -137,9 +137,9 @@ typedef struct CSB_V22_ViewportMaterialCacheEntry {
 enum {
     FIXED_ROCK, FIXED_STICK, FIXED_FLAMITT, FIXED_MACE, FIXED_VORPAL,
     FIXED_SERPENT_STAFF, FIXED_SCEPTRE, FIXED_DRAGON_SPIT, FIXED_HORN, FIXED_WAND,
-    FIXED_RING, FIXED_COMPLETE_STAFF,
-    FIXED_WEAPON_COUNT, FIRST_FIXED_WEAPON = 10,
-    CSB_WEAPON_MODELS = FIRST_FIXED_WEAPON + FIXED_WEAPON_COUNT
+    FIXED_RING, FIXED_COMPLETE_STAFF, FIXED_MAGNIFIER,
+    FIXED_ITEM_COUNT, FIRST_FIXED_ITEM = 10,
+    CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
 };
 
 typedef struct CSB_V22_GLViewportState {
@@ -1676,10 +1676,11 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     return 1;
 }
 
-/* G0237 assigns the same object aspect to the floor and to thrown
- * weapons whose G0238 M066 ordinal is zero (F0142:1219-1226). */
-static int fixed_weapon_kind(int type, int subtype, int graphic)
+/* G0237 assigns the same object aspect to floor and thrown junk,
+ * and to weapons whose G0238 M066 ordinal is zero (F0142:1219-1226). */
+static int fixed_item_kind(int type, int subtype, int graphic)
 {
+    if (type == 10 && subtype == 50 && graphic == 577) return FIXED_MAGNIFIER;
     if (type != 5) return -1;
     if (subtype == 30 && graphic == 546) return FIXED_ROCK;
     if (subtype == 33 && graphic == 549) return FIXED_STICK;
@@ -1696,7 +1697,7 @@ static int fixed_weapon_kind(int type, int subtype, int graphic)
     return -1;
 }
 
-static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int flying,
+static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flying,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
@@ -1704,29 +1705,30 @@ static int prepare_fixed_weapon(CSB_V22_GLViewportState *state, int kind, int fl
         csb_v22_rock_build, csb_v22_stick_build, csb_v22_flamitt_build,
         csb_v22_mace_build, csb_v22_vorpal_blade_build, csb_v22_serpent_staff_build,
         csb_v22_sceptre_build, csb_v22_dragon_spit_build, csb_v22_horn_build,
-        csb_v22_wand_build, csb_v22_ring_build, csb_v22_complete_staff_build
+        csb_v22_wand_build, csb_v22_ring_build, csb_v22_complete_staff_build,
+        csb_v22_magnifier_build
     };
     static int (*const textures[])(const uint8_t [16][3], uint8_t *, uint8_t *, size_t) = {
         csb_v22_stone_club_textures, csb_v22_wood_club_textures,
         csb_v22_flamitt_textures, csb_v22_mace_textures, csb_v22_vorpal_blade_textures,
         csb_v22_serpent_staff_textures, csb_v22_sceptre_textures, csb_v22_dragon_spit_textures,
         csb_v22_horn_textures, csb_v22_wand_textures, csb_v22_ring_textures,
-        csb_v22_complete_staff_textures
+        csb_v22_complete_staff_textures, csb_v22_magnifier_textures
     };
     static const uint32_t shapes[] = {
         UINT32_C(0x524f434b), UINT32_C(0x5354494b), UINT32_C(0x464c414d),
         UINT32_C(0x4d414345), UINT32_C(0x564f5250), UINT32_C(0x53525054),
         UINT32_C(0x4c594620), UINT32_C(0x44535054), UINT32_C(0x484f524e),
-        UINT32_C(0x57414e44), UINT32_C(0x52494e46), UINT32_C(0x43535446)
+        UINT32_C(0x57414e44), UINT32_C(0x52494e46), UINT32_C(0x43535446), UINT32_C(0x4d41474e)
     };
-    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3, 2};
-    _Static_assert(FIXED_WEAPON_COUNT == sizeof(metal)/sizeof(metal[0]) &&
-                   FIXED_WEAPON_COUNT == sizeof(builds)/sizeof(builds[0]) &&
-                   FIXED_WEAPON_COUNT == sizeof(textures)/sizeof(textures[0]) &&
-                   FIXED_WEAPON_COUNT == sizeof(shapes)/sizeof(shapes[0]),
-                   "fixed weapon cache size");
-    if (kind < 0 || kind >= FIXED_WEAPON_COUNT) return 0;
-    const int model = FIRST_FIXED_WEAPON + kind;
+    static const unsigned metal[] = {0, 0, 0, 6, 14, 6, 3, 3, 0, 0, 3, 2, 3};
+    _Static_assert(FIXED_ITEM_COUNT == sizeof(metal)/sizeof(metal[0]) &&
+                   FIXED_ITEM_COUNT == sizeof(builds)/sizeof(builds[0]) &&
+                   FIXED_ITEM_COUNT == sizeof(textures)/sizeof(textures[0]) &&
+                   FIXED_ITEM_COUNT == sizeof(shapes)/sizeof(shapes[0]),
+                   "fixed item cache size");
+    if (kind < 0 || kind >= FIXED_ITEM_COUNT) return 0;
+    const int model = FIRST_FIXED_ITEM + kind;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (!state->weapon_template[model]) {
         state->weapon_template[model] = malloc(capacity * sizeof(float));
@@ -2444,9 +2446,9 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            int kind = fixed_weapon_kind(group->type, group->object_subtype, native_graphic);
+            int kind = fixed_item_kind(group->type, group->object_subtype, native_graphic);
             if (kind >= 0) {
-                if (!prepare_fixed_weapon(state, kind, 0, actor_x, actor_z, active_palette_rgb6,
+                if (!prepare_fixed_item(state, kind, 0, actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -3068,14 +3070,15 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                int kind = fixed_weapon_kind(object.thing_type, object.subtype_index, native_graphic);
+                int kind = fixed_item_kind(object.thing_type, object.subtype_index, native_graphic);
                 /* Keep the native raster flight path for the other object
                  * aspects. Only use metadata after F0142 resolved it. */
                 if (kind == FIXED_MACE || kind == FIXED_VORPAL ||
                     kind == FIXED_SERPENT_STAFF || kind == FIXED_SCEPTRE ||
                     kind == FIXED_DRAGON_SPIT || kind == FIXED_HORN ||
-                    kind == FIXED_WAND || kind == FIXED_RING || kind == FIXED_COMPLETE_STAFF) {
-                    if (!prepare_fixed_weapon(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
+                    kind == FIXED_WAND || kind == FIXED_RING || kind == FIXED_COMPLETE_STAFF ||
+                    kind == FIXED_MAGNIFIER) {
+                    if (!prepare_fixed_item(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
@@ -5026,10 +5029,9 @@ static int draw_wide_contents_internal(
                         (object.thing_type==10 && object.subtype_index>=9 &&
                          object.subtype_index<=23 &&
                          graphic==(object.subtype_index<=16 ? 517 : 561)) ||
+                        fixed_item_kind(object.thing_type, object.subtype_index, graphic)>=0 ||
                         (object.thing_type==5 &&
-                         (fixed_weapon_kind(object.thing_type,
-                             object.subtype_index, graphic)>=0 ||
-                          (object.subtype_index==7 && graphic==538) ||
+                         ((object.subtype_index==7 && graphic==538) ||
                           (object.subtype_index==25 && graphic==513) ||
                           (object.subtype_index==22 && graphic==532) ||
                           ((object.subtype_index==4 || object.subtype_index==29 ||

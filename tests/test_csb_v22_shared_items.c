@@ -1025,6 +1025,35 @@ int main(void)
         assert(color[offset+c] == (uint8_t)(palette[complete_indices[i]][c]*255.0f/63.0f+0.5f));
     }
     assert(detail[7*64+3] < detail[3]);
+    assert(!csb_v22_magnifier_build(front, 1, &n));
+    assert(csb_v22_magnifier_build(front, capacity, &n) && n == 5808);
+    assert(!csb_v22_magnifier_build(front, (size_t)n*8u-1, &n));
+    unsigned magnifier_bands = 0, magnifier_parts = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        float column = 8 + v[0]*82/0.9f;
+        float row = 4 + v[2]*82/0.9f;
+        unsigned band = (unsigned)(8*v[3]);
+        magnifier_bands |= 1u << band;
+        if (band >= 4) {
+            assert(column > 7 && column < 15 && row < 4.5f);
+            if (v[1] > 0.028f) magnifier_parts |= 1u;
+        } else {
+            if (column < 0 && row > 7) magnifier_parts |= 2u;
+            if (column > 15.8f) magnifier_parts |= 4u;
+            if (row < 0 && column > 10) magnifier_parts |= 8u;
+        }
+    }
+    assert(magnifier_bands == 0x3f && magnifier_parts == 15);
+    assert(!csb_v22_magnifier_textures(palette, color, detail, 1));
+    assert(csb_v22_magnifier_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    const int magnifier_indices[] = {2,13,15,1,14,4,14,14};
+    for (int i = 0; i < 8; ++i) for (int c = 0; c < 3; ++c)
+        assert(color[i*64+c] == (uint8_t)(palette[magnifier_indices[i]][c]*255.0f/63.0f+0.5f));
+    assert(detail[4*64+3] < detail[3]);
     assert(!csb_v22_mace_build(front, 1, &n));
     assert(csb_v22_mace_build(front, capacity, &n) && n == 5916);
     assert(!csb_v22_mace_build(front, (size_t)n*8u-1, &n));

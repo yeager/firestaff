@@ -15195,3 +15195,10 @@ Seven representative camera overrides match Tsugaru-validated indexed
 rasters. The private 14-pose comparison found zero differences across
 426,496 pixels. The route test passed. These overrides establish static
 composition and do not establish saved-state replay.
+
+## CSB G577 Magnifier
+
+GPT-6.3 Astra authored the Bob model from the original contour, excluding
+the cast shadow. The lens is opaque. Geometry, export, original floor and
+staged flight passed on default and software GL. Close views and natural
+throws remain open.

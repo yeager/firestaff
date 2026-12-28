@@ -4804,3 +4804,7 @@ Inspect the Eye of Time and Stormring during natural throws and close views.
 ## CSB G581 Firestaff review
 
 Inspect the static flame geometry in close views and natural throws.
+
+## CSB G577 Magnifier review
+
+Inspect the lens and handle in close views and natural throws.

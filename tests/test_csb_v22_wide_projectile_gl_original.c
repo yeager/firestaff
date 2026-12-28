@@ -199,8 +199,13 @@ int main(int argc, char **argv)
      * direction lookup. The event index is deliberately invalid. */
     write16(dungeon.raw_data+record+6,0xffffu);
     const int weapons[]={3,30,33,20,21,16,40,42,41,43,35,36,0,1,45,25,26,44,4,29,34,37,38,39,22};
-    for (size_t weapon=0;weapon<sizeof(weapons)/sizeof(weapons[0]);++weapon) {
-        int subtype=weapons[weapon];
+    /* The Magnifier is a C10 object with the same fixed flight rules. */
+    dungeon.thing_data_bases[10]=record+8;
+    dungeon.thing_type_counts[10]=1;
+    const size_t weapon_count=sizeof(weapons)/sizeof(weapons[0]);
+    for (size_t item=0;item<=weapon_count;++item) {
+        int subtype=item<weapon_count ? weapons[item] : 50;
+        write16(dungeon.raw_data+record+2,(item<weapon_count ? 5u : 10u)<<10);
         write16(dungeon.raw_data+record+10,(unsigned)subtype);
         if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
                 projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
