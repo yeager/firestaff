@@ -95,6 +95,8 @@
 - CSB Modern keeps Lord Chaos’s crown below the ceiling and his cloak black from behind. His eyes turn yellow as he raises his silver claws to attack.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.
+- CSB Modern reduces shimmer on flagstones and removes repeated floor
+  and ceiling relief when shared materials are unavailable.
 - CSB Modern preserves active floor colors across the panoramic view and limits optional planar reflections to structural floors.
 - CSB corridor groups now defer generation when their destination is occupied.
 - CSB Modern adds restrained floor bounce and keeps neutral stone lighting closer to the original palette.

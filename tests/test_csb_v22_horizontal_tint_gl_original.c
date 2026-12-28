@@ -24,6 +24,8 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_stone_grain_glsl.inc"
     "void main(){if(filtered==9){float w=horizontal_source_weight("
     "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
+    "if(filtered==12){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+    "color=source_spline_tint(atlas,p,floor_rect,true);return;}"
     "if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "color=source_cubic_tint(atlas,p,floor_rect);return;}"
     "if(filtered==11){vec2 q=gl_FragCoord.xy/16.0;"
@@ -386,6 +388,51 @@ int main(int argc,char **argv)
             fprintf(stderr,"Four-fetch floor filter error: %d\n",max_delta);
             goto done;
         }
+    }
+    /* Compare the production four-fetch stipple filter to a direct
+     * average of adjacent source pairs, interpolated with quadratic
+     * B-spline weights. Include fractional phases and all four edges. */
+    for (int wall=0;wall<=1;++wall) {
+        int item=wall?97:78;
+        int w=wall?160:CSB_V22_F31_HORIZONTAL_WIDTH;
+        int h=wall?111:CSB_V22_F31_FLOOR_HEIGHT;
+        int left=wall?1:CSB_V22_F31_FLOOR_X;
+        int bottom=wall?100:CSB_V22_F31_HORIZONTAL_Y;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,(size_t)length,
+                (uint16_t)item,indexed,sizeof(indexed),&receipt) ||
+            receipt.width!=w || receipt.height!=h) goto done;
+        for (int y=0;y<h;++y) for (int x=0;x<w;++x)
+            atlas[(bottom+y)*CSB_V22_F31_ATLAS_WIDTH+left+x]=
+                (uint8_t)(indexed[(h-1-y)*w+x]*17);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,CSB_V22_F31_ATLAS_WIDTH,
+                        CSB_V22_F31_ATLAS_HEIGHT,GL_RED,GL_UNSIGNED_BYTE,atlas);
+        glUniform4f(glGetUniformLocation(program,"floor_rect"),
+            (left+.5f)/aw,(bottom+.5f)/ah,(left+w-.5f)/aw,(bottom+h-.5f)/ah);
+        glUniform1i(glGetUniformLocation(program,"filtered"),12);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,768,216,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        if (glGetError()!=GL_NO_ERROR) goto done;
+        int peak=0;
+        for (int y=0;y<216;++y) for (int x=0;x<768;++x) {
+            float tx=(x+.5f)*(w-1)/768.0f,ty=(y+.5f)*(h-1)/216.0f;
+            int bx=(int)tx,by=(int)ty;
+            float u=tx-bx,v=ty-by,sum=0;
+            float wx[3]={0.5f*(1-u)*(1-u),0.5f+u*(1-u),0.5f*u*u};
+            float wy[3]={0.5f*(1-v)*(1-v),0.5f+v*(1-v),0.5f*v*v};
+            for (int j=0;j<3;++j) for (int i=0;i<3;++i)
+                for (int b=0;b<2;++b) for (int a=0;a<2;++a) {
+                    int sx=bx+i+a-1,sy=by+j+b-1;
+                    if (sx<0) sx=0;
+                    if (sx>=w) sx=w-1;
+                    if (sy<0) sy=0;
+                    if (sy>=h) sy=h-1;
+                    sum+=indexed[(h-1-sy)*w+sx]*17*wx[i]*wy[j]*0.25f;
+                }
+            int error=abs((int)result_pixels[(y*768+x)*4]-(int)lroundf(sum));
+            if (error>peak) peak=error;
+        }
+        printf("G%03d stipple filter max error %d/255\n",item,peak);
+        if (peak>2) goto done;
     }
     /* A high-contrast inset rectangle exposes edge errors that the
      * relatively smooth source raster can conceal. */

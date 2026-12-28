@@ -399,7 +399,7 @@ static const char scene_fragment_source[] =
     /* Capture derivatives before material-specific UV remapping. The
      * remap is a translation and must not introduce atlas jumps. */
     "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);"
-    "vec4 source=texture(albedo_atlas,uv);float horizontal_weight=1.0;\n"
+    "vec4 source=texture(albedo_atlas,uv);float horizontal_weight=1.0;bool projected=false;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
      * Reflections retain their ordinary UVs in the mirrored pass. */
@@ -407,7 +407,7 @@ static const char scene_fragment_source[] =
     "vec4 r=world_normal.y>0.0?floor_source_rect:ceiling_source_rect;"
     "if(all(greaterThanEqual(uv,r.xy-0.000001))&&"
     "all(lessThanEqual(uv,r.zw+0.000001))){"
-    "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
+    "projected=true;vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
     "horizontal_weight=horizontal_source_weight(gl_FragCoord.xy,scene_extent);"
     /* A projected stipple stretches across nearby ceilings. Retain its
@@ -419,7 +419,7 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,fr.zw));"
     "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
     "skip_tint?vec4(floor_source_mean,1.0):"
-    "source_cubic_tint(albedo_atlas,tint_uv,r);"
+    "source_spline_tint(albedo_atlas,tint_uv,r,true);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
      * map-space PBR normals for relief on both horizontal surfaces. */
@@ -472,6 +472,15 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,tr.zw))){"
     "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"
     "else if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
+    /* Source-only rendering has no world-space stone map. Never
+     * relight the projected G078/G079 using their unrelated tiled
+     * gradients. G097 retains both source tint and mortar normals. */
+    "vec4 wr=shared_rects[2];"
+    "if(projected)detail=vec4(0.5,0.5,1.0,0.90);"
+    "else if(abs(world_normal.y)<0.05&&all(greaterThanEqual(uv,wr.xy))&&"
+    "all(lessThanEqual(uv,wr.zw))){"
+    "albedo=source_spline_tint(albedo_atlas,uv,wr,true).rgb;"
+    "detail=source_spline_tint(detail_atlas,uv,wr,true);}"
     /* Both G248 slots need alpha-weighted tint. In the G439 slot a
      * transparent source pixel must not color the remaining iron. */
     "for(int i=3;i<=4;i++){vec4 r=shared_rects[i];"
@@ -3496,6 +3505,9 @@ static int draw_internal(
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      11, &state->shared_rects[0][0]);
     else {
+        /* F31 G097 occupies 160 × 111 at (1,100) in the source atlas. */
+        glUniform4f(glGetUniformLocation(state->scene_program, "shared_rects[2]"),
+                    1.5f/atlas_w,100.5f/atlas_h,160.5f/atlas_w,210.5f/atlas_h);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[3]"),
                      1, native_grate);
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[4]"),

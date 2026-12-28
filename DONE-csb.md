@@ -949,6 +949,35 @@ F31E/J source anchors and controlled GPU door-state tests passed.
 A closed panel hid part of the footprint compared with the open state.
 Natural emulator comparisons remain open.
 
+## CSB Modern stone stipple in motion
+
+F0098 copies the perspective-painted G078 flagstones. Modern now gives
+even and odd source samples equal weight at every fractional position,
+preserving the center of the four-tap kernel and its continuous slope.
+The source-only path uses the same filter on G097 color and mortar
+normals. It no longer tiles G078 and G079 brightness gradients across
+the projected floor and ceiling as a second, unrelated relief map.
+Bundled map-space normals and source alpha tests are unchanged.
+
+F31E/J tint, wide and reusable GL tests passed on RadeonSI and llvmpipe.
+The G078 and G097 filters agreed with direct CPU interpolation of
+adjacent pairs within 1/255, including the atlas edges. In a local F31E
+768×432 controlled corridor, the camera moved 0.003 squares right
+and 0.006 forward each frame with temporal AA and motion blur enabled.
+Across ten frames, the standard deviation of successive mean-RGB
+differences in the floor crop (42,252)–(724,431) fell from 6.67 to 1.63
+without bundled materials and from 3.20 to 2.75 with them. Distant floor
+contrast softened. In rows 222–255, columns 164–599, mean spatial
+standard deviation fell from 12.87 to 11.97 and 4.73 to 4.21 respectively.
+Depth buffer hashes matched before postprocessing on all 22 draws in
+each mode. Only the fallback crossed a 4/255 brightness threshold
+differently, for 48 pixels on the horizon row 215.
+
+Three nine-frame 3840×2160 runs per shader on that RadeonSI corridor
+gave median shared completion times of 43.13 and 43.08 ms with bundled
+materials, 34.61 and 34.40 ms without. These short stationary samples
+exclude presentation and do not establish a speed change.
+
 ## CSB Modern flagstone detail
 
 ReDMCSB DUNVIEW.C F0094 lines 2053–2054 and F0098 lines 2994–2997
