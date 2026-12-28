@@ -8990,7 +8990,7 @@ int main(void)
     }
 #endif
     /* PC34 G438 at (16,17) and (4,10). The northern view from (4,11)
-     * has an intact D2C apple. The opposite view has clipped cheese. */
+     * has an intact D2C apple. The opposite view hides G525 behind a wall. */
     {
         static Dm1ModernScene pond;
         static uint8_t marks[224*136],planes[224*136];
@@ -9007,8 +9007,7 @@ int main(void)
             memset(pond.sourceClass,1,sizeof(pond.sourceClass));
             pond.sourceSurfaceOwner=owner;pond.sourceSurfaceOwnerStride=224;
             M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
-            if(pond.sourcePuddle!=(pose<3))goto done;
-            if(pose==3)break;
+            if(!pond.sourcePuddle)goto done;
             int samples=0,last=0;
             for(int y=0;y<32;y++)for(int x=0;x<32;x++){
                 int at=(y+DM1_PUDDLE_Y)*224+x+DM1_PUDDLE_X;
@@ -9020,7 +9019,7 @@ int main(void)
             indexed[pixel]^=1;
             M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
             if(pond.sourcePuddle)goto done;
-            if(pose==2){
+            if(pose>=2){
                 /* A single stale puddle sample forces a dry reference. */
                 if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,
                        sizeof(rgba),NULL,NULL))goto done;
@@ -9046,13 +9045,54 @@ int main(void)
                 M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
                 if(pond.sourcePuddle)goto done;
                 owner[lastItem]=0;
+            }else if(pose==3){
+                M11_Dm1FloorItemHostPresentationReceipt cheese;
+                unsigned w,h;
+                uint8_t sprite[16*8*4];
+                if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&cheese,
+                       sprite,sizeof(sprite),&w,&h) || w!=16 || h!=8 ||
+                   cheese.graphicsId!=525 || cheese.sourceThing!=0x68f9 ||
+                   cheese.sourceMapX!=2 || cheese.sourceMapY!=12 ||
+                   cheese.destinationX!=212 || cheese.destinationY!=94 ||
+                   !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,writers,sizeof(writers)))goto done;
+                for(int i=0;i<224*136;i++)if(writers[i])goto done;
+                int hidden=0,clipped=0,lastWall=0;
+                for(int i=0;i<16*8;i++)if(sprite[i*4+3]){
+                    int x=212+i%16,y=94-33+i/16;
+                    if(x>=224){clipped++;continue;}
+                    lastWall=y*224+x;
+                    if(owner[lastWall]!=1 || marks[lastWall])goto done;
+                    hidden++;
+                }
+                if(hidden!=79 || clipped!=15)goto done;
+                owner[lastWall]=0;
+                M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+                if(pond.sourcePuddle)goto done;
+                owner[lastWall]=1;
+                pond.primitiveCount=1;
+                M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
+                if(pond.sourcePuddle)goto done;
+                pond.primitiveCount=0;
+                /* Compare the same fixed camera on both sides. The live
+                 * GL presenter also jitters the wall for temporal AA. */
+                static uint8_t wet[1280*800*4];
+                if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,wet,
+                       sizeof(wet),NULL,NULL))goto done;
+                for(int i=0;i<16*8;i++)if(sprite[i*4+3]){
+                    int x=212+i%16,y=94+i/16;
+                    if(x>=224)continue;
+                    for(int row=0;row<4;row++){
+                        int at=((y*4+row)*1280+x*4)*4;
+                        if(memcmp(wet+at,rgba+at,16))goto done;
+                    }
+                }
             }
-            pond.sourceClass[pose==2?10:17][pose==2?4:16]=2;
+            pond.sourceClass[pose>=2?10:17][pose>=2?4:16]=2;
             M11_Dm1ModernBindPuddle(&view,&pond,indexed,0,0);
             if(pond.sourcePuddle)goto done;
             memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
             if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))goto done;
-            if(pose==2){
+            if(pose>=2){
                 int w,h;
                 const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
                 if(!canvas || w!=1280 || h!=800)goto done;
@@ -9065,11 +9105,12 @@ int main(void)
                             changed+=memcmp(canvas+at+col*4,rgba+at+col*4,3)!=0;
                     }
                 }
-                printf("PC34 G438 beside G526 changed %d water pixels, 0 apple pixels\n",changed);
+                printf("PC34 G438 with G%d changed %d water pixels\n",
+                       pose==2?526:525,changed);
                 if(changed<1000)goto done;
             }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-            if(gpuTest && puddleFrames!=pose+1)goto done;
+            if(gpuTest && puddleFrames!=pose+1+(pose==3))goto done;
 #endif
         }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST

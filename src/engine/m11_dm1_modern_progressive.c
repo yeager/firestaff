@@ -3383,29 +3383,61 @@ static void progressive_double_run(uint8_t *out,const uint8_t *in,int count)
     }
 }
 
+/* ReDMCSB DUNVIEW.C:8486 calls F0677:6353 for D3R2 before
+ * F0120/F0123 draw nearer walls. G525 can cross the right clip edge.
+ * Every on-screen opaque sample must have a later wall owner, with
+ * no remaining F0115 writes. No hidden item enters the mirror pass. */
+static int puddle_hidden_cheese(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const M11_Dm1FloorItemHostPresentationReceipt *r,const uint8_t *pixels,
+    unsigned w,unsigned h,int transparent,const uint8_t *writers)
+{
+    unsigned type,subtype;
+    if(r->graphicsId!=525 || r->assetWidth!=29 || r->assetHeight!=15 ||
+       r->sourceScaleIndex!=2 || r->sourceScaleUnits!=18 || w!=16 || h!=8 ||
+       r->destinationX!=212 || r->destinationY!=94 || r->sourceMirrored ||
+       !dm1_modern_item_identity(view->world.things,r->sourceThing,525,&type,&subtype) ||
+       type!=THING_TYPE_JUNK || subtype!=32)return 0;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(writers[i])return 0;
+    unsigned hidden=0,clipped=0;
+    for(unsigned row=0;row<h;row++)for(unsigned col=0;col<w;col++){
+        if(pixels[row*w+col]==transparent)continue;
+        unsigned x=r->destinationX+col,y=r->destinationY-VIEW_Y+row;
+        if(x>=SOURCE_W){clipped++;continue;}
+        if(scene->sourceSurfaceOwner[y*SOURCE_W+x]!=1)return 0;
+        hidden++;
+    }
+    return hidden==79 && clipped==15;
+}
+
 /* ReDMCSB DUNVIEW.C:8521-8533 draws the D2C item (F0115:7368)
  * before the D1C floor ornament (F0108:7926). A single fully visible
  * sprite above G438 stays on the original EPX layer. Require
  * its entire projected bitmap to match the final item writer page,
  * including transparent holes. The reflected room has no primitives. */
 static int puddle_distant_item(const M11_GameViewState *view,const Dm1ModernScene *scene,
-    const uint8_t *indexed,int x,int z,uint8_t *writers)
+    const uint8_t *indexed,int fx,int fz,uint8_t *writers)
 {
     M11_Dm1FloorItemHostPresentationReceipt r;
     uint8_t pixels[32*32];
     unsigned w,h;
     int transparent;
-    if(!progressive_single_item() || x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE ||
-       z>=DM1_MODERN_GRID_SIZE || scene->solid[z][x] || scene->sourceClass[z][x]!=1 ||
+    if(!progressive_single_item() ||
        !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,writers,SOURCE_W*SOURCE_H))return 0;
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+    int x=r.sourceMapX,z=r.sourceMapY;
     if(!r.valid || !r.floorItemLane || !r.sourceThing || r.sourceZone!=2500 ||
-       r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(2,0) ||
-       r.sourceMapIndex!=view->world.party.mapIndex || r.sourceMapX!=x || r.sourceMapY!=z ||
+       r.sourceMapIndex!=view->world.party.mapIndex || x<0 || z<0 ||
+       x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE ||
+       scene->solid[z][x] || scene->sourceClass[z][x]!=1 ||
        r.destinationX<0 || r.destinationY<VIEW_Y ||
        !M11_GameView_CopyDm1FloorItemProjectedIndexed((M11_GameViewState *)view,
-           pixels,sizeof(pixels),&w,&h,&transparent) ||
-       w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
+           pixels,sizeof(pixels),&w,&h,&transparent))return 0;
+    int dx=x-view->world.party.mapX,dz=z-view->world.party.mapY;
+    int forward=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    if(r.sourceZoneRow!=dm1_viewport_3d_f0115_c2500_c2900_row(forward,side))return 0;
+    if(forward==3 && side==2)
+        return puddle_hidden_cheese(view,scene,&r,pixels,w,h,transparent,writers);
+    if(forward!=2 || side || w>SOURCE_W || h>98 || r.destinationX>SOURCE_W-(int)w ||
        r.destinationY>VIEW_Y+98-(int)h)return 0;
     unsigned visible=0;
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
@@ -3463,8 +3495,7 @@ void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene
        plan.blit.graphicIndex!=438 || plan.blit.dstX!=87 || plan.blit.dstY!=98 ||
        !M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))return;
     if(M11_GameView_GetDm1FloorItemDrawCount() &&
-       !puddle_distant_item(view,scene,indexed,view->world.party.mapX+2*dx[dir],
-                            view->world.party.mapY+2*dz[dir],planes))return;
+       !puddle_distant_item(view,scene,indexed,dx[dir],dz[dir],planes))return;
     unsigned blue=0,bank=0;
     for(int y=98;y<113;y++)for(int x=87;x<137;x++){
         int i=y*SOURCE_W+x;

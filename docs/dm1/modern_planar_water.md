@@ -20,7 +20,13 @@ before the nearer floor ornament (F0108:7926). One such item can
 remain on the original sprite layer when its rectangle ends above
 G438. Every opaque sample must match the final item writer and the
 indexed frame. Transparent holes must also agree. The reflected room
-excludes this sprite. Creatures, projectiles, clipped or overlapping
+excludes this sprite.
+
+DUNVIEW.C:8486 calls F0677:6353 for D3R2 before the nearer walls.
+The cheese in this view projects to a 16 × 8 rectangle crossing the
+right edge. The G525 check requires 15 clipped opaque samples and a
+later wall owner on all 79 remaining opaque samples. Even one surviving
+item sample disables this case. Creatures, projectiles, overlapping
 items and scenes with mesh primitives still disable the effect.
 
 The source mask uses a 32 × 32 crop of the 224 × 136 viewport, starting
@@ -46,7 +52,11 @@ changed 2,440 fragments per view before postprocessing. All changes
 were on blue samples. Looking north from (4,11), the G526 apple at
 (4,9) retained all 28 source samples. All 448 output pixels matched
 the dry reference at 4×. Looking south from (4,9), the clipped G525
-cheese kept the reflection disabled. The test also checks modified
-indexed samples, incorrect item ownership, a pit and the lateral mask
-reset. Distant and side puddles, overlapping items and hardware frame
+cheese remained hidden. CPU and OpenGL each changed 2,896 blue
+fragments. With the same fixed camera, all 1,264 wall pixels over the
+cheese matched the dry output after postprocessing. Comparing a fixed
+camera to the live OpenGL view would also measure temporal jitter.
+The test rejects altered item and wall ownership, an added primitive,
+modified indexed samples and a pit. It checks the lateral mask reset.
+Distant and side puddles, overlapping items and hardware frame
 costs remain open.
