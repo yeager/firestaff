@@ -15727,3 +15727,10 @@ passed closed-volume checks. Controlled GL verified the D1/D2/D1 switch
 and exact near restoration. CSB and DM1 tests passed. Natural transitions
 and sustained performance remain open.
 F0280/F0388 action-hand flags and previous acting state now follow the source on supported recruitment. F31E/J passed original and injected equipment checks.
+
+## CSB G525 distance detail
+
+GPT-6.3 Astra authored a 864-triangle C14 mesh versus 4,184 near.
+The far mesh matched all 435 silhouette samples. Controlled GL verified
+the detail switch and exact near restoration. CSB and DM1 tests passed.
+Natural transitions and sustained frame times remain open.

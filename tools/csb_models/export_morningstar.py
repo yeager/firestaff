@@ -19,7 +19,7 @@ def main():
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
                                  "magical_box", "ashes", "bones", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
-                                 "cheese_wax", "apple_stem", "bread", "worm_round", "worm_round_far", "screamer_slice",
+                                 "cheese_wax", "cheese_far", "apple_stem", "bread", "worm_round", "worm_round_far", "screamer_slice",
                                  "screamer_slice_far", "shank_bone", "dragon_steak", "gem", "round_potion"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
@@ -123,6 +123,8 @@ def main():
         materials = {"loaf": 0}
     elif model == "apple_stem":
         materials = {"stem": 2, "leaves": 3}
+    elif model == "cheese_far":
+        materials = {"wheel": 0, "wax": 2}
     elif model == "cheese_wax":
         materials = {"wax": 2}
     elif model == "corn_far":
@@ -159,7 +161,7 @@ def main():
                 raise ValueError("Invalid face")
             indices = [source_indices[j] for j in indices]
             cap = len(indices) > 4 and (slice_sides or model in (
-                "bread", "dragon_steak", "gem", "round_potion", "corn_far"))
+                "bread", "dragon_steak", "gem", "round_potion", "corn_far", "cheese_far"))
             if cap:
                 # Fan out from an interior point and verify the winding
                 # even where the food profile is concave.
@@ -210,6 +212,11 @@ def main():
                                 band = 6
                         elif abs(x) > 2.03:
                             band = 5
+                    elif model == "cheese_far" and material == 0:
+                        # Keep the darker heel and right-hand side of G525.
+                        h = (p[1]+q[1]+r[1])/3
+                        if h < 0.87 or cross[0] > 0.79*math.sqrt(sum(t*t for t in cross)):
+                            band = 1
                     elif model == "corn_far":
                         if material == 1:
                             band = 3 if cross[2] < 0 else 1
@@ -631,7 +638,15 @@ def main():
                         elif ny < 0.45 or math.sin(3*z+0.65*math.sin(0.55*x)) < 0:
                             band = 1
                     triangles.append((a, b, c, band))
-    food_heights = {"corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
+    if len(vertices) != len(source_indices):
+        # Capped lofts must use every source and centre vertex, with
+        # exactly one oppositely wound neighbour across each edge.
+        edges = {(u, v) for a,b,c,_ in triangles for u,v in ((a,b),(b,c),(c,a))}
+        if len({u for u,_ in edges}) != len(vertices):
+            raise ValueError(f"{model} has unused vertices in a capped loft")
+        if len(edges) != 3*len(triangles) or any((v,u) not in edges for u,v in edges):
+            raise ValueError(f"{model} has an open or reversed edge in a capped loft")
+    food_heights = {"cheese_far": 15, "corn_far": 10, "bread": 16, "worm_round": 23, "worm_round_far": 23,
                     "screamer_slice": 23,
                     "screamer_slice_far": 23, "dragon_steak": 10}
     if model in food_heights and vertices:

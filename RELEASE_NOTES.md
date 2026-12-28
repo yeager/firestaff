@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern uses a lighter cheese mesh at distance.
 - CSB Modern uses a lighter corn mesh at distance.
 - CSB Modern uses a lighter Worm Round mesh at distance.
 - CSB Modern uses a lighter Screamer Slice mesh at distance.

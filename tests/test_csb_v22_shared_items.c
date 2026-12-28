@@ -218,6 +218,13 @@ static void check_food_contour(const float *vertices, int count, int subtype, in
                 assert(v[4] == (husk ? 0.63f : 0.37f));
                 if (husk) assert(v[0] > 0);
             }
+            if (distant_vertices && subtype == 32) {
+                /* Eleven wheel rings, then the separate seven-ring wax cap. */
+                int wax = i >= 11*24*6;
+                assert(((int)(4*v[3]) == 2) == wax);
+                assert(v[4] == (wax ? 0.32f : 0.72f));
+                if (wax) assert(v[1] > 5*0.9f/82 && v[2] > 0);
+            }
             bands |= 1u << (unsigned)(band_count*v[3]);
         }
         if (nz <= 0) continue;
@@ -260,7 +267,7 @@ static void check_food_contour(const float *vertices, int count, int subtype, in
         int inside = (x >= s[0] && x <= s[1]) || (x >= s[2] && x <= s[3]);
         differences += ((rows[y] >> x) & 1u) != (unsigned)inside;
     }
-    assert(differences <= (subtype == 32 ? 1 : 0));
+    assert(differences <= (subtype == 32 && !distant_vertices ? 1 : 0));
 }
 
 /* F31E/J G501 and G579. Measure outer widths across the transparent
@@ -398,7 +405,7 @@ int main(void)
     }
     /* F0115 switches to C14 for the farther half of D2 and all of D3. */
     static const struct { int subtype, vertices; } distant[] = {
-        {30,2112}, {33,1824}, {34,2304}
+        {30,2112}, {32,2592}, {33,1824}, {34,2304}
     };
     for (size_t j = 0; j < sizeof(distant)/sizeof(distant[0]); ++j) {
         int subtype = distant[j].subtype;
