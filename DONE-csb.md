@@ -14979,3 +14979,12 @@ performance on other GPUs.
 The original-media route test checks the stair at map 1 (17,1,E). All
 30,464 indexed pixels match the Tsugaru reference. The controlled pose
 verifies the view after transition, without proving traversal.
+
+## CSB creature teleporter door landing
+
+One-hop C01 traversal now accepts a C00 door target without an additional
+door-state admission check, following F0267 list linking. The tick suite
+passed 5,157 checks and 420 F31E/J integer-dispatched probes passed. New
+controlled probes relocate an original isolated door and test six raw
+states with rotation and sound. Mixed door chains and occupied or
+cross-map destinations remain guarded.

@@ -4743,7 +4743,7 @@ Inspect the Mace and Mace of Order in natural throws and close views.
 
 ## CSB creature teleporter follow-up
 
-Source-test chained, occupied and cross-map C01 targets and projectile
+Source-test mixed chains, occupied and cross-map C01 targets and projectile
 interactions before admitting them. Original CSB has no native C01 records
 for natural encounter comparison.
 

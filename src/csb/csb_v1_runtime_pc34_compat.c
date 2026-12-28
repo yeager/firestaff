@@ -45378,7 +45378,7 @@ static int csb_v1_runtime_f0225_inert_teleporter(
 }
 
 /* MOVESENS.C F0267:475-535,850-887 follows a C01 and stops on a
- * self-target, plain corridor or a pit crossed by levitating Chaos.
+ * self-target, plain corridor, door or pit crossed by levitating Chaos.
  * Reject additional chained effects.
  * F0262:78-107 rotates the group and GROUP.C F0180 restarts wandering.
  * Admit relative or absolute rotation for one active, non-attacking
@@ -45412,8 +45412,12 @@ static int csb_v1_runtime_f0225_teleporter(
         int plain_corridor = square >= 0 && (square & 0xf0) == 0x20;
         int levitated_pit = square >= 0 && (square & 0xf0) == 0x40 &&
             chaos && (chaos->attributes & CREATURE_ATTR_MASK_LEVITATION);
+        /* F0267 links the group after the isolated C00, regardless of
+         * door state. F0223's initial door admission uses the same guard. */
+        int plain_door = square >= 0 && (square & 0xf0) == 0x90 &&
+            csb_v1_runtime_f0225_plain_door(d, level, target_x, target_y);
         if ((target_x == x && target_y == y) || square < 0 ||
-            (!plain_corridor && !levitated_pit) ||
+            (!plain_corridor && !levitated_pit && !plain_door) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, level, target_x, target_y)) return 0;
     }
