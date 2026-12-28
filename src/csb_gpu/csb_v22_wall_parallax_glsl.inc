@@ -1,3 +1,7 @@
+/* Fade subpixel displacement continuously. The lower bound still avoids
+ * marching for a displacement that cannot be resolved. */
+"float wall_parallax_pixel_weight(float pixels){"
+"return smoothstep(0.25,1.0,pixels);}\n"
 /* A bounded Modern interpretation of the source wall luminance as height.
  * Dark mortar recedes into the stone. The source rectangle remains clamped
  * so the march cannot sample a neighboring atlas image. */
@@ -22,7 +26,9 @@
 /* Skip a march whose projected displacement is below a quarter pixel.
  * The UV Jacobian converts the displacement to screen pixels. */
 "vec2 pixels=vec2(ray.x*uy.y-ray.y*uy.x,ux.x*ray.y-ux.y*ray.x)/det;"
-"if(dot(pixels,pixels)<0.0625)return uv;"
+"float pixel_weight=wall_parallax_pixel_weight(length(pixels));"
+"if(pixel_weight<=0.0)return uv;"
+"ray*=pixel_weight;"
 "vec2 current=uv,previous=uv;float depth=0.0,old_depth=0.0;"
 "float h=1.0,old_h=1.0;"
 "for(int i=0;i<6;i++){"

@@ -1,3 +1,12 @@
+## CSB Modern subpixel wall relief
+
+Wall parallax now fades continuously between a quarter-pixel and
+one-pixel displacement. Below a quarter pixel the march is skipped.
+
+F31E/J wide and wall-parallax GL tests passed on default and software GL.
+The GPU fade test checks the quarter-, half-, three-quarter- and one-pixel
+weights. Natural camera motion and sustained GPU cost remain unverified.
+
 ## CSB Modern bloom threshold knee
 
 Bloom extraction now uses a quadratic transition between luminance 0.8

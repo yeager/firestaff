@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern smooths the transition to subpixel wall relief.
+
 - CSB Modern smooths bloom as small highlights cross its threshold.
 
 - CSB Modern smooths filtered depth-of-field radius changes.

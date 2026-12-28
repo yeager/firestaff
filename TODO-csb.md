@@ -1,3 +1,8 @@
+## CSB Modern subpixel wall relief review
+
+Review mortar relief at the subpixel transition during turns and at
+reduced scene scales.
+
 ## CSB Modern bloom knee motion
 
 Review near-threshold sparks during natural motion and check the halo
