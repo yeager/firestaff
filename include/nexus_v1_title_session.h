@@ -265,6 +265,7 @@ typedef struct {
     int processed, zoom_processed;
     /* The source requested outer state 8. The host owns the next route. */
     int outer_handoff;
+    Nexus_V1_TitleState0Event outer_call;
     Nexus_V1_TitleState2Result state2;
     Nexus_V1_TitleState3Plan state3;
     Nexus_V1_TitleState12Plan state12;

@@ -31,6 +31,26 @@ static int initial_dm_verified(const uint8_t *dm, size_t size)
     return hash == UINT64_C(0x8d82bb551f4c5b67);
 }
 
+int nexus_v1_title_outer_dispatch_call(const uint8_t *dm, size_t dm_size,
+    uint32_t source_state, Nexus_V1_TitleState0Event *event)
+{
+    Nexus_V1_TitleState0Event result = {0};
+    if (!event || !initial_dm_verified(dm, dm_size) ||
+        memcmp(dm + 0x107e, "\x88\x04\x8f\x03\x6e\x03\x4c\x0b", 8) ||
+        initial_long(dm + 0x1150) != 0x060319a0 ||
+        initial_long(dm + 0x1154) != 0x0601f3f8) return 0;
+    /* 0601107E preserves the returned state in R14 across calls.
+     * The delay slots at 06011092, 0601109C and 060110A6 set R4. */
+    if (source_state == 4) result.call = 0x060319a0U;
+    else if (source_state == 3 || source_state == 5 || source_state == 8) {
+        result.call = 0x0601f3f8U;
+        result.r4 = source_state == 3 ? 2U : source_state == 5 ? 3U : 1U;
+        result.arguments = 1;
+    }
+    *event = result;
+    return 1;
+}
+
 static int initial_separate(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size)
 {

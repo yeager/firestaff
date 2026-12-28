@@ -239,6 +239,13 @@ typedef struct {
 typedef int (*Nexus_V1_TitleState0ApplyCall)(void *context,
     const Nexus_V1_TitleState0Event *event, uint8_t *staged, size_t ram_size);
 
+/* Resolve the first call after the frame loop returns to 0601107E.
+ * A zero call means the outer loop resumes without an intervening call.
+ * For state four, the return from 060319A0 feeds the remaining tests
+ * for states three, five and eight. */
+int nexus_v1_title_outer_dispatch_call(const uint8_t *dm, size_t dm_size,
+    uint32_t source_state, Nexus_V1_TitleState0Event *event);
+
 /* Project the 06040150 frame prefix before dispatching a title state.
  * probe_result is the return value of 0601EC24 when called. The callback
  * executes the service, probe and stop calls in source order. It may modify

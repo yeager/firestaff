@@ -1219,6 +1219,9 @@ int main(int argc, char **argv)
                                     installed = nexus_v1_title_session_step_frame_from_work_ram(&source_title,
                                         &initial, 1, 0, 0, 0, NULL, NULL, &frame_result) &&
                                         frame_result.outer_handoff && !frame_result.processed &&
+                                        frame_result.outer_call.call == 0x0601f3f8U &&
+                                        frame_result.outer_call.arguments == 1 &&
+                                        frame_result.outer_call.r4 == 1 &&
                                         !memcmp(handoff_ram, source_title.scene_binding->scene->work_ram_high,
                                             sizeof(handoff_ram));
                                 }

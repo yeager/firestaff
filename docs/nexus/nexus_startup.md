@@ -6437,3 +6437,10 @@ While state one remains above the source zoom gate, a frame with no service
 calls updates the timer in place. The scene and cached presentation stay
 valid. Frames that need a service or enter the zoom path use the full
 transactional dispatcher.
+
+The outer dispatcher at 0601107E selects 060319A0 for state four.
+States three, five and eight select 0601F3F8 with arguments two, three
+and one respectively. The return from 060319A0 replaces the state before
+the remaining tests. The session reports the state-eight call in
+`outer_call` when it reaches the handoff. The SH-2 verifier compares the
+branch sequence for nine states and checks the state-four return path.

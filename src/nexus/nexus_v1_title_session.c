@@ -1281,10 +1281,15 @@ int nexus_v1_title_session_step_state12(Nexus_TitleScreen *title,
 
 /* State four and twelve request the outer transition without changing the
  * inner state. Once requested, the inner dispatcher must not tick it again. */
-static int title_session_outer_handoff(const uint8_t *ram, Nexus_V1_TitleFrameResult *result)
+static int title_session_outer_handoff(const struct Nexus_V1_TitleSession *session,
+    Nexus_V1_TitleFrameResult *result)
 {
+    const uint8_t *ram = session->ram;
     result->outer_handoff = ram[0x64634] == 0 && ram[0x64635] == 0 &&
         ram[0x64636] == 0 && ram[0x64637] == 8;
+    if (result->outer_handoff)
+        (void)nexus_v1_title_outer_dispatch_call(session->host.dm, session->host.dm_size,
+            8, &result->outer_call);
     return result->outer_handoff;
 }
 
@@ -1304,7 +1309,7 @@ static int title_session_step_zoom_frame_with_calls(Nexus_TitleScreen *title,
     p = session->ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
-    if (title_session_outer_handoff(session->ram, &output)) {
+    if (title_session_outer_handoff(session, &output)) {
         *result = output;
         return 1;
     }
@@ -1326,7 +1331,7 @@ static int title_session_step_zoom_frame_with_calls(Nexus_TitleScreen *title,
     output.processed = output.zoom_processed || output.state2.processed;
     if (output.processed && !title_session_publish_map(title, state, ram, map, map_updated))
         goto done;
-    title_session_outer_handoff(session->ram, &output);
+    title_session_outer_handoff(session, &output);
     *result = output;
     ok = 1;
 done:
@@ -1372,7 +1377,7 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
     p = session->ram + 0x82d18;
     output.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
         ((uint32_t)p[2] << 8) | p[3];
-    if (title_session_outer_handoff(session->ram, &output)) {
+    if (title_session_outer_handoff(session, &output)) {
         *result = output;
         return 1;
     }
@@ -1464,7 +1469,7 @@ int nexus_v1_title_session_step_frame_with_calls(Nexus_TitleScreen *title,
         return 0;
     }
     if (!ok) return 0;
-    title_session_outer_handoff(session->ram, &output);
+    title_session_outer_handoff(session, &output);
     *result = output;
     return 1;
 }
@@ -1500,7 +1505,7 @@ int nexus_v1_title_session_step_frame_from_work_ram(Nexus_TitleScreen *title,
         const uint8_t *p = session->ram + 0x82d18;
         pending.source_state = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
             ((uint32_t)p[2] << 8) | p[3];
-        if (title_session_outer_handoff(session->ram, &pending)) {
+        if (title_session_outer_handoff(session, &pending)) {
             *result = pending;
             return 1;
         }
@@ -1533,7 +1538,7 @@ int nexus_v1_title_session_step_outer_frame(Nexus_TitleScreen *title,
         Nexus_V1_TitleFrameResult quiet = {0};
         int quiet_trigger;
         quiet.source_state = 1;
-        if (!title_session_outer_handoff(session->ram, &quiet) &&
+        if (!title_session_outer_handoff(session, &quiet) &&
             nexus_v1_title_zoom_camera_word_from_work_ram(session->ram, 0x100000u,
                 &camera_word) && camera_word > 36 &&
             nexus_v1_title_outer_prelude_apply(session->host.dm, session->host.dm_size,
