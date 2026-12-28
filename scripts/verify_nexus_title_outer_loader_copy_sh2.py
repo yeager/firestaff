@@ -582,6 +582,54 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR command budget exceeded")
 
+    def slot_six_service(self, pointer, respond):
+        self.r[4], self.pr = pointer, 0xffffffff
+        pc = 0x002083f4
+        for _ in range(4096):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11) or op & 0xf0ff == 0x400b:
+                if op >> 12 in (10, 11):
+                    dest = pc + 4 + signed(op & 4095, 12)*2
+                    is_call = op >> 12 == 11
+                else:
+                    dest, is_call = self.r[(op >> 8) & 15], True
+                if is_call:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if not is_call:
+                    pc = dest
+                    continue
+                saved_pr = self.pr
+                if dest == 0x00208a28:
+                    args = self.r[4:8]
+                    self.command_packet(dest, args, respond(0x00208fcc, 64, None)[0])
+                elif dest == 0x00208610:
+                    self.r[0] = self.slot_io(dest, respond)
+                elif dest == 0x00208572:
+                    self.r[0] = self.small_tick_helper(dest, self.r[4], respond)
+                else:
+                    raise ValueError(f"Unexpected SWTCHR slot-six call {dest:x}")
+                self.pr = saved_pr
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR slot-six budget exceeded")
+
     def slot_five_service(self, pointer, respond):
         self.r[4], self.pr = pointer, 0xffffffff
         pc = 0x002080f8
@@ -1158,6 +1206,16 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
 
     def plain(self, pc):
         op = self.read(pc, 2)
+        n, m = (op >> 8) & 15, (op >> 4) & 15
+        if op & 0xf00f == 0x600f:  # EXTS.W
+            self.r[n] = signed(self.r[m] & 65535, 16) & 0xffffffff
+            return
+        if op & 0xf00f == 0x200b:  # OR Rm,Rn
+            self.r[n] |= self.r[m]
+            return
+        if op & 0xf00f == 0x000d:  # MOV.W @(R0,Rm),Rn
+            self.r[n] = signed(self.read((self.r[0] + self.r[m]) & 0xffffffff, 2), 16) & 0xffffffff
+            return
         if op & 0xf00f == 0x000e:  # MOV.L @(R0,Rm),Rn
             n, m = (op >> 8) & 15, (op >> 4) & 15
             self.r[n] = self.read((self.r[0] + self.r[m]) & 0xffffffff, 4)
@@ -1382,6 +1440,10 @@ def main():
             'uint8_t *l,size_t ls,uint32_t t,uint32_t a,uint32_t b,uint32_t c,uint32_t d,'
             'uint8_t *h,size_t hs,Nexus_V1_SwtchrTickInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_command_execute(s,n,l,ls,t,a,b,c,d,h,hs,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_slot_six(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_slot_six(s,n,h,hs,l,ls,count,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_slot_five(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -2494,6 +2556,64 @@ def main():
                             f"{result.value}/{expected} calls_diff={[(a,b) for a,b in zip(calls, normalized) if a != b][:5]} lengths={len(calls)}/{len(normalized)} "
                             f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
                             f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            slot_six = lib.swtchr_slot_six
+            slot_six.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for length in (0, 1, 3, 5):
+                for failure in range(length + 1):
+                    seed = bytearray(before)
+                    seed[0x10:0x10+len(swtchr)] = swtchr
+                    for off, value in ((0x9640, 0x00280000), (0x801dc, length), (0x801e0, 1)):
+                        seed[off:off+4] = value.to_bytes(4, "big")
+                    for i in range(length):
+                        values = (0x1200+i, 0xfffffffe if i % 2 else 0x3400+i,
+                                  0xfffffffe if i % 3 else 0x5600+i)
+                        for j, value in enumerate(values):
+                            off = 0x801e4 + 12*i + 4*j
+                            seed[off:off+4] = value.to_bytes(4, "big")
+                    high_case = bytearray(high_seed)
+                    def respond_six(target, arg, count):
+                        if target == 0x00208fcc:
+                            return int(sum(1 for c in machine.calls if c[0] == target) == failure), count
+                        if target == 0x002032ea:
+                            return 64, count
+                        return 0x12, count
+                    machine = SwtchrStatusMachine(seed, high_case)
+                    machine.write(0x00290000, 4, 0)
+                    seed = bytearray(machine.low)
+                    expected = machine.slot_six_service(0x00290000, respond_six)
+                    expected_count = machine.read(0x00290000, 4)
+                    machine.write(0x00290000, 4, 0)
+                    ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                    hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                    calls = []
+                    @tick_invoke_type
+                    def six_call(_ctx, event, packet, count, hp, lp, result):
+                        call = event.contents
+                        if call.target == 0x00208fcc:
+                            calls.append((call.target, call.r4, ctypes.string_at(packet, 5)))
+                            result[0] = int(sum(1 for c in calls if c[0] == call.target) - 1 == failure)
+                        elif call.target == 0x00208610:
+                            calls.append((0x00204d12, 0, None, None))
+                            ctypes.memmove(lp + 0x80040, bytes([0x12]), 1)
+                            result[0] = 0
+                        else:
+                            calls.append((call.target, call.r4, None, None))
+                            result[0] = 1 if call.target == 0x00208572 else 64
+                        return 1
+                    count, result = ctypes.c_uint32(), ctypes.c_uint32()
+                    ok = slot_six(swtchr, len(swtchr), hr, len(hr), ram, len(ram),
+                        ctypes.byref(count), six_call, None, ctypes.byref(result))
+                    normalized = [(c[0] if c[0] != 0x002032ea else 0x00208572, *c[1:])
+                                  for c in machine.calls]
+                    if (not ok or result.value != expected or count.value != expected_count or
+                        bytes(ram) != machine.low or bytes(hr) != machine.high or calls != normalized):
+                        raise ValueError(f"SWTCHR slot six differs: {length,failure} "
+                            f"{result.value}/{expected} {count.value}/{expected_count} "
+                            f"calls={calls}/{normalized} "
+                            f"low={[(i,ram[i],machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:12]}")
+            print("PASS: SWTCHR slot-six queue against retail SH-2")
             command = lib.swtchr_command
             command.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 *([ctypes.c_uint32] * 5), ctypes.c_void_p, ctypes.c_size_t, tick_invoke_type,

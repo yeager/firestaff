@@ -179,6 +179,11 @@ int nexus_v1_title_swtchr_command_execute(const uint8_t *source, size_t source_s
     uint32_t r5, uint32_t r6, uint32_t r7, uint8_t *high_ram, size_t high_size,
     Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
 
+/* Execute the 002083F4 queue handler for slot six. */
+int nexus_v1_title_swtchr_slot_six(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
+
 /* Execute slot five at 002080F8 using the source loop counter. */
 int nexus_v1_title_swtchr_slot_five(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,

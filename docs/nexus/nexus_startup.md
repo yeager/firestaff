@@ -6774,3 +6774,10 @@ retail SH-2 execution. Transfer services remain delegated to the host.
 00208A28 and eight-byte 00208AAA command packets for 00208FCC.
 The callback receives the packet for the duration of the call.
 Retail SH-2 comparisons cover byte truncation and the returned value.
+
+`nexus_v1_title_swtchr_slot_six` models the 002083F4 queue handler
+and connects it to native tick dispatch. It emits the source command
+packet, records the status byte, compacts the remaining records and
+updates the queue flag after the status check. The implementation rejects
+queues larger than 255 entries. Retail SH-2 comparisons cover empty queues,
+sentinel fields and stopping at each tested entry.
