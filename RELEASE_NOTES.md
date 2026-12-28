@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern preserves both rows of ribs and the recessed eye sockets on distant bone piles.
 - CSB Modern uses a lighter Shank mesh at distance.
 - CSB Modern uses a lighter chest mesh at distance.
 - CSB Modern uses a lighter Dragon Steak mesh at distance.

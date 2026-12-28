@@ -5014,3 +5014,9 @@ Review strap and closure during natural throws and measure sustained frame times
 
 Verify natural monster tracking after a party crosses a pit or teleporter.
 The controlled F31E fixture covers scent updates only.
+
+## CSB G540 distance review
+
+Inspect the gaps between ribs and the ends of long bones during natural
+throws across C14. Compare the remaining 65 silhouette differences with
+the original floor graphic before adjusting the thinner shafts.

@@ -15851,3 +15851,27 @@ On the local AMD Radeon integrated GPU, F31E median milliseconds at
 157.21/131.72/85.78/45.58 at 7680x2160. F31J measured
 59.46/53.60/34.26/27.16 and 147.03/125.16/89.00/45.11.
 These short static samples do not establish sustained gameplay performance.
+
+## CSB G540 Bones at C14
+
+Both F31 editions select the same 80 by 20 source graphic (2ac60ef8)
+for C10 subtypes 5 and 52. The distant Bob mesh keeps all 25 components,
+including the unchanged skull, with 1,388 triangles instead of 2,020.
+The near packet stayed byte-identical. Direct overhead tests verified
+eleven rib positions, ten gaps and the two recessed eye sockets.
+
+The comparison excluded 175 black samples because black represents
+both shadows and recesses. The near mesh matched 1,359 of the remaining
+1,425 silhouette positions. The distant mesh matched 1,360. Projected
+near and distant silhouettes overlapped by 95.1% to 96.5% across four
+angles. The remaining contour differences are visible in the thin bones.
+
+Both subtypes submitted 6,060, 4,164 and 6,060 vertices at D1, D2 and D1.
+Both GL paths restored D1 exactly. D2 changed 4,185 pixels on default GL
+and 4,163 on software GL. Alternating all 25 fixed item types preserved
+shape and texture identities on the floor and in flight. All 63 prior
+exports were unchanged. The DM1 item and waterskin CPU and GL tests passed.
+
+Three local runs of 2,000 moving placements measured median floor
+packet CPU time of 3.28 microseconds nearby and 2.08 at distance.
+Flight took 7.90 and 5.63 microseconds. The timings exclude GPU drawing.

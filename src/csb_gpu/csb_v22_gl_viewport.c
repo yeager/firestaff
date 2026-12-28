@@ -143,7 +143,9 @@ enum {
     FIXED_RABBIT_FOOT, FIXED_ROPE, FIXED_DAWN_MIRROR, FIXED_MOONSTONE, FIXED_PENDANT,
     FIXED_GREEN_BOX, FIXED_BLUE_BOX, FIXED_ASHES, FIXED_BONES, FIXED_CORBUM,
     FIXED_ITEM_COUNT, FIRST_FIXED_ITEM = 10,
-    CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT
+    CSB_WEAPON_MODELS = FIRST_FIXED_ITEM + FIXED_ITEM_COUNT,
+    /* The C14 bone pile shares its near palette, but has a separate mesh. */
+    BONES_FAR_SHAPE = CSB_WEAPON_MODELS, CSB_WEAPON_SHAPES
 };
 
 /* Each distance has its own lazily populated shape slots. Both use
@@ -319,8 +321,8 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[CSB_WEAPON_MODELS];
-    int weapon_vertex_count[CSB_WEAPON_MODELS], weapon_texture_valid[CSB_WEAPON_MODELS];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[CSB_WEAPON_SHAPES];
+    int weapon_vertex_count[CSB_WEAPON_SHAPES], weapon_texture_valid[CSB_WEAPON_MODELS];
     uint64_t weapon_texture_id[CSB_WEAPON_MODELS];
     uint8_t weapon_color[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t weapon_detail[CSB_WEAPON_MODELS][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -440,7 +442,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->sword_template);
     free(state->dagger_template);
     free(state->axe_template);
-    for (slot = 0; slot < CSB_WEAPON_MODELS; ++slot)
+    for (slot = 0; slot < CSB_WEAPON_SHAPES; ++slot)
         free(state->weapon_template[slot]);
     free(state->waterskin_template[0]);
     free(state->waterskin_template[1]);
@@ -1737,7 +1739,7 @@ static int fixed_item_kind(int type, int subtype, int graphic)
     return -1;
 }
 
-static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flying,
+static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flying, int distant,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
@@ -1781,14 +1783,17 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
                    "fixed item cache size");
     if (kind < 0 || kind >= FIXED_ITEM_COUNT) return 0;
     const int model = FIRST_FIXED_ITEM + kind;
+    const int reduced = distant && kind == FIXED_BONES;
+    const int shape = reduced ? BONES_FAR_SHAPE : model;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (!state->weapon_template[model]) {
-        state->weapon_template[model] = malloc(capacity * sizeof(float));
-        if (!state->weapon_template[model] ||
-            !builds[kind](state->weapon_template[model], capacity,
-                          &state->weapon_vertex_count[model])) {
-            free(state->weapon_template[model]);
-            state->weapon_template[model] = NULL;
+    if (!state->weapon_template[shape]) {
+        int (*build)(float *, size_t, int *) =
+            reduced ? csb_v22_distant_bones_build : builds[kind];
+        state->weapon_template[shape] = malloc(capacity * sizeof(float));
+        if (!state->weapon_template[shape] ||
+            !build(state->weapon_template[shape], capacity, &state->weapon_vertex_count[shape])) {
+            free(state->weapon_template[shape]);
+            state->weapon_template[shape] = NULL;
             return 0;
         }
     }
@@ -1799,9 +1804,9 @@ static int prepare_fixed_item(CSB_V22_GLViewportState *state, int kind, int flyi
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
     }
-    place_small_object(packet, state->weapon_template[model],
-        state->weapon_vertex_count[model], flying, x, z);
-    packet->extended_shape_id = shapes[kind] + (unsigned)!!flying;
+    place_small_object(packet, state->weapon_template[shape],
+        state->weapon_vertex_count[shape], flying, x, z);
+    packet->extended_shape_id = shapes[kind] + (unsigned)!!flying + 2u*reduced;
     draw->packet = packet;
     draw->rgba = state->weapon_color[model];
     draw->rgba_size = sizeof(state->weapon_color[model]);
@@ -2504,7 +2509,10 @@ static int prepare_scene_actors(
             }
             int kind = fixed_item_kind(group->type, group->object_subtype, native_graphic);
             if (kind >= 0) {
-                if (!prepare_fixed_item(state, kind, 0, actor_x, actor_z, active_palette_rgb6,
+                if (!prepare_fixed_item(state, kind, 0,
+                        csb_v22_item_is_distant(group->depth,
+                            (group->cell - runtime->party_dir + 4) & 3),
+                        actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
                 if (mirror && (kind == FIXED_GREEN_BOX || kind == FIXED_BLUE_BOX)) {
                     /* G0209 FLIP_ON_RIGHT applies to the floor pose alone. */
@@ -3154,7 +3162,10 @@ static int prepare_scene_actors(
                     kind == FIXED_MOONSTONE || kind == FIXED_PENDANT ||
                     kind == FIXED_GREEN_BOX || kind == FIXED_BLUE_BOX || kind == FIXED_ASHES ||
                     kind == FIXED_BONES || kind == FIXED_CORBUM) {
-                    if (!prepare_fixed_item(state, kind, 1, actor_x, actor_z, active_palette_rgb6,
+                    if (!prepare_fixed_item(state, kind, 1,
+                            csb_v22_item_is_distant(group->depth,
+                                (group->cell - runtime->party_dir + 4) & 3),
+                            actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;

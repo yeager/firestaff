@@ -173,7 +173,7 @@ static void check_waterskin(const float *vertices, int count, int distant)
     }
 }
 
-static float food_surface(const float *vertices, int count, float x, float z, int *band)
+static float item_surface(const float *vertices, int count, float x, float z, int bands, int *band)
 {
     float top = -INFINITY;
     for (int i = 0; i < count; i += 3) {
@@ -188,11 +188,39 @@ static float food_surface(const float *vertices, int count, float x, float z, in
         float height = p[1]+(u*(p[9]-p[1])+v*(p[17]-p[1]))/area;
         if (height > top) {
             top = height;
-            if (band) *band = (int)(4*p[3]);
+            if (band) *band = (int)(bands*p[3]);
         }
     }
-    assert(isfinite(top));
     return top*82/0.9f;
+}
+
+static float food_surface(const float *vertices, int count, float x, float z, int *band)
+{
+    float top = item_surface(vertices, count, x, z, 4, band);
+    assert(isfinite(top));
+    return top;
+}
+
+/* G540. Sample both rows of ribs between their open spaces. The skull
+ * keeps a raised bridge above the dark sockets at both distances. */
+static void check_bone_landmarks(const float *vertices, int count)
+{
+    static const int ribs[][2] = {{28,5},{35,5},{38,5},{41,5},
+        {19,13},{22,13},{25,13},{31,13},{34,13},{37,13},{40,13}};
+    static const int gaps[][2] = {{30,5},{34,5},{37,5},{40,5},
+        {23,13},{26,13},{29,13},{32,13},{35,13},{38,13}};
+    for (size_t i = 0; i < sizeof(ribs)/sizeof(ribs[0]); ++i)
+        assert(isfinite(item_surface(vertices, count, ribs[i][0]-39.5f,
+            ribs[i][1]-9.5f, 8, NULL)));
+    for (size_t i = 0; i < sizeof(gaps)/sizeof(gaps[0]); ++i)
+        assert(item_surface(vertices, count, gaps[i][0]-39.5f,
+            gaps[i][1]-9.5f, 8, NULL) == -INFINITY);
+    float bridge = item_surface(vertices, count, 25.5f, -0.5f, 8, NULL);
+    for (int row = 5; row <= 13; row += 8) {
+        int band = -1;
+        float socket = item_surface(vertices, count, 25.5f, row-9.5f, 8, &band);
+        assert(band == 4 && bridge > socket);
+    }
 }
 
 /* G047 C168 shows leaves on both sides of the hooked stem. Check the
@@ -1770,30 +1798,35 @@ int main(void)
         slopes |= 1u << ((detail[i] > 128) + 2*(detail[i+1] > 128));
     }
     assert(slopes == 15);
-    assert(!csb_v22_bones_build(front, 1, &n));
-    assert(csb_v22_bones_build(front, capacity, &n) && n == 6060);
-    assert(!csb_v22_bones_build(front, (size_t)n*8u-1, &n));
-    unsigned bone_bands = 0, bone_parts = 0;
-    for (int i = 0; i < n; ++i) {
-        const float *v = front+i*8;
-        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-        assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
-        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
-        float column = 39.5f + v[0]*82/0.9f;
-        float row = 9.5f + v[2]*82/0.9f;
-        unsigned band = (unsigned)(8*v[3]);
-        bone_bands |= 1u << band;
-        if (column < 2 && row > 16) bone_parts |= 1u;
-        if (column > 70 && row > 17) bone_parts |= 2u;
-        if (column > 30 && column < 42 && v[1] > 0.066f) bone_parts |= 4u;
-        if (column > 70 && v[1] > 0.11f) bone_parts |= 8u;
-        if (band == 4) {
-            assert(column > 59 && column < 71);
-            if (row < 6) bone_parts |= 16u;
-            if (row > 11) bone_parts |= 32u;
+    for (int distant = 0; distant <= 1; ++distant) {
+        int (*build)(float *, size_t, int *) =
+            distant ? csb_v22_distant_bones_build : csb_v22_bones_build;
+        assert(!build(front, 1, &n));
+        assert(build(front, capacity, &n) && n == (distant ? 4164 : 6060));
+        assert(!build(front, (size_t)n*8u-1, &n));
+        unsigned bone_bands = 0, bone_parts = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front+i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[1] > 0 && v[3] > 0 && v[3] < 1);
+            assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+            float column = 39.5f + v[0]*82/0.9f;
+            float row = 9.5f + v[2]*82/0.9f;
+            unsigned band = (unsigned)(8*v[3]);
+            bone_bands |= 1u << band;
+            if (column < 2 && row > 16) bone_parts |= 1u;
+            if (column > 70 && row > 17) bone_parts |= 2u;
+            if (column > 30 && column < 42 && v[1] > 0.066f) bone_parts |= 4u;
+            if (column > 70 && v[1] > 0.11f) bone_parts |= 8u;
+            if (band == 4) {
+                assert(column > 59 && column < 71);
+                if (row < 6) bone_parts |= 16u;
+                if (row > 11) bone_parts |= 32u;
+            }
         }
+        assert(bone_bands == 0x1f && bone_parts == 63);
+        check_bone_landmarks(front, n);
     }
-    assert(bone_bands == 0x1f && bone_parts == 63);
     assert(!csb_v22_bones_textures(palette, color, detail, 1));
     assert(csb_v22_bones_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     const int bone_indices[] = {15,13,2,1,0};

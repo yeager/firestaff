@@ -5869,9 +5869,9 @@ int main(int argc, char **argv)
         old_next[0] = group_record[0]; old_next[1] = group_record[1];
         group_record[0] = (uint8_t)old_count;
         group_record[1] = 0x28u | ((unsigned)old_count >> 8);
-        const int subtypes[] = {1, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36};
+        const int subtypes[] = {1, 5, 52, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36};
         for (size_t test = 0; test < sizeof(subtypes)/sizeof(subtypes[0]); ++test) {
-            int subtype = subtypes[test]; /* Waterskin, gems and food. */
+            int subtype = subtypes[test]; /* Waterskin, bones, gems and food. */
             size_t changed = 0;
             item_record[2] = (uint8_t)subtype;
             if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
@@ -5883,7 +5883,7 @@ int main(int argc, char **argv)
                 fprintf(stderr, "Floor item probe %d changed only %zu pixels\n", subtype, changed);
                 goto cleanup;
             }
-            if (subtype == 1 || subtype >= 29) {
+            if (subtype == 1 || subtype == 5 || subtype >= 29) {
                 if (!check_floor_distance(&viewport, profile, runtime, initial_palette,
                     view_projection, first, second, saved, group_record, old_next,
                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(10, subtype)))

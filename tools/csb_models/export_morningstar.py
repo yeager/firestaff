@@ -17,7 +17,7 @@ def main():
                                  "vorpal_blade", "serpent_staff", "sceptre", "dragon_spit", "horn", "wand", "ring",
                                  "complete_staff", "magnifier", "lock_picks", "choker",
                                  "rabbit_foot", "rope", "dawn_mirror", "moonstone", "pendant",
-                                 "magical_box", "ashes", "bones", "corbum", "amulet", "key",
+                                 "magical_box", "ashes", "bones", "bones_far", "corbum", "amulet", "key",
                                  "coin_stamp", "waterskin_far", "waterskin_strap", "flask_stop", "corn_husk", "corn_far",
                                  "cheese_wax", "cheese_far", "apple_stem", "apple_far", "bread", "bread_far", "worm_round", "worm_round_far", "screamer_slice",
                                  "screamer_slice_far", "shank_bone", "shank_far", "dragon_steak",
@@ -32,6 +32,7 @@ def main():
     bread = model in ("bread", "bread_far")
     round_bottle = model in ("round_potion", "round_potion_far")
     script, settings = {
+        "bones_far": ("bones", ["--set", "_distant=1"]),
         "bread_far": ("bread", ["--set", "_distant=1"]),
         "round_potion_far": ("round_potion", ["--set", "_sides=12"]),
     }.get(model, (model, []))
@@ -112,7 +113,7 @@ def main():
                      "green": 4, "blue": 6}
     elif model == "ashes":
         materials = {"pile": 0, "scattered": 1}
-    elif model == "bones":
+    elif model in ("bones", "bones_far"):
         materials = {"ribs": 0, "spine": 0, "pelvis": 0, "limbs": 0,
                      "skull": 1, "jaw": 2}
     elif model == "gem":
@@ -423,7 +424,7 @@ def main():
                             band = 2
                         else:
                             band = int(math.sin(4.72*x+2.9*z+5.23*y) > 0.1)
-                    elif model == "bones":
+                    elif model in ("bones", "bones_far"):
                         # G540 has paired dark sockets and a shaded nasal cavity.
                         x, y, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))

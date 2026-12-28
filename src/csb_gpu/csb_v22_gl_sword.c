@@ -1431,19 +1431,35 @@ int csb_v22_ashes_textures(const uint8_t palette[16][3], uint8_t *color,
  * retains this aspect in flight. M564 entries 147 and 198 both name Bones. */
 #include "csb_v22_bones_mesh.inc"
 
+#include "csb_v22_bones_far_mesh.inc"
+
+static void bone_triangle(float *triangle, const SwordPoint *points,
+                          unsigned a, unsigned b, unsigned c, unsigned band)
+{
+    sword_triangle(triangle, points[a], points[b], points[c], 0);
+    /* Split each metal-mask band into two 16-texel palette strips. */
+    for (int j = 0; j < 3; ++j)
+        triangle[j*8+3] = 0.125f*band + 0.5f*triangle[j*8+3];
+}
+
 int csb_v22_bones_build(float *vertices, size_t capacity, int *vertex_count)
 {
     size_t faces = sizeof(bones_faces)/sizeof(bones_faces[0]);
-    if (!vertices || !vertex_count || capacity < faces*3u*8u) return 0;
-    for (size_t i = 0; i < faces; ++i) {
-        float *triangle = vertices+i*24u;
-        sword_triangle(triangle, bones_points[bones_faces[i].a],
-                       bones_points[bones_faces[i].b],
-                       bones_points[bones_faces[i].c], 0);
-        /* Split each metal-mask band into two 16-texel palette strips. */
-        for (int j = 0; j < 3; ++j)
-            triangle[j*8+3] = 0.125f*bones_faces[i].material + 0.5f*triangle[j*8+3];
-    }
+    if (!vertices || !vertex_count || capacity < faces*24u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        bone_triangle(vertices+i*24u, bones_points, bones_faces[i].a,
+            bones_faces[i].b, bones_faces[i].c, bones_faces[i].material);
+    *vertex_count = (int)(faces*3u);
+    return 1;
+}
+
+int csb_v22_distant_bones_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    size_t faces = sizeof(bones_far_faces)/sizeof(bones_far_faces[0]);
+    if (!vertices || !vertex_count || capacity < faces*24u) return 0;
+    for (size_t i = 0; i < faces; ++i)
+        bone_triangle(vertices+i*24u, bones_far_points, bones_far_faces[i].a,
+            bones_far_faces[i].b, bones_far_faces[i].c, bones_far_faces[i].material);
     *vertex_count = (int)(faces*3u);
     return 1;
 }
