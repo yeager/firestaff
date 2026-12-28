@@ -5,6 +5,7 @@
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
+#include "csb_v22_slime_devil.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -15,7 +16,7 @@ static const struct {
     int type, height;
     uint8_t colors[4];
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
-    {0, 84, {9,3,0,11}}, {1, 64, {9,3,0,15}},
+    {0, 84, {9,3,0,11}}, {1, 64, {7,6,10,0}},
     {2, 48, {4,14,0,15}}, {3, 61, {9,8,0,11}},
     {4, 64, {0,12,8,11}}, {6, 60, {6,3,0,7}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
@@ -43,6 +44,13 @@ typedef struct {
 } CSB_SlotMesh;
 
 #define SLOT_MESH(name) {name##_points, name##_faces, sizeof(name##_faces) / sizeof(name##_faces[0])}
+
+/* ReDMCSB DUNVIEW.C G0219:1628 and DEFS.H:2392 give the Slime
+ * Devil G588/589. DUNGEON.C G0243:675 (0xA625) and F0115:5321-5346
+ * allow the raised hands and open mouth from every direction. */
+static const CSB_SlotMesh slime_devil[] = {
+    SLOT_MESH(slime_devil), SLOT_MESH(slime_devil_attack)
+};
 
 /* ReDMCSB DEFS.H:2392 and DUNVIEW.C G0219:1635, F0115:5315-5394
  * select M618+23 for C08 at rest. F31E/J G607 is 64x13 with only
@@ -93,7 +101,10 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *
             out[2] = v[2];
             out[3] = ((face[3] % 4) + 0.5f) * 0.25f;
             out[4] = (face[3] / 4 + 0.5f) / rows;
-            if (type == 4) {
+            if (type == 1) {
+                out[3] += v[0] * 0.32f;
+                out[4] += (0.36f - v[1]) * 0.60f;
+            } else if (type == 4) {
                 /* Leave a margin even across the 109-pixel G597 side. */
                 out[3] += v[0] * 0.18f;
                 out[4] += (0.35f - v[1]) * 0.57f;
@@ -138,8 +149,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int asset = csb_v22_shared_creature_index(type);
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
-    if (type == 8)
-        return slot_mesh_build(&rive[attack], type, 0, vertices, capacity, vertex_count);
+    if (type == 1 || type == 8) {
+        const CSB_SlotMesh *model = type == 1 ? slime_devil : rive;
+        return slot_mesh_build(&model[attack], type, 0, vertices, capacity, vertex_count);
+    }
     if (type == 4 || type == 16) {
         int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
         const CSB_SlotMesh *model = type == 4 ? hellhound : ant_man;
@@ -164,13 +177,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    /* F31 M618+4/5, +33/34 and +67/68 have distinct
+    /* F31 M618+33/34 and +67/68 have distinct
      * front and attack heights. */
     /* ReDMCSB DUNVIEW.C G0219:1641, F0115:5319-5394. F31E/J
      * G627..629 are 49 px high. G630 reaches 56 with raised sparks.
      * The shared builder normalizes each pose independently. */
-    float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
-                       type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+    float rise = type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 14 && attack ? 56.0f/49.0f :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     if (type == 15) {
@@ -315,6 +327,34 @@ static int vexirk_tie(float u, float v)
     return 1;
 }
 
+/* Infer a damp, uneven membrane from the mottled green in G588-589.
+ * The edged horns and the inside of the mouth scatter more light. */
+int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.27f, 0.33f, 0.29f, 0.78f, 0.47f, 0.57f, 0.61f, 0.53f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/192)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot < 3) {
+            float u = (x%144)/143.0f, v = (y%192)/191.0f;
+            float h = slime_field(u,v,36);
+            nx = 0.78f*(h - slime_field(u + 0.01f,v,36));
+            ny = 0.78f*(h - slime_field(u,v + 0.01f,36));
+            rough += 0.14f*(slime_field(u,v,8) - 0.5f);
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 /* F31 has indexed colors only. Approximate coarse fur with sweeping
  * grooves along the coat and mane. Keep the eyes and fangs smooth. */
 int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity)
@@ -391,10 +431,11 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 4 || type == 8 || type == 16 || type == 17 ||
+        if (type == 1 || type == 4 || type == 8 || type == 16 || type == 17 ||
             (type == 14 && material == 0)) {
             /* C16 needs two extra rows for eyes, teeth, wood and
-             * highlights. C04, C08 and C17 use one extra row each. */
+             * highlights. C01, C04, C08 and C17 use one extra row each. */
+            static const uint8_t slime_lower[] = {9, 5, 12, 3};
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
@@ -403,12 +444,28 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
+                      : type == 1 ? slime_lower[material]
                       : type == 4 ? hound_lower[material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;
-            for (int c = 0; c < 3; ++c)
-                rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+            if (type == 1 && row == 0 && material < 2) {
+                /* Blend green 6/7 and the mottled patches of A from the
+                 * active DAC. Keep B transparent in the source mask. */
+                v = y/191.0f;
+                float field = 0.18f*slime_field(u,v,8) +
+                              0.42f*slime_field(u,v,23) +
+                              0.40f*slime_field(u,v,47);
+                float fleck = fminf(1, fmaxf(0, (field - 0.43f)*2.85f));
+                for (int c = 0; c < 3; ++c) {
+                    float base = palette[color][c]*(0.67f + 0.33f*field);
+                    rgba[dst+c] = (uint8_t)((base*(1-fleck) +
+                        palette[10][c]*fleck)*(255.0f/63.0f));
+                }
+            } else {
+                for (int c = 0; c < 3; ++c)
+                    rgba[dst+c] = (uint8_t)(palette[color][c] * (255.0f/63.0f));
+            }
             rgba[dst+3] = 255;
             continue;
         }
@@ -418,13 +475,6 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             /* F31 G653/G656 show the striped shell in indices 9 and 10.
              * Keep the active CSB palette and the shared rest-space streaks. */
             shade = material == 0 ? 0.82f + 0.18f*oitu_shell(u, v) : 0.96f;
-        } else if (type == 1) {
-            /* F31 C01 is a soft, mottled mass. Keep its active DAC
-             * colors while varying the surface without masonry seams. */
-            float field = 0.55f*slime_field(u,v,4) +
-                          0.30f*slime_field(u,v,8) +
-                          0.15f*slime_field(u,v,24);
-            shade = 0.78f + 0.24f*field;
         } else {
             float row = floorf(v*34.0f);
             float a = fabsf(sinf(3.14159265f * (u*23.0f + fmodf(row, 2.0f)*0.5f)));

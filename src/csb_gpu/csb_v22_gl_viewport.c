@@ -212,6 +212,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *rockpile_detail;
     int rockpile_attack_texture_valid;
     uint64_t rockpile_attack_texture_id;
+    uint8_t *slime_devil_detail;
     uint8_t *hellhound_detail;
     uint8_t *ant_man_detail;
     uint8_t *oitu_detail;
@@ -419,6 +420,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_rgba[slot]);
     free(state->rockpile_attack_rgba);
     free(state->rockpile_detail);
+    free(state->slime_devil_detail);
     free(state->hellhound_detail);
     free(state->ant_man_detail);
     free(state->oitu_detail);
@@ -3696,6 +3698,9 @@ static int prepare_scene_actors(
                     if (!csb_v22_swamp_slime_aspect_for_group_pc34(group,
                         member, &slime_aspect, &mirror)) return -1;
                     attack = slime_aspect == CSB_V22_F31_SWAMP_SLIME_ATTACK;
+                    /* G0243:675 has no side or rear. Cache only the two
+                     * source poses, keeping the mirror flag independent. */
+                    delta = 2;
                     break;
                 case 2:
                     if (!csb_v22_giggler_aspect_for_group_pc34(group,
@@ -3851,6 +3856,16 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
+                if (group->creature_type == 1 && !state->slime_devil_detail) {
+                    state->slime_devil_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->slime_devil_detail ||
+                        !csb_v22_slime_devil_detail(state->slime_devil_detail,
+                                             CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->slime_devil_detail);
+                        state->slime_devil_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 4 && !state->hellhound_detail) {
                     state->hellhound_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->hellhound_detail ||
@@ -3936,6 +3951,10 @@ static int prepare_scene_actors(
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                if (group->creature_type == 1) {
+                    draws[count].detail_rgba = state->slime_devil_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                }
                 if (group->creature_type == 4) {
                     draws[count].detail_rgba = state->hellhound_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;

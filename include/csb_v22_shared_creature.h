@@ -25,6 +25,8 @@ int csb_v22_rockpile_attack_texture(const uint8_t palette_rgb6[16][3],
                                      uint8_t *rgba, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Rockpile material slots. */
 int csb_v22_rockpile_detail(uint8_t *detail, size_t capacity);
+/* Linear tangent normal RGB and roughness A for the Slime Devil. */
+int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Hellhound. */
 int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Ant Man and club. */

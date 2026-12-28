@@ -28,6 +28,8 @@ int main(void)
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
     palette[3][0] = 27; palette[3][1] = 9;
+    palette[6][1] = 36;
+    palette[7][1] = 54;
     palette[8][0] = 63;
     palette[9][0] = 63; palette[9][1] = 45;
     palette[10][0] = 54; palette[10][1] = 36; palette[10][2] = 27;
@@ -75,7 +77,7 @@ int main(void)
                     assert(fabsf(bottom - unit * (type == 17 ? floors[pose] : 0)) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
-                } else if (type == 8 && attack)
+                } else if ((type == 1 || type == 8) && attack)
                     assert(count != reference_count);
                 else
                     assert(count == reference_count);
@@ -96,14 +98,15 @@ int main(void)
                             reference, capacity, &reference_count));
                     }
                 }
-                if (type == 8 && !attack)
+                if ((type == 1 || type == 8) && !attack)
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)) == 0);
                 else if (count == reference_count && (direction != 2 || attack))
                     assert(memcmp(vertices, reference, (size_t)count * 8u * sizeof(float)));
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     const float *front = reference + i*8;
-                    if (!attack && type != 4 && type != 8 && type != 16 && type != 17) {
+                    if (!attack && type != 1 && type != 4 && type != 8 &&
+                        type != 16 && type != 17) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
                         float x = direction == 0 ? -front[0] :
@@ -136,7 +139,35 @@ int main(void)
                              type == 8 ? 0.99f/(13.0f*0.9f/82.0f) :
                              type == 11 ? 99.0f/80.0f :
                              type == 14 ? 56.0f/49.0f : 80.0f/26.0f;
-            if (type == 8) {
+            if (type == 1) {
+                /* C01 has no side or rear. Preserve both G588 and G589
+                 * extents and leave explicit mirroring to the viewport. */
+                for (int pose = 0; pose < 2; ++pose) {
+                    assert(csb_v22_shared_creature_build(type, 2, pose,
+                        reference, capacity, &reference_count));
+                    float left = 0, right = 0, top = 0, bottom = 1;
+                    unsigned mask = 0;
+                    for (int i = 0; i < reference_count; ++i) {
+                        const float *v = reference + i*8;
+                        left = fminf(left, v[0]);
+                        right = fmaxf(right, v[0]);
+                        bottom = fminf(bottom, v[1]);
+                        top = fmaxf(top, v[1]);
+                        mask |= 1u << ((int)(4*v[3]) + 4*(int)(2*v[4]));
+                    }
+                    assert(mask == 0xff && bottom == 0);
+                    assert(fabsf(top - (pose ? 67 : 64)*0.9f/82) < 0.0001f);
+                    assert(fabsf(right - left - (pose ? 64 : 53)*0.9f/82) < 0.0001f);
+                    for (int dir = 0; dir < 4; ++dir) {
+                        assert(!csb_v22_shared_creature_build(type, dir, pose,
+                            vertices, (size_t)reference_count*8u - 1u, &count));
+                        assert(csb_v22_shared_creature_build(type, dir, pose,
+                            vertices, capacity, &count));
+                        assert(count == reference_count);
+                        assert(memcmp(vertices, reference, (size_t)count*8u*sizeof(float)) == 0);
+                    }
+                }
+            } else if (type == 8) {
                 /* G607 is a sparse 64x13 field of lights, independent
                  * of the geometry and pose deformation of DM1 C08. */
                 assert(fabsf(front_height - 13.0f*0.9f/82.0f) < 0.0001f);
@@ -278,13 +309,23 @@ int main(void)
             }
         }
         if (type == 1) {
-            unsigned char low = 255, high = 0;
-            for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
-                unsigned char value = texture[((size_t)y * 576u + x) * 4u];
-                if (value < low) low = value;
-                if (value > high) high = value;
+            const int colors[] = {7, 6, 10, 0, 9, 5, 12, 3};
+            for (int slot = 0; slot < 8; ++slot) {
+                unsigned char low = 255, high = 0;
+                for (int y = 0; y < 192; ++y) for (int x = 0; x < 144; ++x) {
+                    size_t pixel = (y + 192*(slot/4))*576 + x + 144*(slot%4);
+                    const uint8_t *p = texture + 4*pixel;
+                    if (slot < 2) {
+                        if (p[0] < low) low = p[0];
+                        if (p[0] > high) high = p[0];
+                        /* The darkest fold can use 67% of palette 6. */
+                        if (slot == 0) assert(p[1] >= 145 && p[1] <= 218);
+                        else assert(p[1] >= 97 && p[1] <= 145);
+                    } else for (int c = 0; c < 3; ++c)
+                        assert(p[c] == (uint8_t)(palette[colors[slot]][c]*(255.0f/63.0f)));
+                }
+                if (slot < 2) assert(high > low + 100);
             }
-            assert(high > low + 10);
         }
         if (type == 0 || type == 24)
             assert(texture[0] > 200 && texture[1] > 100 && texture[2] == 0);
@@ -359,6 +400,22 @@ int main(void)
         assert(stone_detail > 100 && bark_detail > 100);
     }
     int count = 0;
+    assert(!csb_v22_slime_devil_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
+    assert(!csb_v22_slime_devil_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
+    assert(csb_v22_slime_devil_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));
+    int ridges = 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        const uint8_t *p = texture + (y*576 + x)*4;
+        int slot = (y/192)*4 + x/144;
+        if (slot < 3) {
+            assert(p[3] < 110 && p[2] > 238);
+            ridges += abs((int)p[0] - 128) > 5;
+        } else {
+            assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
+            assert(p[3] > 110);
+        }
+    }
+    assert(ridges > 10000);
     assert(!csb_v22_hellhound_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_hellhound_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_hellhound_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

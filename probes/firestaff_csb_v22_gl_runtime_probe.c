@@ -654,21 +654,26 @@ done:
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. For C04, C16 and C17 check the
+ * so test its silhouette and yellow eyes. For C01, C04, C16 and C17 check the
  * silhouette and the complete visible palette of each aspect. */
 static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
+    static const uint8_t slime[] = {7, 6, 10, 0, 9, 5, 12, 3};
     static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
-    const uint8_t *slots = type == 4 ? hound : type == 8 ? rive :
+    const uint8_t *slots = type == 1 ? slime : type == 4 ? hound : type == 8 ? rive :
                            type == 16 ? ant : muncher;
-    const size_t slot_count = type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
+    const size_t slot_count = type == 1 ? sizeof(slime) : type == 4 ? sizeof(hound) :
+                              type == 8 ? sizeof(rive) :
                               type == 16 ? sizeof(ant) : sizeof(muncher);
+    /* DUNVIEW.C G0219:1628 uses packed 0x0B for the Slime Devil. */
+    const uint8_t clear = type == 1 ? 11 : 4;
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
+        {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
@@ -690,7 +695,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int delta = poses[pose].delta, count;
         int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
-        int different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
+        int gold = 0, different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
         if (!vertices ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 item, indexed, sizeof(indexed), &receipt) ||
@@ -701,7 +706,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             float sy = (height - y - 0.5f) * (item == 608 ? 0.99f / height : unit);
             for (int x = 0; x < width; ++x) {
                 float sx = (x + 0.5f - width*0.5f) * unit, nearest = -INFINITY;
-                uint8_t source = indexed[y*width + x], projected = 4;
+                uint8_t source = indexed[y*width + x], projected = clear;
                 if (source > 15) goto done;
                 for (int i = 0; i < count; i += 3) {
                     const float *a = vertices + i*8, *b = a+8, *c = b+8;
@@ -720,18 +725,19 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 }
                 source_colors |= 1u << source;
                 mesh_colors |= 1u << projected;
-                raw_hits += projected != 4 && source != 4;
-                raw_union += projected != 4 || source != 4;
+                raw_hits += projected != clear && source != clear;
+                raw_union += projected != clear || source != clear;
                 /* F31 paints a long floor shadow under G635-638.
                  * Estimate body coverage independently of that shadow
                  * by excluding indices 0/C in the lower two fifths. */
                 if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
-                    source = 4;
+                    source = clear;
                 different += projected != source;
-                intersection += projected != 4 && source != 4;
-                combined += projected != 4 || source != 4;
+                intersection += projected != clear && source != clear;
+                combined += projected != clear || source != clear;
                 eyes += projected == 11 && source == 11;
                 dark += projected == 0 && source == 0;
+                gold += projected == 9 && source == 9;
                 yellow += projected == 11;
                 white += projected == 15;
             }
@@ -743,10 +749,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 goto done;
         } else {
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
-                   type == 4 ? "Hellhound" : type == 16 ? "Ant Man" : "Muncher",
+                   type == 1 ? "Slime Devil" : type == 4 ? "Hellhound" :
+                   type == 16 ? "Ant Man" : "Muncher",
                    item, intersection, combined,
                    mesh_colors, source_colors, raw_hits, raw_union);
             if (mesh_colors != source_colors) goto done;
+            /* G589 raises both hands and opens a larger black mouth.
+             * Check black and gold at original pixel positions. */
+            if (type == 1 && (dark < (attack ? 120 : 50) ||
+                              gold < (attack ? 38 : 58))) goto done;
             /* G599 has 196 yellow and 233 white pixels. Both layers
              * of the flame must extend beyond the eyes and fangs. */
             if (item == 599 && (yellow < 130 || white < 150)) goto done;
@@ -754,7 +765,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
         ++checked;
     }
-    ok = checked == (type == 8 ? 2 : 4);
+    ok = checked == (type == 1 || type == 8 ? 2 : 4);
 done:
     free(vertices);
     return ok;
@@ -4697,10 +4708,10 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            /* DUNGEON.C G0243:691 and DUNVIEW.C F0115:5321-5331:
-             * C08 has neither side nor rear graphics. Direction alone
-             * must leave every rendered pixel unchanged for the Rive. */
-            int direction_failed = types[type] == 8
+            /* DUNGEON.C G0243:675,691 and DUNVIEW.C F0115:5321-5331.
+             * Neither Slime Devil nor Rive has side or rear graphics.
+             * Direction alone must leave every rendered pixel unchanged. */
+            int direction_failed = types[type] == 1 || types[type] == 8
                 ? (changes[1] != 0 || changes[2] != 0)
                 : (changes[1] < 100u || changes[2] < 100);
             if (changes[0] < 100 || direction_failed ||
@@ -5479,38 +5490,46 @@ int main(int argc, char **argv)
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *slime = NULL;
-        size_t changed[3] = {0};
+        static const char *const captures[] = {
+            "FIRESTAFF_CSB_V22_SLIME_CAPTURE", "FIRESTAFF_CSB_V22_SLIME_MIRROR_CAPTURE",
+            "FIRESTAFF_CSB_V22_SLIME_ATTACK_CAPTURE",
+            "FIRESTAFF_CSB_V22_SLIME_ATTACK_MIRROR_CAPTURE"
+        };
+        size_t changed[4] = {0};
         int slot, pose;
         if (!record || record[4] != 7u) goto cleanup;
         for (slot = 0; slot < runtime->active_group_state_count; ++slot)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) slime = &runtime->active_group_state[slot];
-        if (!slime || slime->aspect[0] & 0xc0u) goto cleanup;
-        record[4] = 1u; /* ReDMCSB DUNVIEW.C G0219:1628 Swamp Slime. */
-        for (pose = 0; pose < 3; ++pose) {
-            slime->aspect[0] = pose == 1 ? 0x80u :
-                               pose == 2 ? 0x40u : 0u;
+        if (!slime || slime->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 1)) goto cleanup;
+        uint8_t old_aspect = slime->aspect[0];
+        record[4] = 1u; /* ReDMCSB DUNVIEW.C G0219:1628 Slime Devil. */
+        for (pose = 0; pose < 4; ++pose) {
+            slime->aspect[0] = old_aspect | (pose << 6);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_SLIME_CAPTURE"), first))
-                goto cleanup;
+            if (!write_capture(getenv(captures[pose]), first)) goto cleanup;
+            /* F0115:5466-5468 applies aspect bit 0x40 to both poses.
+             * Compare each reflection against its unflipped partner. */
+            if (!(pose & 1)) memcpy(saved, first, pixels);
             for (i = 0; i < pixels; i += 4u)
-                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
+                changed[pose] += memcmp(first + i, (pose & 1 ? saved : second) + i, 3u) != 0;
         }
-        slime->aspect[0] = 0u;
+        slime->aspect[0] = old_aspect;
         record[4] = 7u;
         if (changed[0] < 100u || changed[1] < 100u ||
-            changed[2] < 100u || !csb_v22_gl_viewport_draw(
+            changed[2] < 100u || changed[3] < 100u ||
+            !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 Modern Swamp Slime: front=%zu attack=%zu mirror=%zu restored=yes\n",
-               changed[0], changed[1], changed[2]);
+        printf("CSB V2.2 Modern Slime Devil: front=%zu attack=%zu flips=%zu/%zu restored=yes\n",
+               changed[0], changed[2], changed[1], changed[3]);
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(

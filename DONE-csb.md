@@ -10350,6 +10350,30 @@ byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not live encounter behavior, exact coordinate-set
 height or matched emulator parity.
 
+## CSB C01 Slime Devil at rest and attacking
+
+F31E/J both decode G588 as 53×64 (pixel FNV-1a a40f78b5) and G589 as
+64×67 (ffe68b25). DUNVIEW.C G0219:1628 identifies C01 as the Slime
+Devil with transparent index B. The CSB Bob model has a horned crown,
+slanted eyes, a folded lip and two split hands. It raises the hands
+and opens its mouth in G589. DM1 keeps its own Swamp Slime model.
+The CSB renderer blends active palette indices 6, 7 and A across the
+body. Depth, mottling, surface normals and roughness are estimates.
+
+Within each original frame, silhouette intersection over union rose
+from 81.3% to 89.6% at rest and from 77.0% to 86.5% in attack. Both
+projected palette index sets match the originals before blending and
+lighting. G588 uses 3,310 vertices and 6,252 triangles. G589 uses
+3,126 vertices and 5,932 triangles. Bob reported watertight parts
+without warnings and a second export matched byte for byte.
+
+GCC and Clang checked extents, normals, texture coordinates, palette
+and material channels. F31E/J X11 and software GL probes verified
+G0243:675 and F0115:5321-5346,5466-5468. Direction changes left the
+image unchanged, both explicit flips changed the frame, and the C07
+frame was restored exactly. All four F31E captures were reviewed.
+A natural encounter remains open.
+
 ## V2.2 original F31 Swamp Slime in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1628 maps creature type 1 to native
