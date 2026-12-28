@@ -5116,8 +5116,10 @@ knot as the club turns in natural flight across C14.
 ## CSB F0266 remaining crossings
 
 Owned kinetic pairs now resolve F0216 independently in F0266 scan order.
-Extend source-backed tests to non-kinetic impacts and non-corridor crossings.
-Review natural encounters and the remaining unowned projectile fallback.
+A single adjacent fireball, lightning, poison bolt or poison cloud can
+follow owned kinetic impacts on a corridor. Extend source-backed tests to
+other mixed chains and non-corridor crossings. Review natural encounters
+and the remaining unowned projectile fallback.
 
 - Review floor and ceiling stability during continuous movement in Tsugaru-matched views, including wide and 4K output. The floor regression currently covers one fixed pose.
 

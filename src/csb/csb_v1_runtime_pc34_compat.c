@@ -45931,6 +45931,18 @@ static int csb_v1_runtime_f0225_simple_projectile(
           !(projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)));
 }
 
+/* PROJEXPL.C F0217:459-470, 565-584. These C49 impacts use
+ * the existing explosion owner; other spell kinds have separate effects. */
+static int csb_v1_runtime_f0225_explosive_spell(
+    const struct ProjectileInstance_Compat *p)
+{
+    return p && p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+        (p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
+         p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||
+         p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT ||
+         p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD);
+}
+
 /* MOVESENS.C F0266:292-310 can scan both squares. For the mixed
  * fireball route, require an identifiable F0216 source before publishing
  * any impact. A C15 spell has no allocated object; creature-created C14s
@@ -46256,7 +46268,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     int source_projectile_cell = -1, source_projectile;
     int source_ignore_impacts = 0;
     int destination_projectile_cell = -1, destination_projectile = 0;
-    int destination_ignore_impacts = 0, mixed_fireball = 0;
+    int destination_ignore_impacts = 0, mixed_explosive = 0;
     int source_pair_cells[PROJECTILE_LIST_CAPACITY], destination_pair_cells[PROJECTILE_LIST_CAPACITY];
     int source_pair_slots[PROJECTILE_LIST_CAPACITY], destination_pair_slots[PROJECTILE_LIST_CAPACITY];
     int source_pair = 0, destination_pair = 0, teleporter_route = 0;
@@ -46391,14 +46403,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                           /* F0266 checks source C14s first. The validation
                            * below admits only simple source impacts when both
                            * squares contain C14s. A single destination
-                           * fireball uses the existing F0217 burst owner. */
-                          ((source_projectile == 0 && !source_pair) ||
-                           profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL) &&
-                          profile->projectiles.entries[slots[0]].projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
-                          (profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL ||
-                           profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||
-                           profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT ||
-                           profile->projectiles.entries[slots[0]].projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD)) ||
+                           * explosive spell uses the existing F0217 burst owner. */
+                          csb_v1_runtime_f0225_explosive_spell(
+                              &profile->projectiles.entries[slots[0]])) ||
                          csb_v1_runtime_f0225_simple_projectile(
                              &profile->projectiles.entries[slots[0]]))) {
                         int primary = nx > x ? 1 : nx < x ? 3 : ny > y ? 2 : 0;
@@ -46425,8 +46432,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             }
             if (!destination_only_projectile) { free(preview); return -1; }
         }
-        /* F0266's mixed fireball route requires identifiable C14.Slot
-         * owners on both squares. Other routes retain their admission rules. */
+        /* F0266's mixed explosive route requires identifiable C14.Slot
+         * owners on both squares before any impact is published. */
         if (destination_projectile == 1 && !destination_ignore_impacts &&
             (source_projectile > 0 || source_pair)) {
             int slots[PROJECTILE_LIST_CAPACITY];
@@ -46434,9 +46441,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 d, profile->current_level, nx, ny, destination_projectile_cell,
                 slots, PROJECTILE_LIST_CAPACITY);
             if (n != 1) { free(preview); return -1; }
-            if (profile->projectiles.entries[slots[0]].projectileSubtype ==
-                PROJECTILE_SUBTYPE_FIREBALL) {
-                mixed_fireball = 1;
+            if (csb_v1_runtime_f0225_explosive_spell(
+                    &profile->projectiles.entries[slots[0]])) {
+                mixed_explosive = 1;
                 if (!csb_v1_runtime_f0225_owned_impact_source(
                         profile, &profile->projectiles.entries[slots[0]])) {
                     free(preview);
@@ -46533,7 +46540,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             profile, &impact_record, group, group_record,
             (int)((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1,
             0, source_projectile_cell, x, y, source_projectile_cell, -1,
-            mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED) : -1;
+            mixed_explosive ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
             *profile = *before;
@@ -46560,7 +46567,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             if (!g) impact = -1;
             else impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
                 profile, &impact_record, group, g, count, 0, cell, x, y, cell,
-                source_pair_slots[i], mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED);
+                source_pair_slots[i], mixed_explosive ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED);
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
                 *profile = *before;
@@ -46585,7 +46592,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
             profile, &impact_record, group, group_record,
             intermediary_creature_count, intermediary_creature_index,
             intermediary_source_cell, nx, ny, destination_projectile_cell, -1,
-            mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED) : -1;
+            mixed_explosive ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED) : -1;
         if (impact < 0) {
             memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
             *profile = *before;
@@ -46616,7 +46623,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                     cell == ((primary + 2) & 3) ? ((primary + 1) & 3) : -1;
                 if (source_cell >= 0) impact = csb_v1_runtime_f0218_group_cell_impacts_selected(
                     profile, &impact_record, group, g, count, 0, source_cell, nx, ny, cell,
-                    destination_pair_slots[i], mixed_fireball ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED);
+                    destination_pair_slots[i], mixed_explosive ? CSB_IMPACT_F0216_REQUIRED : CSB_IMPACT_F0216_IF_OWNED);
             }
             if (impact < 0) {
                 memcpy(d->raw_data, raw_before, (size_t)d->raw_size);

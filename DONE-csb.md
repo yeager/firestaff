@@ -19002,3 +19002,18 @@ instruction/vector comparisons. The two windows contributed 1,440 and
 2,848 comparisons respectively. This checks the selected lifted
 instructions against the harness reference. It does not execute the
 complete game or verify video output.
+
+## CSB F0266 adjacent explosive spells
+
+MOVESENS.C F0266 visits the source C14s before the destination C14.
+PROJEXPL.C F0217 creates the corresponding C15 for fireball, lightning,
+poison bolt and poison cloud. The bounded corridor route now admits a
+single adjacent lightning, poison bolt or poison cloud after simple source
+impacts, using the same authenticated F0216 ownership checks and existing
+C15 handling as the fireball route.
+
+Controlled F31E/J original-dungeon tests check both owners, rollback on
+invalid identities, the resulting C15 type and power, and the reaction
+count. The cloud has zero direct F0216 attack. All three new cases fail
+against the previous runtime. Natural encounters, lethal bursts and other
+mixed chains remain unverified.
