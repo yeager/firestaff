@@ -139,6 +139,18 @@ int main(void)
         fprintf(stderr,"Temporal silhouette: got %f expected 0.53\n",pixel[0]);
         goto cleanup;
     }
+    /* Scaled first frames leave motion untouched. Even with the valid
+     * velocity and depth from the silhouette case, only current color
+     * may reach the new history. */
+    glUniform1f(glGetUniformLocation(program,"history_weight"),0.0f);
+    glDrawArrays(GL_TRIANGLES,0,3);
+    glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+    if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+        fabsf(pixel[0]-0.25f)>0.0001f) {
+        fprintf(stderr,"Temporal reset: got %f expected 0.25\n",pixel[0]);
+        goto cleanup;
+    }
+    glUniform1f(glGetUniformLocation(program,"history_weight"),0.8f);
     /* The history depth on a projected plane varies across the four
      * reconstruction taps. Reproject by 3/8 of a texel on each axis.
      * A depth step with the same interpolated depth must stay rejected.

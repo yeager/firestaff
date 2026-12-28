@@ -4,9 +4,11 @@
     "uniform float history_weight;\n"
 #include "csb_v22_post_glsl.inc"
     "void main(){vec3 current=texture(current_hdr,uv).rgb;"
+    /* Scaled first frames still filter color but produce no motion. */
+    "if(history_weight<=0.0){result=vec4(current,1.0);return;}"
     "vec4 motion=texture(motion_map,uv);"
     "vec2 old_uv=uv+motion.xy;"
-    "bool valid=history_weight>0.0&&motion.w>0.999&&"
+    "bool valid=motion.w>0.999&&"
     "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
     "all(lessThanEqual(old_uv,vec2(1.0)));"
     "if(!valid){result=vec4(current,1.0);return;}"

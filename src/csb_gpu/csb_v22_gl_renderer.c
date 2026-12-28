@@ -162,6 +162,7 @@ typedef struct CSB_V22_GLState {
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
     GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
+    GLint hdr_filter;
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color, bloom_fbo, bloom_color;
     GLuint bloom_resolve_fbo, bloom_resolve_color, contact_fbo, contact_color;
@@ -1356,9 +1357,10 @@ int csb_v22_gl_renderer_create_scaled(
                    GL_RG, GL_FLOAT, brdf_lut,
                    GL_LINEAR, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE0);
+    state->hdr_filter = scene_scale < 1.0f ? GL_LINEAR : GL_NEAREST;
     upload_texture(state->hdr_color, GL_RGBA16F, state->scene_width, state->scene_height,
                    GL_RGBA, GL_FLOAT, NULL,
-                   scene_scale < 1.0f ? GL_LINEAR : GL_NEAREST, GL_CLAMP_TO_EDGE);
+                   state->hdr_filter, GL_CLAMP_TO_EDGE);
     upload_texture(state->display_color, GL_RGBA8, width, height,
                    GL_RGBA, GL_UNSIGNED_BYTE, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
@@ -1563,6 +1565,7 @@ int csb_v22_gl_renderer_set_scene_scale(
     GLint draw_fbo, read_fbo, unpack_buffer;
     const GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     int width, height, ok = 0;
+    GLint hdr_filter = scene_scale < 1.0f ? GL_LINEAR : GL_NEAREST;
     if (!state || !isfinite(scene_scale) ||
         scene_scale < 0.5f || scene_scale > 1.0f) return 0;
     width = csb_v22_scaled_dimension(state->width, scene_scale);
@@ -1579,7 +1582,7 @@ int csb_v22_gl_renderer_set_scene_scale(
     /* HDR color, motion, scene depth, history depth, two history colors,
      * and the quarter-resolution bloom pyramid. */
     upload_texture(textures[0], GL_RGBA16F, width, height,
-                   GL_RGBA, GL_FLOAT, NULL, scene_scale < 1.0f ? GL_LINEAR : GL_NEAREST,
+                   GL_RGBA, GL_FLOAT, NULL, hdr_filter,
                    GL_CLAMP_TO_EDGE);
     upload_texture(textures[1], GL_RGBA16F, width, height,
                    GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
@@ -1638,6 +1641,7 @@ int csb_v22_gl_renderer_set_scene_scale(
     state->bloom_resolve_fbo = fbos[3];
     state->contact_color = textures[8]; state->contact_fbo = fbos[4];
     state->scene_width = width; state->scene_height = height;
+    state->hdr_filter = hdr_filter;
     state->history_valid = 0; state->history_index = 0; state->jitter_index = 0;
     ok = 1;
 done:
@@ -3237,6 +3241,13 @@ static int draw_internal(
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     upload_scene_vertices(state, packet, vertices_match, vertex_hash);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    const int reproject = state->temporal_aa && state->history_valid;
+    /* At native resolution the first temporal pass just copies RGB
+     * between matching RGBA16F targets. Draw directly into history.
+     * Preserve linear sampling at reduced scales, including its rounding. */
+    const int seed_history = state->temporal_aa && !reproject &&
+                             state->hdr_filter == GL_NEAREST;
+    if (state->temporal_aa) temporal_index = state->history_index ^ 1;
     /* The optional mirrored scene is drawn first. The normal pass then
      * samples its HDR color only on the chosen horizontal plane. */
     for (int planar_pass = state->planar_strength > 0.0f ? 1 : 0;
@@ -3255,10 +3266,20 @@ static int draw_internal(
     glViewport(0, 0, planar_pass ? (state->width+1)/2 : state->scene_width,
                      planar_pass ? (state->height+1)/2 : state->scene_height);
     glBindFramebuffer(GL_FRAMEBUFFER, planar_pass ? state->planar_fbo : state->hdr_fbo);
+    if (!planar_pass) {
+        /* History and display read RGB only, including under fields. */
+        static const GLenum targets[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        GLuint color = seed_history
+                     ? state->temporal_color[temporal_index] : state->hdr_color;
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, color, 0);
+        /* Velocity blur and temporal reprojection both require history. */
+        glDrawBuffers(reproject ? 2 : 1, targets);
+    }
     /* Last frame's scene depth is already the exact history texture.
      * Alternate the two matching depth attachments before clearing the
      * main pass. A fresh sequence can reuse the current attachment. */
-    if (!planar_pass && state->temporal_aa && state->history_valid) {
+    if (!planar_pass && reproject) {
         GLuint previous_depth = state->hdr_depth;
         state->hdr_depth = state->history_depth;
         state->history_depth = previous_depth;
@@ -3274,7 +3295,7 @@ static int draw_internal(
      * This pass uses GL_LESS and must start at the far depth. */
     glClearDepth(1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    if (!planar_pass) {
+    if (!planar_pass && reproject) {
         const GLfloat invalid_motion[4] = {0.0f, 0.0f, 1.0f, 0.0f};
         glClearBufferfv(GL_COLOR, 1, invalid_motion);
     }
@@ -3709,8 +3730,7 @@ static int draw_internal(
         }
     }
     } /* mirrored and normal scene passes */
-    if (state->temporal_aa) {
-        temporal_index = state->history_index ^ 1;
+    if (state->temporal_aa && !seed_history) {
         glBindFramebuffer(GL_FRAMEBUFFER, state->temporal_fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                GL_TEXTURE_2D,
@@ -3737,7 +3757,7 @@ static int draw_internal(
                                         "history_depth"), 3);
         glUniform1f(glGetUniformLocation(state->temporal_program,
                                         "history_weight"),
-                    state->history_valid ? state->temporal_weight : 0.0f);
+                    reproject ? state->temporal_weight : 0.0f);
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
     /* The display shader already applies the sRGB transfer to its RGBA8

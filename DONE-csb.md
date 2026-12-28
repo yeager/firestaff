@@ -16891,6 +16891,36 @@ The CSB original-media GL and shared-item tests and DM1 red-potion CPU/GL
 tests passed. The G505 waterskin and long flasks retain separate models.
 Natural throws and sustained performance remain open.
 
+## CSB Modern first frames after temporal resets
+
+A new temporal sequence at native resolution now draws directly into
+the next RGBA16F history target. Both history and display use only its
+RGB channels. At reduced resolution the resolve keeps the original
+linear color sample. Skipping that sample in a trial changed 11,010
+of 1,036,800 RGBA bytes by one step on software GL at 960×270 and
+70% scene scale. The renderer skips motion writes when temporal AA
+is off or lacks valid history. A zero-weight resolve returns current
+color before reading motion.
+
+Local before/after comparisons matched all 128 G624 pan frames across
+F31E/J on default and software GL. The 16 smaller controlled corridor
+readbacks also matched, including temporal resets, ordinary history
+and temporal AA off. Two additional F31E default-driver reset readbacks
+matched at native 3840×2160 and at 7680×2160 with 70% scene scale.
+The temporal shader test reuses a valid motion sample to check that
+zero history weight still returns current color.
+
+Set `FIRESTAFF_CSB_WIDE_BENCH_TEMPORAL=reset` for
+`bench_csb_v22_wide_viewport_gl_original` to restart history before
+every measured frame. The existing `1` mode still keeps history.
+On the local Radeon, two F31E controlled corridor runs in opposite
+orders each measured eight reset frames after warmup. At native
+3840×2160 the median shared GL completion time fell from 54.51–55.00
+to 49.37–49.73 ms. At 7680×2160 with 70% scene scale the medians were
+slightly higher, 78.74–79.91 ms compared with 78.47–78.66 ms before.
+Readback varied. These are isolated first-frame measurements and
+exclude SDL presentation, sustained play and ordinary history reuse.
+
 ## CSB Modern reuses scene depth for temporal AA
 
 The renderer keeps the previous frame's depth texture for reprojection

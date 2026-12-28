@@ -70,6 +70,9 @@ moving creature encounters. Measure temporal stability on physical displays.
 Check native temporal AA edge softness and the cost of the four additional
 texture reads during sustained high-resolution camera movement.
 
+Measure the frequency and cost of first frames after temporal resets
+during natural palette changes, turns and actor transitions.
+
 ## CSB Modern wooden stick review
 
 Compare G549 floor and flight views in a natural encounter with Tsugaru.
