@@ -6,7 +6,7 @@ surface output and `DM -vv -sn -pm`. After a fresh launch, a left
 click on the green ENTER diamond opened the Hall of Champions. Firestaff
 Original started with the same English PC34 archive through
 `M11_GameView_StartDm1`. Both games entered map 0 at (1,3,S) without
-champions. Firestaff used the initial game state throughout the replay.
+champions. Only the controlled inventory run sets the random state before recruitment.
 The test never assigns the party position or facing.
 
 ## Mouse route
@@ -171,10 +171,45 @@ The second run matched the complete 320×200 frames at 269 and 300
 and the entire 320×33 champion row at 273, 279, 303 and 310.
 The four inventory screens each differed by 80 pixels in the food
 and water bars at x=192–199, y=102–132. REVIVE.C F0280:184–185
-uses separate random draws for food and water. Random state was
-not synchronized, so the exact cause of the bar lengths is open.
+uses separate random draws for food and water. That session did not record the random state,
+so its exact starting values are unknown.
 The inventory checks compare every RGB byte of the champion row.
 All 52 full-screen comparisons in the first run remain unchanged.
+
+## Controlled F0280 inventory replay
+
+A separate fresh run recorded G0349, G0313 and Iaido's food and water
+by read-only sampling in DOSBox-X. IBMIO.C F8132 reads DOS INT 21h,
+AH=2Ch. IO.C F0718 returns DX, with seconds in the high byte and
+hundredths in the low byte. STARTUP1.C multiplies this by 31459.
+The observed initial G0349 of 186174362 implies DX 0x171e (23.30 s).
+BASE.C F0027 advances the unsigned 32-bit state by multiplying by
+0xbb40e62d and adding 11. The tick-zero sample 1907147044 is two
+advances later. Each of the 24 successful steps through step 35
+advanced the state once. Turns and the blocked step 23 left it alone.
+
+The third test branch reconstructs the measured state 524288380
+and installs it only before the mirror click at tick 217. No champion
+fields are assigned. REVIVE.C F0280 adds 1500 to bits 8–15 of each
+successive state, first food and then water. Both games reached
+G0349 3733729750 with food 1670 and water 1549. After tick 256 the
+amounts were 1666 and 1547. PANEL.C F0344 and F0637 scale these to
+83 and 79 pixels in the PC34 zones. Removing the synchronization
+failed the F0280 check while the first two branches still passed.
+
+The route follows the second run through tick 279. Close at 280,
+then click backward and the bars about 83 ms apart at 286. The
+first inventory redraw at 271 followed damage. The second preceded
+damage within tick 286. All 320×200 RGB pixels matched at 269 and
+285 in the Hall and 273, 279, 288 and 295 in inventory, including
+the large damage indicator at 288.
+
+This isolates the two F0280 draws and their visible result. Native
+startup still uses 0xf1a5. In DOS the six successful steps after
+recruitment advanced G0349 six more times, while native play retained
+the post-mirror value until collision. These comparisons do not
+establish startup clock synchronization, identical consumption of
+random numbers across movement, or exact sub-tick input timing.
 
 ## Scope and reproduction
 

@@ -69,7 +69,11 @@ expose HDR10 mastering or content-light metadata. Firestaff submits
 neither MaxCLL nor MaxFALL.
 
 At 3840×2400 the main 10-bit upload is 35.2 MiB. The optional
-2848×800 side upload is 8.8 MiB including pitch padding. Matching
+2848×800 side upload is 8.7 MiB on Metal and 8.8 MiB with
+256-byte row alignment on Direct3D 12 and Vulkan. The
+[SDL 3.4.22 Metal upload](https://github.com/libsdl-org/SDL/blob/release-3.4.22/src/gpu/metal/SDL_gpu_metal.m#L1813-L1819)
+uses destination width for the source row stride, so padding would
+shift each successive row by another 128 bytes at this width. Matching
 GPU textures, in-flight copies, SDR fallback and the shared FP16
 staging buffers are additional. A cached side upload can be reused
 while lighting, brightness, geometry and reference white remain

@@ -1,3 +1,9 @@
+## Modern Red Dragon eyes
+
+Shaded the [two lenses](assets-v2/creatures/modern3d/bob/README.md#red-dragon-g665g668)
+on the posed mesh. The map 13 fireball and five isolated views passed
+on CPU and offscreen OpenGL. The rear frame was byte-identical on both.
+
 ## Modern Vexirk spell reflections
 
 Baked [G630 arc lighting](assets-v2/creatures/modern3d/bob/README.md#vexirk-g627g630)
@@ -44,6 +50,10 @@ while the 2,896 blue water fragments reflected the room.
 
 ## Modern direct PQ output
 
+Metal now gets tightly packed HDR10 upload rows. A Vulkan probe
+emulating SDL Metal's upload stride reproduced the second-row
+readback failure and passed the original pixel checks after the fix.
+
 AUTO now negotiates HDR when the launch window has active HDR,
 valid SDR white and headroom above 1. The offscreen PC34 GPU probe
 reproduced the G630 cast with both automatic selection and explicit
@@ -82,6 +92,9 @@ five ticks and the final idle frame shows the name again.
 A second run matched four complete champion rows and two Hall
 frames when opening inventory before and after damage. The large
 indicator appears only when the inventory is open as damage lands.
+With the recorded DOS random state set before F0280, a third run
+matched both recruitment draws, four full inventory screens including
+food and water, and two full Hall frames. Normal seeding is unchanged.
 The inscription at (8,4,S) uses
 the English PC34 wall crop and placement from M712 and C735.
 All 64,000 pixels matched in each frame. The route starts with native

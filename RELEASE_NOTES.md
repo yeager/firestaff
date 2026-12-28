@@ -173,6 +173,8 @@
 - CSB Modern adds the sculpted charged Firestaff.
 
 
+- DM1 Modern packs HDR10 pixels for Metal to prevent shifted rows in widescreen side views on macOS.
+- In DM1 Modern, the Red Dragon’s yellow eyes catch the light as its head turns, with darker amber edges around the slit pupils.
 - In DM1 Modern, the Vexirk’s spell lights the rim of its hood and the folds of its raised sleeves.
 - In DM1 Modern, the Stone Golem has broken stone ridges across its chest and back, with mineral veins on its limbs and club.
 - In DM1 Modern, a raised bandage crosses the Mummy's cheeks below the eyes, and diagonal chest and waist folds remain visible during attacks.
