@@ -195,8 +195,14 @@ static const char scene_vertex_source[] =
     "out vec2 vertex_uv; out vec3 decal_uvq; out vec3 world_pos; out vec3 world_normal;\n"
     "uniform int decal_mode;uniform vec3 decal_normal;\n"
     "uniform mat4 view_projection; uniform vec2 jitter_ndc;\n"
+    "uniform int rock_surface;uniform vec2 rock_origin;uniform vec3 rock_basis;"
+    "out vec3 golem_yza;"
+#include "csb_v22_golem_pose_glsl.inc"
     "void main(){vertex_uv=texture_uv;world_pos=position;"
     "decal_uvq=vec3(texture_uv,surface_normal.x);"
+    "golem_yza=vec3(0.0);"
+    "if(rock_surface==3){vec2 xz=position.xz-rock_origin;"
+    "golem_yza=golem_rest(vec2(position.y,dot(rock_basis.yx,xz)));}"
     "world_normal=decal_mode!=0?decal_normal:surface_normal;"
     "gl_Position=view_projection*vec4(position,1.0);"
     "gl_Position.xy+=jitter_ndc*gl_Position.w;}\n";
@@ -341,6 +347,8 @@ static const char scene_fragment_source[] =
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);"
     "return (albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl;}\n"
 #include "csb_v22_normal_filter_glsl.inc"
+    "in vec3 golem_yza;"
+#include "csb_v22_golem_projection_glsl.inc"
 #include "csb_v22_material_tint_glsl.inc"
 #include "csb_v22_horizontal_tint_glsl.inc"
     /* Quadratic B-spline on visible source colours only. G248's empty
@@ -571,9 +579,10 @@ static const char scene_fragment_source[] =
     /* The sculpt's UV islands stretch the stone grain across narrow facets.
      * Project only C07 stone in its rigid source pose. Timber, eyes and
      * attack arcs retain their authored UVs and material bands. */
-    "if(rock_surface!=0&&uv.x<0.25){float rock_rough;"
+    "if(rock_surface==1&&uv.x<0.25){float rock_rough;"
     "rock_project(world_pos,n0,dpdx,dpdy,albedo,n,rock_rough);"
     "detail.a=rock_rough;normal_length=1.0;}"
+    "if(rock_surface>=2)golem_project(world_pos,n0,golem_yza,albedo,n,detail.a,normal_length);"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
      * the diffuse/F0 split, not the authored microfacet distribution. */
     "float rough=clamp(detail.a,0.08,1.0);"
@@ -3605,7 +3614,7 @@ static int draw_internal(
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
         glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"),
-                    actor->rock_surface != 0);
+                    actor->rock_surface);
         if (actor->rock_surface) {
             glUniform2fv(glGetUniformLocation(state->scene_program, "rock_origin"),
                          1, actor->rock_origin);

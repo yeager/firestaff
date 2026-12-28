@@ -237,6 +237,10 @@ The temporary harness adjustments remain necessary for this host.
 Review projected Tripo normals on the simplified mesh in matched
 interactive scenes on hardware and Mesa. Check seams and attack poses.
 
+Check close-view Stone Golem grain during movement and measure its
+extra texture sampling cost. Review silhouette corners separately from
+the texture seams in a natural C09 encounter.
+
 ## CSB overlapping 3D fields
 
 Extend the guarded F31 field compositor to mixed inner and outer fields

@@ -1,0 +1,43 @@
+/* Each of the six Tripo projections uses a 192-square tile. The atlas
+ * layout, UV inset and tangent frames match csb_v22_tripo_golem_build
+ * and tools/csb_models/bake_tripo_golem_normal_frames.py. Select the
+ * sign per axis but use derivatives of the continuous coordinates. */
+"void golem_sample(vec2 p,vec2 origin,vec2 span,vec3 n,vec3 tangent,float handed,"
+"out vec3 color,out vec3 normal,out float rough){"
+"vec2 tc=(origin*192.0+1.5+189.0*clamp(p,0.0,1.0))/vec2(576,384);"
+"vec2 dx=dFdx(p)*189.0/vec2(576,384),dy=dFdy(p)*189.0/vec2(576,384);"
+"color=textureGrad(albedo_atlas,tc,dx,dy).rgb;"
+"vec4 d=textureGrad(detail_atlas,tc,dx,dy);"
+/* Reuse the same projection's fine normal detail at close range. Remove
+ * its low frequencies before adding the smaller stone grain. Fade it
+ * before the screen footprint can undersample the extra relief. */
+"vec2 grain=p*span*3.0;"
+"float footprint=256.0*max(length(dFdx(grain)),length(dFdy(grain)));"
+"float amount=1.0-smoothstep(0.50,1.0,footprint);"
+"if(amount>0.0){"
+"vec2 fine_uv=(origin*192.0+32.0+256.0*abs(fract(grain)-0.5))/vec2(576,384);"
+"vec2 fine=textureLod(detail_atlas,fine_uv,0.0).xy-"
+"textureLod(detail_atlas,fine_uv,2.0).xy;"
+"d.xy+=amount*clamp(fine,vec2(-0.08),vec2(0.08));}"
+"vec3 t=tangent/max(length(tangent),1e-6);"
+"normal=mat3(t,cross(n,t)*handed,n)*(d.rgb*2.0-1.0);rough=d.a;}"
+"void golem_project(vec3 pos,vec3 normal,vec3 yza,out vec3 color,out vec3 mapped,"
+"out float rough,out float normal_length){"
+"vec3 p=rock_local(pos-vec3(rock_origin.x,0.0,rock_origin.y));"
+"vec3 n=normalize(rock_local(normal));"
+"float c=cos(yza.z),s=sin(yza.z);mat2 lean=mat2(c,s,-s,c);"
+"if(rock_surface==3){p.yz=yza.xy;n.yz=transpose(lean)*n.yz;}"
+"vec3 w=n*n;w*=w;w/=dot(w,vec3(1.0));"
+"vec3 q=(p+vec3(0.31,0.01,0.17))/vec3(0.58,0.92,0.34);"
+"vec3 cx,cy,cz,nx,ny,nz;float rx,ry,rz;"
+"golem_sample(q.zy,n.x<0.0?vec2(1,0):vec2(0,0),vec2(0.34,0.92),n,"
+"vec3(-n.z,0,n.x)*sign(n.x),-sign(n.x),cx,nx,rx);"
+"golem_sample(q.xz,n.y<0.0?vec2(0,1):vec2(2,0),vec2(0.58,0.34),n,"
+"vec3(n.y,-n.x,0)*sign(n.y),-sign(n.y),cy,ny,ry);"
+"golem_sample(q.xy,n.z<0.0?vec2(2,1):vec2(1,1),vec2(0.58,0.92),n,"
+"vec3(n.z,0,-n.x)*sign(n.z),sign(n.z),cz,nz,rz);"
+"color=cx*w.x+cy*w.y+cz*w.z;rough=rx*w.x+ry*w.y+rz*w.z;"
+"vec3 blended=nx*w.x+ny*w.y+nz*w.z;"
+"normal_length=filtered_normal_length(blended*0.5+0.5);"
+"blended.yz=lean*blended.yz;"
+"mapped=rock_world(normalize(blended));}"

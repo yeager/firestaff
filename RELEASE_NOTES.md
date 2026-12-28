@@ -604,6 +604,8 @@
 
 - CSB Modern shows red Rockpile attack arcs and a white eye using
   the active dungeon palette.
+- CSB Modern blends the Stone Golem's material across triangle edges
+  and shows finer stone grain at close range.
 - CSB Modern offers optional seam-aware indexed Tripo Golem geometry,
   reducing its uploaded vertex count by about 68 percent.
 

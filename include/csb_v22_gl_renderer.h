@@ -21,6 +21,12 @@ typedef struct CSB_V22_GLRenderer {
     void *state;
 } CSB_V22_GLRenderer;
 
+enum {
+    CSB_V22_ROCKPILE_STONE = 1,
+    CSB_V22_GOLEM_STONE = 2,
+    CSB_V22_GOLEM_ATTACK_STONE = 3
+};
+
 typedef struct CSB_V22_GLActorDraw {
     const CSB_V22_ActorPacket *packet;
     const uint8_t *rgba;
@@ -56,7 +62,7 @@ typedef struct CSB_V22_GLActorDraw {
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
-    /* Optional object-space projection for the CSB Rockpile stone material.
+    /* Optional object-space projection for Rockpile and Stone Golem.
      * The basis reverses the source pose rotation and optional X reflection. */
     int rock_surface;
     float rock_origin[2], rock_basis[3];

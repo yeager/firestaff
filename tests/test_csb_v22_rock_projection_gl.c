@@ -1,4 +1,4 @@
-/* Check the production Rockpile projection under rigid poses and reflection. */
+/* Check the production Rockpile and Stone Golem material projections. */
 #include <SDL3/SDL.h>
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
@@ -16,10 +16,26 @@ static const char fragment[] =
     "in vec2 uv;out vec4 result;"
     "uniform sampler2D albedo_atlas,detail_atlas;uniform int output_normal;"
 #include "../src/csb_gpu/csb_v22_rock_projection_glsl.inc"
+#include "../src/csb_gpu/csb_v22_normal_filter_glsl.inc"
+#include "../src/csb_gpu/csb_v22_golem_pose_glsl.inc"
+#include "../src/csb_gpu/csb_v22_golem_projection_glsl.inc"
+    "uniform vec3 facing;"
+
     "void main(){vec3 p=vec3(uv*0.4,0.17);"
     "vec3 n=normalize(vec3(0.3,0.7,0.5));"
     "vec3 world=rock_world(p)+vec3(rock_origin.x,0,rock_origin.y);"
     "vec3 color,mapped;float rough;"
+    "if(rock_surface>=2){"
+    "p=vec3(0.0,uv.y*0.9,(uv.x-0.5)*0.32);"
+    "float angle=rock_surface==3?0.55*smoothstep(0.40,0.55,p.y):0.0;"
+    "mat2 lean=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));"
+    "vec2 posed=lean*(p.yz-vec2(0.45,0))+vec2(0.45,0);"
+    "vec3 yza=rock_surface==3?golem_rest(posed):vec3(0);"
+    "n=normalize(facing);n.yz=lean*n.yz;"
+    "world=rock_world(vec3(p.x,posed))+vec3(rock_origin.x,0,rock_origin.y);"
+    "float len;golem_project(world,rock_world(n),yza,color,mapped,rough,len);"
+    "float error=rock_surface==3?length(yza-vec3(p.yz,angle)):0.0;"
+    "result=vec4(color.r,length(rock_local(mapped)-n),error,rough);return;}"
     "rock_project(world,rock_world(n),dFdx(world),dFdy(world),color,mapped,rough);"
     "result=output_normal!=0?vec4(rock_local(mapped),rough):vec4(color,rough);}";
 
@@ -110,6 +126,46 @@ int main(void)
     }
     if (fabsf(reference[0][0]-reference[0][4*17])<0.001f) goto cleanup;
     puts("CSB Rockpile projection: color and normals stable across four poses");
+    /* Label the six C09 atlas faces in signed X/Y/Z order. With a flat
+     * normal map the blend must preserve the geometric normal, including
+     * at ties between projection axes and during the bent attack. */
+    for (int kind=0;kind<2;++kind) {
+        for (int y=0;y<TH;++y) for (int x=0;x<TW;++x) {
+            size_t i=((size_t)y*TW+x)*4;
+            int face=(y/192)*3+x/192;
+            map[i]=kind?0.5f:(face+1)*0.125f;
+            map[i+1]=0.5f;
+            map[i+2]=1.0f;
+            map[i+3]=0.625f;
+        }
+        glActiveTexture(GL_TEXTURE0+kind);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,TW,TH,GL_RGBA,GL_FLOAT,map);
+    }
+    static const float cases[][4]={
+        {1,0,0,1},{-1,0,0,2},{0,1,0,3},{0,-1,0,4},{0,0,1,5},{0,0,-1,6},
+        {1,0,1,3},{-1,-1,-1,4}
+    };
+    for (int surface=2;surface<=3;++surface) for (int pose=0;pose<4;++pose) {
+        glUniform1i(glGetUniformLocation(program,"rock_surface"),surface);
+        glUniform2f(glGetUniformLocation(program,"rock_origin"),pose*2.3f,-pose*1.7f);
+        glUniform3fv(glGetUniformLocation(program,"rock_basis"),1,bases[pose]);
+        for (unsigned j=0;j<sizeof(cases)/sizeof(cases[0]);++j) {
+            glUniform3fv(glGetUniformLocation(program,"facing"),1,cases[j]);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,W,H,GL_RGBA,GL_FLOAT,pixels);
+            if (glGetError()!=GL_NO_ERROR) goto cleanup;
+            for (int i=0;i<COUNT;i+=4) {
+                if (!(fabsf(pixels[i]-cases[j][3]*0.125f)<0.0003f &&
+                      pixels[i+1]<0.0001f && pixels[i+2]<0.0001f &&
+                      fabsf(pixels[i+3]-0.625f)<0.0001f)) {
+                    fprintf(stderr,"Golem %d pose %d case %u pixel %d: %g %g %g %g\n",
+                            surface,pose,j,i/4,pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]);
+                    goto cleanup;
+                }
+            }
+        }
+    }
+    puts("CSB Golem projection: six faces, blended edges and attack coordinates passed");
     result=0;
 cleanup:
     free(map);

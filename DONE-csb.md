@@ -1732,6 +1732,35 @@ frame stability, failed-load retention and source restoration. This
 synthetic coverage check does not establish matched visual quality for
 every natural door encounter.
 
+## CSB Modern Stone Golem projection seams
+
+ReDMCSB DUNVIEW.C G0219 line 1636 and F0115 lines 5319–5334 select the
+C09 aspect. The Modern viewport still uses those directions and attack,
+the same Tripo geometry, six baked projections and active palette.
+Previously each triangle selected a single atlas face. The new shader
+blends three signed projections per pixel using the fourth powers of
+the smooth local normal components. It transforms the tangent normals
+into a common space before blending. Inverting the attack lean at the
+vertices keeps the material on the body. A finer layer of relief uses
+the difference between two mip levels of the same projected normals
+and fades out as its texels become smaller than a screen pixel.
+
+The F31E 3840×2160 diagnostic substitutes C09 for the existing C07 group
+and uses the bundled materials. Inspection showed fewer triangular
+patches across the brow, forearms and legs. Horizontal and vertical
+neighbor pairs differing by more than 24 steps in mean 8-bit RGB fell
+from 1,914 to 625 in the head crop (2170,402)–(2530,620) and from
+2,972 to 261 in the thigh crop (2050,970)–(2580,1430), with exclusive
+upper bounds. Mean brightness in each crop changed by less than one
+step. These counts include genuine edges and measure contrast changes
+only. The mesh silhouette is still angular and the atlas limits detail.
+
+The production shader test checks the six face colors, blends at equal
+weights, a flat normal map and recovered attack coordinates. Original
+F31E/J GL probes checked front, side, back, attack and restoration, plus
+the optional indexed path on default and software GL. Natural encounters
+and sustained close-view rendering cost remain open.
+
 ## CSB Stone Golem PBR detail
 
 Modern samples the projected Tripo tangent normal and roughness maps for
