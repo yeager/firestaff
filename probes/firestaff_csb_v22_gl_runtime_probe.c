@@ -2036,10 +2036,10 @@ int main(int argc, char **argv)
                     if (!ok) fprintf(stderr, "Door %d source draw rejected\n", d);
                     if (ok) for (size_t k = 0; k < pixels; k += 4)
                         changed += memcmp(frames+pixels*d+k, second+k, 3) != 0;
-                    /* The intact timber, riveted and Ra panels use authored
-                     * functions. The grate and destroyed panels use shared iron. */
-                    if (((d < 2 || d >= 5) && changed < 100) ||
-                        (d >= 2 && d < 5 && changed != 0)) {
+                    /* Intact and damaged timber, riveted and Ra panels use
+                     * authored functions after the damaged coverage test.
+                     * Only the two set-zero grates use shared iron grain. */
+                    if ((d < 2 && changed < 100) || (d >= 2 && changed != 0)) {
                         fprintf(stderr, "Door %d shared PBR changed %zu pixels\n", d, changed);
                         ok = 0;
                     }

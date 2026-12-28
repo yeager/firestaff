@@ -479,7 +479,8 @@ static const char scene_fragment_source[] =
     /* Wall source color is interpolated within its atlas rectangle.
      * The native coverage test above remains unfiltered. */
     "if(i>=2&&source_mask!=0)source=(i==3||i==4)?"
-    "grate_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
+    "grate_tint(albedo_atlas,uv,r):i==2?"
+    "source_cubic_tint(albedo_atlas,uv,r):source_linear_tint(albedo_atlas,uv,r);"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
     "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
     /* F31's floor and ceiling rasters retain their projected tint.

@@ -18807,3 +18807,17 @@ bevel was interpreted as cast shadow. Bob verifies four closed volumes.
 The shared-item and original-media GL floor and flight tests passed with
 both standard and software rendering. D1 restoration was exact.
 Natural throws and oblique views remain unreviewed.
+
+## CSB Modern wall color reconstruction
+
+Shared-material wall color now uses the existing cubic source filter.
+Native coverage remains nearest-sampled and the world-space PBR maps retain
+their own filtering. A fixed F31E PBR comparison showed a subtle change
+(mean absolute channel difference about 0.42 on the 8-bit output).
+
+The original F31E/J Modern, wide wall, shared luminance and shared PBR
+probes passed with software GL. The PBR test previously expected damaged
+timber, riveted and Ra doors to change with the shared maps. Its expectation
+now follows the existing authored-material remapping. The same test failed
+at Door 5 on the unchanged renderer. This comparison does not establish
+visual equivalence to a moving Tsugaru scene.
