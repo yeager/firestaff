@@ -6785,3 +6785,12 @@ sentinel fields and stopping at each tested entry.
 The command helper also models 00208E70 and 00208E98, including the
 512 status selector and the three low bytes of the second argument.
 The verifier compares both packets with retail SH-2 execution.
+
+`nexus_v1_title_swtchr_slot_seven` models 0020821C and is connected
+to native tick dispatch. Retail SH-2 comparisons cover state transitions,
+status checks, command errors and preparation errors. The query at
+00208EC0 is implemented by `nexus_v1_title_swtchr_query_execute`.
+Its 00203392 callback receives the eight-byte command packet, two writable
+words containing the device response and R6 set to one for the source
+transfer mode. The helper decodes the three output values in source order.
+The device service remains a host callback.

@@ -179,6 +179,19 @@ int nexus_v1_title_swtchr_command_execute(const uint8_t *source, size_t source_s
     uint32_t r5, uint32_t r6, uint32_t r7, uint8_t *high_ram, size_t high_size,
     Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
 
+/* Execute 00208EC0. The 00203392 callback receives an eight-byte
+ * command packet and two writable big-endian-value words in count.
+ * The three decoded output values are returned in values. */
+int nexus_v1_title_swtchr_query_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t values[3], Nexus_V1_SwtchrTickInvoke invoke,
+    void *context, uint32_t *result);
+
+/* The 00208EC0 query callback receives three writable words in count. */
+int nexus_v1_title_swtchr_slot_seven(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result);
+
 /* Execute the 002083F4 queue handler for slot six. */
 int nexus_v1_title_swtchr_slot_six(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,

@@ -582,6 +582,109 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                 pc += 2
         raise ValueError("SWTCHR command budget exceeded")
 
+    def query_helper(self, pointers, respond):
+        self.r[4:7], self.pr = pointers, 0xffffffff
+        pc = 0x00208ec0
+        for _ in range(256):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op & 0xf0ff == 0x400b:
+                dest = self.r[(op >> 8) & 15]
+                self.pr = pc + 4
+                self.plain(pc + 2)
+                if dest == 0x00208fc8:
+                    packet = bytes(self.read(self.r[5] + i, 1) for i in range(8))
+                    status, words = respond(0x00203392, self.r[4], None)
+                    self.calls.append((0x00203392, self.r[4], None, packet))
+                    for i, word in enumerate(words):
+                        self.write(self.r[6] + 4*i, 4, word)
+                    self.r[0] = status
+                elif dest == 0x0020333a:
+                    self.calls.append((dest, self.r[4], self.r[5], None))
+                    self.r[0] = respond(dest, self.r[4], None)[0]
+                else:
+                    raise ValueError(f"Unexpected SWTCHR query call {dest:x}")
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR query budget exceeded")
+
+    def slot_seven_service(self, pointer, respond, native_query=False):
+        self.r[4], self.pr = pointer, 0xffffffff
+        pc = 0x0020821c
+        for _ in range(1024):
+            if pc == 0xffffffff:
+                return self.r[0]
+            op = self.read(pc, 2)
+            high = op >> 8
+            if high in (0x89, 0x8b, 0x8d, 0x8f):
+                taken = self.t if high in (0x89, 0x8d) else not self.t
+                dest = pc + 4 + signed(op & 255, 8)*2 if taken else pc + (
+                    4 if high in (0x8d, 0x8f) else 2)
+                if high in (0x8d, 0x8f):
+                    self.plain(pc + 2)
+                pc = dest
+            elif op >> 12 in (10, 11) or op & 0xf0ff == 0x400b:
+                if op >> 12 in (10, 11):
+                    dest = pc + 4 + signed(op & 4095, 12)*2
+                    is_call = op >> 12 == 11
+                else:
+                    dest, is_call = self.r[(op >> 8) & 15], True
+                if is_call:
+                    self.pr = pc + 4
+                self.plain(pc + 2)
+                if not is_call:
+                    pc = dest
+                    continue
+                saved_pr = self.pr
+                if dest == 0x00208ec0:
+                    pointers = self.r[4:7]
+                    if native_query:
+                        self.r[0] = self.query_helper(pointers, respond)
+                    else:
+                        status, values = respond(dest, 0, None)
+                        self.calls.append((dest, 0, None, None))
+                        if not status:
+                            for ptr, value in zip(pointers, values):
+                                self.write(ptr, 4, value)
+                        self.r[0] = status
+                elif dest in (0x00208e70, 0x00208e98):
+                    args = self.r[4:8]
+                    self.command_packet(dest, args, respond(0x00208fcc, 0x200, None)[0])
+                elif dest == 0x00208610:
+                    self.r[0] = self.slot_io(dest, respond)
+                elif dest == 0x00208572:
+                    self.r[0] = self.small_tick_helper(dest, self.r[4], respond)
+                elif dest == 0x0020763e:
+                    self.calls.append((dest, 0, None, None))
+                    self.r[0] = respond(dest, 0, None)[0]
+                else:
+                    raise ValueError(f"Unexpected SWTCHR slot-seven call {dest:x}")
+                self.pr = saved_pr
+                pc += 4
+            elif op == 0x000b:
+                dest = self.pr
+                self.plain(pc + 2)
+                pc = dest
+            else:
+                self.plain(pc)
+                pc += 2
+        raise ValueError("SWTCHR slot-seven budget exceeded")
+
     def slot_six_service(self, pointer, respond):
         self.r[4], self.pr = pointer, 0xffffffff
         pc = 0x002083f4
@@ -963,7 +1066,7 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                     saved_pr, pointer = self.pr, self.r[5]
                     handler, actual_pointer = self.slot_dispatch(self.r[4], pointer)
                     self.pr = saved_pr
-                    if handler in (0x00207da0, 0x00207f56, 0x00207fe4, 0x002080f8):
+                    if handler in (0x00207da0, 0x00207f56, 0x00207fe4, 0x002080f8, 0x0020821c):
                         saved_pr = self.pr
                         if handler == 0x00207da0:
                             self.r[0] = self.slot_one_service(actual_pointer, respond)
@@ -971,6 +1074,8 @@ class SwtchrStatusMachine(SwtchrEntryMachine):
                             self.r[0] = self.slot_three_service(actual_pointer, respond)
                         elif handler == 0x00207fe4:
                             self.r[0] = self.slot_four_service(actual_pointer, respond)
+                        elif handler == 0x0020821c:
+                            self.r[0] = self.slot_seven_service(actual_pointer, respond, native_query=True)
                         else:
                             self.r[0] = self.slot_five_service(actual_pointer, respond)
                         self.pr = saved_pr
@@ -1440,6 +1545,14 @@ def main():
             'uint8_t *l,size_t ls,uint32_t t,uint32_t a,uint32_t b,uint32_t c,uint32_t d,'
             'uint8_t *h,size_t hs,Nexus_V1_SwtchrTickInvoke cb,void *ctx,uint32_t *r) {'
             'return nexus_v1_title_swtchr_command_execute(s,n,l,ls,t,a,b,c,d,h,hs,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_query(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *values,Nexus_V1_SwtchrTickInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_query_execute(s,n,h,hs,l,ls,values,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_slot_seven(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
+            'void *ctx,uint32_t *r) {'
+            'return nexus_v1_title_swtchr_slot_seven(s,n,h,hs,l,ls,count,cb,ctx,r); }\n'
             '__attribute__((visibility("default"))) int swtchr_slot_six(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t *count,Nexus_V1_SwtchrTickInvoke cb,'
             'void *ctx,uint32_t *r) {'
@@ -2556,6 +2669,122 @@ def main():
                             f"{result.value}/{expected} calls_diff={[(a,b) for a,b in zip(calls, normalized) if a != b][:5]} lengths={len(calls)}/{len(normalized)} "
                             f"low={[(i, ram[i], machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:20]} "
                             f"high={[(i, hr[i], machine.high[i]) for i in range(len(hr)) if hr[i] != machine.high[i]][:20]}")
+            query = lib.swtchr_query
+            query.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for raw_status in (0, 0xfffffff9):
+                for status in (0, 1, 0xfffffffc):
+                    for word0, word1 in ((0, 0), (0x1234abcd, 0x1256789a), (0xffffffff, 0xffffffff)):
+                        seed = bytearray(before)
+                        seed[0x10:0x10+len(swtchr)] = swtchr
+                        machine = SwtchrStatusMachine(seed, high_seed)
+                        def respond_query(target, arg, count):
+                            if target == 0x00203392:
+                                return raw_status, (word0, word1)
+                            return status, count
+                        for ptr in (0x00290020, 0x00290024, 0x00290028):
+                            machine.write(ptr, 4, 0)
+                        seed = bytearray(machine.low)
+                        expected = machine.query_helper([0x00290020, 0x00290024, 0x00290028], respond_query)
+                        expected_values = [machine.read(ptr, 4) for ptr in (0x00290020, 0x00290024, 0x00290028)]
+                        for ptr in (0x00290020, 0x00290024, 0x00290028):
+                            machine.write(ptr, 4, 0)
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                        calls = []
+                        @tick_invoke_type
+                        def query_call(_ctx, event, packet, output, hp, lp, result):
+                            call = event.contents
+                            if call.target == 0x00203392:
+                                calls.append((call.target, call.r4, None, ctypes.string_at(packet, 8)))
+                                output[0], output[1] = word0, word1
+                                result[0] = raw_status
+                            else:
+                                calls.append((call.target, call.r4, call.r5, None))
+                                result[0] = status
+                            return 1
+                        values = (ctypes.c_uint32 * 3)()
+                        result = ctypes.c_uint32()
+                        ok = query(swtchr, len(swtchr), hr, len(hr), ram, len(ram), values,
+                                   query_call, None, ctypes.byref(result))
+                        if (not ok or result.value != expected or list(values) != expected_values or
+                            calls != machine.calls or bytes(ram) != machine.low or bytes(hr) != machine.high):
+                            raise ValueError(f"SWTCHR query differs: {raw_status,status,word0,word1} "
+                                f"{result.value}/{expected} {list(values)}/{expected_values} {calls}/{machine.calls}")
+            print("PASS: SWTCHR query decoding against retail SH-2")
+            slot_seven = lib.swtchr_slot_seven
+            slot_seven.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+            for state in range(6):
+                for value in (0, 1, 5, 10, 11, 12, 0xffff, 0x8000):
+                    for mode in range(5):
+                        seed = bytearray(before)
+                        seed[0x10:0x10+len(swtchr)] = swtchr
+                        for off, v in ((0x9640, 0x00280000), (0x80360, state),
+                                       (0x80368, 0x00290010), (0x963c, 0)):
+                            seed[off:off+4] = v.to_bytes(4, "big")
+                        seed[0x80364:0x80368] = value.to_bytes(2, "big") + bytes.fromhex("8123")
+                        high_case = bytearray(high_seed)
+                        def respond_seven(target, arg, count):
+                            if target == 0x0020763e and mode == 4:
+                                machine.write(0x0020963c, 4, 0xfffffff7)
+                            if target == 0x00208ec0:
+                                return int(mode == 1), (10, 2, 0x123456)
+                            if target == 0x002032ea:
+                                return (0 if mode == 2 else 512), count
+                            if target == 0x00208fcc:
+                                return int(mode == 3), count
+                            return 0x12 if target == 0x00204d12 else 0, count
+                        machine = SwtchrStatusMachine(seed, high_case)
+                        machine.write(0x00290000, 4, 0)
+                        machine.write(0x00290010, 4, 0)
+                        seed = bytearray(machine.low)
+                        expected = machine.slot_seven_service(0x00290000, respond_seven)
+                        expected_count = machine.read(0x00290000, 4)
+                        machine.write(0x00290000, 4, 0)
+                        ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                        hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
+                        calls = []
+                        @tick_invoke_type
+                        def seven_call(_ctx, event, packet, output, hp, lp, result):
+                            call = event.contents
+                            if call.target == 0x00208ec0:
+                                calls.append((call.target, 0, None, None))
+                                status, values = respond_seven(call.target, 0, None)
+                                for j, v in enumerate(values):
+                                    output[j] = v
+                                result[0] = status
+                            elif call.target == 0x00208fcc:
+                                calls.append((call.target, call.r4, None, ctypes.string_at(packet, 8)))
+                                result[0] = respond_seven(call.target, 0, None)[0]
+                            elif call.target == 0x00208610:
+                                calls.append((0x00204d12, 0, None, None))
+                                ctypes.memmove(lp + 0x80040, bytes([0x12]), 1)
+                                result[0] = 0
+                            elif call.target == 0x00208572:
+                                calls.append((0x00208572, call.r4, None, None))
+                                result[0] = int(bool(respond_seven(0x002032ea, call.r4, None)[0] & call.r4))
+                            else:
+                                calls.append((call.target, 0, None, None))
+                                if call.target == 0x0020763e and mode == 4:
+                                    ctypes.memmove(lp + 0x963c, bytes.fromhex("fffffff7"), 4)
+                                result[0] = 0
+                            return 1
+                        count, result = ctypes.c_uint32(), ctypes.c_uint32()
+                        ok = slot_seven(swtchr, len(swtchr), hr, len(hr), ram, len(ram),
+                            ctypes.byref(count), seven_call, None, ctypes.byref(result))
+                        normalized = [(c[0], c[1], None, c[2]) if len(c) == 3 else
+                                      (0x00208572, *c[1:]) if c[0] == 0x002032ea else c
+                                      for c in machine.calls]
+                        if (not ok or result.value != expected or count.value != expected_count or
+                            bytes(ram) != machine.low or bytes(hr) != machine.high or calls != normalized):
+                            raise ValueError(f"SWTCHR slot seven differs: {state,value,mode} "
+                                f"{result.value:x}/{expected:x} {count.value}/{expected_count} "
+                                f"{calls}/{normalized} "
+                                f"low={[(i,ram[i],machine.low[i]) for i in range(len(ram)) if ram[i] != machine.low[i]][:12]}")
+            print("PASS: SWTCHR slot-seven state transitions against retail SH-2")
             slot_six = lib.swtchr_slot_six
             slot_six.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
                 ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32), tick_invoke_type,
@@ -2848,6 +3077,8 @@ def main():
                 offsets = (88, 0x304, 0x30c, 0x328, 0x338, 0x348, 0x1e0, 0x360)
                 for index, off in enumerate(offsets):
                     storage[0x80000+off:0x80004+off] = (index % 2).to_bytes(4, "big")
+                storage[0x80368:0x8036c] = (0x00290010).to_bytes(4, "big")
+                storage[0x80364:0x80368] = bytes(4)
                 storage[0x8003c:0x80040] = bytes(4)
                 storage[0x80040] = 0
                 storage[0x8004c:0x80050] = (0x00201234).to_bytes(4, "big")
@@ -2855,6 +3086,10 @@ def main():
                 ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
                 hr = (ctypes.c_ubyte * len(high_case)).from_buffer_copy(high_case)
                 def respond_native(target, arg, count):
+                    if target == 0x00203392:
+                        return 0, (0, 0x02123456)
+                    if target == 0x0020333a:
+                        return 0, count
                     if target == 0x002032ea:
                         return (arg if arg in (64, 0x400) and address < 0x06000000 else 0), count
                     if target == 0x00208fcc:
@@ -2878,6 +3113,15 @@ def main():
                 @tick_invoke_type
                 def native_call(_ctx, event, packet, count, _hp, _lp, result):
                     call = event.contents
+                    if call.target == 0x00203392:
+                        calls.append((call.target, call.r4, None, ctypes.string_at(packet, 8)))
+                        count[0], count[1] = 0, 0x02123456
+                        result[0] = 0
+                        return 1
+                    if call.target == 0x0020333a:
+                        calls.append((call.target, call.r4, call.r5, None))
+                        result[0] = 0
+                        return 1
                     old_count = count[0] if count else None
                     packet_size = 8 if call.target == 0x00208fcc else 4
                     calls.append((call.target, call.r4, old_count,

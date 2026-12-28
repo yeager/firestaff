@@ -884,6 +884,200 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_query_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t values[3], Nexus_V1_SwtchrTickInvoke invoke,
+    void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low;
+    uint8_t packet[8] = { 0x72, 0, 0, 0, 0, 0, 0, 0 };
+    uint32_t words[2] = { 0, 0 }, response;
+    Nexus_V1_SwtchrCall call = { 0x00203392u, 0, 0, 1 };
+    if (!values || !invoke || !result || source_size != 38640u ||
+        high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x8ec0, source + 0x8eb0, 0x50) ||
+        memcmp(low_ram + 0x8fc8, source + 0x8fb8, 0x78)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    if (!invoke(context, &call, packet, words, high, low, &response)) goto fail;
+    values[0] = words[1] & 0xffffffu;
+    values[1] = words[0] & 65535u;
+    values[2] = words[1] >> 24;
+    *result = response;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
+int nexus_v1_title_swtchr_slot_seven(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low, *slot, *out;
+    uint32_t state, counter, response = 0, scratch[3] = { 0, 0, 0 };
+    Nexus_V1_SwtchrCall call;
+    if (!count || !invoke || !result || source_size != 38640u ||
+        high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x821c, source + 0x820c, 0x1d8) ||
+        memcmp(low_ram + 0x8e70, source + 0x8e60, 0x110)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    if ((angle_long(low_ram + 0x9640) & 3) ||
+        !angle_mapped_bytes(high_ram, low_ram, angle_long(low_ram + 0x9640), 0x36c)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    counter = *count;
+    slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+    state = angle_long(slot + 0x360);
+    if (state == 1 || state == 2 || state == 4) {
+process_query:
+        if (state != 1) {
+            call = (Nexus_V1_SwtchrCall){ 0x00208572u, 0x200, 0, 0 };
+            if (!invoke(context, &call, NULL, NULL, high, low, &response)) goto fail;
+            if (!response) goto done;
+            slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+            if (!slot) goto fail;
+            if (state == 4) angle_put_long(slot + 0x360, 0);
+        }
+        call = (Nexus_V1_SwtchrCall){ 0x00208ec0u, 0, 0, 0 };
+        if (!invoke(context, &call, NULL, scratch, high, low, &response)) goto fail;
+        slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+        if (!slot) goto fail;
+        if (state == 4) {
+            if (response) goto command_error;
+            {
+                out = angle_mapped_bytes(high, low, angle_long(slot + 0x368), 4);
+                if (!out) goto fail;
+                angle_put_long(out, scratch[1] & 255u);
+            }
+            goto done;
+        }
+        if (response) goto command_error;
+        if (state == 1) ++counter;
+        {
+            uint32_t value = (uint32_t)(int32_t)(int16_t)((slot[0x364] << 8) | slot[0x365]);
+            int in_range = (int32_t)value >= (int32_t)scratch[0] &&
+                (int32_t)value < (int32_t)(scratch[0] + scratch[1]);
+            if (state == 1 && (value == 0 || value == 1 || in_range)) {
+                angle_put_long(slot + 0x360, 3);
+            } else if (state == 2) {
+                if ((int32_t)value >= (int32_t)scratch[0] ||
+                    (int32_t)(scratch[0] + scratch[1]) > (int32_t)value)
+                    angle_put_long(slot + 0x360, 3);
+            } else {
+                uint8_t packet[8] = { 0x71, 0, 0, 0, 23,
+                    (uint8_t)(value >> 16), (uint8_t)(value >> 8), (uint8_t)value };
+                call = (Nexus_V1_SwtchrCall){ 0x00208fccu, 0x200, 0, 0 };
+                if (!invoke(context, &call, packet, NULL, high, low, &response)) goto fail;
+                slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+                if (!slot) goto fail;
+                if (response) goto command_error;
+                ++counter;
+                slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+                if (!slot) goto fail;
+                angle_put_long(slot + 0x360, 2);
+                state = 2;
+                goto process_query;
+            }
+        }
+    }
+    slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+    if (!slot) goto fail;
+    if (angle_long(slot + 0x360) == 3) {
+        call = (Nexus_V1_SwtchrCall){ 0x0020763eu, 0, 0, 0 };
+        if (!invoke(context, &call, NULL, NULL, high, low, &response)) goto fail;
+        response = angle_long(low + 0x963c);
+        if (response) { *result = response; goto publish; }
+        slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+        if (!slot) goto fail;
+        {
+            uint8_t packet[8] = { 0x70, 0, 0, 0, slot[0x367],
+                slot[0x364] & 0x80 ? 255 : 0, slot[0x364], slot[0x365] };
+            call = (Nexus_V1_SwtchrCall){ 0x00208fccu, 0x200, 0, 0 };
+            if (!invoke(context, &call, packet, NULL, high, low, &response)) goto fail;
+        }
+        if (response) { *result = 1; goto publish; }
+        call = (Nexus_V1_SwtchrCall){ 0x00208610u, 0, 0, 0 };
+        if (!invoke(context, &call, NULL, NULL, high, low, &response)) goto fail;
+        ++counter;
+        slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+        if (!slot) goto fail;
+        angle_put_long(slot + 0x360, 4);
+    }
+    slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+    if (!slot) goto fail;
+    if (angle_long(slot + 0x360) == 4) {
+        call = (Nexus_V1_SwtchrCall){ 0x00208572u, 0x200, 0, 0 };
+        if (!invoke(context, &call, NULL, NULL, high, low, &response)) goto fail;
+        if (response) {
+            slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+            if (!slot) goto fail;
+            angle_put_long(slot + 0x360, 0);
+            call = (Nexus_V1_SwtchrCall){ 0x00208ec0u, 0, 0, 0 };
+            if (!invoke(context, &call, NULL, scratch, high, low, &response)) goto fail;
+            slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+            if (!slot) goto fail;
+            if (response) goto command_error;
+            {
+                out = angle_mapped_bytes(high, low, angle_long(slot + 0x368), 4);
+                if (!out) goto fail;
+                angle_put_long(out, scratch[1] & 255u);
+            }
+        }
+    }
+    goto done;
+command_error:
+    angle_put_long(slot + 0x360, 0);
+    out = angle_mapped_bytes(high, low, angle_long(slot + 0x368), 4);
+    if (!out) goto fail;
+    angle_put_long(out, UINT32_MAX);
+    *result = UINT32_MAX - 10u;
+    goto publish;
+done:
+    slot = angle_mapped_bytes(high, low, angle_long(low + 0x9640), 0x36c);
+    if (!slot) goto fail;
+    *result = angle_long(slot + 0x360);
+publish:
+    *count = counter;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_slot_six(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t *count, Nexus_V1_SwtchrTickInvoke invoke, void *context, uint32_t *result)
@@ -1467,6 +1661,14 @@ static int angle_swtchr_native_tick_bridge(void *context, const Nexus_V1_SwtchrC
         *result = 0;
         return 1;
     }
+    if (call->target == 0x00208ec0u && count)
+        return nexus_v1_title_swtchr_query_execute(bridge->source, bridge->size,
+            high, 0x100000u, low, 0x100000u, count,
+            angle_swtchr_native_tick_bridge, context, result);
+    if (call->target == 0x0020821cu && count)
+        return nexus_v1_title_swtchr_slot_seven(bridge->source, bridge->size,
+            high, 0x100000u, low, 0x100000u, count, angle_swtchr_native_tick_bridge,
+            context, result);
     if (call->target == 0x002083f4u && count)
         return nexus_v1_title_swtchr_slot_six(bridge->source, bridge->size,
             high, 0x100000u, low, 0x100000u, count, angle_swtchr_native_tick_bridge,
