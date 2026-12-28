@@ -15287,3 +15287,8 @@ matched across 578,816 indexed pixels. The route test passed.
 GPT-6.3 Astra authored the coiled Bob rope from both original contours.
 Geometry, export, original floor and staged flight passed on default and
 software GL. Height and texture are inferred. Natural throws remain open.
+
+## CSB same-cell kinetic projectile scans
+
+The F0266 preview admits bounded lists of kinetic projectiles in one cell.
+The synthetic mixed-four case and 36 existing F31E/J probes passed.

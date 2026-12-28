@@ -45269,7 +45269,7 @@ static int csb_v1_runtime_f0225_source_projectile(
         int slots[PROJECTILE_LIST_CAPACITY];
         int n = csb_v1_runtime_collect_c14_slots_at_square(
             p->dungeon_handle, level, x, y, c, slots, PROJECTILE_LIST_CAPACITY);
-        if (n < 0 || total + n > 2 || (total && n)) return -1;
+        if (n < 0 || (total && n)) return -1;
         if (!n) continue;
         for (int i = 0; i < n; ++i) {
             const struct ProjectileInstance_Compat *projectile = &p->projectiles.entries[slots[i]];
@@ -45279,7 +45279,7 @@ static int csb_v1_runtime_f0225_source_projectile(
                 projectile->mapY != y || (projectile->cell & 3) != c ||
                 (event = csb_v1_runtime_find_c14_move_event(p, slots[i], projectile)) < 0 ||
                 !p->csbwin_random_seed_valid) return -1;
-            if (n == 2 && (projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+            if (n >= 2 && (projectile->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
                 (projectile->flags & PROJECTILE_FLAG_CREATES_EXPLOSION))) return -1;
             if (p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE) {
                 if (n != 1 || !ignore_impacts ||
@@ -45299,11 +45299,11 @@ static int csb_v1_runtime_f0225_projectile_only_chain(
     const CSB_V1_DungeonData *d, int level, int x, int y)
 {
     int thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
-    for (int count = 0; count <= 4; ++count) {
+    for (int count = 0; count <= PROJECTILE_LIST_CAPACITY; ++count) {
         int type, size;
         const uint8_t *record;
         if (thing == THING_ENDOFLIST) return count > 0;
-        if (thing < 0 || count == 4) return 0;
+        if (thing < 0 || count == PROJECTILE_LIST_CAPACITY) return 0;
         record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, &type, NULL, &size);
         if (!record || type != THING_TYPE_PROJECTILE || size < 2) return 0;
         thing = csb_v1_runtime_read_u16(record);

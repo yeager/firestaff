@@ -22158,8 +22158,8 @@ static void test_csb_f0225_mixed_triple(void)
 
 static void test_csb_f0225_mixed_four(void)
 {
-    for (int distinct = 0; distinct < 2; ++distinct)
-    for (int reverse = 0; reverse < (distinct ? 2 : 1); ++reverse)
+    for (int distinct = 0; distinct < 3; ++distinct)
+    for (int reverse = 0; reverse < (distinct == 1 ? 2 : 1); ++reverse)
     {
         int source_count = distinct ? 3 : 2;
         CSB_V1_RuntimeProfile p;
@@ -22167,7 +22167,8 @@ static void test_csb_f0225_mixed_four(void)
         uint8_t *raw = malloc(160);
         struct ProjectileCreateInput_Compat input;
         struct TimelineEvent_Compat first;
-        int cells[4] = {1, distinct ? 2 : 1, 0, distinct ? 3 : 0};
+        int cells[4] = {1, distinct == 1 ? 2 : 1, distinct == 2 ? 1 : 0,
+                        distinct == 1 ? 3 : 0};
         if (reverse) {
             int tmp = cells[0]; cells[0] = cells[1]; cells[1] = tmp;
             if (source_count == 3) {
