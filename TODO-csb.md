@@ -4742,8 +4742,8 @@ Review the dagger in natural floor and flight poses against Tsugaru.
 ## CSB Modern ultrawide contact cache review
 
 Measure the contact cache threshold on discrete GPUs and inspect moving
-depth boundaries on physical 32:9 displays. The current threshold and
-depth fallback are based on controlled offscreen comparisons.
+depth boundaries on physical 32:9 displays. Compare the scaled cache
+with direct contact during temporal jitter and camera movement.
 
 ## CSB G512 axe review
 

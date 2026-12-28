@@ -238,7 +238,8 @@
 - CSB Modern adds a sculpted twin-crescent Axe and Hardcleave.
 - CSB Modern limits bright and dark color fringes when sharpening
   lower-resolution scenes for display.
-- CSB Modern caches contact occlusion for large scaled outputs.
+- CSB Modern keeps thin contact shadows from spreading across adjacent
+  pixels when upscaling cached shadows on large displays.
 - CSB Modern adds a sculpted Dagger with source-aligned flight.
 - CSB resolves up to two kinetic projectiles per relocation square.
 - CSB Modern adds a sculpted Claw Bow.

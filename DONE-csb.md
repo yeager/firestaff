@@ -15671,6 +15671,33 @@ front stair. Map-0 (13,7,E) likewise matched the closed D2L fakewall.
 Both digests passed the original-media route test. These are controlled
 camera poses and do not verify fakewall traversal or group overlays.
 
+## CSB Modern scaled contact cache lookup
+
+The scaled contact cache stores a result for each scene texel. The
+display pass now reads the same texel as the direct kernel. Filtering
+the cached result spread thin shadows across neighboring pixels even
+at equal depth. Native half-resolution caches retain interpolation
+and depth validation. The thresholds for enabling the cache are unchanged.
+
+The two-pass GL regression scales a 7×7 depth image to 11×11.
+Differences from direct evaluation fell from 22 pixels to zero
+on both drivers. A half-size control checks both matching depths and
+the direct fallback. Original F31E/J Modern GL probes passed on default
+and software GL.
+
+The original-media wide benchmark uses a controlled corridor in
+memory. At 5760×2084 and 70 percent scene scale the old cache differed
+from direct evaluation at 10,996 RGB pixels on the default Radeon and
+11,106 in software, by at most one 8-bit channel step. With the new
+lookup, all 12,003,840 RGB pixels matched for each edition and driver.
+The direct comparison build disabled the scaled cache threshold.
+Temporal AA was off. A separate stationary F31E Radeon run with
+temporal AA enabled reduced differing pixels from 10,981 to zero.
+Three-frame median shared completion times without temporal AA on
+the Radeon changed from 54.46 to 49.40 ms for F31E and from 50.16 to
+47.85 ms for F31J. These short offscreen runs do not establish sustained
+performance or stability under camera motion.
+
 ## CSB Modern ultrawide contact occlusion
 
 For scaled outputs of at least 12 million pixels, the contact kernel is
