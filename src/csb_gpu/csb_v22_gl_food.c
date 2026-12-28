@@ -20,6 +20,7 @@ typedef struct { unsigned short a, b, c; unsigned char material; } FoodFace;
 #include "csb_v22_dragon_steak_mesh.inc"
 #include "csb_v22_dragon_steak_far_mesh.inc"
 #include "csb_v22_shank_far_mesh.inc"
+#include "csb_v22_apple_far_mesh.inc"
 
 static unsigned shank_band(unsigned band, float col, float h, float z)
 {
@@ -114,7 +115,7 @@ static int shank_build(const DM1ModernCreatureMesh *mesh, float *vertices,
  * G0237:244 and G0209:1490 select G565 for C175. The fork visible
  * on G047 runs across the cut above the pale lower rim. */
 enum { CUT_BREAD, CUT_SLICE, CUT_WORM, CUT_STEAK, CUT_SLICE_FAR,
-       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR, CUT_SHANK_FAR };
+       CUT_WORM_FAR, CUT_CORN_FAR, CUT_CHEESE_FAR, CUT_STEAK_FAR, CUT_SHANK_FAR, CUT_APPLE_FAR };
 
 static int cut_food_build(int index, float *vertices, size_t capacity, int *vertex_count)
 {
@@ -139,7 +140,8 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
         {cheese_far_points,cheese_far_faces,sizeof(cheese_far_faces)/sizeof(FoodFace),25,20,15,4},
         {dragon_steak_far_points,dragon_steak_far_faces,
          sizeof(dragon_steak_far_faces)/sizeof(FoodFace),25,10,10,8},
-        {shank_far_points,shank_far_faces,sizeof(shank_far_faces)/sizeof(FoodFace),23,9,11,8}
+        {shank_far_points,shank_far_faces,sizeof(shank_far_faces)/sizeof(FoodFace),23,9,11,8},
+        {apple_far_points,apple_far_faces,sizeof(apple_far_faces)/sizeof(FoodFace),15,14,13,4}
     };
     const Point *points = food[index].points;
     const FoodFace *faces = food[index].faces;
@@ -163,7 +165,12 @@ static int cut_food_build(int index, float *vertices, size_t capacity, int *vert
             float u = fabsf(x) > fabsf(z) && fabsf(x) > fabsf(y) ? p[j].z/depth : p[j].x/width;
             float t = fabsf(y) > fabsf(z) && fabsf(y) >= fabsf(x) ? p[j].z/depth : p[j].y/height-0.5f;
             v[0] = p[j].x*unit; v[1] = p[j].y*unit; v[2] = p[j].z*unit;
-            if (index == CUT_SHANK_FAR) {
+            if (index == CUT_APPLE_FAR) {
+                unsigned shade = band;
+                if (!band && (p[j].y < 1.6f || p[j].y > 9.5f || x*inv > 0.8f)) shade = 1;
+                v[3] = (shade+0.5f)/bands;
+                v[4] = !band ? 0.25f : band == 2 ? 0.76f : 0.49f;
+            } else if (index == CUT_SHANK_FAR) {
                 v[3] = (band+0.5f)/bands;
                 v[4] = faces[i].material == 0 ? 0.45f : band == 3 ? 0.37f : 0.46f;
             } else if (index == CUT_CORN_FAR) {
@@ -393,6 +400,7 @@ static int corn_build(const DM1ModernCreatureMesh *mesh, float *vertices,
 static int distant_food_index(int subtype)
 {
     switch (subtype) {
+    case 29: return CUT_APPLE_FAR;
     case 30: return CUT_CORN_FAR;
     case 32: return CUT_CHEESE_FAR;
     case 33: return CUT_SLICE_FAR;

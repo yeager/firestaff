@@ -4987,3 +4987,7 @@ Review natural throws and sustained frame times.
 
 Measure sustained frame times on physical 4K and 32:9 displays with the
 adaptive scaler and effects enabled.
+
+## CSB G526 apple distance transition
+
+Review natural throws and leaf depth, and measure sustained frame times.

@@ -124,6 +124,35 @@ static void check_gem_cut(const float *vertices, int count)
 
 /* F31 native sample centres without the cast shadows. G527 has split
  * spans in the husk. G525 is symmetric except for its lower right rim. */
+/* G047 C168 shows leaves on both sides of the hooked stem. Check the
+ * visible surface from above, since a leaf can hide inside the fruit. */
+static void check_apple_crown(const float *vertices, int count)
+{
+    static const struct { float x, z; int band; } samples[] = {
+        {-1.85f, 2.85f, 3}, {1.8f, 2.65f, 3}, {0.92f, 4.12f, 2}
+    };
+    for (size_t j = 0; j < sizeof(samples)/sizeof(samples[0]); ++j) {
+        float top = -INFINITY;
+        int band = -1;
+        for (int i = 0; i < count; i += 3) {
+            const float *p = vertices + i*8;
+            float ax = p[8]-p[0], az = p[10]-p[2];
+            float bx = p[16]-p[0], bz = p[18]-p[2];
+            float area = az*bx-ax*bz;
+            if (area <= 0) continue;
+            float dx = samples[j].x*0.9f/82-p[0], dz = samples[j].z*0.9f/82-p[2];
+            float u = dz*bx-dx*bz, v = az*dx-ax*dz;
+            if (u < 0 || v < 0 || u+v > area) continue;
+            float height = p[1]+(u*(p[9]-p[1])+v*(p[17]-p[1]))/area;
+            if (height > top) {
+                top = height;
+                band = (int)(4*p[3]);
+            }
+        }
+        assert(band == samples[j].band);
+    }
+}
+
 static void check_food_contour(const float *vertices, int count, int subtype, int distant_vertices)
 {
     /* Retain the black G526 stem and blossom end. Only the black
@@ -243,6 +272,7 @@ static void check_food_contour(const float *vertices, int count, int subtype, in
         }
     }
     assert(bands == cases[index].bands);
+    if (subtype == 29) check_apple_crown(vertices, count);
     if (subtype == 33) {
         assert(centre_band[8] >= 2 && centre_band[8] <= 4);
         assert(centre_band[17] == 1);
@@ -409,7 +439,7 @@ int main(void)
     }
     /* F0115 switches to C14 for the farther half of D2 and all of D3. */
     static const struct { int subtype, vertices; } distant[] = {
-        {30,2112}, {32,2592}, {33,1824}, {34,2304}, {35,2754}, {36,2640}
+        {29,2208}, {30,2112}, {32,2592}, {33,1824}, {34,2304}, {35,2754}, {36,2640}
     };
     for (size_t j = 0; j < sizeof(distant)/sizeof(distant[0]); ++j) {
         int subtype = distant[j].subtype;
@@ -425,8 +455,8 @@ int main(void)
         assert(csb_v22_distant_food_build(subtype, front, limit, &n));
         check_food_contour(front, n, subtype, distant[j].vertices);
     }
-    assert(!csb_v22_food_uses_distant_model(29, 3, 0));
-    assert(!csb_v22_distant_food_build(29, front, capacity, &n));
+    assert(!csb_v22_food_uses_distant_model(31, 3, 0));
+    assert(!csb_v22_distant_food_build(31, front, capacity, &n));
     assert(!csb_v22_shared_food_build(37, front, capacity, &n));
     assert(!csb_v22_f31_flask_build(front, 5832u*8u-1, &n));
     assert(csb_v22_f31_flask_build(front, capacity, &n) && n == 5832);

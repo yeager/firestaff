@@ -15765,3 +15765,11 @@ as the GL renderer and rejects extents outside its allocation budget. The
 local regression covers 4K, 32:9, odd dimensions and every 50–100% scale.
 The original-media E/J panoramic GL tests passed with software OpenGL.
 Physical-display performance remains unmeasured by these tests.
+
+## CSB G526 apple distance detail
+
+GPT-6.3 Astra authored a 736-triangle far mesh versus 2,900 near.
+Both editions matched 247 silhouette samples. The overhead test confirms
+both leaves and stalk remain visible. Controlled GL verified D1/D2/D1
+restoration. CSB shared-item and DM1 food CPU/GL tests passed.
+Natural throws and sustained performance remain open.

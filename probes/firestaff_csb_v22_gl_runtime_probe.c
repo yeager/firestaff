@@ -5700,7 +5700,7 @@ int main(int argc, char **argv)
                 fprintf(stderr, "Floor item probe %d changed only %zu pixels\n", subtype, changed);
                 goto cleanup;
             }
-            if (subtype == 30 || (subtype >= 32 && subtype <= 36)) {
+            if ((subtype >= 29 && subtype <= 30) || (subtype >= 32 && subtype <= 36)) {
                 /* C10 cell 0 faces west as view cell 1. Step back to D2,
                  * compare with the empty tile, then restore the D1 model. */
                 int near_x = runtime->party_x;
