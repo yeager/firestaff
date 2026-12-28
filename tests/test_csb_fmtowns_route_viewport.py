@@ -160,6 +160,18 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "64b39343d78de81a5cdf514f00c9441d0b158ae101daa9411a608ba688a601be"):
             raise AssertionError("F31E open D1 center door viewport changed")
+        # On map 1, the D2L stair at (18,0) is visible beside the
+        # corridor from (16,1,E), before any stair transition.
+        stair_d2l = Path(directory) / "d2l-stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair_d2l),
+                              "16", "1", "1", "1"], capture_output=True,
+                             text=True, check=True)
+        raster = stair_d2l.read_bytes()
+        if (run.stdout.strip() != "level=1 x=16 y=1 direction=1" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "b72961e1fbc1cf2f7ac46c7cc236968f96b895ece9f1fd94dd75f48c7267a125"):
+            raise AssertionError("F31E visible D2 left stair viewport changed")
         for level in ("-1", "999", "invalid"):
             invalid_level = Path(directory) / "invalid-level.raw"
             run = subprocess.run([probe, "en", data, "--new-game", str(invalid_level),

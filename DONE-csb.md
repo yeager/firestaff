@@ -14821,3 +14821,9 @@ directions with a controlled in-memory C01 in the original C04 scene.
 CSB has no native C01 records, so these are source-backed synthetic
 teleporter cases. Noncentered, attacking, audible and off-map cases
 remain guarded.
+
+## CSB native D2L stair viewport
+
+F31E map-1 (16,1,E) matched all 30,464 Tsugaru indices for the D2L
+stair at (18,0). The route regression passed using the extracted local
+original media. The controlled camera pose does not verify stair traversal.
