@@ -1,3 +1,9 @@
+#include "theron_v1_startup_low_us_4b88_bitmap.h"
+#include "theron_v1_startup_low_us_4b75.h"
+#include "theron_v1_startup_low_us_4ba7_bitmap.h"
+#include "theron_v1_startup_low_us_4ba7.h"
+#include "theron_v1_startup_low_us_4b64.h"
+#include "theron_v1_startup_low_us_4b45_bitmap.h"
 #include "theron_v1_scene_jp_bios_glyph.h"
 #include "theron_v1_native_scene_main_gate.h"
 #include "theron_v1_host_physical_pad.h"
@@ -2868,6 +2874,84 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
             uint8_t old=ram[0x1ea]; ram[0x1ea]^=1u;
             assert(!theron_v1_native_pose_target_step(&rh->bus,&c,true,&far,&cycles));
             ram[0x1ea]=old;
+            /* The selected builder return owns $5104/$510C only under
+             * its $C2A8 frame. The existing $C267 caller below shares $510C. */
+            {
+                uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
+                const uint8_t frame[]={0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1ea,frame,sizeof frame);
+                ram[0x54]=0; ram[0x36]=1; ram[0x37]=4;
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                TheronV1ColdCpu q={.pc=0xc2a9,.sp=0xe9,.p=0x10,.a=4,.x=1,.y=4};
+                unsigned count=0;
+                while(q.pc!=0xc30bu && count++<100u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0xc30bu && q.sp==0xe9u && q.a==1u);
+                ram[0x1ea]^=1u; q.pc=0xc2a9u;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                memcpy(ram,saved,sizeof saved);
+            }
+            /* The $5142 builder keeps the selected pointer's $5186
+             * return above the pose frame through the leaf and mapper. */
+            {
+                uint8_t saved[8192], old_mpr3=rh->bus.mpr[3];
+                memcpy(saved,ram,sizeof saved);
+                const uint8_t frame[]={0x86,0x51,0xec,0xc2,0x77,0x45,0x21,0x46,
+                                       0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1e6,frame,sizeof frame);
+                ram[0]=0x68; ram[0x36]=1; ram[0x37]=4;
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                TheronV1ColdCpu q={.pc=0x5142u,.sp=0xe5u,.p=0x10u};
+                ram[0x1e6]^=1u;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                ram[0x1e6]^=1u;
+                unsigned count=0;
+                while(q.pc!=0x59b9u && count++<100u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0x59b9u && q.sp==0xe2u && rh->bus.mpr[3]==0x74u);
+                /* The product uses the same source as the scene slot, with
+                 * this pose reader's distinct outer return frame. */
+                ram[0x1e6]^=1u;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                ram[0x1e6]^=1u;
+                count=0;
+                while(q.pc!=0x5160u && count++<20000u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0x5160u && q.sp==0xe4u);
+                count=0;
+                while(q.pc!=0x5187u && count++<100u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0x5187u && q.sp==0xe7u);
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,3,old_mpr3));
+            }
+            /* $C2EA/$C30E share the pointer reader with the scene slot.
+             * Keep the selected pose frame live through both exits. */
+            {
+                uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
+                const uint8_t frame[]={0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                for(unsigned k=0;k<4u;k++) {
+                    memcpy(ram+0x1ea,frame,sizeof frame);
+                    ram[0x36]=k<2u?0xfeu:1u; ram[0x37]=k<2u?0xffu:4u;
+                    TheronV1ColdCpu q={.pc=k&1u?0xc30eu:0xc2eau,.sp=0xe9u,.p=0x10u};
+                    uint16_t stop=k<2u?(k&1u?0xc311u:0xc2edu):0x5142u;
+                    unsigned count=0;
+                    while(q.pc!=stop && count++<20u) {
+                        uint16_t pc=q.pc;
+                        assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                        if(pc==0x5185u) assert(cycles==8u && q.pc==0x5142u);
+                    }
+                    assert(q.pc==stop && q.sp==(k<2u?0xe9u:0xe5u));
+                    if(k>=2u) assert(gr_word(&rh->bus,0x21e6u,0x5186u));
+                }
+                memcpy(ram+0x1ea,frame,sizeof frame);
+                ram[0x1e8]=0xec; ram[0x1e9]=0xc2;
+                TheronV1ColdCpu q={.pc=0x5179u,.sp=0xe7u,.p=0x10u};
+                ram[0x1e8]^=1u;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                memcpy(ram,saved,sizeof saved);
+            }
             /* Both source branches retain the same real far frame. */
             uint8_t before[8192]; memcpy(before,ram,sizeof before);
             c.pc=0xc267u;
@@ -3315,6 +3399,153 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     ram[0x1e0]^=1;
     assert(!theron_v1_startup_low_us_4b33_draw_frame(&bus,&cpu));
     assert(!startup_low_us_draw_phase_owns(26,&bus));
+    /* The alternate sprite-bank call retains $4B50 above the caller. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0]=0x68; ram[0x1e3]=0x50; ram[0x1e4]=0x4b;
+    cpu=(TheronV1ColdCpu){.pc=0x450b,.sp=0xe2,.p=0,.a=1};
+    ram[0x1e6]^=1;
+    assert(!theron_v1_startup_low_us_4b45_bank_step(&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    steps=0;
+    while(cpu.pc!=0x4b51 && steps++<20)
+        assert(theron_v1_startup_low_us_4b45_bank_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0x4b51 && cpu.sp==0xe4 && cpu.a==1 && bus.mpr[6]==0x69);
+    /* A zero sprite selects the bitmap wrapper with a $4B5E return. */
+    ram[0x1e5]=0xff;
+    cpu.pc=0x4b5c;
+    assert(theron_v1_startup_low_us_4b45_tail_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x48ae && cpu.sp==0xe2);
+    steps=0;
+    while(cpu.pc!=0xb9a3 && steps++<20)
+        assert(theron_v1_startup_low_us_4b45_bank_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xb9a3 && cpu.sp==0xe2 && bus.mpr[5]==0x70);
+    /* $B9A3 also accepts the $4B5E caller, with the stack shifted two bytes. */
+    TheronV1NativeLoadedTia tia={0};
+    cpu=(TheronV1ColdCpu){.pc=0xb9a3,.sp=0xe2,.p=0};
+    ram[0x1e3]^=1;
+    assert(!theron_v1_startup_low_us_4b45_bitmap_begin(&tia,&bus,&cpu,3));
+    ram[0x1e3]^=1;
+    assert(theron_v1_startup_low_us_4b45_bitmap_begin(&tia,&bus,&cpu,3));
+    assert(tia.src==0x20a7 && tia.dst==0x2f09 && tia.len==21);
+    cpu.pc=0xb9aa;
+    assert(theron_v1_startup_low_us_4b45_bitmap_call(&bus,&cpu,&cycles));
+    steps=0;
+    while(cpu.pc!=0xb9ad && steps++<40)
+        assert(theron_v1_startup_low_us_4b45_bitmap_helper(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xb9ad && cpu.sp==0xe2 && ram[1]==0x5e && ram[2]==0x4b);
+    assert(theron_v1_startup_low_us_4b45_bitmap_body_step(&bus,&cpu,&cycles));
+    /* The alternate bitmap retains its shifted frame through the scan. */
+    cpu.pc=0xb9d3; cpu.sp=0xe2;
+    assert(theron_v1_startup_low_us_4b45_bitmap_body_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0xb9d5);
+    tia=(TheronV1NativeLoadedTia){0};
+    assert(theron_v1_startup_low_us_4b45_bitmap_resume_tii(&tia,&bus,&cpu,3));
+    assert(tia.src==0x20aa && tia.dst==0x20b4 && tia.len==2);
+    cpu.pc=0xb962; cpu.sp=0xe0;
+    ram[0x1e1]=0xca; ram[0x1e2]=0xb9;
+    ram[1]=0x5e; ram[2]=0x4b;
+    assert(theron_v1_startup_low_us_4b45_bitmap_scan_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0xb964);
+    ram[0x1e1]^=1; cpu.pc=0xb962;
+    assert(!theron_v1_startup_low_us_4b45_bitmap_scan_step(&bus,&cpu,&cycles));
+    /* The alternate zero-size bitmap resumes the sprite loop at $4B64. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0x4b64,.sp=0xe4,.p=0};
+    ram[0x1e6]^=1;
+    assert(!theron_v1_startup_low_us_4b64_step(&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    steps=0;
+    while(cpu.pc!=0x4ba7 && steps++<20)
+        assert(theron_v1_startup_low_us_4b64_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0x4ba7 && cpu.sp==0xe3 && ram[0x1e5]==0x4b &&
+        ram[0x1e4]==0x74 && cpu.y==0x4a && cpu.a==7);
+    /* The sprite helper patches its inline bitmap descriptor in RAM. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0x1e4]=0x74; ram[0x1e5]=0x4b;
+    cpu=(TheronV1ColdCpu){.pc=0x4ba7,.sp=0xe3,.p=0,.a=7,.x=0xff,.y=0x4a};
+    ram[0x1e4]^=1;
+    assert(!theron_v1_startup_low_us_4ba7_step(&bus,&cpu,&cycles));
+    ram[0x1e4]^=1;
+    steps=0;
+    while(cpu.pc!=0x4bfb && cpu.pc!=0x4c40 && steps++<100)
+        assert(theron_v1_startup_low_us_4ba7_step(&bus,&cpu,&cycles) && cycles);
+    assert(steps<100 && cpu.sp==0xe2);
+    uint8_t patched=0;
+    assert(theron_v1_scene_cold_bus_read(&bus,0x4c00,&patched) && patched==0x4a);
+    /* The sprite helper retains its own return below the bitmap caller. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0x1e1]=0xfd; ram[0x1e2]=0x4b; ram[0x1e3]=0xff;
+    ram[0x1e4]=0x74; ram[0x1e5]=0x4b;
+    cpu=(TheronV1ColdCpu){.pc=0xb9a3,.sp=0xe0,.p=0};
+    tia=(TheronV1NativeLoadedTia){0};
+    ram[0x1e4]^=1;
+    assert(!theron_v1_startup_low_us_4ba7_bitmap_begin(&tia,&bus,&cpu,3));
+    ram[0x1e4]^=1;
+    assert(theron_v1_startup_low_us_4ba7_bitmap_begin(&tia,&bus,&cpu,3));
+    cpu.pc=0xb9aa;
+    assert(theron_v1_startup_low_us_4ba7_bitmap_call(&bus,&cpu,&cycles));
+    steps=0;
+    while(cpu.pc!=0xb9ad && steps++<40)
+        assert(theron_v1_startup_low_us_4ba7_bitmap_helper(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xb9ad && cpu.sp==0xe0 && ram[1]==0xfd && ram[2]==0x4b);
+    /* $59AC carries $4BFD into the high byte before $59AE. */
+    ram[0x1e1]=0; ram[0x1e2]=0;
+    ram[1]=0xfd; ram[2]=0x4c; ram[3]=3; ram[4]=0xb9;
+    cpu=(TheronV1ColdCpu){.pc=0x59ae,.sp=0xe0,.p=0};
+    assert(theron_v1_startup_low_us_4ba7_bitmap_zero_pointer(&bus,cpu.pc));
+    steps=0;
+    while(cpu.pc!=0x4c03 && steps++<20)
+        assert(theron_v1_startup_low_us_4ba7_bitmap_zero_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x4c03 && cpu.sp==0xe2);
+    /* The next inline bitmap retains a different return address. */
+    ram[0]=0x68; /* $4504 maps MPR5 from the live zero-page bank. */
+    cpu=(TheronV1ColdCpu){.pc=0x4c03,.sp=0xe2,.p=0};
+    assert(theron_v1_startup_low_us_4ba7_inline_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x48ae && cpu.sp==0xe0 && ram[0x1e1]==5 && ram[0x1e2]==0x4c);
+    steps=0;
+    while(cpu.pc!=0xb9a3 && steps++<20)
+        assert(theron_v1_startup_low_us_4ba7_bitmap_wrapper_step(&bus,&cpu,&cycles));
+    tia=(TheronV1NativeLoadedTia){0};
+    assert(theron_v1_startup_low_us_4ba7_bitmap_begin(&tia,&bus,&cpu,3));
+    assert(theron_v1_startup_low_us_4ba7_bitmap_pointer_at(&bus,0x21e1)==0x4c05);
+    /* The second sprite setup retains the outer $4627 frame. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0x4b75,.sp=0xe5,.p=0,.x=0xff};
+    ram[0x1e6]^=1;
+    assert(!theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    ram[0x1e6]^=1;
+    steps=0;
+    while(cpu.pc!=0x4ba7 && steps++<20)
+        assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    assert(cpu.sp==0xe3 && ram[0x1e4]==0x84 && ram[0x1e5]==0x4b);
+    cpu.pc=0x4b85; cpu.sp=0xe5;
+    steps=0;
+    while(cpu.pc!=0x48ae && steps++<20)
+        assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    assert(cpu.sp==0xe3 && ram[0x1e4]==0x8a && ram[0x1e5]==0x4b);
+    /* The direct $4B8A bitmap caller has a third stack layout. */
+    memset(ram,0,sizeof ram);
+    memcpy(ram+0x1e2,outer,sizeof outer);
+    ram[0]=0x68;
+    cpu=(TheronV1ColdCpu){.pc=0x4b88,.sp=0xe5,.p=0};
+    assert(theron_v1_startup_low_us_4b75_step(&bus,&cpu,&cycles));
+    assert(cpu.pc==0x48ae && cpu.sp==0xe3 && ram[0x1e4]==0x8a);
+    steps=0;
+    while(cpu.pc!=0xb9a3 && steps++<20)
+        assert(theron_v1_startup_low_us_4b88_bitmap_wrapper_step(&bus,&cpu,&cycles));
+    tia=(TheronV1NativeLoadedTia){0};
+    assert(theron_v1_startup_low_us_4b88_bitmap_begin(&tia,&bus,&cpu,3));
+    cpu.pc=0xb9aa; /* Complete the inline TIA before the helper call. */
+    assert(theron_v1_startup_low_us_4b88_bitmap_call(&bus,&cpu,&cycles));
+    steps=0;
+    while(cpu.pc!=0xb9ad && steps++<40)
+        assert(theron_v1_startup_low_us_4b88_bitmap_helper(&bus,&cpu,&cycles));
+    assert(cpu.sp==0xe3 && ram[1]==0x8a && ram[2]==0x4b);
     /* $C1FD jumps to $59A5 with the original caller frame on the stack. */
     memset(ram,0,sizeof ram);
     memcpy(ram+0x1e2,outer,sizeof outer);
@@ -3327,6 +3558,34 @@ static void check_us_second_clip(const uint8_t *raw,size_t len,const char *md5,
     while(cpu.pc!=0x4b36 && steps++<20)
         assert(theron_v1_startup_low_us_4b33_zero_step(&bus,&cpu,&cycles) && cycles);
     assert(cpu.pc==0x4b36 && cpu.sp==0xe4 && ram[1]==0 && ram[2]==0);
+}
+
+/* $CE70 consumes $457D, then the next reverse copy returns to $CCBD. */
+static void check_us_ce70_restore(const TheronV1SceneColdMappedBus *original)
+{
+    uint8_t ram[8192]={0};
+    TheronV1SceneColdMappedBus bus=*original;
+    bus.storage.main_ram=ram;
+    bus.mpr[0]=0xff; bus.mpr[1]=0xf8; bus.mpr[2]=0x68;
+    bus.mpr[3]=0x71; bus.mpr[4]=0x72; bus.mpr[5]=0x70;
+    bus.mpr[6]=0x6a; bus.mpr[7]=0;
+    static const uint8_t frame[]={0x7d,0x45,0xbc,0xcc,0x7d,0x45,0x27,
+        0x46,0x69,0x07,0x42,0x3f,0x40};
+    memcpy(ram+0x1f3,frame,sizeof frame);
+    uint8_t value=0;
+    assert(lus_c12c_read(&bus,0xce70,&value) && value==0x60);
+    assert(lus_c12c_bytes(&bus,0x21f3,frame,sizeof frame));
+    TheronV1ColdCpu cpu={.pc=0x457e,.sp=0xf4,.p=2};
+    unsigned cycles=0;
+    ram[0x1f5]^=1;
+    assert(!theron_v1_startup_low_us_ce6f_restore_step(&bus,&cpu,&cycles));
+    ram[0x1f5]^=1;
+    ram[0xd6]=4; ram[0x303]=2;
+    unsigned steps=0;
+    while(cpu.pc!=0xccbd && steps++<30)
+        assert(theron_v1_startup_low_us_ce6f_restore_step(&bus,&cpu,&cycles) && cycles);
+    assert(cpu.pc==0xccbd && cpu.sp==0xf6 && steps<30);
+    assert(lus_c12c_bytes(&bus,0x21f7,frame+4,sizeof frame-4));
 }
 
 /* Exercise the second JP scene setup using the original code and stack. */
@@ -3370,6 +3629,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
     uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x73,0x70,0x6a,0};
     assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,mpr,false));
     if(!jp && !poison_tii) check_us_second_clip(raw,(size_t)len,md5,&host.bus);
+    if(!jp && !poison_tii) check_us_ce70_restore(&host.bus);
     if(jp && !poison_tii) check_jp_scene_second(&host.bus);
     host.bus.storage.read_other=test_read_io;
     host.bus.storage.write_other=test_write_io;

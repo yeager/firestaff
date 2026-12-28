@@ -2849,3 +2849,17 @@ track SHA-256 before reading the mapped source windows. It covers literal
 `gr_code` and `lus_c12c_bytes` guards in the regional scene headers. Hash-based
 guards, mutable code, stack ownership and runtime behavior still require the
 native replay tests.
+
+## Modern display output
+
+The Modern display settings include 3840 × 2160 and an aspect ratio of
+32:9. The shared renderer also accepts 7680 × 2160 for a 32:9 display at
+2160 pixels high. Actual output size depends on the window, drawable size,
+and available renderer capabilities. Pointer mapping uses the same
+presentation rectangle as the displayed frame.
+
+Theron currently scales its source raster for the selected presentation.
+A wider selection does not reconstruct additional scene content outside
+the original viewport. SDL software rendering has been checked at
+3840 × 2160 and 7680 × 2160 using a captured Theron image. Native gameplay
+and physical GPU output still require end-to-end verification.

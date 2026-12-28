@@ -183,13 +183,12 @@ int main(int argc,char **argv)
     ram[0xe7a+d]=(uint8_t)first.sprite_y;
     TheronV1NativeFrontend sdl={0};
     sdl.bridge=(TheronV1NativeBootBridge *)&t; sdl.viewport=&v;
-    /* Production first samples the native raster onto a 320x200 page,
-     * then uploads that page to the 640x400 target. Choose a visible page
-     * pixel for the second marker in each region. */
-    int visible_y=jp?210:196;
+    /* Preserve the exact displayed pixel. The odd Y coordinate
+     * cannot be recovered from a 320x200 normalized point. */
+    int visible_y=jp?209:195;
     TheronNativeSdlPoint point=theron_native_sdl_point(rx+76,ry+visible_y);
-    assert(point.x==38 && point.y==visible_y/2 &&
-           point.width==320 && point.height==200);
+    assert(point.x==76 && point.y==visible_y &&
+           point.width==640 && point.height==400);
     assert(theron_native_sdl_motion(&sdl,point,true));
     assert(theron_native_sdl_button(&sdl,point,false,true,true));
     assert(theron_native_sdl_button(&sdl,point,false,false,true));
@@ -202,6 +201,36 @@ int main(int argc,char **argv)
     assert(theron_native_sdl_button(&sdl,point,false,true,true));
     assert(theron_native_sdl_button(&sdl,point,false,false,true));
     assert(read_pad(&t,&sdl,true,0)==0);
+    /* Modern retains the selected texture size. Exercise both UHD
+     * and ultrawide through the actual SDL window mapping. */
+    M11_Render_SetModernPresentationActive(1);
+    for (unsigned mode=0;mode<2;mode++) {
+        int target_h=mode?1080:2160;
+        int aspect=mode?M11_DISPLAY_ASPECT_32_9:M11_DISPLAY_ASPECT_16_9;
+        assert(M11_Render_SetDisplayAspectMode(aspect)==M11_RENDER_OK);
+        assert(M11_Render_PresentIndexedToResolution(frame,320,200,3840,target_h)==M11_RENDER_OK);
+        assert(M11_Render_ComputeDrawablePresentationRect(ww,wh,dw,dh,3840,target_h,
+            M11_SCALE_FIT,0,aspect,&rx,&ry,&rw,&rh)==M11_RENDER_OK);
+        assert(rw==640 && rh==(mode?180:360) && ry>0);
+        int sx=(second.sprite_x*rw+340)/341;
+        int sy=((second.sprite_y+19)*rh+231)/232;
+        point=theron_native_sdl_point(rx+sx,ry+sy);
+        assert(point.width==3840 && point.height==target_h);
+        assert(point.x*341/point.width==(int)second.sprite_x);
+        assert(point.y*232/point.height-19==(int)second.sprite_y);
+        ram[0x90e]=0;
+        ram[0xe3a+d]=(uint8_t)first.sprite_x;
+        ram[0xe7a+d]=(uint8_t)first.sprite_y;
+        TheronV1NativeFrontend modern={0};
+        modern.bridge=(TheronV1NativeBootBridge *)&t; modern.viewport=&v;
+        assert(theron_native_sdl_button(&modern,point,false,true,true));
+        assert(theron_native_sdl_button(&modern,point,false,false,true));
+        assert(read_pad(&t,&modern,false,0)==THERON_PAD_RIGHT);
+        ram[0x90e]=1;
+        ram[0xe3a+d]=(uint8_t)second.sprite_x;
+        ram[0xe7a+d]=(uint8_t)second.sprite_y;
+        assert(read_pad(&t,&modern,true,0)==THERON_PAD_I);
+    }
     M11_Render_Shutdown();
 #endif
     puts("PASS: native inventory frontend pointer latch");

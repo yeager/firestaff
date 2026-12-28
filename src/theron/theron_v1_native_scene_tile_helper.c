@@ -187,6 +187,22 @@ static bool selected_present_copy_frame(TheronV1SceneColdMappedBus *b,bool jp,ui
     static const uint8_t play_frame[]={
         0x44,0xc1,0x77,0x45,0x21,0x46,0x69,0x89,0x5d,0x09,0x42,0x3f,0x40
     };
+    /* The US $C141 play copy retains $420C and the $69 bank.
+     * Its inline length is $18, so it uses the same bounded transfer
+     * as the selected $6E frame. */
+    if (!jp && b->mpr[6]==0x6eu && sp==0xf2u) {
+        static const uint8_t us_frame[]={
+            0x44,0xc1,0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+        bool matches=true;
+        for (unsigned i=0;i<sizeof us_frame;i++)
+            if (!rd(b,(uint16_t)(0x21f3u+i),&v) || v!=us_frame[i]) {
+                matches=false; break;
+            }
+        const uint8_t call[]={0x20,0x40,0x45,0x18};
+        for (unsigned i=0;matches && i<sizeof call;i++)
+            if (!rd(b,(uint16_t)(0xc141u+i),&v) || v!=call[i]) matches=false;
+        if (matches) return true;
+    }
     if (jp && b->mpr[6]==0x6eu && sp==0xf2u) {
         bool matches=true;
         for (unsigned i=0;i<sizeof play_frame;i++)
