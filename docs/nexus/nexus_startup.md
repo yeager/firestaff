@@ -6800,3 +6800,12 @@ in the same iteration, with the work area placed in each WRAM bank.
 It compares the return value, callback order and both RAM images with
 retail SH-2 execution. Individual state and error paths remain covered by
 the separate slot comparisons.
+
+`nexus_v1_title_swtchr_start_execute` composes the cold overlay entry,
+descriptor resolution, status updates and record initialization through the
+00203AA6 handoff. The source overlay must be installed first. Host callbacks
+provide device services, including the low-RAM-only entry and status calls.
+The verifier compares the invalid-descriptor path with retail SH-2 execution
+and checks the successful object call sequence and rollback. The successful
+composition uses a controlled device response. Integration with the complete
+game startup and real device services remains unverified.

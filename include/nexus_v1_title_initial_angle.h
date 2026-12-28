@@ -151,6 +151,17 @@ int nexus_v1_title_swtchr_object_execute(const uint8_t *source, size_t source_si
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     uint32_t destination, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result);
 
+/* Execute the cold overlay through the descriptor and record routines.
+ * The overlay must already be installed with its source header. The next
+ * call is 00203AA6. Its R4 is the source record result and R5 is zero.
+ * The host supplies the remaining device services on staged RAM. For
+ * low-RAM-only services the high-RAM argument is null. The caller supplies
+ * the two output pointers for 00203AA6 in its own stack frame. */
+int nexus_v1_title_swtchr_start_execute(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    uint32_t mode, uint8_t device_byte, uint16_t status_word,
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, Nexus_V1_SwtchrCall *next);
+
 /* Resolve the 00207BA0 slot dispatch to its source handler. */
 int nexus_v1_title_swtchr_slot_dispatch(const uint8_t *source, size_t source_size,
     const uint8_t *low_ram, size_t low_size, uint32_t index, uint32_t *target);

@@ -1621,6 +1621,10 @@ def main():
             '__attribute__((visibility("default"))) int swtchr_object(const uint8_t *s,size_t n,'
             'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t d,Nexus_V1_SwtchrObjectInvoke cb,'
             'void *ctx,uint32_t *r) {return nexus_v1_title_swtchr_object_execute(s,n,h,hs,l,ls,d,cb,ctx,r); }\n'
+            '__attribute__((visibility("default"))) int swtchr_start(const uint8_t *s,size_t n,'
+            'uint8_t *h,size_t hs,uint8_t *l,size_t ls,uint32_t mode,uint8_t device,uint16_t status,'
+            'Nexus_V1_SwtchrObjectInvoke cb,void *ctx,Nexus_V1_SwtchrCall *next) {'
+            'return nexus_v1_title_swtchr_start_execute(s,n,h,hs,l,ls,mode,device,status,cb,ctx,next); }\n'
             '__attribute__((visibility("default"))) int boot_header(const uint8_t *s,size_t n,'
             'uint8_t *l,size_t z) { return nexus_v1_title_low_boot_header(s,n,l,z); }\n')
         subprocess.run(["cc", "-shared", "-fPIC", "-fvisibility=hidden",
@@ -3441,6 +3445,85 @@ def main():
                         [target for target, _ in calls] != [0x00207320, 0x00207866, 0x00207c06, 0x00206bcc]):
                         raise ValueError(f"SWTCHR object composition failed: {calls}")
             print("PASS: native SWTCHR record, descriptor and object composition")
+            start = lib.swtchr_start
+            start.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
+                ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint8, ctypes.c_uint16,
+                object_invoke_type, ctypes.c_void_p, ctypes.POINTER(SwtchrCall)]
+            for mode in (0, 1):
+                seed = bytearray(before)
+                seed[0x10:0x10+len(swtchr)] = swtchr
+                setup = ((0x961c, 0x00280000), (0x963c, 0), (0x80098, 0),
+                         (0x800a0, 0x00290000), (0x800b8, 0))
+                reference = SwtchrDescriptorMachine(seed, high_seed, 0)
+                entry_call = reference.entry(mode, 1)
+                for off, value in setup:
+                    reference.low[off:off+4] = value.to_bytes(4, "big")
+                descriptor = reference.begin(entry_call[1], entry_call[2], 0)
+                resolved = reference.resolve(descriptor[1])
+                if resolved[0] != 0x00204660:
+                    raise ValueError("Invalid descriptor did not take the source error path")
+                status_machine = SwtchrStatusMachine(reference.low, reference.high)
+                status = status_machine.check_status(resolved[1])
+                finished = status_machine.finish_descriptor(resolved[1], status)
+                allocation = status_machine.prepare_record(finished[1])
+                if allocation[0] != 0x00204660:
+                    raise ValueError("Invalid descriptor unexpectedly allocated a record")
+                status_machine.check_status(allocation[1])
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+                calls = []
+                @object_invoke_type
+                def start_call(_ctx, event, packet, hp, lp, result):
+                    calls.append(event.contents.target)
+                    if hp or packet:
+                        return 0
+                    for off, value in setup:
+                        ctypes.memmove(lp + off, value.to_bytes(4, "big"), 4)
+                    result[0] = 1
+                    return 1
+                next_call = SwtchrCall()
+                if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0,
+                              start_call, None, ctypes.byref(next_call)) or
+                    bytes(ram) != status_machine.low or bytes(hr) != status_machine.high or
+                    calls != [0x00203504] or next_call.target != 0x00203aa6 or next_call.r4):
+                    raise ValueError(f"SWTCHR cold error composition differs: {calls}")
+                ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+                @object_invoke_type
+                def reject_start(*_args):
+                    return 0
+                next_call = SwtchrCall(0xabcdef01, 0, 0, 0)
+                if (start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), mode, 0, 0,
+                          reject_start, None, ctypes.byref(next_call)) or bytes(ram) != seed or
+                    bytes(hr) != status_machine.high or next_call.target != 0xabcdef01):
+                    raise ValueError("SWTCHR cold startup published rejected state")
+            print("PASS: SWTCHR cold descriptor error composition against retail SH-2")
+            seed = bytearray(before)
+            seed[0x10:0x10+len(swtchr)] = swtchr
+            setup = ((0x961c, 0x00280000), (0x963c, 0), (0x9640, 0x002a0000),
+                (0x80000, 2), (0x80098, 1), (0x800a0, 0x00290000), (0x800a4, 2),
+                (0x90000, 0x1234), (0x90004, 0x123456), (0x90008, 0x01020300),
+                (0x80c60, 0), (0x80d08, 0))
+            ram = (ctypes.c_ubyte * len(seed)).from_buffer_copy(seed)
+            hr = (ctypes.c_ubyte * len(high_seed)).from_buffer_copy(high_seed)
+            calls = []
+            @object_invoke_type
+            def start_success(_ctx, event, packet, hp, lp, result):
+                calls.append(event.contents.target)
+                if event.contents.target == 0x00203504:
+                    for off, value in setup:
+                        ctypes.memmove(lp + off, value.to_bytes(4, "big"), 4)
+                    ctypes.memset(lp + 0xa0000, 0, 48)
+                    result[0] = 1
+                else:
+                    result[0] = 0
+                return 1
+            next_call = SwtchrCall()
+            if (not start(swtchr, len(swtchr), hr, len(hr), ram, len(ram), 1, 0, 0,
+                          start_success, None, ctypes.byref(next_call)) or
+                next_call.target != 0x00203aa6 or calls != [0x00203504, 0x00205076,
+                    0x00207320, 0x00207866, 0x00207c06, 0x00206bcc]):
+                raise ValueError(f"SWTCHR cold record composition failed: {calls}")
+            print("PASS: SWTCHR cold record and object composition")
         if args.boot:
             boot = args.boot.read_bytes()
             if hashlib.sha256(boot).hexdigest() != "8a026f155af27cfd43a33b29f7da5b75ee7b09b2c4f016fc3be1ebb4787d20b6":
