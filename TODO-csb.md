@@ -4699,10 +4699,10 @@ the moving leaves retain their existing geometry.
 
 ## CSB Modern resolved bloom review
 
-Compare small bright highlights and moving torches against the previous
-display-space bloom at multiple scene scales. The quarter-resolution
-resolve may soften the finest highlights. Measure sustained GPU timings
-on representative hardware and natural scenes before claiming a speedup.
+Review the final glow around moving torches and Vexirk casts during
+adaptive scale changes. The G630 test isolates highlight extraction.
+Check temporal blending and the subsequent quarter-resolution blur
+in natural scenes. Measure sustained GPU timings at 4K and 32:9.
 
 ## CSB F0266 larger projectile chains
 

@@ -739,15 +739,8 @@ static const char display_vertex_source[] =
 /* Extract bright radiance before downsampling so small highlights survive
  * the quarter-resolution bloom pyramid. */
 static const char bloom_fragment_source[] =
-    "#version 330 core\n"
-    "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;"
-    "void main(){vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
-    "vec3 glow=vec3(0.0);"
-    "for(int y=0;y<4;y++)for(int x=0;x<4;x++){"
-    "vec3 c=texture(hdr_scene,uv+(vec2(x,y)-1.5)*px).rgb;"
-    "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
-    "glow+=c*max(l-1.0,0.0)/max(l,0.0001);}"
-    "result=vec4(glow/16.0,1.0);}";
+#include "csb_v22_bloom_glsl.inc"
+    ;
 /* Resolve the multiscale glow once per bloom texel rather than repeating
  * seven filtered samples for every display pixel. */
 static const char bloom_resolve_fragment_source[] =

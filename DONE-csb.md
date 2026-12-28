@@ -15482,6 +15482,35 @@ The wide-frame contract also passes at 7680×2160 across 50–100% render
 scales. This checks dimensions and pointer routing without allocating a
 physical 4K ultrawide display or establishing frame rate.
 
+## CSB Modern bloom at fractional scene scales
+
+The HDR extraction shader now thresholds individual scene texels
+before averaging. When a dimension does not divide by four, each
+output pixel weights the covered area of up to five texels on that
+axis. Dimensions divisible by four still use four samples per axis.
+This prevents a dark neighbour from suppressing a bright spark before
+the luminance threshold is applied.
+
+The F31E/J GL test uses the 401 yellow pixels above the waist of the
+G630 Vexirk cast (index FNV-1a `198c503d`, ReDMCSB DUNVIEW.C G0219
+line 1641 and F0115 lines 5330–5345). It applies LIGHT0 yellow and the
+Modern 2.4 emission gain to that mask in isolation. At 448×272 with
+55, 70 and 85 percent scene scales, the previous filter retained
+52.69–78.79 percent of the expected highlight luminance across three
+placements. The new filter retained 99.84–99.86 percent, including
+the additional 65 and 100 percent checks. Maximum absolute error per
+bloom pixel was 0.00215 against an independent area calculation.
+The input and result use half precision. Both editions passed on the
+default and software GL drivers, along with the Modern scene and
+upscale probes.
+
+A local extraction-only timing check on the default driver measured
+0.225 ms before and 0.289 ms after at 1632×918. At 1920×1080 it
+measured 0.283 and 0.279 ms. These are medians of three short
+20-draw runs with three warm-ups and GL completion after each draw.
+They exclude the blur and display passes. Live casts and sustained
+frame pacing remain unverified.
+
 ## CSB Modern bloom resolve
 
 The multiscale glow is resolved into a quarter-scene-resolution texture
