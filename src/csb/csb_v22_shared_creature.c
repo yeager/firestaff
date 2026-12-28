@@ -1,6 +1,7 @@
 #include "csb_v22_shared_creature.h"
 #include "dm1_modern_creature_mesh.h"
 #include "csb_v22_ant_man.inc"
+#include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
@@ -16,7 +17,7 @@ static const struct {
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
     {0, 84, {9,3,0,11}}, {1, 64, {9,3,0,15}},
     {2, 48, {4,14,0,15}}, {3, 61, {9,8,0,11}},
-    {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
+    {4, 64, {0,12,8,11}}, {6, 60, {6,3,0,7}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
     {11, 80, {1,8,0,11}},
     {13, 96, {6,14,0,4}},
@@ -67,9 +68,18 @@ static const CSB_SlotMesh ant_man[] = {
     SLOT_MESH(ant_man_rear), SLOT_MESH(ant_man_attack)
 };
 
-static int slot_mesh_build(const CSB_SlotMesh *mesh, int rows, int rear, float *vertices,
+/* ReDMCSB DUNVIEW.C G0219:1631 identifies C04 as Hellhound in CSB.
+ * M618+12 through +15 have a dark coat, a side view 109 pixels wide
+ * and a fire jet. G0243:683 (0xA3B8) reflects the side and attack. */
+static const CSB_SlotMesh hellhound[] = {
+    SLOT_MESH(hellhound), SLOT_MESH(hellhound_walk),
+    SLOT_MESH(hellhound_rear), SLOT_MESH(hellhound_attack)
+};
+
+static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, int rear, float *vertices,
                            size_t capacity, int *vertex_count)
 {
+    int rows = type == 16 ? 3 : 2;
     size_t faces = mesh->faces;
     if (faces * 3u > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
         capacity < faces * 3u * 8u) return 0;
@@ -83,7 +93,11 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int rows, int rear, float *
             out[2] = v[2];
             out[3] = ((face[3] % 4) + 0.5f) * 0.25f;
             out[4] = (face[3] / 4 + 0.5f) / rows;
-            if (rows == 3) {
+            if (type == 4) {
+                /* Leave a margin even across the 109-pixel G597 side. */
+                out[3] += v[0] * 0.18f;
+                out[4] += (0.35f - v[1]) * 0.57f;
+            } else if (type == 16) {
                 /* C16 uses a local projection within each material tile.
                  * Keep the outer pixels free for filtering. */
                 out[3] += v[0] * 0.25f;
@@ -125,14 +139,15 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
     if (type == 8)
-        return slot_mesh_build(&rive[attack], 2, 0, vertices, capacity, vertex_count);
-    if (type == 16) {
+        return slot_mesh_build(&rive[attack], type, 0, vertices, capacity, vertex_count);
+    if (type == 4 || type == 16) {
         int pose = delta & 1 ? 1 : delta == 0 ? 2 : attack ? 3 : 0;
-        return slot_mesh_build(&ant_man[pose], 3, 0, vertices, capacity, vertex_count);
+        const CSB_SlotMesh *model = type == 4 ? hellhound : ant_man;
+        return slot_mesh_build(&model[pose], type, 0, vertices, capacity, vertex_count);
     }
     if (type == 17) {
         int pose = delta & 1 ? 1 : delta == 2 && attack ? 2 : 0;
-        return slot_mesh_build(&muncher[pose], 2, delta == 0, vertices, capacity, vertex_count);
+        return slot_mesh_build(&muncher[pose], type, delta == 0, vertices, capacity, vertex_count);
     }
     /* ReDMCSB DUNVIEW.C G0219:1642, F0115:5321-5346. G632 and
      * G633 take precedence over the front-only G634 strike. */
@@ -300,6 +315,34 @@ static int vexirk_tie(float u, float v)
     return 1;
 }
 
+/* F31 has indexed colors only. Approximate coarse fur with sweeping
+ * grooves along the coat and mane. Keep the eyes and fangs smooth. */
+int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity)
+{
+    static const float roughness[] = {
+        0.76f, 0.63f, 0.18f, 0.32f, 0.55f, 0.29f, 0.83f, 0.40f
+    };
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        int slot = (y/192)*4 + x/144;
+        float nx = 0, ny = 0, rough = roughness[slot];
+        if (slot == 0 || slot == 1 || slot == 4) {
+            float u = (x%144)/143.0f, v = (y%192)/191.0f;
+            float grain = sinf(300*u + 140*v + 6*sinf(16*v + 9*u));
+            nx = 0.16f*grain;
+            ny = 0.09f*grain + 0.07f*cosf(130*v + 27*u);
+            rough += 0.08f*grain;
+        }
+        float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1);
+        size_t i = ((size_t)y * 576 + x)*4;
+        detail[i] = (uint8_t)(128 + 127*nx*inv);
+        detail[i+1] = (uint8_t)(128 + 127*ny*inv);
+        detail[i+2] = (uint8_t)(128 + 127*inv);
+        detail[i+3] = (uint8_t)(255*rough + 0.5f);
+    }
+    return 1;
+}
+
 /* G635-638 provide indexed color only. Estimate a glossy eye, satin
  * carapace, matte joints and open wood grain. Use a subtle local
  * normal variation on the shell and a stronger grain on the club. */
@@ -348,9 +391,11 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
-        if (type == 8 || type == 16 || type == 17 || (type == 14 && material == 0)) {
+        if (type == 4 || type == 8 || type == 16 || type == 17 ||
+            (type == 14 && material == 0)) {
             /* C16 needs two extra rows for eyes, teeth, wood and
-             * highlights. C08 and C17 use one extra row each. */
+             * highlights. C04, C08 and C17 use one extra row each. */
+            static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};
@@ -358,6 +403,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             int color = type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,
                                                 (y - 1.0f) / 381.0f)
                       : !row ? shared_creatures[asset].colors[material]
+                      : type == 4 ? hound_lower[material]
                       : type == 16 ? ant_lower[(row - 1)*4 + material]
                       : type == 8 ? rive_lower[material] : muncher_lower[material];
             size_t dst = ((size_t)y * 576u + x) * 4u;

@@ -654,25 +654,30 @@ done:
 
 /* Compare the visible atlas slots at native pixel centres, before lighting.
  * G607 has isolated points. G608 has overlapping translucent-looking veils,
- * so test its silhouette and yellow eyes. For C16 and C17 check the
+ * so test its silhouette and yellow eyes. For C04, C16 and C17 check the
  * silhouette and the complete visible palette of each aspect. */
 static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, int type)
 {
+    static const uint8_t hound[] = {0, 12, 8, 11, 1, 15, 3, 15};
     static const uint8_t rive[] = {13, 15, 0, 8, 11, 12};
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
-    const uint8_t *slots = type == 8 ? rive : type == 16 ? ant : muncher;
-    const size_t slot_count = type == 8 ? sizeof(rive) : type == 16 ? sizeof(ant) : sizeof(muncher);
+    const uint8_t *slots = type == 4 ? hound : type == 8 ? rive :
+                           type == 16 ? ant : muncher;
+    const size_t slot_count = type == 4 ? sizeof(hound) : type == 8 ? sizeof(rive) :
+                              type == 16 ? sizeof(ant) : sizeof(muncher);
     static const struct {
         int type, item, width, height, delta, attack, min_overlap;
     } poses[] = {
+        {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
+        {4, 598, 64, 64, 0, 0, 68}, {4, 599, 64, 64, 2, 1, 72},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 55},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 62},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
         {17, 641, 41, 35, 0, 0, 68}, {17, 642, 48, 48, 2, 1, 78}
     };
-    uint8_t indexed[64 * 93];
+    uint8_t indexed[109 * 64];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     const float unit = 0.9f / 82.0f;
@@ -683,7 +688,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int attack = poses[pose].attack, item = poses[pose].item;
         int width = poses[pose].width, height = poses[pose].height;
         int delta = poses[pose].delta, count;
-        int raw_hits = 0, raw_union = 0;
+        int raw_hits = 0, raw_union = 0, yellow = 0, white = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int different = 0, intersection = 0, combined = 0, eyes = 0, dark = 0;
         if (!vertices ||
@@ -727,6 +732,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 combined += projected != 4 || source != 4;
                 eyes += projected == 11 && source == 11;
                 dark += projected == 0 && source == 0;
+                yellow += projected == 11;
+                white += projected == 15;
             }
         }
         if (type == 8) {
@@ -736,9 +743,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 goto done;
         } else {
             printf("CSB %s G%d: overlap=%d/%d colors=%04x/%04x raw=%d/%d\n",
-                   type == 16 ? "Ant Man" : "Muncher", item, intersection, combined,
+                   type == 4 ? "Hellhound" : type == 16 ? "Ant Man" : "Muncher",
+                   item, intersection, combined,
                    mesh_colors, source_colors, raw_hits, raw_union);
             if (mesh_colors != source_colors) goto done;
+            /* G599 has 196 yellow and 233 white pixels. Both layers
+             * of the flame must extend beyond the eyes and fangs. */
+            if (item == 599 && (yellow < 130 || white < 150)) goto done;
         }
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
         ++checked;
@@ -4688,11 +4699,10 @@ int main(int argc, char **argv)
             }
             /* DUNGEON.C G0243:691 and DUNVIEW.C F0115:5321-5331:
              * C08 has neither side nor rear graphics. Direction alone
-             * must leave every rendered pixel unchanged for the Rive.
-             * The Pain Rat's grounded shadow gives a small side delta. */
+             * must leave every rendered pixel unchanged for the Rive. */
             int direction_failed = types[type] == 8
                 ? (changes[1] != 0 || changes[2] != 0)
-                : (changes[1] < (types[type] == 4 ? 20u : 100u) || changes[2] < 100);
+                : (changes[1] < 100u || changes[2] < 100);
             if (changes[0] < 100 || direction_failed ||
                 ((types[type] == 2 || types[type] == 26)
                     ? changes[3] != 0 : changes[3] < 100)) {
@@ -4701,8 +4711,8 @@ int main(int argc, char **argv)
                 goto cleanup;
             }
             /* F0115 reflects the side for delta 1. The front and
-             * attack bits have different rules for these two groups. */
-            if (types[type] == 16 || types[type] == 17) {
+             * attack bits have different rules for these groups. */
+            if (types[type] == 4 || types[type] == 16 || types[type] == 17) {
                 size_t flipped[3] = {0};
                 for (int pose = 0; pose < 3; ++pose) {
                     for (int flip = 0; flip < 2; ++flip) {
@@ -4717,13 +4727,13 @@ int main(int argc, char **argv)
                     }
                     for (i = 0; i < pixels; i += 4u)
                         flipped[pose] += memcmp(saved + i, first + i, 3u) != 0;
-                    /* G0243:710 (0xA038) ignores 0x40 on the front image. */
-                    if (types[type] == 16 && pose == 0
+                    /* G0243:683 and :710 ignore 0x40 on the front image. */
+                    if (types[type] != 17 && pose == 0
                             ? flipped[pose] != 0 : flipped[pose] < 100)
                         goto cleanup;
                 }
                 printf("CSB %s front/side/attack flips=%zu/%zu/%zu\n",
-                       types[type] == 16 ? "Ant Man" : "Muncher",
+                       types[type] == 4 ? "Hellhound" : types[type] == 16 ? "Ant Man" : "Muncher",
                        flipped[0], flipped[1], flipped[2]);
             }
             printf("CSB shared creature %u front/side/back/attack=%zu/%zu/%zu/%zu\n",
@@ -5591,25 +5601,30 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) rat = &runtime->active_group_state[slot];
-        if (!rat || rat->aspect[0] & 0xc0u) goto cleanup;
+        if (!rat || rat->aspect[0] & 0xc0u ||
+            !check_slot_projection(graphics, graphics_size, 4)) goto cleanup;
         old_directions = rat->directions;
-        record[4] = 4u; /* ReDMCSB DUNVIEW.C G0219:1631 Pain Rat. */
+        uint8_t old_aspect = rat->aspect[0];
+        record[4] = 4u; /* ReDMCSB DUNVIEW.C G0219:1631 Hellhound. */
         for (pose = 0; pose < 4; ++pose) {
+            static const char *const captures[] = {
+                "FIRESTAFF_CSB_V22_RAT_CAPTURE", "FIRESTAFF_CSB_V22_RAT_SIDE_CAPTURE",
+                "FIRESTAFF_CSB_V22_RAT_REAR_CAPTURE", "FIRESTAFF_CSB_V22_RAT_ATTACK_CAPTURE"
+            };
+            int delta = pose == 1 ? 3 : pose == 2 ? 0 : 2;
             rat->directions = (old_directions & ~3u) |
-                              (unsigned)(pose == 0 || pose == 3 ? 3 :
-                                         pose == 1 ? 0 : 1);
-            rat->aspect[0] = pose == 3 ? 0x80u : 0u;
+                              ((runtime->party_dir + 4 - delta) & 3);
+            rat->aspect[0] = old_aspect | (pose == 3 ? 0x80u : 0u);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
-            if (pose == 0 && !write_capture(
-                    getenv("FIRESTAFF_CSB_V22_RAT_CAPTURE"), first))
+            if (!write_capture(getenv(captures[pose]), first))
                 goto cleanup;
             for (i = 0; i < pixels; i += 4u)
                 changed[pose] += memcmp(first + i, second + i, 3u) != 0;
         }
-        rat->aspect[0] = 0u;
+        rat->aspect[0] = old_aspect;
         rat->directions = old_directions;
         record[4] = 7u;
         if (changed[0] < 100u || changed[1] < 100u ||
@@ -5619,7 +5634,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Pain Rat: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
+        printf("CSB V2.2 original Hellhound: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
                changed[0], changed[1], changed[2], changed[3]);
     }
     if (bench_rock) {

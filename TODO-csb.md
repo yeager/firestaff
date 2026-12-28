@@ -4184,12 +4184,12 @@ integration and compare a matching original emulator frame to
 calibrate flying height. The GPU probe constructs type 3 on a
 Rockpile pose.
 
-## V2.2 live Pain Rat verification
+## V2.2 live Hellhound verification
 
-The isolated 3D viewport draws original F31 Pain Rat front/side/
-back/attack images. Verify a live encounter after M11 integration and
-compare a matching original emulator frame; the constructed Rockpile
-pose places its wide silhouette near a left wall.
+Compare all four C04 poses with matched F31 emulator frames during a
+natural CSB encounter. Check paw contact, the 109-pixel side view near
+walls and the reach of the flame. In the substituted Rockpile group a
+second Hellhound overlaps the first and meets the left wall.
 
 ## V2.2 live cache performance
 
@@ -4405,7 +4405,7 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
-Review the shared Pain Rat, Oitu, Demon and Lord Chaos in natural
+Review the shared Oitu, Demon and Lord Chaos in natural
 encounters. Check their active-map colors, scale and
 attack poses against matched source frames.
 Review the shared Giggler, Screamer, Rockpile, Couatl, Magenta

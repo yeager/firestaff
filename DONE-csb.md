@@ -10384,6 +10384,30 @@ for byte. The English GPU capture was visually inspected and shows the
 creature above the floor. This verifies the isolated viewport path,
 not exact flying height, a live encounter or matched emulator parity.
 
+## CSB C04 Hellhound poses and fire
+
+DUNVIEW.C G0219:1631 identifies C04 as the CSB Hellhound. Both F31
+editions decode G596-599 at widths 62, 109, 64 and 64, all 64 rows
+high. Pixel FNV-1a hashes are 45ff508c, 4c0ce1ab, bcbd1263 and
+3fdc60fc. DM1 keeps its own Pain Rat. The CSB Bob model gives the
+Hellhound a dark coat, a raised ruff, red eyes with yellow glints,
+ivory fangs and a three-color flame. Depth, fur normals, roughness and
+emission are estimates. Color follows the active CSB palette.
+
+Before lighting, front, side, rear and attack silhouette intersection
+over union rose from 62.7%, 60.1%, 59.1% and 64.0% to 80.7%, 79.8%,
+71.2% and 75.7%. All four projected palette index sets match the
+originals. The first three poses have 2,844 vertices and 5,308
+triangles each. Breathing fire uses 3,612 vertices and 6,756 triangles.
+
+Strict Bob checks reported watertight parts without warnings and repeat
+export matched byte for byte, including the Ant Man after sharing the
+export helper. GCC and Clang checked bounds, normals, texture coordinates
+and materials. The F31E/J X11 and software GL probes checked F0115 and
+G0243:683 reflection. The front stayed fixed, side and attack flipped
+and the substituted C07 frame was restored exactly. All four F31E
+captures were reviewed. Wall clearance in a natural encounter is open.
+
 ## V2.2 original F31 Pain Rat in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1631 maps creature type 4 to native

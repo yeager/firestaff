@@ -212,6 +212,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *rockpile_detail;
     int rockpile_attack_texture_valid;
     uint64_t rockpile_attack_texture_id;
+    uint8_t *hellhound_detail;
     uint8_t *ant_man_detail;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
@@ -418,6 +419,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_rgba[slot]);
     free(state->rockpile_attack_rgba);
     free(state->rockpile_detail);
+    free(state->hellhound_detail);
     free(state->ant_man_detail);
     free(state->oitu_detail);
     for (slot = 0; slot < 4; ++slot) free(state->chest_templates[slot]);
@@ -3787,10 +3789,11 @@ static int prepare_scene_actors(
                     break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
-                /* Preserve explicit front and attack flips. C16 and C17
+                /* Preserve explicit front and attack flips. C04, C16 and C17
                  * also use F0115's reflected side pose for delta 1. */
                 reflect = !!mirror && (group->creature_type == 1 ||
                                        group->creature_type == 3 ||
+                                       group->creature_type == 4 ||
                                        group->creature_type == 8 ||
                                        group->creature_type == 11 ||
                                        group->creature_type == 16 ||
@@ -3842,6 +3845,16 @@ static int prepare_scene_actors(
                             CSB_V22_SHARED_TEXTURE_BYTES)) {
                         free(state->rockpile_detail);
                         state->rockpile_detail = NULL;
+                        return -1;
+                    }
+                }
+                if (group->creature_type == 4 && !state->hellhound_detail) {
+                    state->hellhound_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->hellhound_detail ||
+                        !csb_v22_hellhound_detail(state->hellhound_detail,
+                                             CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->hellhound_detail);
+                        state->hellhound_detail = NULL;
                         return -1;
                     }
                 }
@@ -3918,6 +3931,16 @@ static int prepare_scene_actors(
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                if (group->creature_type == 4) {
+                    draws[count].detail_rgba = state->hellhound_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
+                    if (attack) {
+                        /* The fire shares its red and yellow with the eyes.
+                         * The fangs use separate ivory in column one. */
+                        draws[count].emissive_bands = (1u << 2) | (1u << 3);
+                        draws[count].emissive_strength = 0.56f;
+                    }
+                }
                 if (group->creature_type == 16) {
                     draws[count].detail_rgba = state->ant_man_detail;
                     draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;

@@ -18,6 +18,7 @@
 - CSB party crossings now resolve supported champion-thrown Ven and Ful Bombs.
 
 - CSB Modern places the Rive’s lights in their original positions. Its four eyes and jagged white rim now follow the attack artwork more closely, and its upper strands clear the ceiling.
+- CSB Modern Hellhounds have dark fur, glowing red eyes and ivory fangs. They turn in profile and breathe fire when attacking.
 - CSB Modern gives the Ant Man its curved antennae, red eyes, segmented shell and a descending club strike. The side view and attack follow the original facing.
 - CSB Modern now shows the Muncher with three sets of snapping jaws and a hooked tail. The side mouths rise and the tail uncoils during an attack.
 - CSB Modern Mummies now stride with one foot lifted, reach with staggered hands and raise both fists to attack. The four views follow the original poses and wrapped linen folds.

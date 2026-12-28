@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from export_meshes import actor_mesh_lines, export_model
+from export_meshes import fitted_actor_mesh
 
 
 def main():
@@ -24,17 +24,7 @@ def main():
         ("ant_man_rear", 62, 80, 38),
         ("ant_man_attack", 49, 74, 51),
     ):
-        points, faces = export_model(pose, 1, parts, args.work_dir, args.bob,
-                                     max_faces=4050)
-        axes = list(zip(*points))
-        spans = (width, height, depth)
-        origin = (-width / 2, 0, -depth / 2)
-        lo = [min(axis) for axis in axes]
-        scales = [span / (max(axis) - low)
-                  for axis, low, span in zip(axes, lo, spans)]
-        points = [tuple(((v - lo[k]) * scales[k] + origin[k]) * 0.9 / 82
-                        for k, v in enumerate(point)) for point in points]
-        lines += actor_mesh_lines(pose, points, faces, parts)
+        lines += fitted_actor_mesh(pose, parts, width, height, depth, args.work_dir, args.bob)
     args.output.write_text("\n".join(lines) + "\n")
 
 
