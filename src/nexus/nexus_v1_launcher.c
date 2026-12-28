@@ -3471,11 +3471,11 @@ static void nexus_v1_launcher_fill_startup_assets_receipt(
     receipt->faces_loaded = nexus_v1_startup_faces_loaded_count(engine);
     receipt->faces_expected = nexus_v1_startup_faces_expected_count(engine);
     receipt->faces_fallback = nexus_v1_startup_faces_fallback_count(engine);
-    /* TITLE.CG alone remains an atlas.  `nexus_title_load` sets the capture
-     * receipt only after it has joined the five real MAPD planes, their
-     * retail sequence/timing, palette and the captured 320x224 crop. */
-    title_capture_source_ready =
-        title_loaded && engine->startup_title_vdp_capture_verified;
+    /* TITLE.CG alone remains an atlas. A separately verified capture or
+     * an installed source-owned scene supplies the title presentation. */
+    title_capture_source_ready = title_loaded &&
+        (engine->startup_title_vdp_capture_verified ||
+         engine->startup_title_source_scene_ready);
 
     memset(&bpk, 0, sizeof(bpk));
     memset(rows, 0, sizeof(rows));
@@ -6842,7 +6842,8 @@ int nexus_v1_launcher_startup_full_start_receipt_from_runtime_state(
         state->engine->startup_warning_vdp_capture_verified;
     out_receipt->title_capture_surface_ready =
         out_receipt->title_art_loaded && assets.title_route_ready &&
-        state->engine->startup_title_vdp_capture_verified;
+        (state->engine->startup_title_vdp_capture_verified ||
+         state->engine->startup_title_source_scene_ready);
     out_receipt->gameover_capture_surface_ready =
         out_receipt->gameover_art_loaded &&
         state->engine->startup_gameover_vdp_capture_verified;
@@ -6851,12 +6852,14 @@ int nexus_v1_launcher_startup_full_start_receipt_from_runtime_state(
         state->engine->startup_warning_vdp_capture_verified;
     out_receipt->title_status_ready =
         out_receipt->title_art_loaded && assets.title_route_ready &&
-        state->engine->startup_title_vdp_capture_verified;
+        (state->engine->startup_title_vdp_capture_verified ||
+         state->engine->startup_title_source_scene_ready);
     out_receipt->boot_warning_title_ready =
         out_receipt->warning_art_loaded &&
         out_receipt->title_art_loaded &&
         assets.title_route_ready &&
-        state->engine->startup_title_vdp_capture_verified;
+        (state->engine->startup_title_vdp_capture_verified ||
+         state->engine->startup_title_source_scene_ready);
     out_receipt->startup_surfaces_real_ready =
         assets.startup_surfaces_expected > 0 &&
         assets.startup_surfaces_loaded == assets.startup_surfaces_expected &&
@@ -9464,8 +9467,13 @@ int nexus_v1_launcher_boot_level0_startup_with_debug(
     if (title) {
         title_loaded = nexus_title_load(title, engine) == 0 && title->loaded;
     }
-    if (debug_enabled && title_loaded) {
-        const char *capture_dir = getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR");
+    if (title_loaded) {
+        const char *capture_dir = debug_enabled ?
+            getenv("FIRESTAFF_NEXUS_TITLE_CAPTURE_DIR") : NULL;
+        if ((!capture_dir || !*capture_dir) &&
+            nexus_v1_title_bootstrap_install(title, engine)) {
+            engine->startup_title_source_scene_ready = 1;
+        }
         if (capture_dir && *capture_dir &&
             !nexus_v1_title_capture_install(title, engine, capture_dir)) {
             fprintf(stderr, "Nexus launcher: title capture could not be verified or installed\n");
@@ -9602,8 +9610,8 @@ int nexus_v1_launcher_bkr_preflight(Nexus_V1_Engine *engine,
     return 1;
 }
 
-Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
-    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+static Nexus_V1_PlatformBootstrap *launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base, int ready)
 {
     static const struct { const char *name, *md5; } resources[] = {
         {"DM.BIN", "e88d60859f65f08fa622e1992b02280f"},
@@ -9621,11 +9629,25 @@ Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
             !asset_memory_matches_md5(files[i], (size_t)size, resources[i].md5)) goto done;
         sizes[i] = (size_t)size;
     }
-    boot = nexus_v1_platform_bootstrap_create(files[0], sizes[0], files[1], sizes[1],
-        files[2], sizes[2], low_arena_base);
+    boot = ready ? nexus_v1_platform_bootstrap_create_ready(files[0], sizes[0],
+        files[1], sizes[1], files[2], sizes[2], low_arena_base) :
+        nexus_v1_platform_bootstrap_create(files[0], sizes[0], files[1], sizes[1],
+            files[2], sizes[2], low_arena_base);
 done:
     for (unsigned i = 0; i < 3U; ++i) free(files[i]);
     return boot;
+}
+
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+{
+    return launcher_platform_bootstrap(engine, low_arena_base, 0);
+}
+
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap_ready(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base)
+{
+    return launcher_platform_bootstrap(engine, low_arena_base, 1);
 }
 
 int nexus_v1_launcher_bkr_prepare(Nexus_V1_Engine *engine,

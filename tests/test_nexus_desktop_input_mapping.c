@@ -13,6 +13,14 @@ static int expect(int condition, const char* message) {
 
 int main(void) {
     M11_Input_SetDefaults();
+    M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD, 0, SDL_SCANCODE_Y);
+    M11_Input_SetBinding(M11_ACTION_STRAFE_RIGHT, 1, SDL_SCANCODE_F11);
+    if (!expect(M11_NexusMotionBindingScancode(0) == SDL_SCANCODE_Y &&
+                M11_NexusMotionBindingScancode(11) == SDL_SCANCODE_F11 &&
+                M11_NexusMotionBindingScancode(-1) == SDL_SCANCODE_UNKNOWN &&
+                M11_NexusMotionBindingScancode(M11_NEXUS_MOTION_BINDING_COUNT) == SDL_SCANCODE_UNKNOWN,
+                "Nexus held movement should enumerate custom bindings safely")) return 1;
+    M11_Input_SetDefaults();
     if (!expect(M11_NexusStartInputFromScancode(SDL_SCANCODE_F) == M12_MENU_INPUT_FREEZE_TOGGLE &&
                 M11_NexusStartInputFromScancode(SDL_SCANCODE_SPACE) == M12_MENU_INPUT_NONE &&
                 M11_NexusStartInputFromScancode(SDL_SCANCODE_Z) == M12_MENU_INPUT_NONE,

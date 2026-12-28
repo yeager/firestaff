@@ -2552,6 +2552,9 @@ int nexus_v1_launcher_boot_level0_runtime_startup_with_debug(
  * leaves the engine unchanged. */
 Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap(
     Nexus_V1_Engine *engine, uint32_t low_arena_base);
+/* Load the same authenticated resources and complete synchronous startup. */
+Nexus_V1_PlatformBootstrap *nexus_v1_launcher_platform_bootstrap_ready(
+    Nexus_V1_Engine *engine, uint32_t low_arena_base);
 
 /* Verify the selected Saturn pose against the canonical installed DGN.
  * The active engine and output remain unchanged on failure. */

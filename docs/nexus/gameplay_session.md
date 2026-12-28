@@ -13,6 +13,10 @@ The caller supplies the scene, HUD, and VRAM allocator state for the same
 verified scene. The session copies the display surface, VRAM, CRAM, and register
 image at installation. Optional scanline snapshots and HUD assets must remain
 valid for the session's lifetime.
+Capture-profile sessions enable the source-bound mode-0 polygon path alongside
+textured sprites. Both paths use the scene's verified material and lighting
+state. The capture installer regression checks this binding for restored and
+reallocated texture banks.
 `nexus_v1_gameplay_session_install_capture` builds the scene binding from the
 engine's authenticated active level and a supplied hardware profile. The
 profile supplies the display, raster and packet state, HUD placement, parent
@@ -237,6 +241,12 @@ fixtures. The CLI probe exercises the mouse movement pad, keyboard turn
 and forward movement at a 320 by 224 window size. It checks the native
 heading and subcell movement. The check uses the debug scene provider and
 does not establish automatic scene binding for ordinary launches.
+
+The held movement path also checks the configured primary and secondary
+movement bindings after the usual directional keys. The optional
+`tests/test_nexus_v1_runtime_custom_motion.sh` regression uses Xvfb and
+xdotool with the same capture variables. It binds forward to Y and checks
+that movement repeats while the key is held and stops after release.
 
 ## Retail texture upload corpus
 

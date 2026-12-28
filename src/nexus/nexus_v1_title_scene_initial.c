@@ -31,6 +31,26 @@ static int initial_dm_verified(const uint8_t *dm, size_t size)
     return hash == UINT64_C(0x8d82bb551f4c5b67);
 }
 
+int nexus_v1_title_outer_dispatch_call(const uint8_t *dm, size_t dm_size,
+    uint32_t source_state, Nexus_V1_TitleState0Event *event)
+{
+    Nexus_V1_TitleState0Event result = {0};
+    if (!event || !initial_dm_verified(dm, dm_size) ||
+        memcmp(dm + 0x107e, "\x88\x04\x8f\x03\x6e\x03\x4c\x0b", 8) ||
+        initial_long(dm + 0x1150) != 0x060319a0 ||
+        initial_long(dm + 0x1154) != 0x0601f3f8) return 0;
+    /* 0601107E preserves the returned state in R14 across calls.
+     * The delay slots at 06011092, 0601109C and 060110A6 set R4. */
+    if (source_state == 4) result.call = 0x060319a0U;
+    else if (source_state == 3 || source_state == 5 || source_state == 8) {
+        result.call = 0x0601f3f8U;
+        result.r4 = source_state == 3 ? 2U : source_state == 5 ? 3U : 1U;
+        result.arguments = 1;
+    }
+    *event = result;
+    return 1;
+}
+
 static int initial_separate(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size)
 {
@@ -777,6 +797,7 @@ int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,
     control = (uint16_t)((control & (uint16_t)~0x0340U) | 0x0041U);
     initial_store_word(ram + 0x96170, control);
     ram[0x96183] = 0;
+    ram[0x9618b] = 0;
     ram[0x961a4] |= 0x98U;
     return 1;
 }
@@ -1292,6 +1313,59 @@ int nexus_v1_title_initial_titl_load(const uint8_t *dm, size_t dm_size,
         (unsigned)column, (unsigned)row, vram, vram_size);
 }
 
+int nexus_v1_title_outer_prelude_apply(const uint8_t *dm, size_t dm_size,
+    uint8_t *ram, size_t ram_size, int verified, uint32_t ticks,
+    int probe_result, Nexus_V1_TitleState0ApplyCall call, void *context,
+    int *triggered)
+{
+    uint8_t *staged;
+    uint32_t elapsed;
+    int trigger = 0, ok = 0;
+    Nexus_V1_TitleState0Event event = {0};
+    if (!verified || !triggered || ram_size != 0x100000u ||
+        !initial_separate(dm, dm_size, ram, ram_size) ||
+        !initial_separate(dm, dm_size, (const uint8_t *)triggered, sizeof(*triggered)) ||
+        !initial_separate(ram, ram_size, (const uint8_t *)triggered, sizeof(*triggered)) ||
+        !initial_dm_verified(dm, dm_size)) return 0;
+    /* With no service call or threshold event, the only source write is
+     * the elapsed word. No callback can fail or change the staged state. */
+    elapsed = (uint32_t)initial_long(ram + 0x82d58) + ticks;
+    if (!initial_long(ram + 0x80c8c) &&
+        !(elapsed <= INT32_MAX && elapsed >= 0x528U &&
+          !initial_long(ram + 0x82d54))) {
+        initial_store_long(ram + 0x82d58, elapsed);
+        *triggered = 0;
+        return 1;
+    }
+    staged = malloc(ram_size);
+    if (!staged) return 0;
+    memcpy(staged, ram, ram_size);
+    if (initial_long(staged + 0x80c8c)) {
+        event.call = 0x06027d0aU;
+        if (!call || !call(context, &event, staged, ram_size)) goto done;
+    }
+    elapsed = (uint32_t)initial_long(staged + 0x82d58) + ticks;
+    initial_store_long(staged + 0x82d58, elapsed);
+    /* 06040180 uses signed comparison after the wrapping long addition. */
+    if (elapsed <= INT32_MAX && elapsed >= 0x528U &&
+        !initial_long(staged + 0x82d54)) {
+        event = (Nexus_V1_TitleState0Event){0x0601ec24U,0,0,0,0};
+        if (!call || !call(context, &event, staged, ram_size)) goto done;
+        if (probe_result) {
+            event = (Nexus_V1_TitleState0Event){0x0601ebceU,0,0,0,0};
+            if (!call(context, &event, staged, ram_size)) goto done;
+        }
+        initial_store_long(staged + 0x82d54, 1);
+        trigger = 1;
+    }
+    memcpy(ram, staged, ram_size);
+    *triggered = trigger;
+    ok = 1;
+done:
+    free(staged);
+    return ok;
+}
+
 static const Nexus_V1_TitleState0Event title_state0_events[] = {
     {0x06024248,0,0,0,0}, {0x06023080,0,0,0,0}, {0x0603f644,0,0,0,0},
     {0x0603f690,32,39,0,3}, {0x06038d60,1,2,0,3},
@@ -1419,7 +1493,7 @@ int nexus_v1_title_state2_step(const uint8_t *dm, size_t dm_size,
                 title_state2_event(&result, NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, 1, 0);
                 word = (uint16_t)(word + 1U);
                 initial_store_word(ram + 0x82d2e, word);
-                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_SOUND,
+                title_state2_event(&result, NEXUS_V1_TITLE_STATE2_MAP_UPLOAD,
                     word < 0x8000U ? word : (uint32_t)word | 0xffff0000U, 0);
                 initial_store_long(ram + 0x82d64, 10);
                 initial_store_long(ram + 0x82d28, counter ^ mask);
@@ -1584,7 +1658,12 @@ int nexus_v1_title_state2_normal_display(const uint8_t *dm, size_t dm_size,
         !initial_dm_verified(dm, dm_size)) return 0;
     config = ram + 0x80af8 + layer * 0x4c;
     priority = (uint32_t)initial_long(ram + 0x4b94c + layer * 4);
-    if (memcmp(config + 1, configs[layer] + 1, 31) ||
+    /* NBG1 changes from the platform's 8bpp format to the title's
+     * 4bpp tile format. Both descriptors occur in the retail title path. */
+    if ((layer == 1U
+            ? (config[5] > 1U || memcmp(config + 1, configs[layer] + 1, 4) ||
+               memcmp(config + 6, configs[layer] + 6, 26))
+            : memcmp(config + 1, configs[layer] + 1, 31)) ||
         ram[0x96148] || ram[0x96149] || priority > 7U) return 0;
     memcpy(map_registers + 0x28, ram + 0x952a0, 0x28);
     if (layer == 0U) {
@@ -1885,19 +1964,53 @@ int nexus_v1_title_state12_step(const uint8_t *dm, size_t dm_size,
     return 1;
 }
 
-int nexus_v1_title_sound_transfer(const uint8_t *dm, size_t dm_size,
+int nexus_v1_title_mapd_load_transfer_table(const uint8_t *mapd, size_t mapd_size,
+    uint8_t *ram, size_t ram_size, uint32_t record_address)
+{
+    const size_t record_size = 0x8c74u, table_offset = 0x28u;
+    uint64_t hash = UINT64_C(1469598103934665603);
+    size_t offset;
+    uint32_t relative[5];
+    if (mapd_size < record_size || ram_size != 0x100000u ||
+        !initial_separate(mapd, record_size, ram, ram_size) ||
+        (record_address & 3u) || record_address < 0x06000000u ||
+        record_address > 0x06100000u - record_size) return 0;
+    offset = record_address - 0x06000000u;
+    if (offset < 0x82d0cu && offset + record_size > 0x82d08u) return 0;
+    for (size_t i = 0; i < record_size; ++i) {
+        hash ^= mapd[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0x480274ce59a8c684)) return 0;
+    /* MAPD stores offsets relative to the map table itself. Each
+     * destination begins with the retail 64 by 28 word dimensions. */
+    for (size_t i = 0; i < 5; ++i) {
+        relative[i] = (uint32_t)initial_long(mapd + table_offset + i * 4);
+        if (relative[i] > record_size - table_offset - 4u ||
+            memcmp(mapd + table_offset + relative[i], "\x00\x40\x00\x1c", 4))
+            return 0;
+    }
+    memcpy(ram + offset, mapd, record_size);
+    for (size_t i = 0; i < 5; ++i)
+        initial_store_long(ram + offset + table_offset + i * 4,
+            record_address + (uint32_t)table_offset + relative[i]);
+    initial_store_long(ram + 0x82d08u, record_address + (uint32_t)table_offset);
+    return 1;
+}
+
+int nexus_v1_title_map_transfer(const uint8_t *dm, size_t dm_size,
     const uint8_t *ram, size_t ram_size, int verified, int32_t command,
-    Nexus_V1_TitleSoundTransfer *transfer)
+    Nexus_V1_TitleMapTransfer *transfer)
 {
     uint32_t table, source, offset;
-    Nexus_V1_TitleSoundTransfer result;
+    Nexus_V1_TitleMapTransfer result;
     if (!verified || ram_size != 0x100000U || command < 0 || command > 4 ||
         !initial_separate(dm, dm_size, ram, ram_size) ||
         !initial_separate(dm, dm_size, (const uint8_t *)transfer, sizeof(*transfer)) ||
         !initial_separate(ram, ram_size, (const uint8_t *)transfer, sizeof(*transfer)) ||
         !initial_dm_verified(dm, dm_size)) return 0;
     /* 0603F5EE indexes the loaded table, reads two word dimensions and
-     * transfers their product in longwords to the sound RAM window. */
+     * transfers their product in longwords to the VDP2 NBG1 map. */
     table = (uint32_t)initial_long(ram + 0x82d08);
     if ((table & 3U) || table < 0x06000000U || table > 0x060fffecU) return 0;
     source = (uint32_t)initial_long(ram + (table - 0x06000000U) + (unsigned)command * 4U);
@@ -1947,10 +2060,10 @@ int nexus_v1_title_state2_apply(const uint8_t *dm, size_t dm_size,
             if (!nexus_v1_title_state2_normal_display(dm, dm_size, staged,
                     ram_size, verified, event->call, event->r4)) goto done;
             break;
-        case NEXUS_V1_TITLE_STATE2_SOUND:
-            if (output.sound_pending || event->r5) goto done;
-            output.sound_pending = 1;
-            output.sound_command = event->r4 <= INT32_MAX ? (int32_t)event->r4 :
+        case NEXUS_V1_TITLE_STATE2_MAP_UPLOAD:
+            if (output.map_pending || event->r5) goto done;
+            output.map_pending = 1;
+            output.map_index = event->r4 <= INT32_MAX ? (int32_t)event->r4 :
                 -1 - (int32_t)(UINT32_MAX - event->r4);
             break;
         default:

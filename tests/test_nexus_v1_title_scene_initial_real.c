@@ -529,6 +529,7 @@ static int verify_boot_terrain(const uint8_t *dm, const uint8_t *level,
                 ram + 0xff200, 4) &&
         nexus_v1_title_scene_initialize(dm, 555144, 0, ram, 0x100000, 1) &&
         nexus_v1_scene_depth_begin(ram, 0x100000, 1) &&
+        nexus_v1_scene_bounds_context_initialize(ram, 0x100000, 1) &&
         ram[0x970d0] == captured[0x970d0] && ram[0x970d1] == captured[0x970d1] &&
         longword(ram + 0x970d8) == longword(captured + 0x970d8) &&
         nexus_v1_title_initial_projection_matches_ram(dm, 555144, ram, 0x100000, 1)))
@@ -668,13 +669,13 @@ static int verify_state2(const uint8_t *dm, const uint8_t *ram)
             NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL}},
         {2, 0, 1, 2, 1, 2, 5, {NEXUS_V1_TITLE_STATE2_FADE,
             NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL,
-            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_SOUND}},
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_MAP_UPLOAD}},
         {2, 0, 1, 0, 0, 0x7fff, 5, {NEXUS_V1_TITLE_STATE2_FADE,
             NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL,
-            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_SOUND}},
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_MAP_UPLOAD}},
         {2, 0, 1, 0, 0, 0xffff, 5, {NEXUS_V1_TITLE_STATE2_FADE,
             NEXUS_V1_TITLE_STATE2_CLEAR_SPRITE_PRIORITIES, NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL,
-            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_SOUND}},
+            NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL, NEXUS_V1_TITLE_STATE2_MAP_UPLOAD}},
         {2, 0x80000000U, 1, 0, 0, 0xffff, 0, {0}}
     };
     uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
@@ -765,12 +766,12 @@ static int verify_state2_apply(const uint8_t *dm, const uint8_t *ram)
             } else if (e.call == NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL ||
                        e.call == NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL) {
                 if (!nexus_v1_title_state2_normal_display(dm,555144,expected,0x100000,1,e.call,e.r4)) goto done;
-            } else if (e.call != NEXUS_V1_TITLE_STATE2_SOUND) goto done;
+            } else if (e.call != NEXUS_V1_TITLE_STATE2_MAP_UPLOAD) goto done;
         }
         if (!nexus_v1_title_state2_apply(dm,555144,owned,0x100000,1,1,1,&result) ||
             memcmp(owned,expected,0x100000) || result.processed != 1 ||
-            result.sound_pending != (i == 3) ||
-            (i == 3 && result.sound_command != -32768)) goto done;
+            result.map_pending != (i == 3) ||
+            (i == 3 && result.map_index != -32768)) goto done;
     }
     /* Reject an unsupported second layer after the earlier fade and clear. */
     memcpy(expected,owned,0x100000);
@@ -858,46 +859,56 @@ int main(int argc, char **argv)
         uint8_t *owned = malloc(0x100000), *expected = malloc(0x100000);
         if (!owned || !expected) return 94;
         for (unsigned layer = 0; layer < 2; ++layer) {
-            for (unsigned enabled = 0; enabled < 2; ++enabled) {
-                Nexus_V1_TitleState2Call call = enabled ? NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL :
-                    NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL;
-                size_t cfg = 0x80af8 + layer * 0x4c;
-                memcpy(owned,ram,0x100000);
-                owned[cfg] = (uint8_t)!enabled;
-                memset(owned + 0x95286,0x5a,128);
-                owned[0x96148] = owned[0x96149] = 0;
-                owned[0x9617d - layer] = 0x55;
-                owned[0x961a4] = 1;
-                store_longword(owned + 0x4b94c + layer*4,4);
-                memcpy(expected,owned,0x100000);
-                if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,3) || memcmp(owned,expected,0x100000)) return 95;
-                expected[cfg] = (uint8_t)enabled;
-                if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
-                else expected[0x95299] &= (uint8_t)~(1U << layer);
-                expected[0x952a1 - layer] = layer ? 0x40 : 0x13;
-                memset(expected + 0x952a8 + layer*2,0,2);
-                expected[0x952b3] = layer ? 0x52 : 0x58;
-                expected[0x952b5] = layer ? 0x0a : 0x50;
-                memset(expected + 0x952b8 + layer*4,layer ? 0x17 : 0,4);
-                expected[0x9617d - layer] = enabled ? 4 : 0;
-                expected[0x961a4] |= 0x20;
-                if (!layer && !expected[0x97404] && !expected[0x97405])
-                    expected[0x97405] = 1;
-                if (!nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,layer) || memcmp(owned,expected,0x100000)) {
-                    for (size_t j = 0; j < 0x100000; ++j)
-                        if (owned[j] != expected[j]) {
-                            fprintf(stderr, "normal layer %u enabled %u offset %zx got %02x expected %02x\n",
-                                layer, enabled, j, owned[j], expected[j]);
-                            break;
-                        }
-                    return 96;
+            for (unsigned format = 0; format < (layer ? 2U : 1U); ++format) {
+                for (unsigned enabled = 0; enabled < 2; ++enabled) {
+                    Nexus_V1_TitleState2Call call = enabled ? NEXUS_V1_TITLE_STATE2_ENABLE_NORMAL :
+                        NEXUS_V1_TITLE_STATE2_DISABLE_NORMAL;
+                    size_t cfg = 0x80af8 + layer * 0x4c;
+                    memcpy(owned,ram,0x100000);
+                    if (layer) owned[cfg + 5] = (uint8_t)format;
+                    owned[cfg] = (uint8_t)!enabled;
+                    memset(owned + 0x95286,0x5a,128);
+                    owned[0x96148] = owned[0x96149] = 0;
+                    owned[0x9617d - layer] = 0x55;
+                    owned[0x961a4] = 1;
+                    store_longword(owned + 0x4b94c + layer*4,4);
+                    memcpy(expected,owned,0x100000);
+                    if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                            call,3) || memcmp(owned,expected,0x100000)) return 95;
+                    expected[cfg] = (uint8_t)enabled;
+                    if (enabled) expected[0x95299] |= (uint8_t)(1U << layer);
+                    else expected[0x95299] &= (uint8_t)~(1U << layer);
+                    expected[0x952a1 - layer] = layer ? (uint8_t)(0x40 | (format << 4)) : 0x13;
+                    memset(expected + 0x952a8 + layer*2,0,2);
+                    expected[0x952b3] = layer ? 0x52 : 0x58;
+                    expected[0x952b5] = layer ? 0x0a : 0x50;
+                    memset(expected + 0x952b8 + layer*4,layer ? 0x17 : 0,4);
+                    expected[0x9617d - layer] = enabled ? 4 : 0;
+                    expected[0x961a4] |= 0x20;
+                    if (!layer && !expected[0x97404] && !expected[0x97405])
+                        expected[0x97405] = 1;
+                    if (!nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                            call,layer) || memcmp(owned,expected,0x100000)) {
+                        for (size_t j = 0; j < 0x100000; ++j)
+                            if (owned[j] != expected[j]) {
+                                fprintf(stderr, "normal layer %u enabled %u offset %zx got %02x expected %02x\n",
+                                    layer, enabled, j, owned[j], expected[j]);
+                                break;
+                            }
+                        return 96;
+                    }
+                    owned[cfg + 1] ^= 0x80;
+                    memcpy(expected,owned,0x100000);
+                    if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                            call,layer) || memcmp(owned,expected,0x100000)) return 97;
+                    if (layer) {
+                        owned[cfg + 1] ^= 0x80;
+                        owned[cfg + 5] = 2;
+                        memcpy(expected, owned, 0x100000);
+                        if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
+                                call,layer) || memcmp(owned,expected,0x100000)) return 216;
+                    }
                 }
-                owned[cfg + 1] ^= 0x80;
-                memcpy(expected,owned,0x100000);
-                if (nexus_v1_title_state2_normal_display(dm,555144,owned,0x100000,1,
-                        call,layer) || memcmp(owned,expected,0x100000)) return 97;
             }
         }
         free(owned); free(expected);
@@ -1093,6 +1104,7 @@ int main(int argc, char **argv)
             expected[0x96170] = (uint8_t)(value >> 8);
             expected[0x96171] = (uint8_t)value;
             expected[0x96183] = 0;
+            expected[0x9618b] = 0;
             expected[0x961a4] |= 0x98;
             if (!nexus_v1_title_state3_color_control(dm,555144,owned,0x100000,1) ||
                 memcmp(owned, expected, 0x100000)) return 132;
@@ -1285,25 +1297,25 @@ int main(int argc, char **argv)
 
     {
         static const uint32_t offsets[5] = {0xb803c,0xb9c40,0xbb844,0xbd448,0xbf04c};
-        Nexus_V1_TitleSoundTransfer transfer, saved_transfer;
+        Nexus_V1_TitleMapTransfer transfer, saved_transfer;
         uint8_t *owned = malloc(0x100000);
         if (!owned) return 106;
         for (int32_t command = 0; command < 5; ++command) {
-            if (!nexus_v1_title_sound_transfer(dm,555144,ram,0x100000,1,command,&transfer) ||
+            if (!nexus_v1_title_map_transfer(dm,555144,ram,0x100000,1,command,&transfer) ||
                 transfer.bytes != ram + offsets[command] || transfer.size != 0x1c00 ||
                 transfer.destination != 0x25e5c000U) return 107;
         }
         saved_transfer = transfer;
         memcpy(owned,ram,0x100000);
-        if (nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,-1,&transfer) ||
-            nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,5,&transfer) ||
-            nexus_v1_title_sound_transfer(dm,555143,owned,0x100000,1,0,&transfer) ||
+        if (nexus_v1_title_map_transfer(dm,555144,owned,0x100000,1,-1,&transfer) ||
+            nexus_v1_title_map_transfer(dm,555144,owned,0x100000,1,5,&transfer) ||
+            nexus_v1_title_map_transfer(dm,555143,owned,0x100000,1,0,&transfer) ||
             transfer.bytes != saved_transfer.bytes || transfer.size != saved_transfer.size ||
             transfer.destination != saved_transfer.destination) return 108;
         owned[0xb8039] ^= 1;
-        if (nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,0,&transfer)) return 109;
+        if (nexus_v1_title_map_transfer(dm,555144,owned,0x100000,1,0,&transfer)) return 109;
         store_longword(owned + 0x82d08,0x060ffffc);
-        if (nexus_v1_title_sound_transfer(dm,555144,owned,0x100000,1,0,&transfer)) return 110;
+        if (nexus_v1_title_map_transfer(dm,555144,owned,0x100000,1,0,&transfer)) return 110;
         free(owned);
     }
 

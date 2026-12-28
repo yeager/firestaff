@@ -4,6 +4,8 @@
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_flat_scene_placement.h"
 #include "nexus_v1_floor_decoration_placement.h"
+#include "nexus_v1_floor_texture_project.h"
+#include "nexus_v1_scene_texture_upload.h"
 #include "nexus_v1_scene_placement_list.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -100,6 +102,48 @@ static int read_exact(const char *path, uint8_t *data, size_t size)
     return ok;
 }
 
+static int verify_mesh12(uint32_t parent)
+{
+    uint32_t first, total, context = read_be32(ram + 0x6457c) - 0x06000000u;
+    uint32_t slots = read_be32(ram + context + 0x28) - 0x06000000u, index;
+    uint8_t temporary[24];
+    int32_t identity[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+    int32_t view[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+    const int32_t direction[3] = {0,0,65536};
+    Nexus_V1_FloorTexturePosition position;
+    Nexus_V1_FloorTextureLiveInput live = {0};
+    Nexus_V1_DgnStructure3MeshEntryReceipt receipt;
+    uint8_t *copy;
+    int ok;
+    Nexus_V1_SceneNodeProjectionBuffers p = {vertices,normals,faces,4096,4096,4096,
+        camera,screen,masks,4096,flags,4096};
+    if (nexus_v1_level_load(&level, dgn, sizeof(dgn), 1) ||
+        !nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total)) return 0;
+    while (first < total && ram[slots + first * 20u] == 0x11u) ++first;
+    if (first > 36u || total <= 36u || slots + 36u * 20u != 0x650a4u ||
+        !nexus_v1_structure1f12_mesh_fields(ram + 0x650a4, (uint32_t)level.structure3_directory.entry_count,
+            temporary, &index) || index != 39u) return 0;
+    /* The captured kind-three slot is outside this frame's terrain window.
+     * Move its grid coordinates to exercise projection against a live bound. */
+    copy = malloc(sizeof(ram));
+    if (!copy) return 0;
+    memcpy(copy, ram, sizeof(ram));
+    copy[0x650a4 + 2] = 24; copy[0x650a4 + 3] = 40;
+    if (!nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), copy, sizeof(ram),
+            1, parent, temporary, 24, 40, &position)) { free(copy); return 0; }
+    view[3] = -position.xyz[0]; view[7] = -position.xyz[1]; view[11] = -position.xyz[2] - 0x50000;
+    live.dgn = dgn; live.dgn_size = sizeof(dgn); live.dm = dm; live.dm_size = sizeof(dm);
+    live.ram = copy; live.ram_size = sizeof(ram); live.verified = 1;
+    live.parent_address = parent; live.record_index = 36u - first;
+    live.parent_world = identity; live.camera_view = view; live.direction = direction;
+    live.depth_min = -0x100000; live.depth_max = 0x200000;
+    live.dividend_x = 160; live.dividend_y = 112;
+    ok = nexus_v1_structure1f12_mesh_project_live(&live, &level, &p, &receipt) &&
+        receipt.valid && receipt.source_identity_valid && receipt.entry_index == 39;
+    free(copy);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     uint32_t root = 0, directory = 0, addresses[256], walk[257];
@@ -140,14 +184,20 @@ int main(int argc, char **argv)
             directory != expected) return 8;
         return 0;
     }
-    if (argc == 4 && !strcmp(argv[1], "--position12")) {
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "--position12")) {
         uint8_t temporary[24] = {0};
+        uint8_t live_temporary[24] = {0};
         Nexus_V1_FloorTexturePosition position;
         Nexus_V1_FloorTextureCache cache;
         uint32_t parent, mesh_index;
         if (!read_exact(argv[2], ram, sizeof(ram)) || !read_exact(argv[3], dm, sizeof(dm)) ||
             !nexus_v1_floor_texture_default_parent(dm, sizeof(dm), ram, sizeof(ram), 1, &parent) ||
             !nexus_v1_structure1f12_initialize(ram + 0x650b8, 0x14c, 9, temporary) ||
+            !nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 1, 0x060650b8u, live_temporary) ||
+            memcmp(temporary, live_temporary, sizeof(temporary)) ||
+            nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 0, 0x060650b8u, live_temporary) ||
+            nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 1, 0x060ffffcu, live_temporary) ||
+            memcmp(temporary, live_temporary, sizeof(temporary)) ||
             !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), ram, sizeof(ram),
                 1, parent, temporary, 24, 40, &position)) return 14;
         for (unsigned j = 0; j < 3; ++j)
@@ -166,6 +216,212 @@ int main(int argc, char **argv)
                     ram[0x6a5bd + j * 2])) return 18;
         for (unsigned j = 0; j < 3; ++j)
             if ((uint32_t)cache.auxiliary[j] != read_be32(ram + 0x6a5c8 + j * 4)) return 19;
+        {
+            Nexus_V1_FloorTextureCache vertical, texture, unchanged;
+            uint8_t controlled[24];
+            memcpy(controlled, temporary, sizeof(controlled));
+            controlled[5] = 1;
+            if (!nexus_v1_structure1f12_vertical_cache(controlled, &vertical)) return 20;
+            controlled[5] = 2;
+            if (!nexus_v1_floor_texture_cache(controlled, &texture) ||
+                vertical.flags != (texture.flags | 0x1000u) ||
+                vertical.vertex_count != texture.vertex_count ||
+                vertical.face_count != texture.face_count ||
+                memcmp(vertical.auxiliary, texture.auxiliary, sizeof(texture.auxiliary)) ||
+                memcmp(&vertical.geometry, &texture.geometry, sizeof(texture.geometry))) return 21;
+            unchanged = vertical;
+            if (nexus_v1_structure1f12_vertical_cache(controlled, &vertical) ||
+                memcmp(&unchanged, &vertical, sizeof(vertical))) return 22;
+            {
+                Nexus_V1_DgnStructure3Vector v[4], n[1], cam[4];
+                Nexus_V1_DgnStructure3Face f[1];
+                uint16_t screen[4][2], saved_screen[4][2];
+                unsigned masks[4];
+                uint32_t flags[1], saved_flags[1];
+                const int32_t matrix[12] = {65536,0,0,0, 0,65536,0,0, 0,0,-65536,0x50000};
+                const int32_t direction[3] = {0,0,65536};
+                Nexus_V1_SceneNodeProjectionBuffers p = {v,n,f,4,1,1,cam,screen,masks,4,flags,1};
+                controlled[5] = 2;
+                if (!nexus_v1_floor_texture_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p)) return 23;
+                memcpy(saved_screen, screen, sizeof(screen));
+                memcpy(saved_flags, flags, sizeof(flags));
+                controlled[5] = 1;
+                if (!nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p) ||
+                    memcmp(saved_screen, screen, sizeof(screen)) ||
+                    memcmp(saved_flags, flags, sizeof(flags)) || n[0].z != 65536) return 24;
+                controlled[5] = 0;
+                if (!nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p) || n[0].y != 65536 || n[0].z) return 25;
+                controlled[5] = 3;
+                if (nexus_v1_structure1f12_project(controlled, matrix, direction, 1,
+                        0x200000, 0, 0, 160, 112, &p)) return 26;
+            }
+        }
+        if (argc == 5) {
+            Nexus_V1_DgnStructure3Vector v[4], n[1], cam[4];
+            Nexus_V1_DgnStructure3Face f[1];
+            uint16_t screen[4][2];
+            unsigned masks[4];
+            uint32_t flags[1];
+            Nexus_V1_SceneNodeProjectionBuffers p = {v,n,f,4,1,1,cam,screen,masks,4,flags,1};
+            Nexus_V1_SceneBankCandidateState state = {0};
+            Nexus_V1_SceneDrawQueue queue = {0};
+            Nexus_V1_SceneQueuedFace queued[4];
+            int16_t heads[8], tails[8], links[4];
+            uint8_t descriptor[10], *vram = calloc(1, 0x80000);
+            const int32_t vertical[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,-0x50000};
+            const int32_t horizontal[12] = {65536,0,0,0, 0,0,65536,0, 0,65536,0,-0x50000};
+            const int32_t direction[3] = {0,0,65536};
+            if (!vram || !read_exact(argv[4], dgn, sizeof(dgn)) ||
+                !nexus_v1_scene_texture_upload(dgn, sizeof(dgn), 1, 22, 0x10000,
+                    0x70000, 0, vram, 0x80000, descriptor)) { free(vram); return 27; }
+            if (!verify_mesh12(parent)) { free(vram); return 43; }
+            state.bounds = (Nexus_V1_SceneClipBounds){-160,160,-112,112};
+            state.bank.descriptors = descriptor;
+            state.bank.count = 1; state.bank.first = 22; state.bank.colour_base = 0xe000u;
+            {
+                Nexus_V1_SceneWindow window = {24,40,11,11};
+                Nexus_V1_Structure1F12Order order[256];
+                uint32_t walk[257];
+                size_t graph_count, order_count, walked, model = 0, procedural = 0;
+                if (!nexus_v1_title_scene_graph_from_work_ram(dgn, sizeof(dgn), ram, sizeof(ram),
+                        1, 29, 45, 5, nodes, 256, &graph_count) ||
+                    !nexus_v1_scene_node_walk(ram, sizeof(ram), 0x06000000u, 0x06049b10u,
+                        walk, 257, &walked)) { free(vram); return 34; }
+                for (size_t i = 0; i < graph_count; ++i) transforms[i].node = nodes[i];
+                if (!nexus_v1_structure1f12_schedule_from_work_ram(dgn, sizeof(dgn), ram,
+                        sizeof(ram), 1, &window, transforms, graph_count, order, 256, &order_count)) {
+                    free(vram); return 35;
+                }
+                {
+                    uint32_t first, total;
+                    uint32_t context = read_be32(ram + 0x6457c) - 0x06000000u;
+                    const uint8_t *slots = ram + (read_be32(ram + context + 0x28) - 0x06000000u);
+                    const uint8_t *rows = ram + (read_be32(ram + context + 0x24) - 0x06000000u);
+                    const uint8_t *grid = ram + (read_be32(ram + context + 0x14) - 0x06000000u);
+                    Nexus_V1_ScenePlacement *placements = NULL;
+                    size_t n = 0, textures = 0, k = 0, nodes_seen = 1;
+                    if (!nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total) ||
+                        !nexus_v1_scene_placement_list_live_with_procedural(dgn, sizeof(dgn),
+                            window.x, window.z, window.x + window.width - 1u,
+                            window.z + window.height - 1u, slots, rows, grid, NULL, 0, &n) ||
+                        !(placements = malloc(n * sizeof(*placements))) ||
+                        !nexus_v1_scene_placement_list_live_with_procedural(dgn, sizeof(dgn),
+                            window.x, window.z, window.x + window.width - 1u,
+                            window.z + window.height - 1u, slots, rows, grid, placements, n, &n)) {
+                        free(placements); free(vram); return 44;
+                    }
+                    for (size_t j = 0; j < n; ++j) {
+                        const Nexus_V1_ScenePlacement *p = &placements[j];
+                        if (p->family == NEXUS_V1_PLACEMENT_FLOOR_TEXTURE) ++textures;
+                        else if (p->family == NEXUS_V1_PLACEMENT_STRUCTURE1F12) {
+                            if (k >= order_count || order[k].record_index != p->source_index ||
+                                order[k].kind != p->mesh_index || order[k].before_node != nodes_seen ||
+                                order[k].before_texture != textures) {
+                                free(placements); free(vram); return 45;
+                            }
+                            ++k;
+                        } else ++nodes_seen;
+                    }
+                    free(placements);
+                    if (k != order_count || nodes_seen != graph_count - 1u) { free(vram); return 46; }
+                }
+                for (size_t i = 1; i < walked; ++i) {
+                    const uint8_t *raw = ram + (walk[i] - 0x06000000u);
+                    if (read_be32(raw + 24) == 0x0606a564u) {
+                        uint32_t first, total, context = read_be32(ram + 0x6457c) - 0x06000000u;
+                        uint32_t slots = read_be32(ram + context + 0x28);
+                        uint8_t temporary[24] = {0}, fields[20];
+                        Nexus_V1_FloorTexturePosition position;
+                        if (procedural >= order_count || order[procedural].before_node != model) {
+                            free(vram); return 36;
+                        }
+                        if (!nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total)) {
+                            free(vram); return 40;
+                        }
+                        while (first < total && ram[(slots - 0x06000000u) + first * 20u] == 0x11u) ++first;
+                        if (order[procedural].record_index >= total - first) { free(vram); return 41; }
+                        {
+                            uint32_t slot = slots + (first + order[procedural].record_index) * 20u;
+                            const uint8_t *source = ram + (slot - 0x06000000u);
+                            if (!nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 1, slot, temporary) ||
+                                !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), ram,
+                                    sizeof(ram), 1, parent, temporary, source[2], source[3], &position) ||
+                                !nexus_v1_structure1f12_scene_node_fields(temporary, &position, fields) ||
+                                memcmp(fields, raw + 4, sizeof(fields))) { free(vram); return 42; }
+                        }
+                        ++procedural;
+                    } else {
+                        if (model >= graph_count) { free(vram); return 38; }
+                        if (model && model + 1u < graph_count) {
+                            for (unsigned j = 0; j < 3; ++j)
+                                if (read_be32(raw + 12u + j * 4u) !=
+                                    (uint32_t)nodes[model].placement.position[j]) {
+                                    free(vram); return 39;
+                                }
+                        }
+                        ++model;
+                    }
+                }
+                if (!procedural || procedural != order_count || model != graph_count) {
+                    free(vram); return 37;
+                }
+            }
+            /* The captured selector is special. Bind a retail image explicitly
+             * to exercise the generated geometry and queue independently. */
+            temporary[6] = 0; temporary[7] = 22;
+            for (unsigned kind = 0; kind < 2; ++kind) {
+                temporary[5] = (uint8_t)kind;
+                if (!nexus_v1_structure1f12_project(temporary, kind ? vertical : horizontal,
+                        direction, -0x100000, 0x200000, 0, 0, 160, 112, &p) ||
+                    !nexus_v1_scene_draw_queue_init(&queue, heads, tails, 8, links, queued, 4) ||
+                    !nexus_v1_structure1f12_queue_append(&queue, 3, temporary, 0, 22,
+                        &p, &state, 1, 0, -0x60000, 16) || queue.count != 1 ||
+                    !queued[0].floor_texture || queued[0].face.fill_selector != 22) {
+                    fprintf(stderr, "Procedural queue failed for kind %u, count %zu\n", kind, queue.count);
+                    free(vram); return 28;
+                }
+            }
+            {
+                uint32_t first, total, context = read_be32(ram + 0x6457c) - 0x06000000u;
+                uint32_t slots = read_be32(ram + context + 0x28) - 0x06000000u;
+                uint32_t index = (0x650b8u - slots) / 20u;
+                uint8_t node[24] = {0};
+                int32_t identity[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+                int32_t view[12] = {65536,0,0,0, 0,0,65536,0, 0,65536,0,0};
+                Nexus_V1_FloorTexturePosition position;
+                Nexus_V1_FloorTextureLiveInput live = {0};
+                if (!nexus_v1_scene_slot_layout(dgn, sizeof(dgn), &first, &total)) {
+                    free(vram); return 29;
+                }
+                while (first < total && ram[slots + first * 20u] == 0x11u) ++first;
+                if (index < first || index >= total) { free(vram); return 30; }
+                live.dgn = dgn; live.dgn_size = sizeof(dgn); live.dm = dm; live.dm_size = sizeof(dm);
+                live.ram = ram; live.ram_size = sizeof(ram); live.verified = 1;
+                live.parent_address = parent; live.record_index = index - first; live.node_index = 3;
+                live.parent_world = identity; live.camera_view = view; live.direction = direction;
+                live.depth_min = -0x100000; live.depth_max = 0x200000;
+                live.dividend_x = 160; live.dividend_y = 112; live.backfaces_enabled = 1;
+                live.near_depth = -0x60000; live.shift = 16;
+                if (ram[0x650b8 + 6] != 255 ||
+                    !nexus_v1_structure1f12_from_work_ram(ram, sizeof(ram), 1, 0x060650b8u, node) ||
+                    !nexus_v1_structure1f12_position_from_work_ram(dm, sizeof(dm), ram, sizeof(ram),
+                        1, parent, node, 24, 40, &position)) { free(vram); return 32; }
+                view[3] = -position.xyz[0]; view[7] = -position.xyz[2];
+                view[11] = -position.xyz[1] - 0x50000;
+                state.bank.first = (uint16_t)(((unsigned)node[6] << 8) | node[7]);
+                state.bank.descriptors = ram + 0x4be44u + (size_t)state.bank.first * 10u;
+                if (!nexus_v1_scene_draw_queue_init(&queue, heads, tails, 8, links, queued, 4) ||
+                    !nexus_v1_structure1f12_enqueue_live(&live, &p, &state, &queue) ||
+                    queue.count != 1 || queued[0].face.fill_selector != 0 ||
+                    queued[0].texture.descriptor_index != state.bank.first) {
+                    free(vram); return 33;
+                }
+            }
+            free(vram);
+        }
         puts("Captured type-0x12 position verified");
         return 0;
     }

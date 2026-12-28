@@ -29,7 +29,9 @@ Nexus_V1_SceneTextureResources *nexus_v1_title_texture_restore(
         state.material_base > 0x7ffu ||
         state.descriptor_count > 0x800u - state.material_base ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
-            state.shading.table_base, vram, vram_size)) return NULL;
+            state.shading.table_base, vram, vram_size) ||
+        !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
+            (uint16_t)(((unsigned)ram[0x95244] << 8) | ram[0x95245]), vram, vram_size)) return NULL;
     offset = 0x4be44u + (size_t)state.material_base * 10u;
     bytes = (size_t)state.descriptor_count * 10u;
     if (offset > ram_size || bytes > ram_size - offset) return NULL;
@@ -71,8 +73,9 @@ Nexus_V1_SceneTextureResources *nexus_v1_title_texture_build(
     header[4] = ram[0x49b06]; header[5] = ram[0x49b07];
     header[8] = ram[0x49b0a]; header[9] = ram[0x49b0b];
     vram = calloc(1, 0x80000u);
-    if (!vram || !nexus_v1_scene_shade_tables_load(dm + 0x3a180u, 32, 1,
-            state.shading.table_base, vram, 0x80000u)) goto fail;
+    if (!vram || !nexus_v1_scene_shade_tables_load_pair(dm + 0x3a180u, 32, 1,
+            state.shading.table_base, (uint16_t)(((unsigned)ram[0x95244] << 8) | ram[0x95245]),
+            vram, 0x80000u)) goto fail;
     if (!nexus_v1_scene_pool_initialize_from_work_ram(ram, ram_size, verified,
             vram, 0x80000u, &head)) goto fail;
     /* Earlier title allocations occupy the suffix above the first bank
@@ -93,7 +96,9 @@ Nexus_V1_SceneTextureResources *nexus_v1_title_texture_build(
         bank.first != state.material_base || bank.count != state.descriptor_count ||
         bank.palette_vram_base != state.palette_base || memcmp(bank.descriptors, ram + offset, bytes) ||
         !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1, state.shading.table_base,
-            bank.vram_bus, bank.vram_size)) goto fail;
+            bank.vram_bus, bank.vram_size) ||
+        !nexus_v1_scene_shade_tables_match(dm + 0x3a180u, 32, 1,
+            (uint16_t)(((unsigned)ram[0x95244] << 8) | ram[0x95245]), bank.vram_bus, bank.vram_size)) goto fail;
     free(vram);
     return resources;
 fail:

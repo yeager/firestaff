@@ -91,6 +91,20 @@ int nexus_v1_title_scene_publish_grid_meshes(const uint8_t *dgn, size_t dgn_size
     int verified, int32_t center_x, int32_t center_z,
     const Nexus_V1_TitleGridMeshLayout *layout, uint8_t *ram, size_t ram_size);
 
+typedef struct {
+    uint32_t face_index, cell_x, cell_z;
+    int ceiling;
+    uint16_t flags, selector;
+} Nexus_V1_TitleGridFaceOwner;
+
+/* Bind a live floor or ceiling face to its generating level cell. Rebuild
+ * the authenticated title grid in private RAM and compare the mesh and
+ * selected face before publishing the owner. This establishes procedural
+ * geometry ownership, not a Structure3 or texture-bank join. */
+int nexus_v1_title_scene_grid_face_bind(const uint8_t *dgn, size_t dgn_size,
+    const uint8_t *dm, size_t dm_size, int verified, const uint8_t *ram, size_t ram_size,
+    uint32_t scene_node, uint32_t face_address, Nexus_V1_TitleGridFaceOwner *output);
+
 /* Publish the grid meshes, relocated directory and traversal graph together.
  * The center is derived from the live title position at 06097088. The caller
  * owns the allocation addresses and has loaded the scene material state. */

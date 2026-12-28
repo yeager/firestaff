@@ -43,15 +43,17 @@ def main():
     source_shading = collections.Counter(
         (*key, shade(int(row["gouraud"]))) for key, row in zip(source_order, rows)
         if "gouraud" in row)
-    source_packets = collections.Counter(
+    source_packet_order = [
         (*key, int(row["control"]) & 0x0fff, int(row["pmod"]),
          int(row["colour"]), shade(int(row["gouraud"])))
         for key, row in zip(source_order, rows)
-        if all(field in row for field in ("control", "pmod", "colour", "gouraud")))
+        if all(field in row for field in ("control", "pmod", "colour", "gouraud"))]
+    source_packets = collections.Counter(source_packet_order)
     captured_order = []
     captured_indices = []
     captured_shading = collections.Counter()
     captured_packets = collections.Counter()
+    captured_packet_order = []
     with open(args.trace, newline="") as f:
         for row in csv.DictReader(f):
             if int(row["frame"]) != args.frame or int(row["word0"], 0) & 15 != 2:
@@ -61,9 +63,11 @@ def main():
             captured_order.append(key)
             captured_indices.append(int(row["index"], 0))
             captured_shading[(*key, shade(int(row["word14"], 0)))] += 1
-            captured_packets[(*key, int(row["word0"], 0) & 0x0fff,
-                              int(row["word2"], 0), int(row["word3"], 0),
-                              shade(int(row["word14"], 0)))] += 1
+            packet = (*key, int(row["word0"], 0) & 0x0fff,
+                      int(row["word2"], 0), int(row["word3"], 0),
+                      shade(int(row["word14"], 0)))
+            captured_packets[packet] += 1
+            captured_packet_order.append(packet)
     source, captured = map(collections.Counter, (source_order, captured_order))
     matches = sum((source & captured).values())
     # Longest common subsequence also accounts for duplicate commands.
@@ -79,6 +83,10 @@ def main():
     ranked = [(int(row["bucket"]), positions[key])
               for key, row in zip(source_order, rows)
               if source[key] == 1 and key in positions]
+    # Identical clipped commands are distinguishable by occurrence when the
+    # complete ordered geometry sequence agrees with the capture.
+    if source_order == captured_order:
+        ranked = [(int(row["bucket"]), i) for i, row in enumerate(rows)]
     cross = within = 0
     for i, (bucket, position) in enumerate(ranked):
         for other_bucket, other_position in ranked[i + 1:]:
@@ -88,7 +96,7 @@ def main():
                 else:
                     cross += 1
     if args.require_bucket_order or args.details:
-        print(f"Unique ordered pairs: {len(ranked)}, cross-bucket inversions: {cross}, "
+        print(f"Ordered pairs: {len(ranked)}, cross-bucket inversions: {cross}, "
               f"within-bucket inversions: {within}")
     print(f"Source: {sum(source.values())}, captured: {sum(captured.values())}, "
           f"exact texture and corner matches: {matches}, ordered matches: {lengths[-1]}, "
@@ -120,6 +128,8 @@ def main():
                           f"corners={candidate[2:]} distance={distance((candidate, row))}")
     bucket_order_ok = (len(ranked) == len(source_order) == len(captured_order) and
                        cross == 0 and all(a[0] <= b[0] for a, b in zip(ranked, ranked[1:])))
+    if source_order == captured_order and source_packet_order:
+        bucket_order_ok = bucket_order_ok and source_packet_order == captured_packet_order
     return 0 if (matches >= args.require_matches and lengths[-1] >= args.require_ordered
                  and shading >= args.require_shading
                  and packets >= args.require_packet

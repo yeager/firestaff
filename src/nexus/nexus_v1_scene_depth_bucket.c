@@ -26,6 +26,78 @@ static void context_store(uint8_t *p, uint32_t value)
     p[3] = (uint8_t)value;
 }
 
+int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int verified)
+{
+    static const unsigned sources[] = {0x970ac, 0x970a4, 0x970a8, 0x970a0, 0x970b0};
+    static const uint32_t work[] = {0x06096880u, 0x060968ccu, 0x060968f8u,
+                                    0x06096924u, 0x06096954u};
+    if (!verified || !ram || size != 0x100000u) return 0;
+    /* 06089190..060891C8 publishes the scene pointers, then the five
+     * bounds work records. The values at 060970A0..060970B0 are live. */
+    context_store(ram + 0x97058, 1);
+    for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); ++i)
+        context_store(ram + 0x969ac + 4*i, context_long(ram + sources[i]));
+    for (size_t i = 0; i < sizeof(work) / sizeof(work[0]); ++i)
+        context_store(ram + 0x969c0 + 4*i, work[i]);
+    return 1;
+}
+
+int nexus_v1_scene_select_render_pool(uint8_t *ram, size_t ram_size,
+    uint8_t *vram, size_t vram_size, uint16_t argument, int verified)
+{
+    uint32_t selector, table, address, offset;
+    uintptr_t r = (uintptr_t)ram, v = (uintptr_t)vram;
+    if (!verified || !ram || ram_size != 0x100000u || !vram || vram_size != 0x80000u ||
+        (r <= v && v - r < ram_size) || (v < r && r - v < vram_size)) return 0;
+    selector = context_long(ram + 0x95204);
+    if (selector > 1u) return 0;
+    selector ^= 1u;
+    table = 0x95228u + selector * 16u;
+    address = context_long(ram + table);
+    if (address < UINT32_C(0x25c00000) ||
+        address - UINT32_C(0x25c00000) > vram_size - 130u || (address & 1u)) return 0;
+    offset = address - UINT32_C(0x25c00000);
+    /* 06083572..060835D8 selects the alternate record and initializes
+     * the command buffer. Word stores preserve the low halves of 060951D0 and 06095250. */
+    context_store(ram + 0x951b0, 1);
+    context_store(ram + 0x95204, selector);
+    context_store(ram + 0x951c0, 5);
+    context_store(ram + 0x951c4, argument);
+    ram[0x951d0] = ram[table + 4];
+    ram[0x951d1] = ram[table + 5];
+    context_store(ram + 0x951cc, address);
+    ram[0x95250] = ram[table + 12];
+    ram[0x95251] = ram[table + 13];
+    context_store(ram + 0x95254, context_long(ram + table + 8));
+    context_store(ram + 0x951f8, context_long(ram + 0x951d8));
+    context_store(ram + 0x951fc, context_long(ram + 0x951e4));
+    context_store(ram + 0x951dc, 0);
+    context_store(ram + 0x951e8, 0);
+    vram[offset + 128u] = 0x40;
+    vram[offset + 129u] = 0;
+    return 1;
+}
+
+int nexus_v1_scene_render_prepare_shade(uint8_t *ram, size_t size, int verified)
+{
+    uint32_t selector, base;
+    if (!ram || size != 0x100000u || !verified) return 0;
+    /* 060894E0..06089514 consumes the pending allocation flag. */
+    if (!context_long(ram + 0x951b0)) return 1;
+    selector = context_long(ram + 0x95204);
+    if (selector > 1u) return 0;
+    /* 06083498 selects the word at 06095234 + 16 * selector. */
+    base = ((uint32_t)ram[0x95234u + selector * 16u] << 8) |
+        ram[0x95235u + selector * 16u];
+    context_store(ram + 0x951b0, 0);
+    context_store(ram + 0x968b8, base);
+    context_store(ram + 0x96944, context_long(ram + 0x97108));
+    context_store(ram + 0x96948, base + 32u);
+    context_store(ram + 0x96974, context_long(ram + 0x9710c));
+    context_store(ram + 0x96978, context_long(ram + 0x97104) + base + 32u);
+    return 1;
+}
+
 int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
 {
     uint16_t count, shifted;
@@ -53,6 +125,26 @@ static int bounds_span(uint32_t address, size_t length, size_t *offset)
     if ((address & 3u) || address < UINT32_C(0x06000000) ||
         address - UINT32_C(0x06000000) > 0x100000u - length) return 0;
     *offset = address - UINT32_C(0x06000000);
+    return 1;
+}
+
+int nexus_v1_scene_bounds_face_modes_initialize(uint8_t *ram, size_t size,
+    int verified, uint32_t node_address)
+{
+    size_t node;
+    uint16_t flags;
+    uint32_t mode = 0, callback = 0;
+    if (!verified || !ram || size != 0x100000u ||
+        !bounds_span(node_address, 12, &node)) return 0;
+    flags = (uint16_t)(((unsigned)ram[node + 10] << 8) | ram[node + 11]);
+    if (flags & 0x8000u) mode = (flags & 0x3000u) + 1u;
+    if (flags & 0x0800u)
+        callback = context_long(ram + 0x96800u + 4u * ((flags >> 5) & 63u));
+    /* The two work records receive identical mode and callback fields. */
+    context_store(ram + 0x96924u + 40u, mode);
+    context_store(ram + 0x96954u + 40u, mode);
+    context_store(ram + 0x96924u + 44u, callback);
+    context_store(ram + 0x96954u + 44u, callback);
     return 1;
 }
 
@@ -97,6 +189,19 @@ int nexus_v1_scene_bounds_register_batch(uint8_t *ram, size_t size, int verified
     result.notification = 0xffffU;
     /* 0608D318 stores the callback and its argument before notifying
      * 21000000. Delivery of that hardware write belongs to the caller. */
+    context_store(ram + 0x97460, result.target);
+    context_store(ram + 0x97468, result.callback_node);
+    *batch = result;
+    return 1;
+}
+
+int nexus_v1_scene_bounds_register_face_work(uint8_t *ram, size_t size,
+    int verified, Nexus_V1_SceneBoundsBatch *batch)
+{
+    Nexus_V1_SceneBoundsBatch result = {UINT32_C(0x0608f040),
+        UINT32_C(0x06096924), UINT32_C(0x06096954), 0xffffu};
+    if (!verified || !ram || size != 0x100000u || !batch) return 0;
+    /* Register the second work record as the interrupt argument. */
     context_store(ram + 0x97460, result.target);
     context_store(ram + 0x97468, result.callback_node);
     *batch = result;
@@ -240,6 +345,16 @@ int nexus_v1_scene_context_initialize(uint8_t *ram, size_t size, int verified)
     context_store(context + 0x1c, UINT32_C(0x060970fc));
     context_store(context + 0x3c, ((uint32_t)ram[0x951ec] << 8) | ram[0x951ed]);
     context_store(context + 0x40, UINT32_C(0x06097070));
+    /* 06089A42..06089A78 initializes the direct and interrupt face
+     * work records from the live depth accumulators and pool pointers. */
+    for (size_t i = 0; i < 2; ++i) {
+        uint8_t *work = ram + (i ? 0x96954u : 0x96924u);
+        unsigned pool = i ? 0x951e0u : 0x951d4u;
+        context_store(work + 12, context_long(ram + 0x970c0));
+        context_store(work + 16, context_long(ram + 0x970c4));
+        for (size_t j = 0; j < 3; ++j)
+            context_store(work + 20 + 4*j, context_long(ram + pool + 4*j));
+    }
     return 1;
 }
 
@@ -411,11 +526,12 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
         for (i = 0; i < faces; ++i) {
             if (candidates[i].path != NEXUS_V1_FACE_TEXTURED &&
                 candidates[i].path != NEXUS_V1_FACE_FLAT) continue;
-            /* Four clip sentinel corners have zero raster area. */
+            /* Keep zero-area commands only when the source resolver requests them. */
             if (candidates[i].texture.corners[0] == UINT32_C(0xffffff80) &&
                 candidates[i].texture.corners[1] == UINT32_C(0xffffff80) &&
                 candidates[i].texture.corners[2] == UINT32_C(0xffffff80) &&
-                candidates[i].texture.corners[3] == UINT32_C(0xffffff80)) continue;
+                candidates[i].texture.corners[3] == UINT32_C(0xffffff80) &&
+                !candidates[i].clipped_submission) continue;
             for (j = 0; j < 4; ++j)
                 if (p->faces[i].vertex_indexes[j] >= vertices) return 0;
             if (!nexus_v1_scene_face_depth_bucket(&p->faces[i], p->camera, vertices,
@@ -434,6 +550,7 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                 entry->generated_grid = 0;
                 entry->floor_texture = 0;
                 entry->flat = candidates[i].path == NEXUS_V1_FACE_FLAT;
+                entry->clipped_submission = candidates[i].clipped_submission;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
                 entry->visibility = p->flags[i];
                 for (j = 0; j < 4; ++j)

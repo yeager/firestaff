@@ -1,6 +1,36 @@
 #include "nexus_v1_scene_vdp1_packet.h"
 #include <string.h>
 
+static uint16_t packet_word(const uint8_t *p)
+{
+    return (uint16_t)(((unsigned)p[0] << 8) | p[1]);
+}
+
+int nexus_v1_scene_vdp1_packet_decode(const uint8_t *packet, size_t size,
+    uint16_t descriptor_index, Nexus_V1_SceneTextureFace *face,
+    Nexus_V1_SceneVdp1PacketState *state)
+{
+    Nexus_V1_SceneTextureFace decoded;
+    Nexus_V1_SceneVdp1PacketState fields;
+    if (!packet || size < 32u || !face || !state || descriptor_index >= 0x800u ||
+        (packet_word(packet) & 0x800fu) != 2u) return 0;
+    decoded.words.control = packet_word(packet);
+    decoded.words.pmod = packet_word(packet + 4);
+    decoded.words.colour = packet_word(packet + 6);
+    decoded.words.source = packet_word(packet + 8);
+    decoded.words.size = packet_word(packet + 10);
+    decoded.descriptor_index = descriptor_index;
+    for (size_t i = 0; i < 4; ++i)
+        decoded.corners[i] = ((uint32_t)packet_word(packet + 12 + i * 4u) << 16) |
+            packet_word(packet + 14 + i * 4u);
+    fields.link = packet_word(packet + 2);
+    fields.gouraud = packet_word(packet + 28);
+    fields.reserved = packet_word(packet + 30);
+    *face = decoded;
+    *state = fields;
+    return 1;
+}
+
 int nexus_v1_scene_vdp1_packet(const Nexus_V1_SceneTextureFace *face,
                                 const Nexus_V1_SceneVdp1PacketState *state,
                                 uint8_t *output, size_t output_size)

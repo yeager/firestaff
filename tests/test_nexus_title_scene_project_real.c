@@ -43,6 +43,7 @@
 #include <string.h>
 
 enum { CAP = 8192 };
+static int procedural_capture_tested;
 
 static int verify_title_session_bootstrap(const Nexus_TitleScreen *title,
     const uint8_t *dgn, size_t dgn_size, const uint8_t *dm, size_t dm_size,
@@ -218,6 +219,70 @@ static uint8_t *load(const char *path, int *size)
 }
 
 static uint32_t longword(const uint8_t *p);
+
+static unsigned test_word(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+static void test_store_word(uint8_t *p, unsigned value)
+{
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+/* Relocate the captured kind-three slot into the captured bound window.
+ * The linked row lists are updated along with the coordinates. */
+static uint8_t *relocate_test_mesh(const uint8_t *source)
+{
+    uint8_t *ram = malloc(0x100000u), *slots, *rows, *slot, *link;
+    uint32_t context, slot_address, rows_address;
+    unsigned prev, next, cursor, steps = 0;
+    if (!ram) return NULL;
+    memcpy(ram, source, 0x100000u);
+    context = longword(ram + 0x6457c);
+    if (context < 0x06000000u || context > 0x060fffd4u) goto fail;
+    slot_address = longword(ram + (context - 0x06000000u) + 0x28u);
+    rows_address = longword(ram + (context - 0x06000000u) + 0x24u);
+    if (slot_address < 0x06000000u || slot_address > 0x060ff000u ||
+        rows_address < 0x06000000u || rows_address > 0x060fff80u) goto fail;
+    slots = ram + (slot_address - 0x06000000u);
+    rows = ram + (rows_address - 0x06000000u);
+    slot = slots + 36u * 20u;
+    if (slot[0] != 0x12u || slot[2] != 29u || slot[3] != 16u ||
+        (slot[9] & 0x60u) != 0x60u) goto fail;
+    next = test_word(slot + 16); prev = test_word(slot + 18);
+    if ((next != 0xffffu && next >= 100u) || (prev != 0xffffu && prev >= 100u)) goto fail;
+    if (prev == 0xffffu) {
+        if (test_word(rows + 16u * 2u) != 36u) goto fail;
+        test_store_word(rows + 16u * 2u, next);
+    } else {
+        if (test_word(slots + prev * 20u + 16u) != 36u) goto fail;
+        test_store_word(slots + prev * 20u + 16u, next);
+    }
+    if (next != 0xffffu) test_store_word(slots + next * 20u + 18u, prev);
+    link = rows + 40u * 2u;
+    cursor = test_word(link);
+    while (cursor != 0xffffu) {
+        uint8_t *entry;
+        if (cursor >= 100u || ++steps > 100u) goto fail;
+        entry = slots + cursor * 20u;
+        if (entry[3] != 40u) goto fail;
+        if (entry[2] > 25u) break;
+        link = entry + 16;
+        prev = cursor;
+        cursor = test_word(link);
+    }
+    if (link == rows + 40u * 2u) prev = 0xffffu;
+    test_store_word(link, 36u);
+    if (cursor != 0xffffu) test_store_word(slots + cursor * 20u + 18u, 36u);
+    slot[2] = 25; slot[3] = 40;
+    test_store_word(slot + 16, cursor); test_store_word(slot + 18, prev);
+    return ram;
+fail:
+    free(ram);
+    return NULL;
+}
 
 /* Exercise allocator retirement across the retail level corpus. The seed
  * comes from the title capture and is a pipeline fixture for this test. */
@@ -672,7 +737,7 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
     if (!path || !*path) return 1;
     f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3,visibility,z0,z1,z2,z3,gouraud\n");
+    fprintf(f, "order,bucket,node,face,source,size,pmod,colour,control,x0,y0,x1,y1,x2,y2,x3,y3,visibility,z0,z1,z2,z3,gouraud,floor_texture\n");
     for (bucket = 0; bucket < queue->bucket_count; ++bucket) {
         int n = queue->heads[bucket];
         while (n >= 0) {
@@ -690,8 +755,9 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
                 uint16_t table = 0;
                 if (shading && !nexus_v1_scene_shade_table(entry->visibility,
                         entry->camera_depths, shading, &table)) { fclose(f); return 0; }
-                fprintf(f, ",%u,%d,%d,%d,%d,%u\n", entry->visibility, entry->camera_depths[0],
-                        entry->camera_depths[1], entry->camera_depths[2], entry->camera_depths[3], table);
+                fprintf(f, ",%u,%d,%d,%d,%d,%u,%u\n", entry->visibility, entry->camera_depths[0],
+                        entry->camera_depths[1], entry->camera_depths[2], entry->camera_depths[3],
+                        table, entry->floor_texture);
             }
             n = queue->links[n];
         }
@@ -1587,6 +1653,19 @@ int main(int argc, char **argv)
                         if (!nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,
                                 &ba.faces[j], &x->texture, &bank, &ps, &rs, &ws, &rr) ||
                             memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 20;
+                        {
+                            uint8_t packet[32];
+                            if (!nexus_v1_scene_vdp1_packet(&x->texture, &ps, packet, sizeof(packet)) ||
+                                !nexus_v1_scene_vdp1_rasterize_bank_packet_words(&raster_b, dgn,
+                                    dgn_size, 1, &ba.faces[j], packet, sizeof(packet), &bank,
+                                    &rs, &ws, &rr) || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
+                                return 226;
+                            packet[8] ^= 1u;
+                            if (nexus_v1_scene_vdp1_rasterize_bank_packet_words(&raster_b, dgn,
+                                    dgn_size, 1, &ba.faces[j], packet, sizeof(packet), &bank,
+                                    &rs, &ws, &rr) || memcmp(&raster_a, &raster_b, sizeof(raster_a)))
+                                return 227;
+                        }
                         {
                             size_t image = (size_t)x->texture.words.source * 8u;
                             vram[image] ^= 1u;
@@ -3031,10 +3110,12 @@ int main(int argc, char **argv)
                                                                         }
                                                                         if (!nexus_v1_gameplay_session_install_capture(engine, &profile, &seed,
                                                                                 work_ram, (size_t)bytes) ||
+                                                                            !viewport.source_scene->scene->candidates->flat_enabled ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 251;
                                                                         if (!nexus_v1_gameplay_session_install_reallocated_capture(
                                                                                 engine, &profile, &seed, work_ram, (size_t)bytes) ||
+                                                                            !viewport.source_scene->scene->candidates->flat_enabled ||
                                                                             memcmp(&expected, viewport.source_scene->frame, sizeof(expected)))
                                                                             return 269;
                                                                         installed = viewport.source_scene;
@@ -4228,6 +4309,176 @@ int main(int argc, char **argv)
                                                             for (part = 0; part < 3; ++part) free(moved_display[part]);
                                                             free(moved_vram);
                                                             free(moved_ram);
+                                                        }
+                                                    }
+                                                    {
+                                                        const char *root12 = getenv("FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR");
+                                                        if (root12 && *root12) {
+                                                            uint8_t *parts12[5] = {NULL};
+                                                            const char *names12[5] = {"wram-hi.bin", "vdp1-vram.bin",
+                                                                "vdp2-vram.bin", "vdp2-cram.bin", "vdp2-registers.bin"};
+                                                            const int sizes12[5] = {0x100000, 0x80000, 0x80000, 0x1000, 512};
+                                                            Nexus_V1_SceneCamera camera12;
+                                                            Nexus_V1_Structure1F12Order order12[256];
+                                                            int32_t position12[3];
+                                                            size_t n12 = 0, count12 = 0;
+                                                            uint32_t placement12;
+                                                            for (part = 0; part < 5; ++part) {
+                                                                written = snprintf(path, sizeof(path), "%s/%s", root12, names12[part]);
+                                                                if (written < 0 || (size_t)written >= sizeof(path) ||
+                                                                    !(parts12[part] = load(path, &vram_bytes)) ||
+                                                                    vram_bytes != sizes12[part]) return 240;
+                                                            }
+                                                            placement12 = longword(parts12[0] + 0x64564);
+                                                            if (placement12 < 0x06000000u || placement12 > 0x060ffff0u ||
+                                                                !nexus_v1_scene_camera_decode(parts12[0] + 0x9707c,
+                                                                    0x100000u - 0x9707cu, &camera12) ||
+                                                                !nexus_v1_saturn_placement_position(parts12[0] +
+                                                                    (placement12 - 0x06000000u), 16, camera12.origin_translation[1],
+                                                                    position12) || !captured_light_direction(parts12[0], dm,
+                                                                    (size_t)dm_size)) return 241;
+                                                            memcpy(level_vram, parts12[1], sizeof(level_vram));
+                                                            for (byte = 0; byte < sizeof(level_vram); byte += 2) {
+                                                                level_vram_le[byte] = level_vram[byte + 1];
+                                                                level_vram_le[byte + 1] = level_vram[byte];
+                                                            }
+                                                            first = (size_t)(parts12[0][0x49b0a] << 8 | parts12[0][0x49b0b]);
+                                                            level_bank.descriptors = parts12[0] + 0x4be44 + first * 10u;
+                                                            level_candidates.bank.descriptors = level_bank.descriptors;
+                                                            level_candidates.remap = parts12[0] + 0x747a8;
+                                                            level_candidates.remap_size = 0x100000u - 0x747a8u;
+                                                            for (part = 0; part < 3; ++part)
+                                                                captured_direction[part] = (int32_t)longword(
+                                                                    parts12[0] + 0x97070 + (size_t)part * 4u);
+                                                            game_display.vram = parts12[2];
+                                                            game_display.cram = parts12[3];
+                                                            game_display.registers = parts12[4];
+                                                            game_scene.work_ram_high = parts12[0];
+                                                            game_scene.work_ram_size = 0x100000u;
+                                                            game_scene.work_ram_scene_verified = 1;
+                                                            game_scene.live_grid_required = 1;
+                                                            game_scene.bind_live_floor_textures = 1;
+                                                            game_scene.near_depth = (int32_t)longword(parts12[0] + 0x96880);
+                                                            game_scene.depth_shift = (int32_t)longword(parts12[0] + 0x96884);
+                                                            if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                    queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                !nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                    &game_scene, &work, &game, 1, 5, &camera12,
+                                                                    position12, camera12.angles, 0, 0, dm,
+                                                                    (size_t)dm_size, parent, parent, live_nodes, 128,
+                                                                    &live_camera, &live_window, &gameplay)) return 242;
+                                                            while (n12 < 128 && !(n12 && live_nodes[n12].node.mesh_source ==
+                                                                    NEXUS_V1_SCENE_BUILTIN_MESH &&
+                                                                    live_nodes[n12].node.mesh_index == 2u)) ++n12;
+                                                            if (n12 == 128 || !nexus_v1_structure1f12_schedule_from_work_ram(
+                                                                    game_scene.dgn, (size_t)game_scene.dgn_size, parts12[0],
+                                                                    0x100000u, 1, &live_window, live_nodes, n12 + 1u,
+                                                                    order12, 256, &count12) || !count12) return 243;
+                                                            if (order12[0].kind != 0u) return 245;
+                                                            {
+                                                                uint32_t first_slot, total_slots, slot, slots;
+                                                                uint8_t temporary[24] = {0};
+                                                                const int32_t matrix[12] = {65536,0,0,0,
+                                                                    0,65536,0,0, 0,0,-65536,0x50000};
+                                                                const int32_t direction12[3] = {0,0,65536};
+                                                                Nexus_V1_SceneBankCandidateState clipped = level_candidates;
+                                                                Nexus_V1_SceneDrawQueue single;
+                                                                Nexus_V1_SceneQueuedFace face[1];
+                                                                int16_t h[1], t[1], l[1];
+                                                                uint32_t context12 = longword(parts12[0] + 0x6457c);
+                                                                if (!nexus_v1_scene_slot_layout(game_scene.dgn,
+                                                                        (size_t)game_scene.dgn_size, &first_slot, &total_slots) ||
+                                                                    context12 < 0x06000000u || context12 > 0x060fffd4u) return 251;
+                                                                slots = longword(parts12[0] + context12 - 0x06000000u + 0x28u);
+                                                                if (slots < 0x06000000u || slots > 0x06100000u ||
+                                                                    (uint64_t)total_slots * 20u > 0x06100000u - slots) return 251;
+                                                                slot = first_slot;
+                                                                while (slot < total_slots && parts12[0][slots - 0x06000000u + slot * 20u] == 0x11u)
+                                                                    ++slot;
+                                                                if (order12[0].record_index >= total_slots - slot ||
+                                                                    !nexus_v1_structure1f12_from_work_ram(parts12[0], 0x100000u, 1,
+                                                                        slots + (slot + order12[0].record_index) * 20u, temporary) ||
+                                                                    !nexus_v1_structure1f12_project(temporary, matrix, direction12,
+                                                                        1, 0x200000, 0, 0, 160, 112, &ba) ||
+                                                                    !nexus_v1_scene_draw_queue_init(&single, h, t, 1, l, face, 1)) return 251;
+                                                                clipped.retain_clipped = 1;
+                                                                clipped.global_descriptors = parts12[0] + 0x4be44u;
+                                                                clipped.global_descriptor_count = 0x800u;
+                                                                for (unsigned j = 0; j < 4; ++j) {
+                                                                    ba.screen[j][0] = (uint16_t)(j & 1u ? 200 : -200);
+                                                                    ba.screen[j][1] = (uint16_t)(10u + j);
+                                                                    ba.camera[j].z = -0x10000;
+                                                                }
+                                                                ba.flags[0] = 0;
+                                                                if (!nexus_v1_structure1f12_queue_append(&single, 0, temporary,
+                                                                        (uint16_t)(temporary[6] << 8 | temporary[7]), 0,
+                                                                        &ba, &clipped, 1, 0, -0x60000, 16) ||
+                                                                    single.count != 1 || !face[0].clipped_submission) return 251;
+                                                            }
+                                                            if (!dump_queue(getenv("FIRESTAFF_NEXUS_PROCEDURAL_QUEUE_CSV"),
+                                                                    &queue, &shade)) return 250;
+                                                            {
+                                                                Nexus_V1_SceneQueuedFace clipped;
+                                                                Nexus_V1_SceneDrawQueue single;
+                                                                Nexus_V1_SceneVdp1RasterState clip_state = *game_scene.raster;
+                                                                Nexus_V1_SceneVdp1BatchReceipt clip_receipt;
+                                                                int16_t h[1], t[1], l[1];
+                                                                size_t found = 0;
+                                                                for (size_t j = 0; j < queue.count; ++j)
+                                                                    if (queue.faces[j].clipped_submission) {
+                                                                        clipped = queue.faces[j];
+                                                                        ++found;
+                                                                    }
+                                                                if (found != 4 || !nexus_v1_scene_draw_queue_init(
+                                                                        &single, h, t, 1, l, &clipped, 1)) return 251;
+                                                                single.count = 1; h[0] = t[0] = 0; l[0] = -1;
+                                                                raster_a = raster_b;
+                                                                if (!nexus_v1_scene_vdp1_rasterize_queue_shaded(&raster_a,
+                                                                        &batch_scratch, game_scene.dgn, game_scene.dgn_size,
+                                                                        1, game_scene.bank, &single, 0, game_scene.ground_selector_base,
+                                                                        0, game_scene.packet, game_scene.shading, &clip_state,
+                                                                        &ws, &clip_receipt) || clip_receipt.commands != 1 ||
+                                                                    clip_receipt.pixels_written ||
+                                                                    memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 251;
+                                                                clip_state.local_x = 1; clip_state.local_y = 128;
+                                                                if (nexus_v1_scene_vdp1_rasterize_queue_shaded(&raster_a,
+                                                                        &batch_scratch, game_scene.dgn, game_scene.dgn_size,
+                                                                        1, game_scene.bank, &single, 0, game_scene.ground_selector_base,
+                                                                        0, game_scene.packet, game_scene.shading, &clip_state,
+                                                                        &ws, &clip_receipt) ||
+                                                                    memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 251;
+                                                            }
+                                                            printf("Live procedural scene: %zu kind-zero slots processed\n",
+                                                                count12);
+                                                            {
+                                                                uint8_t *relocated = relocate_test_mesh(parts12[0]);
+                                                                int found_mesh = 0;
+                                                                if (!relocated) return 246;
+                                                                game_scene.work_ram_high = relocated;
+                                                                if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                                                        queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                                                    !nexus_v1_game_scene_render_pose(&pipeline_frame,
+                                                                        &game_scene, &work, &game, 1, 5, &camera12,
+                                                                        position12, camera12.angles, 0, 0, dm, (size_t)dm_size,
+                                                                        parent, parent, live_nodes, 128, &live_camera,
+                                                                        &live_window, &gameplay)) return 247;
+                                                                n12 = 0;
+                                                                while (n12 < 128 && !(n12 && live_nodes[n12].node.mesh_source ==
+                                                                        NEXUS_V1_SCENE_BUILTIN_MESH &&
+                                                                        live_nodes[n12].node.mesh_index == 2u)) ++n12;
+                                                                if (n12 == 128 || !nexus_v1_structure1f12_schedule_from_work_ram(
+                                                                        game_scene.dgn, (size_t)game_scene.dgn_size, relocated,
+                                                                        0x100000u, 1, &live_window, live_nodes, n12 + 1u,
+                                                                        order12, 256, &count12)) return 248;
+                                                                for (size_t j = 0; j < count12; ++j)
+                                                                    found_mesh |= order12[j].kind == 3u;
+                                                                if (!found_mesh) return 249;
+                                                                game_scene.work_ram_high = parts12[0];
+                                                                free(relocated);
+                                                                puts("Live procedural mesh processed after controlled slot relocation");
+                                                            }
+                                                            procedural_capture_tested = 1;
+                                                            for (part = 0; part < 5; ++part) free(parts12[part]);
                                                         }
                                                     }
                                                     game_display = saved_display;
@@ -5568,6 +5819,7 @@ int main(int argc, char **argv)
     if (getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") &&
         *getenv("FIRESTAFF_NEXUS_TITLE_LOW_RAM") && !loader_pose_verified) return 214;
     if (getenv("FIRESTAFF_NEXUS_SCENE_STATE_CAPTURE_DIR") && !scene_update_tested) return 238;
+    if (getenv("FIRESTAFF_NEXUS_PROCEDURAL_CAPTURE_DIR") && !procedural_capture_tested) return 244;
     if (getenv("FIRESTAFF_NEXUS_SCENE_NEXT_WORK_RAM") && !moved_scene_update_tested) return 239;
     if (getenv("FIRESTAFF_NEXUS_SCENE_DISPLAY_CAPTURE_DIR") && !display_update_tested) return 247;
     if (getenv("FIRESTAFF_NEXUS_LAUNCHER_FIXTURE_DIR") && !launcher_capture_tested) return 255;

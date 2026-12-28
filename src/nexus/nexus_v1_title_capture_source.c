@@ -1,5 +1,6 @@
 #include "nexus_v1_title_capture_source.h"
 #include "nexus_v1_title_session.h"
+#include "nexus_v1_launcher.h"
 #include "nexus_v1_scene_resources.h"
 #include "asset_find_by_hash.h"
 
@@ -59,4 +60,31 @@ done:
     free(vram);
     free(ram);
     return ok;
+}
+
+int nexus_v1_title_bootstrap_install(Nexus_TitleScreen *title,
+    Nexus_V1_Engine *engine)
+{
+    static const int32_t parent[12] = {65536,0,0,0, 0,65536,0,0, 0,0,65536,0};
+    const Nexus_V1_GameplayWorkspaceCapacity capacity = {8192,8192,8192,512,128};
+    Nexus_V1_TitleSceneHardware hw = {0};
+    Nexus_V1_RetailTitleMenuState state;
+    Nexus_V1_PlatformBootstrap *boot;
+    int ok;
+    if (!title || !engine ||
+        title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE ||
+        !title->retail_menu_layout_valid) return 0;
+    boot = nexus_v1_launcher_platform_bootstrap_ready(engine, 0x0020c000U);
+    if (!boot) return 0;
+    /* The menu raster parameters match the bounded retail title compositor.
+     * Scene and display memory are supplied by the completed bootstrap. */
+    hw.menu_raster.state_verified = hw.menu_raster.single_density = 1;
+    hw.menu_raster.sys_clip_h = 319; hw.menu_raster.sys_clip_v = 223;
+    hw.menu_raster.command_index = 50000;
+    hw.flat_enabled = 1;
+    nexus_v1_retail_title_menu_init(&state);
+    ok = nexus_v1_title_session_install_from_bootstrap_engine(boot, title, engine,
+        0, 0x060c8000U, 0x060ff200U, NULL, &hw, parent, parent, &state, capacity);
+    nexus_v1_platform_bootstrap_destroy(boot);
+    return ok && nexus_v1_title_session_use_source_menu(title);
 }

@@ -20,6 +20,11 @@ typedef struct {
     Nexus_V1_SceneBankView bank;
     /* Opt in to the source-bound mode-0 flat polygon path. */
     int flat_enabled;
+    /* Preserve commands whose four corners are the clip sentinel. */
+    int retain_clipped;
+    /* Verified global descriptor table, including slots before this scene bank. */
+    const uint8_t *global_descriptors;
+    size_t global_descriptor_count;
 } Nexus_V1_SceneBankCandidateState;
 
 /* Resolve projected faces against a source-loaded descriptor bank. The caller

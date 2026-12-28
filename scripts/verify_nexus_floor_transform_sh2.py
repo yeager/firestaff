@@ -46,6 +46,10 @@ def main():
     floor = lib.nexus_v1_floor_texture_transform
     floor.argtypes = [C.c_void_p, C.POINTER(Position), C.c_void_p, C.c_size_t,
                       C.POINTER(C.c_int32), C.POINTER(C.c_int32)]
+    procedural_fields = lib.nexus_v1_structure1f12_scene_node_fields
+    procedural_fields.argtypes = encode.argtypes
+    procedural = lib.nexus_v1_structure1f12_transform
+    procedural.argtypes = floor.argtypes
     rng = random.Random(16974)
     dm_buffer = C.create_string_buffer(dm)
     parent = (C.c_int32 * 12)(65536,0,0,1234, 0,65536,0,-4321, 0,0,65536,777)
@@ -72,7 +76,29 @@ def main():
                 not floor(C.create_string_buffer(bytes(temp)), C.byref(position), dm_buffer,
                           len(dm), parent, actual) or list(actual) != list(expected)):
             raise ValueError(f"Transform differs in case {case}")
-    print("PASS: 96 floor node transforms match assembled retail node ordering")
+        kind = case % 4
+        temp[5] = kind
+        machine.write(address + 10, 2, 0)
+        machine.write(0x060fe024, 2, kind)
+        machine.r[14], machine.r[15] = address, 0x060fe000
+        machine.build(0x06013b26, 0x06013b34)
+        marker = machine.read(address + 10, 2)
+        if marker != (2 if kind == 2 else 0):
+            raise ValueError("Unexpected procedural node marker")
+        encoded = C.create_string_buffer(20)
+        if not procedural_fields(C.create_string_buffer(bytes(temp)), C.byref(position), encoded):
+            raise ValueError("Procedural node encoding failed")
+        expected_fields = bytearray(fields.raw)
+        expected_fields[6:8] = marker.to_bytes(2, "big")
+        if encoded.raw != expected_fields:
+            raise ValueError("Procedural fields differ")
+        raw = C.create_string_buffer(b"\0" * 4 + encoded.raw + b"\0" * 12, 36)
+        if (not decode(raw, 36, C.byref(node)) or
+                not transform(C.byref(node), dm_buffer, len(dm), parent, expected) or
+                not procedural(C.create_string_buffer(bytes(temp)), C.byref(position), dm_buffer,
+                               len(dm), parent, actual) or list(actual) != list(expected)):
+            raise ValueError("Procedural transform differs")
+    print("PASS: 96 floor and type-0x12 transforms match assembled retail ordering")
 
 
 if __name__ == "__main__":

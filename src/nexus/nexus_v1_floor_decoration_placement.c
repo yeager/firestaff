@@ -176,6 +176,25 @@ int nexus_v1_structure1f12_mesh_index(const uint8_t record[16], uint32_t mesh_co
     return 1;
 }
 
+int nexus_v1_structure1f12_mesh_fields(const uint8_t slot[20], uint32_t mesh_count,
+    uint8_t temporary[24], uint32_t *index)
+{
+    uint8_t fields[24] = {0};
+    uint32_t mesh;
+    if (!temporary || !index || !nexus_v1_structure1f12_mesh_index(slot, mesh_count, &mesh))
+        return 0;
+    /* SH-2 060161ee..0601625e retains the signed offsets and rotation.
+     * The directory owns the pointer stored at +16. */
+    store16(fields, (uint16_t)signed_byte(slot[4]));
+    store16(fields + 2, (uint16_t)signed_byte(slot[5]));
+    store16(fields + 4, 3u);
+    store16(fields + 10, (uint16_t)((uint16_t)slot[8] << 8));
+    store16(fields + 22, UINT16_MAX);
+    memcpy(temporary, fields, sizeof(fields));
+    *index = mesh;
+    return 1;
+}
+
 int nexus_v1_structure1f12_initialize(const uint8_t slot[20],
     int16_t resource_offset, int16_t texture_offset, uint8_t node[24])
 {
@@ -230,19 +249,39 @@ static int16_t signed_word(const uint8_t *p)
     return (int16_t)(value < 0x8000u ? (int32_t)value : (int32_t)value - 0x10000);
 }
 
-int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
-    int verified, uint32_t slot_address, uint8_t node[24])
+static int live_node_inputs(const uint8_t *ram, size_t size, int verified,
+    uint32_t slot_address, const uint8_t **slot, int16_t *resource, int16_t *texture)
 {
     const uint32_t base = UINT32_C(0x06000000);
     uint32_t texture_address;
-    if (!verified || !ram || size != 0x100000u || !node ||
+    if (!verified || !ram || size != 0x100000u ||
         (slot_address & 3u) || slot_address < base ||
         slot_address - base > size - 20u) return 0;
     texture_address = read32(ram + 0x64630u);
     if ((texture_address & 1u) || texture_address < base ||
         texture_address - base > size - 2u) return 0;
-    return nexus_v1_floor_texture_node_initialize(ram + (slot_address - base),
-        signed_word(ram + 0x49b0au), signed_word(ram + (texture_address - base)), node);
+    *slot = ram + (slot_address - base);
+    *resource = signed_word(ram + 0x49b0au);
+    *texture = signed_word(ram + (texture_address - base));
+    return 1;
+}
+
+int nexus_v1_floor_texture_node_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24])
+{
+    const uint8_t *slot;
+    int16_t resource, texture;
+    return node && live_node_inputs(ram, size, verified, slot_address, &slot, &resource, &texture) &&
+        nexus_v1_floor_texture_node_initialize(slot, resource, texture, node);
+}
+
+int nexus_v1_structure1f12_from_work_ram(const uint8_t *ram, size_t size,
+    int verified, uint32_t slot_address, uint8_t node[24])
+{
+    const uint8_t *slot;
+    int16_t resource, texture;
+    return node && live_node_inputs(ram, size, verified, slot_address, &slot, &resource, &texture) &&
+        nexus_v1_structure1f12_initialize(slot, resource, texture, node);
 }
 
 int nexus_v1_floor_texture_node_position_xz(const uint8_t node[24],
@@ -518,7 +557,7 @@ int nexus_v1_structure1f12_position_from_work_ram(const uint8_t *dm, size_t dm_s
     Nexus_V1_FloorTexturePosition *output)
 {
     uint8_t position_input[24];
-    if (!node || read16(node + 4) > 2u) return 0;
+    if (!node || read16(node + 4) > 3u) return 0;
     /* The position branches at 060139f8..06013afa use the same offsets
      * for procedural kinds 0, 1 and 2. The texture helper checks kind 2. */
     memcpy(position_input, node, sizeof(position_input));
@@ -549,6 +588,22 @@ int nexus_v1_floor_texture_scene_node_fields(const uint8_t temporary[24],
         store16(dest, (uint16_t)(value >> 16));
         store16(dest + 2, (uint16_t)value);
     }
+    memcpy(fields, result, sizeof(result));
+    return 1;
+}
+
+int nexus_v1_structure1f12_scene_node_fields(const uint8_t temporary[24],
+    const Nexus_V1_FloorTexturePosition *position, uint8_t fields[20])
+{
+    uint8_t input[24], result[20];
+    uint32_t kind;
+    if (!temporary || !position || !fields || (kind = read16(temporary + 4)) > 3u)
+        return 0;
+    memcpy(input, temporary, sizeof(input));
+    store16(input + 4, 2u);
+    if (!nexus_v1_floor_texture_scene_node_fields(input, position, result)) return 0;
+    /* SH-2 06013b26..06013b32 sets bit one only for kind two. */
+    if (kind != 2u) store16(result + 6, 0u);
     memcpy(fields, result, sizeof(result));
     return 1;
 }
@@ -614,6 +669,22 @@ int nexus_v1_structure1f12_ground_cache(const uint8_t temporary[24],
     for (unsigned i = 0; i < 4; ++i) result.geometry.face[i] = (uint16_t)i;
     result.geometry.face[4] = (uint16_t)read16(temporary + 8);
     result.geometry.face[5] = (uint16_t)read16(temporary + 6);
+    *cache = result;
+    return 1;
+}
+
+int nexus_v1_structure1f12_vertical_cache(const uint8_t temporary[24],
+    Nexus_V1_FloorTextureCache *cache)
+{
+    Nexus_V1_FloorTextureCache result = {0};
+    uint8_t quad[24];
+    if (!temporary || !cache || read16(temporary + 4) != 1u) return 0;
+    /* SH-2 0601af60..0601afee uses the same vertical quad as kind two. */
+    memcpy(quad, temporary, sizeof(quad));
+    store16(quad + 4, 2u);
+    if (!nexus_v1_floor_texture_cache(quad, &result)) return 0;
+    /* SH-2 0601aff2..0601b002 sets the kind-one descriptor flag. */
+    result.flags |= 0x1000u;
     *cache = result;
     return 1;
 }

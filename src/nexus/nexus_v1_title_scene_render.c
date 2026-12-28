@@ -121,11 +121,12 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderReceipt result = {0};
     Nexus_V1_Vdp2SceneInput display, shadow_display;
     Nexus_V1_TitleSceneRenderInput shadow_scene;
+    Nexus_V1_SceneBankCandidateState shadow_candidates;
     uint8_t shadow_registers[0x120];
     uint32_t live_addresses[256];
     int live_nodes_bound = 0;
     HudDrawContext hud_draw;
-    size_t i, floor_cursor = 0;
+    size_t i, floor_cursor = 0, procedural_cursor = 0;
     int32_t grid_near_depth = 0, grid_far_depth = 0;
     int grid_near_valid = 0;
     const uint8_t *live_grid = NULL, *ceiling_ids = NULL;
@@ -174,6 +175,20 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
         !ws->projection || !ws->candidates || !ws->queue || ws->queue->count ||
         !ws->surface || !ws->scratch || ws->surface == ws->scratch || !ws->raster ||
         in->display->display == ws->surface || in->display->display == ws->scratch) return 0;
+    if (gameplay_receipt && in->floor_textures && in->work_ram_scene_verified) {
+        /* Retail gameplay can submit zero-area clipped commands. Retaining
+         * them preserves command order for the HUD and VDP1 receipts. */
+        if (!in->work_ram_high || in->work_ram_size != 0x100000u ||
+            in->bank->first > 0x7ffu || in->bank->count > 0x800u - in->bank->first ||
+            0x4be44u + ((size_t)in->bank->first + in->bank->count) * 10u > in->work_ram_size) return 0;
+        shadow_candidates = *in->candidates;
+        shadow_candidates.retain_clipped = 1;
+        shadow_candidates.global_descriptors = in->work_ram_high + 0x4be44u;
+        shadow_candidates.global_descriptor_count = (size_t)in->bank->first + in->bank->count;
+        shadow_scene = *in;
+        shadow_scene.candidates = &shadow_candidates;
+        in = &shadow_scene;
+    }
     if (in->live_grid_required && !render_live_grid(in, &live_grid, &ceiling_ids)) return 0;
     if (in->live_scene_root || in->live_scene_directory) {
         Nexus_V1_TitleSceneNode nodes[256];
@@ -218,6 +233,22 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
                 expected[j].before_node != f->order[j].before_node) { matches = 0; break; }
         free(expected);
         if (!matches) return 0;
+        if (f->procedural_count > NEXUS_V1_STRUCTURE1F12_ORDER_CAPACITY ||
+            (f->procedural_count && !f->procedural_order)) return 0;
+        {
+            Nexus_V1_Structure1F12Order procedural[NEXUS_V1_STRUCTURE1F12_ORDER_CAPACITY];
+            size_t n = 0;
+            if (!nexus_v1_structure1f12_schedule_from_work_ram(in->dgn, (size_t)in->dgn_size,
+                    in->work_ram_high, in->work_ram_size, in->work_ram_scene_verified,
+                    in->window, in->nodes, in->node_count, procedural,
+                    NEXUS_V1_STRUCTURE1F12_ORDER_CAPACITY, &n) || n != f->procedural_count)
+                return 0;
+            for (size_t j = 0; j < n; ++j)
+                if (procedural[j].record_index != f->procedural_order[j].record_index ||
+                    procedural[j].before_node != f->procedural_order[j].before_node ||
+                    procedural[j].kind != f->procedural_order[j].kind ||
+                    procedural[j].before_texture != f->procedural_order[j].before_texture) return 0;
+        }
     }
     if ((ws->clear_projection_per_node && ws->clear_projection_per_frame) ||
         (ws->clear_projection_per_frame != 0 && ws->clear_projection_per_frame != 1)) return 0;
@@ -233,16 +264,24 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
     }
     for (i = 0; i < in->node_count; ++i) {
         size_t vertices, faces, count;
-        while (in->floor_textures && floor_cursor < in->floor_textures->count &&
-               in->floor_textures->order[floor_cursor].before_node == i) {
+        while (in->floor_textures &&
+               ((floor_cursor < in->floor_textures->count &&
+                 in->floor_textures->order[floor_cursor].before_node == i) ||
+                (procedural_cursor < in->floor_textures->procedural_count &&
+                 in->floor_textures->procedural_order[procedural_cursor].before_node == i))) {
             Nexus_V1_FloorTextureLiveInput live = in->floor_textures->live;
             size_t first = ws->queue->count;
+            int procedural = procedural_cursor < in->floor_textures->procedural_count &&
+                in->floor_textures->procedural_order[procedural_cursor].before_node == i &&
+                in->floor_textures->procedural_order[procedural_cursor].before_texture <= floor_cursor;
             if (ws->clear_projection_per_node) {
                 size_t n = ws->projection->projected_vertex_capacity;
                 memset(ws->projection->camera, 0, n * sizeof(*ws->projection->camera));
                 memset(ws->projection->screen, 0, n * sizeof(*ws->projection->screen));
             }
-            live.record_index = in->floor_textures->order[floor_cursor++].record_index;
+            live.record_index = procedural ?
+                in->floor_textures->procedural_order[procedural_cursor].record_index :
+                in->floor_textures->order[floor_cursor++].record_index;
             live.node_index = (uint32_t)i;
             live.direction = in->direction;
             live.depth_min = in->depth_min; live.depth_max = in->depth_max;
@@ -251,9 +290,24 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             live.backfaces_enabled = in->backfaces_enabled;
             live.depth_mode = in->depth_mode; live.near_depth = in->near_depth;
             live.shift = in->depth_shift;
-            if (!nexus_v1_floor_texture_enqueue_live(&live, ws->projection, in->candidates,
-                    ws->queue) || (gameplay_receipt && !include_grid_depths(ws->queue, first,
-                    in->depth_mode, &grid_near_depth, &grid_far_depth, &grid_near_valid))) return 0;
+            if (procedural) {
+                uint32_t kind = in->floor_textures->procedural_order[procedural_cursor++].kind;
+                if (kind == 3u) {
+                    Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
+                    if (!nexus_v1_structure1f12_mesh_project_live(&live, in->level, ws->projection, &mesh) ||
+                        !nexus_v1_scene_bank_candidates(&mesh, ws->projection, in->candidates,
+                            ws->candidates, ws->candidate_capacity, &count) ||
+                        count != (size_t)mesh.face_count ||
+                        !nexus_v1_scene_draw_queue_append(ws->queue, (uint32_t)i,
+                            (size_t)mesh.vertex_count, (size_t)mesh.face_count, ws->projection,
+                            ws->candidates, in->backfaces_enabled, in->depth_mode, in->near_depth,
+                            in->depth_shift)) return 0;
+                } else if (!nexus_v1_structure1f12_enqueue_live(&live, ws->projection,
+                               in->candidates, ws->queue)) return 0;
+            } else if (!nexus_v1_floor_texture_enqueue_live(&live, ws->projection, in->candidates,
+                            ws->queue)) return 0;
+            if (gameplay_receipt && !include_grid_depths(ws->queue, first,
+                    in->depth_mode, &grid_near_depth, &grid_far_depth, &grid_near_valid)) return 0;
             ++result.nodes;
         }
         if (ws->clear_projection_per_node) {

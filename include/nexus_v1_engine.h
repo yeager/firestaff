@@ -2663,6 +2663,8 @@ struct Nexus_V1_Engine {
      * retail startup remains zero until an external title capture admits all
      * of those facts. */
     int startup_title_vdp_capture_verified;
+    /* A separately installed source-owned title scene, with no capture claim. */
+    int startup_title_source_scene_ready;
     /* Test/capture seams only: decoded WARNING.BIN/GAMEOVER.BIN bytes are
      * source receipts, never presentation captures. Keep these independent
      * so art loading cannot silently promote capture readiness. */

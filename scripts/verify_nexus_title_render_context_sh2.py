@@ -67,7 +67,7 @@ def main():
     if (hashlib.sha256(dm).hexdigest() != DM_HASH or
             hashlib.sha256(ram).hexdigest() != RAM_HASH or len(ram) != 0x100000):
         raise ValueError("Input identity mismatch")
-    start, stop = 0x060899bc, 0x06089a42
+    start, stop = 0x060899bc, 0x06089a7a
     if ram[start-BASE:stop-BASE] != dm[start-CODE:stop-CODE]:
         raise ValueError("Context initializer code differs")
     if ram[0x06089968-BASE:start-BASE] != dm[0x06089968-CODE:start-CODE]:
@@ -185,7 +185,7 @@ def verify_endpoints(ram, native, node_native):
 
 
 def verify_finalize(ram, native):
-    start, stop = 0x06089968, 0x06089a42
+    start, stop = 0x06089968, 0x06089a7a
     for low, high, base, override in ((-450677, -65433, 5, 0), (0, 0, 0, 0),
                                      (-100, 100, 31, 0), (-450677, -65433, 5, 1),
                                      (-100, 100, 31, 0xffffffff)):

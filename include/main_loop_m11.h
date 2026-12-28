@@ -199,6 +199,9 @@ M12_MenuInput M11_StartupHorizontalKeyInput(
 M12_MenuInput M11_TheronNavigationInputFromScancode(int scancode);
 /* Nexus D-pad-compatible turn aliases, restricted by the caller to Nexus. */
 M12_MenuInput M11_NexusMovementInputFromScancode(int scancode);
+/* Enumerate the configured primary and secondary movement bindings. */
+enum { M11_NEXUS_MOTION_BINDING_COUNT = 12 };
+int M11_NexusMotionBindingScancode(int index);
 /* Return/Space are title-menu Accept only while the Nexus title is active. */
 M12_MenuInput M11_NexusStartupMenuInputFromScancode(int scancode,
                                                     int title_active);

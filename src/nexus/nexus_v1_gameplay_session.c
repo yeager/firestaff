@@ -244,6 +244,8 @@ static int gameplay_session_install_capture(Nexus_V1_Engine *engine,
     scene.dgn = engine->current_level_dgn_data;
     scene.dgn_size = engine->current_level_dgn_size;
     scene.source_hash_verified = 1;
+    /* Retail gameplay uses both textured sprites and mode-0 polygons. */
+    candidates.flat_enabled = 1;
     scene.candidates = &candidates;
     scene.bank = &bank;
     scene.raster = profile->raster;
