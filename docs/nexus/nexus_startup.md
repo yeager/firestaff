@@ -6688,3 +6688,9 @@ live global pointer. The caller supplies a call budget. Callback rejection
 or budget exhaustion leaves the original RAM unchanged. The verifier
 compares the loop against retail SH-2 execution with low and high RAM
 pointers. The 00207A5C work remains delegated.
+
+`nexus_v1_title_swtchr_tick_expire` executes the expiry branch at
+00207A5C when decrementing the live timer produces a signed value of zero
+or less. It stores the decremented value before calling 00208598 and returns
+three. Continuing timers and the zero-timer path remain outside this
+function. Retail SH-2 comparisons cover expiry and signed wraparound.

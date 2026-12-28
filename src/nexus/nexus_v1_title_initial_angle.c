@@ -686,6 +686,52 @@ fail:
     return 0;
 }
 
+int nexus_v1_title_swtchr_tick_expire(const uint8_t *source, size_t source_size,
+    uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
+    Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    uint8_t *high, *low, *timer;
+    uint32_t address, value, response = 0;
+    const Nexus_V1_SwtchrCall call = { 0x00208598u, 0, 0, 0 };
+    if (!invoke || !result || source_size != 38640u ||
+        high_size != 0x100000u || low_size != 0x100000u ||
+        !angle_separate(source, source_size, high_ram, high_size) ||
+        !angle_separate(source, source_size, low_ram, low_size) ||
+        !angle_separate(high_ram, high_size, low_ram, low_size) ||
+        memcmp(low_ram + 0x7a5c, source + 0x7a4c, 0x30) ||
+        memcmp(low_ram + 0x7af0, source + 0x7ae0, 12)) return 0;
+    for (size_t i = 0; i < source_size; ++i) {
+        hash ^= source[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    if (hash != UINT64_C(0xdb4e26f74a83c107)) return 0;
+    address = angle_long(low_ram + 0x9640);
+    if ((address & 3) || !(timer = angle_mapped_bytes(high_ram, low_ram, address, 64))) return 0;
+    value = angle_long(timer + 60);
+    if (!value) return 0;
+    value--;
+    if (value && value < UINT32_C(0x80000000)) return 0;
+    high = malloc(high_size);
+    low = malloc(low_size);
+    if (!high || !low) goto fail;
+    memcpy(high, high_ram, high_size);
+    memcpy(low, low_ram, low_size);
+    timer = angle_mapped_bytes(high, low, address, 64);
+    angle_put_long(timer + 60, value);
+    if (!invoke(context, &call, NULL, high, low, &response)) goto fail;
+    memcpy(high_ram, high, high_size);
+    memcpy(low_ram, low, low_size);
+    *result = 3;
+    free(high);
+    free(low);
+    return 1;
+fail:
+    free(high);
+    free(low);
+    return 0;
+}
+
 int nexus_v1_title_swtchr_flush_execute(const uint8_t *source, size_t source_size,
     uint8_t *high_ram, size_t high_size, uint8_t *low_ram, size_t low_size,
     unsigned call_budget, Nexus_V1_SwtchrObjectInvoke invoke, void *context, uint32_t *result)
